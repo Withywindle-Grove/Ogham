@@ -1,18 +1,17 @@
 # Design notes
 
-The design agent's working notes: paper dry runs, session records, a plan and a draft brief. They show how a ruling was reached; the rulings in `../rulings/` and the specs (`docs/01`–`08`) say what is true now and win over a note. Notes use the pack aliases and invented examples only; the packs' own rules and numbers stay in the private packs. Brought over from the old claude.ai Project on 2026-10-30.
+The design agent's working notes, by kind below. History: they show how a ruling was reached; the rulings in `../rulings/` and the specs (`docs/01`–`08`) say what is true now and win over a note. Notes use the pack aliases and invented examples only; the packs' own rules and numbers stay in the private packs. Brought over from the old claude.ai Project on 2026-10-30.
 
-| Note | What it is |
-|---|---|
-| [fight-dry-run-notes.md](fight-dry-run-notes.md) | Paper dry run of a fight, step by step, and its 14 rulings (2026-10-29) |
-| [tables-dry-run-notes.md](tables-dry-run-notes.md) | Paper dry run of the table builder and viewer, and its 6 rulings (2026-10-29) |
-| [status-rulings-2026-10-29.md](status-rulings-2026-10-29.md) | Summary of the rulings on Claude Code's 2026-10-29 status, and the G-07 exploration fields |
-| [m5b-design-plan.md](m5b-design-plan.md) | The M5b design plan, with the check of both packs against it (2026-10-30) |
-| [m5b-session-rulings.md](m5b-session-rulings.md) | M5b design sessions 2 (checks and weather) and 4 (players' wilderness screen, settings) |
-| [wilderness-dry-run-notes.md](wilderness-dry-run-notes.md) | Paper dry run 3: a wilderness travel day (2026-10-30) |
-| [dungeon-dry-run-notes.md](dungeon-dry-run-notes.md) | Paper dry run 4: dungeon exploring (2026-10-30) |
-| [settlement-dry-run-notes.md](settlement-dry-run-notes.md) | Paper dry run 5: a settlement (2026-10-30) |
-| [dungeon-exit-sample.md](dungeon-exit-sample.md) | An invented dungeon-exit rule for testing the `dungeonExit` format |
-| [style-direction-brief.md](style-direction-brief.md) | Draft brief for the style release (2026-10-23; nothing built) |
+| Kind | Files | What they are |
+|---|---|---|
+| Paper dry runs | `*-dry-run-notes.md`, `creation-test-2-notes.md` | A play scenario walked step by step on paper, with the rulings it led to |
+| Session records | `m5b-session-rulings.md`, `status-rulings-*.md`, `sitting-*.md` | What a design sitting ruled, before its ruling file |
+| "Ruled so far" | `*-ruled-so-far-*.md` | The picks made on a mockup page while its sitting was still open |
+| Briefs | `brief-*.md`, `style-direction-brief.md` | What a mockup or a redesign was asked to draw |
+| Pack reviews | `area-*-review-*.md`, `sheet-review-*.md`, `text-pass-*.md` | A pack area read against the app, with its gaps |
+| Surveys and shapes | `*-survey-*.md`, `*-shapes-*.md`, `seed-edge-cases-*.md`, `dungeon-exit-sample.md` | What the packs hold for one feature, in neutral words; invented samples |
+| Test feedback and gate walks | `test-feedback-*.md`, `players-feedback-proposals-*.md`, `gate-m5b-*.md` | What players and Francis said at a test or a gate, and the answers |
+| Planning and proposals | `planning-*.md`, `december-needs-*.md`, `*-proposal-*.md`, `m5b-design-plan.md`, `timeline-*.html` | Forecasts, plans and proposals of their day |
+| Sweeps | `sweep-*.md` | The rulings checked against the plans and the app |
 
 New dry runs follow the `design-session` skill (`.claude/skills/design-session/SKILL.md`).

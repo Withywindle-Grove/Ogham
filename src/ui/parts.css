@@ -139,6 +139,83 @@
   gap: var(--space-2);
 }
 
+/* Button row, variant "grid" (fx2-24; page 72, 72-G1, P5): two equal columns 8 px apart, the rows going on past four;
+   an odd last button alone at the left. A name wraps inside its button, never past it; the chosen one is bold as well
+   as washed and edged (the switch's mark, as built). */
+.button-row--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.button-row--grid > button {
+  min-width: 0;
+  min-height: var(--tap);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.button-row--grid > button[aria-pressed='true'] {
+  font-weight: var(--weight-bold);
+}
+
+/* Button row, variant "answers" (page 65, 65-3, 65-5 A): one row of equal buttons, each name on one line; a name that
+   doesn't fit turns the row into the vertical list (65-5 B, 65-13 A), measured in parts.tsx (useAnswerList). */
+.button-row--answers {
+  display: grid;
+  /* One equal column per answer, the count not read from a custom property (WebKit on a phone, review of #647). */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.button-row--answers > button {
+  min-width: 0;
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.button-row--answers.button-row--list {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.button-row--answers.button-row--list > button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The reaction rows (EN3b; page 65, 65-6, 65-12 D): the range at the left, the result in bold, its meaning under it. */
+.button-row--reaction > button {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  min-block-size: calc(var(--tap) + var(--space-2));
+  padding: var(--space-1) var(--space-3);
+  text-align: start;
+}
+
+.button-row__range,
+.button-row__meaning {
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+}
+
+.button-row__range {
+  white-space: nowrap;
+}
+
+.button-row__words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.button-row__result {
+  font-weight: var(--weight-bold);
+}
+
 .stepper {
   display: inline-flex;
   align-items: center;
@@ -589,6 +666,27 @@
   text-indent: calc(var(--space-3) * -1);
 }
 
+/* The at-times line, the caption's named variant (pp-24; frames 42-29, 64-A1; 06, Type): a Save tile's and the Armour
+   class tile's, under the figure and any caption, last. The one rule that uses `--text-save-line`, 06's one exception
+   under 14 px (a guard test in designSystem.test.ts holds it here). A line a bonus; each wraps at its spaces, and a word
+   too wide for the tile breaks inside itself as a last resort (ruling 7), so the row stays five across. The number is in
+   ink and held to "vs" by a no-break space; the words are muted. */
+.stat-tile__at-times {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-save-line);
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.stat-tile__at-number {
+  color: var(--ink);
+}
+
 /* The wrap variant (the full sheet's Combat tiles): four across from 30rem of room, two by two below it. */
 .stat-row-frame {
   container: stat-row / inline-size;
@@ -778,6 +876,12 @@
 
 .toast__warning .warning-line {
   color: inherit;
+}
+
+/* The second-line variant (pp-33; page 66, 66-D1 to D3): a line of its own under the words, in the toast's colour (the
+   split after damage, "4 from bonus HP, 2 from HP"). */
+.toast__detail {
+  display: block;
 }
 
 .toast__undo {
@@ -1181,6 +1285,51 @@
   flex-basis: calc(var(--space-6) + var(--space-5));
 }
 
+/* Variant bonus band (pp-33; page 66, 66-C1 to C6): its own row under the bar, the words, the pips in the boon tone at
+   a fixed size (they never stretch with the bar, 66-C3), then the source, muted, taking its own line when the row is
+   full. The pip keeps the bar segment's own sizes (12 px tall, a 2 px corner, 4 px at the narrowest). */
+.hp-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+}
+
+.hp-band__words {
+  white-space: nowrap;
+}
+
+.hp-band__pips {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.hp-band__pip {
+  flex: 0 1 var(--space-3);
+  inline-size: var(--space-3);
+  min-inline-size: 4px;
+  block-size: 12px;
+  border-radius: 2px;
+  background: var(--info);
+}
+
+/* Above twelve: one block as long as twelve pips and the gaps between them. */
+.hp-band__pip--whole {
+  flex-basis: calc(var(--space-3) * 12 + var(--space-1) * 11);
+  inline-size: calc(var(--space-3) * 12 + var(--space-1) * 11);
+}
+
+.hp-band__source {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
 /* Skills (ruled 2026-10-26): two columns, each a name with its value in the pack's style. */
 .skill-grid {
   display: grid;
@@ -1396,6 +1545,16 @@ details[open] > summary > .disclosure::before {
   margin: var(--space-4) 0 0;
 }
 
+/* A spell chosen once or more: its name bold, in the book's bold (finding 12; page 72, 72-C1 and P6). */
+.prepare__chosen {
+  font-weight: var(--weight-book-name);
+}
+
+/* An always-ready group's fold (MG2; 68-D1): the sheet's "N more", under the rows. */
+.spell-level__fold {
+  margin-top: var(--space-2);
+}
+
 /* A spell with no casting left: crossed out and muted, with "Cast" in words under it (never colour alone). */
 .spell-level__cast {
   color: var(--muted);
@@ -1498,6 +1657,24 @@ details[open] > summary > .disclosure::before {
   padding-inline-end: var(--space-2);
 }
 
+/* Variant split (fxl-12; page 67, 67-18 B, 67-19 B): a plain Undo at the foot's start, the accent at its end, their
+   middles level and 8 px apart at least. */
+.sheet-foot--split {
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sheet-foot--split > .button-secondary {
+  align-self: center;
+}
+
+/* A plain accent in a sheet's foot keeps its own width on a phone too, as a dialog's accent does (Dialog.css): the
+   phone's full-width primary (App.css) would stretch it across the sheet ("Import the .zip…", page 67, 67-12 E). */
+.sheet-foot > .button-primary {
+  width: auto;
+}
+
 /* Reduced motion: rings, bars and skeletons step or hold still. */
 @media (prefers-reduced-motion: reduce) {
   .skeleton__row,
@@ -1546,6 +1723,14 @@ details[open] > summary > .disclosure::before {
 @media (max-width: 699px) {
   .dialog.dialog--sheet:has([data-toast-above]) {
     max-height: min(90dvh, calc(100dvh - var(--toast-above-height, 0px) - var(--gutter) - var(--space-2)));
+  }
+
+  /* A Side sheet is the whole screen on a phone; one that asks for it by name (the Imported panel, fxl-11 and fxl-12;
+     67-19 A): with a toast over it, it stands at the foot and gives up the toast's height and its air at its top; with
+     none yet, the whole screen, as built. */
+  .dialog.dialog--side:not(.dialog--preview):has([data-toast-above='side']) {
+    align-self: flex-end;
+    height: calc(100dvh - var(--toast-above-height, 0px) - min(var(--toast-above-height, 0px), var(--gutter) + var(--space-2)));
   }
 }
 
@@ -2060,6 +2245,12 @@ details[open] > summary > .disclosure::before {
   width: auto;
 }
 
+/* Variant wide (EN4; page 65, 65-1, 65-11 A): the row's whole width, on a row of its own (Start encounter). */
+.stacked-button--wide,
+.button-primary.stacked-button--wide {
+  inline-size: 100%;
+}
+
 /* Variant Pressed (sf-4; page 44, EN1 C): an act that stands ("Revealed"), washed and edged as a pressed chip. */
 .stacked-button[aria-pressed='true'] {
   border-color: var(--selected-edge);
@@ -2099,6 +2290,31 @@ details[open] > summary > .disclosure::before {
 /* Pin star (plan C; dec-13 C8): pressed, it is filled and washed. */
 .pin-star[aria-pressed='true'] {
   background: var(--selected);
+}
+
+/* Pin moves (pg28-7; fx2-1 item 4, page 72, frame 72-B1): a pinned one's pop-up ends with one row over a hair rule,
+   "Order in At hand" at its left and the up and down icon buttons at its right, 44 px squares 8 px apart. */
+.pin-moves {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--line-hair) solid var(--rule);
+}
+
+.pin-moves__words {
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.pin-moves__button {
+  align-self: auto;
+  width: var(--tap);
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0;
 }
 
 /* Pinned block and Pinned row (row P3; page 28, M4c, pg28-6): a pinned ability's or trait's box in the Player tab's

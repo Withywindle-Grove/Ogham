@@ -12,6 +12,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 
 | File | Holds |
 |---|---|
+| `docs/00-start-here.md` | the map of `docs/`: each folder, what it holds, live or history |
 | `docs/01-product-brief.md` | vision, principles, R1 scope |
 | `docs/02-architecture.md` | stack, the five foundations (must follow), allowed dependencies |
 | `docs/03-roles-permissions.md` | who can do what |
@@ -20,7 +21,8 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/06-screens-and-design.md` ▲ | layouts, tokens, components, words and voice, tap budgets |
 | `docs/07-content-packs.md` ▲ | pack format and IP rules |
 | `docs/08-roadmap.md` | milestones, timeline, the scope-check format |
-| `docs/09-decisions-log.md` ▲ | rulings; "Standing rulings" at the top are those in force; search by tag, here and in `docs/09-new/` |
+| `docs/09-decisions-log.md` ▲ | rulings; "Standing rulings" at the top are those in force; search by tag, here, in `docs/09-new/` and in the archives |
+| `docs/09a-decisions-archive.md` ▲, `docs/09b-decisions-archive.md` ▲ | history: the log before 2026-10-22, and from 2026-10-22 to 2026-11-26 |
 | `docs/10-open-questions.md` | things still to decide (⚑) |
 | `docs/11-modelling-gaps.md` | rules and data shapes the app or the pack format cannot yet express |
 | `docs/12-coding-standards.md` | the judgement rules a reviewer checks code against; the automated checks |
@@ -29,7 +31,13 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/design/r1/` | the R1 design of record (see its `README.md`); where it and the written docs differ, the docs win |
 | `docs/design/rulings/` | one file per sitting of rulings; `process-loop-2026-11-27.md` is the build loop |
 | `docs/design/mockups/` | approved mockups (`index.md`) |
-| `docs/specs/` | one spec per loop (from 2026-11-27); `docs/plans/` holds the plans of earlier work |
+| `docs/design/notes/` | history: the design agent's working notes; the rulings and specs win |
+| `docs/intents/` | what Francis wants, in his words; a loop starts from one |
+| `docs/specs/` | one spec per loop (from 2026-11-27) |
+| `docs/plans/` | history: the plans of earlier work (none new from 2026-11-28) |
+| `docs/gates/` | history: closed gate lists |
+| `docs/health/`, `docs/reviews/` | project review reports; review reports |
+| `docs/archive/` | history: old pieces nothing live cites (`README.md`) |
 | `docs/agents/` | where tickets live (`issue-tracker.md`) and where the domain lives (`domain.md`) |
 | `docs/generated/` | command and visibility references; never edited by hand |
 | `REVIEW.md` | what a review checks, and what counts as Important |
@@ -44,7 +52,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 Francis is a **novice coder**. He's sharp, experienced with SaaS products, and new to writing code. So:
 - Explain what you're about to do in plain language before doing it, in 1–3 sentences.
 - Work in **small steps**. After each step, tell him exactly how to see or test the result (which command to run, what URL to open, what he should see).
-- Before installing anything, running anything that changes his system, or adding a dependency, say what it is and why, and wait for a yes, unless he has precleared it (for example, overnight work): preclearance covers installs and commands for the precleared task, never a new dependency (hard rule 9), a migration that drops or renames data, or a push to the main database (Claude may run the push to main only in manual mode, with Francis approving the prompt, after `npm run db:backup` in the last 30 minutes; Database changes).
+- Before installing anything, running anything that changes his system, or adding a dependency, say what it is and why, and wait for a yes, unless he has precleared it (for example, overnight work): preclearance covers installs and commands for the precleared task, never a new dependency (hard rule 9), a migration that drops or renames data, or a push to the main database (Database changes).
 - When something breaks, explain the error in plain words, then fix it. Don't bury him in stack traces.
 - Never assume he knows Git, npm or terminal commands. Give the exact command and say what it does.
 - Suggest a Git commit at the end of each working step, with the message written for him.
@@ -63,10 +71,10 @@ The why and the date of each rule are in `docs/09-decisions-log.md` (search `[pr
 - **Branches and pull requests.** Each step on a branch named after it (e.g. `m2-e3-undo`), pushed. A spec's tickets merge into its integration branch; its one pull request goes to `main`. Other work has its own pull request. `main` is protected. Merge only when check, database and layout are green and Francis says yes; his standing yes covers a green, locally reviewed pull request, but not a migration he hasn't pushed, a screen he hasn't seen, or a draft. Previews use the **test** Supabase project.
 - **Checks.** Pull requests run check, database and layout by day. A merge to `main` runs check and database, and going live waits for those only; the night run (07:00 UTC) checks everything on `main`, pictures included, and a red one is fixed first thing next day (`docs/testing.md`, The GitHub check).
 - **One integration branch per spec** (ib-1, `docs/design/rulings/process-integration-branch-2026-11-27.md`). The driver makes the branch `<spec-name>` from `main`. A fresh builder per ticket works on its own branch from the integration branch's tip, opens no pull request, pushes, and writes its status to `pr-text.md`. The driver merges each finished ticket branch into the integration branch. One draft pull request per spec, `Spec: <name> (Rows: #a, #b, …)`, opens after the first merge. One review at the end, one fresh fix worker, then the `ready` label, one layout run and sitting C. A ticket still blocked leaves it and follows from `main`. The driver adds `ready` after the local review and the fixes (`.claude/README.md`, Saving CI minutes).
-- **Plan batches** (history: no new plan batch from 2026-11-28; a plan's unbuilt rows enter a loop). Rows of one plan that touch the same files share one pull request: at most three rows, one review, one layout check, the title naming every row. Batches that share no file run side by side, two or three in flight. Each row, and each round of review fixes, goes to a fresh short-lived worker that commits to the batch's branch; no worker is resumed. The first row's worker opens the batch's pull request as a draft.
+- **Plan batches** (history: no new plan batch from 2026-11-28; a plan's unbuilt rows enter a loop: `.claude/README.md`, Work begun from a plan).
 - **Database changes.** Every migration runs on the test project first (`npm run db:push:test` lists what it would apply; check it holds only this branch's migrations, then `npm run db:push:test -- --yes`; then `npm run test:db`). Never edit a migration applied anywhere (test or main): fix forward with a new one. One that drops, renames or deletes data needs Francis's explicit OK first, with what it removes said in plain words. Claude may run the push to main only in manual mode, with Francis approving the prompt, after `npm run db:backup` in the last 30 minutes; any other mode is blocked by a hook (`docs/testing.md`, Backups).
 - **Milestones.** When a gate passes: the fresh-session review and the security advisor (`docs/testing.md`); tag the gate commit (`m1`, `m2`, …) and push the tag; a `CHANGELOG.md` entry (newest first, plain language a player could read); then, before the next milestone, the code health check (`docs/testing.md`), its report shown to Francis.
-- **The build loop** (2026-11-27, `docs/design/rulings/process-loop-2026-11-27.md`; the steps, skills and models are in `.claude/README.md`). `docs/intents/` (what Francis wants, his words) → a design sitting, `docs/design/rulings/` and mockups → a spec, `docs/specs/<name>.md` → tickets, GitHub issues, each sized for one fresh worker → the spec's one pull request, reviewed against `REVIEW.md` and `docs/12-coding-standards.md` → a retro. Each stage starts from what the last one committed. Francis sits three times: after design, after the tickets, after review. The spec's pull request text gathers each ticket's status and the builder's departures, from its `pr-text.md` (no status file). The loop is not optional (2026-11-28): all new and remaining work goes through it, a plan's unbuilt rows included; their approved mockups and rulings carry into sitting A. Only the design agent edits a spec; a builder lists a departure in its `pr-text.md` (lc-3).
+- **The build loop** (2026-11-27; the steps, skills and models are in `.claude/README.md`). `docs/intents/` (what Francis wants, his words) → a design sitting, `docs/design/rulings/` and mockups → a spec, `docs/specs/<name>.md` → tickets, GitHub issues, each sized for one fresh worker → the spec's one pull request, reviewed against `REVIEW.md` and `docs/12-coding-standards.md` → a retro. Each stage starts from what the last one committed. Francis sits three times: after design, after the tickets, after review. The spec's pull request text gathers each ticket's status and the builder's departures, from its `pr-text.md` (no status file). The loop is not optional (2026-11-28): all new and remaining work goes through it, a plan's unbuilt rows included; their approved mockups and rulings carry into sitting A. Only the design agent edits a spec; a builder lists a departure in its `pr-text.md` (lc-3).
 - **Mockups first.** Nothing a person can see is built without a mockup Francis has approved; a ruling in words is not an approval of a screen. Before a new mockup page goes to him, the designer runs `impeccable critique` on it and puts the findings beside the drawing; he picks findings by number. **Phone layouts are Claude's to approve** (Francis, 2026-12-03): he approves the tablet landscape layout, and the PC layout where it differs; a mockup page still draws the phone, and before Claude approves it the designer runs `impeccable audit` on it, applies Hallmark where it fits, and holds it to the 375 px rules. Every ticket (and every plan piece of earlier work) names its mockup's file and approval date, or says "none: data and logic only"; with neither, a visible piece is not handed to a builder, or is built to its data, rules and tests and stops before the screen. A piece already built is approved from pictures of the real screen. A spec (or, for earlier work, a plan) is merged to `main` before a builder branches from it. A visible piece shows its built screen beside the approved picture in its `pr-text.md` (plan work: its pull request's text).
 - **Scope checks.** Never add a feature or change approved behaviour or screens on your own: write a scope check (format in `docs/08-roadmap.md`, "Scope checks"), stop, and wait for Francis's ruling. Design changes go to a `designer` session.
 - **Technical ownership.** Claude owns technical decisions: clean-up, efficiency, refactoring, tests and tooling, and agent orchestration (roles, models, briefs, batching, worker counts in `.claude/README.md`). The test: no player or GM can see the change, and no stored data changes. Decide, do it, and log it in 09 with the reason. Still Francis's: anything that raises spend or the session or memory limits, a new dependency (hard rule 9), a migration that drops or renames data, the hard rules, and anything visible (scope checks, mockups first).
@@ -105,7 +113,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Install: `npm install`
 - Run locally: `npm run dev` then open the URL it prints
 - Full check (before every commit): `npm run check` (type check, lint, tests, build; see `docs/testing.md`)
-- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, lint and related tests on the changed files; see `docs/testing.md`, The quick check)
+- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
 - Tests: `npm test`
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`

@@ -33,17 +33,9 @@ import { denominationsOf, priceWords } from '../modules/inventory/coinWords.ts';
 import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
+import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
 import { possessive } from '../core/nameWords.ts';
-
-/** An entry's price as a pack writes it ({ "gp": 40 } → "40 gp"). */
-export function priceText(value: unknown): string {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
-  return Object.entries(value as Record<string, unknown>)
-    .filter(([, amount]) => typeof amount === 'number')
-    .map(([coin, amount]) => `${String(amount)} ${coin}`)
-    .join(' ');
-}
 
 /** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
 export function forSale(entry: { data: Record<string, unknown> }): boolean {
@@ -107,6 +99,8 @@ export function AddItem({
   const searchId = useId();
   const blocked = useBlockedSheet();
   const gm = isGm(user, campaign.id);
+  // pp-10: an opened item's notes open what their links name.
+  const links = useLinkDetails(db, campaign.id);
   const [query, setQuery] = useState('');
   const [openGroups, setOpenGroups] = useState<string[]>([]);
   const [picked, setPicked] = useState<ResolvedEntry | null>(null);
@@ -335,6 +329,8 @@ export function AddItem({
     shop && reading ? (
       <ItemEntry
         item={reading}
+        links={links}
+        rulesSets={setting.rulesSets}
         cost={shop.price(reading) ?? undefined}
         onPick={() => {
           const entry = reading;

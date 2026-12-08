@@ -183,7 +183,8 @@ export function FirstSpellsStep({
       meta={shownSpell?.line}
       // The book format (dec-10 S3, E2): the facts as labelled lines, the spell's text its paragraph, the page last.
       headings={spellBook?.headings ?? []}
-      description={spellBook?.description}
+      // The spell's text read as the Magic tab reads it (#675): notes in blocks drawn by RuleText, words as a paragraph.
+      lead={spellBook?.rules ?? undefined}
       source={spellBook?.source ?? ''}
       list={asBook ? openRow.spells.map((s) => ({ key: s.id, name: s.name, line: s.blurb, facts: s.line, onOpen: () => setOpened({ group: 'roll', key: openRow.key, spell: s.id }) })) : undefined}
       // A spell opened from its book reads only: the pick is the book's.

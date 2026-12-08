@@ -14,6 +14,10 @@
     {
       "id": "fen-rules",
       "name": "Fen rules",
+      "itemQualities": [
+        { "name": "Melee", "text": "Used hand to hand." },
+        { "name": "Missile", "text": "Thrown or shot at a distance." }
+      ],
       "abilities": [
         { "key": "MUS", "name": "Muscle", "short": "MUS", "blurb": "Lifting, hitting and holding a line." },
         { "key": "NIM", "name": "Nimbleness", "short": "NIM", "blurb": "Dodging, throwing and steady hands." },
@@ -550,7 +554,7 @@
         "fromLevel": 1,
         "recover": "restAndStudy",
         "firstSpells": { "choose": 2, "given": ["glimmer"], "rollTable": "first-whispers" },
-        "known": { "byLevel": [{ "level": 1, "count": 2 }], "listLevel": 0 }
+        "known": { "byLevel": [{ "level": 1, "count": 2 }], "listLevel": 0, "memorise": "all" }
       },
       "abilities": [{ "name": "Reed sense", "note": "Hears what the reeds heard.", "blurb": "Hears what the reeds heard." }],
       "source": "Fen rules p. 24"
@@ -627,7 +631,7 @@
         "fromLevel": 1,
         "recover": "restAndStudy",
         "firstSpells": { "rollTable": ["first-whispers", "first-charms"], "note": "Roll on both tables; a charm and a whisper." },
-        "known": { "byLevel": [{ "level": 1, "count": 1 }], "listLevel": 0, "option": "fen-small-charms" }
+        "known": { "byLevel": [{ "level": 1, "count": 1 }], "listLevel": 0, "memorise": "all", "option": "fen-small-charms" }
       },
       "source": "Fen rules p. 30"
     },

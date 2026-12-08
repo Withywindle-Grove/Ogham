@@ -5,11 +5,12 @@
 import { inRange } from '../library/fills.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry } from '../library/stack.ts';
-import { classLevelCap, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
+import { classLevelCap, methodHides, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
 import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } from './creationRules.ts';
 import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { percent } from '../library/percent.ts';
+import { castingTypeOf } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -219,10 +220,11 @@ export function whyNotOpen(klass: CreationEntry, method: CreationMethod | null, 
  * What a method leaves out, for its row before it is picked (dec-10 B, cs-6; picture creation/final 17-B2): the classes
  * whose `creationMethods` don't include it, which picked under it need the GM's special approval (corrected
  * 2026-11-12). "The Marsh Chaplain then needs the GM's special approval"; two named; more counted; null for none.
+ * A class the method hides (`methodHides`, fxb-3) is neither named nor counted: it is not offered at all.
  */
 export function methodLeavesOut(method: CreationMethod, classes: readonly CreationEntry[]): string | null {
-  // Same-named classes from two packs count once (sn-1).
-  const out = [...new Set(classes.filter((k) => whyNotOpen(k, method, null) !== null).map((k) => k.name))];
+  // Same-named classes from two packs count once (sn-1); a hidden one drops out first, so its unmarked namesake stays.
+  const out = [...new Set(classes.filter((k) => whyNotOpen(k, method, null) !== null && !methodHides(k, method)).map((k) => k.name))];
   if (out.length === 0) return null;
   const who = out.length === 1 ? `The ${out[0]}` : out.length === 2 ? `The ${out[0]} and the ${out[1]}` : `${out.length} classes`;
   return `${who} then ${out.length === 1 ? 'needs' : 'need'} the GM’s special approval`;
@@ -361,6 +363,8 @@ export function classHeadings(
   label: Label,
   races: readonly CreationEntry[] = [],
   raceWord = 'race',
+  /** The setting's spell lists: a minor-only caster's casting type is its list's (pp-13). */
+  lists: readonly { packEntryId: string; data: Record<string, unknown> }[] = [],
 ): EntryHeading[] {
   const languageName = languageNamer(rulesSets);
   const d = klass.data;
@@ -382,7 +386,7 @@ export function classHeadings(
   if (kinds.disadvantage.length > 0) out.push({ label: 'Disadvantages', bullets: bulletsOf(kinds.disadvantage) });
   if (isRecord(d.spellcasting)) {
     const s = d.spellcasting;
-    add('Spellcasting', [text(s.castingType) || text(s.type), typeof s.fromLevel === 'number' ? `from level ${s.fromLevel}` : '', typeof s.maxSpellLevel === 'number' ? `up to spell level ${s.maxSpellLevel}` : ''].filter(Boolean).join(', '));
+    add('Spellcasting', [castingTypeOf(d, lists) || text(s.type), typeof s.fromLevel === 'number' ? `from level ${s.fromLevel}` : '', typeof s.maxSpellLevel === 'number' ? `up to spell level ${s.maxSpellLevel}` : ''].filter(Boolean).join(', '));
   }
   add('Languages', Array.isArray(d.languages) ? d.languages.map((l) => languageName(String(l))).join(', ') : text(d.languages));
   const byRace = [...races]

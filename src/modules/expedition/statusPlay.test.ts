@@ -4,8 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { timeUnits } from './clock.ts';
 import { readMode } from './modes.ts';
 import {
+  askedLength,
   conditionRows,
+  lengthPlan,
+  lengthSentence,
+  lengthWords,
+  readLengthFigures,
   conditionsOf,
+  offeredConditions,
   customCondition,
   durationChoices,
   readCondition,
@@ -51,6 +57,28 @@ describe('conditions from the setting rules', () => {
     expect(all.map((c) => c.id)).toEqual(['bog-sick', 'weary']);
     expect(searchConditions(all, 'SICK bog').map((c) => c.id)).toEqual(['bog-sick']);
     expect(searchConditions(all, '  ')).toHaveLength(2);
+  });
+});
+
+// pp-4: a condition whose option is off is offered nowhere, but one already on a character keeps its symbol, tone and words.
+describe('conditions switched off (pp-4)', () => {
+  const entries = [
+    { kind: 'condition', packEntryId: 'weary', data: { name: 'Weary' } },
+    { kind: 'condition', packEntryId: 'fen-sting', data: { name: 'Fen sting', icon: 'F', tone: 'harm', notes: 'Slow for a turn.' }, optionOff: 'mire-stings=none' },
+  ];
+
+  // Purpose: the one offer reader leaves out a condition marked off, so + Status, the camp's list and "inflicts" cannot disagree.
+  it('offers only the conditions whose option is on', () => {
+    expect(offeredConditions(entries).map((c) => c.id)).toEqual(['weary']);
+  });
+
+  // Purpose: the lookup still finds a switched-off condition, so a status already on keeps its symbol, tone and effect words.
+  it('still finds a switched-off condition for a status already on', () => {
+    const all = conditionsOf(entries);
+    expect(all.map((c) => c.id)).toEqual(['fen-sting', 'weary']);
+    const on = { conditionId: 'fen-sting', note: null };
+    expect(statusEffect(on, all)).toBe('Slow for a turn.');
+    expect(all.find((c) => c.id === 'fen-sting')).toMatchObject({ icon: 'F', tone: 'harm' });
   });
 });
 
@@ -172,5 +200,104 @@ describe('rest (DG5)', () => {
   it("ⓘ says the pack's own words first, then the rule plainly", () => {
     expect(restRuleWords(roam, null)[0]).toBe('Rest a day in every seven.');
     expect(restRuleWords(creep, 'Weary')[0]).toBe("Rest 1 turn every 3 turns. Pushing on marks Weary on those who didn't rest.");
+  });
+});
+
+// pp-16 (#629): a condition's own length, read by + Status. Invented conditions.
+describe("a condition's length (pp-16)", () => {
+  const DAY = 24 * 3600;
+  const cond = (duration: unknown, extra: Record<string, unknown> = {}) => readCondition('c', { name: 'Mire-sleep', duration, ...extra })!;
+
+  it('reads the duration and durationHidden from the condition entry', () => {
+    expect(cond({ value: 2, unit: 'turn' }, { durationHidden: true })).toMatchObject({ duration: { value: 2, unit: 'turn' }, durationHidden: true });
+    expect(readCondition('c', { name: 'Plain' })).not.toHaveProperty('duration');
+  });
+
+  it('sets a number at once, asks a formula with a level or a roll, gives a rest its mark, and sets no timer for words', () => {
+    expect(lengthPlan(cond({ value: 3, unit: 'turns' }), units)).toEqual({ kind: 'set', timer: { seconds: 3 * TURN, unit: 'turn' }, untilRest: false });
+    expect(lengthPlan(cond({ formula: '2 * 3', unit: 'day' }), units)).toEqual({ kind: 'set', timer: { seconds: 6 * DAY, unit: 'day' }, untilRest: false });
+    expect(lengthPlan(cond({ formula: 'level', unit: 'day' }), units)).toEqual({ kind: 'ask', figures: ['level'] });
+    expect(lengthPlan(cond({ formula: 'spellLevel', unit: 'turn' }), units)).toEqual({ kind: 'ask', figures: ['spellLevel'] });
+    expect(lengthPlan(cond({ roll: '1d6', unit: 'turn' }), units)).toEqual({ kind: 'ask', figures: [] });
+    expect(lengthPlan(cond({ value: 1, unit: 'rest' }), units)).toEqual({ kind: 'set', timer: null, untilRest: true });
+    expect(lengthPlan(cond('until the moon sets'), units)).toEqual({ kind: 'set', timer: null, untilRest: false });
+    expect(lengthPlan(cond('concentration'), units)).toEqual({ kind: 'set', timer: null, untilRest: false });
+  });
+
+  it('leaves a length it cannot read, or none, to the How long chips', () => {
+    expect(lengthPlan(readCondition('c', { name: 'Plain' })!, units)).toEqual({ kind: 'chips' });
+    expect(lengthPlan(cond({ value: 1, unit: 'aeon' }), units)).toEqual({ kind: 'chips' });
+  });
+
+  it('outside a fight `duration` wins; in a fight `defaultRounds` stays the fight\'s', () => {
+    const both = cond({ value: 2, unit: 'turn' }, { defaultRounds: 4 });
+    expect(lengthPlan(both, units)).toMatchObject({ kind: 'set', timer: { seconds: 2 * TURN } });
+    expect(lengthPlan(both, units, true)).toEqual({ kind: 'chips' });
+  });
+
+  it('works out an asked length: the figures, then the roll while dice are left; keeps the asked figures', () => {
+    expect(askedLength(cond({ formula: 'level', unit: 'day' }), units, { level: 4 })).toEqual({ dice: null, timer: { seconds: 4 * DAY, unit: 'day' }, figures: { level: 4 } });
+    expect(askedLength(cond({ formula: 'level d4', unit: 'turn' }), units, { level: 2 })).toEqual({ dice: '2d4', timer: null, figures: { level: 2 } });
+    expect(askedLength(cond({ formula: 'level d4', unit: 'turn' }), units, { level: 2, roll: 5 })).toEqual({ dice: '2d4', timer: { seconds: 5 * TURN, unit: 'turn' }, figures: { level: 2, roll: 5 } });
+    expect(askedLength(cond({ roll: '1d6', unit: 'turn' }), units, { roll: 3 })).toEqual({ dice: '1d6', timer: { seconds: 3 * TURN, unit: 'turn' }, figures: { roll: 3 } });
+  });
+
+  it("says how the length is worked out in the ask (64-C4)", () => {
+    expect(lengthSentence({ formula: 'level', unit: 'day' }, units)).toBe("Lasts as many days as the caster's level.");
+    expect(lengthSentence({ formula: 'spellLevel', unit: 'turn' }, units)).toBe("Lasts as many turns as the spell's level.");
+    expect(lengthSentence({ formula: '2 + spellLevel + level', unit: 'turn' }, units)).toBe("Lasts 2 + the spell's level + the caster's level turns.");
+    expect(lengthSentence({ roll: '1d6', unit: 'turn' }, units)).toBe('Lasts 1d6 turns, rolled.');
+    expect(lengthSentence({ formula: 'level', unit: 'day', text: 'one day for each of the caster\'s levels' }, units)).toBe("One day for each of the caster's levels.");
+  });
+
+  it("the sheet's line (64-C2): how its length was worked out; a secret length's figures are the GM's only", () => {
+    const timed = status({ ends_at: 4 * DAY, total_seconds: 4 * DAY, unit: 'day', length_figures: { level: 4 } });
+    expect(lengthWords(timed, new Map(), units, 'player')).toBe("Ends after 4 days: the caster's level (4).");
+    const rolled = status({ ends_at: 3 * TURN, total_seconds: 3 * TURN, unit: 'turn', length_figures: { level: 2, roll: 3 } });
+    expect(lengthWords(rolled, new Map(), units, 'gm')).toBe("Ends after 3 turns: the caster's level (2) and the roll (3).");
+    expect(lengthWords(status({ ends_at: 3 * TURN, total_seconds: 3 * TURN, unit: 'turn' }), new Map(), units, 'gm')).toBeNull();
+    const hidden = status({ secret: true });
+    const secrets = new Map<string, StatusSecret>([['s1', { id: 's1', endsAt: 2 * TURN, totalSeconds: 2 * TURN, unit: 'turn', lengthFigures: { level: 2 } }]]);
+    expect(lengthWords(hidden, secrets, units, 'gm')).toBe("Ends after 2 turns: the caster's level (2).");
+    expect(lengthWords(hidden, secrets, units, 'player')).toBeNull();
+  });
+
+  it('reads a stored figures object leniently: whole numbers 1 to 9999 under the known keys', () => {
+    expect(readLengthFigures({ level: 4, roll: 0, spellLevel: 2.5, other: 3 })).toEqual({ level: 4 });
+    expect(readLengthFigures({})).toBeNull();
+    expect(readLengthFigures(null)).toBeNull();
+    expect(status({ caster_id: 'ada', length_figures: { level: 4 }, ended_for: 's2' })).toMatchObject({ casterId: 'ada', lengthFigures: { level: 4 }, endedFor: 's2' });
+  });
+});
+
+describe("the sheet's length line after the GM's time-left stepper (pp-16)", () => {
+  const DAY = 24 * 3600;
+  it('works the length out again from the condition and the figures, so a grown timer never makes it disagree', () => {
+    const mire = readCondition('mire-sleep', { name: 'Mire-sleep', duration: { formula: 'level', unit: 'day' } })!;
+    // Stepped up by the GM: the whole length grew to 6 days; the figure still says 4.
+    const grown = status({ condition_id: 'mire-sleep', ends_at: 6 * DAY, total_seconds: 6 * DAY, unit: 'day', length_figures: { level: 4 } });
+    expect(lengthWords(grown, new Map(), units, 'player', [mire])).toBe("Ends after 4 days: the caster's level (4).");
+    // The setting no longer has the condition: the stored whole length stands in.
+    expect(lengthWords(grown, new Map(), units, 'player', [])).toBe("Ends after 6 days: the caster's level (4).");
+  });
+});
+
+// The driver's condition on pp-26 (6 Dec): caster_id and ended_for are plain ids; a reader never fails on one whose
+// character or status is gone.
+describe('a caster or an ended-for id that is gone (pp-26)', () => {
+  it('reads as stored, with no crash, and changes nothing the status shows', () => {
+    const gone = status({ caster_id: 'no-such-character', ended_for: 'no-such-status' });
+    expect(gone).toMatchObject({ casterId: 'no-such-character', endedFor: 'no-such-status' });
+    expect(statusLabel(gone, statusTime(gone, new Map(), 0, units, 'player'))).toBe('Glowing');
+  });
+});
+
+describe('a formula giving no time at level 1 (pp-16)', () => {
+  it('is still asked, and at a level that gives time it sets the timer', () => {
+    const half = readCondition('c', { name: 'Fen-dim', duration: { formula: 'floor(level / 2)', unit: 'turn' } })!;
+    expect(lengthPlan(half, units)).toEqual({ kind: 'ask', figures: ['level'] });
+    expect(askedLength(half, units, { level: 1 }).timer).toBeNull();
+    expect(askedLength(half, units, { level: 4 }).timer).toEqual({ seconds: 2 * TURN, unit: 'turn' });
+    expect(lengthPlan(readCondition('c', { name: 'Fen-dim', duration: { formula: 'level - 1', unit: 'turn' } })!, units)).toEqual({ kind: 'ask', figures: ['level'] });
   });
 });

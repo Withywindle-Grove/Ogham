@@ -95,7 +95,8 @@ describe('weapon skills', () => {
   // class's combat category, or one the class's current form allows, carries no class penalty (only the skill's).
   it('weaponPenalty: a weapon allowed by a weapon rule or by the form in play carries no class penalty', () => {
     const p = proficiencyFor([rules], warden, on)!;
-    const slingData = { ...sling.data, id: 'bog-sling', name: 'bog sling' };
+    // Filed as a weapon: since pp-5 only a weapon category is checked against the list (gear never is, #621 ⚑1).
+    const slingData = { ...sling.data, id: 'bog-sling', name: 'bog sling', category: 'weapon' };
     const byRule = [{ category: 'Missile', classCategories: ['martial'] }];
     const ruleOk = classAllowsWeapon({ class: warden }, slingData, byRule);
     expect(ruleOk).toBe(true);

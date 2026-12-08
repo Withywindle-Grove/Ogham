@@ -14,6 +14,7 @@ import { withSwaps, type ClassListOf, type Patron } from './patrons.ts';
 import { optionIsOn } from './weaponSkills.ts';
 import { levelNameOf, levelWord, type LevelName } from './levelNames.ts';
 import { listChoicesOf } from './spellListPick.ts';
+import { knownListId } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -331,12 +332,13 @@ export function spellDescription(choice: SpellChoice, keys: readonly string[]): 
 
 /**
  * A spell's entry in the book format (dec-10 S3, picture creation/final 20-E2): its facts as labelled lines, the spell's
- * text as the paragraph (the "Rules" heading's words, without the label), and its source for the last line.
+ * text as the paragraph (without a "Rules" label), and its source for the last line. The text is the Magic tab's
+ * (`spellDescription`, #675): notes, else blurb, read by the shared rule-text reader, so notes in blocks show; null
+ * with neither.
  */
-export function spellBookEntry(choice: SpellChoice, keys: readonly string[], atLevel: number): { headings: { label: string; text: string }[]; description: string[]; source: string } {
-  const all = spellHeadings(choice, keys, atLevel);
-  const rules = all.find((h) => h.label === 'Rules')?.text;
-  return { headings: all.filter((h) => h.label !== 'Rules'), description: rules ? [rules] : [], source: pageOf(choice.entry?.data ?? {}, keys) };
+export function spellBookEntry(choice: SpellChoice, keys: readonly string[], atLevel: number): { headings: { label: string; text: string }[]; rules: RuleText | null; source: string } {
+  const { text: rules, source } = spellDescription(choice, keys);
+  return { headings: spellHeadings(choice, keys, atLevel).filter((h) => h.label !== 'Rules'), rules, source };
 }
 
 /** The count at this level from `known.byLevel` (the highest row at or under the level); 0 without one. */
@@ -344,6 +346,42 @@ function knownCount(known: Record<string, unknown>, level: number): number {
   const rows = Array.isArray(known.byLevel) ? known.byLevel.filter(isRecord) : [];
   const row = rows.filter((r) => typeof r.level === 'number' && r.level <= level).sort((a, b) => (b.level as number) - (a.level as number))[0];
   return row && typeof row.count === 'number' && Number.isInteger(row.count) && row.count > 0 ? row.count : 0;
+}
+
+/**
+ * A caster's cantrip group at a level (the magic loop, MG1; mg-7 to mg-9): its `known` block's spells at the block's list
+ * level, `ready` 'always' (cast at will) or 'prepared' (chosen each day in their own group in Prepare). `size` is a
+ * prepared group's places a day; an always-ready group's known count (the views list the book's, whatever it is).
+ */
+export interface CantripGroup {
+  /** The list level the group's spells sit at (`known.listLevel`, 0 by default). */
+  level: number;
+  ready: 'always' | 'prepared';
+  size: number;
+  /** `known.usesPerDay`: each spell's uses a day; null without one. */
+  usesPerDay: number | null;
+}
+
+/** A `memorise` the reader can read: "all", or a whole number of 1 or more; anything else is none. */
+const memoriseOf = (value: unknown): 'all' | number | null => (value === 'all' ? 'all' : typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null);
+
+/**
+ * The one reader of how a class's cantrips are ready (mg-7, mg-8, mg-9): null for a class without `known` (or with its
+ * option off). `memorise` "all" is always ready; a number is prepared, that many a day; a `byLevel` row's own `memorise`
+ * wins from its level up (the highest row at or under the level that carries one); none is always ready (the silent
+ * default, mg-8). Only a number makes a group prepared, so its size is always that number.
+ */
+export function cantripGroupOf(spellcasting: unknown, level: number, choices: Readonly<Record<string, string>> = {}): CantripGroup | null {
+  const known = isRecord(spellcasting) && isRecord(spellcasting.known) ? spellcasting.known : null;
+  if (!known || (known.option !== undefined && !optionIsOn(known.option, choices))) return null;
+  const rows = (Array.isArray(known.byLevel) ? known.byLevel.filter(isRecord) : []).filter((r) => typeof r.level === 'number' && r.level <= level && memoriseOf(r.memorise) !== null);
+  const row = rows.sort((a, b) => (b.level as number) - (a.level as number))[0];
+  const memorise = (row ? memoriseOf(row.memorise) : null) ?? memoriseOf(known.memorise);
+  const count = knownCount(known, level);
+  const at = typeof known.listLevel === 'number' && Number.isInteger(known.listLevel) && known.listLevel >= 0 ? known.listLevel : 0;
+  const uses = known.usesPerDay;
+  const usesPerDay = typeof uses === 'number' && Number.isInteger(uses) && uses > 0 ? uses : null;
+  return typeof memorise === 'number' ? { level: at, ready: 'prepared', size: memorise, usesPerDay } : { level: at, ready: 'always', size: count, usesPerDay };
 }
 
 /** A table row's range: "1–2", "3"; '' without numbers. */
@@ -473,7 +511,8 @@ export function firstSpellsPlan(
   // The step holds the pick alone until a list is picked (cl-4), a kindred's grant too.
   const kindredFirst = race && isRecord(race.data.firstSpells) && !waiting ? race.data.firstSpells : null;
   const classId = klass.packEntryId;
-  const listId = classPart ? (lists.length > 0 ? (listPicked ?? '') : text(classPart.casting.listId)) : '';
+  // A minor-only caster (pp-13) has no list of its own: its `known.listId` is the list it casts from.
+  const listId = classPart ? (lists.length > 0 ? (listPicked ?? '') : text(classPart.casting.listId) || knownListId(classPart.casting)) : '';
   const keys = [classId, listId].filter(Boolean);
   // The levels hold only spells in play (the shared reader): one an option switches off is on no level, so a level
   // may be empty, and the step never asks for picks from it (of-2's safety net, below).
@@ -484,6 +523,13 @@ export function firstSpellsPlan(
   const byLevel = classPart ? withSwaps(classList, patron, classId, (id) => inPlay.has(id), classListOf).list : classList;
   const levelOf = (id: string) => [...byLevel.entries()].find(([, ids]) => ids.includes(id))?.[0] ?? anyListLevel(id, setting.lists, setting.spells);
   const classListEntry = setting.lists.find((l) => l.packEntryId === listId) ?? null;
+  // The list the `known` picks come from (pp-13): `known.listId`, else the class's own (the one picked, cl-4).
+  const knownFrom = (classPart && isRecord(classPart.casting.known) ? text(classPart.casting.known.listId) : '') || listId;
+  const knownListEntry = knownFrom === listId ? classListEntry : (setting.lists.find((l) => l.packEntryId === knownFrom) ?? null);
+  const knownByLevel =
+    knownFrom === listId
+      ? byLevel
+      : new Map([...classSpellList('', knownFrom, setting.lists, entriesInPlay(setting.spells))].map(([at, ids]) => [at, ids.filter((id) => !off.has(id))] as const));
   const choice = (id: string, at = levelOf(id)) => spellChoice(id, at, setting.spells, keys, level, classListEntry);
 
   const given = classPart ? givenIds(classPart.first).map((id) => choice(id)) : [];
@@ -505,7 +551,8 @@ export function firstSpellsPlan(
     const n = knownCount(known, level);
     // Any list level the class's list has (of-6, G-119: glamours or runes kept at level 1); 0 by default.
     const at = typeof known.listLevel === 'number' && Number.isInteger(known.listLevel) && known.listLevel >= 0 ? known.listLevel : 0;
-    if (n > 0) cantrips = pickPlan(n, (byLevel.get(at) ?? []).map((id) => choice(id, at)));
+    const knownKeys = [classId, knownFrom].filter(Boolean);
+    if (n > 0) cantrips = pickPlan(n, (knownByLevel.get(at) ?? []).map((id) => spellChoice(id, at, setting.spells, knownKeys, level, knownListEntry)));
   }
 
   // Learned at level N (dec-1b): each level of `learnByLevel` from 2 to this one, from the spell levels the class casts
@@ -528,11 +575,11 @@ export function firstSpellsPlan(
   const magic = fromKindred || (classShows && type !== 'book' && type !== 'divine');
   // Powers, runes or knacks are named by their list (the pack's word); a book's or prayers' known block, and a level-0
   // known block beside first spells on any class, by the list's name for its level (lv-1, pf-22), else "Level 0".
-  const listName = classListEntry?.name.trim() ?? '';
+  const listName = knownListEntry?.name.trim() ?? '';
   const knownLevel = isRecord(known) && typeof known.listLevel === 'number' ? known.listLevel : 0;
   const hasFirst = !!casting && isRecord(casting.firstSpells);
   const knownByList = !!(type !== 'book' && type !== 'divine' && listName && (knownLevel > 0 || !hasFirst));
-  const knownName = levelNameOf(classListEntry, knownLevel);
+  const knownName = levelNameOf(knownListEntry, knownLevel);
   const knownTitle = knownByList ? listName : levelWord(knownName, knownLevel, 'title');
   return {
     classId,

@@ -8,7 +8,7 @@
 // devices can't both spend the last casting; the GM's set goes through set_spells, which refuses anyone else.
 import { defineCommand, failed, fromError, fromWrite, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { preparedProblem, readPlay, type CharacterPlay, type PreparedSpell } from './playState.ts';
+import { preparedProblem, readPlay, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
 
@@ -57,10 +57,20 @@ export function nextReady(play: Pick<CharacterPlay, 'prepared' | 'chosen'>): Pre
 /**
  * Whether the character's first spells are open (fsr-1, fsr-7): never rested (nor set by the GM by hand) and nothing
  * cast today. While open, a choice in Prepare is ready at once. Never stored: a cast closes them and its Undo opens
- * them again with no write of its own. The one place the rule is written.
+ * them again with no write of its own. The one place the rule is written. An always-ready glimmer's cast (level 0,
+ * not in the ready list, as cast_spell reads it) leaves them open: it is never chosen in Prepare, so fsr-7's reason
+ * doesn't apply (sitting C, M3).
  */
-export function firstSpellsOpen(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast'>): boolean {
-  return !play.restedOnce && !Object.values(play.spellsCast).some((n) => n > 0);
+export function firstSpellsOpen(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast'> & { prepared?: readonly PreparedSpell[] }): boolean {
+  const ready = new Set((play.prepared ?? []).map((p) => castKey(p.level, p.spell)));
+  const glimmer = (key: string) => key.startsWith('0:') && !ready.has(key);
+  return !play.restedOnce && !Object.entries(play.spellsCast).some(([key, n]) => n > 0 && !glimmer(key));
+}
+
+/** Whether a cast of `spell` at `level` closes the first spells (fsr-8's toast sentence): open now, and not after it. */
+export function castClosesFirstSpells(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast' | 'prepared'>, spell: string, level: number): boolean {
+  const key = castKey(level, spell);
+  return firstSpellsOpen(play) && !firstSpellsOpen({ ...play, spellsCast: { ...play.spellsCast, [key]: (play.spellsCast[key] ?? 0) + 1 } });
 }
 
 /** The spells after a rest that brings magic back (piece D): the chosen set ready, nothing chosen anew, no casts. */
@@ -94,15 +104,16 @@ function listProblem(list: PreparedSpell[]): string | null {
 export const chooseSpells = defineCommand({
   name: 'character.chooseSpells',
   log: 'simple',
-  target: (input: { character: Target; chosen: PreparedSpell[] | null; slots: number[] }) => input.character,
+  /** `glimmers`: a prepared cantrip group's room (`cantripGroupOf`), so its level-0 choices fit (SB-3); none without one. */
+  target: (input: { character: Target; chosen: PreparedSpell[] | null; slots: number[]; glimmers?: GroupRoom | null }) => input.character,
   allowed: (user, character) => mayChange(user, character),
   run: async (db, _user, input): Promise<CommandResult<PreparedSpell[] | null>> => {
     if (input.chosen) {
-      const problem = listProblem(input.chosen) ?? preparedProblem(input.chosen, input.slots);
+      const problem = listProblem(input.chosen) ?? preparedProblem(input.chosen, input.slots, input.glimmers ?? null);
       if (problem) return failed(problem);
     }
     // Read first: open or not decides where the list goes (a missing row reads as open).
-    const found = await db.from('character_play').select('spells_cast, rested_once').eq('actor_id', input.character.id).maybeSingle();
+    const found = await db.from('character_play').select('prepared, spells_cast, rested_once').eq('actor_id', input.character.id).maybeSingle();
     if (found.error) return fromError(found.error);
     const atOnce = input.chosen !== null && firstSpellsOpen(readPlay(found.data));
     const change = atOnce ? { prepared: input.chosen as unknown as Json, chosen: null } : { chosen: input.chosen as unknown as Json };
@@ -139,7 +150,43 @@ export const sameAsYesterday = defineCommand({
   },
 });
 
-type CastInput = { character: Target; spell: string; level: number; /** The spell's name, for a refusal's words. */ name?: string };
+type CastInput = {
+  character: Target;
+  spell: string;
+  level: number;
+  /** The spell's name, for a refusal's words. */
+  name?: string;
+  /**
+   * An always-ready glimmer's uses a day (`known.usesPerDay`; MG3, SB-5): the database cannot read the pack, so the cast
+   * passes the limit; it is taken only at level 0, a whole number from 1 to 99. Left out, an always-ready glimmer casts
+   * at will.
+   */
+  usesPerDay?: number | null;
+  /**
+   * The light the cast starts (the magic loop, MG6; SB-8): its light type, how long it burns (null: until put out) and
+   * when it warns, worked out from the pack (`spellLight`), since the database cannot read it. Lit under the spell's
+   * name with no item line; the light lit before is put out with its time kept. Left out: the cast lights nothing.
+   * Only a cast passes it: the Undo gives the light before back by itself, while the light is still the spell's.
+   */
+  light?: { typeId: string; seconds: number | null; warnSeconds: number | null } | null;
+};
+
+/** The cast_spell call's arguments: the uses a day and the light only when given (the light only with a cast). */
+const castArgs = (input: CastInput, change: 1 | -1) => ({
+  actor: input.character.id,
+  spell: input.spell,
+  spell_level: input.level,
+  change,
+  ...(input.usesPerDay != null ? { uses_per_day: input.usesPerDay } : {}),
+  ...(change === 1 && input.light
+    ? {
+        light_type: input.light.typeId,
+        light_name: input.name ?? input.spell,
+        ...(input.light.seconds !== null ? { burn_seconds: input.light.seconds } : {}),
+        ...(input.light.warnSeconds !== null ? { warn_seconds: input.light.warnSeconds } : {}),
+      }
+    : {}),
+});
 
 /** The database's refusal in the spell's own name ("Every casting of Mire lamp is spent."). */
 function castResult(result: { data: unknown; error: { code?: string; message: string } | null }, name: string | undefined): CommandResult<Record<string, number>> {
@@ -161,7 +208,7 @@ export const castSpell = defineCommand({
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
-    castResult(await db.rpc('cast_spell', { actor: input.character.id, spell: input.spell, spell_level: input.level, change: 1 }), input.name),
+    castResult(await db.rpc('cast_spell', castArgs(input, 1)), input.name),
 });
 
 /** Undo a cast (the toast's Undo; the simple log): one casting of that spell comes back. */
@@ -171,7 +218,7 @@ export const uncastSpell = defineCommand({
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
-    castResult(await db.rpc('cast_spell', { actor: input.character.id, spell: input.spell, spell_level: input.level, change: -1 }), input.name),
+    castResult(await db.rpc('cast_spell', castArgs(input, -1)), input.name),
 });
 
 /** The three things the GM's set changes; what it leaves out stays as it is. */

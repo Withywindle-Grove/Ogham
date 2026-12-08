@@ -307,6 +307,19 @@
   gap: var(--space-3);
 }
 
+/* With the load, each card under its own heading (fx2-15, B19; frame 72-A1): "Movement" over the speed, the burden's
+   heading over the load; the heading and its card one column, the cards the same height side by side. */
+.sheet__pair-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.sheet__pair-col > .sheet__card {
+  flex: 1;
+}
+
 .sheet__card {
   display: flex;
   flex-direction: column;

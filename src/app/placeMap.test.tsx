@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
+import { addPlaceMap, setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { MAP_TOO_LARGE } from './image.ts';
@@ -72,6 +73,24 @@ describe('+ Map on a place whose pack names a map', () => {
     expect(changed).toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeNull());
+  });
+
+  // Purpose (retro of #651, item 3): the toast's Undo unties this place's map, even when the GM tied another place's
+  // map after it; the other place keeps its map.
+  it("Undo unties this place's map, not another place's tied since", async () => {
+    const mill = { id: 'p-mill', name: 'The Sunken Mill', version: 1 };
+    world.tables.places.push({ id: mill.id, campaign_id: campaign, name: mill.name, description: '', pack_id: 'pack-marsh', pack_entry_id: 'mill', map_asset_id: null, version: 1, undone: false });
+    const user = userEvent.setup();
+    show();
+    await user.upload(screen.getByLabelText("Choose the map's file: harbour-chart.png"), new File(['a chart'], 'harbour-chart.png', { type: 'image/png' }));
+    await screen.findByText('Map added (hidden): The Drowned Harbour');
+    const registry = createAppRegistry();
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: mill, title: 'The mill chart', image: new Blob(['a mill chart'], { type: 'image/png' }) });
+    if (!added.ok) throw new Error(added.message);
+    expect((await runCommand(registry, world.db, gm, setPlaceMap, { campaignId: campaign, place: mill, assetId: added.value })).ok).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.places.find((p) => p.id === harbour.id)?.map_asset_id).toBeNull());
+    expect(world.tables.places.find((p) => p.id === mill.id)?.map_asset_id).toBe(added.value);
   });
 
   // Purpose (B14, p2p-27): when the place's own tie of the pack's picture failed, "+ Map" tries the pack's picture again

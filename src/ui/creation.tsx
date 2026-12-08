@@ -759,6 +759,11 @@ export interface EntrySection {
   content?: ReactNode;
   /** A class of the line's own, for the book format's line (an ability's Roll line, `ABILITY_ROLL_LINE`). */
   lineClass?: string;
+  /**
+   * A block of its own straight after the line (the **act after a line** variant: "Take bonus hit points" after a
+   * trait's Counts line, pp-33; page 66, 66-A1): one plain button, never the accent.
+   */
+  after?: ReactNode;
 }
 
 /** An entry's lead: its one line in words, or a trait's note in pf-18's blocks (tfb-5). */
@@ -774,7 +779,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: string; lead?: EntryLead; description?: readonly string[]; headings: readonly EntrySection[]; onChip?: (id: string) => void }) {
+function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
@@ -811,6 +816,7 @@ function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: 
                 <span className="book-label">{b.name}</span> {b.effect}
               </p>
             ))}
+          {h.after && <div className="entry-panel__after">{h.after}</div>}
         </Fragment>
       ))}
       {lists.map((h) => (
@@ -980,7 +986,14 @@ export function EntryPanel({
   action,
   backIcon,
   headAction,
+  pages,
 }: {
+  /**
+   * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
+   * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
+   * The closed sign and the way back to another entry stay above them. Without it, today's entry (fx2-28, B2).
+   */
+  pages?: (foot: ReactNode) => ReactNode;
   /**
    * A button beside ✕ in the sheet's head (the Player tab's Pin star on an ability's or trait's entry, row P4 of plan
    * test-feedback-2026-11-19; euf-2, page 26's fix 1). Only as a sheet.
@@ -1015,8 +1028,11 @@ export function EntryPanel({
    * block, each on its own line, by `RuleText`; plain words read as before.
    */
   lead?: EntryLead;
-  /** The book's descriptive paragraphs after the blurb (a class's or kindred's `description`), as plain text. */
-  description?: readonly string[];
+  /**
+   * The book's descriptive paragraphs after the blurb (a class's or kindred's `description`), as plain text; an item's
+   * notes may carry their links (pp-10, ItemEntry).
+   */
+  description?: readonly ReactNode[];
   headings: EntrySection[];
   /** Rows after the headings (a spell book's spells), each opening its own entry. */
   list?: EntryListRow[];
@@ -1116,7 +1132,31 @@ export function EntryPanel({
       {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
     </>
   );
-  const body = book ? (
+  // The spread in pages (FX2-11b): the foot's one button beside the page count, as the entry's own foot would hold it.
+  const askButton = closed?.onAsk && !onPick && (
+    <button type="button" className="button-secondary" onClick={closed.onAsk}>
+      Ask the GM to allow it
+    </button>
+  );
+  const pagedBody = pages && (
+    <>
+      {backTop && (
+        <button type="button" className="button-quiet book-back" onClick={onClose}>
+          Back to {backTop}
+        </button>
+      )}
+      {closed && (
+        <div className="entry-panel__closed">
+          <WarningLine>{closed.why}</WarningLine>
+          <p className={book ? 'book-paragraph' : 'entry-panel__lead'}>{closed.note}</p>
+        </div>
+      )}
+      {pages(pickButton || askButton || (!onPick && asSheet && footWord && !backTop ? wayOut(footWord) : null))}
+    </>
+  );
+  const body = pagedBody ? (
+    pagedBody
+  ) : book ? (
     bookBody
   ) : (
     <>
@@ -1141,6 +1181,7 @@ export function EntryPanel({
               <dd>
                 {h.warn && h.text ? <WarningLine>{h.text}</WarningLine> : h.text}
                 {h.content}
+                {h.after && <div className="entry-panel__after">{h.after}</div>}
                 {h.bullets && h.bullets.length > 0 && (
                   <ul className="entry-panel__bullets">
                     {h.bullets.map((b, n) => (
@@ -2123,7 +2164,9 @@ function scrollUnder(target: Element | null | undefined, strip: HTMLElement | nu
   const sheet = target.closest('.dialog');
   const scroller = sheet ?? document.scrollingElement;
   if (!scroller) return;
-  const stuckBottom = (sheet ? sheet.getBoundingClientRect().top + sheet.clientTop : 0) + strip.offsetHeight;
+  // In a pop-up the strip sticks under its head, which stays in view too (FX2-7).
+  const head = sheet?.querySelector<HTMLElement>(':scope > .dialog__head')?.offsetHeight ?? 0;
+  const stuckBottom = (sheet ? sheet.getBoundingClientRect().top + sheet.clientTop + head : 0) + strip.offsetHeight;
   scroller.scrollTop += target.getBoundingClientRect().top - stuckBottom;
 }
 

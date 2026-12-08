@@ -3,11 +3,12 @@
 // plans/test-feedback-2026-11-19.md), on the stand-in database. Invented names and figures.
 //   Purpose:
 //   1. In the view a cursed item's sheet shows the player's words and no "Hidden from players" group, then the GM's
-//      line "Only you see this: …" and "Reveal…" above Give to…; an item with nothing hidden shows neither.
+//      line (the closed eye and the hidden facts, its lead-in "Only you see this:" gone: fxl-2, ⚑ 7 B; SB-7) and
+//      "Reveal…" above Give to…; an item with nothing hidden shows neither.
 //   2. A blade whose only hidden thing is its figure (a magic bonus of −1) carries it in the GM's line, "the true figure
 //      is …", with no "Reveal…" (nothing on the GM's sheet to reveal); the player's own figure in the view leaves out the
 //      −1: the sheet's words, the GM's line aside, are Sam's own sheet's.
-//   3. A cursed blade (its curse a hidden field) reads as M3g2 does: "Only you see this: the true figure is d20 −1,
+//   3. A cursed blade (its curse a hidden field) reads as M3g2 does, less its lead-in: "The true figure is d20 −1,
 //      cursed.", with "Reveal…".
 //   4. The Pack's list in the view shows nothing the player does not see: a hidden charge count reads as the player's
 //      "Charges: ?"; its sheet's GM line gives the count.
@@ -33,6 +34,8 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { hiddenFigures } from './CarrierItems.tsx';
 import { gmLineWords } from './ItemSheet.tsx';
+import { ChargesDialog } from './ChargesDialog.tsx';
+import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { HIDDEN_FROM_PLAYER, type AttackRoll } from '../modules/characters/play.ts';
 
 vi.mock('./services.ts', async () => {
@@ -136,7 +139,10 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     const sheet = within(screen.getByRole('region', { name: 'Moon ring' }));
     expect(sheet.getByText('A plain band of old bronze.')).toBeTruthy();
     // The GM's line words the facts still hidden (K22e): its curse field says both that it's cursed and how.
-    expect(sheet.getByText('Only you see this: cursed, Cold at the full moon.')).toBeTruthy();
+    // Its lead-in is gone (fxl-2, ⚑ 7 B): the closed eye, then the facts, with a capital first letter (SB-7).
+    expect(sheet.getByText('Cursed, Cold at the full moon.')).toBeTruthy();
+    expect(sheet.queryByText(/Only you see this/)).toBeNull();
+    expect(screen.getByRole('region', { name: 'Moon ring' }).querySelector('.gm-line svg')).toBeTruthy();
     // No GM tool on the player's sheet: the hidden group sits behind Reveal….
     expect(sheet.queryByRole('group', { name: 'Hidden from players' })).toBeNull();
     const rows = actions()
@@ -149,6 +155,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
     const rope = within(screen.getByRole('region', { name: 'Coil of rope' }));
     expect(rope.queryByText(/Only you see this/)).toBeNull();
+    expect(screen.getByRole('region', { name: 'Coil of rope' }).querySelector('.gm-line')).toBeNull();
     expect(rope.queryByRole('button', { name: 'Reveal…' })).toBeNull();
   });
 
@@ -158,7 +165,9 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
     const region = screen.getByRole('region', { name: 'Old bronze sword' });
     const sheet = within(region);
-    expect(sheet.getByText(/Magic bonus/)).toBeTruthy();
+    // The copy's bonus, in words (FX2-8): "Bonus −1", never the raw "Magic bonus".
+    expect(sheet.getByText('Bonus')).toBeTruthy();
+    expect(region.textContent).toContain('Bonus −1');
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
     expect(sheet.queryByRole('button', { name: 'Reveal…' })).toBeNull();
     // The player's words: everything on the sheet but the GM's line. No GM figure joins them (no "the true figure", no
@@ -181,7 +190,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(playersWords(screen.getByRole('region', { name: 'Old bronze sword' }))).toBe(inView);
   });
 
-  it('a cursed blade whose −1 Sam\'s copy shows names the curse alone: "Only you see this: cursed.", with Reveal…', async () => {
+  it('a cursed blade whose −1 Sam\'s copy shows names the curse alone: "Cursed.", with Reveal…', async () => {
     world.tables.library_entries.push({
       id: 'entry-bronze-sword',
       pack_id: 'pack-fen',
@@ -201,8 +210,9 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
     const sheet = within(screen.getByRole('region', { name: 'Old bronze sword' }));
     // Some of it shown (the −1, in Sam's copy), some hidden (the curse): the line names only the hidden part.
-    expect(sheet.getByText(/Magic bonus/)).toBeTruthy();
-    expect(sheet.getByText('Only you see this: cursed.')).toBeTruthy();
+    expect(sheet.getByText('Bonus')).toBeTruthy();
+    expect(sheet.getByText('Cursed.')).toBeTruthy();
+    expect(sheet.queryByText(/Only you see this/)).toBeNull();
     expect(sheet.getByRole('button', { name: 'Reveal…' })).toBeTruthy();
   });
 
@@ -211,7 +221,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
     const region = screen.getByRole('region', { name: 'Moon ring' });
     const gmLine = region.querySelector('.gm-line') as HTMLElement;
-    const details = region.querySelector('dl') as HTMLElement;
+    const details = region.querySelector('.item-fields') as HTMLElement;
     expect(gmLine).toBeTruthy();
     expect(details).toBeTruthy();
     expect(details.compareDocumentPosition(gmLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -226,7 +236,8 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(row.textContent).not.toMatch(/hidden|left/);
     await user.click(row);
     const sheet = within(screen.getByRole('region', { name: 'Murky wand' }));
-    expect(sheet.getByText('Only you see this: 3 charges left.')).toBeTruthy();
+    expect(sheet.getByText('3 charges left.')).toBeTruthy();
+    expect(sheet.queryByText(/Only you see this/)).toBeNull();
     expect(sheet.getByRole('button', { name: 'Reveal…' })).toBeTruthy();
     // The GM's Recharge and Reveal the count sit on his own sheet, behind Reveal….
     expect(sheet.queryByRole('button', { name: 'Reveal the count' })).toBeNull();
@@ -299,18 +310,34 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
   });
 });
 
+describe('the charges pop-up keeps its own sentence (fxl-2, ⚑ 7 B)', () => {
+  // Purpose: the GM's line lost its lead-in, but "Only you see this count." on the charges pop-up is another sentence
+  // and stays, for a hidden count.
+  it('"Only you see this count." still shows for a hidden count', () => {
+    const wand = { id: 'line-murky-wand', name: 'Murky wand', category: 'wand', details: {}, chargesHidden: true } as unknown as InventoryLine;
+    const carrier = { actorId: wren, locationId: null, name: 'Wren', ownerUserId: sam } as unknown as NamedCarrier;
+    const rules = { hidden: true, dice: { wand: '2d6' }, rechargeable: false };
+    render(<ChargesDialog db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } }} line={wand} rules={rules} campaignId={campaign} carrier={carrier} busy={false} run={async () => true} onDone={() => undefined} />);
+    expect(screen.getByText('Only you see this count.')).toBeTruthy();
+  });
+});
+
 describe("the GM's line's words (pure)", () => {
+  // Purpose: M3g2's form less its lead-in (fxl-2, ⚑ 7 B; SB-7): the facts joined by commas, a capital first letter and a
+  // closing full stop.
   it("follows M3g2's form: the true figure first, then the hidden values, then the count; null when nothing is hidden", () => {
     expect(gmLineWords([], null, [])).toBeNull();
-    expect(gmLineWords([{ label: 'Cursed', value: 'Yes' }], null, ['the true figure is d20 −1'])).toBe('Only you see this: the true figure is d20 −1, cursed.');
+    expect(gmLineWords([{ label: 'Cursed', value: 'Yes' }], null, ['the true figure is d20 −1'])).toBe('The true figure is d20 −1, cursed.');
     // M3g's form: the values, a yes-or-no field by its name, a "no" left out.
     expect(gmLineWords([{ label: 'True name', value: 'Ring of the Drowned Bell' }, { label: 'Fields', lines: [{ label: 'Saves', value: '+1 to saves.' }] }, { label: 'Cursed', value: 'Yes' }, { label: 'Magic', value: 'No' }], null, [])).toBe(
-      'Only you see this: Ring of the Drowned Bell, +1 to saves, cursed.',
+      'Ring of the Drowned Bell, +1 to saves, cursed.',
     );
-    expect(gmLineWords([], { total: 5, spent: false, used: 2 }, [])).toBe('Only you see this: 3 charges left.');
-    expect(gmLineWords([], { total: 2, spent: false, used: 1 }, [])).toBe('Only you see this: 1 charge left.');
-    expect(gmLineWords([], { total: null, spent: false, used: 0 }, [])).toBe('Only you see this: charges not set.');
-    expect(gmLineWords([], { total: 2, spent: true, used: 2 }, [])).toBe('Only you see this: spent.');
+    expect(gmLineWords([], { total: 5, spent: false, used: 2 }, [])).toBe('3 charges left.');
+    expect(gmLineWords([], { total: 2, spent: false, used: 1 }, [])).toBe('1 charge left.');
+    expect(gmLineWords([], { total: null, spent: false, used: 0 }, [])).toBe('Charges not set.');
+    expect(gmLineWords([], { total: 2, spent: true, used: 2 }, [])).toBe('Spent.');
+    // A long line of hidden facts keeps its one closing full stop and its one capital.
+    expect(gmLineWords([{ label: 'Cursed', value: 'Yes' }], { total: 999, spent: false, used: 0 }, ['the true figure is d20 −1'])).toBe('The true figure is d20 −1, cursed, 999 charges left.');
   });
 
   it("a weapon's hidden figure is its true to-hit roll, then each hidden note; without rolls, what the hidden parts add", () => {

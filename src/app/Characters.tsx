@@ -36,7 +36,7 @@ import {
 import { RetiredBanner } from './Retired.tsx';
 import { aClass, GuidedCreation, guidedStepCount, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
 import { loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
-import { characterAcBonuses, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, pickedBonuses, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
 import { StartingGear } from './StartingGear.tsx';
 import { LanguagesStep } from './LanguagesStep.tsx';
@@ -57,7 +57,7 @@ import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts'
 import { undoLatest } from '../core/undo.ts';
 import { ownedByWeaponSkills, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { grantedWords, grantTraitGear, traitUnchanged, undoTraitGear } from './traitGear.ts';
-import { entryRollPlan, rolledSpellOf, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
+import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
 import { detailLines, detailsOf, detailsStepExists, isLong, nameTablesOf, NO_TABLES, physicalOf, rangeOf, rollWords, rowOf, rowWords, type CharacterDetails } from '../modules/characters/kindredTables.ts';
 import { APP_WHY, languageText, laterSteps, packWhy, requiredSteps, settingLanguages, stepGuide, toFinishName, toFinishOf, type GuideStep } from '../modules/characters/creationGuide.ts';
@@ -586,11 +586,14 @@ function CreateCharacterSteps({
   // The expertise points picked so far (G-208): the class skills' figures follow them.
   const settingFilled = chosen && setting ? settingFills(setting, { level, scores: chosen.scores, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null, ...(stepPicks.expertise ? { expertise: stepPicks.expertise } : {}) }, fieldDefs) : null;
   const baseFills = settingFilled?.filled ?? {};
-  // The kindred's and class's AC bonuses (cs-7): those that count unarmoured join creation's AC and its parts.
-  const acBonuses = chosen && setting ? characterAcBonuses(setting, { level, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null }) : [];
-  const guidedFills = chosen && setting ? withCreationAc(setting, baseFills, fieldDefs, acBonuses) : {};
+  // The kindred's, class's and picked traits' AC bonuses (cs-7, pp-14): those that count unarmoured join creation's AC
+  // and its parts, the traits picked so far included, so a new character's AC matches the sheet's (review of #651, #626).
+  const acBonuses = chosen && setting ? characterAcBonuses(setting, { level, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null }, pickedBonuses(setting, { fields: fieldInputs, raceRef: chosen.race?.packEntryId ?? null }, fieldDefs)) : [];
+  // The class's armour class by level (pp-8): creation's base with nothing worn, as the sheet's.
+  const classAc = chosen && setting ? characterClassAc(setting, { level, classRef: chosen.klass.packEntryId }) : null;
+  const guidedFills = chosen && setting ? withCreationAc(setting, baseFills, fieldDefs, acBonuses, classAc) : {};
   // AC's parts beside it on Derived fields (ct-5), when the AC is the unarmoured one worked out at creation.
-  const acParts = setting && baseFills.ac === undefined && guidedFills.ac !== undefined ? creationAcParts(setting, guidedFills, (key) => abilityNames(setting.rulesSets, fieldDefs)(key).long, acBonuses) : null;
+  const acParts = setting && baseFills.ac === undefined && guidedFills.ac !== undefined ? creationAcParts(setting, guidedFills, (key) => abilityNames(setting.rulesSets, fieldDefs)(key).long, acBonuses, classAc) : null;
   // And what the race says beside a figure (a save's bonus by CON, a skill target in a situation; fills.ts raceNotes).
   const derivedNotes: Record<string, string> = { ...(settingFilled?.notes ?? {}), ...(acParts ? { ac: acParts } : {}) };
   // A derived field's breakdown (bq-2: every worked-out figure tappable wherever it appears): the full sheet's words,
@@ -599,7 +602,7 @@ function CreateCharacterSteps({
   const derivedBreakdown = (key: string, label: string): { title: string; lines: string[] } | null => {
     const fill = fieldDefs.find((f) => f.key === key)?.fill?.trim();
     if (!fill || !explainDraft || !setting) return null;
-    return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses) : explainDraft(fill) };
+    return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses, classAc) : explainDraft(fill) };
   };
   // The HP prompt says what to roll and what to add (A6; words batch 1, §2).
   const hpAsk = rules && hpRequiredOf(rules.settings)
@@ -1495,6 +1498,7 @@ function CreateCharacterSteps({
           proficiency={weapons.proficiency}
           allowed={weapons.allowed}
           damageRule={weapons.damage}
+          rulesSets={setting.rulesSets}
           chosen={stepPicks.weaponSkills ?? []}
           onPicks={(picks) => setStepPicks((was) => ({ ...was, weaponSkills: picks }))}
           carried={[]}
@@ -1612,6 +1616,7 @@ function CreateCharacterSteps({
           list={trait.list}
           chosen={pickNow}
           rollPlan={(entry) => entryRollPlan(entry.spellRoll, setting.all)}
+          powerSpell={(spellId) => powerSpell(spellId, setting.all)}
           rolled={keptRoll !== undefined ? keptRoll : rolledSpellOf(later.creation, trait.id, pickNow.flatMap((p) => ('entryId' in p ? [p.entryId] : [])).find((id) => trait.list.entries.find((e) => e.id === id)?.spellRoll) ?? null)}
           onPicks={(picks, rolled) => setStepPicks((was) => ({ ...was, traits: { ...was.traits, [trait.id]: picks }, traitSpells: { ...was.traitSpells, [trait.id]: rolled } }))}
           {...traitLines(trait.list)}

@@ -101,12 +101,15 @@ const QUAY_STEPS = {
   playerView: { name: 'Worn steps', text: 'Slick with weed.' },
 };
 
+/** The rushlight's rule (pp-15; invented): two link marks, one to a thing the setting holds, one to a thing it doesn't. */
+const RUSHLIGHT_NOTES = 'Lights a 30-foot circle. Dropped in a fight, it goes out on 1–2 on a d6. Lit from a [[item:storm-lantern|storm lantern]] or a [[item:tinder-box|tinder box]].';
+
 /**
  * A GM, a player with a character, invented fen rules (a creeping turn mode with a wandering check every 2 turns, and
  * seasonal weather the players roll) and an invented harbour whose own check stands in on every move. A session runs
  * and the expedition is under way. `hideExploration` marks the rules set's exploration GM-only.
  */
-async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wade'; rules?: boolean; rushlights?: boolean; reedLamps?: boolean; oilLamps?: boolean } = {}) {
+async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wade'; rules?: boolean; rushlights?: boolean; reedLamps?: boolean; oilLamps?: boolean; lightNotes?: boolean } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -209,7 +212,10 @@ async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wad
       pack_id: 'pack-fen',
       data: { exploration: { ...exploration, gmOnly: true } },
     });
-  entry('pack-fen', 'lightType', 'rushlight', 'Rushlight', { duration: 6, unit: 'turn', consumed: true });
+  // `lightNotes` (pp-15, 64-B2): the rushlight's rule in its `notes`, one link mark to a thing the setting holds and one
+  // to a thing it doesn't.
+  entry('pack-fen', 'lightType', 'rushlight', 'Rushlight', { duration: 6, unit: 'turn', consumed: true, ...(options.lightNotes ? { notes: RUSHLIGHT_NOTES } : {}) });
+  if (options.lightNotes) entry('pack-fen', 'item', 'storm-lantern', 'Storm lantern', { category: 'gear', description: 'A shuttered lantern of horn and brass.' });
   entry('pack-fen', 'lightType', 'reed-lamp', 'Reed lamp', { duration: 4, unit: 'turn', consumed: true });
   entry('pack-fen', 'lightType', 'oil-lamp', 'Oil lamp', { duration: 4, unit: 'turn', consumed: true });
   entry('pack-fen', 'table', 'spring-sky', 'Spring sky', {
@@ -653,7 +659,7 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   });
 
   // Purpose: Light opens a pop-up with the group's light state as a labelled line ("No light." in a turn mode with
-  // nothing lit), and no rule (the pack format gives a light no words).
+  // nothing lit), and no rule: in the dark no light type is named (pp-15).
   it('opens Light with the group’s light', async () => {
     const { sam } = await table({ rules: true });
     const user = await openScene(sam);
@@ -696,6 +702,47 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     await user.click(await factNamed('Light'));
     const pop = await sheet('Light');
     expect(pop.queryByRole('button', { name: 'Light' })).toBeNull();
+  });
+
+  // Purpose (pp-15, 64-B2): with a light lit whose type has `notes`, the Light pop-up says them under the state as the
+  // labelled line "The rule.", its link marks as their labels (one the setting holds opens its entry); the foot is as
+  // built: no Light button while the light is lit.
+  it('says the lit light’s rule from its notes under the state, its foot as built', async () => {
+    const { sam, wren, tag } = await table({ rules: true, rushlights: true, lightNotes: true });
+    world.signInAs(sam);
+    await world.db
+      .rpc('light_light' as never, { actor: wren, line: 'line-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never)
+      .setHeader('x-grimoire-command', tag('light.light'));
+    const user = await openScene(sam);
+    await user.click(await factNamed('Light'));
+    const pop = await sheet('Light');
+    const rule = pop.getByText('The rule.').closest('p')!;
+    expect(rule.textContent).toBe('The rule.Lights a 30-foot circle. Dropped in a fight, it goes out on 1–2 on a d6. Lit from a storm lantern or a tinder box.');
+    // The state stands above it, and no book-format rule is drawn.
+    const lines = [...pop.getByText('The rule.').closest('.fact-sheet')!.querySelectorAll('.book-line')].map((l) => l.querySelector('.book-label')!.textContent);
+    expect(lines.at(-1)).toBe('The rule.');
+    expect(lines.length).toBeGreaterThan(1);
+    expect(pop.queryByRole('heading', { name: 'The rule' })).toBeNull();
+    expect(rule.textContent).not.toContain('[[');
+    expect(pop.queryByRole('button', { name: 'Light' })).toBeNull();
+    // A link the setting holds opens its book entry; one it doesn't is plain words.
+    expect(within(rule).queryByRole('link', { name: 'tinder box' })).toBeNull();
+    await user.click(within(rule).getByRole('link', { name: 'storm lantern' }));
+    expect(await screen.findByRole('dialog', { name: 'Storm lantern' })).toBeTruthy();
+  });
+
+  // Purpose (pp-15): a lit light whose type has no `notes` has no "The rule." line.
+  it('has no rule line for a lit light with no notes', async () => {
+    const { sam, wren, tag } = await table({ rules: true, rushlights: true });
+    world.signInAs(sam);
+    await world.db
+      .rpc('light_light' as never, { actor: wren, line: 'line-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never)
+      .setHeader('x-grimoire-command', tag('light.light'));
+    const user = await openScene(sam);
+    await user.click(await factNamed('Light'));
+    const pop = await sheet('Light');
+    expect(pop.getByText(/rushlight\./i)).toBeTruthy();
+    expect(pop.queryByText('The rule.')).toBeNull();
   });
 
   // Purpose (PL8, the local review): while the player's light can't be read, the Light pop-up has no Light button.

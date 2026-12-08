@@ -1,47 +1,20 @@
-// An item's full entry at creation (R3-10, 2026-11-08: "the pack's full text"), opened from a weapon skill's row or a
-// shop row: the pack's description (and notes), then its qualities, damage and use, cost and weight as kv lines (the
-// Pack tab's item sheet's `Lines kv`, #552), then the source, then Pick at the foot (the EntryPanel's). Nothing of the
-// app's own words beyond the labels; a part the pack doesn't give is left out.
+// An item's full entry at creation (R3-10, 2026-11-08: "the pack's full text"), opened from a weapon skill's row, a
+// shop row or the GM's stock table: the item's fields from the one reader the Pack's pop-up reads too (FX2-8, #749;
+// `itemFields`): the description, the kind's lines, every quality in full, Cost and Weight; then the source, then Pick at
+// the foot (the EntryPanel's). A part the pack doesn't give is left out.
 import type { ReactNode } from 'react';
-import type { Line } from '../modules/library/describe.ts';
 import type { DamageRule } from '../modules/characters/weaponDamage.ts';
-import { weaponLine } from '../modules/characters/weaponSkills.ts';
+import { itemFields } from '../modules/library/itemFields.ts';
 import { EntryPanel } from '../ui/creation.tsx';
-import { priceText } from './AddItem.tsx';
-import { Lines } from './RulesBrowser.tsx';
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-const words = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
+import { ItemFieldLines } from './ItemFields.tsx';
+import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
 
 interface ItemLike {
   packEntryId: string;
   name: string;
   data: Record<string, unknown>;
-}
-
-/**
- * The entry's parts in the ruled order (R3-10): description paragraphs (the pack's `description`, else its `blurb`,
- * then `notes`), the kv lines (Qualities, Damage and use, Cost, Weight) and the source.
- */
-export function itemEntryParts(item: ItemLike, { damageRule = null, cost }: { damageRule?: DamageRule | null; cost?: string } = {}): { paragraphs: string[]; lines: Line[]; source: string } {
-  const d = item.data;
-  const weapon = isRecord(d.weapon) ? d.weapon : null;
-  const paragraphs = [text(d.description) || text(d.blurb), text(d.notes)].filter(Boolean);
-  // The tags and hands are in Damage and use (weaponLine); qualities are the pack's own list.
-  const qualities = [...words(d.qualities), ...(weapon ? words(weapon.qualities) : [])];
-  const use = weapon ? weaponLine(item, damageRule) : '';
-  const price = cost ?? priceText(d.value);
-  const weightCoin = typeof d.weightCoin === 'number' ? d.weightCoin : null;
-  const slots = typeof d.slots === 'number' ? d.slots : null;
-  const weight = [weightCoin !== null ? `${weightCoin} coins` : '', slots !== null ? `${slots} ${slots === 1 ? 'slot' : 'slots'}` : ''].filter(Boolean).join(', ');
-  const lines: Line[] = [
-    ...(qualities.length > 0 ? [{ label: 'Qualities', value: [...new Set(qualities)].join(', ') }] : []),
-    ...(use ? [{ label: 'Damage and use', value: use }] : []),
-    ...(price ? [{ label: 'Cost', value: price }] : []),
-    ...(weight ? [{ label: 'Weight', value: weight }] : []),
-  ];
-  return { paragraphs, lines, source: text(d.source) };
+  /** The pack it is from: a link in its notes naming no pack is looked for there first (pp-10). */
+  packId?: string;
 }
 
 /** The item's entry as a sheet (or beside the list), Pick at its foot (the EntryPanel's); `extra` after the source. */
@@ -55,6 +28,8 @@ export function ItemEntry({
   onClose,
   asSheet = true,
   extra,
+  links,
+  rulesSets = [],
 }: {
   item: ItemLike;
   damageRule?: DamageRule | null;
@@ -66,16 +41,29 @@ export function ItemEntry({
   onClose: () => void;
   asSheet?: boolean;
   extra?: ReactNode;
+  /**
+   * The reader of a link's book entry over this person's setting (useLinkDetails): the notes' link marks open their
+   * entries (pp-10). Without it every link is its label.
+   */
+  links?: LinkDetails | null;
+  /** The setting's rules sets, lowest first: the qualities' words, the category's word, the coins (FX2-8). */
+  rulesSets?: readonly Record<string, unknown>[];
 }) {
-  const parts = itemEntryParts(item, { damageRule, cost });
+  const parts = itemFields(item, { damageRule, rulesSets, ...(cost !== undefined ? { cost } : {}) });
+  // The item's own description reads in italic, its notes after it upright (frames 72-B4, B5).
+  const described = [item.data.description, item.data.blurb].some((d) => typeof d === 'string' && d.trim() !== '') ? 1 : 0;
   return (
     <EntryPanel
       name={item.name}
-      description={parts.paragraphs}
+      description={parts.paragraphs.map((paragraph, n) => (
+        <span key={n} className={n < described ? 'item-fields__desc' : undefined}>
+          <LinkedNote text={paragraph} home={item.packId ?? null} links={links} />
+        </span>
+      ))}
       headings={[]}
       extra={
         <>
-          {parts.lines.length > 0 && <Lines lines={parts.lines} kv />}
+          <ItemFieldLines fields={parts} />
           {parts.source && <p className="auth__meta item-entry__source">{parts.source}</p>}
           {extra}
         </>

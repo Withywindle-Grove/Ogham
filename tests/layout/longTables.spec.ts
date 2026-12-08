@@ -3,7 +3,8 @@
 //   At tablet width a range's rows sit in two columns, filled down the left first (row 14 tops the right column); at
 //   phone width they sit in one column.
 //   Tapping a range on the bar scrolls the sheet so that range's first row sits just under the bar, and What you
-//   rolled and the bar both stay at the top of the sheet while it scrolls on (#571 round 2: the box is sticky too).
+//   rolled and the bar both stay at the top of the sheet while it scrolls on (#571 round 2: the box is sticky too),
+//   under the sheet's head, which stays in view as every pop-up's does (FX2-7, #748).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -124,7 +125,10 @@ for (const size of SIZES) {
       await bar.getByRole('button', { name: '51–75' }).click();
       const fiftyOne = rowOf(sheet, 51);
       await expect(fiftyOne).toBeInViewport();
-      const sheetBox = (await sheet.boundingBox())!;
+      // The strip sticks just under the sheet's head, which stays in view too (FX2-7, #748): the sheet's top, for the
+      // strip, is its head's foot.
+      const headBox = (await sheet.locator('.dialog__head').boundingBox())!;
+      const sheetBox = { y: headBox.y + headBox.height };
       let barBox = (await strip.boundingBox())!;
       const rowBox = (await fiftyOne.boundingBox())!;
       // The range's first row just under the bar (its padding between), and the bar at the sheet's top.

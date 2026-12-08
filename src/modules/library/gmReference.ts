@@ -19,6 +19,7 @@
 // value) reads "<option's name> · <choice's name>" from the campaign's options ("Initiative ties · Roll again").
 import { groupActions, readPlayerActions } from '../expedition/playerActions.ts';
 import { sourceWords } from './sourceTitles.ts';
+import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
@@ -91,6 +92,13 @@ const words = (value: unknown): string | null => {
   if (isRuleTextBlocks(value)) return ruleTextWords(readRuleText(value).value) || null;
   return null;
 };
+// The same words as paragraphs, one to each line the pack writes (G71, #744): a plain text's line breaks and a text in
+// blocks' list items each stand alone, so a list never runs together. Blank lines are left out.
+const paragraphsOf = (value: unknown): string[] =>
+  (words(value) ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
 const at = (data: Record<string, unknown>, path: string[]): unknown => path.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), data);
 
 /** A page reference: a string as it is, a list of pages as one line (sourceWords); one keyed by class, every class's page. */
@@ -104,21 +112,21 @@ function sourceOf(value: unknown, nameOf: (id: string) => string | undefined): s
 /** One section of the pack as an entry: its words as paragraphs, the rest as lines. Null when it holds nothing. */
 function sectionEntry(key: string, heading: string, value: unknown, nameOf: (id: string) => string | undefined, group: string | null = null): RefEntry | null {
   if (typeof value === 'string') {
-    const text = words(value);
-    return text ? { key, heading, group, paragraphs: [text], lines: [], tableId: null, source: null } : null;
+    const paragraphs = paragraphsOf(value);
+    return paragraphs.length > 0 ? { key, heading, group, paragraphs, lines: [], tableId: null, source: null } : null;
   }
   if (Array.isArray(value)) value = { list: value };
   if (!isRecord(value)) return null;
-  const paragraphs = WORDS.map((k) => words(value[k])).filter((text): text is string => text !== null);
+  const paragraphs = WORDS.flatMap((k) => paragraphsOf(value[k]));
   const rest = Object.fromEntries(Object.entries(value).filter(([k]) => !WORDS.includes(k) || words(value[k]) === null));
   const { lines } = describeEntry({ kind: 'rulesSet', packEntryId: key, name: heading, data: rest }, nameOf, { gm: true });
   if (paragraphs.length === 0 && lines.length === 0) return null;
   return { key, heading, group, paragraphs, lines, tableId: null, source: sourceOf(value.source, nameOf) };
 }
 
-/** A whole entry (a class, an item) as the rules browser describes it. */
-function wholeEntry(entry: PackEntry, nameOf: (id: string) => string | undefined, group: string | null = null): RefEntry | null {
-  const { notes, lines } = describeEntry(entry, nameOf, { gm: true });
+/** A whole entry (a class, an item) as the rules browser describes it; an item's "Category" in the setting's word (fxl-5). */
+function wholeEntry(entry: PackEntry, nameOf: (id: string) => string | undefined, group: string | null = null, categoryOf?: (category: string) => string): RefEntry | null {
+  const { notes, lines } = describeEntry(entry, nameOf, { gm: true, categoryWord: categoryOf });
   if (notes.length === 0 && lines.length === 0) return null;
   return { key: entry.packEntryId, heading: entry.name, group, paragraphs: notes, lines, tableId: null, source: sourceOf(entry.data.source, nameOf) };
 }
@@ -211,7 +219,7 @@ function dungeonsPanel(rulesSets: Record<string, unknown>[], nameOf: (id: string
   return entries;
 }
 
-function equipmentPanel(items: PackEntry[], categories: Map<string, { name: string; order: number }>, nameOf: (id: string) => string | undefined): RefEntry[] {
+function equipmentPanel(items: PackEntry[], categories: Map<string, { name: string; order: number }>, nameOf: (id: string) => string | undefined, categoryWordOf: (category: string) => string): RefEntry[] {
   const categoryOf = (item: PackEntry) => (typeof item.data.category === 'string' ? item.data.category : '');
   const order = [...new Set(items.map(categoryOf))]
     .map((id) => ({ id, name: categories.get(id)?.name ?? tidied(id), order: categories.get(id)?.order ?? 1000 }))
@@ -220,7 +228,7 @@ function equipmentPanel(items: PackEntry[], categories: Map<string, { name: stri
     items
       .filter((item) => categoryOf(item) === category.id)
       .sort((a, b) => a.name.localeCompare(b.name))
-      .flatMap((item) => wholeEntry(item, nameOf, category.name) ?? []),
+      .flatMap((item) => wholeEntry(item, nameOf, category.name, categoryWordOf) ?? []),
   );
 }
 
@@ -239,9 +247,9 @@ function extraPanels(rulesSets: Record<string, unknown>[], topLevel: Record<stri
       if (!title) return;
       const entries = (Array.isArray(panel.entries) ? panel.entries.filter(isRecord) : []).flatMap((entry, e): RefEntry[] => {
         const heading = words(entry.heading);
-        const text = words(entry.text);
-        if (!heading && !text) return [];
-        return [{ key: `${id}:${e}`, heading: heading ?? '', group: null, paragraphs: text ? [text] : [], lines: [], tableId: words(entry.tableId), source: words(entry.source) }];
+        const paragraphs = paragraphsOf(entry.text);
+        if (!heading && paragraphs.length === 0) return [];
+        return [{ key: `${id}:${e}`, heading: heading ?? '', group: null, paragraphs, lines: [], tableId: words(entry.tableId), source: words(entry.source) }];
       });
       if (entries.length > 0 && !panels.some((known) => known.id === `ref:${id}`)) panels.push({ id: `ref:${id}`, title, from: 'book', entries });
     });
@@ -275,6 +283,9 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
       }
     }
   }
+  // An item's "Category" row (fxl-5): the shared rule over every rules set, lowest in the stack first (the highest wins).
+  const allRulesSets = rulesSetsLowestFirst(packs, entries);
+  const categoryWordOf = (category: string) => categoryWord(category, allRulesSets);
 
   return [...packs].reverse().flatMap((pack): RefPack[] => {
     const own = entries.filter((entry) => entry.packId === pack.packId);
@@ -288,7 +299,7 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
       ['combat', combatPanel(rulesSets, nameOf)],
       ['dungeons', dungeonsPanel(rulesSets, nameOf)],
       ['classes', of('class').sort((a, b) => a.name.localeCompare(b.name)).flatMap((entry) => wholeEntry(worded(entry), nameOf) ?? [])],
-      ['equipment', equipmentPanel(of('item').map(worded), categories, nameOf)],
+      ['equipment', equipmentPanel(of('item').map(worded), categories, nameOf, categoryWordOf)],
       ['tables', tables],
     ];
     const panels: RefPanel[] = [

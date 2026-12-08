@@ -4,7 +4,21 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { LibraryPack } from '../modules/library/library.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
-import { importedWords, matchPicked, missingWords, readChosenPack, savePackPictures, updatePreview, withReplacedNotes } from './packImport.ts';
+import { readPackFile } from '../modules/library/packMarkdown.ts';
+import {
+  cameInLine,
+  importedWords,
+  matchPicked,
+  missingWords,
+  oneAtATimeWords,
+  readChosenPack,
+  savePackPictures,
+  stepWords,
+  unclearHead,
+  unclearNotes,
+  updatePreview,
+  withReplacedNotes,
+} from './packImport.ts';
 
 /** A file input's change, as the browser gives it (value is what the input shows as picked). */
 function chosen(files: File[]) {
@@ -211,6 +225,62 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-salt', ownerUserId: gm }, read.pack, read.bundle, shrink);
     expect(pictures.found.map((m) => m.id)).toEqual(['map-harbour']);
     expect(pictures.missing.map((m) => m.id)).toEqual(['map-beach']);
+  });
+
+  // Purpose (B11; FX2-15): the picture save reports after each picture how many are done, of how many, a missing one
+  // counted too, so the import's card can say "Saving its maps: 1 of 2." and fill its bar.
+  it('reports after each picture how many are done, of how many', async () => {
+    const read = await readChosenPack(chosen([await bundleOf({ 'saltwick-island.pack.json': saltwick, 'images/map-harbour.png': 'harbour' })]).event);
+    if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
+    const heard: string[] = [];
+    await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-salt', ownerUserId: gm }, read.pack, read.bundle, asItCame, (done, of) => heard.push(`${done} of ${of}`));
+    expect(heard).toEqual(['1 of 2', '2 of 2']);
+  });
+});
+
+describe("the import's card's words (FX2-15; 72-H1 to H3)", () => {
+  const pack = (kind: string, parts: Record<string, unknown>, meta: Record<string, unknown> = {}) => {
+    const read = readPackFile('mill.pack.json', JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'The Sunken Mill', kind, ...meta }, ...parts }));
+    if (!read.ok) throw new Error(read.message);
+    return read.pack;
+  };
+
+  // Purpose (B11): the step's line counts the maps; the pack's own save is one step, in words with no count.
+  it('says the step: the pack with no count, its maps counted', () => {
+    expect(stepWords({ kind: 'pack' })).toBe('Saving the pack.');
+    expect(stepWords({ kind: 'maps', done: 3, of: 5 })).toBe('Saving its maps: 3 of 5.');
+    expect(stepWords({ kind: 'pack' })).not.toMatch(/\d/);
+  });
+
+  // Purpose (72-H1): a second import while one runs is refused in the frame's words.
+  it('refuses a second import in the frame\'s words', () => {
+    expect(oneAtATimeWords('The Sunken Mill', { kind: 'maps', done: 3, of: 5 })).toBe('One import at a time: The Sunken Mill is still saving its maps.');
+    expect(oneAtATimeWords('The Sunken Mill', { kind: 'pack' })).toBe('One import at a time: The Sunken Mill is still being saved.');
+  });
+
+  // Purpose (B30; 72-H2): what came in is one line, by kind, the last joined with "and".
+  it('says what came in as one line by kind', () => {
+    const mill = pack('adventure', { locations: [{ id: 'sluice', name: 'The Sluice' }, { id: 'loft', name: 'The Loft' }], tables: [{ id: 'sounds', name: 'Mill sounds', rows: [] }] });
+    expect(cameInLine(mill)).toMatch(/^An adventure: [^.]+ and [^.]+\.$/);
+    expect(cameInLine(mill)).toContain('2 places');
+    expect(cameInLine(pack('setting', { items: [{ id: 'rope', name: 'Rope' }] }))).toBe('Setting rules: 1 item.');
+    const rope = pack('homebrew', { items: [{ id: 'rope', name: 'Rope' }] });
+    expect(cameInLine(rope)).toBe('Homebrew: 1 item.');
+    expect(cameInLine({ ...rope, counts: {} })).toBe('Homebrew, with nothing in it yet.');
+    // 999 of a kind reads as a number, never cut.
+    const many = pack('adventure', { locations: Array.from({ length: 999 }, (_, i) => ({ id: `place-${i}`, name: `Place ${i}` })) });
+    expect(cameInLine(many)).toBe('An adventure: 999 places.');
+  });
+
+  // Purpose (72-H2, H3): the fold's head counts the importer's own notes, and an expected note (no fault) is left out.
+  it("the fold's head and lines: the importer's notes, the expected ones left out", () => {
+    expect(unclearHead(1)).toBe("1 thing the pack didn't say clearly");
+    expect(unclearHead(3)).toBe("3 things the pack didn't say clearly");
+    const odd = pack('setting', { items: [{ id: 'rope', name: 'Rope' }], gizmos: [], sheetFields: [] });
+    const notes = unclearNotes(odd);
+    expect(notes.some((note) => note.includes('"gizmos"'))).toBe(true);
+    expect(notes.some((note) => note.includes('"sheetFields"'))).toBe(false);
+    expect(unclearNotes(pack('setting', { items: [{ id: 'rope', name: 'Rope' }] }))).toEqual([]);
   });
 
   // Purpose: the words are the approved ones (IM1's toast; IM1b's one consequence), for one and for several.

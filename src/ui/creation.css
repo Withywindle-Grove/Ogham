@@ -682,6 +682,13 @@ body:has(.creation-step__bar--app) .top-row {
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
+/* The act after a line (pp-33; page 66, 66-A1): one plain button on its own row under the line, about 12 px from the
+   line above and the line under. */
+.entry-panel__after {
+  display: flex;
+  margin-block: var(--space-2) var(--space-3);
+}
+
 /* The entry, formatted (ct-2): the blurb, small-caps headings, bullet lines "name — effect", chips for open classes. */
 .entry-panel__lead {
   margin: 0;
@@ -1619,6 +1626,12 @@ body:has(.creation-step__bar--app) .top-row {
   top: calc(0px - var(--pad));
 }
 
+/* In an open pop-up it sticks under the pop-up's head, which stays in view too (FX2-7; `--dialog-head-block`,
+   Dialog.tsx). */
+.dialog:not(.dialog--preview) .table-sheet__bar {
+  top: calc(var(--dialog-head-block, 0px) - var(--pad));
+}
+
 /* Beside the step (a name table drawn as a panel, the gallery's): no scroll of its own, so the strip stays in its
    place rather than sticking to the page; the panel's own colour. The app opens name tables as sheets. */
 .entry-panel .table-sheet__bar {
@@ -2000,6 +2013,16 @@ body:has(.creation-step__bar--app) .top-row {
 }
 
 /* `.book-line`, `.book-line--sub` and `.book-subhead` live in bookFaces.css, shared with the Scene's pop-ups (P10). */
+
+/* A trait entry's Powers (mg-12; frames 68-E1, 68-E2): the label on its own line, then one line a power, under it. */
+.trait-powers {
+  flex-basis: 100%;
+}
+
+.trait-powers__line {
+  display: block;
+  margin: 0 0 var(--space-1);
+}
 
 .book-list {
   margin: 0 0 var(--space-2);

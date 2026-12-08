@@ -2,7 +2,7 @@
 // the layout page's wreck with Mother Sedge on it (`layout.html?as=gm&placePage=wreck&carries=…`; src/testing/
 // layoutHarness.tsx), in a real browser at 1024 px and 375 px, light and dark. Test pictures under
 // test-results/layout-screens/carries-*.png, to be set beside page 50's frames. Purposes, in plain words:
-//   50-1, 50-2 A. Her piece says "Only you see this." and "Carries: Warden’s lantern, Iron key."; after her row on a
+//   50-1, 50-2 A. Her piece says "Carries: Warden’s lantern, Iron key.", under no label (fxl-2); after her row on a
 //        tablet, in her row under her name on a phone (finding 5; her row is sf-6b's detail row, #205).
 //   50-1, 50-2 B. Her words open her sheet: the place over her name, "Carries", a row a thing with its note, the edit
 //        row; no "Send all" and no accent (finding 1).
@@ -106,9 +106,10 @@ for (const size of SIZES) {
       test('her piece says what she carries, placed for the device', async ({ page }) => {
         await open(page, scheme, '1');
         const carries = 'Carries: Warden’s lantern, Iron key.';
-        // Since sf-6b (#205) her stat line is her own detail row under her piece: the label stays in her piece's words,
-        // and her Carries line sits in her row under her name on a phone, as its own line after her row on a tablet.
-        await expect(page.locator('.place-page__piece', { hasText: SEDGE }).getByText('Only you see this.')).toBeVisible();
+        // Since sf-6b (#205) her stat line is her own detail row under her piece, and since fxl-2 (page 67, 67-4) no
+        // label stands over it; her Carries line sits in her row under her name on a phone, as its own line after her
+        // row on a tablet.
+        await expect(page.getByText(/Only you see/)).toHaveCount(0);
         const row = page.getByRole('button', { name: 'Mother Sedge: read it' });
         if (size.name === 'phone') await expect(row).toContainText(carries);
         else {

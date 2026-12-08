@@ -1,7 +1,7 @@
 // The Scene's band and facts row (plan docs/plans/dec-9-the-whole-scene.md rows S1, S4 and S9; page 16 of the
 // December mockups, approved 2026-11-14, st-1 to st-8). Parts only: they draw what they're given and say what was
 // tapped; SceneTime decides the words (sceneTop.ts) and the accent (sceneWaiting.tsx, accentOwner).
-//   SceneBand: the session line in small capitals, the heading (the one heading that opens the procedure, fl-5), the
+//   SceneBand: the session line in small capitals (the GM's "Session 4." a quiet link to the number, FX2-14), the heading (the one heading that opens the procedure, fl-5), the
 //     date line (the season's icon, the date in small capitals, the light left; itself the tap while the date is
 //     unset, st-2), an optional quiet line under it ("Resumed: …"), then `actions` (S2's icon buttons and Next turn,
 //     or Start / Resume session) and `menu` (⋯, S3's) at its right. On a phone the actions drop under the date.
@@ -62,6 +62,7 @@ export interface TopFold {
 
 export function SceneBand({
   over,
+  overLink = null,
   heading,
   onHeading,
   date,
@@ -71,6 +72,11 @@ export function SceneBand({
   fold = null,
 }: {
   over: string;
+  /**
+   * The GM's session number as a quiet link before `over` (FX2-14; page 72, 72-G2): "Session 4.", underlined as "Set
+   * the date" is, 44 px tall, read aloud "Session 4. Change the number". None on the players' band.
+   */
+  overLink?: { words: string; label: string; onTap: () => void } | null;
   heading: string;
   /** Opens the procedure (fl-5): the heading is then a button. */
   onHeading?: () => void;
@@ -102,7 +108,14 @@ export function SceneBand({
   return (
     <div className="scene-band">
       <div className="scene-band__words">
-        <p className="scene-band__over">{over}</p>
+        <p className="scene-band__over">
+          {overLink && (
+            <button type="button" className="scene-band__over-link" aria-label={overLink.label} aria-haspopup="dialog" onClick={overLink.onTap}>
+              {overLink.words}
+            </button>
+          )}
+          {overLink && over ? ` ${over}` : over}
+        </p>
         <h2 className="scene-band__heading">
           {onHeading ? (
             <button type="button" className="scene-band__heading-button" aria-haspopup="dialog" onClick={onHeading}>
@@ -400,12 +413,14 @@ export function FactsRow({ facts, onOpen, centred = false }: { facts: readonly F
 /**
  * A player's tap on a fact (PL8): the app's centred pop-up in the book's faces, the fact's state as labelled lines (the
  * book's labelled line, as the Weather sheet's), then "The rule" in the book's format with its source. No rule where the
- * player's copy of the setting has no words for it (or keeps them for the GM): the state alone.
+ * player's copy of the setting has no words for it (or keeps them for the GM): the state alone. Light's rule is a
+ * labelled line of its own under the state (`ruleLines`, pp-15), not the book-format rule.
  */
 export function FactSheet({
   title,
   lines,
   rule,
+  ruleLines = null,
   onClose,
   foot = null,
   step = null,
@@ -413,6 +428,8 @@ export function FactSheet({
   title: string;
   lines: readonly FactLine[];
   rule: readonly RuleBlock[];
+  /** Labelled lines drawn by the caller under the state (Light's "The rule.", pp-15: words with link marks). */
+  ruleLines?: ReactNode;
   onClose: () => void;
   /** The pop-up's one act at its foot (Light's "Light", PL8). */
   foot?: ReactNode;
@@ -440,6 +457,7 @@ export function FactSheet({
               {line.words && <DiceWords>{line.words}</DiceWords>}
             </p>
           ))}
+          {ruleLines}
           {rule.length > 0 && (
             <>
               <h3 className="book-subhead">The rule</h3>

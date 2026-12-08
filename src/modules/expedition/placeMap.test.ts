@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, STALE, STALE_CODE, type CurrentUser } from '../../core/commands.ts';
+import { packPicturePath, splitPackPicturePath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
@@ -131,6 +132,50 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
     expect(await loadPlaceMap(world.db, campaign, harbour)).toEqual({ kind: 'none' });
     expect(await loadPackPicture(world.db, 'pack-marsh/harbour-chart')).toBeNull();
     expect((await world.db.storage.from('pack-files').list('pack-marsh')).data).toEqual([]);
+  });
+
+  // Purpose (#769): the path a pack picture is read from is the one it is saved at, taken apart again by the same
+  // module that puts it together.
+  it('a pack picture path splits back into its pack and map', () => {
+    expect(splitPackPicturePath(packPicturePath('pack-marsh', 'harbour-chart'))).toEqual({ folder: 'pack-marsh', name: 'harbour-chart' });
+  });
+
+  // Purpose (#769): saving the very same file a second time still counts as a new save, as the hosted storage's
+  // `updated_at` does, so a read past the cache asks for the new one.
+  it('each upload of a pack picture is a new save, even of the same file', async () => {
+    const wren = world.addPerson('wren@lantern.example', 'Wren');
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: wren, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    world.signInAs(wren);
+    const same = new Blob(['the chart'], { type: 'image/png' });
+    const stamp = async () => (await world.db.storage.from('pack-files').list('pack-marsh')).data?.[0]?.updated_at;
+    expect((await world.db.storage.from('pack-files').upload('pack-marsh/harbour-chart', same)).error).toBeNull();
+    const first = await stamp();
+    expect(first).toBeDefined();
+    expect((await world.db.storage.from('pack-files').upload('pack-marsh/harbour-chart', same)).error).toBeNull();
+    expect(await stamp()).not.toBe(first);
+  });
+
+  // Purpose (#769): the storage keeps a pack picture's first read for a while after a save, so the read asks past that
+  // cache by the picture's last save: an unchanged picture is asked for at the same address (the cache may serve it),
+  // and a picture the pack's owner replaces reads back as the new one at once.
+  it('a replaced pack picture reads back as the new one, past the storage cache', async () => {
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: world.addPerson('wren@lantern.example', 'Wren'), campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    const asked: (string | undefined)[] = [];
+    const from = world.db.storage.from.bind(world.db.storage);
+    (world.db.storage as { from: unknown }).from = (bucket: string) => {
+      const real = from(bucket);
+      return { ...real, download: (path: string, options?: { cacheNonce?: string }) => (asked.push(options?.cacheNonce), real.download(path, options)) };
+    };
+    const first = new Blob(['the chart'], { type: 'image/png' });
+    world.files.set('pack-files/pack-marsh/harbour-chart', first);
+    expect(await loadPackPicture(world.db, 'pack-marsh/harbour-chart')).toBe(first);
+    expect(await loadPackPicture(world.db, 'pack-marsh/harbour-chart')).toBe(first);
+    const redrawn = new Blob(['the chart, redrawn'], { type: 'image/png' });
+    world.files.set('pack-files/pack-marsh/harbour-chart', redrawn);
+    expect(await loadPackPicture(world.db, 'pack-marsh/harbour-chart')).toBe(redrawn);
+    expect(asked[0]).toBeDefined();
+    expect(asked[1]).toBe(asked[0]);
+    expect(asked[2]).not.toBe(asked[1]);
   });
 
   // Purpose: + Map stores the copy as the campaign's map, the GM's alone, ties it to the place and logs the tie;

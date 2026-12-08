@@ -197,9 +197,24 @@ describe('the groups (cr-13)', () => {
         { label: 'Duration', text: '3 rounds' },
         { label: 'Saves', text: 'mire' },
       ],
-      description: ['One foe in range is held fast by the mud until it breaks free.'],
+      rules: 'One foe in range is held fast by the mud until it breaks free.',
       source: 'Fen rules p. 41',
     });
+  });
+
+  // #675 (magic loop review, finding 4): creation's spell pop-up reads the spell's text through the shared rule-text
+  // reader, as the Magic tab does (pf-18), so notes written as blocks show. Invented spells. In plain words:
+  //   * block notes with no blurb show the text, block by block;
+  //   * block notes with a blurb show the full rules, not just the blurb;
+  //   * string notes are unchanged: the same words.
+  it('block notes are read as rule text, never dropped for the blurb (#675)', () => {
+    const choice = (data: Record<string, unknown>): SpellChoice => ({ id: 'bog-lantern', name: 'Bog lantern', level: 1, blurb: '', line: '', entry: { packEntryId: 'bog-lantern', name: 'Bog lantern', data }, levelName: null });
+    const notes = { blocks: [{ p: 'A green lantern hangs in the air.' }, { lead: 'Snuffed', text: 'Water puts it out.' }] };
+    const read = { blocks: [{ kind: 'p', text: 'A green lantern hangs in the air.' }, { kind: 'lead', lead: 'Snuffed', text: 'Water puts it out.' }] };
+    expect(spellBookEntry(choice({ notes }), [], 1).rules).toEqual(read);
+    expect(spellBookEntry(choice({ notes, blurb: 'A floating green light.' }), [], 1).rules).toEqual(read);
+    expect(spellBookEntry(choice({ notes: '  A green lantern hangs in the air. ' }), [], 1).rules).toBe('A green lantern hangs in the air.');
+    expect(spellBookEntry(choice({ range: '30 ft' }), [], 1).rules).toBeNull();
   });
 
   it('cantrips gated by an option appear only when the option is on', () => {

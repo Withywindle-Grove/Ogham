@@ -18,6 +18,7 @@ import {
   burnoutWords,
   douseLight,
   fuelLeft,
+  isCastLight,
   keepLightLit,
   leftWords,
   lightAct,
@@ -41,7 +42,8 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { litWords } from '../modules/expedition/darkness.ts';
-import type { FactLine } from '../modules/expedition/sceneTop.ts';
+import type { FactLine, LightRuleLine } from '../modules/expedition/sceneTop.ts';
+import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
 import { FactSheet } from './SceneBand.tsx';
 import { InfoButton, StackedButton, StackedGroup, Switch, WarningSign } from '../ui/parts.tsx';
 import { StatusRingMark, StatusRingTap } from '../ui/StatusRing.tsx';
@@ -311,8 +313,21 @@ export interface LightUse {
  * no heading, lit or not. The ring leads it: lit, a tap over "Put out"; one light to light, a tap over "Light"; several,
  * "Light…" opening the pick; burnt out, struck through and still, with Refill and Light another under it when each can
  * act. Its name opens the item's sheet (`onOpenItem`). Lit, Keep lit's row is under it, with a holder's Refill.
+ * A light a cast lit (the magic loop, MG6; SB-9; page 68, frames 68-F1 to 68-F3), with no item line: the same block,
+ * its name opening the spell's entry (`onOpenSpell`), no Keep lit row, and "Ended" in place of "Burnt out".
  */
-export function LightInAtHand({ view, onOpenItem = null, use = null }: { view: CharacterLightView; onOpenItem?: (() => void) | null; use?: LightUse | null }) {
+export function LightInAtHand({
+  view,
+  onOpenItem = null,
+  use = null,
+  onOpenSpell = null,
+}: {
+  view: CharacterLightView;
+  onOpenItem?: (() => void) | null;
+  use?: LightUse | null;
+  /** Opens the entry of the spell whose cast lit the light (MG6). */
+  onOpenSpell?: (() => void) | null;
+}) {
   const [picking, setPicking] = useState(false);
   const block = blockOf(view);
   const { light, now, fuel } = view;
@@ -331,10 +346,13 @@ export function LightInAtHand({ view, onOpenItem = null, use = null }: { view: C
     );
   }
   if (!block) return null;
+  // The light a cast lit, lit or ended (68-F1, 68-F2): its name opens the spell's entry, not an item's sheet.
+  const fromSpell = !!light && isCastLight(light) && (block.kind === 'lit' || block.kind === 'burnt');
+  const opener = fromSpell ? onOpenSpell : onOpenItem;
   const name = (text: string) =>
-    onOpenItem ? (
+    opener ? (
       // The light's own item row is left out, so its name opens the item's sheet (frame P1; dec-13 C9).
-      <button type="button" className="light-block__name light-block__name--open" aria-haspopup="dialog" onClick={onOpenItem}>
+      <button type="button" className="light-block__name light-block__name--open" aria-haspopup="dialog" onClick={opener}>
         {text}
       </button>
     ) : (
@@ -373,10 +391,13 @@ export function LightInAtHand({ view, onOpenItem = null, use = null }: { view: C
           // Use, beside the ring at the row's right (frame 47-3): the item's own Use a charge.
           use?.button ?? null,
         )}
-        {/* Keep lit's own row (lt-6): its name and ⓘ, a holder's Refill, the switch at the right edge. */}
-        <div className="light-block__keep">
-          <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" onClick={() => void view.refill()} />} />
-        </div>
+        {/* Keep lit's own row (lt-6): its name and ⓘ, a holder's Refill, the switch at the right edge. A spell's light has
+            none: no item to light again (68-F1). */}
+        {!fromSpell && (
+          <div className="light-block__keep">
+            <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" onClick={() => void view.refill()} />} />
+          </div>
+        )}
       </div>
     );
   }
@@ -404,8 +425,9 @@ export function LightInAtHand({ view, onOpenItem = null, use = null }: { view: C
       <StatusRingTap verb="Light…" label="Light: choose which" opensPick onTap={() => setPicking(true)} name={block.name} {...flame} fraction={null} still="unlit" />
     ) : (
       // Burnt out, or nothing to light: a picture, not a tap (no verb under it, lt-5).
-      // Read aloud "Storm lantern, burnt out", "Reed lamp, not lit", or (nothing to light among several) "No light lit".
-      <span className="light-block__still" role="img" aria-label={block.kind === 'burnt' ? `${block.name}, burnt out` : block.lineId ? `${block.name}, not lit` : block.name}>
+      // Read aloud "Storm lantern, burnt out", "Spark of the Fen, ended", "Reed lamp, not lit", or (nothing to light
+      // among several) "No light lit".
+      <span className="light-block__still" role="img" aria-label={block.kind === 'burnt' ? `${block.name}, ${fromSpell ? 'ended' : 'burnt out'}` : block.lineId ? `${block.name}, not lit` : block.name}>
         <StatusRingMark name={block.name} {...flame} fraction={null} still={block.kind === 'burnt' ? 'out' : 'unlit'} />
       </span>
     );
@@ -478,8 +500,10 @@ function LightPick({ view, act, onClose }: { view: CharacterLightView; act: Extr
 }
 
 /**
- * The players' Light pop-up (page 18, PL8, approved 2026-11-14): the group's light as `FactSheet`'s lines, then its one
- * act, "Light", the stacked button with the torch at the foot's right, lighting the player's own light as At hand does
+ * The players' Light pop-up (page 18, PL8, approved 2026-11-14): the group's light as `FactSheet`'s lines; under them
+ * "The rule." a lit light type that has `notes` (pp-15, frames 64-B2 and 64-B4: `rules`, from `lightRuleLines`), its
+ * words with their link marks as the Link in text (`LinkedNote`: a link `links` can open opens its book entry, any other
+ * is its label); then its one act, "Light", the stacked button with the torch at the foot's right, lighting the player's own light as At hand does
  * (`lightAct`: one at once, several through the pick, after a burnout Light another's act), with its "Lit a torch."
  * toast and Undo. No button while their light is lit, with nothing to light, or while the light can't be read (`view`
  * null for the GM). With several, the pick "Which light?" is a step inside the same card (the audit of #86, pick 3):
@@ -487,7 +511,21 @@ function LightPick({ view, act, onClose }: { view: CharacterLightView; act: Extr
  * pop-up closes and focus goes back to the Light fact); when lighting fails it stays open under its toast, on its first
  * step with focus on Light.
  */
-export function LightFactSheet({ lines, view, onClose, onLit }: { lines: readonly FactLine[]; view: CharacterLightView | null; onClose: () => void; onLit: () => void }) {
+export function LightFactSheet({
+  lines,
+  rules = [],
+  links = null,
+  view,
+  onClose,
+  onLit,
+}: {
+  lines: readonly FactLine[];
+  rules?: readonly LightRuleLine[];
+  links?: LinkDetails | null;
+  view: CharacterLightView | null;
+  onClose: () => void;
+  onLit: () => void;
+}) {
   const [picking, setPicking] = useState(false);
   const foot = useRef<HTMLDivElement>(null);
   const act = view ? lightAct(blockOf(view)) : null;
@@ -508,6 +546,11 @@ export function LightFactSheet({ lines, view, onClose, onLit }: { lines: readonl
       title="Light"
       lines={lines}
       rule={[]}
+      ruleLines={rules.map((r) => (
+        <p key={r.label} className="book-line">
+          <span className="book-label">{r.label}</span><LinkedNote text={r.text} home={r.home} links={links} />
+        </p>
+      ))}
       onClose={onClose}
       foot={
         act && (

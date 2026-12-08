@@ -593,6 +593,12 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   background: var(--tint);
 }
 
+/* fxl-1 (page 67, 67-2 A, 67-11 B): a Treasure piece's Give…, the Stacked button where its arrow stood, the piece's gap
+   (8 px) from the eye and level with it however far its words wrap (a secondary button sits at the row's top). */
+.place-page__piece > .place-page__give {
+  align-self: center;
+}
+
 /* Spec scene-pack, piece B (#205; sf-6b; page 44, DT1, DT2; page 50): a piece's detail rows, each a line of the list
    under its piece at the card's whole width; the list's own dotted rule between them, so the row draws none. Her
    Carries line on a tablet is a quiet line of its own after her row. */
@@ -602,4 +608,29 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
 
 .place-page__detail--line {
   padding-block: var(--space-2);
+}
+
+/* Start encounter on the foot (EN5; page 65, 65-11 C): on a phone "+ Piece", "Start encounter" and "Hide all" share
+   one row, each taking its share of it, and the count has its own line under them, at the right; "+ Picture" (a word
+   button, while there is no picture) starts that line. The
+   buttons' sides are 4 px narrower here, so the three fit the card's 309 px. */
+.place-page--phone .place-page__foot--meet .place-page__adds,
+.place-page--phone .place-page__foot--meet .place-page__foot-end {
+  display: contents;
+}
+
+.place-page--phone .place-page__foot--meet .stacked-button {
+  flex: 1 1 auto;
+  align-self: stretch;
+  padding-inline: var(--space-1);
+}
+
+.place-page--phone .place-page__foot--meet .place-page__adds > .button-secondary:not(.stacked-button) {
+  order: 1;
+}
+
+.place-page--phone .place-page__foot--meet .place-page__count {
+  order: 2;
+  flex: 1 1 auto;
+  text-align: end;
 }

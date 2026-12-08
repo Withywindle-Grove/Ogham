@@ -4,7 +4,7 @@
 // first field"). So focus goes to its first control when that's a button or a switch, and to the card itself when it's
 // a field; a field takes focus on a tap. It opens on the page itself (a portal into the body), so a column that
 // scrolls on its own (the Player screen in landscape) never clips or covers it (M5 gate fix).
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseButton } from './parts.tsx';
 import './Dialog.css';
@@ -57,6 +57,9 @@ export const BookFacesScope = createContext(false);
  * so with `reading` and ends with "Got it" too, inside the scope or out. The card carries `.dialog--book`.
  */
 export const BookPopUpScope = createContext(false);
+
+/** How far a drag down on a pop-up's head must go before it leaves (px; `onLeave`), as far as the log sheet's. */
+const SWIPE_DOWN = 80;
 
 /** Under this width a sheet comes up from the bottom; at it and over, every card is centred and fitted. */
 export const SHEET_PHONE = 700;
@@ -190,6 +193,47 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
   }, [card]);
 }
 
+/**
+ * Whether a pop-up's words are longer than it (FX2-7, #748; frame 72-B3): the part that scrolls (the card, or Side's
+ * body) holds more than it shows.
+ */
+function overflows(card: HTMLElement): boolean {
+  const scroller = card.querySelector<HTMLElement>(':scope > .dialog__side-body') ?? card;
+  return scroller.scrollHeight > scroller.clientHeight + 1;
+}
+
+/**
+ * Pop-ups fit the screen (FX2-7): keeps the card's `--dialog-head-block` at its head's height (a strip that sticks in
+ * the card, the long table's, sticks under the head, which stays in view), and says whether its words are longer than
+ * it (the foot then takes its rule, `.dialog--overflows`). Measured on open, on a resize and when its content changes.
+ */
+function useFit(card: RefObject<HTMLElement | null>): boolean {
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    let open = true;
+    const run = () => {
+      if (!open) return;
+      const head = el.querySelector<HTMLElement>(':scope > .dialog__head');
+      el.style.setProperty('--dialog-head-block', `${head?.offsetHeight ?? 0}px`);
+      setLong(overflows(el));
+    };
+    run();
+    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null;
+    size?.observe(el);
+    const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
+    content?.observe(el, { subtree: true, childList: true, characterData: true });
+    void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
+    return () => {
+      open = false;
+      size?.disconnect();
+      content?.disconnect();
+    };
+  }, [card]);
+  return long;
+}
+
 /** Whether this pop-up is the newest one open (each opens into the body, so the last in the page is on top). */
 function onTop(card: HTMLElement | null): boolean {
   const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
@@ -225,6 +269,8 @@ export function Dialog({
   reading = false,
   readingAction,
   plainTitle = false,
+  backTo,
+  onLeave,
 }: {
   label: string;
   onClose: () => void;
@@ -302,10 +348,23 @@ export function Dialog({
    * The GM's player-only pop-ups ("Only Sam can …", `BlockedSheet`'s "To read").
    */
   plainTitle?: boolean;
+  /**
+   * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
+   * a run carries a quiet "‹ Back" at its head's left, spoken "Back to <step>": it goes back a step inside the run
+   * (`onBack`) and never closes it. Only with `onBack`; the ✕ keeps its place and its 44 px.
+   */
+  backTo?: string;
+  /**
+   * What Escape, a tap outside and a swipe down on the head do when they mean something else than the ✕ (the encounter
+   * run, enc-22 finding 5: the ✕ skips one step, these end the whole run). Without it they close, as the ✕ does, and a
+   * swipe down does nothing here.
+   */
+  onLeave?: () => void;
 }) {
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
   useStackedFeet(card);
+  const long = useFit(card);
   // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
   const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !side;
   // One rule off the phone (pw-1 to pw-4, loop 6): every card on every screen opens in the middle (the dimmed page
@@ -325,10 +384,15 @@ export function Dialog({
   // The latest onClose, so a re-render doesn't run the opening effect again.
   const close = useRef(onClose);
   const escape = useRef(onEscape);
+  const leave = useRef(onLeave);
   useEffect(() => {
     close.current = onClose;
     escape.current = onEscape;
+    leave.current = onLeave;
   });
+  // Where a drag down on the head began (`onLeave` only): a long enough one leaves, as the log sheet's does.
+  const dragFrom = useRef<number | null>(null);
+  const away = () => (leave.current ?? close.current)();
   // Whether the tap now under way began on the dimmed page (fix-tap-through).
   const downOutside = useRef(false);
   const gotIt = reading && !full && !drawer ? <GotItFoot onClose={() => close.current()} action={readingAction} /> : null;
@@ -344,7 +408,7 @@ export function Dialog({
       // A pop-up opened from inside another (Where now? from the location view's sheet) takes the keys: Escape closes
       // the top one only, and Tab stays in it.
       if (!onTop(card.current)) return;
-      if (event.key === 'Escape') (escape.current ?? close.current)();
+      if (event.key === 'Escape') (escape.current ?? leave.current ?? close.current)();
       else if (event.key === 'Tab' && card.current) {
         const stops = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
         if (stops.length === 0) return;
@@ -430,30 +494,59 @@ export function Dialog({
         // stopped. A finger's tap still closes it on its click, as before.
         if (outside && !finger) {
           event.preventDefault();
-          close.current();
+          away();
         }
       }}
       onPointerCancel={() => {
         downOutside.current = false;
       }}
       onClick={(event) => {
-        if (downOutside.current && event.target === event.currentTarget) close.current();
+        if (downOutside.current && event.target === event.currentTarget) away();
         downOutside.current = false;
       }}
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={over ? `${over}: ${label}` : label}
         tabIndex={-1}
       >
-        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          {onBack && (
-            <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-              <span aria-hidden="true">‹</span>
+        <div
+          className={`dialog__head${head ? ' dialog__head--figure' : ''}${onLeave ? ' dialog__head--swipe' : ''}`}
+          {...(onLeave
+            ? {
+                onPointerDown: (event: ReactPointerEvent) => {
+                  dragFrom.current = event.clientY;
+                },
+                // Captured only once it is a drag, so a tap on Back or the ✕ in the head stays their own click.
+                onPointerMove: (event: ReactPointerEvent) => {
+                  if (dragFrom.current !== null && event.clientY - dragFrom.current > 8 && !event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                    event.currentTarget.setPointerCapture?.(event.pointerId);
+                  }
+                },
+                onPointerUp: (event: ReactPointerEvent) => {
+                  const from = dragFrom.current;
+                  dragFrom.current = null;
+                  if (from !== null && event.clientY - from > SWIPE_DOWN) away();
+                },
+                onPointerCancel: () => {
+                  dragFrom.current = null;
+                },
+              }
+            : {})}
+        >
+          {onBack && backTo !== undefined ? (
+            <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
+              <span aria-hidden="true">‹</span> Back
             </button>
+          ) : (
+            onBack && (
+              <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
+                <span aria-hidden="true">‹</span>
+              </button>
+            )
           )}
           <Title label={label} over={over} bookHeading={titled} plain={plainTitle} />
           {head}

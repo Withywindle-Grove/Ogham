@@ -1,10 +1,11 @@
 // The Pack's load bar (docs/06 "Load bar"): the tier, the bar or cells, and the tiers one tap away. With slot
 // bands (ga-1, sr-9) one bar per band, each with its count and speed, the slower named "sets your speed".
-// A tap on the burden opens its levels in a pop-up, "Burden" (tfb-4, frame M2h of december/26, approved 2026-11-19):
+// A tap on the burden opens its levels in a pop-up titled by the heading, "Encumbrance" or the pack's word (fx2-15; was "Burden", tfb-4, frame M2h of december/26, approved 2026-11-19):
 // every host passes `levelsPopUp`: the Player tab, the Pack, the full sheet, and (d5-19, 2026-11-20) the GM's character
 // overview and creation's Gear step. Without it the levels open in place, as the gallery's Pack page still draws them.
 import { useState, type ReactNode } from 'react';
 import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
+import { BURDEN_HEADING } from '../modules/inventory/burdenWords.ts';
 import { raisedTiers, speedOf, type BandId, type BandLoad, type CarriedLoad, type CarryBonus, type EncumbranceRules, type Tier } from '../modules/inventory/encumbrance.ts';
 import { tierWords, treasureSuggestion, treasureWhy } from './packHelpers.ts';
 import { WarningSign } from '../ui/parts.tsx';
@@ -46,8 +47,10 @@ export function LoadSummary({
 }) {
   const [explain, setExplain] = useState(false);
   if (load.mode === 'none') return null;
+  // The burden's heading (fx2-15): the pack's word, else "Encumbrance"; the tile's name and the pop-up's title.
+  const heading = rules.heading ?? BURDEN_HEADING;
   if (load.mode === 'slot' && load.bands)
-    return <BandedSummary load={load} bands={load.bands} setsSpeed={load.setsSpeed ?? null} from={from} levelsPopUp={levelsPopUp} />;
+    return <BandedSummary load={load} bands={load.bands} setsSpeed={load.setsSpeed ?? null} from={from} levelsPopUp={levelsPopUp} heading={heading} />;
   // The tier, then the speed it gives (Design, #479: the section answers "how fast am I" in every mode).
   const tierSpeed = load.mode !== 'armour' && !load.over && !speedOnce ? speedOf(load) : null;
   const tier = tierWords(load, { speedOnce });
@@ -56,22 +59,33 @@ export function LoadSummary({
   // bar doesn't say it again (unless a host passes the GM's switch, which keeps its line).
   const treasureOnTop = speedOnce && load.mode === 'armour' && !load.over && !treasure;
   // Past the first tier is a warning (the words say which); over the max too.
-  const warn = load.over || (load.mode !== 'armour' && load.tier !== null && load.tier.label !== (load.mode === 'coin' ? rules.coin : rules.slot)?.tiers[0]?.label);
+  // The first level found by its limit, so levels with no name (B16) still tell apart.
+  const warn = load.over || (load.mode !== 'armour' && load.tier !== null && load.tier.max - (load.added ?? 0) !== (load.mode === 'coin' ? rules.coin : rules.slot)?.tiers[0]?.max);
   const source = from.length > 0 ? `From your setting: ${from.join(', ')}` : '';
   const fill = load.capacity ? Math.min(1, load.load / load.capacity) : 0;
   // Over the most with "speed said once" (dec-14 row 8, ruled 8a, frame 38-8): the speed card says it, so the tier is
   // the warning sign alone, its spoken name the pack's own words. Armour mode is left as built.
   const signAlone = speedOnce && load.over && load.mode !== 'armour';
+  // The figures under the bar, said once here for the tile's spoken name too.
+  const figures =
+    load.mode === 'armour'
+      ? `Treasure ${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} coins’ weight`
+      : load.mode === 'coin'
+        ? `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} ${speedOnce ? 'coins’ weight' : 'coins'}${rules.coin?.miscGearCoin ? `. Small gear counts as ${num(rules.coin.miscGearCoin)}` : ''}`
+        : `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} slots`;
+  // The whole tile is one button that opens the levels (FX2-5, finding 1 of page 72), named for a screen reader
+  // ("Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels"): the tier's button reaches over the tile.
+  const tileName = `${heading}: ${[words, load.mode === 'coin' ? `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} coins’ weight` : figures].filter(Boolean).join(', ')}. Open the levels`;
 
   return (
     // "Speed said once" is also the Player screen's card as P1 draws it: left-aligned and upright (`pack__load--once`).
-    <div className={speedOnce ? 'pack__load pack__load--once' : 'pack__load'}>
-      {words && (
+    <div className={['pack__load', speedOnce ? 'pack__load--once' : '', levelsPopUp ? 'pack__load--tap' : ''].filter(Boolean).join(' ')}>
+      {(words || levelsPopUp) && (
         <button
           type="button"
           className={warn ? 'pack__tier pack__tier--warn' : 'pack__tier'}
-          {...(levelsPopUp ? { 'aria-haspopup': 'dialog' as const } : { 'aria-expanded': explain })}
-          {...(signAlone ? { 'aria-label': words } : {})}
+          {...(levelsPopUp ? { 'aria-haspopup': 'dialog' as const, 'aria-label': tileName } : { 'aria-expanded': explain })}
+          {...(signAlone && !levelsPopUp ? { 'aria-label': words } : {})}
           onClick={() => setExplain(!explain)}
         >
           {/* Over the limit carries the warning sign (plan m5b-players-screens-standard A3), the words still say it. */}
@@ -90,7 +104,7 @@ export function LoadSummary({
           <div className="pack__bar" aria-hidden="true">
             <span className={load.over ? 'pack__fill pack__fill--over' : 'pack__fill'} style={{ width: `${fill * 100}%` }} />
             {load.mode === 'coin' &&
-              rules.coin?.tiers.slice(0, -1).map((t) => <span key={t.label} className="pack__mark" style={{ left: `${(t.max / load.capacity!) * 100}%` }} />)}
+              rules.coin?.tiers.slice(0, -1).map((t) => <span key={t.max} className="pack__mark" style={{ left: `${(t.max / load.capacity!) * 100}%` }} />)}
           </div>
         )
       )}
@@ -111,19 +125,15 @@ export function LoadSummary({
             </p>
           )}
           <p className="auth__meta">
-            {`Treasure ${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} coins’ weight`}
+            {figures}
             {treasure && treasureSuggestion(load.treasureSuggested ?? load.carriesTreasure, treasure.gmSwitch)}
           </p>
         </div>
       ) : (
-        <p className="auth__meta">
-          {load.mode === 'coin'
-            ? `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} ${speedOnce ? 'coins’ weight' : 'coins'}${rules.coin?.miscGearCoin ? `. Small gear counts as ${num(rules.coin.miscGearCoin)}` : ''}`
-            : `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} slots`}
-        </p>
+        <p className="auth__meta">{figures}</p>
       )}
       {explain && levelsPopUp && (
-        <BurdenSheet load={load} rules={rules} from={from} treasure={treasure} onClose={() => setExplain(false)} />
+        <BurdenSheet load={load} rules={rules} from={from} treasure={treasure} heading={heading} onClose={() => setExplain(false)} />
       )}
       {explain && !levelsPopUp && (
         <div className="pack__explain">
@@ -138,8 +148,8 @@ export function LoadSummary({
           ) : (
             <ul>
               {(load.mode === 'coin' ? rules.coin : rules.slot)?.tiers.map((t) => (
-                <li key={t.label}>
-                  {t.label}: up to {num(t.max)} {load.mode === 'coin' ? 'coins' : 'slots'}
+                <li key={t.max}>
+                  {t.label ? `${t.label}: ` : ''}up to {num(t.max)} {load.mode === 'coin' ? 'coins' : 'slots'}
                   {t.effect ? `, ${t.effect}` : ''}
                 </li>
               ))}
@@ -204,12 +214,15 @@ function BandedSummary({
   setsSpeed,
   from,
   levelsPopUp,
+  heading,
 }: {
   load: Extract<CarriedLoad, { mode: 'coin' | 'slot' }>;
   bands: BandLoad[];
   setsSpeed: BandId | null;
   from: string[];
   levelsPopUp: boolean;
+  /** The burden's heading (fx2-15): the tile's spoken name and the pop-up's title. */
+  heading: string;
 }) {
   const [explain, setExplain] = useState(false);
   const speed = speedOf(load);
@@ -218,18 +231,18 @@ function BandedSummary({
   const warn = load.over || bands.some((b) => b.step !== null && b.step > 0);
   const source = from.length > 0 ? `From your setting: ${from.join(', ')}` : '';
   return (
-    <div className="pack__load">
+    <div className={levelsPopUp ? 'pack__load pack__load--tap' : 'pack__load'}>
       <button
         type="button"
         className={warn ? 'pack__tier pack__tier--warn' : 'pack__tier'}
-        {...(levelsPopUp ? { 'aria-haspopup': 'dialog' as const } : { 'aria-expanded': explain })}
+        {...(levelsPopUp ? { 'aria-haspopup': 'dialog' as const, 'aria-label': `${heading}: ${words}. Open the levels` } : { 'aria-expanded': explain })}
         onClick={() => setExplain(!explain)}
       >
         {load.over && <WarningSign />}
         {words}
       </button>
       <LoadBands bands={bands} setsSpeed={setsSpeed} overMax={load.overMax} />
-      {explain && levelsPopUp && <BurdenSheet load={load} rules={null} from={from} onClose={() => setExplain(false)} />}
+      {explain && levelsPopUp && <BurdenSheet load={load} rules={null} from={from} heading={heading} onClose={() => setExplain(false)} />}
       {explain && !levelsPopUp && (
         <div className="pack__explain">
           {bands.map((b) => (
@@ -328,7 +341,7 @@ function speedBands(bands: BandLoad[], setsSpeed: BandId | null): BandLoad[] {
 const outOf = (n: number, most: number | null) => `${num(n)}${most !== null ? ` of ${num(most)}` : ''}`;
 
 /** What the pop-up says: the lead lines, the tables, the labelled lines. Pure, from the load and the pack's rules. */
-export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: EncumbranceRules | null, treasure?: TreasureControl) {
+export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: EncumbranceRules | null, treasure?: TreasureControl, heading = rules?.heading ?? BURDEN_HEADING) {
   const lead: string[] = [];
   const tables: BurdenTable[] = [];
   const lines: { label: string; words: string }[] = [];
@@ -362,7 +375,7 @@ export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules:
     for (const b of speedBands(load.bands, load.setsSpeed ?? null)) {
       // The band's levels as they stand for this carrier, raised by what adds room (the same as its own tier).
       const tiers = raisedTiers(b.tiers, b.added);
-      tables.push(levelsTable(`Burden by slots ${b.name.toLowerCase()}`, tiers, { head: 'Slots filled', of: slotsFilled(tiers) }, b.step, { is: b.over, words: load.overMax }));
+      tables.push(levelsTable(`${heading} by slots ${b.name.toLowerCase()}`, tiers, { head: 'Slots filled', of: slotsFilled(tiers) }, b.step, { is: b.over, words: load.overMax }));
     }
     const setter = load.bands.find((b) => b.id === load.setsSpeed);
     lines.push(setter ? { label: 'Sets your speed', words: `${setter.name}: the slower of the two counts.` } : { label: 'Your speed', words: 'The slower of the two counts.' });
@@ -378,7 +391,7 @@ export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules:
     lead.push(`${words ? `${words}: ` : ''}${outOf(load.load, load.capacity)} ${coin ? 'coins’ weight' : 'slots'}.`);
     if (tiers.length > 0)
       tables.push(
-        levelsTable(coin ? 'Burden by weight' : 'Burden by slots', tiers, { head: 'Up to', of: (t) => `${num(t.max)} ${coin ? 'coins' : 'slots'}` }, levelIndex(tiers, load.tier), {
+        levelsTable(`${heading} by ${coin ? 'weight' : 'slots'}`, tiers, { head: 'Up to', of: (t) => `${num(t.max)} ${coin ? 'coins' : 'slots'}` }, levelIndex(tiers, load.tier), {
           is: load.over,
           words: load.overMax,
         }),
@@ -386,12 +399,15 @@ export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules:
     // The limit is the first line's "of 1,600" and the table's last row: said again only to name what raises it (fb-3).
     if (load.capacity !== null && load.bonuses && load.bonuses.length > 0)
       lines.push({ label: 'Limit', words: `${num(load.capacity)} ${coin ? 'coins' : 'slots'}.${bonusWords(load.bonuses, coin ? 'coin' : 'slot')}` });
+    // The pack that named the levels, when the setting named none (fx2-17, frame 72-A2): "from your Reed Marches homebrew pack."
+    const namesFrom = (coin ? rules?.coin : rules?.slot)?.namesFrom;
+    if (namesFrom) lines.push({ label: 'Level names', words: `from your ${namesFrom}${/\bpack$/i.test(namesFrom) ? '' : ' pack'}.` });
   }
   return { lead, tables, lines };
 }
 
 /**
- * The burden's levels, as a pop-up (tfb-4, 2026-11-19; frame M2h of december/26, approved 2026-11-19): titled "Burden",
+ * The burden's levels, as a pop-up (tfb-4, 2026-11-19; frame M2h of december/26, approved 2026-11-19): titled by the burden's heading (fx2-15: the pack's word, else "Encumbrance"; "Level names" when another pack named the levels, fx2-17),
  * a figure explained (band 2, the shared `BreakdownSheet`). Where the character stands; the levels as a book table
  * with the character's own row in bold (the first line says it too, so bold is never the only sign); what sets the
  * limit when something raises it; the source; each level said once, in the table, with no lines under it (fb-3). Three kinds of load: by coins' weight, by
@@ -403,6 +419,7 @@ export function BurdenSheet({
   rules,
   from,
   treasure,
+  heading = rules?.heading ?? BURDEN_HEADING,
   onClose,
   preview = false,
 }: {
@@ -411,14 +428,16 @@ export function BurdenSheet({
   rules: EncumbranceRules | null;
   from: string[];
   treasure?: TreasureControl;
+  /** The burden's heading (fx2-15): the title and the tables' captions; the rules' own, else "Encumbrance". */
+  heading?: string;
   onClose: () => void;
   /** The gallery's open card in place. */
   preview?: boolean;
 }) {
   if (load.mode === 'none') return null;
-  const { lead, tables, lines } = burdenParts(load, rules, treasure);
+  const { lead, tables, lines } = burdenParts(load, rules, treasure, heading);
   return (
-    <BreakdownSheet title="Burden" source={from.length > 0 ? from.join(', ') : null} onClose={onClose} preview={preview}>
+    <BreakdownSheet title={heading} source={from.length > 0 ? from.join(', ') : null} onClose={onClose} preview={preview}>
       <div className="burden-sheet">
         {lead.map((line, i) => (
           <p key={`${i}:${line}`} className="reading">

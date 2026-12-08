@@ -11,7 +11,11 @@ import { forgetFileLinks } from '../core/files.ts';
 import { Root } from './App.tsx';
 import { FinishCreation } from './FinishCreation.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import type { CharacterRef } from '../modules/characters/commands.ts';
+import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
+import { runCommand } from '../core/commands.ts';
+import { changeBeforeLook } from '../testing/changeBeforeLook.ts';
+import { registry } from './services.ts';
+import { LogView } from './LogView.tsx';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 
 vi.mock('./services.ts', async () => {
@@ -256,6 +260,54 @@ describe('To finish after a level (ex-5, X5)', () => {
     expect(edits()).toBe(before + 1);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(row.expertise).toEqual({ SW: 1, SS: 1, WL: 1 }));
+  });
+
+  // Purpose (retro of #651, item 3): Done's Undo puts back this character's points, even when the same person changed
+  // another character between the save and the look-up of its change; the other character's change stays.
+  it('Done’s Undo puts back this character’s points, not another character’s change made just after', async () => {
+    const row = finish(2, { SW: 1, SS: 1, WL: 1 });
+    const me = row.owner_user_id as string;
+    const campaign = row.campaign_id as string;
+    const mothId = world.addCharacter(campaign, 'Moth', { ownerId: me, approval: 'approved' });
+    const moth = world.tables.actors.find((a) => a.id === mothId)!;
+    const ref: CharacterRef = { id: mothId, campaignId: campaign, ownerType: 'user', ownerUserId: me, approval: 'approved', archived: false };
+    const user = userEvent.setup();
+    await user.click(screen.getByText('Expertise, 1 to spend'));
+    const step = await screen.findByRole('dialog', { name: 'Expertise' });
+    await user.click(within(step).getByRole('button', { name: 'More points on Work locks' }));
+    changeBeforeLook(world.db, editCharacter.name, async () => {
+      const done = await runCommand(registry, world.db, { id: me, roles: { [campaign]: 'player' } }, editCharacter, { character: ref, changes: { notes: 'Fond of eels.' } });
+      if (!done.ok) throw new Error(done.message);
+    });
+    await user.click(within(step).getByRole('button', { name: 'Done' }));
+    await screen.findByText('Expertise: Work locks 3-in-6.');
+    expect(moth.notes).toBe('Fond of eels.');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(row.expertise).toEqual({ SW: 1, SS: 1, WL: 1 }));
+    expect(moth.notes).toBe('Fond of eels.');
+  });
+
+  // Purpose (retro of #651, item 3, the log's door): the log's Undo of the points' save leaves the same state as the
+  // toast's: this character's points back, the other character's later change kept.
+  it('the log’s Undo puts back this character’s points and keeps another character’s change', async () => {
+    const row = finish(2, { SW: 1, SS: 1, WL: 1 });
+    const me = row.owner_user_id as string;
+    const campaign = row.campaign_id as string;
+    const mothId = world.addCharacter(campaign, 'Moth', { ownerId: me, approval: 'approved' });
+    const moth = world.tables.actors.find((a) => a.id === mothId)!;
+    const player = { id: me, roles: { [campaign]: 'player' as const } };
+    const wren: CharacterRef = { id: row.id as string, campaignId: campaign, ownerType: 'user', ownerUserId: me, approval: 'approved', archived: false };
+    const ref: CharacterRef = { ...wren, id: mothId };
+    expect((await runCommand(registry, world.db, player, editCharacter, { character: wren, changes: { expertise: { SW: 1, SS: 1, WL: 2 } } })).ok).toBe(true);
+    expect((await runCommand(registry, world.db, player, editCharacter, { character: ref, changes: { notes: 'Fond of eels.' } })).ok).toBe(true);
+    cleanup();
+    const user = userEvent.setup();
+    render(<LogView db={world.db} user={player} campaignId={campaign} />);
+    const line = (await screen.findAllByRole('button', { name: /Wren/ })).find((b) => !/^Undo/.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))!;
+    await user.click(line);
+    await user.click(await screen.findByRole('button', { name: /^Undo: .*Wren/ }));
+    await waitFor(() => expect(row.expertise).toEqual({ SW: 1, SS: 1, WL: 1 }));
+    expect(moth.notes).toBe('Fond of eels.');
   });
 
   // Purpose: the Expertise To finish pop-up has a Back beside Done that closes it without saving (X5; flag 2, Francis

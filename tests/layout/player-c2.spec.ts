@@ -80,7 +80,7 @@ for (const scheme of SCHEMES) {
       expect(await accessibilityProblems(page, '.player-head')).toEqual([]);
     });
 
-    test(`phone: the bar keeps the name, the head's line gives the kindred and title with the box under it, the rings on their own row (${scheme})`, async ({ page }) => {
+    test(`phone: the bar keeps the name, the head's line gives the kindred and title, the box under the hit points, the rings on their own row (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       await openPlayer(page, '1');
       await expect(barTitle(page)).toHaveText('Brannoch Fenward');
@@ -90,10 +90,9 @@ for (const scheme of SCHEMES) {
       expect(Math.round(portrait.width)).toBe(96);
       const lineBox = (await line.boundingBox())!;
       expect(lineBox.x).toBeGreaterThanOrEqual(portrait.x + portrait.width);
-      // The notices box under the line, beside the portrait (frame M1c).
-      const box = await boxOf(page, '.player-head .notices-box');
-      expect(box.x).toBeGreaterThanOrEqual(portrait.x + portrait.width);
-      expect(box.y).toBeGreaterThanOrEqual(lineBox.y + lineBox.height - 0.5);
+      // On a phone the notices box sits under the hit points, not in the head (72-P1, finding 17; it replaces M1c here).
+      await expect(page.locator('.player-head .notices-box')).toHaveCount(0);
+      const box = await boxOf(page, '.player__notices--under-hp .notices-box');
       expect(box.x + box.width).toBeLessThanOrEqual(375);
       // The rings on their own row, under the portrait.
       const rings = page.locator('.player-head .status-ring');

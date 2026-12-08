@@ -13,7 +13,7 @@ import {
   sendCharacter,
 } from './commands.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from './fields.ts';
-import { setHp } from './hp.ts';
+import { grantBonusHp, setHp } from './hp.ts';
 import { arrangeScreen } from './screenLayout.ts';
 import { movePin, pinToAtHand } from './pins.ts';
 import { prepareSpells, setAc, setForm, useAbility } from './playState.ts';
@@ -44,6 +44,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     setPortrait,
     clearPortrait,
     setHp,
+    grantBonusHp,
     setSpellBook,
     redoCreation,
     arrangeScreen,

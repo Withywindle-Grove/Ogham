@@ -2,11 +2,12 @@
 // Packs vary a lot between systems, so this reads whatever an entry holds: known keys get plain labels, ids
 // become the names of the entries they point to, and anything else shows as "Label: value". Formulas stay as
 // text; working them out is the formula evaluator's job.
+import { tidiedCategory } from './categoryWord.ts';
 import { percent } from './percent.ts';
 import { packAndPage, sourceWords, titledSource, type SourceTitles } from './sourceTitles.ts';
 import { workOut } from './formula.ts';
 import type { PackEntry } from './packFile.ts';
-import { isRuleTextBlocks, readRuleText, ruleTextWords } from './ruleText.ts';
+import { isRuleTextBlocks, readRuleText, ruleTextWords, type RuleTextBlocks } from './ruleText.ts';
 import { isSituational, pursuitWithoutParts, situationalWords } from './situational.ts';
 import { availabilityEntryLines } from '../requests/shopStock.ts';
 
@@ -15,6 +16,12 @@ export interface Line {
   value?: string;
   /** Nested parts (abilities, rows of a table, levels…). */
   lines?: Line[];
+  /**
+   * Rule text in blocks on this line, to set out block by block where the line is drawn (pp-9): an entry's `notes` (a
+   * spell's) and a row's `note` (a class ability's, tfb-5), after `rest` (the row's other words, '' for none). Any
+   * other text in blocks is its plain words alone (pf-18a). `value` still holds every word, for a reader of words.
+   */
+  text?: { rest: string; blocks: RuleTextBlocks };
 }
 
 export interface Described {
@@ -60,15 +67,23 @@ const LABELS: Record<string, string> = {
  * how a block is turned; an entry's `tags` and a variant's `baseId`, of-7): read by code, never a row a reader sees
  * (test feedback 2026-11-19, A4; ruled 2026-11-20, of-7). One list, shared with the stat block (statBlockLayout.ts),
  * which hides these and the block-only keys it draws elsewhere. `truthPiece` is an item line's pointer to the piece
- * that tells its truth (B15, p2p-29): the item shows the truth, never the pointer.
+ * that tells its truth (B15, p2p-29): the item shows the truth, never the pointer. An entry's `part` (the article it came
+ * from) and `replaces` (the ids it had before) are ids too, never a row (fxl-5, 2026-12-05; lb-10: no screen shows an id).
  */
-export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'turnAs', 'tags', 'baseId', 'truthPiece'];
+export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces'];
+
+/** The app's own words for an item's slot (fxl-5): a stored word outside these four reads with a capital first letter. */
+const SLOT_WORDS: Record<string, string> = { armour: 'Armour', shield: 'Shield', hand: 'Hand', worn: 'Worn' };
+const slotWord = (slot: string) => SLOT_WORDS[slot] ?? `${slot.charAt(0).toUpperCase()}${slot.slice(1)}`;
 
 /**
  * A stat block's behaviour fields (07, Encounters and fights): read by the fight's foe card, never a row of the block's
  * details (of-7, 2026-11-20). Only on a stat block: another kind's `tables` (a kindred's creation tables) still shows.
  */
 export const STAT_BLOCK_BEHAVIOUR_KEYS: readonly string[] = ['profile', 'nudges', 'triggers', 'actionMenu', 'tables'];
+
+/** A class's and a kindred's spread fields (fx2-19, fx2-23; FX2-10, B12): read as the entry's pages, never a row. */
+export const SPREAD_KEYS: readonly string[] = ['spread', 'afterLevel'];
 
 // `source` shows at the foot of the popup instead (sourceLine).
 const SKIP = new Set(['id', 'name', 'notes', 'description', 'source', ...BOOKKEEPING_KEYS]);
@@ -94,12 +109,20 @@ const isEmpty = (value: unknown) =>
   (isRecord(value) && Object.keys(value).length === 0) ||
   // Rule text in blocks with nothing to read (no blocks): no line, not a blank one.
   (isRuleTextBlocks(value) && readRuleText(value).value === null);
+/** A value that is rule text in blocks with something to read (pf-18), as read; null for anything else. */
+const blocksOf = (value: unknown): RuleTextBlocks | null => {
+  if (!isRuleTextBlocks(value)) return null;
+  const read = readRuleText(value).value;
+  return read !== null && typeof read !== 'string' ? read : null;
+};
 const plural = (unit: string, amount: unknown) => (amount === 1 ? unit : unit.endsWith('s') ? unit : `${unit}s`);
 
 /** What the describing needs: other entries' names, and the level formulas are worked out at (if any). */
 interface Ctx {
   nameOf: (id: string) => string | undefined;
   level?: number;
+  /** An item's own Slot and Category words (fxl-5); null on any other kind of entry, whose words stay as stored. */
+  item: { categoryWord: (category: string) => string } | null;
 }
 
 /** One value as a short piece of text, or null when it needs lines of its own. */
@@ -143,6 +166,12 @@ function linesOf(record: Record<string, unknown>, ctx: Ctx, depth: number, hidde
   for (const [key, value] of Object.entries(record)) {
     if (isEmpty(value) || hidden.has(key)) continue;
     if (depth === 0 && SKIP.has(key)) continue;
+    // An item's slot and category in words (fxl-5; page 67, frames 67-7 B and C): the app's slot word, the setting's
+    // word for the category. Read before any id is looked up, so a stored "weapon" never reads as an entry's name.
+    if (depth === 0 && ctx.item && typeof value === 'string' && (key === 'slot' || key === 'category')) {
+      lines.push({ label: labelOf(key), value: key === 'slot' ? slotWord(value) : ctx.item.categoryWord(value) });
+      continue;
+    }
     if (key === 'gmOnly') {
       if (gm && Array.isArray(value)) lines.push({ label: labelOf(key), value: value.map((k) => labelOf(String(k))).join(', ') });
       continue;
@@ -206,9 +235,21 @@ function rowOf(label: string, row: Record<string, unknown>, used: string[], ctx:
   const rest = Object.entries(row).filter(([key, value]) => !used.includes(key) && !isEmpty(value));
   const texts = rest.map(([key, value]) => [key, inline(value, ctx)] as const);
   if (texts.every(([, text]) => text !== null)) {
-    const labelled = texts.filter(([key]) => !PLAIN.has(key)).map(([key, text]) => `${labelOf(key)} ${text}`).join(', ');
-    const plain = texts.filter(([key]) => PLAIN.has(key)).map(([, text]) => text).join(' ');
-    return { label, value: [labelled, plain].filter(Boolean).join('. ') || undefined };
+    const words = (parts: typeof texts) => {
+      const labelled = parts.filter(([key]) => !PLAIN.has(key)).map(([key, text]) => `${labelOf(key)} ${text}`).join(', ');
+      const plain = parts.filter(([key]) => PLAIN.has(key)).map(([, text]) => text).join(' ');
+      return [labelled, plain].filter(Boolean).join('. ');
+    };
+    // An ability's note in blocks (tfb-5) is set out where the row is drawn (pp-9), after the row's other words; any
+    // other text in blocks stays its plain words (pf-18a).
+    const inBlocks = rest.flatMap(([key, value]) => {
+      const blocks = key === 'note' ? blocksOf(value) : null;
+      return blocks ? [[key, blocks] as const] : [];
+    });
+    const value = words(texts) || undefined;
+    if (inBlocks.length === 0) return { label, value };
+    const others = texts.filter(([key]) => !inBlocks.some(([k]) => k === key));
+    return { label, value, text: { rest: words(others), blocks: { blocks: inBlocks.flatMap(([, b]) => b.blocks) } } };
   }
   return { label, lines: linesOf(Object.fromEntries(rest), ctx, depth, hidden, gm) };
 }
@@ -216,14 +257,17 @@ function rowOf(label: string, row: Record<string, unknown>, used: string[], ctx:
 /**
  * What an entry holds, in plain words. `nameOf` turns another entry's id into its name. Fields the pack marks
  * `gmOnly` are left out unless `gm` (the database sends the whole entry, so this is about not showing them).
- * With a `level`, formulas show their worked value beside them ("2 + level turns → 5 turns").
+ * With a `level`, formulas show their worked value beside them ("2 + level turns → 5 turns"). An item's "Category" reads
+ * `categoryWord`'s word for it (the caller's, from the setting's rules sets: `categoryWord.ts`); without one, or where it
+ * has none, the stored word tidied ("Magic misc").
  */
 export function describeEntry(
   entry: PackEntry,
   nameOf: (id: string) => string | undefined,
-  { gm = false, level }: { gm?: boolean; level?: number } = {},
+  { gm = false, level, categoryWord }: { gm?: boolean; level?: number; categoryWord?: (category: string) => string | undefined } = {},
 ): Described {
-  const ctx: Ctx = { nameOf, level };
+  const item = entry.kind === 'item' ? { categoryWord: (category: string) => categoryWord?.(category)?.trim() || tidiedCategory(category) || category } : null;
+  const ctx: Ctx = { nameOf, level, item };
   const data = entry.data;
   const hidden = new Set(!gm && Array.isArray(data.gmOnly) ? data.gmOnly.map(String) : []);
   const notes = ['description', 'notes'].map((key) => data[key]).filter((value): value is string => typeof value === 'string' && value.trim() !== '');
@@ -233,10 +277,16 @@ export function describeEntry(
       : // A rules set's pursuit parts are read but shown on no screen yet (A-D5, ⚑ A-2).
         entry.kind === 'rulesSet' && isRecord(data.pursuit)
         ? { ...data, pursuit: pursuitWithoutParts(data.pursuit) }
-        : data;
+        : // A class's or a kindred's spread and after-level text are its pages (FX2-10, B12), never listed fields.
+          entry.kind === 'class' || entry.kind === 'race'
+          ? Object.fromEntries(Object.entries(data).filter(([key]) => !SPREAD_KEYS.includes(key)))
+          : data;
   const lines = linesOf(shown, ctx, 0, hidden, gm);
+  // Notes in blocks (pf-18; a spell's, pp-9) are a line set out block by block, its ids never read as names.
+  const noteBlocks = blocksOf(data.notes);
+  if (noteBlocks) lines.push({ label: 'Notes', value: ruleTextWords(noteBlocks), text: { rest: '', blocks: noteBlocks } });
   // Notes that differ by class ({ "lantern-warden": "…" }) can't be one paragraph; they show as lines.
-  if (isRecord(data.notes) && !isEmpty(data.notes)) lines.push(lineOf('Notes', Object.fromEntries(Object.entries(data.notes).map(([k, v]) => [nameOf(k) ?? k, v])), ctx, 0, hidden, gm));
+  else if (isRecord(data.notes) && !isEmpty(data.notes)) lines.push(lineOf('Notes', Object.fromEntries(Object.entries(data.notes).map(([k, v]) => [nameOf(k) ?? k, v])), ctx, 0, hidden, gm));
   return { notes, lines };
 }
 

@@ -25,9 +25,38 @@ export function sessionStateOf(scene: { session: unknown; played?: boolean }): S
 
 /** The line above the heading: "Session 1. Saltwick Island."; with no session yet, the campaign's name (st-2). */
 export function sessionLine(input: { state: SessionState; campaignName: string; sessionNumber: number | null; region: string | null }): string {
-  if (input.state === 'none') return input.campaignName;
-  const parts = [input.sessionNumber !== null ? `Session ${input.sessionNumber}.` : null, input.region ? `${input.region}.` : null].filter(Boolean);
-  return parts.length > 0 ? parts.join(' ') : input.campaignName;
+  const { session, rest } = sessionLineParts(input);
+  return [session, rest].filter(Boolean).join(' ');
+}
+
+/**
+ * The same line in its two parts (FX2-14; 72-G2): "Session 4." (the GM's link to the number, fx2-2), null with no
+ * session yet or no number; and the rest ("Saltwick Island.", or the campaign's name when there is nothing else).
+ */
+export function sessionLineParts(input: { state: SessionState; campaignName: string; sessionNumber: number | null; region: string | null }): { session: string | null; rest: string } {
+  if (input.state === 'none') return { session: null, rest: input.campaignName };
+  const session = input.sessionNumber !== null ? `Session ${input.sessionNumber}.` : null;
+  const region = input.region ? `${input.region}.` : '';
+  return { session, rest: session || region ? region : input.campaignName };
+}
+
+/** What the session number's field holds, read (FX2-14): a whole number of 1 or more, else null (Set says why). */
+export function sessionNumberOf(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && n <= 2147483647 ? n : null;
+}
+
+/**
+ * The pop-up's line under the field (72-G2): the next session's number, and, when another session holds the number,
+ * that both stay ("The next session will be 3. Session 2 is in the log already: both stay, each with its date.").
+ * Nothing for a number that isn't one.
+ */
+export function sessionNumberLine(input: { number: number | null; usedByAnother: boolean }): string | null {
+  if (input.number === null) return null;
+  const next = `The next session will be ${input.number + 1}.`;
+  return input.usedByAnother ? `${next} Session ${input.number} is in the log already: both stay, each with its date.` : next;
 }
 
 /**
@@ -119,8 +148,11 @@ export interface LightGroup {
   /** "Group 1". */
   name: string;
   dark: boolean;
-  /** The lights lit in the group, with the steps each has left (null: it never runs out). */
-  lights: { name: string; stepsLeft: number | null }[];
+  /**
+   * The lights lit in the group, with the steps each has left (null: it never runs out), and its light type's id (the
+   * Light pop-up's rule, pp-15; null or absent for none).
+   */
+  lights: { name: string; stepsLeft: number | null; typeId?: string | null }[];
 }
 
 /** The light that runs out first (one that never runs out comes last). */
@@ -272,6 +304,41 @@ export function lightSheetLines(groups: readonly LightGroup[], stepWord: string)
   });
 }
 
+/** A light type as the Light pop-up's rule reads it (pp-15): its name, its `notes`, and the pack it comes from. */
+export interface LightTypeRule {
+  name: string;
+  notes: unknown;
+  packId: string | null;
+}
+
+/** One "The rule" line of the Light pop-up (pp-15): its label, the light type's words with their link marks, their pack. */
+export interface LightRuleLine {
+  label: string;
+  text: string;
+  home: string | null;
+}
+
+/**
+ * The Light pop-up's rule (pp-15, ⚑ 5 ruled A; frames 64-B2, 64-B4): under the state, a labelled line "The rule." a
+ * light type the state names, with the light type's `notes` as the pack writes them (plain words, link marks drawn by
+ * the caller). Only the lights lit name a type, so none in the dark or with nothing lit; none for a type with no notes,
+ * or one the setting doesn't hold. Two lit lights of one type give one line; with more than one type, each line is
+ * led by its type's name ("Rushlight: The rule."), as a split party's lines are led by their group's.
+ */
+export function lightRuleLines(groups: readonly LightGroup[], typeOf: (typeId: string) => LightTypeRule | undefined): LightRuleLine[] {
+  const seen = new Set<string>();
+  const found: { type: LightTypeRule; text: string }[] = [];
+  for (const light of groups.flatMap((g) => (g.dark ? [] : g.lights))) {
+    const id = light.typeId;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const type = typeOf(id);
+    const text = typeof type?.notes === 'string' ? type.notes.trim() : '';
+    if (type && text) found.push({ type, text });
+  }
+  return found.map(({ type, text }) => ({ label: found.length > 1 && type.name ? `${type.name}: The rule.` : 'The rule.', text, home: type.packId }));
+}
+
 /** Rest (PL8): "Next." and the fact's whole value, with its small line where that says more than the rule ("You pushed on."). */
 export function restSheetLines(fact: Fact, ruleWords: string | null): FactLine[] {
   return [{ label: 'Next.', words: [sentence(fact.value), fact.sub && fact.sub !== ruleWords ? fact.sub : null].filter(Boolean).join(' ') }];
@@ -389,6 +456,16 @@ export function partyInSettlement(groups: readonly { place: Pick<Place, 'settlem
  */
 export function placeMethodOf(place: Pick<PackPlace, 'type' | 'hex'> | null | undefined): string | null {
   return place && isLocation(place) ? POINT_TO_POINT_ID : null;
+}
+
+/**
+ * The quiet line under the Depart sheet's method when a pack's place gave it (FX2-13, fx2-24; page 72, 72-G1, P5):
+ * "Point to point is The Drowned Steps’ own way in, from the adventure." The pack is named by its kind (the adventure,
+ * the setting), else by its own name. The sheet shows no line for a method the GM picked by hand, or one the app chose.
+ */
+export function departSourceLine(method: string, place: Pick<PackPlace, 'name' | 'packKind' | 'packName'>): string {
+  const from = place.packKind === 'adventure' ? 'the adventure' : place.packKind === 'setting' ? 'the setting' : place.packName;
+  return `${method} is ${possessive(place.name)} own way in, from ${from}.`;
 }
 
 /**

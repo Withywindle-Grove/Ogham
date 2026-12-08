@@ -39,8 +39,11 @@ export function ringView(
     tone: condition?.tone ?? null,
   };
   const timer = timerOf(status, book.secrets, book.now);
+  // pp-16 (64-C1; critique finding 6): a status lasting until a rest has an end: a full ring, "until you rest".
+  // #629 ⚑1, ruled "a": the rest condition pushed on (Push on's "Weary") ends at the next rest too, so it reads the same.
+  if (!timer && (status.untilRest || status.source === 'rest')) return { ...base, fraction: 1, endless: false, words: 'until you rest', count: null };
   if (!timer) {
-    const words = status.source === 'rest' || status.untilRest ? 'until rest' : status.levels ? 'until stepped down' : 'until removed';
+    const words = status.levels ? 'until stepped down' : 'until removed';
     return { ...base, fraction: null, endless: true, words, count: null };
   }
   // A secret timer seen by a player (or one this device doesn't hold): it has an end, but not one they get.
@@ -57,7 +60,8 @@ export function ringView(
   // No span known: a full ring (it has an end; the words say how long).
   const fraction = timer.total !== null ? ringFraction(timer.remaining, timer.total) : 1;
   const count = span ? `${left.value} of ${plural(span.value, left.unit)} left${hidden}` : `${plural(left.value, left.unit)} left${hidden}`;
-  return { ...base, fraction, endless: false, words: plural(left.value, left.unit), count };
+  // pp-16 (64-C1): the time left in words under the ring, "1 turn left".
+  return { ...base, fraction, endless: false, words: `${plural(left.value, left.unit)} left`, count };
 }
 
 /** One ring in the Player screen's head: "Down", worked out from the hit points (pss-7), or one of the statuses. */

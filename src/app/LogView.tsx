@@ -22,7 +22,13 @@ import { loadCampaignSetting } from './campaignSetting.ts';
 import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { registry } from './services.ts';
+import { GmMark } from '../ui/GmLine.tsx';
 import './LogView.css';
+
+// The lines only the GM reads that carry the "Only you" mark (the GM's line part's Mark variant; page 65, 65-9: a
+// dismissed encounter check; and an encounter's reaction, EN4, 65-8 A and 65-14), in the whole log and in its
+// "Recently" lines alike. Other GM-alone lines stay unmarked, as built.
+const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss', 'encounter.reaction']);
 
 /** The run an activity's line made (M5b step 3), not yet undone: its Undo is the activity's own. */
 const activityRunOf = (entry: LogEntry): string | null =>
@@ -167,7 +173,15 @@ export function LogView({
           <ol className="log__list">
             {lines.map((entry) => (
               <li key={entry.main.id} className="log__entry">
-                <p className="log__line">{describeEntry(entry, named ?? names)}</p>
+                <p className="log__line">
+                  {describeEntry(entry, named ?? names)}
+                  {ONLY_YOU.has(entry.main.type) && (
+                    <>
+                      {' '}
+                      <GmMark />
+                    </>
+                  )}
+                </p>
               </li>
             ))}
           </ol>
@@ -329,7 +343,15 @@ function LogLine({
   return (
     <li className="log__entry">
       <button type="button" className="log__line-button" aria-expanded={open} aria-controls={actionsId} onClick={onToggle}>
-        <span className="log__line">{line}</span>
+        <span className="log__line">
+          {line}
+          {ONLY_YOU.has(entry.main.type) && (
+            <>
+              {' '}
+              <GmMark />
+            </>
+          )}
+        </span>
         {note && entry.main.type === 'note.add' && <span className="log__note-text">{note.text}</span>}
         {entry.main.fiat && entry.main.reason && <span className="log__reason">Reason: {entry.main.reason}</span>}
         {entry.main.type === 'note.edit' && typeof entry.main.before?.text === 'string' && (

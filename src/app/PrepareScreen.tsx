@@ -9,14 +9,15 @@ import { loadCharacterPlay, preparedProblem, slotsOf, spellListOf, type Characte
 import { spellBookOf } from '../modules/characters/spellBook.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { EntryPanel, FoldedGroup } from '../ui/creation.tsx';
+import { EntryPanel } from '../ui/creation.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, Stepper } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { classListOf, patronInSetting } from './patronGarb.ts';
+import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
 import { possessive } from '../core/nameWords.ts';
@@ -72,7 +73,7 @@ export function slotsToFill(view: Pick<PrepareView, 'levels'>): number {
 
 /**
  * What Prepare chooses from, and how (dec-8 C; December 1a): the class's list with the patron's swaps, a book
- * caster's narrowed to the book, and whether the whole list shows folded. Shared with the Magic tab, so its Prepare
+ * caster's narrowed to the book, and whether it is the whole list (every spell its own row: fx2-14). Shared with the Magic tab, so its Prepare
  * row counts the same empty slots as Prepare's foot (fsr-9).
  */
 export function prepareSource(setting: CampaignSetting, figures: Figures, character: MyCharacter) {
@@ -89,10 +90,10 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
     classListOf(setting),
   );
   // A book caster chooses from the book (the class list's spells that are in it, at their level); any other caster
-  // from the whole list, and a prayer caster's rest is folded (mp-1).
+  // from the whole list, every spell its own row (mp-1; fx2-14).
   const inBook = new Set(spellBookOf(character.spellBook));
   const candidates = book ? new Map([...swapped.list].map(([level, ids]) => [level, ids.filter((id) => inBook.has(id))])) : swapped.list;
-  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine' };
+  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips: cantripsOf(casting, swapped.list, spellBookOf(character.spellBook), character.level, choicesInPlay(setting)) };
 }
 
 /**
@@ -123,8 +124,8 @@ export const YESTERDAY_NO_LONGER_FITS = "Yesterday's spells no longer fit your s
  * for the character's next rest. Open at any time; it never changes what is ready today (mp-2), and its first line
  * says both. Same as yesterday is one tap (Pick). A − N + stepper a spell, by level ("Level 1, 2 a day. 2 chosen"),
  * saved as each step is made; + on a full level stays tappable and answers "Level 1 is full" (mp-1). A book caster
- * chooses from the spell book; a caster who chooses from the whole class list sees the chosen first and the rest folded
- * (`prepareView`, the lead's answer 3). A name opens the spell as the Magic tab opens it (mm-12). No accent: nothing is
+ * chooses from the spell book; a caster who chooses from the whole class list sees the chosen first, then every other
+ * spell, each its own row (`prepareView`, the lead's answer 3; fx2-14). A name opens the spell as the Magic tab opens it (mm-12). No accent: nothing is
  * asked. The screen is its own surface, so it is in the book's faces (the lead's rule under pq-1).
  */
 export function PrepareScreen({
@@ -156,11 +157,14 @@ export function PrepareScreen({
   const saved = useRef<PreparedSpell[] | null>(play.chosen);
   const newest = useRef(0);
   const slots = slotsOf(figures.filled);
-  const { facts, swapped, candidates, emptyBook, wholeList } = prepareSource(setting, figures, character);
+  const { facts, swapped, candidates, emptyBook, wholeList, cantrips } = prepareSource(setting, figures, character);
+  // A prepared cantrip group's room (MG1, SB-3): its level-0 choices fit up to its size; none for an always-ready one.
+  const group = cantrips?.group.ready === 'prepared' ? cantrips.group : null;
+  const glimmers = group ? { level: group.level, size: group.size, title: facts.levelTitle(group.level) } : null;
   // The first spells open (fsr-1): a choice is ready at once, and the words say so.
   const atOnce = firstSpellsOpen(play);
   const state = { prepared: play.prepared, chosen };
-  const view = prepareView(state, slots, candidates, facts.packSpells, { wholeList });
+  const view = prepareView(state, slots, candidates, facts.packSpells, { wholeList, cantrips: group });
   const choiceOf = (spell: string, level: number, inPack = true) => facts.choiceOf(spell, level, inPack);
   const nameOf = (spell: string, level: number, inPack = facts.packSpells.has(spell)) => {
     const name = choiceOf(spell, level, inPack).name;
@@ -185,16 +189,17 @@ export function PrepareScreen({
   async function save(next: PreparedSpell[] | null) {
     const mine = ++newest.current;
     setChosen(next);
-    const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots });
+    const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers });
     if (!result.ok) return backToSaved(mine, result.message);
     saved.current = next;
     onChanged();
   }
 
   function more(step: PrepareStep, l: PrepareLevel) {
-    if (l.full) return blocked.explain(`${facts.levelTitle(l.level)} is full`, fullLevelWhy(who, l));
-    const next = chooseOneMore(nextReady(state), step.spell, l.level, slots);
-    if (!next) return blocked.explain(`${facts.levelTitle(l.level)} is full`, preparedProblem([...nextReady(state), { spell: step.spell, level: l.level }], slots) ?? fullLevelWhy(who, l));
+    const full = l.group ? fullGroup(who, l, facts.levelTitle(l.level), (n) => facts.countOf(l.level, n)) : { title: `${facts.levelTitle(l.level)} is full`, why: fullLevelWhy(who, l) };
+    if (l.full) return blocked.explain(full.title, full.why);
+    const next = chooseOneMore(nextReady(state), step.spell, l.level, slots, glimmers);
+    if (!next) return blocked.explain(full.title, preparedProblem([...nextReady(state), { spell: step.spell, level: l.level }], slots, glimmers) ?? full.why);
     void save(next);
   }
 
@@ -228,6 +233,7 @@ export function PrepareScreen({
       nameOf={nameOf}
       lineOf={(spell, level, inPack) => facts.lineOf(choiceOf(spell, level, inPack))}
       levelTitle={facts.levelTitle}
+      manyOf={facts.manyOf}
       emptyBook={emptyBook}
       firstSpellsOpen={atOnce}
       onMore={more}
@@ -259,7 +265,7 @@ export function PrepareScreen({
  * Prepare as drawn (dec-8 C; mockup magic/06, the Prepare frames), apart from where its facts come from, so the
  * component gallery can draw it with invented spells (`preview`: in the page, not over it). `PrepareScreen` reads the
  * character and saves each step; this draws the first line, Same as yesterday, a level a section with a Stepper row a
- * spell (the chosen first and the rest folded, as `view` says), and the foot. `children` are its pop-ups.
+ * spell (the chosen first, then the rest, as `view` orders them; no fold, fx2-14), a chosen name bold, and the foot. `children` are its pop-ups.
  */
 export function PrepareSheet({
   who,
@@ -267,6 +273,7 @@ export function PrepareSheet({
   nameOf,
   lineOf,
   levelTitle,
+  manyOf = (level) => `level ${level} spells`,
   emptyBook,
   firstSpellsOpen: open = false,
   onMore,
@@ -285,6 +292,8 @@ export function PrepareSheet({
   lineOf: (spell: string, level: number, inPack: boolean) => string;
   /** A level's heading: the list's name for it, else "Level N" (lv-1). */
   levelTitle: (level: number) => string;
+  /** A level's word for several of its spells, mid-sentence ("glimmers"; "level 0 spells"): the cantrip group's empty line. */
+  manyOf?: (level: number) => string;
   /**
    * A book caster with nothing in the book: frame 06's note, alone while nothing is chosen; a spell still chosen keeps
    * its level under the note.
@@ -310,7 +319,8 @@ export function PrepareSheet({
     return (
       <ListRow
         key={step.spell}
-        title={name}
+        // A spell chosen once or more has its name bold (finding 12; 72-C1, P6), so a long list's chosen stand out.
+        title={step.count > 0 ? <b className="prepare__chosen">{name}</b> : name}
         {...(line ? { sub: line } : {})}
         openLabel={[name, line].filter(Boolean).join(', ')}
         onOpen={() => onOpen(step.spell, l.level)}
@@ -347,23 +357,14 @@ export function PrepareSheet({
           {emptyBook && <p className="prepare__for">{EMPTY_BOOK}</p>}
           {/* An empty book's note stands alone (fix 3): no level line under it. A spell still chosen (the book emptied
               since) keeps its level and its stepper, so nothing chosen is hidden and − can take it out. */}
-          {(emptyBook ? choosable : view.levels).map((l) => {
-            const shownSteps = l.steps.filter((s) => !s.folded);
-            const folded = l.steps.filter((s) => s.folded);
-            return (
-              <section key={l.level} className="spell-level" aria-label={levelTitle(l.level)}>
-                <h3 className="spell-level__title">{levelLine(l, levelTitle(l.level))}</h3>
-                {l.steps.length === 0 && <p className="prepare__none">{nothingToChoose(l.level)}</p>}
-                {shownSteps.length > 0 && <RowList>{shownSteps.map((s) => stepRow(s, l))}</RowList>}
-                {folded.length > 0 && (
-                  // The + square, as frame 06 draws the fold (fix 1; pl-1 as amended 2026-11-18), not creation's chevron.
-                  <FoldedGroup square label={`${l.folded} ${shownSteps.length > 0 ? 'more ' : ''}at level ${l.level}`} note={folded.map((s) => nameOf(s.spell, l.level, s.inPack)).join(', ')}>
-                    <RowList>{folded.map((s) => stepRow(s, l))}</RowList>
-                  </FoldedGroup>
-                )}
-              </section>
-            );
-          })}
+          {(emptyBook ? choosable : view.levels).map((l) => (
+            // Every spell its own row (fx2-14; 72-C1, P6): the chosen first, then the rest, as `view` orders them; no fold.
+            <section key={l.level} className="spell-level" aria-label={levelTitle(l.level)}>
+              <h3 className="spell-level__title">{levelLine(l, levelTitle(l.level))}</h3>
+              {l.steps.length === 0 && <p className="prepare__none">{l.group ? nothingInBook(manyOf(l.level)) : nothingToChoose(l.level)}</p>}
+              {l.steps.length > 0 && <RowList>{l.steps.map((s) => stepRow(s, l))}</RowList>}
+            </section>
+          ))}
           {/* The foot counts the slots a tap here could fill: not those of a level with nothing to choose, so "Nothing
               to choose at level 2." is never followed by "2 slots still empty", nor an empty book's (fix 3). */}
           <p className="prepare__foot">{(open ? openFootLine : footLine)(slotsToFill(view))}</p>

@@ -464,6 +464,8 @@ const COLUMN_WORDS: Record<string, string> = {
   name: 'name',
   level: 'level',
   hp_current: 'HP',
+  // pp-32: undoing a grant, or a blow the bonus took ("undid a change to Wren's HP and bonus HP").
+  bonus_hp: 'bonus HP',
   hp_max: 'HP max',
   backstory: 'backstory',
   notes: 'notes',
@@ -628,6 +630,33 @@ function modeNameOf(details: Record<string, unknown>, id: string): string | null
   const modes = weapon.modes && typeof weapon.modes === 'object' ? (weapon.modes as Record<string, unknown>) : {};
   const found = (Array.isArray(modes.list) ? modes.list : []).find((m): m is Record<string, unknown> => !!m && typeof m === 'object' && (m as Record<string, unknown>).id === id);
   return typeof found?.name === 'string' && found.name.trim() ? found.name.trim() : null;
+}
+
+/**
+ * An encounter step's line (EN2; spec encounter-loop, the EN2 table), from its event's after alone: the log's line, and
+ * the run's closing toast (EN3b) with the brackets taken off. Null for any other type.
+ */
+export function encounterAnswerLine(type: string, after: Record<string, unknown>): string | null {
+  switch (type) {
+    case 'encounter.surprise': {
+      const side = String(after.other_name ?? '');
+      if (after.answer === 'others') return `The other side was surprised (${side}).`;
+      if (after.answer === 'party') return 'The party was surprised.';
+      if (after.answer === 'both') return 'Both sides were surprised.';
+      return 'No one was surprised.';
+    }
+    case 'encounter.distance':
+      return `They met at ${String(after.distance ?? 0)} ${String(after.unit ?? '')}.`;
+    case 'encounter.initiative': {
+      if (after.answer === 'party') return 'The party won initiative.';
+      if (after.answer === 'others') return `The other side won initiative (${String(after.other_name ?? '')}).`;
+      return 'Initiative was tied.';
+    }
+    case 'encounter.reaction':
+      return `The reaction was ${String(after.answer ?? '')} (${String(after.other_name ?? '')}).`;
+    default:
+      return null;
+  }
 }
 
 /** One log line in plain words, e.g. "Sam set Wren's HP to 9 (was 11)." */
@@ -906,7 +935,10 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       if (main.targetTable === 'reminders' && after.undone === true) return by('undid making a reminder');
       if (main.targetTable === 'check_results' && after.undone === true) return by('undid a check result');
       // A status put on, undone (M5 step 9): marked undone, never removed.
-      if (main.targetTable === 'character_statuses' && after.undone === true) return by(`undid putting on ${statusName()}`);
+      // pp-17: "Which ward ends?" undone is one request bringing one back and undoing the other: the line names the one
+      // put on, whichever change leads.
+      const putOn = main.targetTable === 'character_statuses' ? entry.events.find((e) => e.targetTable === 'character_statuses' && e.after?.undone === true) : undefined;
+      if (putOn) return by(`undid putting on ${statusName(putOn)}`);
       if (main.targetTable !== 'actors') {
         const what =
           main.targetTable === 'campaigns'
@@ -921,6 +953,10 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
               ? 'a reminder'
             : main.targetTable === 'check_results'
               ? 'a check result'
+            : main.targetTable === 'encounter_answers'
+              ? 'an encounter’s answer'
+            : main.targetTable === 'check_dismissals'
+              ? 'a dismissed check'
             : main.targetTable === 'companies'
               ? `the company ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'
@@ -1225,14 +1261,19 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // Statuses and rest (M5 step 9): put on, removed, stepped, ended by the clock; Rest this turn, Push on, rested.
     case 'status.add':
     case 'rest.pushOn': {
-      const touched = entry.events.filter((e) => e.targetTable === 'character_statuses');
+      // pp-17: "Which ward ends?" ends one status in the same request; the line names both ("put Lamp ward on Ada,
+      // ending Mist ward on Bram").
+      const all = entry.events.filter((e) => e.targetTable === 'character_statuses');
+      const endedFor = all.filter((e) => e.before !== null && e.after?.ended_for != null);
+      const touched = all.filter((e) => !endedFor.includes(e));
+      const ending = endedFor.length > 0 ? `, ending ${endedFor.map((e) => statusName(e)).join(', ')}` : '';
       const stacked = touched.find((e) => e.before !== null && typeof e.after?.stacks === 'number');
       const words = touched.map((e) => statusName(e));
       const what = words.length > 1 ? words.join(', ') : (words[0] ?? statusName());
       if (main.type === 'rest.pushOn') return by(`pushed on without rest: ${what}`);
       if (stacked && touched.length === 1) return by(`put ${what} on again (×${String(stacked.after!.stacks)})`);
       if (touched.length === 1 && touched[0]!.before !== null && 'level' in (touched[0]!.after ?? {})) return by(`stepped up ${what}`);
-      return by(`put ${what}`);
+      return by(`put ${what}${ending}`);
     }
     case 'status.remove':
       return by(`removed ${statusName(main, 'from')}`);
@@ -1269,6 +1310,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by(`started session ${String(after.number ?? '')}`.trim());
     case 'session.end':
       return by('ended the session');
+    // FX2-14 (B29): "set session 4 to session 2".
+    case 'session.setNumber':
+      return by(`set session ${String(before.number ?? '')} to session ${String(after.number ?? '')}`);
     case 'calendar.seasonNotNow':
       return by('left the season unset until the next session');
     case 'expedition.start': {
@@ -1728,6 +1772,19 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by('started a waiting encounter');
     case 'encounter.dismiss':
       return by('dismissed a waiting encounter');
+    // The encounter loop (EN2; spec encounter-loop, the EN2 table; 65-8): a card made at a place, in the queued hit's
+    // voice (the GM's, Verbose, SB-5); each step's line from the event alone, the other side's short name in brackets.
+    // The three open steps are every member's (a split party: the encounter's group's), the reaction the GM's alone.
+    case 'encounter.meet':
+      return by('queued an encounter from a place');
+    case 'encounter.surprise':
+    case 'encounter.distance':
+    case 'encounter.initiative':
+    case 'encounter.reaction':
+      return encounterAnswerLine(main.type, after) ?? main.type;
+    // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
+    case 'check.dismiss':
+      return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);
     case 'check.setRoll':
       return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${String(after.row_text)}`) : by('changed what a hit rolled');
     case 'note.add':
@@ -1736,8 +1793,23 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
         : by('wrote a note');
     case 'note.edit':
       return by('edited a note');
-    case 'character.setHp':
-      return by(`set ${possessive(character())} HP to ${String(after.hp_current)} (was ${before.hp_current === null || before.hp_current === undefined ? 'full' : String(before.hp_current)})`);
+    case 'character.setHp': {
+      // The log keeps only what changed: a blow the bonus hit points took whole changes no HP (pp-32).
+      const hp = 'hp_current' in after ? `HP to ${String(after.hp_current)} (was ${before.hp_current === null || before.hp_current === undefined ? 'full' : String(before.hp_current)})` : '';
+      const bonus = 'bonus_hp' in after ? `bonus HP to ${String(after.bonus_hp ?? 0)} (was ${String(before.bonus_hp ?? 0)})` : '';
+      // The split (page 66, R7): when the bonus took a blow, the line ends with what each took, as the toast's second line.
+      const fromBonus = Number(before.bonus_hp ?? 0) - Number(after.bonus_hp ?? 0);
+      const fromHp = 'hp_current' in after && typeof before.hp_current === 'number' && typeof after.hp_current === 'number' ? before.hp_current - after.hp_current : 0;
+      const split = 'bonus_hp' in after && fromBonus > 0 && fromHp >= 0 ? `: ${fromBonus} from bonus HP, ${fromHp} from HP` : '';
+      return by(`set ${possessive(character())} ${[hp, bonus].filter(Boolean).join(' and ') || 'HP'}${split}`);
+    }
+    case 'character.grantBonusHp': {
+      // pp-32: a grant replaces what was left. The source's name shows when it changed (the log keeps only that).
+      const source = after.bonus_hp_source && typeof after.bonus_hp_source === 'object' ? (after.bonus_hp_source as Record<string, unknown>).name : undefined;
+      const from = typeof source === 'string' && source !== '' ? ` from ${source}` : '';
+      const was = typeof before.bonus_hp === 'number' ? ` (was ${before.bonus_hp})` : '';
+      return by(`gave ${character()} ${String(after.bonus_hp ?? before.bonus_hp ?? '')} bonus HP${from}${was}`.replace(/  +/g, ' '));
+    }
     case 'character.prepare': {
       const count = Array.isArray(after.prepared) ? after.prepared.length : 0;
       return by(`prepared ${count === 1 ? '1 spell' : `${count} spells`} for ${character()}`);
@@ -1761,15 +1833,20 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by(`chose the same spells as yesterday for ${possessive(character())} next rest`);
     case 'character.castSpell':
     case 'character.uncastSpell': {
+      // A cast that lights the caster's light (MG6) changes the light in the same request, and the light ranks first:
+      // the play row's event says which spell, and for whom.
+      const playEvent = entry.events.find((e) => e.targetTable === 'character_play') ?? main;
+      const caster = playEvent === main ? character() : named(names.characters, playEvent.targetId, 'a character');
+      const [was, now] = [playEvent.before ?? {}, playEvent.after ?? {}];
       // The one spell whose count of casts changed, by "<level>:<spell id>".
       const casts = (row: Record<string, unknown>) => (row.spells_cast && typeof row.spells_cast === 'object' ? (row.spells_cast as Record<string, unknown>) : {});
-      const keys = [...new Set([...Object.keys(casts(before)), ...Object.keys(casts(after))])];
-      const changed = keys.find((k) => casts(before)[k] !== casts(after)[k]);
+      const keys = [...new Set([...Object.keys(casts(was)), ...Object.keys(casts(now))])];
+      const changed = keys.find((k) => casts(was)[k] !== casts(now)[k]);
       const at = changed ? changed.indexOf(':') : -1;
       const spellId = changed && at > 0 ? changed.slice(at + 1) : '';
       const level = changed && at > 0 ? changed.slice(0, at) : '';
       const spell = (spellId && names.spells?.get(spellId)) || (level ? `a level ${level} spell` : 'a spell');
-      return main.type === 'character.castSpell' ? by(`cast ${spell} for ${character()}`) : by(`took back a cast of ${spell} for ${character()}`);
+      return main.type === 'character.castSpell' ? by(`cast ${spell} for ${caster}`) : by(`took back a cast of ${spell} for ${caster}`);
     }
     case 'character.pin': {
       // A spell pinned to At hand, an ability or a trait pinned to the Player tab's list (pin-2, euf-2), or unpinned: the

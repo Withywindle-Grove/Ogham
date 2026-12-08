@@ -3,6 +3,8 @@
 //      log levels, and GM-only ones the app lets only the GM run.
 //   4 and 8. Every kind of entry is hidden from players or shown to them exactly as the app's PLAYER_FACING
 //      says: reading entries, the campaign log, and the lines a pack update writes.
+// Retro of the magic loop (#670), change 1: every logged command is undone from the log in some database test. An
+// Undo has two doors, the toast and the log; the log's door is the one a test of the toast alone misses.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -11,6 +13,8 @@ import type { Db } from '../../src/core/supabase.ts';
 import { attachPack, startHomebrew } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { PACK_PARTS, PLAYER_FACING, readPackJson, type EntryKind } from '../../src/modules/library/packFile.ts';
+import { commandIdentifiers, uncoveredCommands, waitingListProblems } from '../../scripts/log-undo-coverage.mjs';
+import { NO_LOG_UNDO_TEST_YET, WRITTEN_BY_THE_DATABASE } from '../../scripts/log-undo-waiting.mjs';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -45,6 +49,14 @@ function everyKind(version: string, suffix = '') {
   return read.pack;
 }
 
+// The waiting list and the lines the database writes itself: scripts/log-undo-waiting.mjs (also checked in `npm run
+// check`, with no database, by scripts/log-undo-waiting.test.mjs).
+
+// The app's source (for each command's export names) and these database tests, as text.
+const asFiles = (files: Record<string, string>) => Object.entries(files).map(([path, text]) => ({ path, text }));
+const SOURCES = asFiles(import.meta.glob<string>(['../../src/**/*.{ts,tsx}', '!../../src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }));
+const DB_TESTS = asFiles(import.meta.glob<string>(['./**/*.ts', '!./m3-health.test.ts'], { query: '?raw', import: 'default', eager: true }));
+
 describe('1. the logged commands are a table that matches the app', () => {
   it('every app command that logs is in it at the same level; the others ("none") are not', async () => {
     const rows = must(await world.playerA.db.from('logged_commands').select('name, level, gm_only'));
@@ -53,10 +65,8 @@ describe('1. the logged commands are a table that matches the app', () => {
       const level = registry.logLevel(name);
       expect([name, inDatabase.get(name)]).toEqual([name, level === 'none' ? undefined : level]);
     }
-    // Lines the database writes itself, with no command on any device: the tier line (M5 step 4), and a light burning
-    // out as the clock moves (M5 step 7), and a status timer ending and a rest taken with the clock's move (M5 step 9).
-    const writtenByTheDatabase = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied'];
-    expect([...inDatabase.keys()].filter((name) => !registry.has(name) && !writtenByTheDatabase.includes(name))).toEqual([]);
+    // Lines the database writes itself, with no command on any device (scripts/log-undo-waiting.mjs).
+    expect([...inDatabase.keys()].filter((name) => !registry.has(name) && !WRITTEN_BY_THE_DATABASE.includes(name))).toEqual([]);
   });
 
   it("a GM-only command is one the app doesn't let a player run", async () => {
@@ -68,6 +78,16 @@ describe('1. the logged commands are a table that matches the app', () => {
     for (const { name } of rows) {
       expect([name, Boolean(registry.can(player, name as string, target))]).toEqual([name, false]);
     }
+  });
+
+  it('every logged command is undone from the log in some database test, or waits on the list with its reason', async () => {
+    const rows = must(await world.playerA.db.from('logged_commands').select('name'));
+    const uncovered = uncoveredCommands({
+      names: rows.map((row) => row.name as string),
+      identifiers: commandIdentifiers(SOURCES),
+      testFiles: DB_TESTS,
+    });
+    expect(waitingListProblems(uncovered, NO_LOG_UNDO_TEST_YET)).toEqual([]);
   });
 
   it('nobody can change the list', async () => {

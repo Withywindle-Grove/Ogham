@@ -2,8 +2,8 @@
 // dec5-gaps piece F (#192; G-228, dg-10 to dg-16, dg-19; page 50, approved by Francis 2026-11-28 with findings 1, 5,
 // 6): what a person carries, on the GM's place page. Seam 2, the parts drawn in a test, on the stand-in database.
 // Invented names only (Mother Sedge, Old Harl, Wren, The Customs Shed). In plain words:
-//   1. Her piece shows "Only you see this." and her Carries line: after her stat line on a tablet, above it on a phone
-//      (finding 5); a person who carries nothing is as today, with no label and no line.
+//   1. Her piece shows her Carries line under no label (fxl-2): after her stat line on a tablet, above it on a phone
+//      (finding 5); a person who carries nothing is as today, with no line.
 //   2. Her sheet: the place over her name, the piece's words, "Carries", a row a thing with its note, a sent row saying
 //      where, the quiet line for a thing not in the packs (no id, finding 6), "Sent before", "Edit the piece's words"
 //      last; no "Send all" and no accent (finding 1). A thing's own sheet has no edit row.
@@ -47,16 +47,18 @@ const linesOf = (item: HTMLElement) => [...item.querySelectorAll('.place-page__p
 describe('1. her piece (page 50, finding 5)', () => {
   const line = <CarriesLine lead="Carries:" rest="Warden’s lantern, Iron key." />;
 
-  // Purpose: on a tablet the label comes first, then her stat line, then the Carries line.
+  // Purpose: on a tablet her stat line comes first, then the Carries line, with no label over them (fxl-2).
   it('puts the Carries line after her stat line on a tablet', () => {
     render(<ul><PieceRow page piece={person('NPC: mother-sedge')} names={names} onToggle={() => {}} onEdit={() => {}} onOpen={() => {}} carries={{ line, first: false }} /></ul>);
-    expect(linesOf(screen.getByRole('listitem'))).toEqual([SEDGE_WORDS, 'Only you see this.', 'The stat line never shows (NPC: Mother Sedge).', 'Carries: Warden’s lantern, Iron key.']);
+    expect(linesOf(screen.getByRole('listitem'))).toEqual([SEDGE_WORDS, 'The stat line never shows (NPC: Mother Sedge).', 'Carries: Warden’s lantern, Iron key.']);
+    expect(screen.queryByText(/Only you see/)).toBeNull();
   });
 
-  // Purpose: on a phone the Carries line sits above her stat line, under the label.
+  // Purpose: on a phone the Carries line sits above her stat line, with no label over it (fxl-2).
   it('puts the Carries line above her stat line on a phone', () => {
     render(<ul><PieceRow page piece={person('NPC: mother-sedge')} names={names} onToggle={() => {}} onEdit={() => {}} onOpen={() => {}} carries={{ line, first: true }} /></ul>);
-    expect(linesOf(screen.getByRole('listitem'))).toEqual([SEDGE_WORDS, 'Only you see this.', 'Carries: Warden’s lantern, Iron key.', 'The stat line never shows (NPC: Mother Sedge).']);
+    expect(linesOf(screen.getByRole('listitem'))).toEqual([SEDGE_WORDS, 'Carries: Warden’s lantern, Iron key.', 'The stat line never shows (NPC: Mother Sedge).']);
+    expect(screen.queryByText(/Only you see/)).toBeNull();
   });
 
   // Purpose: a person who carries nothing is as today: no label, no line, her arrow opens Edit piece.
@@ -205,21 +207,23 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     const { trip, row } = await atShed();
     page(trip, row);
     expect(await screen.findByText('Warden’s lantern, Iron key.', { exact: false })).toBeTruthy();
-    // Since sf-6b (#205) both hidden pieces carry a detail row (each names a person the pack has), so each has the
-    // label; only hers has a Carries line.
-    expect(screen.getAllByText('Only you see this.')).toHaveLength(2);
+    // Since sf-6b (#205) both hidden pieces carry a detail row (each names a person the pack has); since fxl-2 neither
+    // has a label over it; only hers has a Carries line.
+    expect(screen.queryByText(/Only you see/)).toBeNull();
     expect(screen.getAllByText(/^Carries/)).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Edit piece: A ferryman asleep on a coil of rope.' })).toBeTruthy();
     expect(screen.queryByText(/moon-bell/)).toBeNull();
   });
 
   // Purpose: her words open her sheet; a thing's row opens its sheet; To a character sends it to Wren with the toast and
-  // Undo; her sheet and her line say where it went; Take it back returns it, with its toast.
+  // Undo; her sheet and her line say where it went; Take it back returns it, with its toast. Her piece carries no Give…
+  // (fxl-1, ⚑ 5 A: a person who carries things stays as built).
   it('sends a thing she carries to Wren, and takes it back', async () => {
     const user = userEvent.setup();
     const { trip, row } = await atShed();
     const view = page(trip, row);
     await screen.findByText('Warden’s lantern, Iron key.', { exact: false });
+    expect(screen.queryByRole('button', { name: /give its things/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     const sheet = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
     expect(within(sheet).getByText('One thing Mother Sedge carries isn’t in your packs.')).toBeTruthy();

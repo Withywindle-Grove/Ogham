@@ -20,7 +20,7 @@ import { TraitListStep } from './TraitListStep.tsx';
 import { layoutHints, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
 import { abilityNames, classRace } from '../modules/characters/creation.ts';
 import { grantedWords, grantTraitGear, traitUnchanged, undoTraitGear } from './traitGear.ts';
-import { entryRollPlan, rolledSpellOf, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
+import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { readFieldInputs, fieldInputsFrom } from '../modules/characters/fields.ts';
 import { penaltyWords, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { exceptionsOf } from './creationReview.ts';
@@ -247,6 +247,7 @@ export function FinishCreation({
             help={traitHelp(openTrait.list)}
             itemName={(itemId) => resolveReplaced(setting.items, 'item', itemId)?.name}
             rollPlan={(entry) => entryRollPlan(entry.spellRoll, setting.all)}
+            powerSpell={(spellId) => powerSpell(spellId, setting.all)}
             rolled={rolledSpellOf(creation, openTrait.id, openPick.flatMap((p) => ('entryId' in p ? [p.entryId] : [])).find((id) => openTrait.list.entries.find((e) => e.id === id)?.spellRoll) ?? null)}
             onSave={(picks, rolled) => saveTrait(openTrait, picks, rolled)}
             // Decide later again (pf-16): the picks made so far are kept, with the spell rolled under one; the step
@@ -282,6 +283,7 @@ export function FinishCreation({
             proficiency={weapons.proficiency}
             allowed={weapons.allowed}
             damageRule={weapons.damage}
+            rulesSets={setting.rulesSets}
             chosen={picks}
             carried={[]}
             title={stepTitle(setting.rulesSets, 'weaponSkills', 'Weapon skills')}
@@ -359,7 +361,7 @@ export function ExpertisePopUp({
       toast({ text: saved.message });
       return false;
     }
-    const found = await findLatestChange(db, character.campaignId, 'character.edit', user.id);
+    const found = await findLatestChange(db, character.campaignId, 'character.edit', user.id, { table: 'actors', id: character.id });
     const eventId = found.kind === 'found' ? found.eventId : null;
     if (toFinishOf(creation).includes('expertise')) {
       const done = await saveToFinish(db, user, character, 'expertise', false);

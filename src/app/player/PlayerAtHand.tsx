@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { OpenCampaign } from '../Campaigns.tsx';
 import type { WeaponBreakdown, WeaponLine, WeaponRolls } from '../CarrierItems.tsx';
 import { LightInAtHand, litLineOf, type CharacterLightView } from '../LightSection.tsx';
 import { PackScreen } from '../PackScreen.tsx';
-import { PinnedSpells, pinnedSpellsOf, type PinnedSpellsInput } from './PinnedSpells.tsx';
+import { LightSpellSheet, PinnedSpells, pinnedSpellsOf, type PinnedSpellsInput } from './PinnedSpells.tsx';
 
 /**
  * The Player screen's At hand and its light (dec-13 C1 split it out, be-3; C9 placed the light, ps-9; lt-4, page 35):
@@ -14,7 +14,7 @@ import { PinnedSpells, pinnedSpellsOf, type PinnedSpellsInput } from './PinnedSp
  * out, in the one place (frame P1: weapon, then At hand's bow, lantern, wand). The light's own item row is then left
  * out, so it shows once; the light's name opens its item's sheet. A light that couldn't be loaded says so, with Try
  * again, in the same place (⚑ 6, B; page 37, 37C). The pinned spells' blocks come first inside At hand (Player sitting
- * piece 2; frame M4g, pg28-2).
+ * piece 2; frame M4g, pg28-2). A light a cast lit (MG6; 68-F1) opens its spell's entry from its name instead.
  */
 export function PlayerAtHand({
   db,
@@ -48,23 +48,29 @@ export function PlayerAtHand({
 }) {
   const block = litLineOf(light);
   const spellBlocks = spells ? pinnedSpellsOf(spells) : [];
+  const [spellOpen, setSpellOpen] = useState<string | null>(null);
+  const lit = light.light && light.light !== 'error' ? light.light : null;
+  const openSpell = spells && lit?.spellId ? () => setSpellOpen(lit.spellId ?? null) : null;
   return (
-    <PackScreen
-      key="at-hand"
-      db={db}
-      user={user}
-      campaign={campaign}
-      carrierId={carrierId}
-      view="atHand"
-      light={light}
-      litLight={block ? { lineId: block.lineId, lit: block.lit, rows: (onOpenItem, use) => <LightInAtHand view={light} onOpenItem={onOpenItem} use={use} /> } : null}
-      onChanged={onChanged}
-      weaponLine={weaponLine}
-      weaponBreakdown={weaponBreakdown}
-      weaponRolls={weaponRolls}
-      extra={extra}
-      first={spells && spellBlocks.length > 0 ? <PinnedSpells db={db} user={user} {...spells} blocks={spellBlocks} /> : null}
-      onRead={onRead}
-    />
+    <>
+      <PackScreen
+        key="at-hand"
+        db={db}
+        user={user}
+        campaign={campaign}
+        carrierId={carrierId}
+        view="atHand"
+        light={light}
+        litLight={block ? { lineId: block.lineId, lit: block.lit, rows: (onOpenItem, use) => <LightInAtHand view={light} onOpenItem={onOpenItem} use={use} onOpenSpell={openSpell} /> } : null}
+        onChanged={onChanged}
+        weaponLine={weaponLine}
+        weaponBreakdown={weaponBreakdown}
+        weaponRolls={weaponRolls}
+        extra={extra}
+        first={spells && spellBlocks.length > 0 ? <PinnedSpells db={db} user={user} {...spells} blocks={spellBlocks} /> : null}
+        onRead={onRead}
+        />
+      {spellOpen && spells && <LightSpellSheet db={db} user={user} input={spells} spell={spellOpen} onClose={() => setSpellOpen(null)} />}
+    </>
   );
 }

@@ -4,7 +4,9 @@ import type { Db } from '../core/supabase.ts';
 import { loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { isZip, readBundle, type PackBundle } from '../modules/library/packBundle.ts';
 import { loadUsesWorld } from '../modules/library/keptEntries.ts';
-import { comparePacks, type ReadPack } from '../modules/library/packFile.ts';
+import { comparePacks, type EntryKind, type ReadPack } from '../modules/library/packFile.ts';
+import { KIND_WORDS } from '../modules/library/kindWords.ts';
+import { groupImportNotes } from '../modules/library/expectedNotes.ts';
 import { renamedUsers, updateNames } from '../modules/library/updateNames.ts';
 import { changelogBetween } from '../modules/library/changelogBetween.ts';
 import { loadMadePlaces } from '../modules/expedition/refreshPlaces.ts';
@@ -15,7 +17,7 @@ import { packRefId } from '../modules/library/packMeta.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
 import { addPackPicture } from '../modules/library/packPictures.ts';
 import { PhotoError, shrinkMap } from './image.ts';
-import type { Preview } from './PackPreview.tsx';
+import { packKindLabel, type Preview } from './PackPreview.tsx';
 import { registry } from './services.ts';
 
 // Choosing a pack file, shared by the Rules library, Campaign → Setting rules and New campaign: read it,
@@ -32,7 +34,8 @@ export interface ChosenBundle {
   picture: PackBundle['picture'];
 }
 
-export type ChosenPack = { ok: true; pack: ReadPack; bundle?: ChosenBundle } | { ok: false; message: string };
+/** A pack file as read: the pack, the picked file's own name, and the bundle it came in when it is a .zip. */
+export type ChosenPack = { ok: true; pack: ReadPack; file: string; bundle?: ChosenBundle } | { ok: false; message: string };
 
 /**
  * Reads the file picked in a file input, or null if none was picked. The input is cleared either way,
@@ -45,12 +48,12 @@ export async function readChosenPack(event: ChangeEvent<HTMLInputElement>): Prom
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!isZip(bytes)) {
     const read = readPackFile(file.name, await file.text());
-    return read.ok ? { ok: true, pack: read.pack } : { ok: false, message: read.message };
+    return read.ok ? { ok: true, pack: read.pack, file: file.name } : { ok: false, message: read.message };
   }
   const bundle = await readBundle(bytes);
   if (!bundle.ok) return bundle;
   const read = readPackFile(bundle.bundle.fileName, bundle.bundle.text);
-  return read.ok ? { ok: true, pack: read.pack, bundle: { name: file.name, picture: bundle.bundle.picture } } : { ok: false, message: read.message };
+  return read.ok ? { ok: true, pack: read.pack, file: file.name, bundle: { name: file.name, picture: bundle.bundle.picture } } : { ok: false, message: read.message };
 }
 
 /**
@@ -129,10 +132,20 @@ export async function savePicture(db: Db, user: CurrentUser, pack: SavedPack, ma
 /**
  * Keeps the bundle's pictures with the saved pack, one for each map the pack names. A map whose picture the bundle
  * doesn't hold, or holds in a form that can't be read or saved, is `missing`: the pack is imported all the same.
+ * `onPicture` hears after each picture how many are done, of how many (B11, FX2-15).
  */
-export async function savePackPictures(db: Db, user: CurrentUser, saved: SavedPack, pack: ReadPack, bundle: ChosenBundle, shrink?: (file: Blob) => Promise<Blob>): Promise<PackPictures> {
+export async function savePackPictures(
+  db: Db,
+  user: CurrentUser,
+  saved: SavedPack,
+  pack: ReadPack,
+  bundle: ChosenBundle,
+  shrink?: (file: Blob) => Promise<Blob>,
+  onPicture?: (done: number, of: number) => void,
+): Promise<PackPictures> {
   const pictures: PackPictures = { found: [], missing: [] };
-  for (const map of pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap)) {
+  const maps = pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap);
+  for (const map of maps) {
     const read = bundle.picture(map.file);
     let kept = false;
     if (read) {
@@ -144,6 +157,8 @@ export async function savePackPictures(db: Db, user: CurrentUser, saved: SavedPa
       }
     }
     (kept ? pictures.found : pictures.missing).push(map);
+    // The import's card reads it (B11; 72-H1): "Saving its maps: 3 of 5." after each picture, kept or not.
+    onPicture?.(pictures.found.length + pictures.missing.length, maps.length);
   }
   return pictures;
 }
@@ -173,3 +188,85 @@ export function matchPicked<F extends { name: string }>(missing: readonly PackMa
     return file ? [{ map, file }] : [];
   });
 }
+
+// A pack file imported without its pictures (fxl-9; spec fixes-loop, FX5; page 67, frames 67-9 and 67-12 E, approved
+// 2026-12-05): a .pack.json names its maps' pictures and holds none; they travel in the pack's .zip. The import says so
+// in the Imported panel (the Rules library) and under the pack's row (New campaign), and "Import the .zip…" brings the
+// pictures to the pack already imported, without importing its words again (SB-3).
+
+/**
+ * The maps a pack names whose picture is not kept with it once the import ends (SB-1, SB-2): maps only, since they are
+ * the only pictures the app reads and keeps (a handout, an art picture or a crop is left out at read, so never here).
+ * A fresh import keeps nothing yet (`kept` empty); an Update counts only the maps with no picture kept. A .zip brought
+ * its own pictures, so it never leaves any behind here (a picture missing from it is IM1b's).
+ */
+export function picturesLeftBehind(pack: Pick<ReadPack, 'entries'>, kept: ReadonlySet<string>, zip: boolean): PackMap[] {
+  if (zip) return [];
+  return pack.entries.filter((entry) => entry.kind === 'map' && !kept.has(entry.packEntryId)).map(readStoredMap);
+}
+
+/** The notice's sentence: "4 pictures did not come with this file." */
+export const leftBehindWords = (count: number): string => `${count === 1 ? '1 picture' : `${count} pictures`} did not come with this file.`;
+
+/** Quiet under it: where the pictures are. */
+export const LEFT_BEHIND_WHERE = "A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them.";
+
+/**
+ * A pack file picked where its .zip was asked for (fxl-11, ⚑ C-1 B; page 67, 67-17, 67-19 A): the button it was picked
+ * under, said in words that name the pack whose .zip it wants.
+ */
+export const packFileNotZipWords = (packName: string): string => `That's a pack file, not a .zip. Pick ${packName}'s .zip here.`;
+
+/**
+ * "Import the .zip…" (SB-3): reads the picked file as a bundle of the pack already imported. A pack file (JSON or
+ * Markdown, any pack's) gets its own words (fxl-11); any other file that is not a .zip, or a .zip that can't be read,
+ * gives the built message for it (⚑ C-2); a .zip of another pack is refused. The same pack is told by its own id
+ * (`meta.id`, the id another pack names it by in `requires`), so a .zip of another version of it is taken.
+ */
+export async function readPackZip(file: Blob & { name: string }, pack: Pick<ReadPack, 'meta'>): Promise<{ ok: true; bundle: ChosenBundle } | { ok: false; message: string }> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isZip(bytes) && readPackFile(file.name, new TextDecoder().decode(bytes)).ok) return { ok: false, message: packFileNotZipWords(pack.meta.name) };
+  const read = await readBundle(bytes);
+  if (!read.ok) return read;
+  const inside = readPackFile(read.bundle.fileName, read.bundle.text);
+  if (!inside.ok) return { ok: false, message: inside.message };
+  const same = packRefId(inside.pack.meta.extra, inside.pack.meta.name) === packRefId(pack.meta.extra, pack.meta.name);
+  return same ? { ok: true, bundle: { name: file.name, picture: read.bundle.picture } } : { ok: false, message: `That .zip holds another pack. Pick ${pack.meta.name}'s .zip.` };
+}
+
+/** The pack with only these maps among its maps: the .zip brings the pictures left behind, never one already kept. */
+export function onlyMaps(pack: ReadPack, maps: readonly Pick<PackMap, 'id'>[]): ReadPack {
+  const ids = new Set(maps.map((map) => map.id));
+  return { ...pack, entries: pack.entries.filter((entry) => entry.kind !== 'map' || ids.has(entry.packEntryId)) };
+}
+
+// The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15; page 72, frames 72-H1 to H3 and P7, approved
+// 2026-12-07): what it says while the import runs, and what came in once it is done.
+
+/** The step the import is on: the pack's own save, one step with no count (B11), then its maps, picture by picture. */
+export type ImportStep = { kind: 'pack' } | { kind: 'maps'; done: number; of: number };
+
+/** The card's line for the step: "Saving the pack." or "Saving its maps: 3 of 5." */
+export const stepWords = (step: ImportStep): string => (step.kind === 'pack' ? 'Saving the pack.' : `Saving its maps: ${step.done} of ${step.of}.`);
+
+/** The toast for a second import while one runs (72-H1): "One import at a time: The Sunken Mill is still saving its maps." */
+export const oneAtATimeWords = (name: string, step: ImportStep): string =>
+  `One import at a time: ${name} is still ${step.kind === 'maps' ? 'saving its maps' : 'being saved'}.`;
+
+const KIND_LEADS: Record<string, string> = { Adventure: 'An adventure', Setting: 'Setting rules', Homebrew: 'Homebrew', Overlay: 'An overlay' };
+
+/** "A, B and C". */
+const listWords = (parts: readonly string[]): string => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+
+/** What came in, one line by kind (B30; 72-H2): "An adventure: 14 places, 22 people, 9 tables and 5 maps." */
+export function cameInLine(pack: Pick<ReadPack, 'meta' | 'counts'>): string {
+  const lead = KIND_LEADS[packKindLabel(pack.meta)] ?? 'The pack';
+  const parts = (Object.keys(KIND_WORDS) as EntryKind[]).filter((kind) => pack.counts[kind]).map((kind) => `${pack.counts[kind]} ${KIND_WORDS[kind][pack.counts[kind] === 1 ? 0 : 1]}`);
+  return parts.length === 0 ? `${lead}, with nothing in it yet.` : `${lead}: ${listWords(parts)}.`;
+}
+
+/** The fold's head (72-H2): "3 things the pack didn't say clearly". */
+export const unclearHead = (count: number): string => `${count === 1 ? '1 thing' : `${count} things`} the pack didn't say clearly`;
+
+/** The fold's lines (72-H3): the importer's own notes, the expected ones left out (they are no fault; expectedNotes.ts). */
+export const unclearNotes = (pack: Pick<ReadPack, 'warnings'>): string[] => groupImportNotes(pack.warnings).real;

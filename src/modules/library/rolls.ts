@@ -100,6 +100,14 @@ export function abilityRollLine(roll: AbilityRoll): RollLine {
 }
 
 /**
+ * A save's roll line for a bonus that holds at times (pp-30; row 7 of plans/dec-15-save-bonus.md; frame 42-26): "Vs
+ * venom: 11 or higher succeeds.", the condition in the pack's whole words and the number to roll then.
+ */
+export function saveAtTimesLine(roll: { die: string; sides: RollSides; pass: RollPass }, condition: string, n: number): RollLine {
+  return { die: roll.die, sides: roll.sides, words: `Vs ${condition}: ${n} ${passWords(roll.pass)}` };
+}
+
+/**
  * A single save's own sheet (sv-1): "Roll d20: 16 or higher succeeds.", carrying that save's number; null when the rules
  * carry no roll for saves, or the number isn't a whole number (a save not worked out, "—").
  */

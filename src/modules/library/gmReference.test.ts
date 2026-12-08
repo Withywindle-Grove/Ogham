@@ -79,6 +79,25 @@ describe('buildReference: the standard panels', () => {
     expect(panels.find((p) => p.id === 'tables')!.entries[0]).toMatchObject({ heading: 'Bog wanderers', tableId: 'bog-wanderers', paragraphs: ['Who walks the causeway.'] });
   });
 
+  // Purpose: an item's details in Equipment read as the rules browser's (fxl-5; fixes loop FX3, #657): no Part and no
+  // Replaces row, "Slot" in the app's word, "Category" in the setting's word, the highest rules set's in the stack.
+  it("an item's details in Equipment: no ids, Slot and Category in words, the highest pack's word", () => {
+    const hook = entry('fen', 'item', 'reed-hook', 'Reed hook', { category: 'gear', slot: 'hand', part: 'fen-arms', replaces: ['old-reed-hook'] });
+    const zineRules = entry('zine', 'rulesSet', 'zine-rules', 'Zine rules', { itemCategories: [{ id: 'gear', name: 'Kit', singular: 'Piece of kit' }] });
+    const lines = (packs: ReferencePackInput[], entries: Entry[]) =>
+      buildReference(packs, entries).flatMap((p) => p.panels).find((p) => p.id === 'equipment')!.entries.find((e) => e.heading === 'Reed hook')!.lines;
+    // Fen alone: its own name for the category ("Adventuring gear"; it gives no singular).
+    expect(lines([pack('fen', 'Fen rules')], [...fenEntries, hook])).toEqual([
+      { label: 'Category', value: 'Adventuring gear' },
+      { label: 'Slot', value: 'Hand' },
+    ]);
+    // Under the zine (top first): the zine's singular wins.
+    expect(lines([pack('zine', 'Zine rules', 'homebrew'), pack('fen', 'Fen rules')], [...fenEntries, hook, zineRules])).toEqual([
+      { label: 'Category', value: 'Piece of kit' },
+      { label: 'Slot', value: 'Hand' },
+    ]);
+  });
+
   it('a setting with nothing to show gives no packs at all ("No reference in this setting")', () => {
     expect(buildReference([pack('bare', 'Bare rules')], [entry('bare', 'rulesSet', 'bare-rules', 'Bare rules', { time: { turnMinutes: 10 } })])).toEqual([]);
     expect(buildReference([], [])).toEqual([]);
@@ -103,6 +122,41 @@ describe('buildReference: the packs’ own panels (gmReference)', () => {
     expect(book!.panels[0]).toMatchObject({ title: 'Flood tide', from: 'book' });
     // The entry with neither heading nor words is left out.
     expect(book!.panels[0]!.entries).toEqual([expect.objectContaining({ heading: 'High water', tableId: 'ab-tide' })]);
+  });
+});
+
+describe('buildReference: a panel keeps its line breaks (G71, #744)', () => {
+  // G71 (#596 item 2): a reference panel's text lost its line breaks, so lists ran together. Each line the pack writes
+  // is its own paragraph on the GM reference screen, whether the text is plain words or set out in blocks.
+  const panelOf = (text: unknown) => {
+    const rules = entry('fen', 'rulesSet', 'fen-rules', 'Fen rules', { gmReference: [{ id: 'kit', title: 'Wading kit', entries: [{ heading: 'Bring', text }] }] });
+    const [book] = buildReference([pack('fen', 'Fen rules')], [rules]);
+    return book!.panels.find((p) => p.id === 'ref:kit')!.entries[0]!;
+  };
+
+  it('a plain text with line breaks is one paragraph to a line, blank lines left out', () => {
+    expect(panelOf('Each wader carries:\n- a reed pole\n- a lantern\n\nCount them at the ford.').paragraphs).toEqual([
+      'Each wader carries:',
+      '- a reed pole',
+      '- a lantern',
+      'Count them at the ford.',
+    ]);
+  });
+
+  it('a text in blocks keeps its list: one paragraph to each item', () => {
+    const text = { blocks: [{ p: 'Each wader carries:' }, { list: ['a reed pole', 'a lantern'] }] };
+    expect(panelOf(text).paragraphs).toEqual(['Each wader carries:', 'a reed pole', 'a lantern']);
+  });
+
+  it('a text with no line break is one paragraph, as before', () => {
+    expect(panelOf('Markets close at noon.').paragraphs).toEqual(['Markets close at noon.']);
+  });
+
+  it("a rules set's section words keep their line breaks too", () => {
+    const rules = entry('fen', 'rulesSet', 'fen-rules', 'Fen rules', { morale: { note: 'Foes check nerve when:\n- their leader falls\n- half are down' } });
+    const [book] = buildReference([pack('fen', 'Fen rules')], [rules]);
+    const morale = book!.panels.flatMap((p) => p.entries).find((e) => e.heading === 'Morale')!;
+    expect(morale.paragraphs).toEqual(['Foes check nerve when:', '- their leader falls', '- half are down']);
   });
 });
 

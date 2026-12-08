@@ -68,7 +68,8 @@ import {
 import { dueOnJump } from '../modules/expedition/schedule.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { loadTablePins, pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
-import { hitQueuesEncounter, setEncounterWatch, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard } from '../modules/expedition/encounterPlay.ts';
+import { hitQueuesEncounter, setEncounterWatch, loadMetEncounters, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import { dismissCheck as dismissEncounterCheck, loadUndoneDismissals } from '../modules/expedition/encounterSteps.ts';
 import { sceneCandidatesOf, whichTables } from '../modules/expedition/tableList.ts';
 import { recharge } from '../modules/inventory/charges.ts';
 import {
@@ -110,6 +111,7 @@ import {
   setTime,
   startExpedition,
   startSession,
+  setSessionNumber,
   shownAgainWords,
   stepUnit,
   timeWords,
@@ -119,6 +121,7 @@ import {
   type StartPlace,
   type WentCharacter,
 } from '../modules/expedition/play.ts';
+import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
 import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
 import { answerOf, answerRest, callRest, flipped, forcedRestGroups, forcedWithoutCamp, pushedOn, restArg, restFlows, restToApply, withForcedOpen, type RestFlow } from '../modules/expedition/restFlow.ts';
@@ -138,7 +141,7 @@ import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextS
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaName, departMethodOf, departModeOf, lightFact, lightLeftWords, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaName, departMethodOf, departModeOf, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
@@ -166,6 +169,7 @@ import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
+import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
@@ -175,6 +179,9 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
+import { EncounterLoop } from './EncounterCardRun.tsx';
+import { metCardParts } from './placeMeet.ts';
+import { shortNameOf } from '../modules/expedition/encounterSequence.ts';
 import { EncounterWaitingSource, shownWatch } from './EncounterWaiting.tsx';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
@@ -264,6 +271,8 @@ export function SceneTime({
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
   const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | null>(null);
+  // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
+  const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
   // light (the audit of #86, pick 1).
   const refocusLight = useRef(false);
@@ -343,8 +352,31 @@ export function SceneTime({
   // The Depart sheet's own pick of how the party explores (#864's review): kept to the sheet, cleared when it closes or
   // starts, so a pick never changes the town's step.
   const [departPick, setDepartPick] = useState<string | null>(null);
+  // The method a pack's place gave the Depart sheet, with its line (FX2-13; 72-G1): shown while that method is still
+  // the pick; a tap by hand, or a place that gives none, clears it.
+  const [departFrom, setDepartFrom] = useState<{ method: string; line: string } | null>(null);
   // The reminder card (this device's, the GM's): what came due, merged with counts, and what the last advance added.
   const [card, setCard] = useSticky<CardLine[]>(sticky('card'), []);
+  // The due encounter checks this device dismissed (check.dismiss, EN6), by the dismissal's id: an Undo of one, from the
+  // toast or the log (one Undo), puts its line back on this card. Another device has none, so its card is never rebuilt
+  // (SB-2).
+  const [dismissedHere, setDismissedHere] = useSticky<Record<string, CardLine>>(sticky('dismissed'), {});
+  // A dismissal undone (the toast's Undo or the log's, SB-2): its line comes back on this device's card, once.
+  useEffect(() => {
+    const ids = Object.keys(dismissedHere);
+    if (ids.length === 0) return;
+    let live = true;
+    void loadUndoneDismissals(db, ids).then((undone) => {
+      if (!live || !undone || undone.length === 0) return;
+      const back = undone.map((id) => dismissedHere[id]).filter((l): l is CardLine => !!l);
+      setDismissedHere((was) => Object.fromEntries(Object.entries(was).filter(([id]) => !undone.includes(id))));
+      setCard((c) => mergeCard(c, back.map((l) => ({ ...l, count: 1 }))));
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, dismissedHere, setDismissedHere, setCard, version, logVersion]);
+
   const [cardTitle, setCardTitle] = useSticky<string | null>(sticky('cardTitle'), null);
   const [lastFresh, setLastFresh] = useSticky<CardLine[]>(sticky('lastFresh'), []);
   // The same lines, read by a toast's Undo: the toast is made during its advance, before this render's lastFresh
@@ -614,12 +646,15 @@ export function SceneTime({
   }, [db, gm, compact, campaign.id, logVersion, version]);
   // Encounter waiting (M5b step 2, D11): the cards queued by hits on this expedition, newest first (the GM's alone).
   const [waiting, setWaiting] = useState<EncounterCard[] | null>([]);
+  // The cards made at a place (EN5, encounter.meet), drawn after the hits' cards.
+  const [metCards, setMetCards] = useState<MetCard[] | null>([]);
   useEffect(() => {
     if (!gm || compact || !expeditionId) return;
     let current = true;
-    void loadWaitingEncounters(db, campaign.id, expeditionId).then((found) => {
+    void Promise.all([loadWaitingEncounters(db, campaign.id, expeditionId), loadMetEncounters(db, campaign.id, expeditionId)]).then(([found, atPlaces]) => {
       if (!current) return;
       setWaiting(found);
+      setMetCards(atPlaces);
       setWaitingRead({ expedition: expeditionId, ok: found !== null });
     });
     return () => {
@@ -676,9 +711,14 @@ export function SceneTime({
     return {
       name: entry.name,
       description: statBlockLines.get(id) ?? null,
+      // The pack's short name (G-293): the other side's name on the encounter's answers (enc-16).
+      shortName: shortNameOf(entry.data),
       full: { shown: layOutStatBlock(entry.data, pack?.statBlockLayout ?? null, entryName), source: sourceLine(entry.data.source, pack?.shortName ?? '', entryName, undefined, pack?.sourceTitles ?? {}) },
     };
   };
+  // A card made at a place (EN5): each piece met as its Detail row, and as the other side's name reads it.
+  const atHandRead = useMemo(() => (setting ? { packs: setting.packs, entries: setting.all } : null), [setting]);
+  const metPartsOf = (card: MetCard) => (atHandRead ? metCardParts(card.encounter.pieces ?? [], atHandRead) : { details: [], others: [] });
   const tables = useMemo(() => {
     const map = new Map<string, ReadTable>();
     // Only the tables in play: one an option or the campaign's allowed state switches off is offered nowhere (US 24, #322).
@@ -690,6 +730,9 @@ export function SceneTime({
     // A row's stat block and next table may be in another attached pack (December 5a): resolved once, here.
     return withRowLinks(map, { packs: setting?.packs ?? [], entries: setting?.all ?? [] });
   }, [setting]);
+  // The reader of a link's book entry over this person's setting (pw-5), for the Light pop-up's rule (pp-15): the
+  // setting already read here, so no second load.
+  const settingLinks = useMemo(() => (setting ? linkDetailsOf({ packs: setting.packs, entries: setting.all }) : null), [setting]);
   // The place's check, named by p2p-18 (B9): its own name, else its table's, else "Encounter check"; never its id.
   const placeCheck: PlaceCheck | null = useMemo(
     () => (placeCheckRead ? placeCheckOf(placeCheckRead.chain, placeCheckRead.switches, (id) => tables.get(id)?.name ?? null) : null),
@@ -1290,11 +1333,12 @@ export function SceneTime({
    * "Revealed" tap ("GM's Done ends it", Scene sitting, 27 Nov), so none is left that the GM can no longer reach; the
    * toast's Undo brings back both the card and the reveal, with the same words.
    */
-  async function doneWaiting(card: EncounterCard) {
-    const shown = revealOf(card);
+  async function doneWaiting(card: WaitingCard) {
+    // A card made at a place (EN5) has no hit, and so no reveal.
+    const shown = card.hit ? revealOf(card) : null;
     const done = await act(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return;
-    if (hit?.result.id === card.hit.id) setHit(null);
+    if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
@@ -1368,7 +1412,26 @@ export function SceneTime({
   function dismissCheck(line: CardLine) {
     setCard((c) => takeOne(c, line.key));
     const encounter = line.check ? hitQueuesEncounter(line.check, reminders) : false;
-    show({ text: encounter ? 'Encounter check dismissed.' : `${line.name}: dismissed.`, onUndo: () => setCard((c) => mergeCard(c, [{ ...line, count: 1 }])) });
+    if (!encounter) {
+      show({ text: `${line.name}: dismissed.`, onUndo: () => setCard((c) => mergeCard(c, [{ ...line, count: 1 }])) });
+      return;
+    }
+    void dismissEncounterCheckNow(line);
+  }
+
+  /**
+   * EN6 (G-225; 65-9): an encounter check's Dismiss is check.dismiss, the GM's line by the check's shown name. The toast's
+   * Undo is the log's Undo (event.undo of the newest check.dismiss); either way the line comes back on this card when
+   * the undone dismissal is read back (below). Refused, the line comes back at once with the reason.
+   */
+  async function dismissEncounterCheckNow(line: CardLine) {
+    const made = await act(dismissEncounterCheck, { campaignId: campaign.id, checkKey: line.key, name: line.name });
+    if (!made) {
+      setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
+      return;
+    }
+    setDismissedHere((was) => ({ ...was, [made.id]: line }));
+    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss') });
   }
 
   async function rechargeNow(line: CardLine, item: RechargeItem, amount: number, roll?: string) {
@@ -1731,6 +1794,8 @@ export function SceneTime({
     setSwitches({ ...SWITCHES_OFF });
     // The expedition's own lines leave the card; the GM's reminders stay.
     setCard((c) => c.filter((l) => l.group === 'gm'));
+    // So are the encounter checks dismissed on it: an Undo of one now rebuilds no line (SB-2).
+    setDismissedHere({});
     // Those lines are gone, so an Undo after this takes nothing off the card (the GM's lines stay).
     setEndedLines({ id: expedition.id, lines: lastFreshNow.current });
     setLastFresh([]);
@@ -2079,6 +2144,18 @@ export function SceneTime({
     </SheetScope.Provider>
   );
 
+  /**
+   * Set the session number (FX2-14; 72-G2, G3): the running session's, else the latest's. The toast says it, "Session 4
+   * is now Session 2.", with Undo (the log's reversing event). The same number again changes nothing and says nothing.
+   */
+  async function setNumber(from: number, to: number) {
+    setNumberOpen(false);
+    if (from === to) return;
+    const done = await act(setSessionNumber, { campaignId: campaign.id, number: to });
+    if (!done) return;
+    show({ text: `Session ${from} is now Session ${done.number}.`, onUndo: () => void undoNewest('session.setNumber') });
+  }
+
   /** Start session, or Resume session after a pause (B7): one tap, Undo in the toast. */
   async function beginSession() {
     const started = await act(startSession, { campaignId: campaign.id });
@@ -2167,7 +2244,7 @@ export function SceneTime({
     dark: darkGroups.includes(g),
     lights: litNow
       .filter((l) => g.ids.includes(l.id))
-      .map((l) => ({ name: l.name, stepsLeft: l.seconds === null || !perStep ? null : Math.max(1, Math.ceil((l.litAt + l.seconds - now) / perStep)) })),
+      .map((l) => ({ name: l.name, stepsLeft: l.seconds === null || !perStep ? null : Math.max(1, Math.ceil((l.litAt + l.seconds - now) / perStep)), typeId: l.typeId })),
   }));
   const bandFacts: Fact[] =
     sessionNow === 'none'
@@ -2462,6 +2539,7 @@ export function SceneTime({
                 campaign={campaign}
                 expedition={endShown}
                 setting={setting}
+                clockNow={clock?.seconds ?? null}
                 act={act}
                 // Without a provider (no panel anywhere) nothing else claims the accent while the card is up.
                 accent={waitingAccent === undefined ? owner !== 'session' : accentOn(endId)}
@@ -2509,6 +2587,7 @@ export function SceneTime({
     setHeldUntil(readsBegun.current);
     setAsking(null);
     setDepartPick(null);
+    setDepartFrom(null);
     setPlaceText('');
     setWherePicked(null);
     show({ text: `Started an expedition: ${departMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.backShown)}`, onUndo: () => void undoNewest('expedition.start') });
@@ -2523,6 +2602,7 @@ export function SceneTime({
         onClose={() => {
           setAsking(null);
           setDepartPick(null);
+          setDepartFrom(null);
           setNeedPlace(false);
         }}
       >
@@ -2541,13 +2621,24 @@ export function SceneTime({
               <UiIcon name="chevron" size={20} />
             </button>
           </div>
-          {/* "Exploration method" (p2p-5): the campaign's modes and Point to point, sharing the row; unset until Where? or a
-              tap, a tap shown at once; a place picked after fills it in again (DG1's rule, latest wins). */}
+          {/* "Exploration method" (p2p-5): the campaign's modes and Point to point, a grid of two equal columns (fx2-24;
+              72-G1, P5); unset until Where? or a tap, a tap shown at once; a place picked after fills it in again (DG1's
+              rule, latest wins). Under it, one quiet line when a pack's place gave the method (FX2-13), none by hand. */}
           <div className="depart-sheet__field">
             <span className="label" aria-hidden="true">
               Exploration method
             </span>
-            <ButtonRow label="Exploration method" sides small options={methods.map((m) => ({ value: m.id, label: m.name }))} value={departMode?.id ?? null} onChange={setDepartPick} />
+            <ButtonRow
+              label="Exploration method"
+              grid
+              options={methods.map((m) => ({ value: m.id, label: m.name }))}
+              value={departMode?.id ?? null}
+              onChange={(id) => {
+                setDepartPick(id);
+                setDepartFrom(null);
+              }}
+            />
+            {departFrom && departMode?.id === departFrom.method && <p className="depart-sheet__source">{departFrom.line}</p>}
           </div>
           {pickingWhere && (
             // The picker keeps its own Wide pop-up (docs/06, Place picker), not the sheet it opens from (#864's review).
@@ -2570,7 +2661,9 @@ export function SceneTime({
                   setPlaceText(words);
                   // The place fills in the method (p2p-5): a Location is point to point (`placeMethodOf`).
                   const fromPlace = picked.kind === 'pack' ? placeMethodOf(picked.place) : null;
-                  if (fromPlace && methods.some((m) => m.id === fromPlace)) return setDepartPick(fromPlace);
+                  const given = fromPlace ? methods.find((m) => m.id === fromPlace) : undefined;
+                  setDepartFrom(given && picked.kind === 'pack' ? { method: given.id, line: departSourceLine(given.name, picked.place) } : null);
+                  if (given) return setDepartPick(given.id);
                   // Else a place started in a mode before picks that mode again (DG1: a dungeon place picks Dungeon mode).
                   const name = picked.kind === 'other' ? picked.name : picked.place.name;
                   const before = recent.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
@@ -2633,10 +2726,17 @@ export function SceneTime({
   // Whether the top shows whole (p2p-20; the players' too since sf-11): always between expeditions, where there is no
   // fold mark.
   const topShown = !expedition || topOpen;
+  // The session line (S1), its "Session 4." the GM's link to the number (FX2-14; 72-G2).
+  const shownNumber = session?.number ?? scene.lastSession ?? null;
+  const gmLine = sessionLineParts({ state: sessionNow, campaignName: campaign.name, sessionNumber: shownNumber, region: regionName });
+  const numberSheet = numberOpen && gm && shownNumber !== null && (
+    <SessionNumberSheet db={db} campaignId={campaign.id} sessionId={session?.id ?? null} number={shownNumber} onSet={(to) => void setNumber(shownNumber, to)} onClose={() => setNumberOpen(false)} />
+  );
   const gmBand = (
     <BookFaces>
       <SceneBand
-        over={sessionLine({ state: sessionNow, campaignName: campaign.name, sessionNumber: session?.number ?? scene.lastSession ?? null, region: regionName })}
+        over={gmLine.rest}
+        overLink={gmLine.session ? { words: gmLine.session, label: `${gmLine.session} Change the number`, onTap: () => setNumberOpen(true) } : null}
         heading={bandHeadingNow}
         onHeading={procedureOpen && sessionNow !== 'none' ? () => setAsking('checklist') : undefined}
         date={bandDate}
@@ -2661,6 +2761,7 @@ export function SceneTime({
       {departDialog}
       {weatherSheet}
       {dateSheet}
+      {numberSheet}
     </BookFaces>
   );
 
@@ -2692,6 +2793,12 @@ export function SceneTime({
       {lightAbout && (
         <LightFactSheet
           lines={lightSheetLines(lightGroups, stepWord)}
+          // pp-15: "The rule." a lit light type with `notes`, its link marks read over this person's setting.
+          rules={lightRuleLines(lightGroups, (id) => {
+            const entry = (setting?.all ?? []).find((e) => e.kind === 'lightType' && e.packEntryId === id);
+            return entry ? { name: entry.name, notes: entry.data.notes, packId: entry.packId } : undefined;
+          })}
+          links={settingLinks}
           // PL8: the player's one act here, lighting their own light as At hand does; none with nothing to light.
           view={tableView?.light ?? null}
           onClose={() => setLightAbout(false)}
@@ -2866,8 +2973,28 @@ export function SceneTime({
           {/* The cards are a source of "Waiting for you" (S8a, sceneWaiting.tsx): in its panel on the GM's place page;
               else here. */}
           {gm && expedition && (
+            <EncounterLoop
+              db={db}
+              user={user}
+              campaignId={campaign.id}
+              cards={[...(waiting ?? []), ...(metCards ?? [])]}
+              tables={tables}
+              statBlock={statBlockRef}
+              setting={setting}
+              mode={mode}
+              settings={settings}
+              // The encounter's group's characters (a split party), else the whole party's (SB-6). A card that names no
+              // group (made before a split, or the party's own check) is group 1's, as the database sends its lines.
+              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? (card.hit ? groupOfCheckName(card.hit.name) : null) ?? 1))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
+              metPieces={(card) => metPartsOf(card).others}
+              refresh={`${logVersion}:${version}`}
+            >
+              {(loopFor) => (
               <EncounterWaitingSource
+                loopFor={loopFor}
                 cards={waiting}
+                met={metCards}
+                metDetails={(card) => metPartsOf(card).details}
                 tables={tables}
                 statBlock={statBlockRef}
                 describe={describeRow}
@@ -2889,6 +3016,8 @@ export function SceneTime({
                 accent={owner === 'waiting'}
                 lead={waitingOn ? hitItems : []}
               />
+              )}
+            </EncounterLoop>
           )}
           {/* One way to the tables (the approval's fix 3, 2026-11-18; sf-3, ⚑ 4): during an expedition the ⋯ menu's
               "Encounter tables", with the library ("Table library ›", the pins) at the foot of its screen; without one,
@@ -2925,7 +3054,7 @@ export function SceneTime({
                   Undo
                 </button>
               </div>
-              <FullRestPanel db={db} user={user} campaign={campaign} setting={setting} who={downtimeBegan} none="No characters in play." />
+              <FullRestPanel db={db} user={user} campaign={campaign} setting={setting} clockNow={clock?.seconds ?? null} who={downtimeBegan} none="No characters in play." />
             </div>
           )}
           {/* The card after an expedition ends (S19): an item of "Waiting for you", first of all; drawn here while no panel shows. */}
@@ -3300,6 +3429,7 @@ function EndSummary({
   campaign,
   expedition,
   setting,
+  clockNow,
   act,
   accent,
   onUndo,
@@ -3312,6 +3442,8 @@ function EndSummary({
   campaign: OpenCampaign;
   expedition: Expedition;
   setting: CampaignSetting | null;
+  /** The campaign clock, for the rows' bonus hit points (#716; `bonusHpNow`); null keeps a timed bonus. */
+  clockNow: number | null;
   act: <I, T, O>(command: Command<I, T, O>, input: I) => Promise<O | null>;
   /** The item holds the page's accent (Full rest, then Done). */
   accent: boolean;
@@ -3394,7 +3526,7 @@ function EndSummary({
           }}
         />
       )}
-      {rested && <FullRestPanel db={db} user={user} campaign={campaign} setting={setting} who={went} none="No characters went." leftOut={leftOut} notBack={notBack} />}
+      {rested && <FullRestPanel db={db} user={user} campaign={campaign} setting={setting} clockNow={clockNow} who={went} none="No characters went." leftOut={leftOut} notBack={notBack} />}
     </EndCard>
   );
 }
@@ -3409,6 +3541,7 @@ function FullRestPanel({
   user,
   campaign,
   setting,
+  clockNow,
   who,
   none,
   leftOut = [],
@@ -3418,6 +3551,8 @@ function FullRestPanel({
   user: CurrentUser;
   campaign: OpenCampaign;
   setting: CampaignSetting | null;
+  /** The campaign clock, for the rows' bonus hit points (#716); null keeps a timed bonus. */
+  clockNow: number | null;
   who: WentCharacter[] | null;
   none: string;
   /** Who the rest prompt left out (on ✕), named in the line (mm-8); none for Start downtime's. */
@@ -3427,7 +3562,7 @@ function FullRestPanel({
 }) {
   const show = useToast();
   const [healing, setHealing] = useState<WentCharacter | null>(null);
-  const card = who === null ? null : endCardRows(who);
+  const card = who === null ? null : endCardRows(who, clockNow);
   return (
     <>
       <RestLines

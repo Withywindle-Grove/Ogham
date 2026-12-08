@@ -87,7 +87,9 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       }
     }
 
-    // Text sizes: body at least 16px; nothing under 14px (the type scale's floor, ruled 2026-10-25).
+    // Text sizes: body at least 16px; nothing under 14px (the type scale's floor, ruled 2026-10-25), but the one named
+    // exception, let through by its selector: a Save tile's and the Armour class tile's at-times line, down to 12 px
+    // and never under (pp-24; 06, Type; `--text-save-line`).
     const body = parseFloat(getComputedStyle(document.body).fontSize);
     if (body < 16) problems.push(`body text is ${body}px`);
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -97,7 +99,9 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       if (!el || seen.has(el) || !node.textContent?.trim() || !visible(el)) continue;
       seen.add(el);
       const size = parseFloat(getComputedStyle(el).fontSize);
-      if (size < 13.95) problems.push(`text under 14px (${size}px): ${describe(el)}`);
+      if (el.closest('.stat-tile__at-times')) {
+        if (size < 11.95) problems.push(`at-times line under 12px (${size}px): ${describe(el)}`);
+      } else if (size < 13.95) problems.push(`text under 14px (${size}px): ${describe(el)}`);
     }
     return problems;
   });

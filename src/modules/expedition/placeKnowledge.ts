@@ -14,7 +14,7 @@ import type { Db } from '../../core/supabase.ts';
 import { clockShown, type Amount, type TimeUnits } from './clock.ts';
 import { readPlaceFacts, type PlaceFacts, type PlaceSection } from './placeFacts.ts';
 import type { ChainEntry, PlayersRule } from './placeRules.ts';
-import { isArea, isLocation, keyedName } from './placeTree.ts';
+import { isArea, keyedName } from './placeTree.ts';
 import { readsAs } from './placePlay.ts';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -115,28 +115,36 @@ export interface KnowledgePart {
   facts: PlaceFacts;
 }
 
-/** A place's Knowledge (sf-13): its own; a Location's Area's, kept apart; and how far a share reaches. */
+/** A place's Knowledge (sf-13; fxl-3): its own; its Area's, kept apart; and how far a share of its own reaches. */
 export interface PlaceKnowledgeParts {
   own: PlaceFacts;
-  /** A Location's Area (the Area it sits in directly), with or without knowledge; null for any other place. */
+  /**
+   * The nearest Area above the place in its chain, at any depth, with or without knowledge, whatever the place's type
+   * (fxl-3); null for an Area, a Region and a place with no Area above it. A share of its sections reaches every place
+   * in it, and their lines name it.
+   */
   area: KnowledgePart | null;
-  /** The place whose every place a share reaches (sf-21): a Location's Area (its parent), else the place itself; null unread. */
+  /**
+   * The place whose every place a share of the place's own sections reaches (sf-21, as built; SB-8, G-294): its parent,
+   * else (an Area, a Region, a place with no parent) the place itself; null unread.
+   */
   reach: string | null;
 }
 
 /**
- * A place's Knowledge from its own facts and its chain (the place, then the places it sits in; [] while unread): at a
- * Location, its Area's part under its own (sf-13; the Region's is never added). A share of a place's own section reaches
- * every place of its parent, and of an Area's section every place in it, as `knowledge_for_players` reads (sf-21). Pure.
+ * A place's Knowledge from its own facts and its chain (the place, then the places it sits in; [] while unread): at
+ * every place inside an Area, of any type and at any depth, the nearest Area's part under its own (sf-13 widened by
+ * fxl-3; the Region's is never added). A share of a place's own section reaches every place of its parent, and of an
+ * Area's section every place in it, as `knowledge_for_players` reads (sf-21). Pure.
  */
 export function knowledgeParts(own: PlaceFacts, chain: readonly Pick<ChainEntry, 'entryId' | 'name' | 'data'>[]): PlaceKnowledgeParts {
   const [here, parent] = chain;
   if (!here) return { own, area: null, reach: null };
   // The chain's types are in the new words (`loadPlaceChain` reads them by the pack's version, E-D2).
-  const asPlace = (data: Record<string, unknown>) => ({ type: typeof data.type === 'string' ? data.type : '', hex: data.hex ? String(data.hex) : null });
-  const location = isLocation(asPlace(here.data));
-  const area = location && parent && isArea(asPlace(parent.data)) ? { entryId: parent.entryId, name: parent.name, facts: readPlaceFacts(parent.data) } : null;
-  const holder = isArea(asPlace(here.data)) || here.data.type === 'region';
+  const areaOf = (entry: Pick<ChainEntry, 'data'>) => isArea({ type: typeof entry.data.type === 'string' ? entry.data.type : '' });
+  const holder = areaOf(here) || here.data.type === 'region';
+  const above = holder ? undefined : chain.slice(1).find(areaOf);
+  const area = above ? { entryId: above.entryId, name: above.name, facts: readPlaceFacts(above.data) } : null;
   return { own, area, reach: !holder && parent ? parent.name : here.name };
 }
 

@@ -5,6 +5,7 @@ import { shownEntryName } from '../core/storedWords.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { Db } from '../core/supabase.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
+import { categoryWord } from '../modules/library/categoryWord.ts';
 import { describeEntry, hasFormula, sourceLine, type Line } from '../modules/library/describe.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
 import { NOT_IN_CAMPAIGN, notInCampaignWords } from '../modules/library/partRows.ts';
@@ -12,6 +13,8 @@ import { entryKey, resolveStack, type ResolvedEntry } from '../modules/library/s
 import { partOf } from '../modules/library/supplementParts.ts';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { StatBlock, STAT_BLOCK_NAME } from './StatBlock.tsx';
+import { tablesOf, type TableOf } from '../modules/expedition/placeRules.ts';
+import { RuleText } from '../ui/RuleText.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { KIND_WORDS } from './PackPreview.tsx';
 import { TopRow } from './TopRow.tsx';
@@ -136,6 +139,16 @@ export function RulesBrowser({
     for (const entry of given) if (!names.has(entry.packEntryId)) names.set(entry.packEntryId, entry.name);
     return (id: string) => names.get(id);
   }, [given]);
+  // An item's "Category" (fxl-5; SB-5): the shared rule (`categoryWord`) over the rules sets here, lowest first: in a
+  // campaign the stack's, so the highest that names the category wins; in the Rules library the browsed pack's own.
+  const categoryOf = useMemo(() => {
+    const rank = (packId: string | undefined) => {
+      const at = stack?.findIndex((pack) => pack.packId === packId) ?? -1;
+      return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+    };
+    const sets = given.filter((entry) => entry.kind === 'rulesSet').sort((a, b) => rank(b.packId) - rank(a.packId)).map((entry) => entry.data);
+    return (category: string) => categoryWord(category, sets);
+  }, [given, stack]);
   // One pack's entries without a stack (the library): its own name, short name and sources map, never "other setting rules".
   const single = !stack && pack ? pack : null;
   const singleShort = single && typeof single.extraMeta.shortName === 'string' && single.extraMeta.shortName.trim() ? single.extraMeta.shortName.trim() : (single?.name ?? null);
@@ -169,10 +182,12 @@ export function RulesBrowser({
       shortName={shortName}
       titlesOf={titlesOf}
       layoutOf={layoutOf}
+      tableOf={tablesOf(shown, chosen.packId ?? null)}
       from={from(chosen)}
       notAllowed={(entry) => articleWords(entry, stack)}
       gm={gm}
       nameOf={nameOf}
+      categoryOf={categoryOf}
       level={level}
       onLevel={setLevel}
       headingLevel={headingLevel}
@@ -232,10 +247,12 @@ function EntryDetail({
   shortName,
   titlesOf,
   layoutOf,
+  tableOf,
   from,
   notAllowed,
   gm,
   nameOf,
+  categoryOf,
   level,
   onLevel,
   headingLevel,
@@ -254,11 +271,15 @@ function EntryDetail({
   titlesOf: (packId: string | undefined) => SourceTitles;
   /** A pack's stat block layout (pf-13), for a stat block. */
   layoutOf: (packId: string | undefined) => StatBlockLayout | null;
+  /** The tables these setting rules hold, the entry's own pack's first: a table its text names by id draws (pp-9). */
+  tableOf: TableOf;
   from: string | null;
   /** Why a version isn't in the campaign (`articleWords`); '' while it is. */
   notAllowed: (entry: BrowsedEntry) => string;
   gm: boolean;
   nameOf: (id: string) => string | undefined;
+  /** An item category's word (fxl-5), for an item's "Category". */
+  categoryOf: (category: string) => string;
   level: number;
   onLevel: (level: number) => void;
   headingLevel: 2 | 3;
@@ -286,7 +307,7 @@ function EntryDetail({
   // The stack's order isn't what decides against a version the campaign doesn't allow.
   const byOrder = !versions.some((version) => version.packId !== entry.packId && notAllowed(version));
   const formulas = hasFormula(shown);
-  const { notes, lines } = describeEntry(shown, nameOf, { gm, level: formulas ? level : undefined });
+  const { notes, lines } = describeEntry(shown, nameOf, { gm, level: formulas ? level : undefined, categoryWord: categoryOf });
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   const focusOnOpen = Boolean(onBack);
@@ -431,7 +452,7 @@ function EntryDetail({
               {note}
             </p>
           ))}
-          {lines.length > 0 && <Lines lines={lines} />}
+          {lines.length > 0 && <Lines lines={lines} tableOf={tableOf} />}
           {sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId)) && <p className="auth__meta">{sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId))}</p>}
         </>
       )}
@@ -444,16 +465,29 @@ function EntryDetail({
  * on #552): each line a kv row, the label at the left and the value at the right edge ("Slot", "hand"), as the sheet's
  * How many row; a nested group still sits under its label.
  */
-export function Lines({ lines, kv = false }: { lines: Line[]; kv?: boolean }) {
+export function Lines({ lines, kv = false, tableOf }: { lines: Line[]; kv?: boolean; tableOf?: TableOf }) {
   return (
     <dl className={kv ? 'rules-browser__lines rules-browser__lines--kv' : 'rules-browser__lines'}>
       {lines.map((line, index) => (
         <div key={`${line.label}-${index}`} className="rules-browser__line">
           <dt>{line.label}</dt>
-          <dd>{line.lines ? <Lines lines={line.lines} /> : line.value}</dd>
+          <dd>{line.lines ? <Lines lines={line.lines} tableOf={tableOf} /> : line.text ? <LineText text={line.text} tableOf={tableOf} /> : line.value}</dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * A line's rule text in blocks (a spell's notes, a class ability's note): its other words, then its blocks set out as
+ * the book does (RuleText), a table it names by id drawn there from `tableOf` (pp-9).
+ */
+function LineText({ text, tableOf }: { text: NonNullable<Line['text']>; tableOf: TableOf | undefined }) {
+  return (
+    <>
+      {text.rest && <p className="rules-browser__line-rest">{text.rest}</p>}
+      <RuleText text={text.blocks} tableOf={tableOf} />
+    </>
   );
 }
 

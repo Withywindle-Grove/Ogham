@@ -185,6 +185,13 @@ describe('the rest prompt (piece D; mp-5)', () => {
     expect(rows[1]).toEqual({ characterId: 'alder', caster: true, becomeReady: [], castsCleared: {}, usesBack: [] });
   });
 
+  // Purpose (magic loop review, finding 3; SB-4): a caster with glimmers and no slots, whose glimmers were cast today
+  // (a "0:" key in the casts), is listed, so the rest clears the casts and their uses a day come back.
+  it('a glimmer caster with no slots is listed when a glimmer was cast', () => {
+    const fern: RestCharacter = { id: 'fern', play: { ...none, spellsCast: { [castKey(0, 'reed-hum')]: 2 } }, slots: [], powers: [] };
+    expect(restRows([fern])).toEqual([{ characterId: 'fern', caster: true, becomeReady: [], castsCleared: { '0:reed-hum': 2 }, usesBack: [] }]);
+  });
+
   // Purpose: a day's uses refill at the new day for a character who did not rest; a rest's uses don't without a rest.
   it('a day’s uses come back at the new day without a rest', () => {
     const powers = [{ name: 'Steady hand', uses: 2, refill: 'day' }, { name: 'Bird friend', uses: 1, refill: 'rest' }];
@@ -317,5 +324,17 @@ describe('the pinned spells At hand (Player sitting piece 2; pss-5, psb-5, psb-6
   it('ready at two levels: one block; Cast spends the lowest level still left', () => {
     const play = { prepared: [...p('reed-whisper', 1), ...p('reed-whisper', 2, 2)], spellsCast: { [castKey(1, 'reed-whisper')]: 1 } };
     expect(pinnedSpellBlocks([pin('reed-whisper')], play, book())).toEqual([{ spell: 'reed-whisper', ready: true, level: 1, times: 3, left: 2, castLevel: 2 }]);
+  });
+
+  // Purpose (magic loop review, finding 2): a pinned always-ready glimmer is read through the cantrip group, as the
+  // Magic tab reads it: ready, with its uses a day left, and its uses a day passed on for the cast (MG3, SB-5); with
+  // every use spent it stays, with nothing to spend; without uses a day it is ready at will, marked so (sitting C, M6).
+  it('an always-ready glimmer: ready, its uses a day counted and passed on', () => {
+    const always = (usesPerDay: number | null) => ({ group: { level: 0, ready: 'always' as const, size: 2, usesPerDay }, book: ['reed-hum', 'mud-wink'] });
+    const once = { prepared: [], spellsCast: { [castKey(0, 'reed-hum')]: 1 } };
+    expect(pinnedSpellBlocks([pin('reed-hum')], once, book(), always(3))).toEqual([{ spell: 'reed-hum', ready: true, level: 0, times: 3, left: 2, castLevel: 0, usesPerDay: 3 }]);
+    const spent = { prepared: [], spellsCast: { [castKey(0, 'reed-hum')]: 3 } };
+    expect(pinnedSpellBlocks([pin('reed-hum')], spent, book(), always(3))).toEqual([{ spell: 'reed-hum', ready: true, level: 0, times: 3, left: 0, castLevel: null, usesPerDay: 3 }]);
+    expect(pinnedSpellBlocks([pin('mud-wink')], { prepared: [], spellsCast: {} }, book(), always(null))).toEqual([{ spell: 'mud-wink', ready: true, level: 0, times: 1, left: 1, castLevel: 0, atWill: true }]);
   });
 });

@@ -17,7 +17,7 @@ import { PlayerViewContext } from './playerView.ts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Icon } from '../ui/icons.tsx';
 import { runCommand } from '../core/commands.ts';
-import { chooseStay } from '../modules/requests/townRequests.ts';
+import { askFor as askForCommand, chooseStay } from '../modules/requests/townRequests.ts';
 import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
@@ -633,6 +633,32 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     expect(screen.queryByRole('dialog', { name: 'Wren asks for: Coil of rope' })).toBeNull();
   });
 
+  // Purpose (ticket #619, pp-3; Francis's ⚑ 3, "Own copy"): an ask for a thing that starts unidentified (a cursed
+  // ring) is stored with no price, yet the GM's Price… still says the pack's price, read from his own copy of the
+  // setting; a flip right asks him for the price first and sends nothing on its own.
+  it('a cursed ring: the ask holds no price; Price… says the pack’s price from the GM’s own copy', async () => {
+    const { gm, sam, campaign, wren } = table();
+    world.tables.library_entries.push({ id: 'entry-grey-ring', pack_id: 'pack-quay', kind: 'item', pack_entry_id: 'grey-ring', name: 'Ring of Still Water', data: { id: 'grey-ring', name: 'Ring of Still Water', appearsAs: 'Grey ring', category: 'gear', cursed: true, value: { sp: 9 }, weightCoin: 1, availability: { chance: '3-in-6' } } });
+    await townReady(gm);
+    world.signInAs(sam);
+    const asked = await runCommand(registry, world.db, { id: sam, roles: { [campaign]: 'player' } }, askForCommand, {
+      character: { id: wren, campaignId: campaign, ownerUserId: sam },
+      text: 'Grey ring, The Tinker’s Stall',
+      day: 1,
+      prompt: { serviceId: 'buy-gear', shop: 'The Tinker’s Stall', itemId: 'grey-ring', item: 'Grey ring', price: '9 sp' },
+    });
+    expect(asked.ok).toBe(true);
+    const ring = () => world.tables.requests.find((r) => r.kind === 'buy' && (r.prompt as { itemId?: string }).itemId === 'grey-ring')!;
+    expect(ring()).toMatchObject({ status: 'waiting', prompt: { price: '' } });
+    const user = await openAs(gm, 'Players');
+    const card = (await (await waiting()).findByText('Wren asks for: Grey ring')).closest('li')!;
+    await within(card).findByText('3-in-6');
+    await user.click(within(card).getByRole('radio', { name: 'In stock' }));
+    const pop = await screen.findByRole('dialog', { name: 'Wren asks for: Grey ring' });
+    expect(within(pop).getByText("The pack's price: 9 sp")).toBeTruthy();
+    expect(ring()).toMatchObject({ status: 'waiting', answer: null });
+  });
+
   // Purpose: the flip's Undo takes back the answer and the stock line, newest first: the request waits again on "?" and the stock reads undecided.
   it('Undo after a flip puts the request back and the stock undecided', async () => {
     const { user, list } = await ropeAsked();
@@ -1002,6 +1028,27 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect((await runCommand(registry, world.db, { id: sam, roles: { [campaign]: 'player' } }, undoBuy, { request })).ok).toBe(true);
     expect(rope()).toBeUndefined();
     expect(purse()).toEqual({ heron: 999 });
+  });
+
+  // Purpose (⚑ 9, Francis 5 Dec, "Drop"): a left ask's card that comes back on a fresh start leaves out the "In stock" line when its answer has no price (an unidentified thing's, cleaned by pp-21); one that kept its price still says "In stock: <price>".
+  it('a left ask whose answer has no price shows no "In stock" line; one with a price keeps it', async () => {
+    const { campaign, sam, wren } = await heronTable();
+    const left = (id: string, item: string, price: string) =>
+      world.tables.requests.push({
+        id, campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, kind: 'buy', direction: 'playerAsks',
+        text: `${item}, The Tinker’s Stall`, cost_text: '', prompt: { serviceId: 'buy-gear', shop: 'The Tinker’s Stall', itemId: null, item, price: '' }, entry: null, status: 'answered',
+        answer_kind: 'hitMissChoice', answer: { kind: 'buy', result: 'inStock', price, note: '' }, answered_at: '2026-11-21T10:05:00Z', reply: 'decline',
+        created_at: '2026-11-21T10:00:00Z', version: 1, undone: false,
+      } as never);
+    left('req-ring', 'Tin ring', '');
+    left('req-bell', 'A brass bell', '1 heron');
+    await sceneOf(sam);
+    const cards = await screen.findAllByRole('article', { name: "The GM's answer" });
+    const ring = cards.find((c) => c.textContent?.includes('Tin ring'))!;
+    const bell = cards.find((c) => c.textContent?.includes('A brass bell'))!;
+    expect(ring.textContent).not.toContain('In stock');
+    expect(within(ring).getByRole('button', { name: 'Got it' })).toBeTruthy();
+    expect(within(bell).getByText('In stock: 1 heron')).toBeTruthy();
   });
 
   // Purpose: only Wren's player answers and pays: another player sees no card for Wren, and their Buy it, Leave it, Undo and Spend on Wren's purse are refused.

@@ -6,7 +6,7 @@
 //   The load tier follows the campaign's encumbrance rule: the coin tiers in coin mode, the slot tiers in slot mode,
 //   nothing when the load isn't tracked.
 //   Back keeps the money typed; Decide later puts Gear on the To finish list.
-//   A tap on the burden opens its levels in a pop-up, "Burden", as on the Player tab (d5-19, 2026-11-20): nothing
+//   A tap on the burden opens its levels in a pop-up, "Encumbrance" (fx2-15), as on the Player tab (d5-19, 2026-11-20): nothing
 //   opens in place under the bar, and closing it returns focus to the burden.
 //   Starting coin (cw-11) starts at the pack's usual; untouched, Next keeps it as "the usual, not rolled" and records no
 //   roll; stepped or typed, it was rolled and the roll is recorded; cleared, the purse starts at 0 (ruled 2026-11-02).
@@ -344,7 +344,8 @@ describe('Gear (cr-14)', () => {
         expect(screen.queryByText(/of 1,200 coins/)).toBeNull();
         continue;
       }
-      expect(await screen.findByRole('button', { name: tier })).toBeTruthy();
+      // The whole tile is the button, named by the heading, its level and its figures (FX2-5).
+      expect(await screen.findByRole('button', { name: `Encumbrance: ${tier}, ${amount.replace(/coins$/, 'coins’ weight')}. Open the levels` })).toBeTruthy();
       expect(screen.getByText(new RegExp(amount))).toBeTruthy();
     }
   });
@@ -357,14 +358,14 @@ describe('Gear (cr-14)', () => {
     await toGear(user);
     await typeMoney(user, '100');
     await pick(user, "Warden's kit");
-    const tier = await screen.findByRole('button', { name: 'Light, speed 125' });
+    const tier = await screen.findByRole('button', { name: /^Encumbrance: Light, speed 125,/ });
     expect(tier.getAttribute('aria-haspopup')).toBe('dialog');
     await user.click(tier);
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
-    expect(within(dialog).getByRole('region', { name: 'Burden by weight' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
+    expect(within(dialog).getByRole('region', { name: 'Encumbrance by weight' })).toBeTruthy();
     expect(document.querySelector('.pack__explain')).toBeNull();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Burden' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Gear' })).toBeTruthy();
     expect(document.activeElement).toBe(tier);
   });
@@ -847,7 +848,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     atGear(campaign, true);
     await typeMoney(user, '100');
     await pick(user, "Warden's kit");
-    expect(await screen.findByRole('button', { name: 'Move 3 paces' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Encumbrance: Move 3 paces,/ })).toBeTruthy();
     expect(tally()).toContain("Carrying treasure, the GM's call");
     expect(tally()).toContain('Treasure 0 of 999 coins’ weight. The rules suggest Not carrying treasure');
   });
@@ -859,7 +860,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     atGear(campaign, false, true);
     await typeMoney(user, '100');
     await pick(user, "Warden's kit");
-    expect(await screen.findByRole('button', { name: 'Move 5 paces' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Encumbrance: Move 5 paces,/ })).toBeTruthy();
     expect(tally()).toContain("Not carrying treasure, the GM's call");
     expect(tally()).toContain('Treasure 999 of 999 coins’ weight. The rules suggest Carrying treasure');
   });
@@ -871,7 +872,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     atGear(campaign, null, true);
     await typeMoney(user, '100');
     await pick(user, "Warden's kit");
-    expect(await screen.findByRole('button', { name: 'Move 3 paces' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Encumbrance: Move 3 paces,/ })).toBeTruthy();
     expect(tally()).toContain('Carrying treasure');
     expect(tally()).toContain('Treasure 999 of 999 coins’ weight');
     expect(tally()).not.toMatch(/the GM's call|The rules suggest|treasure in the pack|nothing counts as treasure/);

@@ -19,7 +19,28 @@
   font-size: var(--text-16);
   line-height: var(--line-heading);
   white-space: nowrap;
+  max-inline-size: 100%;
   cursor: pointer;
+}
+
+/* One notice's words (fx2-9, B4; 72-A1): a long one is cut with an ellipsis rather than growing the box, which keeps its
+   place and height (B15); the sheet a tap opens says it whole, and the box's name says it whole. */
+.notices-box__words {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "No light, Light a torch" (72-A1; a comma for the frame's middle dot, words rule 11): the notice in the warning
+   colour, its action in ink after it. */
+.notices-box__words--warning {
+  flex: none;
+  color: var(--warning);
+}
+
+.notices-box__action {
+  flex: none;
+  color: var(--ink);
 }
 
 .notices-box__patch {

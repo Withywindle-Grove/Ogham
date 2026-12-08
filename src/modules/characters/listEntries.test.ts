@@ -73,6 +73,35 @@ describe('every pack-list value opens its entry (ct3-11, 2026-11-03)', () => {
     expect(raceEntry(ctx, 'mud-giant')).toBeNull();
   });
 
+  it('the kindred’s own entry carries the Counts line for the bonuses on the kindred itself (#627 ⚑2, ruled A)', () => {
+    // Purpose: bonuses that sit on the kindred, not on any of its traits, are said on the kindred's own entry, for a
+    // character (with a level); with none, or opened in creation (no level), there is no Counts line.
+    const bonused: EntryContext = {
+      ...ctx,
+      level: 3,
+      all: ctx.all.map((e) => (e.kind === 'race' ? { ...e, data: { ...e.data, acBonus: { value: 1, when: 'in the dark' }, xpBonus: 10, retainerLoyaltyBonus: 1 } } : e)),
+    };
+    const counts = raceEntry(bonused, 'stone-kin')!.headings.filter((h) => h.label === 'Counts');
+    expect(counts).toEqual([{ label: 'Counts', text: expect.stringMatching(/^\+1 to armour class, in the dark only.*\+10% to experience \(in your Experience bonus\)\. \+1 to your retainers’ loyalty\.$/) }]);
+    expect(raceEntry({ ...ctx, level: 3 }, 'stone-kin')!.headings.some((h) => h.label === 'Counts')).toBe(false);
+    expect(raceEntry({ ...bonused, level: undefined }, 'stone-kin')!.headings.some((h) => h.label === 'Counts')).toBe(false);
+  });
+
+  it('a Counts line names a save’s tile by the word the tile shows (its short word), the save found by key or id (#718)', () => {
+    // Purpose: "shown on your … tile" names the tile by the save's short word, as the tile itself is labelled, not by the
+    // save's whole name, which a one-word tile doesn't show; the save itself keeps its whole name. A save the rules set
+    // lists by `id` is found the same way.
+    const saved: EntryContext = {
+      ...ctx,
+      level: 3,
+      rulesSets: [...rulesSets, { saveCategories: [{ key: 'doom', name: 'Doom ray or rot', short: 'Doom' }, { id: 'mire', name: 'Mire and murk' }] }],
+      all: ctx.all.map((e) => (e.kind === 'race' ? { ...e, data: { ...e.data, saveBonus: [{ bonus: 2, vs: 'rot', saves: ['doom'] }, { bonus: 1, vs: 'leeches', saves: ['mire'] }] } } : e)),
+    };
+    expect(raceEntry(saved, 'stone-kin')!.headings.filter((h) => h.label === 'Counts')).toEqual([
+      { label: 'Counts', text: '+2 to your Doom ray or rot save, vs rot only (shown on your Doom tile). +1 to your Mire and murk save, vs leeches only (shown on your Mire tile).' },
+    ]);
+  });
+
   it('the kindred and the calling carry their description, so the sheet and the review show it too', () => {
     // Purpose: wherever the class or kindred entry opens, its book paragraphs come with it (ruled 2026-11-07).
     const described: EntryContext = {
@@ -87,5 +116,37 @@ describe('every pack-list value opens its entry (ct3-11, 2026-11-03)', () => {
     // Purpose: a motto or an empty field is never made tappable.
     expect(fieldEntries(ctx, field('motto'), 'Light first', [])).toEqual([]);
     expect(fieldEntries(ctx, field('omen', { type: 'list', from: 'fen-omens' }), '', [])).toEqual([]);
+  });
+});
+
+describe('a class or kindred with a spread opens as its pages (FX2-11a, fx2-18, fx2-27)', () => {
+  const spread = { blocks: [{ lead: 'Prime score', text: 'Grit' }, { p: 'Wardens keep the light.' }, { source: 'pp. 18 to 19' }] };
+  const afterLevel = [{ level: 8, text: 'A warden may raise a lantern-house.' }];
+  const withSpread = (kind: string, data: Record<string, unknown>) => all.map((e) => (e.kind === kind ? { ...e, data: { ...e.data, ...data } } : e));
+
+  // Purpose: a class whose pack gives a spread carries its pages, ending with the after-level text under "After
+  // reaching level 8" (B24), and its source line reads the pack's pages, "Fen rules, pp. 18 to 19" (B25).
+  it('carries the spread, the after-level text last, and the pages as the source', () => {
+    const entry = classEntry({ ...ctx, all: withSpread('class', { spread, afterLevel }) }, 'lantern-warden')!;
+    expect(entry.spread?.blocks.map((b) => b.kind)).toEqual(['lead', 'p', 'h', 'p']);
+    expect(entry.spread?.blocks[2]).toEqual({ kind: 'h', text: 'After reaching level 8' });
+    expect(entry.spread?.source).toBe('Fen rules, pp. 18 to 19');
+    expect(entry.spread?.packId).toBe('fen');
+  });
+
+  // Purpose: a kindred takes the same pages; with no source in its spread the line is the entry's own source.
+  it('gives a kindred its spread too', () => {
+    const entry = raceEntry({ ...ctx, all: withSpread('race', { spread: { blocks: [{ p: 'They live on stilts.' }] } }) }, 'stone-kin')!;
+    expect(entry.spread?.blocks).toEqual([{ kind: 'p', text: 'They live on stilts.' }]);
+    expect(entry.spread?.source).toBe('Fen rules, p. 6');
+  });
+
+  // Purpose: with no spread the entry is today's pop-up, unchanged (B2), and its after-level text is not shown (B5).
+  it('keeps today’s entry with no spread, and shows no after-level text', () => {
+    const today = classEntry(ctx, 'lantern-warden');
+    const entry = classEntry({ ...ctx, all: withSpread('class', { afterLevel }) }, 'lantern-warden')!;
+    expect(entry.spread).toBeUndefined();
+    expect(entry).toEqual(today);
+    expect(JSON.stringify(entry)).not.toContain('lantern-house');
   });
 });

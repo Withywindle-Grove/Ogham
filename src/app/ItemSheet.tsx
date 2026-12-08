@@ -31,6 +31,9 @@ import {
 } from '../modules/inventory/inventory.ts';
 import { amountText, EQUIP_SLOTS, isContainer, isWornSlot, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
+import { itemFields } from '../modules/library/itemFields.ts';
+import { modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
+import { ItemFieldLines } from './ItemFields.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
@@ -58,6 +61,7 @@ import type { Line } from '../modules/library/describe.ts';
 import { usePlayerView } from './playerView.ts';
 import { factsOf, RevealPopup } from './RevealPopup.tsx';
 import { WhatPlayersSee } from './WhatPlayersSee.tsx';
+import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 
 /**
  * The sheet's own state (which pop-up is open, what's typed). It lives with the item's row, not the sheet, so it
@@ -84,10 +88,11 @@ export function useItemSheetState(line: InventoryLine) {
 export type ItemSheetState = ReturnType<typeof useItemSheetState>;
 
 /**
- * The GM's line in the view (pg32-4), in the form M3g and M3g2 draw ("Only you see this: the true figure is d20 −1,
- * cursed."; "…: Ring of the Drowned Bell, +1 to saves, cursed."), or null when nothing is hidden: the weapon's true
- * figure and hidden notes first, then each hidden field not yet revealed by its value (a yes-or-no field by its name,
- * "cursed"; a "no" left out), then the hidden charge count ("3 charges left"), joined by commas.
+ * The GM's line in the view (pg32-4), in the form M3g and M3g2 draw less their lead-in (fxl-2, ⚑ 7 B; SB-7): "The true
+ * figure is d20 −1, cursed."; "Ring of the Drowned Bell, +1 to saves, cursed.", or null when nothing is hidden: the
+ * weapon's true figure and hidden notes first, then each hidden field not yet revealed by its value (a yes-or-no field
+ * by its name, "cursed"; a "no" left out), then the hidden charge count ("3 charges left"), joined by commas, with a
+ * capital first letter and a closing full stop.
  */
 export function gmLineWords(hidden: readonly Line[], charges: { total: number | null; spent: boolean; used: number } | null, figures: readonly string[], unit: ChargeUnit = chargeUnitOf({})): string | null {
   const leaves = (all: readonly Line[]): string[] =>
@@ -95,7 +100,8 @@ export function gmLineWords(hidden: readonly Line[], charges: { total: number | 
   const left = charges && charges.total !== null ? Math.max(0, charges.total - charges.used) : null;
   const count = !charges ? [] : [left === null ? `${unit.many} not set` : charges.spent || left === 0 ? 'spent' : `${countOf(left, unit)} left`];
   const facts = [...new Set([...figures, ...leaves(hidden), ...count].map((f) => f.trim().replace(/\.$/, '')).filter((f) => f !== ''))];
-  return facts.length === 0 ? null : `Only you see this: ${facts.join(', ')}.`;
+  const words = facts.join(', ');
+  return facts.length === 0 ? null : `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
 }
 
 /**
@@ -119,6 +125,8 @@ const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'fields', 'w
 interface ItemSheetProps {
   /** The item's category's singular name (k22-3, ⚑ 4): what an emptied "Appears as" reads as. */
   categorySingular?: string;
+  /** The setting's rules sets, lowest first: the item's fields read its qualities' words from them (FX2-8). */
+  rulesSets?: readonly Record<string, unknown>[];
   /**
    * The GM's view as the player (pg32-4): the weapon's figures hidden from its player, in the GM's words, for the GM's
    * line ("Old bronze sword, magic −1"). From `CarrierItems`; empty outside the view.
@@ -161,8 +169,11 @@ interface ItemSheetProps {
   /** The setting rules' entry the line came from, if it's still there. */
   entry: ResolvedEntry | null;
   chargeRules: ChargeRules;
-  /** The GM's hidden charge total for this line, if any. */
-  secret: { total: number | null; spent: boolean } | null;
+  /**
+   * The GM's hidden charge total for this line, if any; and the value an unidentified line whose entry is gone keeps
+   * for the GM alone (pp-21).
+   */
+  secret: { total: number | null; spent: boolean; value?: unknown } | null;
   /** The short name of the setting rules it came from, for the page reference. */
   packShortName: string | null;
   /** That pack's book titles by code (07 meta.sourceTitles): the page reference names the book, never its code. */
@@ -211,6 +222,7 @@ export function ItemSheet(props: ItemSheetProps) {
     atHand = null,
     gmFacts = [],
     categorySingular = '',
+    rulesSets = [],
   } = props;
   const id = useId();
   const inBook = useContext(BookTypeScope);
@@ -254,21 +266,46 @@ export function ItemSheet(props: ItemSheetProps) {
   const looks = typeof line.details.looks === 'string' && line.details.looks.trim() ? line.details.looks.trim() : null;
   const curseTold = (line.revealedFields ?? []).includes('cursed');
   const detailData = Object.fromEntries(Object.entries(line.details).filter(([key]) => key !== 'looks' && !(key === 'cursed' && curseTold)));
-  const shown = describeEntry({ kind: 'item', packEntryId: line.sourceEntryId ?? line.id, name: line.name, data: detailData }, () => undefined);
+  // "Category" reads the setting's word for the line's category (fxl-5): `categorySingular`, the shared rule's word
+  // (`categoryWord`), given by the Pack; without it, the stored word tidied.
+  const categoryOf = (category: string) => (category === line.category && categorySingular ? categorySingular : undefined);
+  // The weapon's drawn stack and its count, the ammunition's line (FX2-8; frame 72-B4): the mode in use's, as At hand reads it.
+  const modes = weaponModesOf({ ...(entry?.data ?? {}), ...line.details });
+  const drawn = modes ? modeState(modes, line.modeId ?? null, lines, carrier.actorId) : null;
+  const ammunition = drawn?.mode?.draws && drawn.stack ? countWords(drawn.stack, drawn.left) : null;
+  // The item's fields as words, from the one reader Add item, the stock table and the weapon skills step read too (FX2-8,
+  // fx2-6, fx2-7): the line's copy alone, so an unidentified one tells its face and no more. Its weight in the campaign's
+  // mode ("30 coins for 3"); a weightless one none.
+  const weight = amount === '' ? undefined : amount === '—' ? '' : `${amount}${stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}`;
+  const fields = itemFields(
+    { name: shownName(line.name), data: detailData },
+    { rulesSets, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, ...(weight !== undefined ? { weight } : {}) },
+  );
+  // The item's own words for the At hand pop-up, as built (its description and notes).
+  const ownNotes = ['description', 'notes'].map((key) => detailData[key]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
   const lookLines = looks && typeof line.details.description !== 'string' ? [looks] : [];
-  const lineNotes = line.notes && !shown.notes.includes(line.notes) ? [line.notes] : [];
+  const lineNotes = line.notes && !fields.paragraphs.includes(line.notes) && !ownNotes.includes(line.notes) ? [line.notes] : [];
+  // The first paragraph is the item's description (else its blurb), set in italic (frames 72-B4, B5).
+  const described = [detailData.description, detailData.blurb].some((d) => typeof d === 'string' && d.trim() !== '');
+  // pp-10: the notes' link marks as the Link in text, each found in the link's pack, else the item's own.
+  const links = useLinkDetails(db, campaign.id);
+  const linksHome = entry?.packId ?? line.sourcePackId;
   // "What you notice" (k22-7): on the player's sheet until the true name is told; an empty one shows no line (k22-3).
   const notice = unidentified && !gmHere && line.noticed?.trim() ? line.noticed.trim() : null;
   // For the GM: the entry's hidden fields this line doesn't show yet (outside the view, the "Hidden from players" group's
   // lines, pick 13), and the facts still hidden (K22b's list) for the GM's line and "Reveal…".
   const gm = gmHere;
   const unrevealed = gmTruth && entry && Array.isArray(entry.data.gmOnly) ? entry.data.gmOnly.map(String).filter((key) => key in entry.data && !(key in line.details)) : [];
-  const hiddenOf = (keys: string[]) => (entry && keys.length > 0 ? describeEntry({ ...entry, data: Object.fromEntries(keys.map((key) => [key, entry.data[key]])) }, () => undefined, { gm: true }).lines : []);
-  const hiddenLines = gm ? hiddenOf(unrevealed) : [];
+  const hiddenOf = (keys: string[]) => (entry && keys.length > 0 ? describeEntry({ ...entry, data: Object.fromEntries(keys.map((key) => [key, entry.data[key]])) }, () => undefined, { gm: true, categoryWord: categoryOf }).lines : []);
+  // pp-29: an unidentified line's copy carries no value (pp-3), so the GM's lines show the entry's ("Value: 40 herons"),
+  // as a hidden field not yet told; with the entry gone, the value the line keeps for the GM alone (pp-21).
+  const valueKept = gmTruth && unidentified && !('value' in line.details) && !unrevealed.includes('value') ? (entry ? entry.data.value : secret?.value) : undefined;
+  const valueLines = valueKept != null ? describeEntry({ kind: 'item', packEntryId: line.sourceEntryId ?? line.id, name: line.name, data: { value: valueKept } }, () => undefined, { gm: true }).lines : [];
+  const hiddenLines = gm ? [...hiddenOf(unrevealed), ...valueLines] : [];
   const facts = gmTruth ? factsOf(line, entry, secret) : [];
   // The GM's line shrinks to what is still hidden (K22g 1 to 3): the facts, then any other hidden field (his notes).
-  const gmLine = view && gmTruth ? gmLineWords([...factLines(facts), ...hiddenOf(unrevealed.filter((key) => !FACT_KEYS.has(key)))], line.chargesHidden && secret ? { ...secret, used: line.chargesUsed } : null, gmFacts, gmUnit) : null;
+  const gmLine = view && gmTruth ? gmLineWords([...factLines(facts), ...hiddenOf(unrevealed.filter((key) => !FACT_KEYS.has(key))), ...valueLines], line.chargesHidden && secret ? { ...secret, used: line.chargesUsed } : null, gmFacts, gmUnit) : null;
   // "Reveal…" above the player's own rows (M3g), on every item with a fact still hidden (k22-8; pg32-4: none, no row);
   // "Edit what players see…" under it while the item is unidentified (pick 1). Both the GM's alone.
   const revealRow = gmTruth && (facts.length > 0 || unidentified) && (
@@ -369,8 +406,10 @@ export function ItemSheet(props: ItemSheetProps) {
           {atHand.top}
           {atHand.describe && (
             <>
-              {[...shown.notes, ...lineNotes].map((note) => (
-                <p key={note}>{note}</p>
+              {[...ownNotes, ...lineNotes].map((note) => (
+                <p key={note}>
+                  <LinkedNote text={note} home={linksHome} links={links} />
+                </p>
               ))}
               {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}
               {source && <p className="auth__meta">{source}</p>}
@@ -413,16 +452,22 @@ export function ItemSheet(props: ItemSheetProps) {
         )}
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
         {traits && <p className="pack__traits">{traits}</p>}
-        {[...lookLines, ...shown.notes, ...lineNotes].map((note) => (
-          <p key={note}>{note}</p>
+        {lookLines.map((note) => (
+          <p key={note}>
+            <LinkedNote text={note} home={linksHome} links={links} />
+          </p>
+        ))}
+        {[...fields.paragraphs, ...lineNotes].map((note, n) => (
+          <p key={note} className={n === 0 && described ? 'item-fields__desc' : undefined}>
+            <LinkedNote text={note} home={linksHome} links={links} />
+          </p>
         ))}
         {notice && (
           <p>
             <span className="pack__notice">What you notice.</span> {notice}
           </p>
         )}
-        {amount && amount !== '—' && <p>{mode === 'slot' ? 'Takes' : 'Weight'}: {amount}{stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}.</p>}
-        {shown.lines.length > 0 && <Lines lines={shown.lines} kv />}
+        <ItemFieldLines fields={fields} />
         {/* The GM's line under the item's figures, after its details (M3g2; audit fix 7, 2026-11-24). */}
         {gmLine && <GmLine>{gmLine}</GmLine>}
         {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}

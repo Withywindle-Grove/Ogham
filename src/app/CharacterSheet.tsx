@@ -19,6 +19,7 @@ import { ExpertisePopUp, FinishCreation, finishSteps, WeaponSkillsLine } from ".
 import { baseAndBest, expertiseSetup, pointWords } from "./ExpertiseStep.tsx";
 import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
+import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
 import { PortraitTap } from "./PortraitSheet.tsx";
 import { SheetEdit } from "./SheetEdit.tsx";
 import {
@@ -50,6 +51,7 @@ import {
 } from "../modules/characters/sheetChanges.ts";
 import { downAtOf } from "../modules/characters/hp.ts";
 import { LoadSummary } from "./LoadSummary.tsx";
+import { BURDEN_HEADING } from "../modules/inventory/burdenWords.ts";
 import { PrimeXpTable } from "../ui/creation.tsx";
 import { primeXpBands } from "../modules/characters/creationSteps.ts";
 import { Portrait } from "./Portrait.tsx";
@@ -89,6 +91,7 @@ import {
 import { columnKinds } from "../modules/characters/modifierColumns.ts";
 import {
   classEntry,
+  countsContext,
   fieldEntries,
   languageEntries,
   raceEntry,
@@ -110,6 +113,7 @@ import { campaignChoices, weaponSetup } from "./weaponSetup.ts";
 import { ownedByWeaponSkills } from "../modules/characters/weaponSkills.ts";
 import { languageList } from "../modules/characters/creationGuide.ts";
 import { EntryPanel, useOnline } from "../ui/creation.tsx";
+import { SpreadEntry } from "./SpreadEntry.tsx";
 import {
   acLines,
   acShown,
@@ -123,6 +127,7 @@ import {
   type Skill,
   type WornGear,
 } from "../modules/characters/play.ts";
+import { saveWorking } from "../modules/characters/saveWorking.ts";
 import {
   acTileCaption,
   attackFigures,
@@ -147,6 +152,7 @@ import {
   StatRow,
   StatTile,
   TapValue,
+  TraitChips,
   WarningLine,
 } from "../ui/parts.tsx";
 import { namesakeSource } from "../modules/library/namesakes.ts";
@@ -832,6 +838,7 @@ export function CharacterSheet({
     sheetOf && (
       <SheetView
         character={sheetOf}
+        linksFrom={{ db, campaignId: sheetOf.campaignId }}
         fieldDefs={fieldDefs}
         showHidden={seesAsGm}
         setting={setting}
@@ -853,6 +860,26 @@ export function CharacterSheet({
         {...(seesAsGm && expertiseHere ? { onMovePoints: () => setMovingPoints(true) } : {})}
         {...(hosted ? { hosted } : {})}
         {...(hosted && pins ? { pins } : {})}
+        bonusTake={(entry, parts) =>
+          // Only where it can be taken here: otherwise no button and no gap after the Counts line.
+          entry.grantsTempHp &&
+          takeableAt(entry.grantsTempHp.grant, sheetOf.level) && (
+            <BonusHpTake
+              db={db}
+              user={user}
+              character={sheetOf}
+              grant={entry.grantsTempHp.grant}
+              sourceId={entry.grantsTempHp.sourceId}
+              sourceName={entry.name}
+              rulesSets={setting?.rulesSets ?? []}
+              {...parts}
+              onTaken={() => {
+                setVersion((v) => v + 1);
+                onSaved?.();
+              }}
+            />
+          )
+        }
       />
     );
 
@@ -1063,7 +1090,16 @@ function SheetView({
   hosted,
   pins,
   onMovePoints,
+  bonusTake,
+  linksFrom,
 }: {
+  /** Where a spread's links read their entries from (FX2-11a): the database and the character's campaign. */
+  linksFrom?: { db: Db; campaignId: string };
+  /**
+   * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
+   * its ask, drawn in the entry's place.
+   */
+  bonusTake?: (entry: ValueEntry, parts: { asking: boolean; onAsk: () => void; onBack: () => void; onClose: () => void }) => ReactNode;
   /** Hosted on the Player tab: the pins (row P3). */
   pins?: SheetPins;
   /** The GM's Move points on a class skill's sheet (G-208, ex-6). */
@@ -1143,6 +1179,8 @@ function SheetView({
       : [];
   // A value from a pack list opens its entry (ct3-11): the kindred, the calling, the alignment, each language, a trait.
   const [entry, setEntry] = useState<ValueEntry | null>(null);
+  // A trait's bonus hit points asked for (pp-33; page 66, 66-B1): the ask in its entry's place.
+  const [askingBonus, setAskingBonus] = useState<ValueEntry | null>(null);
   const entryCtx: EntryContext | null = setting
     ? {
         all: setting.all,
@@ -1158,6 +1196,8 @@ function SheetView({
         raceRef: character.raceRef,
         classRef: character.classRef,
         creation: character.creation,
+        // A picked trait's entry gains its Counts line (pp-14, #627), its bonus hit points for this level.
+        level: character.level,
       }
     : null;
   const { explain } = figures;
@@ -1380,6 +1420,8 @@ function SheetView({
           t.from === "class"
             ? packOf("class", character.classRef)
             : packOf("race", character.raceRef),
+          // Its Counts line (pp-14, #627): a kindred's trait's bonus hit points for this level.
+          countsContext(rulesSets, character.level),
         )
       : null;
   };
@@ -1435,16 +1477,24 @@ function SheetView({
     scores,
     shortName: short,
     title: figures.filled.title,
+    // The kindred's and picked traits' xpBonus (pp-23, ⚑ B-3 ruled A): added in, a row each.
+    xpBonuses: figures.xpBonuses,
   });
   const titleField = fieldDefs.find(
     (f) => !f.hidden && f.fill?.trim() === "title",
   );
   const titleKey = titleField ? `figure:${titleField.key}` : "figure:title";
-  if (advancement.bonus)
+  if (advancement.experience)
     explained["explain:xpBonus"] = {
       title: "Experience bonus",
       lines: [
-        `Your ${advancement.bonus.reason.replace(/^prime /, "prime requisite ")} gives ${advancement.bonus.value} to the experience you earn.`,
+        ...(advancement.bonus
+          ? [
+              `Your ${advancement.bonus.reason.replace(/^prime /, "prime requisite ")} gives ${advancement.bonus.value} to the experience you earn.`,
+            ]
+          : []),
+        // A row each for the kindred's and picked traits' bonus, named by its source (pp-23): "Stone kin: +10%".
+        ...advancement.experience.parts.map((p) => `${p.source}: ${p.value}`),
       ],
     };
   // A spell's entry (its rules), as creation's First spells opens it.
@@ -1807,6 +1857,19 @@ function SheetView({
   // with an ⓘ that says the general rule once, and then no save's sheet says it (l5b-6); with no line or no rule, no ⓘ
   // and each sheet keeps the rule as before. The Player tab, the full sheet's page and the GM's view alike.
   const savesGeneral = savesGeneralRule(rulesSets);
+  // What a save's Modifiers and its working read: the filled figures, the kindred and class, the scores.
+  const saveInput = {
+    filled: figures.filled,
+    rulesSets,
+    race: figures.race,
+    raceName,
+    klass: figures.klass,
+    className,
+    scores,
+    label: (k: string) => abilityName(k).long,
+    // A picked trait's saveBonus, counted beside the kindred's (pp-14).
+    traits: figures.pickedTraits,
+  };
   const savesBlock =
     saves.length > 0 ? (
       <SheetSection
@@ -1832,19 +1895,16 @@ function SheetView({
             scoresApart: true,
             ruleApart: savesGeneral !== null,
           })}
+          // A save with a working shows each save modifier as a row (pp-30), so its rule's lines leave them out.
+          workedRules={saveRules(rulesSets, {
+            ruleApart: savesGeneral !== null,
+            modifiersApart: true,
+          })}
+          level={character.level}
           rulesSets={rulesSets}
-          modifiers={(s) =>
-            saveModifierLines(s.key, {
-              filled: figures.filled,
-              rulesSets,
-              race: figures.race,
-              raceName,
-              klass: figures.klass,
-              className,
-              scores,
-              label: (k) => abilityName(k).long,
-            })
-          }
+          modifiers={(s) => saveModifierLines(s.key, saveInput)}
+          // The counted figure and its at-times lines (pp-24): the one counting, read here and by no sum of the tile's own.
+          working={(s) => saveWorking(s.key, saveInput)}
           source={classSource}
           lineInHeading
         />
@@ -1888,55 +1948,75 @@ function SheetView({
   );
   // Movement (A2): two cards side by side, the speeds (a tap for the rest) and the load tier with its bar.
   const showLoad = !!load && load.mode !== "none" && !!setting?.encumbrance;
+  // With the load, each card has its own heading (fx2-15, B19; frame 72-A1): "Movement" over the speed, the burden's
+  // heading (the pack's word, else "Encumbrance") over the load, on the Player tab and the full sheet alike.
+  // A speed card that opens how it's worked out.
+  const speedCard = speeds.length > 0 && (
+    <button
+      type="button"
+      className="sheet__card sheet__card--tap"
+      aria-label={`${speeds.map((r) => `${r.label} ${r.value}`).join(", ")}: how it's worked out`}
+      onClick={() => setOpen(`movement:${speeds[0]!.key}`)}
+    >
+      <b className="sheet__card-figure">
+        {hosted && movement.unit && /^\d+$/.test(speeds[0]!.value)
+          ? `${speeds[0]!.value} ${movement.unit}`
+          : speeds[0]!.value}
+      </b>
+      <span className="auth__meta">
+        {hosted
+          ? // The Player screen (dec-13 C10, frame P1; Francis's fix 5 of 19 Nov 2026): the speed's name, then the
+            // fight's figure, one short line ("Speed, 40 paces in a fight"); the rest is a tap away.
+            [
+              speeds[0]!.label,
+              ...speeds
+                .filter((r) => r.key === "movement.combat")
+                .map(
+                  (r) =>
+                    `${r.value} ${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`,
+                ),
+            ].join(", ")
+          : [
+              speeds[0]!.label,
+              ...speeds.slice(1).map((r) => `${r.label} ${r.value}`),
+            ].join(", ")}
+      </span>
+    </button>
+  );
+  const loadCard = showLoad && (
+    <div className="sheet__card">
+      <LoadSummary
+        load={load!}
+        rules={setting!.encumbrance!}
+        from={setting!.encumbranceFrom ?? []}
+        // The Player screen says the speed once, on the speed card (dec-13 C10): the load's "speed said once".
+        speedOnce={!!hosted && speeds.length > 0}
+        // A tap on the burden opens its levels in a pop-up, on the Player tab and the full sheet (tfb-4, frame M2h).
+        levelsPopUp
+      />
+    </div>
+  );
+  // With the load, each card has its own heading over it (fx2-15, B19; frame 72-A1): "Movement" over the speed, the
+  // burden's heading (the pack's word, else "Encumbrance") over the load, on the Player tab and the full sheet alike;
+  // each heading and its card a column, so a narrow full sheet stacks them in pairs.
   const movementBlock = (speeds.length > 0 || showLoad) && (
-    <SheetSection key="movement" label="Movement">
-      <div className="sheet__pair">
-        {speeds.length > 0 && (
-          <button
-            type="button"
-            className="sheet__card sheet__card--tap"
-            aria-label={`${speeds.map((r) => `${r.label} ${r.value}`).join(", ")}: how it's worked out`}
-            onClick={() => setOpen(`movement:${speeds[0]!.key}`)}
-          >
-            <b className="sheet__card-figure">
-              {hosted && movement.unit && /^\d+$/.test(speeds[0]!.value)
-                ? `${speeds[0]!.value} ${movement.unit}`
-                : speeds[0]!.value}
-            </b>
-            <span className="auth__meta">
-              {hosted
-                ? // The Player screen (dec-13 C10, frame P1; Francis's fix 5 of 19 Nov 2026): the speed's name, then the
-                  // fight's figure, one short line ("Speed, 40 paces in a fight"); the rest is a tap away.
-                  [
-                    speeds[0]!.label,
-                    ...speeds
-                      .filter((r) => r.key === "movement.combat")
-                      .map(
-                        (r) =>
-                          `${r.value} ${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`,
-                      ),
-                  ].join(", ")
-                : [
-                    speeds[0]!.label,
-                    ...speeds.slice(1).map((r) => `${r.label} ${r.value}`),
-                  ].join(", ")}
-            </span>
-          </button>
-        )}
-        {showLoad && (
-          <div className="sheet__card">
-            <LoadSummary
-              load={load!}
-              rules={setting!.encumbrance!}
-              from={setting!.encumbranceFrom ?? []}
-              // The Player screen says the speed once, on the speed card (dec-13 C10): the load's "speed said once".
-              speedOnce={!!hosted && speeds.length > 0}
-              // A tap on the burden opens its levels in a pop-up, on the Player tab and the full sheet (tfb-4, frame M2h).
-              levelsPopUp
-            />
+    <SheetSection key="movement" label="Movement" headingsInside={showLoad}>
+      {showLoad ? (
+        <div className="sheet__pair">
+          {speedCard && (
+            <div className="sheet__pair-col">
+              <h2 className="sheet__label">Movement</h2>
+              {speedCard}
+            </div>
+          )}
+          <div className="sheet__pair-col">
+            <h2 className="sheet__label">{setting!.encumbrance!.heading ?? BURDEN_HEADING}</h2>
+            {loadCard}
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="sheet__pair">{speedCard}</div>
+      )}
     </SheetSection>
   );
   const languageNames =
@@ -2044,13 +2124,16 @@ function SheetView({
   // The powers of the trait-list entries picked or rolled (07 entries[].abilities, G-213; retest 4 T9): an Abilities
   // row each, its uses in words (the dots are the Player screen's); one with uses named like a class or race power
   // stays with the class or race. Its spell resolves in any attached pack.
+  const pickSteps = setting
+    ? traitSteps(fieldDefs, traitListsOf(setting.all), {
+        layout: layoutHints(setting.all),
+        raceId: idsOfRef(setting.all, "race", character.raceRef),
+        choices,
+      })
+    : [];
   const traitPowers = setting
     ? pickedTraitAbilities(
-        traitSteps(fieldDefs, traitListsOf(setting.all), {
-          layout: layoutHints(setting.all),
-          raceId: idsOfRef(setting.all, "race", character.raceRef),
-          choices,
-        }),
+        pickSteps,
         isPlainRecord(character.fields) ? character.fields : {},
         new Set(
           limitedAbilities(figures.klass, figures.race, character.level).map(
@@ -2107,14 +2190,15 @@ function SheetView({
     ...traitRows(["class", "options"]),
     ...traitPowerRows,
     ...figureRows,
-    ...(advancement.bonus
+    ...(advancement.experience
       ? [
           {
             key: "xp-bonus",
             name: "Experience bonus",
-            // One way to write a percentage (C1, sitting C): "+10%", as the bonus already reads.
-            figure: advancement.bonus.value,
-            said: `Experience bonus ${advancement.bonus.value}: how it's worked out`,
+            // One way to write a percentage (C1, sitting C): "+10%", as the bonus already reads. The whole bonus: the
+            // prime requisite's and the kindred's and picked traits' added in (pp-23).
+            figure: advancement.experience.value,
+            said: `Experience bonus ${advancement.experience.value}: how it's worked out`,
             onOpen: () => setOpen("explain:xpBonus"),
           },
         ]
@@ -2183,11 +2267,44 @@ function SheetView({
         ]
       : []),
   ];
+  // A Details value picked from a trait list (#691; frames 64-A1, A4, A5): in Traits, the quiet label "Picked: <list
+  // name>" over a chip per picked entry, each opening its own entry with its Counts line; the chip adds no word.
+  const pickedGroups = entryCtx
+    ? pickSteps.flatMap((step) => {
+        const entries = fieldEntries(entryCtx, step.field, values[step.field.key], fieldDefs);
+        return entries.length > 0 ? [{ id: `picked:${step.field.key}`, title: `Picked: ${step.list.name}`, entries }] : [];
+      })
+    : [];
+  const pickedChips =
+    pickedGroups.length > 0 ? (
+      <TraitChips
+        groups={pickedGroups.map((g) => ({
+          id: g.id,
+          title: g.title,
+          chips: g.entries.map((e) => ({ key: e.key, name: e.name, uses: 0, drawback: false, laterLevel: null, label: e.name })),
+        }))}
+        onOpen={(key) => setEntry(pickedGroups.flatMap((g) => g.entries).find((e) => e.key === key) ?? null)}
+      />
+    ) : null;
   // On the Player tab a pinned ability or trait is in the right column's list (row P3; pg28-3, ⚑ 26): it leaves its
   // foot row's line, so each thing shows once; the row still opens every one, a pinned one with the Pinned mark.
   const pinnedHere = new Set(hosted && pins ? pins.names : []);
-  // Every ability and trait the foot's rows hold: an entry of one of them is pinnable (euf-2).
-  const pinnableNames = new Set([...abilityRows, ...traitsRows].map((r) => r.name));
+  // Every ability and trait the foot's rows hold, and each trait picked from a list (its "Picked:" chip, its Details
+  // line): an entry of one of them is pinnable (euf-2; fx2-1 item 8, the picked one lacked the star). The patron has
+  // none (B1).
+  const pickedRows: PinnableRow[] = pickedGroups.flatMap((g) =>
+    g.entries.map((e) => ({ key: `picked:${e.key}`, name: e.name, onOpen: () => setEntry(e) })),
+  );
+  const pinnableRows: PinnableRow[] = [
+    ...[...abilityRows, ...traitsRows].map((r) => ({
+      key: r.key,
+      name: r.name,
+      ...(r.onOpen ? { onOpen: r.onOpen } : {}),
+      ...(r.roll ? { roll: r.roll } : {}),
+    })),
+    ...pickedRows,
+  ];
+  const pinnableNames = new Set(pinnableRows.map((r) => r.name));
   const footLine = (rows: readonly { name: string }[]) => {
     const left = rows.filter((r) => !pinnedHere.has(r.name));
     return left.length > 0 ? summaryLine(left.map((r) => r.name)) : "All pinned: they are in the list above";
@@ -2220,15 +2337,16 @@ function SheetView({
       {rowsOf(abilityFoot)}
     </SheetSection>
   );
-  const traitsBlock = traitsFoot.length > 0 && (
+  const traitsBlock = (traitsFoot.length > 0 || pickedChips) && (
     <SheetSection
       key="traits"
       label="Traits"
       {...(hosted
-        ? { row: true, summary: footLine(traitsFoot) }
+        ? { row: true, summary: footLine([...traitsFoot, ...pickedGroups.flatMap((g) => g.entries)]) }
         : {})}
     >
-      {rowsOf(traitsFoot)}
+      {traitsFoot.length > 0 && rowsOf(traitsFoot)}
+      {pickedChips}
       {!hosted && <p className="auth__meta">Tap a row for the full rule</p>}
     </SheetSection>
   );
@@ -2512,7 +2630,11 @@ function SheetView({
     ...(found.rolled ? { rolled: found.rolled } : {}),
     open: () => setEntry(found),
   });
-  const playerDetailRows = detailFieldRows.map((r): DetailRow => {
+  // The Player tab's Details has no hit dice line (fx2-4, item 1; B9): a field that shows the filled hit dice is left
+  // out, found by its `fill` alone, so a GM's own hit dice field typed by hand keeps its line. The full sheet's
+  // "Details and backstory" keeps it.
+  const fillsHitDice = (key: string) => fieldDefs.find((f) => f.key === key)?.fill?.split(".")[0] === "hitDice";
+  const playerDetailRows = detailFieldRows.filter((r) => !fillsHitDice(r.key)).map((r): DetailRow => {
     const value = commas(r.value);
     const field = fieldDefs.find((f) => f.key === r.key);
     const entries =
@@ -2584,12 +2706,7 @@ function SheetView({
             : null,
       },
       rest: [abilitiesBlock, traitsBlock, patronBlock, magicBlock, notes],
-      pinnable: [...abilityRows, ...traitsRows].map((r) => ({
-        key: r.key,
-        name: r.name,
-        ...(r.onOpen ? { onOpen: r.onOpen } : {}),
-        ...(r.roll ? { roll: r.roll } : {}),
-      })),
+      pinnable: pinnableRows,
     })
   ) : (
     <>
@@ -2615,7 +2732,17 @@ function SheetView({
   return (
     <>
       {body}
-      {entry && (
+      {entry?.spread && linksFrom ? (
+        // A class's or kindred's spread, in pages (FX2-11a; 72-B6, B6b, P3): its own level's row bold.
+        <SpreadEntry
+          db={linksFrom.db}
+          campaignId={linksFrom.campaignId}
+          name={entry.name}
+          spread={entry.spread}
+          level={character.level}
+          onClose={() => setEntry(null)}
+        />
+      ) : entry && (
         // The entry, to read (ct3-11): the creation step's entry, without its Pick; an open class's chip opens that class.
         <EntryPanel
           name={entry.name}
@@ -2623,7 +2750,7 @@ function SheetView({
           lead={entry.lead}
           description={entry.description}
           // An ability's roll (plf-9; frame 53-2): one labelled line, "Roll", between its words and "From".
-          headings={
+          headings={withBonusTake(
             entry.roll
               ? [
                   {
@@ -2633,20 +2760,40 @@ function SheetView({
                   },
                   ...entry.headings,
                 ]
-              : entry.headings
-          }
+              : entry.headings,
+            // After its Counts line, a trait's bonus hit points to take (pp-33; page 66, 66-A1).
+            bonusTake?.(entry, {
+              asking: false,
+              onAsk: () => {
+                setAskingBonus(entry);
+                setEntry(null);
+              },
+              onBack: () => undefined,
+              onClose: () => setEntry(null),
+            }),
+          )}
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
           backLabel="Got it"
           asSheet
           // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1),
-          // and a pinned one's ends with Move up and Move down (pg28-7, frame M4e).
+          // and a pinned one's ends with the moves, "Order in At hand" (pg28-7; fx2-1 item 4, frame 72-B1).
           {...(pins && pinnableNames.has(entry.name) ? { headAction: pins.star(entry.name) } : {})}
           {...(pins && pinnedHere.has(entry.name)
             ? { extra: pins.moves(entry.name, [...pinnableNames]) }
             : {})}
         />
       )}
+      {askingBonus &&
+        bonusTake?.(askingBonus, {
+          asking: true,
+          onAsk: () => undefined,
+          onBack: () => {
+            setEntry(askingBonus);
+            setAskingBonus(null);
+          },
+          onClose: () => setAskingBonus(null),
+        })}
       {open && breakdown(open)}
       {openSkill && (
         <SkillSheet

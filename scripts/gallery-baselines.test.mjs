@@ -15,7 +15,6 @@ const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];
 
 /** Sections whose pictures are not approved yet, each with its one-line reason. Remove a line when they land. */
 const WAITING = {
-  'source-list': '#374: its picture awaits Francis\'s approval',
 };
 
 const sectionIds = [...readFileSync(GALLERY, 'utf8').matchAll(/<Section\s+id="([^"]+)"/g)].map((match) => match[1]);

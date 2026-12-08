@@ -3,7 +3,8 @@
   "effortLevel": "medium",
   "advisorModel": "fable",
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "npm_config_yes": "false"
   },
   "permissions": {
     "allow": [

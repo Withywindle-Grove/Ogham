@@ -105,27 +105,37 @@
   color: var(--warning);
 }
 
+/* The whole name, never cut (FX2-16, item 21; page 72, D1 and P4): it wraps between words, and inside a word only where
+   that word alone is wider than the place. Past 20 letters a size smaller on every screen (`--long`), past 14 on a
+   phone's cards (`--phone`, below). */
 .party-circle__name {
-  display: -webkit-box;
   max-inline-size: 100%;
-  overflow: hidden;
   font-family: var(--font-heading);
   font-size: var(--text-20);
   font-weight: var(--weight-heading);
   line-height: var(--line-heading);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  overflow-wrap: break-word;
 }
 
-/* A long name, as T10's circle draws it (scene.css `.pc .nm`, `.pc .nm span`): two lines at most, never split inside
-   a word; a word too long for the circle ends in "…". The whole name is in the circle's label and its overview. */
-.party-circle__word {
-  display: inline-block;
+.party-circle__name--long {
+  font-size: var(--text-16);
+}
+
+@media (max-width: 599px) {
+  .party-circle__name--phone {
+    font-size: var(--text-16);
+  }
+}
+
+/* The figures (hit points, the bar, the light, the statuses) at the place's foot (FX2-16; 72-D1): a rank stretches its
+   places to one height, so their figures end on one line whatever their names do. */
+.party-circle__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
   max-inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
+  margin-block-start: auto;
 }
 
 .party-circle__hp {
@@ -135,6 +145,11 @@
   gap: calc(var(--space-1) / 2);
   font-size: var(--text-14);
   line-height: var(--line-heading);
+}
+
+/* Bonus hit points held (pp-33; page 66, R4): "+4 bonus" under the small bar, words alone, never wrapped. */
+.party-circle__bonus {
+  white-space: nowrap;
 }
 
 .party-circle__hp-now {

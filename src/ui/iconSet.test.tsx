@@ -247,6 +247,17 @@ describe('the icon set (ds-6)', () => {
     }
   });
 
+  // Purpose (enc-17; the encounter loop, EN4; frame 65-1, approved 2026-12-05): Start encounter's hunting horn is in the
+  // table, by Lorc, under the plain name the Credits show, resolving to its own path.
+  it('holds Start encounter’s hunting horn, by Lorc, resolving', () => {
+    expect(SET_ICON_NAMES).toContain('hunting-horn');
+    expect(ICON_SET['hunting-horn'].author.name).toBe('Lorc');
+    expect(ICON_SET['hunting-horn'].plain).toBe('Hunting horn');
+    const { container, unmount } = render(<Icon name="hunting-horn" />);
+    expect(container.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['hunting-horn'].d);
+    unmount();
+  });
+
   // Purpose: the Credits' plain names say what each picture shows (the Studio's names, via the lead, 2026-11-14).
   it('gives the renamed icons their plain names', () => {
     expect(Object.fromEntries((['run', 'trail', 'night-vision', 'cancel', 'awareness', 'confirmed', 'magic-palm', 'spell-book', 'open-palm', 'open-chest'] as const).map((n) => [n, ICON_SET[n].plain]))).toEqual({

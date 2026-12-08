@@ -9,6 +9,7 @@
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-encounters.test.mjs with invented packs.
 import { firstFigure, isSituational } from '../src/modules/library/situational.ts';
+import { encounterSequenceNotes } from './pack-encounter-sequence.mjs';
 
 /** The rules set's `pursuit` keys (07): all text. */
 export const PURSUIT_KEYS = ['note', 'evade', 'drop', 'source'];
@@ -255,7 +256,7 @@ export function encounterNotes(file) {
     const where = `rulesSets: "${label(rules)}"`;
     notes.push(...pursuitNotes(where, rules.pursuit), ...deathNotes(where, rules.death), ...moraleNotes(where, rules.morale));
   }
-  return [...notes, ...reactionNotes(file), ...tempHpAll(file), ...situationalFieldNotes(file)];
+  return [...notes, ...reactionNotes(file), ...tempHpAll(file), ...situationalFieldNotes(file), ...encounterSequenceNotes(file)];
 }
 
 /** Counts for the checker's summary. */

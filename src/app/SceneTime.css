@@ -129,24 +129,12 @@
   overflow-wrap: anywhere;
 }
 
-/* "Exploration method" (B7, p2p-5; DP1, DP1b): the two-sided switch's dress, its sides sharing the row's width with
-   no blank space at the right (it hugged its two sides before: scene-test-small-fixes). A side's words never break;
-   sides that can't all fit move down whole. */
-.depart-sheet__field > .button-row--switch {
-  display: flex;
-}
-
-.depart-sheet__field > .button-row--switch > button {
-  flex: 1 1 auto;
-  justify-content: center;
-  padding-inline: var(--space-2);
-  white-space: nowrap;
-}
-
-@media (max-width: 599px) {
-  .depart-sheet__field > .button-row--switch > button {
-    padding-inline: var(--space-1);
-  }
+/* "Exploration method" (fx2-24; page 72, 72-G1, P5): the Button row's grid variant (parts.css); under it, one quiet
+   line saying where a method a pack's place gave came from (FX2-13). */
+.depart-sheet__source {
+  margin: 0;
+  font-size: var(--text-14);
+  color: var(--muted);
 }
 
 /* Depart's Where? list as one view (sf-2; page 44, DP3, DP3b): the search, Recently visited, each Area a group that

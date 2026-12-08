@@ -687,7 +687,8 @@ describe("the Statuses row as rings (plan m5b-creation-retest-3 F)", () => {
       .split(" ")
       .map(Number);
     expect(drawn! / length!).toBeCloseTo(2 / 3, 3);
-    expect(venom.textContent).toBe("Bog adder venom4 turns");
+    // The time left in words under the ring (64-C1, pp-16, #629).
+    expect(venom.textContent).toBe("Bog adder venom4 turns left");
     // A typed status: no symbol named (the first letter), no tone (ink), no end (dashed, no arc).
     expect(boots.querySelector(".status-ring__letter")?.textContent).toBe("M");
     expect(boots.querySelector(".status-ring__track--endless")).not.toBeNull();
@@ -782,8 +783,9 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
     await openPlayer(user);
     const row = await screen.findByRole("group", { name: "Statuses" });
     expect(ringsIn(row)).toBe(3);
-    // Three or more: the ring alone, its name and time in its label.
-    expect(row.querySelector(".status-ring__name")).toBeNull();
+    // Three or more on a phone (the rings on their own row): tiles, the name and time left under each ring (64-C1;
+    // Francis, 6 Dec, "C"; #629). A tablet held sideways keeps the ring alone.
+    expect(row.querySelectorAll(".status-ring__name").length).toBe(3);
     const more = within(row).getByRole("button", { name: "3 more: see every status" });
     expect(more.textContent).toBe("+3");
     const sheet = await opensSheet(user, more, "Statuses");
@@ -1146,26 +1148,26 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     ]);
     await opensSheet(
       user,
-      within(details).getByRole("button", { name: "Bog folk: open its entry" }),
+      within(details).getByRole("button", { name: "Kindred: Bog folk. Open" }),
       "Bog folk",
     );
   });
 
-  it("draws each entry's name on the Player tab as the quiet link, while the full sheet keeps its boxed values (plf-10)", async () => {
-    // Purpose: on the Player tab's Details the kindred's, class's, alignment's and background's names are the quiet
-    // link (underlined accent text, page 53 frame 53-3 B), no longer the boxed value; the full sheet's own values keep
+  it("draws each line with an entry on the Player tab as one button, the whole row, while the full sheet keeps its boxed values (fx2-4)", async () => {
+    // Purpose: on the Player tab's Details the kindred's, class's, alignment's and background's lines are each one
+    // button, the whole row, named "Class: Lantern Warden. Open" (page 72, 72-A1); the full sheet's own values keep
     // their box. Invented pack.
     p3World();
     const user = userEvent.setup();
     const details = await openDetails(user);
-    for (const name of ["Bog folk", "Lantern Warden", "Lantern", "Eel catcher"]) {
-      const tap = within(details).getByRole("button", { name: `${name}: open its entry` });
+    for (const name of ["Kindred: Bog folk", "Class: Lantern Warden", "Leaning: Lantern", "Background: Eel catcher"]) {
+      const tap = within(details).getByRole("button", { name: `${name}. Open` });
       expect(tap.classList.contains("tap-value")).toBe(false);
-      expect(tap.classList.contains("button-quiet")).toBe(true);
+      expect(tap.classList.contains("book-line")).toBe(true);
     }
     await opensSheet(
       user,
-      within(details).getByRole("button", { name: "Lantern Warden: open its entry" }),
+      within(details).getByRole("button", { name: "Class: Lantern Warden. Open" }),
       "Lantern Warden",
     );
     await closeTop(user);
@@ -1174,10 +1176,65 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     await screen.findByRole("button", { name: "Back to Wren" });
     await screen.findByRole("button", { name: "Bog folk: open its entry" });
     // The identity line's kindred and class, and the Details ledger's Background: every entry's name, boxed.
-    const boxed = screen.getAllByRole("button", { name: /: open its entry$/ });
+    // Traits' Picked chips (#691) are chips, not values: left out.
+    const boxed = screen
+      .getAllByRole("button", { name: /: open its entry$/ })
+      .filter((t) => !t.closest(".trait-chips"));
     expect(boxed.length).toBeGreaterThanOrEqual(3);
     expect(boxed.filter((t) => t.closest(".sheet__ledger")).length).toBeGreaterThan(0);
     for (const tap of boxed) expect(tap.classList.contains("tap-value")).toBe(true);
+  });
+
+  /** A text field on the campaign's layout, in "Who they are", with its `fill` (null: a field typed by hand). */
+  const addField = (campaign: string, key: string, label: string, fill: string | null, sort = 95) =>
+    world.tables.field_definitions.push({
+      id: `field-${key}`,
+      campaign_id: campaign,
+      applies_to: "pc",
+      key,
+      label,
+      type: "text",
+      choices: [],
+      field_group: "Who they are",
+      sort_order: sort,
+      show_on_card: false,
+      hidden: false,
+      fill,
+      required: false,
+      from_list: null,
+      created_at: "2026-10-18T12:00:00Z",
+    });
+
+  it("leaves the hit dice line out of the Player tab's Details by its fill alone, and the full sheet keeps it (fx2-4, B9)", async () => {
+    // Purpose: the Player tab's Details has no line for the field that shows the filled hit dice; a GM's own hit dice
+    // field typed by hand (no `fill`) keeps its line (B9); the full sheet's "Details and backstory" is unchanged.
+    const { wren, campaign } = fenWorld();
+    addField(campaign, "hd", "Hit dice", "hitDice", 91);
+    addField(campaign, "ownDice", "Dice by hand", null, 92);
+    const actor = world.tables.actors.find((a) => a.id === wren)!;
+    Object.assign(actor, { fields: { ...(actor.fields as Record<string, unknown>), motto: "Ask the water first.", hd: "3d8", ownDice: "3d6" } });
+    const user = userEvent.setup();
+    const details = await openDetails(user);
+    const labels = [...details.querySelectorAll(".book-line > .book-label")].map((l) => l.textContent);
+    expect(labels).toContain("Motto");
+    expect(labels).toContain("Dice by hand");
+    expect(labels).not.toContain("Hit dice");
+    await openFullSheetFromMenu(user);
+    const full = await screen.findByRole("region", { name: "Details and backstory" });
+    expect(full.textContent).toContain("Hit dice");
+    expect(full.textContent).toContain("Dice by hand");
+  });
+
+  it("shows a Details label as the campaign's field gives it, never made singular (fx2-4, item 2)", async () => {
+    // Purpose: "Backgrounds" is the pack's word; the app shows the label as given, and a GM's rename is what fixes it.
+    const { wren, campaign } = fenWorld();
+    addField(campaign, "origins", "Backgrounds", null);
+    const actor = world.tables.actors.find((a) => a.id === wren)!;
+    Object.assign(actor, { fields: { ...(actor.fields as Record<string, unknown>), origins: "Reed cutter" } });
+    const user = userEvent.setup();
+    const details = await openDetails(user);
+    const lines = [...details.querySelectorAll(".book-line")].map((l) => l.textContent);
+    expect(lines).toContain("Backgrounds Reed cutter");
   });
 
   it("names the Background picked from the kindred's list on the full sheet, as the Player tab does (sitting C, F4)", async () => {
@@ -1366,7 +1423,7 @@ describe("the book's pop-ups stop at creation's parts beside the Player tab (tfb
     const notes = await screen.findByRole("dialog", { name: "Notes" });
     expect(headingOf(notes).classList.contains("book-heading")).toBe(true);
     await user.click(within(notes).getByRole("button", { name: "Close" }));
-    await user.click(await screen.findByRole("button", { name: /notices?, open them$/ }));
+    await user.click(await screen.findByRole("button", { name: /(notices, open them|, open it)$/ }));
     const sheet = await screen.findByRole("dialog", { name: "Notices" });
     while (!within(sheet).queryByRole("region", { name: "To finish" })) {
       await user.click(within(sheet).getByRole("button", { name: "Next" }));

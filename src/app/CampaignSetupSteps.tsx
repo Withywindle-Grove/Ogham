@@ -12,6 +12,8 @@ import { CreationStep, PickTick } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { RulesBrowser } from './RulesBrowser.tsx';
+import { PicturesLeftBehindRow } from './PicturesLeftBehind.tsx';
+import { RowList } from '../ui/parts.tsx';
 import { writtenMetaId } from '../modules/library/packMeta.ts';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 
@@ -44,6 +46,8 @@ export function SetupPacksStep({
   onPick,
   loadEntries,
   onImport,
+  leftBehind = {},
+  onImportZip,
   onBack,
   onNext,
   onCreateNow,
@@ -57,6 +61,12 @@ export function SetupPacksStep({
   /** The pack's entries for Browse (cached by the caller); null when they couldn't be loaded. */
   loadEntries: (pack: LibraryPack) => Promise<PackEntry[] | null>;
   onImport: (event: ChangeEvent<HTMLInputElement>) => void;
+  /**
+   * Packs imported here from a file that was not a .zip, by id, with how many of their maps' pictures did not come
+   * (fxl-9; page 67, frame 67-9): the warning row under the pack's row, with "Import the .zip…" a small secondary.
+   */
+  leftBehind?: Record<string, number>;
+  onImportZip?: (packId: string, event: ChangeEvent<HTMLInputElement>) => void;
   onBack: () => void;
   onNext: () => void;
   onCreateNow: () => void;
@@ -137,6 +147,7 @@ export function SetupPacksStep({
         <KindGroup key={group.kind} title={group.title} count={group.items.length} note={KIND_NOTES[group.kind]}>
           {group.items.map((pack) => {
             const on = picked.includes(pack.id);
+            const left = leftBehind[pack.id] ?? 0;
             return (
               <PackRow
                 key={pack.id}
@@ -149,7 +160,9 @@ export function SetupPacksStep({
                 updated={dateOf(pack.importedAt)}
                 lead={<PickTick name={pack.name} picked={on} onPick={() => onPick(pack)} />}
                 onOpen={() => void browse(pack)}
-              />
+              >
+                {left > 0 && <LeftBehind pack={pack} count={left} onImportZip={(event) => onImportZip?.(pack.id, event)} />}
+              </PackRow>
             );
           })}
         </KindGroup>
@@ -162,5 +175,36 @@ export function SetupPacksStep({
       </p>
       {browsed}
     </CreationStep>
+  );
+}
+
+/**
+ * Under a pack imported here from a file that was not a .zip (fxl-9; page 67, frame 67-9, the row and its button): the
+ * Pictures left behind row, and "Import the .zip…" as a small secondary that picks the pack's .zip. Nothing is blocked:
+ * the step's own buttons stay as they are.
+ */
+function LeftBehind({ pack, count, onImportZip }: { pack: LibraryPack; count: number; onImportZip: (event: ChangeEvent<HTMLInputElement>) => void }) {
+  const id = useId();
+  return (
+    <div className="new-campaign__left-behind">
+      <div role="status">
+        <RowList>
+          <PicturesLeftBehindRow count={count} />
+        </RowList>
+      </div>
+      <span className="new-campaign__import">
+        <label htmlFor={id} className="button-secondary button-secondary--small new-campaign__file-button">
+          Import the .zip…
+        </label>
+        <input
+          id={id}
+          className="new-campaign__file"
+          type="file"
+          // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the read checks the file.
+          aria-label={`Choose ${pack.name}'s .zip`}
+          onChange={onImportZip}
+        />
+      </span>
+    </div>
   );
 }

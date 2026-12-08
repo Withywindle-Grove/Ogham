@@ -50,7 +50,14 @@ import { reversibleNotes } from './pack-reversible.mjs';
 import { weaponBonusNotes } from './pack-weapon-bonus.mjs';
 import { uncommonReferenceNotes, uncommonSpellNotes } from './pack-uncommon-spells.mjs';
 import { saveModifierNotes } from './pack-save-modifiers.mjs';
+import { knownListNotes } from './pack-minor-spells.mjs';
+import { abilityCapNotes } from './pack-ability-caps.mjs';
+import { saveShortNotes } from './pack-save-short.mjs';
 import { expertiseNotes } from './pack-expertise.mjs';
+import { weaponBarAndArmourNotes } from './pack-weapon-bars.mjs';
+import { burdenWordNotes } from './pack-burden-words.mjs';
+import { itemQualityNotes } from './pack-item-qualities.mjs';
+import { spreadNotes } from './pack-spread.mjs';
 
 /** Parts of a pack file that 07 defines and the app's importer doesn't read yet (trait lists import since M5b step 0b). */
 // `locations` and top-level `gmReference` import since 2026-11-03 (G-58, G-55; ruled A); `patches` (of-13) since
@@ -773,6 +780,24 @@ export function extendsNotes(file) {
 }
 
 /**
+ * What the app's options reader leaves out (G7, FX2-2; `readOptions`, src/modules/library/options.ts): a choice that
+ * isn't an object or has no id is dropped from its option, and an option left with no choice is dropped from the
+ * campaign's options list. Each is named here, so nothing goes missing in silence. A note, not an error.
+ */
+export function unreadOptionNotes(file) {
+  const notes = [];
+  for (const option of entriesOf(file, 'options')) {
+    const choices = Array.isArray(option.choices) ? option.choices : [];
+    const read = choices.filter((c) => isObject(c) && c.id !== undefined && c.id !== null && String(c.id) !== '');
+    choices.forEach((c, i) => {
+      if (!read.includes(c)) notes.push(`options: "${label(option)}" choice ${i + 1} has no id; the app leaves that choice out.`);
+    });
+    if (read.length === 0) notes.push(`options: "${label(option)}" has no choice with an id; the app leaves the option out of the campaign's options list.`);
+  }
+  return notes;
+}
+
+/**
  * A spell list's names for its levels (pf-22, lv-1): `levelNames`, a map from a level (a whole number, 0 or more) to
  * { one, many }. A key that isn't a level, and an entry without both words, are notes: the app shows nothing for the
  * first and its fallback ("Level N") for the second.
@@ -796,7 +821,7 @@ export function levelNamesNotes(file) {
 
 export function formatNotes(file) {
   if (!isObject(file)) return [];
-  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...levelNamesNotes(file), ...expertiseNotes(file)];
+  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...saveShortNotes(file), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file)];
   // blurb is one field name on every kind (E39); classes, races and trait lists are checked above.
   for (const part of ['spells', 'items', 'startingKits', 'statBlocks', 'conditions', 'lightTypes', 'spellLists', 'options']) {
     for (const entry of entriesOf(file, part)) notes.push(...blurbNotes(`${part}: "${label(entry)}"`, entry));

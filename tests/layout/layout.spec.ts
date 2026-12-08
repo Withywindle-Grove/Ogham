@@ -642,12 +642,14 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
-      const box = page.getByRole('button', { name: /^\d+ notices?, open them$/ });
+      // Nothing to light in Bram's pack: the box says the one notice's words, and a tap opens the sheet (fx2-9, B4); the
+      // notice is in the box alone, nowhere else in the page.
+      const box = page.getByRole('button', { name: 'No light, open it' });
       await expect(box).toBeVisible();
       await expect(box).toHaveClass(/notices-box--lit/);
-      await expect(page.getByText('No light', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('No light', { exact: true })).toHaveCount(1);
       await box.click();
-      await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('No light', { exact: true })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('Nothing to light in your pack.')).toBeVisible();
       await expect(page.locator('html')).not.toHaveAttribute('data-darkness', /.+/);
       await expect(page.locator('.darkness')).toHaveCount(0);
     },
@@ -1284,7 +1286,8 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
-      await page.getByRole('button', { name: /^\d+ notices?, open them$/ }).click();
+      // One notice with no one-tap action: the box says its words, and a tap opens the sheet (fx2-9, B4).
+      await page.getByRole('button', { name: 'Weather due: roll d6, open it' }).click();
       await expect(page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6')).toBeVisible();
     },
   },

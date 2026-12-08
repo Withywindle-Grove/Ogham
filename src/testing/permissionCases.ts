@@ -40,7 +40,7 @@ import {
   type CharacterRef,
 } from '../modules/characters/commands.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from '../modules/characters/fields.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { grantBonusHp, setHp } from '../modules/characters/hp.ts';
 import { clearPortrait, setPortrait } from '../modules/characters/portraits.ts';
 import { undoChange } from '../core/undo.ts';
 import { addNote, editNote } from '../core/notes.ts';
@@ -78,6 +78,7 @@ import {
   setStartTime,
   setTime,
   startExpedition,
+  setSessionNumber,
   startSession,
   type Clock,
   type Expedition,
@@ -86,7 +87,8 @@ import {
 import { addReminder, editReminder, recordCheck, recordCheckAgain, recordCheckNow, revealCheck, setCheckRoll, showCheckWords, takeBackCheckWords, type CheckResult, type CheckReveal, type Reminder, type ReminderFields } from '../modules/expedition/reminderPlay.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, type LightOption } from '../modules/expedition/lightPlay.ts';
 import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
-import { dismissEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
+import { dismissEncounter, meetEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
+import { answerDistance, answerInitiative, answerReaction, answerSurprise, dismissCheck } from '../modules/expedition/encounterSteps.ts';
 import { applyActivity, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { addCampFuel, applyCamps, campSleep, campTalk, cookAtCamp, eatAtCamp, openCamp, setCampWatches } from '../modules/expedition/campPlay.ts';
 import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
@@ -562,6 +564,11 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can change a player character's HP", 'gm', setHp, (w) => ({ character: w.ash, hpCurrent: -2 }), true),
   rule("a player can't change another player's character's HP", 'playerB', setHp, (w) => ({ character: w.wren, hpCurrent: 1 }), false),
   rule("an outsider can't change a character's HP", 'outsider', setHp, (w) => ({ character: w.wren, hpCurrent: 1 }), false),
+  // pp-32: bonus hit points, allowed exactly as HP is (invented source).
+  rule('a player can grant their own character bonus hit points', 'playerA', grantBonusHp, (w) => ({ character: w.wren, amount: 3, source: { id: 'reed-luck', name: 'Reed luck' }, ends: 'rest' as const }), true),
+  rule("the GM can grant a player's character bonus hit points", 'gm', grantBonusHp, (w) => ({ character: w.ash, amount: 5, source: { name: 'Lantern blessing' }, ends: null }), true),
+  rule("a player can't grant another player's character bonus hit points", 'playerB', grantBonusHp, (w) => ({ character: w.wren, amount: 2, source: { name: 'Reed luck' }, ends: 'rest' as const }), false),
+  rule("an outsider can't grant a character bonus hit points", 'outsider', grantBonusHp, (w) => ({ character: w.wren, amount: 2, source: { name: 'Reed luck' }, ends: 'rest' as const }), false),
   rule('a player can undo their own change', 'playerA', undoChange, (w) => w.freshChange('playerA'), true),
   rule("a player can't undo another player's change", 'playerB', undoChange, (w) => w.freshChange('playerA'), false),
   rule("the GM can undo a player's change", 'gm', undoChange, (w) => w.freshChange('playerA'), true),
@@ -785,6 +792,16 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, session: await w.freshSession(campaignId) };
   }, true),
   rule("a player can't end the session", 'playerA', endSession, async (w) => ({ campaignId: w.campaignId, session: await w.freshSession(w.campaignId) }), false),
+  // The session number set by hand (FX2-14, #755): the GM's, on the running session (else the latest).
+  rule('the GM can set the session number', 'gm', setSessionNumber, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    await w.freshSession(campaignId);
+    return { campaignId, number: 7 };
+  }, true),
+  rule("a player can't set the session number", 'playerA', setSessionNumber, async (w) => {
+    await w.freshSession(w.campaignId);
+    return { campaignId: w.campaignId, number: 7 };
+  }, false),
   // "Not now" on "Which season?" (ruled 2026-10-30): the GM's, kept with the campaign until the next session.
   rule('the GM can leave the season unset until the next session', 'gm', seasonNotNow, async (w) => ({ campaignId: await w.freshCampaign(false) }), true),
   rule("a player can't leave the season unset", 'playerA', seasonNotNow, (w) => ({ campaignId: w.campaignId }), false),
@@ -930,6 +947,47 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, encounter: await w.freshWaitingEncounter(campaignId) };
   }, true),
   rule("a player can't dismiss a waiting encounter", 'playerA', dismissEncounter, async (w) => ({ campaignId: w.campaignId, encounter: await w.freshWaitingEncounter(w.campaignId) }), false),
+  // The encounter loop (EN2; 03: the GM's commands, an encounter's lines). A card made at a place, the four steps and
+  // a due check dismissed are the GM's; a player and an outsider are refused.
+  rule('the GM can make a waiting encounter at a place', 'gm', meetEncounter, async (w) => {
+    const at = await w.freshPlace();
+    return { campaignId: at.campaignId, placeId: at.placeId!, pieces: [{ piece: at.pieces[0]!.id }] };
+  }, true),
+  rule("a player can't make a waiting encounter at a place", 'playerA', meetEncounter, async (w) => {
+    const at = await w.freshPlace();
+    return { campaignId: at.campaignId, placeId: at.placeId!, pieces: [{ piece: at.pieces[0]!.id }] };
+  }, false),
+  rule("an outsider can't make a waiting encounter at a place", 'outsider', meetEncounter, async (w) => {
+    const at = await w.freshPlace();
+    return { campaignId: at.campaignId, placeId: at.placeId!, pieces: [{ piece: at.pieces[0]!.id }] };
+  }, false),
+  rule('the GM can answer who was surprised', 'gm', answerSurprise, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'others' as const };
+  }, true),
+  rule("a player can't answer who was surprised", 'playerA', answerSurprise, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'party' as const }), false),
+  rule("an outsider can't answer who was surprised", 'outsider', answerSurprise, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'party' as const }), false),
+  rule('the GM can answer how far apart', 'gm', answerDistance, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, run: 1, otherName: 'Lurkers', distance: 40, unit: 'feet' };
+  }, true),
+  rule("a player can't answer how far apart", 'playerB', answerDistance, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', distance: 40, unit: 'feet' }), false),
+  rule("an outsider can't answer how far apart", 'outsider', answerDistance, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', distance: 40, unit: 'feet' }), false),
+  rule('the GM can answer who won initiative', 'gm', answerInitiative, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'tie' as const };
+  }, true),
+  rule("a player can't answer who won initiative", 'playerA', answerInitiative, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'party' as const }), false),
+  rule("an outsider can't answer who won initiative", 'outsider', answerInitiative, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', answer: 'party' as const }), false),
+  rule('the GM can log the reaction', 'gm', answerReaction, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, encounterId: (await w.freshWaitingEncounter(campaignId)).id, run: 1, otherName: 'Lurkers', result: 'Neutral' };
+  }, true),
+  rule("a player can't log the reaction", 'playerB', answerReaction, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', result: 'Neutral' }), false),
+  rule("an outsider can't log the reaction", 'outsider', answerReaction, async (w) => ({ campaignId: w.campaignId, encounterId: (await w.freshWaitingEncounter(w.campaignId)).id, run: 1, otherName: 'Lurkers', result: 'Neutral' }), false),
+  rule('the GM can dismiss a due encounter check', 'gm', dismissCheck, async (w) => ({ campaignId: await w.freshCampaign(false), checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), true),
+  rule("a player can't dismiss a due encounter check", 'playerA', dismissCheck, (w) => ({ campaignId: w.campaignId, checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), false),
+  rule("an outsider can't dismiss a due encounter check", 'outsider', dismissCheck, (w) => ({ campaignId: w.campaignId, checkKey: 'check:mode:wander', name: 'Encounters in the harbour' }), false),
   // Lights (M5 step 7; 03 "Light / douse a light source": the GM, or the player for their own carrier).
   rule("a player can light their own character's light", 'playerA', lightLight, async (w) => ({ character: w.wren, light: null, option: glowMoss((await w.freshLine('wren')).id) }), true),
   rule("a player can't light someone else's character's light", 'playerB', lightLight, async (w) => ({ character: w.wren, light: null, option: glowMoss((await w.freshLine('wren')).id) }), false),
@@ -1190,6 +1248,11 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can put a status on any character, with a secret timer', 'gm', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.ash], secret: true }, status: fenSight }), true),
   rule("a player can't keep a status's timer secret", 'playerA', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: true }, status: fenSight }), false),
   rule("an outsider can't put a status on anyone", 'outsider', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: muddyBoots }), false),
+  // pp-26 (#629): the add's caster, its length's figures and the status it ends in the same request; still the GM's.
+  rule('the GM can put a status on with its caster and the figures of its length', 'gm', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...fenSight, secret: false, caster: w.ash.id, figures: { level: 3 } } }), true),
+  rule("a player can't put a status on with a caster", 'playerA', addStatus, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...muddyBoots, caster: w.wren.id } }), false),
+  rule('the GM can end one status and put another on in one request', 'gm', addStatus, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.ash], secret: false }, status: { ...muddyBoots, endStatus: (await w.freshStatus('ash')).id } }), true),
+  rule("a player can't end a status by putting another on", 'playerA', addStatus, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: { ...muddyBoots, endStatus: (await w.freshStatus('wren')).id } }), false),
   rule('a player can remove a status from their own character', 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren') }), true),
   rule("a player can't remove a status from someone else's character", 'playerB', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren') }), false),
   rule("the GM can remove any character's status", 'gm', removeStatus, async (w) => ({ character: w.ash, status: await w.freshStatus('ash') }), true),

@@ -1,6 +1,6 @@
 // Small shared parts from the component inventory (docs/06 "Components"; conventions ruled 2026-10-25). Each is
 // built once here and composed by screens; the gallery (gallery.html) shows every one in every state.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
@@ -102,6 +102,61 @@ export function CloseButton({ onClose, className }: { onClose: () => void; class
   );
 }
 
+/**
+ * Whether a row of answers stands as the vertical list (ButtonRow's `answers`): a name that doesn't fit its share of
+ * the row on one line turns it into the list. Measured on open, on a resize, as the names change and once the
+ * webfonts are in; a list goes back to the row only when the row gets wider than where it gave up (so the two never
+ * flip each other).
+ */
+function useAnswerList(on: boolean, names: string): [RefObject<HTMLDivElement | null>, boolean] {
+  const ref = useRef<HTMLDivElement>(null);
+  // The names the row gave up on: new names start as a row again.
+  const [listFor, setListFor] = useState<string | null>(null);
+  const list = listFor === names;
+  const gaveUpAt = useRef<number | null>(null);
+  // Whether the row gave up while the webfonts were still loading: a fallback font's wider names are not the row's.
+  const gaveUpLoading = useRef(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!on || !el) return;
+    let open = true;
+    const measure = () => {
+      if (!open) return;
+      const width = el.clientWidth;
+      if (list) {
+        if (gaveUpAt.current !== null && width > gaveUpAt.current + 0.5) setListFor(null);
+        return;
+      }
+      // A name overflows by a whole pixel or more: WebKit rounds the two widths apart by one where a name fits.
+      if ([...el.children].some((b) => b.scrollWidth > b.clientWidth + 1)) {
+        gaveUpAt.current = width;
+        gaveUpLoading.current = typeof document !== 'undefined' && document.fonts?.status === 'loading';
+        setListFor(names);
+      }
+    };
+    // Once the webfonts are in: a list chosen while they loaded tries the row again; else measure as on a resize.
+    const fontsIn = () => {
+      if (!open) return;
+      if (list && gaveUpLoading.current) {
+        gaveUpLoading.current = false;
+        gaveUpAt.current = null;
+        setListFor(null);
+        return;
+      }
+      measure();
+    };
+    measure();
+    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    size?.observe(el);
+    void (typeof document !== 'undefined' ? document.fonts?.ready.then(fontsIn) : undefined);
+    return () => {
+      open = false;
+      size?.disconnect();
+    };
+  }, [on, list, names]);
+  return [ref, list];
+}
+
 /** A choice whose options all fit one row at Standard text size (otherwise use a vertical list). */
 export function ButtonRow<T extends string>({
   label,
@@ -110,21 +165,70 @@ export function ButtonRow<T extends string>({
   onChange,
   small = false,
   sides = false,
+  grid = false,
   tick = false,
+  answers = false,
+  reaction = false,
 }: {
   label: string;
-  options: { value: T; label: string }[];
+  /** `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). */
+  options: { value: T; label: string; range?: string; meaning?: string | null }[];
   value: T | null;
   onChange: (value: T) => void;
   /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
   small?: boolean;
   /** The two-sided switch (ds-1d): the sides joined, the chosen one marked by the selected wash, the accent edge and a bold name, no tick. */
   sides?: boolean;
+  /**
+   * Variant **grid** (fx2-24; page 72, 72-G1, P5): two equal columns of buttons 8 px apart, each 44 px tall or more, a
+   * name wrapping inside its button; an odd last one alone at the left; the chosen one the selected wash, edge and a bold name.
+   */
+  grid?: boolean;
   /** The chosen one says ✓ before its name: a pick-one in a setting's chapter (december/57, 57-5). */
   tick?: boolean;
+  /**
+   * Variant **answers** (the encounter's sheets, enc-2; page 65, 65-3, 65-5 A and B, 65-13 A): each option is an answer
+   * that acts at once, never a pressed choice; one row of equal buttons where every name fits on one line, else **the
+   * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
+   */
+  answers?: boolean;
+  /**
+   * Variant **reaction rows** (with `answers`; the encounter's Actions sheet, EN3b; page 65, 65-6, 65-12 D): always the
+   * vertical list, each answer two lines of words, the row's range at its left, its result in bold and its meaning
+   * under it, each row 52 px or more.
+   */
+  reaction?: boolean;
 }) {
+  const [listRef, measuredList] = useAnswerList(answers && !reaction, options.map((o) => o.label).join('\u0000'));
+  const list = measuredList || reaction;
+  if (answers && reaction) {
+    return (
+      <div className="button-row button-row--answers button-row--list button-row--reaction" role="group" aria-label={label}>
+        {options.map((o) => (
+          <button key={o.value} type="button" className="button-secondary" aria-label={[o.range, o.label, o.meaning].filter(Boolean).join(', ')} onClick={() => onChange(o.value)}>
+            <span className="button-row__range">{o.range}</span>
+            <span className="button-row__words">
+              <span className="button-row__result">{o.label}</span>
+              {o.meaning && <span className="button-row__meaning">{o.meaning}</span>}
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+  if (answers) {
+    return (
+      <div ref={listRef} className={`button-row button-row--answers${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
+        {options.map((o) => (
+          <button key={o.value} type="button" className="button-secondary" onClick={() => onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
-    <div className={`button-row${sides ? ' button-row--switch' : ''}`} role="group" aria-label={label}>
+    <div className={`button-row${sides ? ' button-row--switch' : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}
@@ -710,11 +814,26 @@ export function RowList({ label, dotted = false, children }: { label?: string; d
   );
 }
 
+/**
+ * One at-times line under a tile's figure (pp-24; frames 42-29 and 64-A1): the number to use when the bonus holds, then
+ * its words ("11", "vs venom"; "16", "in the dark"). `heard` is what a screen reader hears in the tile's label in place
+ * of the words ("against venom"), so a short word on screen is heard whole (pp-15).
+ */
+export interface AtTimesLine {
+  number: string;
+  words: string;
+  heard?: string;
+}
+
+/** The at-times lines as a tile's label says them: ", 11 against venom, 9 against marsh-rot" (empty for none). */
+export const atTimesHeard = (lines: readonly AtTimesLine[] = []): string => lines.map((l) => `, ${l.number} ${l.heard ?? l.words}`).join('');
+
 /** A static value tile (stats, saves): tinted, no border, because it isn't tappable. */
 export function StatTile({
   label,
   value,
   caption,
+  atTimes = [],
   onTap,
   tapLabel,
   small = false,
@@ -722,6 +841,12 @@ export function StatTile({
   label: string;
   value: ReactNode;
   caption?: string;
+  /**
+   * The **at-times line** variant of the caption (pp-24; 06, Type's one exception under 14 px): under the figure and
+   * any caption, last, a line a bonus that holds only at times, the number in ink and a no-break space before its
+   * muted words ("11 vs venom"); a Save tile's and the Armour class tile's alike, one rule (`.stat-tile__at-times`).
+   */
+  atTimes?: readonly AtTimesLine[];
   /**
    * The **Save tile** and **Score tile** variants (plan m5b-players-screens-standard B, D): a narrow tile, five or six
    * to a row, the label wrapping between words onto as many lines as it needs (never "…", never inside a word), the
@@ -739,6 +864,17 @@ export function StatTile({
       {/* A word figure ("Medium", "Literate") in a Score tile draws at 16 px (R3-6, mockup creation/final/12). */}
       <span className={small && isWordFigure(value) ? 'stat-tile__value stat-tile__value--word' : 'stat-tile__value'}>{value}</span>
       {caption && (caption.includes(SEPARATOR) ? <TileCaption text={caption} /> : <span className="stat-tile__caption">{caption}</span>)}
+      {atTimes.length > 0 && (
+        <span className="stat-tile__at-times">
+          {atTimes.map((line, n) => (
+            <span key={n} className="stat-tile__at-line">
+              <span className="stat-tile__at-number">{line.number}</span>
+              {'\u00a0'}
+              {line.words}
+            </span>
+          ))}
+        </span>
+      )}
     </>
   );
   if (onTap)
@@ -957,8 +1093,11 @@ export function Toast({
   error = false,
   warning,
   undoIcon = false,
+  detail,
 }: {
   text: string;
+  /** The **second line** variant (pp-33; page 66, 66-D1): a plain line of its own under the words (the split after damage). */
+  detail?: string;
   /**
    * The **icon Undo** variant (K12, the lead's ruling on ⚑ 6 of #66, 24 Nov): Undo as a small stacked button, the set's
    * turned-back arrow (ic-2) above the word, never underlined (fl-1). The stash's Take uses it.
@@ -986,6 +1125,7 @@ export function Toast({
     <div className="toast" role={error ? 'alert' : 'status'}>
       <span className="toast__text">
         {text}
+        {detail && <span className="toast__detail">{detail}</span>}
         {warning && (
           <span className="toast__warning">
             <WarningLine>{warning}</WarningLine>
@@ -1243,6 +1383,32 @@ export function HpBar({
 }
 
 /**
+ * The HP bar's **bonus band** variant (pp-33; page 66, 66-C1 to C6, approved 2026-12-06): bonus hit points on a row of
+ * their own under the bar, never joined to it nor counted into its figure. Its words first ("+4 bonus", 06), then its
+ * pips in the boon tone, one a point up to `BONUS_PIPS_MOST` and above it one block as long as those, so it never grows
+ * as it drains (R5); then, muted, what gave them and when they end ("Bark hide, until you rest"). Told from the bar by
+ * its words and its place, the tone a third sign. Heard as one line ("4 bonus hit points from Bark hide, until you
+ * rest"). None: nothing drawn, no gap for one.
+ */
+export function HpBonusBand({ amount, words, source, most }: { amount: number; words: string; source: string; most: number }) {
+  if (amount <= 0) return null;
+  const heard = `${amount} bonus ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;
+  return (
+    <span className="hp-band" role="img" aria-label={heard}>
+      <b className="hp-band__words">{words}</b>
+      <span className="hp-band__pips" aria-hidden="true">
+        {amount > most ? <span className="hp-band__pip hp-band__pip--whole" /> : Array.from({ length: amount }, (_, i) => <span key={i} className="hp-band__pip" />)}
+      </span>
+      {source && (
+        <span className="hp-band__source" aria-hidden="true">
+          {source}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * A skill name longer than this many characters takes the whole row of the grid: at 375 px a column holds about 10
  * to 12 characters a line, so past 24 the name would wrap past two lines (#410's pictures). Short names keep two columns.
  */
@@ -1452,9 +1618,11 @@ export function ScoreRow({ scores, onOpen }: { scores: { key: string; name: stri
  * tile** variant of the vitals tile, one per save in the pack's order, the pack's short name over the number (the
  * 2026-11-09 ruling, gate finding F8: `short`, else the name's first word, never the key; `savesOf`); five sit across a
  * phone, fewer and even (three and two) when a label's longest word wouldn't fit (never a word broken). A tap opens its
- * breakdown sheet.
+ * breakdown sheet. Under a figure, a line a bonus that holds at times (`atTimes`, pp-24), heard in the tile's label
+ * ("Fever 13, 11 against venom"); only the labels set the columns, so a long at-times line never drops the row from
+ * five across (ruling 7: it breaks inside a word instead).
  */
-export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string; name: string; value: string }[]; onOpen: (key: string) => void }) {
+export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string; name: string; value: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     saves.map((s) => s.short),
     5,
@@ -1462,7 +1630,15 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
   return (
     <div ref={ref} className="save-tiles" style={style}>
       {saves.map((save) => (
-        <StatTile key={save.key} small label={save.short} value={save.value} onTap={() => onOpen(save.key)} tapLabel={`${save.name} ${save.value}: where it comes from`} />
+        <StatTile
+          key={save.key}
+          small
+          label={save.short}
+          value={save.value}
+          atTimes={save.atTimes}
+          onTap={() => onOpen(save.key)}
+          tapLabel={`${save.name} ${save.value}${atTimesHeard(save.atTimes)}: where it comes from`}
+        />
       ))}
     </div>
   );
@@ -1531,12 +1707,18 @@ export interface ReadySpellRow {
   times: number;
   /** How many castings are left: none left, it is crossed out and says "Cast". */
   left: number;
+  /**
+   * The times are an always-ready glimmer's uses a day (MG3, 68-A4): a dot each, even one, read aloud "2 of 3 left
+   * today".
+   */
+  usesADay?: boolean;
 }
 
 /**
  * One spell level on the Magic tab (mm-1, mp-20; mockup magic/04, approved 2026-11-10): the level line ("Level 1, 2 a
- * day"), then a row a ready spell: its name, with a dot for each casting when it was prepared more than once (the use
- * pips, the castings left filled, the cast ones hollow), its duration and range under it, and **Cast** while a casting
+ * day"), then a row a ready spell: its name, with a dot for each casting when it was prepared more than once, or for
+ * each use a day of an always-ready glimmer (MG3, 68-A4) (the use pips, the castings left filled, the cast ones
+ * hollow), its duration and range under it, and **Cast** while a casting
  * is left. With none left the name is crossed out and the line says "Cast" in words, never colour alone, and the row
  * sinks below the others (06). Anywhere on the row but Cast opens the spell's rules.
  */
@@ -1544,6 +1726,8 @@ export function SpellLevel({
   level,
   title = `Level ${level}`,
   slots,
+  atWill = false,
+  fold,
   spells,
   onOpen,
   onCast,
@@ -1553,21 +1737,28 @@ export function SpellLevel({
   title?: string;
   /** The caster's spells a day at this level; 0 says only the level (a spell ready where the slots give none, level 0 too). */
   slots: number;
+  /** An always-ready cantrip group with no uses a day (MG2; mg-10, 68-A1): headed "<word>, at will", never a count a day. */
+  atWill?: boolean;
+  /** Rows shown before the rest fold behind "N more" (the sheet's fold, `MAGIC_FOLD`; 68-D1); none: never folds. */
+  fold?: number;
   spells: readonly ReadySpellRow[];
   onOpen: (key: string) => void;
   onCast: (key: string) => void;
 }) {
-  const ordered = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
+  const [unfolded, setUnfolded] = useState(false);
+  const all = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
+  const folded = fold !== undefined && !unfolded && all.length > fold;
+  const ordered = folded ? all.slice(0, fold) : all;
   // Level 0 is "Level 0" like any other unless the list names it: the app writes no game's word (hard rule 2; lv-1).
-  const heading = slots > 0 ? `${title}, ${slots} a day` : title;
+  const heading = atWill ? `${title}, at will` : slots > 0 ? `${title}, ${slots} a day` : title;
   return (
     <section className="spell-level" aria-label={heading}>
       <h3 className="spell-level__title">{heading}</h3>
       <RowList>
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
-          const dots = !spent && spell.times > 1;
-          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
+          const dots = !spent && (spell.times > 1 || !!spell.usesADay);
+          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
           if (spent)
             return <ListRow key={spell.key} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
           const title = (
@@ -1591,6 +1782,12 @@ export function SpellLevel({
           );
         })}
       </RowList>
+      {folded && (
+        // The sheet's fold (MagicBlock; critique 3 "A"): a small secondary button opening the rest in place.
+        <button type="button" className="button-secondary button-secondary--small spell-level__fold" onClick={() => setUnfolded(true)}>
+          {`${all.length - ordered.length} more`}
+        </button>
+      )}
     </section>
   );
 }
@@ -1805,6 +2002,7 @@ export function StackedButton({
   'aria-haspopup': hasPopup,
   submit = false,
   pressed,
+  wide = false,
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
@@ -1825,8 +2023,13 @@ export function StackedButton({
    * it (the encounter's "Revealed"). Left out on a button that is not a toggle.
    */
   pressed?: boolean;
+  /**
+   * Variant **wide** (the encounter loop, EN4; page 65, 65-1, 65-11 A): the button takes its row's whole width, on a row
+   * of its own (Start encounter on the GM's "An encounter" card).
+   */
+  wide?: boolean;
 }) {
-  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', className].filter(Boolean).join(' ');
+  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', className].filter(Boolean).join(' ');
   return (
     <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} onClick={onClick}>
       <Icon name={icon ?? GENERIC_MARK} size={24} />

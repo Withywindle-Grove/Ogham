@@ -1,1 +1,0 @@
-- 2026-12-03 — [data] A picture a GM attaches to a message is redrawn as JPEG before sending unless it is JPEG, PNG, WebP or GIF; the message-files bucket then takes only those four (#441 ⚑ A, ticket #454, Francis) — one small set of types the bucket can check, and other formats (such as HEIC) still work from a phone.

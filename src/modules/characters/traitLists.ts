@@ -12,6 +12,7 @@ import { gearLines, type KitItem } from './startingGear.ts';
 import { spellRollOf, type SpellRoll } from './traitSpellRoll.ts';
 import { levelWord } from './levelNames.ts';
 import { idsOfEntry, resolveReplaced } from '../library/stack.ts';
+import { usesWords } from './traitChips.ts';
 
 /** A gear line in words: "Rope ×2", "Arrows · 10", a one-off by its name. */
 export function gearWords(line: KitItem, itemName: (itemId: string) => string | undefined): string {
@@ -50,6 +51,22 @@ export interface TraitEntry {
    * shape): they join the sheet's Abilities rows. Absent without.
    */
   abilities?: TraitAbility[];
+  /**
+   * What the entry counts into the figures (ZS-T8, pp-14; read by bonuses.ts and saveWorking.ts in the race shape):
+   * `acBonus` a whole number or `{ value, when? }`, `saveBonus` a whole number, `{ bonus, vs?, saves? }` or a list.
+   * Absent without.
+   */
+  acBonus?: unknown;
+  saveBonus?: unknown;
+  /** The experience bonus it adds, a whole percent (pp-23); absent without, or when it isn't a whole number. */
+  xpBonus?: number;
+  /** What it adds to retainers' loyalty, a whole number (pp-23; said in the entry's Counts line, PP8b); absent without. */
+  retainerLoyaltyBonus?: number;
+  /**
+   * The bonus hit points it grants (07 Temporary HP, ZS-T11's `byLevel` included): its Counts line names them for the
+   * character's level (pp-14, #627); the grant is PPhp1's and PPhp2's. Absent without.
+   */
+  grantsTempHp?: Record<string, unknown>;
 }
 
 /** One power a trait-list entry gives (G-213): `uses` for the dots; `spellId` the spell it casts (any attached pack). */
@@ -156,7 +173,30 @@ export function traitListsOf(entries: readonly { kind: string; packEntryId: stri
         const money = whole(raw.money) !== null && whole(raw.money)! > 0 ? whole(raw.money)! : 0;
         const spellRoll = spellRollOf(raw.spells);
         const abilities = traitAbilitiesOf(raw.abilities);
-        return [{ id, name, min: whole(raw.min), max: whole(raw.max), blurb: text(raw.blurb) || text(raw.summary), notes: text(raw.notes), source: text(raw.source), items, ...(money > 0 ? { money } : {}), ...(typeof raw.money === 'string' && text(raw.money) ? { moneyDice: text(raw.money) } : {}), ...(spellRoll ? { spellRoll } : {}), ...(abilities.length > 0 ? { abilities } : {}) }];
+        const xpBonus = whole(raw.xpBonus);
+        const loyalty = whole(raw.retainerLoyaltyBonus);
+        return [
+          {
+            id,
+            name,
+            min: whole(raw.min),
+            max: whole(raw.max),
+            blurb: text(raw.blurb) || text(raw.summary),
+            notes: text(raw.notes),
+            source: text(raw.source),
+            items,
+            ...(money > 0 ? { money } : {}),
+            ...(typeof raw.money === 'string' && text(raw.money) ? { moneyDice: text(raw.money) } : {}),
+            ...(spellRoll ? { spellRoll } : {}),
+            ...(abilities.length > 0 ? { abilities } : {}),
+            // What it counts into the figures (ZS-T8, pp-14, pp-23).
+            ...(raw.acBonus !== undefined && raw.acBonus !== null ? { acBonus: raw.acBonus } : {}),
+            ...(raw.saveBonus !== undefined && raw.saveBonus !== null ? { saveBonus: raw.saveBonus } : {}),
+            ...(xpBonus !== null && xpBonus !== 0 ? { xpBonus } : {}),
+            ...(loyalty !== null && loyalty !== 0 ? { retainerLoyaltyBonus: loyalty } : {}),
+            ...(isRecord(raw.grantsTempHp) ? { grantsTempHp: raw.grantsTempHp } : {}),
+          },
+        ];
       }),
     }))
     .filter((list) => list.entries.length > 0);
@@ -367,17 +407,41 @@ export function genericTraitHelp(list: TraitList): string {
   return `${name}: ${how}. Tap a name to read what it gives before you choose. If you're unsure, ${unsure}, or ask your GM.`;
 }
 
+/** One line of an entry's Powers heading (mg-12): the power's name and its uses in words; the spell it casts, by id. */
+export interface TraitPowerLine {
+  /** "Frost breath, 1 use a day" (the sheet's `usesWords`); the name alone without uses. */
+  words: string;
+  spellId?: string;
+}
+
+/** A heading of a trait entry's pop-up; the Powers heading carries its lines in `powers` (its `text` is empty). */
+export interface TraitHeading {
+  label: string;
+  text: string;
+  powers?: TraitPowerLine[];
+}
+
+/** The powers an entry grants (07 `entries[].abilities`, G-213), one line each, in the pack's order (mg-12). */
+const powerLines = (entry: TraitEntry): TraitPowerLine[] =>
+  (entry.abilities ?? []).map((a) => {
+    const uses = a.uses ? usesWords(a.uses.count, a.uses.per) : '';
+    return { words: uses ? `${a.name}, ${uses}` : a.name, ...(a.spellId ? { spellId: a.spellId } : {}) };
+  });
+
 /**
- * The entry pop-up's headings: the roll range, the full notes, the gear it grants (by the setting's item names), and
- * the spell it rolls, in `spellWord` (the roll's own word for one spell, lv-1: "glimmer"), else the fallback words.
+ * The entry pop-up's headings: the roll range, the full notes, the powers it grants (mg-12: listed even where the notes
+ * say them, for their uses and the spell they cast), the gear it grants (by the setting's item names), and the spell it
+ * rolls, in `spellWord` (the roll's own word for one spell, lv-1: "glimmer"), else the fallback words.
  */
-export function traitHeadings(list: TraitList, entry: TraitEntry, itemName: (itemId: string) => string | undefined, spellWord?: string): { label: string; text: string }[] {
+export function traitHeadings(list: TraitList, entry: TraitEntry, itemName: (itemId: string) => string | undefined, spellWord?: string): TraitHeading[] {
   const range = list.die ? traitRange(entry) : '';
   const gear = entry.items.map((i) => gearWords(i, itemName)).join(', ');
+  const powers = powerLines(entry);
   return [
     ...(range ? [{ label: 'Roll', text: `${range} on ${list.die}` }] : []),
     ...(entry.blurb && entry.blurb !== entry.notes ? [{ label: 'In short', text: entry.blurb }] : []),
     ...(entry.notes ? [{ label: 'Rules', text: entry.notes }] : []),
+    ...(powers.length > 0 ? [{ label: 'Powers', text: '', powers }] : []),
     ...(gear ? [{ label: 'Starts with', text: `${gear}, added to your pack when picked` }] : []),
     ...((entry.money ?? 0) > 0 ? [{ label: 'Money', text: `Adds ${entry.money} to your starting money` }] : entry.moneyDice ? [{ label: 'Money', text: `Roll ${entry.moneyDice} at the table: your GM adds it to your starting money` }] : []),
     ...(entry.spellRoll ? [{ label: 'Spell', text: `One ${spellWord ?? levelWord(null, entry.spellRoll.level, 'aSpell')}, rolled at the table when you pick it` }] : []),
@@ -550,19 +614,33 @@ export interface PickedTraitAbility extends TraitAbility {
   entry: TraitEntry;
 }
 
+/** A picked trait-list entry, with its list (pp-14). */
+export interface PickedTraitEntry {
+  list: TraitList;
+  entry: TraitEntry;
+}
+
+/**
+ * The trait-list entries the character picked or rolled (pp-14), in the steps' order, each entry once even when a
+ * list rolled more than once took it twice (as its powers are read, `pickedTraitAbilities`); a typed one-off ("other")
+ * is no entry and counts nothing.
+ */
+export function pickedTraitEntries(steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>): PickedTraitEntry[] {
+  return steps.flatMap((step) => {
+    const ids = [...new Set(traitPicksOf(step, values[step.field.key]).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
+    return ids.flatMap((id) => {
+      const entry = step.list.entries.find((e) => e.id === id);
+      return entry ? [{ list: step.list, entry }] : [];
+    });
+  });
+}
+
 /**
  * The powers of the trait-list entries the character picked or rolled (G-213; retest 4 T9), in the steps' order: each
  * step's field holds the entry's id or name. A power with uses whose name a class or race power with uses already has
  * stays with the class or race (`taken`, their names), so it never shows twice.
  */
 export function pickedTraitAbilities(steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>, taken: ReadonlySet<string> = new Set()): PickedTraitAbility[] {
-  return steps.flatMap((step) => {
-    // Every pick's powers (pf-16), each entry once.
-    const ids = [...new Set(traitPicksOf(step, values[step.field.key]).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
-    return ids.flatMap((id) => {
-      const entry = step.list.entries.find((e) => e.id === id);
-      if (!entry) return [];
-      return (entry.abilities ?? []).filter((a) => !(a.uses && taken.has(a.name))).map((a) => ({ ...a, list: step.list, entry }));
-    });
-  });
+  // Every pick's powers (pf-16), each entry once.
+  return pickedTraitEntries(steps, values).flatMap(({ list, entry }) => (entry.abilities ?? []).filter((a) => !(a.uses && taken.has(a.name))).map((a) => ({ ...a, list, entry })));
 }

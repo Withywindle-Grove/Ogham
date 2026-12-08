@@ -5,8 +5,8 @@ import { conSaveBonus, saveKeyOf, type BestFill, type Filled } from '../library/
 import { classSkillScale, successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
-import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus } from './bonuses.ts';
-import { ruleWeaponDamage } from './weaponDamage.ts';
+import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
+import { ruleDieFor } from './weaponDamage.ts';
 import { adjustDice } from '../library/patches.ts';
 import { skillOdds } from './skillOdds.ts';
 import { isAmmunition } from '../../core/useWords.ts';
@@ -214,8 +214,8 @@ export function weaponMagic(
  * (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); null when no rule sets one. The one reading for the at-hand
  * figure, its breakdown and the mode sheet's rows.
  */
-export function ruleDamage(rulesSets: readonly Record<string, unknown>[], damageDelta = 0): string | null {
-  const ruleDie = ruleWeaponDamage(rulesSets);
+export function ruleDamage(rulesSets: readonly Record<string, unknown>[], damageDelta: number, weapon: unknown): string | null {
+  const ruleDie = ruleDieFor(weapon, rulesSets);
   if (!ruleDie) return null;
   return damageDelta !== 0 ? (adjustDice(ruleDie, damageDelta) ?? ruleDie) : ruleDie;
 }
@@ -254,8 +254,8 @@ export function weaponFigures(
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return null;
   // A rule that sets every weapon's die (of-8) wins over the weapon's own, then takes the patches' deltas
   // (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); the reason follows the damage when given.
-  const ruleDie = ruleWeaponDamage(rulesSets);
-  const damage = ruleDamage(rulesSets, damageDelta) ?? text(item.weapon.damage);
+  const ruleDie = ruleDieFor(item.weapon, rulesSets);
+  const damage = ruleDamage(rulesSets, damageDelta, item.weapon) ?? text(item.weapon.damage);
   const reason = ruleDie ? damageReason : null;
   const row = progressionRow(klass, level);
   // With descending AC the figure is the target number (`thac0`), which a score's modifier lowers (A4, bq3-13).
@@ -329,8 +329,8 @@ export function weaponBreakdown(
   const { damageReason = null, damageDelta = 0, shortName = (a: string) => a } = options;
   const magic = options.magic ?? NO_MAGIC;
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return [];
-  const ruleDie = ruleWeaponDamage(rulesSets);
-  const damage = ruleDamage(rulesSets, damageDelta) ?? text(item.weapon.damage);
+  const ruleDie = ruleDieFor(item.weapon, rulesSets);
+  const damage = ruleDamage(rulesSets, damageDelta, item.weapon) ?? text(item.weapon.damage);
   const row = progressionRow(klass, level);
   const descending = options.direction === 'descending';
   const target = typeof row?.thac0 === 'number' ? row.thac0 : typeof row?.attack === 'number' && row.attackBonus === undefined ? row.attack : null;
@@ -470,7 +470,7 @@ export function weaponRolls(
   const skill = skillParts(options.skill);
   const { damageReason = null, damageDelta = 0, longName = (a: string) => a } = options;
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return [];
-  const ruleDie = ruleWeaponDamage(rulesSets);
+  const ruleDie = ruleDieFor(item.weapon, rulesSets);
   const die = ruleDie ?? text(item.weapon.damage);
   const row = progressionRow(klass, level);
   const descending = options.direction === 'descending';
@@ -722,6 +722,8 @@ export interface SaveModifierInput {
   scores: Record<string, number>;
   /** A score's long name ("Lore"). */
   label: (key: string) => string;
+  /** The picked trait-list entries' `saveBonus`, each named by its entry (pp-14; bonuses.ts PickedBonuses). */
+  traits?: readonly { name: string; saveBonus?: unknown }[];
 }
 
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
@@ -785,7 +787,7 @@ export function saveModifierParts(m: Record<string, unknown>, input: SaveModifie
  *  - a save modifier read from the kindred's own field (`{ raceField }`, pf-21): "Vs hexes: +2 from Marsh-born.", nothing
  *    at 0; a value carrying two shapes is read fill, then raceField, then from, as explain.ts reads it;
  *  - the kindred's bonus by its Constitution row (`saveBonusByCon`) for the saves it names ("Vs poison: +3 from Stone
- *    kin."), and the kindred's and class's `saveBonus` ("To the roll: +2 from Lantern Warden.").
+ *    kin."), and the kindred's, class's and each picked trait's `saveBonus` ("To the roll: +2 from Lantern Warden.").
  * A part that gives nothing is left out; none at all means no section. The class-and-level number is where the save
  * comes from, not a modifier, so it is never here. No new arithmetic: each part is a number the pack gives.
  */
@@ -807,6 +809,7 @@ export function saveModifierLines(saveKey: string, input: SaveModifierInput): st
   }
   for (const b of saveBonusesOn(input.race, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${kindred}.`);
   for (const b of saveBonusesOn(input.klass, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${klass}.`);
+  for (const t of input.traits ?? []) for (const b of saveBonusesOn({ saveBonus: t.saveBonus }, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${t.name}.`);
   return lines;
 }
 
@@ -879,6 +882,18 @@ export interface AcWorkedOut {
    * the value is null and AC shows "Choose base armour", not "—" (acEmpty).
    */
   chooseBase?: { item: string; choices: string[] };
+  /**
+   * The bonuses that hold only at times (a `when` the app can't read as armour, `acBonusCounts` 'at-the-table'; pp-24):
+   * one a `when`, its sources summed (as a save's, ruling 6 of plans/dec-15-save-bonus.md), with the AC then, in the
+   * campaign's direction ("16", "in the dark"). Absent when there are none or the AC has no number.
+   */
+  atTimes?: AcAtTimes[];
+}
+
+/** An at-times AC: the armour class with the bonus counted in, and the pack's `when` words ("in the dark"). */
+export interface AcAtTimes {
+  value: number;
+  when: string;
 }
 
 const asNumber = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -943,7 +958,7 @@ export const acNumber = (value: number) => (value < 0 ? `−${-value}` : String(
 
 /**
  * AC as players use it (ruled 2026-10-29, B9 and the armour block): the base (worn armour's AC from the pack, else
- * the setting's AC with nothing worn), each shield's bonus (its `armour.acBonus`, else the rules set's
+ * with nothing worn the class's armour class for the level (pp-8), else the setting's), each shield's bonus (its `armour.acBonus`, else the rules set's
  * `attack.shieldBonus`), any other worn item's `armour.acBonus`, each worn item's `armour.magicBonus`, and each
  * ability modifier the scores give AC. Bonuses make AC better: added when AC ascends, taken off when it descends.
  * A hidden magic bonus (bonusHidden) counts only for those who see hidden things (the GM): the player's numbers
@@ -962,6 +977,8 @@ export function workOutAc(input: {
   seesHidden?: boolean;
   /** The kindred's and class's own AC bonuses (cs-7; bonuses.ts acBonusesOf), each counted when its condition holds. */
   bonuses?: readonly AcBonus[];
+  /** The class's armour class by level (pp-8; bonuses.ts classUnarmouredAcOf): the base with no armour worn. */
+  classAc?: ClassUnarmouredAc | null;
 }): AcWorkedOut {
   if (input.worn === null) return { value: null, lines: [], known: false };
   const direction = acDirection(input.rulesSets, input.chosenStyle);
@@ -973,8 +990,12 @@ export function workOutAc(input: {
   const choices = armour ? baseArmourChoices(armour.armour) : null;
   const chosen = choices ? (armour?.chosenBase ?? null) : null;
   const chooseBase = choices && !chosen ? { item: armour!.name, choices } : undefined;
-  const base = chooseBase ? null : chosen ? armourAc(chosen.armour, direction) : armour ? armourAc(armour.armour, direction) : unarmouredAc(input.rulesSets, input.chosenStyle);
-  const baseName = armour ? (chosen ? `${armour.name} (${chosen.name})` : armour.name) : 'Unarmoured';
+  // With no armour worn, the class's armour class for the level is the base when it has a whole number in this
+  // direction (pp-8); else the setting's unarmoured figure. With armour worn it isn't read.
+  const byClass = armour || !input.classAc ? null : armourAc(input.classAc.figure, direction);
+  const classBase = byClass !== null && Number.isInteger(byClass) ? byClass : null;
+  const base = chooseBase ? null : chosen ? armourAc(chosen.armour, direction) : armour ? armourAc(armour.armour, direction) : (classBase ?? unarmouredAc(input.rulesSets, input.chosenStyle));
+  const baseName = armour ? (chosen ? `${armour.name} (${chosen.name})` : armour.name) : classBase !== null ? input.classAc!.label : 'Unarmoured';
   // A patched figure (of-13): the pack's own number on the item's line, then each patch's line; the total is the patched one.
   const patchedArmour = armour && !chosen && !chooseBase && armour.patched && base !== null ? armour.patched : null;
   const shownBase = patchedArmour ? (armourAc(patchedArmour.before, direction) ?? base) : base;
@@ -1020,6 +1041,7 @@ export function workOutAc(input: {
   }
   // The kindred's and class's own bonuses (cs-7): counted when the condition holds; the others named, not counted.
   const state = armourStateOf(armour);
+  const atTimes: { when: string; bonus: number }[] = [];
   for (const bonus of input.bonuses ?? []) {
     const counts = acBonusCounts(bonus, state);
     const amount = signed(better(bonus.value));
@@ -1028,11 +1050,24 @@ export function workOutAc(input: {
       if (total !== null) total += better(bonus.value);
     } else if (counts === 'not-now') lines.push(`${bonus.source}: ${amount} only when ${bonus.when}, not now`);
     else if (counts === 'unknown') lines.push(`${bonus.source}: ${amount} only when ${bonus.when}; the setting doesn't say how heavy ${armour?.name ?? 'the armour'} is, so it isn't counted`);
-    else lines.push(`${bonus.source}: ${amount} ${bonus.when}, counted at the table`);
+    else {
+      lines.push(`${bonus.source}: ${amount} ${bonus.when}, counted at the table`);
+      const when = bonus.when ?? '';
+      const found = atTimes.find((a) => a.when.toLowerCase() === when.toLowerCase());
+      if (found) found.bonus += bonus.value;
+      else atTimes.push({ when, bonus: bonus.value });
+    }
   }
   if (direction === 'descending') lines.push('Lower is better.');
-  return chooseBase ? { value: null, lines, known: true, chooseBase } : { value: total, lines, known: true };
+  if (classBase !== null) lines.push(CLASS_AC_USED);
+  if (chooseBase) return { value: null, lines, known: true, chooseBase };
+  // The AC with each at-times bonus counted in (pp-24): none without a number, and none for a bonus that gives nothing.
+  const shownAtTimes = total === null ? [] : atTimes.filter((a) => a.bonus !== 0).map((a) => ({ value: total + better(a.bonus), when: a.when }));
+  return shownAtTimes.length > 0 ? { value: total, lines, known: true, atTimes: shownAtTimes } : { value: total, lines, known: true };
 }
+
+/** The Breakdown's last line when the class's armour class for the level is the base (pp-8; frame 64-A2). */
+export const CLASS_AC_USED = 'No armour worn, so your class’s armour class for your level is used.';
 
 /** What AC shows with no number: "Choose base armour" while worn magic armour waits for its base, else "—". */
 export function acEmpty(worked: AcWorkedOut): string {
@@ -1048,6 +1083,16 @@ export function acShown(fieldValue: string | null, worked: AcWorkedOut, setByHan
   if (setByHand !== null) return acNumber(setByHand);
   if (fieldValue !== null) return fieldValue;
   return worked.value === null ? null : acNumber(worked.value);
+}
+
+/**
+ * The Armour class tile's at-times lines (pp-24, pp-31; frames 64-A1 to A4): the number, then the pack's `when` words
+ * ("16", "in the dark"). None while the AC is set by hand or typed in the sheet's AC field (its pop-up says "Set by
+ * hand" for both), since nothing is counted then; none while the worked AC has no number.
+ */
+export function acAtTimesLines(fieldValue: string | null, worked: AcWorkedOut, setByHand: number | null = null): { number: string; words: string }[] {
+  if (setByHand !== null || fieldValue !== null || worked.value === null) return [];
+  return (worked.atTimes ?? []).map((a) => ({ number: acNumber(a.value), words: a.when }));
 }
 
 /**
@@ -1113,17 +1158,19 @@ export function saveGeneralRule(rulesSets: readonly Record<string, unknown>[]): 
 /**
  * How saves are rolled and what changes them, from the rules set (`saveRule`, `saveModifiers`), as plain lines.
  * `scoresApart`: leave out the save modifiers a score drives (a save's sheet shows them under "Modifiers", sv-2b).
+ * `modifiersApart`: leave out every save modifier, for a sheet whose working shows each as a row with its number
+ * (pp-30: a shared bonus is said once, under "Only at times", never again in the rule's lines).
  */
 export function saveRules(
   rulesSets: readonly Record<string, unknown>[],
-  { scoresApart = false, ruleApart = false }: { scoresApart?: boolean; ruleApart?: boolean } = {},
+  { scoresApart = false, ruleApart = false, modifiersApart = false }: { scoresApart?: boolean; ruleApart?: boolean; modifiersApart?: boolean } = {},
 ): string[] {
   const all = merged(rulesSets);
   const lines: string[] = [];
   // `ruleApart`: the general rule is said once, behind the Saves roll line's ⓘ (l5b-6), so a save's sheet leaves it out.
   const rule = saveGeneralRule(rulesSets);
   if (rule && !ruleApart) lines.push(rule);
-  const mods = Array.isArray(all.saveModifiers) ? all.saveModifiers.filter(isRecord).filter((m) => !(scoresApart && fromScore(m))) : [];
+  const mods = !modifiersApart && Array.isArray(all.saveModifiers) ? all.saveModifiers.filter(isRecord).filter((m) => !(scoresApart && fromScore(m))) : [];
   for (const m of mods) {
     const name = text(m.name) || text(m.tag) || text(m.against);
     const value = typeof m.value === 'number' ? signed(m.value) : typeof m.modifier === 'number' ? signed(m.modifier) : '';

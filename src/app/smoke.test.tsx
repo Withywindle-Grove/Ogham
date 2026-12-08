@@ -1713,11 +1713,11 @@ describe('invites', () => {
   });
 
   // Prepare for a caster who chooses from the whole list, and a yesterday that no longer fits. Purposes, in plain words:
-  //   * the chosen spells come first and the rest are folded under "N more at level 1", their names in the summary (mp-1),
-  //     the fold carrying the + square (fix 1, 2026-11-18);
+  //   * the chosen spells come first, then every other spell of the list, each its own row with its stepper, and no
+  //     folded "N more at level 1" row (mp-1; fx2-14, FX2-12); the chosen one's name is bold (finding 12);
   //   * Same as yesterday when yesterday's set no longer fits the slots: a tap picks nothing and says why (the lead's
   //     answer 2), never a disabled button.
-  it('Prepare: the whole list folds the rest; Same as yesterday that no longer fits explains and picks nothing', async () => {
+  it('Prepare: the whole list shows every spell, the chosen first; Same as yesterday that no longer fits explains and picks nothing', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -1743,13 +1743,11 @@ describe('invites', () => {
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
-    expect(one.getByRole('group', { name: 'Mending hands' })).toBeTruthy();
-    expect(one.getByText('2 more at level 1')).toBeTruthy();
-    expect(one.getByText('Candle ward, Still water')).toBeTruthy();
-    // The fold's mark is the + square frame 06 draws, not creation's chevron (Francis's fix 1, 2026-11-18).
-    const fold = one.getByText('2 more at level 1').closest('details')!;
-    expect(fold.querySelector('.creation-fold__square')).not.toBeNull();
-    expect(fold.querySelector('.creation-fold__mark')).toBeNull();
+    expect(one.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Mending hands', 'Candle ward', 'Still water']);
+    expect(one.queryByText(/more at level/)).toBeNull();
+    expect(prepare.getByRole('region', { name: 'Level 1' }).querySelector('details')).toBeNull();
+    expect(one.getByText('Mending hands').closest('.prepare__chosen')).not.toBeNull();
+    expect(one.getByText('Candle ward').closest('.prepare__chosen')).toBeNull();
 
     // Yesterday's set no longer fits (two ready, one slot): Pick stays tappable, explains and picks nothing.
     await user.click(prepare.getByRole('button', { name: 'Pick the same as yesterday' }));
@@ -3747,8 +3745,11 @@ describe('the rules library', () => {
     expect(world.tables.packs).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: 'Save to your library' }));
-    expect(await screen.findByText('River Rules was added to your library.')).toBeTruthy();
+    // The import's card in place of the toast (FX2-15); the new row reads "New, version 0.1" until the card is closed.
+    expect(await screen.findByRole('heading', { name: 'River Rules is in your library.' })).toBeTruthy();
     expect(await screen.findByText('1 race, 2 items')).toBeTruthy();
+    expect(screen.getByText('New, version 0.1')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByText(/Not used by a campaign, version 0\.1, updated/)).toBeTruthy();
     expect(world.tables.library_entries).toHaveLength(3);
   });
@@ -3803,7 +3804,7 @@ describe('the rules library', () => {
     await openLibrary(user);
     await user.upload(screen.getByLabelText('Import a file'), packJson('0.1', [{ id: 'rope-50ft', name: 'Rope, 50 ft', slots: 1 }, { id: 'lantern', name: 'Lantern' }]));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
-    await screen.findByText('River Rules was added to your library.');
+    await screen.findByRole('heading', { name: 'River Rules is in your library.' });
 
     await user.upload(
       screen.getByLabelText('Update River Rules from a file'),
@@ -3877,7 +3878,7 @@ describe('the rules library', () => {
     expect(screen.getByText('1 item, 1 stat block.')).toBeTruthy();
     expect(screen.getByText(`item "Rope, 50 ft": "wt" isn't a key ${BRAND.appName} knows; it was left out.`)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save to your library' }));
-    expect(await screen.findByText('Table gear was added to your library.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Table gear is in your library.' })).toBeTruthy();
     expect(world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-lurker')?.data).toMatchObject({ hp: '3d8', hpAverage: 13, fields: { AC: '6' } });
   });
 });
@@ -5358,7 +5359,7 @@ describe('the Pack tab (M4 step 4)', () => {
     packWorld('coin');
     const user = openApp();
     await openPack(user);
-    expect(screen.getByRole('button', { name: 'Unhurried' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Unhurried,/ })).toBeTruthy();
     expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
     expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
 
@@ -5390,7 +5391,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
     const banner = await screen.findByText('Wren is now Loaded');
     expect(banner.className).toBe('pack__banner pack__banner--warn');
-    expect(screen.getByRole('button', { name: 'Loaded' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Loaded,/ })).toBeTruthy();
   });
 
   it('Drop on a stack asks how many, from the whole stack; the item closes after and the toast offers Undo (B23, B24)', async () => {
@@ -5663,9 +5664,9 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     expect(screen.getByText('8 of 14 slots')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Laden' }));
-    const burden = screen.getByRole('dialog', { name: 'Burden' });
-    expect(within(within(burden).getByRole('region', { name: 'Burden by slots' })).getByRole('row', { name: /^Straining/ }).textContent).toBe('Straining14 slots');
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Laden,/ }));
+    const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
+    expect(within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getByRole('row', { name: /^Straining/ }).textContent).toBe('Straining14 slots');
     // Each level is said once, in the table: its effect is not listed under it (fb-3, approved with this fix 2026-11-21).
     expect(burden.querySelectorAll('.book-line')).toHaveLength(0);
     expect(burden.textContent).not.toContain('Crawling');
@@ -5680,11 +5681,11 @@ describe('the Pack tab (M4 step 4)', () => {
     line(wren, 'Bedroll', { slots: 6 });
     const user = openApp();
     await openPack(user);
-    const tier = screen.getByRole('button', { name: 'Laden' });
+    const tier = screen.getByRole('button', { name: /^Encumbrance: Laden,/ });
     await user.click(tier);
-    const burden = screen.getByRole('dialog', { name: 'Burden' });
+    const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(burden).getByText('Laden: 8 of 14 slots.')).toBeTruthy();
-    const rows = within(within(burden).getByRole('region', { name: 'Burden by slots' })).getAllByRole('row').slice(1);
+    const rows = within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.textContent)).toEqual(['Light6 slots', 'Laden, yours10 slots', 'Straining14 slots']);
     // Each level is said once, in the table: no effect line under it, and the limit, already in the first line and the
     // table, is not said again (fb-3; approved from the built screen with this fix, 2026-11-21).
@@ -5692,7 +5693,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(within(burden).getByText('From your setting: Fen Rules')).toBeTruthy();
     expect(document.querySelector('.pack__explain')).toBeNull();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Burden' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
     expect(document.activeElement).toBe(tier);
   });
 
@@ -5702,7 +5703,7 @@ describe('the Pack tab (M4 step 4)', () => {
     line(wren, 'Rope');
     let user = openApp();
     await openPack(user);
-    expect(screen.getByRole('button', { name: 'Move 70 ft' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Move 70 ft,/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Pearls.*Treasure.*3 coins’ weight, counted/ })).toBeTruthy();
     // Open the first time on a device (ruled 2026-10-26).
     expect(screen.getByRole('button', { name: /^Rope/ })).toBeTruthy();
