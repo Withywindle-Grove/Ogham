@@ -27,6 +27,7 @@ import {
 } from './campaignAllowed.ts';
 import { attachPack, loadCampaignPacks, setPackOptions, type CampaignPack } from './campaignPacks.ts';
 import { importPack } from './library.ts';
+import { updateWithUndo } from './library.ts';
 import { entriesInPlay, optionGate } from './optionGate.ts';
 import { readOptions } from './options.ts';
 import { readPackJson } from './packFile.ts';
@@ -309,6 +310,152 @@ describe('a supplement’s copy kept out never wins the stack (sp-8)', () => {
     const lurker = (await loaded()).all.find((e) => e.kind === 'statBlock' && e.packEntryId === 'bog-lurker')!;
     expect(lurker.packId).toBe('pack-fen');
     expect(lurker.optionOff).toBeUndefined();
+  });
+});
+
+describe('a part new in an Update (#574; lb-12)', () => {
+  // Purpose: after an Update adds "Bog bestiary", a setting's toolkit marked startsOn, the campaign already using the
+  // pack reads it as allowed, as at set-up (lb-12); a new toolkit with no startsOn arrives off (sp-3); and the creature
+  // in the new part is offered at once (story 37).
+  it('allows a new startsOn toolkit and leaves a new plain one off', async () => {
+    // Version 2 brings the two parts and a creature in each.
+    const moor = (version: string, added: Record<string, unknown>[], creatures: Record<string, unknown>[]) =>
+      readPackJson(JSON.stringify({
+        format: 'tabletop-pack',
+        formatVersion: 2,
+        meta: { name: 'Moor Rules', version, kind: 'setting', id: 'moor-rules' },
+        parts: [{ id: 'moor-rules', name: 'Moor rules', kind: 'rules' }, { id: 'moor-advice', name: 'Moor advice', kind: 'toolkit', startsOn: true }, ...added],
+        statBlocks: [{ id: 'moor-hound', name: 'Moor hound', part: 'moor-advice' }, ...creatures],
+      }));
+    const v1 = moor('1', [], []);
+    const v2 = moor(
+      '2',
+      [{ id: 'bog-bestiary', name: 'Bog bestiary', kind: 'toolkit', startsOn: true }, { id: 'moor-quarrels', name: 'Moor quarrels', kind: 'toolkit' }],
+      [{ id: 'peat-lurker', name: 'Peat lurker', part: 'bog-bestiary' }, { id: 'feud-ghost', name: 'Feud ghost', part: 'moor-quarrels' }],
+    );
+    if (!v1.ok || !v2.ok) throw new Error('the Moor packs did not read');
+    const imported = await run(importPack, { pack: v1.pack });
+    if (!imported.ok) throw new Error(imported.message);
+    const attached = await run(attachPack, { campaignId, packId: imported.value });
+    if (!attached.ok) throw new Error(attached.message);
+
+    const updated = await updateWithUndo(registry, world.db, user, { id: imported.value, ownerUserId: gm }, v2.pack);
+    expect(updated.ok).toBe(true);
+    const link = (await loadCampaignPacks(world.db, campaignId))!.find((p) => p.id === attached.value.id)!;
+    expect(link.parts?.map((p) => p.id)).toEqual(['moor-rules', 'moor-advice', 'bog-bestiary', 'moor-quarrels']);
+    expect(allowedParts(link).sort()).toEqual(['bog-bestiary', 'moor-advice']);
+    const foes = offered(await loaded()).foes;
+    expect(foes).toContain('peat-lurker');
+    expect(foes).not.toContain('feud-ghost');
+  });
+
+  // Purpose: a part the GM switched off before the Update stays off after it, beside a new startsOn part that is
+  // allowed; nothing stored on the link moves.
+  it('keeps a part stored "off" off', async () => {
+    const moor = (version: string, added: Record<string, unknown>[]) =>
+      readPackJson(JSON.stringify({
+        format: 'tabletop-pack',
+        formatVersion: 2,
+        meta: { name: 'Moor Rules', version, kind: 'setting', id: 'moor-rules' },
+        parts: [{ id: 'moor-rules', name: 'Moor rules', kind: 'rules' }, { id: 'moor-advice', name: 'Moor advice', kind: 'toolkit', startsOn: true }, ...added],
+        statBlocks: [{ id: 'moor-hound', name: 'Moor hound', part: 'moor-advice' }],
+      }));
+    const v1 = moor('1', []);
+    const v2 = moor('2', [{ id: 'bog-bestiary', name: 'Bog bestiary', kind: 'toolkit', startsOn: true }]);
+    if (!v1.ok || !v2.ok) throw new Error('the Moor packs did not read');
+    const imported = await run(importPack, { pack: v1.pack });
+    if (!imported.ok) throw new Error(imported.message);
+    const attached = await run(attachPack, { campaignId, packId: imported.value });
+    if (!attached.ok) throw new Error(attached.message);
+    const stored = { [partKey('moor-advice')]: 'off' };
+    const saved = await run(setPackOptions, { campaignId, campaignPackId: attached.value.id, optionChoices: stored });
+    if (!saved.ok) throw new Error(saved.message);
+
+    const updated = await updateWithUndo(registry, world.db, user, { id: imported.value, ownerUserId: gm }, v2.pack);
+    expect(updated.ok).toBe(true);
+    const link = (await loadCampaignPacks(world.db, campaignId))!.find((p) => p.id === attached.value.id)!;
+    expect(allowedParts(link)).toEqual(['bog-bestiary']);
+    expect(link.optionChoices).toEqual(stored);
+  });
+
+  // Purpose: Undo of the Update leaves each part's state as it was: the new part is gone, and the part switched off
+  // before is still off.
+  it('Undo of the Update leaves each part as it was', async () => {
+    const moor = (version: string, added: Record<string, unknown>[]) =>
+      readPackJson(JSON.stringify({
+        format: 'tabletop-pack',
+        formatVersion: 2,
+        meta: { name: 'Moor Rules', version, kind: 'setting', id: 'moor-rules' },
+        parts: [{ id: 'moor-rules', name: 'Moor rules', kind: 'rules' }, { id: 'moor-advice', name: 'Moor advice', kind: 'toolkit', startsOn: true }, { id: 'moor-lore', name: 'Moor lore', kind: 'toolkit', startsOn: true }, ...added],
+        statBlocks: [{ id: 'moor-hound', name: 'Moor hound', part: 'moor-advice' }],
+      }));
+    const v1 = moor('1', []);
+    const v2 = moor('2', [{ id: 'bog-bestiary', name: 'Bog bestiary', kind: 'toolkit', startsOn: true }]);
+    if (!v1.ok || !v2.ok) throw new Error('the Moor packs did not read');
+    const imported = await run(importPack, { pack: v1.pack });
+    if (!imported.ok) throw new Error(imported.message);
+    const attached = await run(attachPack, { campaignId, packId: imported.value });
+    if (!attached.ok) throw new Error(attached.message);
+    const saved = await run(setPackOptions, { campaignId, campaignPackId: attached.value.id, optionChoices: { [partKey('moor-advice')]: 'off' } });
+    if (!saved.ok) throw new Error(saved.message);
+    const read = async () => (await loadCampaignPacks(world.db, campaignId))!.find((p) => p.id === attached.value.id)!;
+    const before = await read();
+
+    const updated = await updateWithUndo(registry, world.db, user, { id: imported.value, ownerUserId: gm }, v2.pack);
+    if (!updated.ok) throw new Error(updated.message);
+    expect(allowedParts(await read()).sort()).toEqual(['bog-bestiary', 'moor-lore']);
+    let undone: { ok: boolean } | null = null;
+    await updated.value({ isBusy: () => false, setBusy: () => undefined, onDone: (result) => (undone = result) });
+    expect(undone).toEqual(expect.objectContaining({ ok: true }));
+    const after = await read();
+    expect(after.parts?.map((p) => p.id)).toEqual(['moor-rules', 'moor-advice', 'moor-lore']);
+    expect(allowedParts(after)).toEqual(['moor-lore']);
+    expect(after.optionChoices).toEqual(before.optionChoices);
+  });
+
+  // Purpose: a campaign opened before an Update made from the Rules library reads the new part when the GM comes back
+  // to it: the setting rules kept for the campaign on this device are read again, so "Bog bestiary" is allowed and its
+  // creature offered at once (the fault filed in #574); after the Update's Undo they are read again too.
+  it.fails("a campaign's kept setting rules read the new part after an Update made from the library", async () => {
+    // Version 2 brings the two parts and a creature in each.
+    const moor = (version: string, added: Record<string, unknown>[], creatures: Record<string, unknown>[]) =>
+      readPackJson(JSON.stringify({
+        format: 'tabletop-pack',
+        formatVersion: 2,
+        meta: { name: 'Moor Rules', version, kind: 'setting', id: 'moor-rules' },
+        parts: [{ id: 'moor-rules', name: 'Moor rules', kind: 'rules' }, { id: 'moor-advice', name: 'Moor advice', kind: 'toolkit', startsOn: true }, ...added],
+        statBlocks: [{ id: 'moor-hound', name: 'Moor hound', part: 'moor-advice' }, ...creatures],
+      }));
+    const v1 = moor('1', [], []);
+    const v2 = moor(
+      '2',
+      [{ id: 'bog-bestiary', name: 'Bog bestiary', kind: 'toolkit', startsOn: true }, { id: 'moor-quarrels', name: 'Moor quarrels', kind: 'toolkit' }],
+      [{ id: 'peat-lurker', name: 'Peat lurker', part: 'bog-bestiary' }, { id: 'feud-ghost', name: 'Feud ghost', part: 'moor-quarrels' }],
+    );
+    if (!v1.ok || !v2.ok) throw new Error('the Moor packs did not read');
+    const imported = await run(importPack, { pack: v1.pack });
+    if (!imported.ok) throw new Error(imported.message);
+    const attached = await run(attachPack, { campaignId, packId: imported.value });
+    if (!attached.ok) throw new Error(attached.message);
+    // The campaign was open before: its setting rules are kept on this device.
+    const opened = await loaded();
+    expect(offered(opened).foes).not.toContain('peat-lurker');
+
+    // The Update, from the Rules library; the campaign's screens then read the setting rules as they do on return.
+    const updated = await updateWithUndo(registry, world.db, user, { id: imported.value, ownerUserId: gm }, v2.pack);
+    if (!updated.ok) throw new Error(updated.message);
+    const back = (await loadCampaignSetting(world.db, gm, campaignId))!;
+    const link = back.packs.find((p) => p.packId === imported.value)!;
+    expect(allowedParts(link).sort()).toEqual(['bog-bestiary', 'moor-advice']);
+    expect(offered(back).foes).toContain('peat-lurker');
+    expect(offered(back).foes).not.toContain('feud-ghost');
+
+    let undone: { ok: boolean } | null = null;
+    await updated.value({ isBusy: () => false, setBusy: () => undefined, onDone: (result) => (undone = result) });
+    expect(undone).toEqual(expect.objectContaining({ ok: true }));
+    const afterUndo = (await loadCampaignSetting(world.db, gm, campaignId))!;
+    expect(afterUndo.packs.find((p) => p.packId === imported.value)!.parts?.map((p) => p.id)).toEqual(['moor-rules', 'moor-advice']);
+    expect(offered(afterUndo).foes).not.toContain('peat-lurker');
   });
 });
 
