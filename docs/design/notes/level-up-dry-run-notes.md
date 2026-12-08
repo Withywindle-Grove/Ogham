@@ -111,3 +111,16 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 
 - ⚑ lu-26: Confirm applies everything at once, with one toast and Undo; the GM's log line names the level and the mentor.
 - ⚑ lu-27 (Q13 = A): a patron's garb tier reached at level-up goes into the Pack at once, free, as at creation (#596 item 24).
+
+## Step 9: the GM's milestone
+**At the table:** later, at an adventure keep's door (outside safety), the GM gives the party a level as a house rule.
+**Proposed:** under the console's ⋯, "Give XP or a level…": pick characters, then + XP (to them or to party XP) or A level now, with a reason; players get a notice that opens the preview, skipping every gate.
+**Question 14:** a milestone level and the XP total: A XP rises to the new level's threshold if below, never drops; B unchanged. **Question 15:** skip every gate, or the GM picks?
+
+**Francis:** "if the gm grants xp to a player they can level up immediately. if it's granted to the party xp then it stays in the bank until safe as normal. if the gm gives a player a level, they can level up immediately."
+**Francis:** "q14. A"
+**Francis:** "q15. see my explanation above"
+
+- ⚑ lu-28: "Give XP or a level…" sits under the GM console's ⋯ (lu-4): XP to characters, XP to party XP, or a level now, with a reason; logged.
+- ⚑ lu-29 (Q15): XP the GM gives straight to a character, and a level the GM gives, can be taken at once: no gate holds them. XP the GM puts into party XP waits for safety as usual.
+- ⚑ lu-30 (Q14 = A): a level the GM gives raises the character's XP to that level's threshold when it is below; XP never drops.
