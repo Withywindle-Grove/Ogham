@@ -145,3 +145,9 @@
 .end-card__hp-now {
   font-weight: var(--weight-book-name);
 }
+
+/* A character's bonus hit points under their hit points (#716, FX2-13; page 72, 72-E2): "+4 bonus", bold at 14 px. */
+.end-card__hp-bonus {
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+}

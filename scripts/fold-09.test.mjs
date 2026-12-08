@@ -7,10 +7,23 @@ import { fold, loggedLines, logSum, main, newFileProblems, stampLine, stampProbl
 
 const HEAD = ['# Decisions log', '', '## Standing rulings', '- [core] A standing ruling — 2026-10-01', '', '## 2026-10-02', ''];
 const LOG_LINES = ['- 2026-11-02 — [process] An older line — a reason', '- 2026-11-01 — [ui] Appended out of date order — a reason'];
+/** The part above the dated log, and a dated log as 09 is kept: newest first, one heading per date. */
+const STANDING = HEAD.slice(0, 5);
+const NEWEST_FIRST = [
+  '## 2026-12-05',
+  '- 2026-12-05 — [ui] Already there — why',
+  '',
+  '## 2026-12-03',
+  '- 2026-12-03 — [ui] Three, first — why',
+  '- 2026-12-03 — [ui] Three, second — why',
+  '',
+  '## 2026-11-27',
+  '- 2026-11-27 — [ui] The oldest kept — why',
+];
 
 /** An invented 09 with a valid stamp, in LF or CRLF. */
-function log(eol = '\n', lines = LOG_LINES) {
-  const body = [...HEAD, ...lines];
+function log(eol = '\n', lines = LOG_LINES, head = HEAD) {
+  const body = [...head, ...lines];
   return [...body, stampLine(logSum(body))].join(eol) + eol;
 }
 
@@ -102,42 +115,72 @@ describe('a file of new lines waiting in docs/09-new', () => {
 });
 
 describe('the fold', () => {
-  // New lines go after the log in date order (ties by file name, then their order in the file); the log above keeps
-  // its own order, and the result carries a fresh, valid stamp.
-  it('appends the new lines in date order and restamps', () => {
+  // The log reads newest first, one heading per date. A new line goes under its date's heading, after the lines already
+  // there (same-day lines in fold order: by file name, then their order in the file). A date with no heading gets one,
+  // above the first older date, so the newest date is at the top of the dated log. The lines already in the log keep
+  // their order, and the result carries a fresh, valid stamp.
+  it('puts each new line under its date\'s heading, newest date first, and restamps', () => {
     const files = [
       { name: 'b-branch.md', text: '- 2026-12-05 — [ui] B late — why\n- 2026-12-03 — [ui] B early — why\n' },
       { name: 'a-branch.md', text: '- 2026-12-03 — [ui] A first — why\n- 2026-12-03 — [ui] A second — why\n' },
+      { name: 'c-branch.md', text: '- 2026-11-20 — [ui] C oldest — why\n- 2026-12-07 — [ui] C newest — why\n- 2026-12-04 — [ui] C between — why\n' },
     ];
-    const { text, problems } = fold(log(), files);
+    const { text, problems } = fold(log('\n', NEWEST_FIRST, STANDING), files);
     expect(problems).toEqual([]);
     const lines = text.trimEnd().split('\n');
-    expect(lines.slice(-5, -1)).toEqual([
+    expect(lines.slice(0, STANDING.length)).toEqual(STANDING);
+    expect(lines.slice(STANDING.length, -1)).toEqual([
+      '## 2026-12-07',
+      '- 2026-12-07 — [ui] C newest — why',
+      '',
+      '## 2026-12-05',
+      '- 2026-12-05 — [ui] Already there — why',
+      '- 2026-12-05 — [ui] B late — why',
+      '',
+      '## 2026-12-04',
+      '- 2026-12-04 — [ui] C between — why',
+      '',
+      '## 2026-12-03',
+      '- 2026-12-03 — [ui] Three, first — why',
+      '- 2026-12-03 — [ui] Three, second — why',
       '- 2026-12-03 — [ui] A first — why',
       '- 2026-12-03 — [ui] A second — why',
       '- 2026-12-03 — [ui] B early — why',
-      '- 2026-12-05 — [ui] B late — why',
+      '',
+      '## 2026-11-27',
+      '- 2026-11-27 — [ui] The oldest kept — why',
+      '',
+      '## 2026-11-20',
+      '- 2026-11-20 — [ui] C oldest — why',
     ]);
     expect(lines[lines.length - 1]).toMatch(/^<!-- docs:fold stamp /);
-    expect(lines.slice(HEAD.length, HEAD.length + 2)).toEqual(LOG_LINES);
     expect(stampProblems(text)).toEqual([]);
   });
 
-  // A Windows copy keeps its CRLF line endings, so the fold's diff is only the new lines and the stamp.
+  // A second fold of the same day adds its lines under the heading the first one made: one heading per date, never two.
+  it('makes one heading per date across two folds', () => {
+    const first = fold(log('\n', NEWEST_FIRST, STANDING), [{ name: 'a.md', text: '- 2026-12-07 — [ui] Morning — why\n' }]).text;
+    const { text } = fold(first, [{ name: 'b.md', text: '- 2026-12-07 — [ui] Evening — why\n' }]);
+    expect(text.match(/^## 2026-12-07$/gm)).toHaveLength(1);
+    expect(text).toContain('## 2026-12-07\n- 2026-12-07 — [ui] Morning — why\n- 2026-12-07 — [ui] Evening — why\n\n## 2026-12-05\n');
+    expect(stampProblems(text)).toEqual([]);
+  });
+
+  // A Windows copy keeps its CRLF line endings, so the fold's diff is only the new lines, their heading and the stamp.
   it('keeps the log\'s own line endings', () => {
     const { text } = fold(log('\r\n'), [{ name: 'a.md', text: '- 2026-12-03 — [ui] A ruling — why\n' }]);
     expect(text.split('\r\n').length).toBe(text.split('\n').length);
-    expect(text.startsWith(log('\r\n').split('<!--')[0])).toBe(true);
+    expect(text.replace('## 2026-12-03\r\n- 2026-12-03 — [ui] A ruling — why\r\n\r\n', '').startsWith(log('\r\n').split('<!--')[0])).toBe(true);
   });
 
   // Each line keeps its own ending: one CRLF line in an LF log stays the only one, so the fold's diff is only the new
-  // lines and the stamp; a fold of nothing leaves an LF, a CRLF or a mixed log byte for byte as it was.
+  // lines, their heading and the stamp; a fold of nothing leaves an LF, a CRLF or a mixed log byte for byte as it was.
   it('keeps each line\'s own ending', () => {
     const mixed = log().replace(`${LOG_LINES[0]}\n`, `${LOG_LINES[0]}\r\n`);
     for (const text of [log(), log('\r\n'), mixed]) expect(fold(text, []).text).toBe(text);
     const { text } = fold(mixed, [{ name: 'a.md', text: '- 2026-12-03 — [ui] A ruling — why\n' }]);
     expect(text.split('\r\n')).toHaveLength(2);
-    expect(text.startsWith(mixed.split('<!--')[0])).toBe(true);
+    expect(text.replace('## 2026-12-03\n- 2026-12-03 — [ui] A ruling — why\n\n', '').startsWith(mixed.split('<!--')[0])).toBe(true);
   });
 
   // A waiting file with CRLF endings or a byte-order mark folds to clean lines, in the log's own endings.
@@ -148,7 +191,7 @@ describe('the fold', () => {
     ]);
     expect(problems).toEqual([]);
     expect(text).not.toMatch(/\r|﻿/);
-    expect(text).toContain('\n- 2026-12-03 — [ui] From Notepad — why\n- 2026-12-04 — [ui] From Windows — why\n');
+    expect(text).toContain('\n## 2026-12-04\n- 2026-12-04 — [ui] From Windows — why\n\n## 2026-12-03\n- 2026-12-03 — [ui] From Notepad — why\n\n## 2026-10-02\n');
     expect(stampProblems(text)).toEqual([]);
   });
 

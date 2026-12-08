@@ -456,6 +456,7 @@ export function CarrierItems({
                     secret={hidden.get(line.id) ?? null}
                     gmFacts={gmFacts}
                     categorySingular={singularOf(line.category)}
+                    rulesSets={setting?.rulesSets ?? []}
                     problem={problems.get(line.id) ?? null}
                     castingNote={castingNotes.get(line.id) ?? null}
                     blockedEquip={offReason ?? (equipContext ? (equipBlocks(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null)[0] ?? null) : null)}

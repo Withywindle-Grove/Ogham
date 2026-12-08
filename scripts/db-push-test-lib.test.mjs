@@ -49,7 +49,27 @@ describe('db:push:test with migrations from other pull requests on TEST', () => 
     expect(remoteOnlyVersions(inStep)).toEqual([]);
   });
 
+  // The CLI on the PC wrapped every value in backticks (2026-12-06): the held versions must still be found.
+  it('finds the held versions when the CLI wraps each value in backticks', () => {
+    const ticked = [
+      '   Local          | Remote         | Time (UTC)          ',
+      '  ----------------|----------------|---------------------',
+      '   `20261019120000` | `20261019120000` | `2026-10-19 12:00:00` ',
+      '   ` `              | `20261205100000` | `2026-12-05 10:00:00` ',
+      '   ` `              | `20261206130000` | `2026-12-06 13:00:00` ',
+      '   `20261206140000` | ` `              | `2026-12-06 14:00:00` ',
+    ].join('\n');
+    expect(remoteOnlyVersions(ticked)).toEqual(['20261205100000', '20261206130000']);
+  });
+
+  // A row whose value is neither empty nor a version is a format the script can't read: it must not count as "nothing held".
+  it('stops on a row it cannot read, instead of pushing blind', () => {
+    const odd = '   Local | Remote | Time (UTC)\n  ---|---|---\n   "" | "20261205100000" | 2026-12-05 10:00:00\n';
+    expect(() => remoteOnlyVersions(odd)).toThrow(/could not read the migration list/);
+  });
+
   it('stops when the list has no Local | Remote table, instead of pushing blind', () => {
+
     expect(() => remoteOnlyVersions('Connecting to remote database...\nsomething else\n')).toThrow(/could not read the migration list/);
   });
 

@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { extendsNotes, formatCounts, formatNotes, levelNamesNotes, shortLabelNotes } from './pack-format.mjs';
+import { extendsNotes, formatCounts, formatNotes, levelNamesNotes, shortLabelNotes, unreadOptionNotes } from './pack-format.mjs';
 
 const fixture = 'scripts/fixtures/m7-format.fixture.json';
 const sample = () => JSON.parse(readFileSync(fixture, 'utf8'));
@@ -141,6 +141,32 @@ describe('short labels for choices (tf-3)', () => {
     expect(shortLabelNotes(file)).toEqual([
       'options: "ties" has 2 choices, some long and without a short label (choices[].short, about 14 letters); the Rules row shows them side by side only with one.',
     ]);
+  });
+});
+
+// G7 (fixes loop 2, FX2-2): the app's options reader drops a choice with no id, and an option left with no choice;
+// pack:check names each, so an option never goes missing from the campaign's list in silence.
+describe('an option the app would leave out (G7)', () => {
+  // Purpose: a well-made option says nothing; one with no choices, one whose choices all lack an id, and a choice
+  // without an id beside good ones are each named, with what the app does.
+  it('names an option with no choices and a choice with no id; a well-made option passes', () => {
+    const passing = { options: [{ id: 'fen-fog', name: 'Fen fog', manual: true, choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] }] };
+    expect(unreadOptionNotes(passing)).toEqual([]);
+    const failing = {
+      options: [
+        { id: 'two-lanterns', name: 'Two lanterns', manual: true, notes: 'Run by hand.' },
+        { id: 'reed-oaths', name: 'Reed oaths', choices: [{ name: 'Sworn' }, { id: '', name: 'Unsworn' }] },
+        { id: 'mire-tolls', name: 'Mire tolls', choices: [{ id: 'paid', name: 'Paid' }, { name: 'Waived' }] },
+      ],
+    };
+    expect(unreadOptionNotes(failing)).toEqual([
+      'options: "two-lanterns" has no choice with an id; the app leaves the option out of the campaign\'s options list.',
+      'options: "reed-oaths" choice 1 has no id; the app leaves that choice out.',
+      'options: "reed-oaths" choice 2 has no id; the app leaves that choice out.',
+      'options: "reed-oaths" has no choice with an id; the app leaves the option out of the campaign\'s options list.',
+      'options: "mire-tolls" choice 2 has no id; the app leaves that choice out.',
+    ]);
+    expect(formatNotes(failing)).toEqual(expect.arrayContaining(unreadOptionNotes(failing)));
   });
 });
 

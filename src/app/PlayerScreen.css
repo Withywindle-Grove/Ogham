@@ -354,6 +354,24 @@
   gap: var(--space-3);
 }
 
+/* On a phone the notices box sits right under the hit points (72-P1, finding 17): the column's width, the notice at
+   its start and its action at its end, so the one thing to act on stays above the fold. */
+.player__notices--under-hp {
+  display: flex;
+}
+
+.player__notices--under-hp .notices-box {
+  inline-size: 100%;
+}
+
+.player__notices--under-hp .notices-box__action {
+  margin-inline-start: auto;
+}
+
+.player__notices--under-hp .notices-box__sep {
+  display: none;
+}
+
 /* "Set max" under the number when no most is recorded (N24): quiet, at the start of the line. */
 .vitals__set-max,
 .vitals__set-ac {

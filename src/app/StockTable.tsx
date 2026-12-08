@@ -49,6 +49,8 @@ interface StockRead {
   things: (StockThing & { entry: Entry | null })[];
   day: number;
   lines: StockLine[];
+  /** The setting's rules sets, lowest first: an opened item reads its qualities' words from them (FX2-8). */
+  rulesSets: readonly Record<string, unknown>[];
 }
 
 /** The title bar's words for a setting's shop, which names no goods list (the pack's shop gives its own name). */
@@ -76,7 +78,7 @@ async function readStock(db: Db, user: CurrentUser, campaignId: string, shop: St
         return { itemId: line.itemId, name: entry?.name ?? line.itemId, price: priceText(line.price) || priceText(entry?.data.value), availability: line.availability ?? entry?.data.availability, entry };
       })
     : items.filter(forSale).map((entry) => ({ itemId: entry.packEntryId, name: entry.name, price: priceText(entry.data.value), availability: entry.data.availability, entry }));
-  return { listName: packShop?.name || SETTING_LIST, things, day, lines };
+  return { listName: packShop?.name || SETTING_LIST, things, day, lines, rulesSets: setting.rulesSets };
 }
 
 export interface StockTableProps {
@@ -218,7 +220,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       {opened && reading && (
         // The entry opened from the sheet keeps its own form (a pop-up, not placed in the sheet).
         <SheetScope.Provider value={false}>
-          <ItemEntry item={opened} cost={reading.price || undefined} extra={<AvailabilityLines availability={reading.availability} />} links={links} onClose={() => setReading(null)} />
+          <ItemEntry item={opened} rulesSets={read.rulesSets} cost={reading.price || undefined} extra={<AvailabilityLines availability={reading.availability} />} links={links} onClose={() => setReading(null)} />
         </SheetScope.Provider>
       )}
     </div>

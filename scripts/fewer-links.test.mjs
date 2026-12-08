@@ -124,6 +124,8 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // st-2 (2026-11-14, page 16 T3a, approved st-8): while the date is unset, the band's date line is itself the tap
       // that sets it, drawn underlined ("Day 1. Set the date").
       ['.scene-band__date-line--tap', "the band's unset date line, the tap that sets it (st-2, drawn on page 16 T3a)"],
+      // fx2-2 (2026-12-07, page 72, 72-G2): the GM's "Session 4." is a quiet link, underlined as "Set the date" is.
+      ['.scene-band__over-link', "the GM's session number, the tap that sets it (fx2-2, drawn on page 72, 72-G2)"],
       // fl-5: the toast's Undo is the toast's own control, not a link.
       ['.toast__undo', "the toast's own control (Undo), allowed by fl-5"],
       // dec-10 F-b: a stock row's name goes to the thing's entry (fl-1 allows underlined text that goes somewhere).

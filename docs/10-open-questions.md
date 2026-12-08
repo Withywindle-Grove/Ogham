@@ -5,7 +5,6 @@ Rule on these as they come up. Move each answer to `09-decisions-log.md`.
 **Before M10**
 1. Backup destination for the weekly database backup (private GitHub repo, Google Drive, or other).
 3. ⚑ Symbol family details: small-icon version of the main mark; ogham strokes checked against a scholarly chart; finalised in the style release.
-4. Style release timing: ruled 2026-11-04 (08, Style release: a token pass before table test 1; the full release after it, with the name).
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).
 
 **The Scene, point to point** (`design/rulings/scene-point-to-point-2026-11-18.md`)
@@ -76,8 +75,6 @@ Rule on these as they come up. Move each answer to `09-decisions-log.md`.
 - ⚑ Secret activities' cost applies when the GM accepts; answer = Yes / No plus the GM's Hit / Miss (m5b-3).
 - ⚑ The three option rules (smoking, inebriation, asleep on watch) may slip past the M5b gate; decide at the gate (m5b-4). Is fae-woodland's cooking rule structured yet?
 
-**M5b settlement (back in M5b, Francis B 2026-11-03; `plans/m5b-6-settlements.md` ⚑ 1–3; two ruled 2026-11-02, dt-2, dt-9)**
-
 **byzantine-dungeon pack (deferred to M8b, ruled 2026-10-31)**
 - ⚑ Whether the world appendix (gods, languages, institutions) becomes a GM table (gods for clerics' choices; needs a new table `use`) or stays reference text — decide when adventure packs are real.
 
@@ -87,8 +84,6 @@ Rule on these as they come up. Move each answer to `09-decisions-log.md`.
 - ⚑ Date for the prep-space paper test, scope tables and encounters (ha-1): after the gate and the hirelings session, before M6 starts.
   - On its agenda (2026-11-05, Francis): a creature's rolled tables used in prep as well as at the table: flavour tables (features, what it's doing, names, lairs) and variant rows that apply a modification, rolled ahead of a session and saved with the prepared foe.
 - ⚑ Date for the charter + votes + Treasurer design session (ha-5): before M7b.
-
-**Before table test 1**
 
 **M6 (encounters and fights; ruled 2026-10-26)**
 - ◈ Intents-first rounds (everyone declares, then resolves): not included for now; Francis decides after seeing combat without them.

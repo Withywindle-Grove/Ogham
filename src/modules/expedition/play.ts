@@ -13,6 +13,7 @@ import { taggedDb } from '../../core/eventTags.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
+import type { BonusHpColumns } from '../characters/hp.ts';
 import { limitedAbilities } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
@@ -364,6 +365,8 @@ export interface WentCharacter {
   raceRef: string | null;
   hpCurrent: number | null;
   hpMax: number | null;
+  /** The stored bonus hit points (#716: the end card's "+4 bonus", read with `bonusHpNow`). */
+  bonusHp: BonusHpColumns;
 }
 
 /**
@@ -388,7 +391,7 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
   if (ids.length === 0) return [];
   const { data, error } = await db
     .from('actors')
-    .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max')
+    .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
     .in('id', [...ids]);
   if (error) return null;
   const rows = (data ?? []) as Record<string, unknown>[];
@@ -409,6 +412,12 @@ export function wentCharacterOf(r: Record<string, unknown>): WentCharacter {
     raceRef: typeof r.race_ref === 'string' ? r.race_ref : null,
     hpCurrent: typeof r.hp_current === 'number' ? r.hp_current : null,
     hpMax: typeof r.hp_max === 'number' ? r.hp_max : null,
+    bonusHp: {
+      bonus_hp: typeof r.bonus_hp === 'number' ? r.bonus_hp : null,
+      bonus_hp_source: r.bonus_hp_source ?? null,
+      bonus_hp_until_rest: r.bonus_hp_until_rest === true,
+      bonus_hp_ends_at: typeof r.bonus_hp_ends_at === 'number' ? r.bonus_hp_ends_at : null,
+    },
   };
 }
 
@@ -455,6 +464,32 @@ export const endSession = defineCommand({
   allowed: gmOnly,
   run: (db, _user, input) => rpcRow(db.rpc('end_session', { session: input.session.id, seen_version: input.session.version }), toSession),
 });
+
+/**
+ * Set the session number (FX2-14, item 12; fx2-2, fx2-25, B28): the GM's, on the running session, else the latest. A
+ * whole number of 1 or more; one used before is allowed (both stay in the log, each with its date). The next session
+ * started takes the latest's number plus 1. Logged; Undo is the log's reversing event.
+ */
+export const setSessionNumber = defineCommand({
+  name: 'session.setNumber',
+  target: (input: { campaignId: string; number: number }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: (db, _user, input) => rpcRow(db.rpc('set_session_number', { campaign: input.campaignId, new_number: input.number }), toSession),
+});
+
+/** One session's number and when it started (the numbers' pop-up reads them to say a number is used; fx2-25). */
+export interface SessionNumberRow {
+  id: string;
+  number: number;
+  startedAt: string;
+}
+
+/** The campaign's sessions (not undone), newest first; null if they couldn't be loaded. */
+export async function loadSessionNumbers(db: Db, campaignId: string): Promise<SessionNumberRow[] | null> {
+  const { data, error } = await db.from('sessions').select('id, number, started_at').eq('campaign_id', campaignId).eq('undone', false).order('started_at', { ascending: false });
+  if (error) return null;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({ id: String(r.id), number: Number(r.number), startedAt: String(r.started_at) }));
+}
 
 /** Start expedition's answer: the expedition, and how many pieces came back shown at its Where? (0: none, or new). */
 export type Started = Expedition & { backShown: number };
@@ -741,7 +776,7 @@ export const setStartTime = defineCommand({
   },
 });
 
-export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, startExpedition, endExpedition, fullRest, leaveBySafePaths, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
+export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
 
 // Reading the time ---------------------------------------------------------------------------------------------------
 

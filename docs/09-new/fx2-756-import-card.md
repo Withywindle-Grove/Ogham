@@ -1,0 +1,1 @@
+- 2026-12-07 — [ui] The import's card closes by the ✕ part (`CloseButton`) at its top right, not 72-H2's text "Close" beside Browse it (FX2-15, #756; ⚑ 3) — tf-8's one Close everywhere, and its guard stays as it is; Francis, 7 Dec 2026 (A).

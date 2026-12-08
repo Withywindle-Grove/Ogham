@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The burden's levels as a pop-up (plan test-feedback-2026-11-19, row C7; ruling tfb-4; frame M2h of december/26,
 // approved 2026-11-19). Invented rules and names only (hard rule 2). Purposes:
-//   1. A tap on the burden opens a pop-up, "Burden", listing every level, the character's own row in bold; nothing
+//   1. A tap on the burden opens a pop-up, "Encumbrance" (fx2-15; was "Burden"), listing every level, the character's own row in bold; nothing
 //      opens in place under the bar, so the page under it doesn't move.
 //   2. Over the limit, 999,999: the first line says it, and a last row "Over the limit" is the bold one.
 //   3. Slot bands: only the band that sets the speed has a table (of-6, 2026-11-20, as frame M2h draws it), with its
@@ -144,16 +144,16 @@ const tableOf = (dialog: HTMLElement, name: string) => {
 
 describe('the burden’s levels as a pop-up (tfb-4)', () => {
   // Purpose 1.
-  it('opens "Burden" with every level and the character’s row in bold, and opens nothing in place', async () => {
+  it('opens "Encumbrance" with every level and the character’s row in bold, and opens nothing in place', async () => {
     const user = userEvent.setup();
     const { container } = render(<LoadSummary load={coin(383)} rules={coinRules} from={['River Rules, p. 41']} levelsPopUp />);
     const before = container.innerHTML;
-    const tier = screen.getByRole('button', { name: 'Light, speed 120' });
+    const tier = screen.getByRole('button', { name: /^Encumbrance: Light, speed 120,/ });
     expect(tier.getAttribute('aria-haspopup')).toBe('dialog');
     await user.click(tier);
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Light: 383 of 1,200 coins’ weight.')).toBeTruthy();
-    const { cells, bold } = tableOf(dialog, 'Burden by weight');
+    const { cells, bold } = tableOf(dialog, 'Encumbrance by weight');
     expect(cells).toEqual([
       ['Light', '400 coins', '120 paces'],
       ['Laden', '800 coins', '90 paces'],
@@ -171,9 +171,9 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     const user = userEvent.setup();
     render(<LoadSummary load={coin(999_999)} rules={coinRules} from={[]} levelsPopUp />);
     await user.click(screen.getByRole('button', { name: /Over the limit/ }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Over the limit: 999,999 of 1,200 coins’ weight.')).toBeTruthy();
-    const { cells, bold } = tableOf(dialog, 'Burden by weight');
+    const { cells, bold } = tableOf(dialog, 'Encumbrance by weight');
     expect(cells).toHaveLength(4);
     expect(cells[3]!.slice(0, 2)).toEqual(['Over the limit', 'More']);
     expect(bold).toBe(3);
@@ -183,16 +183,16 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
   it('draws only the band that sets the speed, its slots filled and speeds, and names it', async () => {
     const user = userEvent.setup();
     render(<LoadSummary load={carriedLoad(slots(4, 11), bandRules, 'slot')} rules={bandRules} from={['Old Marsh Rules, p. 48']} levelsPopUp />);
-    await user.click(screen.getByRole('button', { name: 'Speed 25' }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Speed 25\./ }));
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Worn: 4 of 6 slots. Carried: 11 of 16 slots.')).toBeTruthy();
-    const worn = tableOf(dialog, 'Burden by slots worn');
+    const worn = tableOf(dialog, 'Encumbrance by slots worn');
     expect(worn.cells).toEqual([
       ['Up to 2', '50'],
       ['3 to 6', '25'],
     ]);
     expect(worn.bold).toBe(1);
-    expect(within(dialog).queryByRole('region', { name: 'Burden by slots carried' })).toBeNull();
+    expect(within(dialog).queryByRole('region', { name: 'Encumbrance by slots carried' })).toBeNull();
     expect(dialog.querySelectorAll('.book-table')).toHaveLength(1);
     expect(dialog.textContent).toContain('Sets your speed Worn: the slower of the two counts.');
   });
@@ -200,7 +200,7 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
   // Purpose 3, over the most: the one table is the band that is over, its last row the bold one.
   it('draws only the band that is over the most, its last row in bold', () => {
     const { tables } = burdenParts(carriedLoad(slots(1, 17), bandRules, 'slot') as Extract<CarriedLoad, { mode: 'coin' | 'slot' }>, bandRules);
-    expect(tables.map((t) => t.title)).toEqual(['Burden by slots carried']);
+    expect(tables.map((t) => t.title)).toEqual(['Encumbrance by slots carried']);
     expect(tables[0]!.rows.at(-1)![0]).toBe('More');
     expect(tables[0]!.marked).toBe(tables[0]!.rows.length - 1);
   });
@@ -235,10 +235,10 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     ]);
     const pot: LoadLine = { ...slotLine(false), name: 'Iron pot', slots: null, weightCoin: 675 };
     render(<LoadSummary load={carriedLoad([pot], twice, 'coin')} rules={twice} from={['River Rules, p. 41']} levelsPopUp />);
-    await user.click(screen.getByRole('button', { name: 'Weighed, speed 90' }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Weighed, speed 90,/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Weighed: 675 of 1,600 coins’ weight.')).toBeTruthy();
-    expect(tableOf(dialog, 'Burden by weight').cells.map((row) => row[0])).toEqual(['Unhurried', 'Weighed', 'Bowed down']);
+    expect(tableOf(dialog, 'Encumbrance by weight').cells.map((row) => row[0])).toEqual(['Unhurried', 'Weighed', 'Bowed down']);
     expect(dialog.querySelectorAll('.book-line')).toHaveLength(0);
     expect(dialog.textContent).not.toContain('Limit');
     expect(within(dialog).getByText('From your setting: River Rules, p. 41')).toBeTruthy();
@@ -250,9 +250,9 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     const user = userEvent.setup();
     const slotRules = combineEncumbrance([{ mode: 'slot', slot: { baseSlots: 10, tiers: [{ label: 'Nimble', maxSlots: 10, effect: 'Normal pace' }], overMax: '' } }]);
     render(<LoadSummary load={carriedLoad(slots(0, 3), slotRules, 'slot')} rules={slotRules} from={['River Rules, p. 41']} levelsPopUp />);
-    await user.click(screen.getByRole('button', { name: 'Nimble' }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
-    expect(tableOf(dialog, 'Burden by slots').cells.map((row) => row[0])).toEqual(['Nimble']);
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Nimble,/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
+    expect(tableOf(dialog, 'Encumbrance by slots').cells.map((row) => row[0])).toEqual(['Nimble']);
     expect(dialog.querySelectorAll('.book-line')).toHaveLength(0);
     expect(dialog.textContent).not.toContain('Normal pace');
   });
@@ -262,8 +262,8 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     const user = userEvent.setup();
     const onSwitch = vi.fn();
     render(<LoadSummary load={armour(false, '60 paces')} rules={armourRules} from={[]} treasure={{ gmSwitch: null, onSwitch }} levelsPopUp />);
-    await user.click(screen.getByRole('button', { name: 'Move 60 paces' }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Move 60 paces,/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Heavy, not carrying treasure: 60 paces.')).toBeTruthy();
     const { cells, bold } = tableOf(dialog, 'Movement by armour');
     expect(cells[2]).toEqual(['Heavy', '60 paces', '30 paces']);
@@ -297,8 +297,8 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
   it('names what raises the limit, and its source at the foot', async () => {
     const user = userEvent.setup();
     render(<LoadSummary load={coin(383, [{ name: 'Ogre grips', amount: 200 }])} rules={coinRules} from={['River Rules, p. 41']} levelsPopUp />);
-    await user.click(screen.getByRole('button', { name: 'Light, speed 120' }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Light, speed 120,/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(dialog.textContent).toContain('Limit 1,400 coins. Ogre grips: +200 coins to each limit, while worn or in hand.');
     expect(within(dialog).getByText('From your setting: River Rules, p. 41')).toBeTruthy();
   });
@@ -310,10 +310,10 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     const grips: LoadLine = { ...slotLine(true), name: 'Ogre grips', slots: null, weightCoin: 0, carryBonus: 200 };
     const pot: LoadLine = { ...slotLine(false), name: 'Iron pot', slots: null, weightCoin: 700 };
     render(<LoadSummary load={carriedLoad([grips, pot], coinRules, 'coin')} rules={coinRules} from={[]} levelsPopUp />);
-    await user.click(screen.getByRole('button', { name: 'Laden, speed 90' }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Laden, speed 90,/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Laden: 700 of 1,400 coins’ weight.')).toBeTruthy();
-    const { cells, bold } = tableOf(dialog, 'Burden by weight');
+    const { cells, bold } = tableOf(dialog, 'Encumbrance by weight');
     expect(cells.map((row) => row[1])).toEqual(['600 coins', '1,000 coins', '1,400 coins']);
     expect(cells[bold]![0]).toBe('Laden');
     expect(dialog.textContent).toContain('Limit 1,400 coins. Ogre grips: +200 coins to each limit, while worn or in hand.');
@@ -326,10 +326,10 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     const bag: LoadLine = { ...slotLine(false), name: 'Reed basket', slots: null, weightCoin: 20, container: { capacityCoin: 100 } };
     const pot: LoadLine = { ...slotLine(false), name: 'Iron pot', slots: null, weightCoin: 500 };
     render(<LoadSummary load={carriedLoad([bag, pot], adding, 'coin')} rules={adding} from={[]} levelsPopUp />);
-    await user.click(screen.getByRole('button', { name: 'Laden, speed 90' }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Laden, speed 90,/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Laden: 520 of 1,300 coins’ weight.')).toBeTruthy();
-    const { cells, bold } = tableOf(dialog, 'Burden by weight');
+    const { cells, bold } = tableOf(dialog, 'Encumbrance by weight');
     expect(cells.map((row) => row[1])).toEqual(['500 coins', '900 coins', '1,300 coins']);
     expect(bold).toBe(1);
   });
@@ -340,10 +340,10 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
     const adding = combineEncumbrance([{ ...bandSection, containers: 'add' }]);
     const bag: LoadLine = { ...slotLine(false), name: 'Reed basket', container: { capacitySlots: 3 } };
     render(<LoadSummary load={carriedLoad([...slots(1, 14), bag], adding, 'slot')} rules={adding} from={[]} levelsPopUp />);
-    await user.click(screen.getByRole('button', { name: 'Speed 35' }));
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Speed 35\./ }));
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Worn: 1 of 6 slots. Carried: 15 of 19 slots.')).toBeTruthy();
-    const carried = tableOf(dialog, 'Burden by slots carried');
+    const carried = tableOf(dialog, 'Encumbrance by slots carried');
     expect(carried.cells.map((row) => row[0])).toEqual(['Up to 13', '14 to 16', '17 to 19']);
     expect(carried.bold).toBe(1);
   });
@@ -352,9 +352,9 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
   it('returns focus to the burden when closed, by ✕ or by Escape', async () => {
     const user = userEvent.setup();
     render(<LoadSummary load={coin(383)} rules={coinRules} from={[]} levelsPopUp />);
-    const tier = screen.getByRole('button', { name: 'Light, speed 120' });
+    const tier = screen.getByRole('button', { name: /^Encumbrance: Light, speed 120,/ });
     await user.click(tier);
-    await user.click(within(screen.getByRole('dialog', { name: 'Burden' })).getByRole('button', { name: 'Close' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Encumbrance' })).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(tier);
     await user.click(tier);
@@ -380,8 +380,8 @@ describe('the hosts (tfb-4: the Player tab, the Pack, the full sheet; d5-19: the
     const lines = [{ id: 'l1', actorId: 'a', name: 'Iron pot', category: 'gear', slots: 1, stack: 1, qty: 1, containerLineId: null, equipped: false, approval: 'approved', details: {}, weightCoin: 383, perUnits: 1 } as unknown as InventoryLine];
     const state = { load: carriedLoad(lines.map(toLoadLine), coinRules, 'coin'), lines, mode: 'coin' as const, treasureSwitch: null };
     const { container } = render(<PackLoad state={state} rules={coinRules} from={[]} tinyCategories={new Set()} />);
-    await user.click(screen.getByRole('button', { name: 'Light, speed 120' }));
-    expect(screen.getByRole('dialog', { name: 'Burden' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Light, speed 120,/ }));
+    expect(screen.getByRole('dialog', { name: 'Encumbrance' })).toBeTruthy();
     expect(container.querySelector('.pack__explain')).toBeNull();
   });
 });
@@ -409,10 +409,10 @@ describe('the Player tab’s Movement (tfb-4)', () => {
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
     const movement = await screen.findByRole('region', { name: 'Movement' });
     const before = movement.innerHTML;
-    const tier = within(movement).getByRole('button', { name: 'Light' });
+    const tier = within(movement).getByRole('button', { name: /^Encumbrance: Light,/ });
     await user.click(tier);
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
-    expect(within(dialog).getByRole('region', { name: 'Burden by weight' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
+    expect(within(dialog).getByRole('region', { name: 'Encumbrance by weight' })).toBeTruthy();
     expect(movement.innerHTML).toBe(before);
     await user.keyboard('{Escape}');
     expect(document.activeElement).toBe(tier);
@@ -453,15 +453,15 @@ describe('the GM’s character overview (d5-19)', () => {
       />,
     );
     const overview = screen.getByRole('dialog', { name: 'Brannoch' });
-    const tier = await within(overview).findByRole('button', { name: /^Light/ });
+    const tier = await within(overview).findByRole('button', { name: /^Encumbrance: Light/ });
     expect(tier.getAttribute('aria-haspopup')).toBe('dialog');
     await user.click(tier);
-    const dialog = screen.getByRole('dialog', { name: 'Burden' });
-    expect(within(dialog).getByRole('region', { name: 'Burden by weight' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
+    expect(within(dialog).getByRole('region', { name: 'Encumbrance by weight' })).toBeTruthy();
     expect(within(dialog).getByText(/^From your setting: /)).toBeTruthy();
     expect(container.querySelector('.pack__explain')).toBeNull();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Burden' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Brannoch' })).toBeTruthy();
     expect(document.activeElement).toBe(tier);
   });

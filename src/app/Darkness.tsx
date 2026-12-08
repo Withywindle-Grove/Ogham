@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { groupOf, type GroupOf } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
-import { inDarkness, lightButtonWords } from '../modules/expedition/darkness.ts';
+import { inDarkness, lightButtonWords, lightQuickWords } from '../modules/expedition/darkness.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { lightable, loadLights, secondsLeft, type CharacterLight, type LightOption } from '../modules/expedition/lightPlay.ts';
 import { FALLBACK_MODES, modeById, readExploration } from '../modules/expedition/modes.ts';
@@ -85,7 +85,13 @@ type DarknessProps = {
 };
 
 /** "No light" now: the first light this character's pack can light (null for none), and the act that lights it. */
-export type NoLightView = { option: LightOption | null; words: string | null; lightIt: () => void };
+export type NoLightView = {
+  option: LightOption | null;
+  words: string | null;
+  /** The notices box's words for the light (fx2-9): "Light a torch", heard "Light a torch, 3 left". */
+  quick?: { words: string; heard: string } | null;
+  lightIt: () => void;
+};
 
 /**
  * Whether "No light" stands for this character, and its one-tap light: null while the group has light or it isn't
@@ -96,7 +102,7 @@ export function useNoLight({ db, campaignId, characterId, setting, light, refres
   const dark = useInDarkness(db, campaignId, characterId, setting, refresh, stored);
   if (dark !== true) return null;
   const option = lightable(light.options)[0] ?? null;
-  return { option, words: lightButtonWords(option), lightIt: () => void (option && light.lightIt(option)) };
+  return { option, words: lightButtonWords(option), quick: lightQuickWords(option), lightIt: () => void (option && light.lightIt(option)) };
 }
 
 export function Darkness(props: DarknessProps) {

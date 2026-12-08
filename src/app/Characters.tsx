@@ -1500,6 +1500,7 @@ function CreateCharacterSteps({
           proficiency={weapons.proficiency}
           allowed={weapons.allowed}
           damageRule={weapons.damage}
+          rulesSets={setting.rulesSets}
           chosen={stepPicks.weaponSkills ?? []}
           onPicks={(picks) => setStepPicks((was) => ({ ...was, weaponSkills: picks }))}
           carried={[]}

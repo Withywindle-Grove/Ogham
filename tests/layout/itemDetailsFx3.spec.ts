@@ -4,9 +4,11 @@
 // bell with a long name whose two-word category ("magic-misc") the setting calls "Wondrous item". In a real browser at
 // 1180 × 820, the PC (1440) and 375, light and dark. Test pictures under test-results/layout-screens/fx3-*.png, to be
 // set beside the frames. Purposes, in plain words:
-//   67-7 B, 67-12 D. The Reed cutter's sheet has no "Part" and no "Replaces" row and prints no id; "Slot" reads "Hand"
-//        and "Category" reads "Weapon", each label at the left and its value at the right edge.
-//   67-7 C. The bell's long name wraps in the sheet's head, and its rows read "Category Wondrous item" and "Slot Worn".
+//   67-7 B, 67-12 D. The Reed cutter's sheet has no "Part" and no "Replaces" row and prints no id. Since FX2-8 (#749;
+//        fx2-6, frames 72-B4 and B5) the Pack's pop-up reads the item's fields as words, with no Slot or Category row:
+//        "Weapon Reed cutter", then its Weight.
+//   67-7 C. The bell's long name wraps in the sheet's head, and its category reads the setting's word, "Gear Wondrous
+//        item" (fxl-5's word, in FX2-8's line).
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -33,43 +35,19 @@ async function openSheet(page: Page, scheme: 'light' | 'dark', name: string): Pr
   return sheet;
 }
 
-/** The sheet's kv rows, label and value, in order. */
-const rowsOf = (sheet: Locator) =>
-  sheet.locator('dl.rules-browser__lines--kv > .rules-browser__line > dt').evaluateAll((dts) => dts.map((dt) => [dt.textContent ?? '', dt.nextElementSibling?.textContent ?? '']));
-
-/** Each kv row's value sits at the right edge, past its label (Design on #552). */
-async function valuesAtTheRight(sheet: Locator) {
-  const boxes = await sheet.locator('dl.rules-browser__lines--kv > .rules-browser__line > dt').evaluateAll((dts) =>
-    dts.map((dt) => {
-      const label = dt.getBoundingClientRect();
-      const value = dt.nextElementSibling!.getBoundingClientRect();
-      const list = dt.closest('dl')!.getBoundingClientRect();
-      return { labelLeft: label.left - list.left, valueRight: list.right - value.right, valueLeft: value.left, labelRight: label.right };
-    }),
-  );
-  for (const box of boxes) {
-    expect(box.labelLeft).toBeLessThanOrEqual(1);
-    expect(box.valueRight).toBeLessThanOrEqual(1);
-    expect(box.valueLeft).toBeGreaterThanOrEqual(box.labelRight);
-  }
-}
+/** The sheet's field lines (FX2-8), label and words, in order. */
+const rowsOf = (sheet: Locator) => sheet.locator('.item-fields .book-line').evaluateAll((lines) => lines.map((l) => l.textContent ?? ''));
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`an item's details in words (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
 
-      // Purpose: 67-7 B and 67-12 D, the Reed cutter's rows with no ids, "Slot Hand" and "Category Weapon".
-      test('no Part, no Replaces; Slot and Category in words', async ({ page }) => {
+      // Purpose: 67-7 B and 67-12 D, the Reed cutter's lines with no ids; FX2-8's "Weapon Reed cutter" and its Weight.
+      test('no Part, no Replaces; the fields in words', async ({ page }) => {
         const sheet = await openSheet(page, scheme, 'Reed cutter');
-        expect(await rowsOf(sheet)).toEqual([
-          ['Slot', 'Hand'],
-          ['Hands', '1'],
-          ['Category', 'Weapon'],
-          ['Weight (coins)', '30'],
-        ]);
-        await expect(sheet).not.toContainText(/Part|Replaces|rz-arms-and-armour|rz-reed-hook|reed-hook-2/);
-        await valuesAtTheRight(sheet);
+        expect(await rowsOf(sheet)).toEqual(['Weapon Reed cutter', 'Weight 30 coins']);
+        await expect(sheet).not.toContainText(/Part|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook|reed-hook-2/);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7B' : size.frame}-${size.width}-${scheme}.png`, fullPage: true });
@@ -78,12 +56,7 @@ for (const size of SIZES) {
       // Purpose: 67-7 C, a long name and a two-word category, "Wondrous item", inside the sheet.
       test('a long name and a two-word category stay inside the sheet', async ({ page }) => {
         const sheet = await openSheet(page, scheme, BELL);
-        expect(await rowsOf(sheet)).toEqual([
-          ['Slot', 'Worn'],
-          ['Category', 'Wondrous item'],
-          ['Weight (coins)', '0'],
-        ]);
-        await valuesAtTheRight(sheet);
+        expect(await rowsOf(sheet)).toEqual(['Gear Wondrous item', 'Weight 0 coins']);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7C' : `${size.frame}-messy`}-${size.width}-${scheme}.png`, fullPage: true });

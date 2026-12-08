@@ -683,7 +683,9 @@ export function PlayerScreen({
               casting={casting}
               onPortraitSaved={onDataChange}
               onOpenLog={() => select('log')}
-              notices={wide ? undefined : <div className="player-head__notices" ref={setNoticesSlot} />}
+              // In one column the head keeps its layout (the rings on their own row); the box sits under its line on an
+              // upright tablet, and on a phone under the hit points (72-P1, finding 17), so the head holds none there.
+              notices={wide ? undefined : phone ? null : <div className="player-head__notices" ref={setNoticesSlot} />}
               hp={hpShown[0]}
               downAt={downAt}
             />
@@ -703,6 +705,8 @@ export function PlayerScreen({
               onSaved={onHpChange}
               onMaxSaved={onDataChange}
               onAcSaved={() => playChanged()}
+              units={lightView.units}
+              {...(!wide && phone ? { underHp: <div className="player__notices player__notices--under-hp" ref={setNoticesSlot} /> } : {})}
             />
             {!wide && <div className="player__slot" ref={setSavesSlot} />}
             <PlayerAtHand

@@ -3,6 +3,7 @@
 // half) and the full-rest panel SceneTime shares with Start downtime. Its words are data: the hit-points line ("x of y",
 // "—") here; the rest's line from fullRestWords (characters/nightRest.ts), the healing rule from the setting
 // (healingText, play.ts) with its source worded here, and the time taken from timeWords (core/timeWords.ts).
+import { bonusHpNow, type BonusHpColumns } from '../characters/hp.ts';
 import { fullRestWords } from '../characters/nightRest.ts';
 import { hpSegments } from '../characters/play.ts';
 import { healingText } from './play.ts';
@@ -13,6 +14,8 @@ export interface EndCardCharacter {
   name: string;
   hpCurrent: number | null;
   hpMax: number | null;
+  /** The character's stored bonus hit points (#716), read with `bonusHpNow`; absent where the caller has none. */
+  bonusHp?: BonusHpColumns | null;
 }
 
 /** One row of the card: a character who went, their hit points as words and as the bar's fills, and whether hurt. */
@@ -26,18 +29,23 @@ export interface EndCardRow {
   /** The bar's segments, each 0 to 1 (hpSegments), for the hit points the line shows; none when unset. */
   fills: number[];
   hurt: boolean;
+  /** "+4 bonus" under the hit points while the character holds bonus hit points now (#716; 72-E2); null with none. */
+  bonus: string | null;
 }
 
 /**
- * The card's rows, one a character who went, in the order given; and whether everyone is at full hit points (false
+ * The card's rows, one a character who went, in the order given, each with its bonus hit points held at `clockNow`
+ * (the campaign clock; null keeps a timed bonus, as `bonusHpNow` does); and whether everyone is at full hit points (false
  * for nobody: there is no row to be full). A maximum with no current number reads full, as today's panel shows it;
  * a character with no maximum reads "—" and is not counted hurt.
  */
-export function endCardRows(went: readonly EndCardCharacter[]): { rows: EndCardRow[]; everyoneFull: boolean } {
+export function endCardRows(went: readonly EndCardCharacter[], clockNow: number | null = null): { rows: EndCardRow[]; everyoneFull: boolean } {
   const rows = went.map((w): EndCardRow => {
-    if (w.hpMax === null) return { id: w.ref.id, name: w.name, hpLine: '—', hp: null, fills: [], hurt: false };
+    const held = w.bonusHp ? bonusHpNow(w.bonusHp, clockNow) : null;
+    const bonus = held ? `+${held.amount} bonus` : null;
+    if (w.hpMax === null) return { id: w.ref.id, name: w.name, hpLine: '—', hp: null, fills: [], hurt: false, bonus };
     const now = w.hpCurrent ?? w.hpMax;
-    return { id: w.ref.id, name: w.name, hpLine: `${now} of ${w.hpMax}`, hp: { now, max: w.hpMax }, fills: hpSegments(now, w.hpMax).fills, hurt: now < w.hpMax };
+    return { id: w.ref.id, name: w.name, hpLine: `${now} of ${w.hpMax}`, hp: { now, max: w.hpMax }, fills: hpSegments(now, w.hpMax).fills, hurt: now < w.hpMax, bonus };
   });
   return { rows, everyoneFull: rows.length > 0 && rows.every((r) => !r.hurt) };
 }

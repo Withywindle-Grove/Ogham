@@ -1292,6 +1292,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by(`started session ${String(after.number ?? '')}`.trim());
     case 'session.end':
       return by('ended the session');
+    // FX2-14 (B29): "set session 4 to session 2".
+    case 'session.setNumber':
+      return by(`set session ${String(before.number ?? '')} to session ${String(after.number ?? '')}`);
     case 'calendar.seasonNotNow':
       return by('left the season unset until the next session');
     case 'expedition.start': {

@@ -416,7 +416,7 @@ describe('on the Player tab and in the GM’s view (pp-33)', () => {
     const details = await screen.findByRole('region', { name: 'Details' });
     const fold = within(details).getByRole('button', { name: 'Details' });
     if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
-    await user.click(await within(details).findByRole('button', { name: /^Bark hide.*: open its entry$/ }));
+    await user.click(await within(details).findByRole('button', { name: /: Bark hide.*\. Open$/ }));
     return within(await screen.findByRole('dialog', { name: 'Bark hide' }));
   }
   const vitals = () => within(screen.getByRole('region', { name: 'Vitals' }));

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { EDITABLE } from '../modules/library/editor.ts';
@@ -15,6 +15,7 @@ import {
   importedWords,
   matchPicked,
   missingWords,
+  oneAtATimeWords,
   onlyMaps,
   picturesLeftBehind,
   readChosenPack,
@@ -24,12 +25,13 @@ import {
   savePicture,
   updatePreview,
   type ChosenBundle,
+  type ImportStep,
   type PackPictures,
   type SavedPack,
 } from './packImport.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { loadKeptPictures } from '../modules/library/packPictures.ts';
-import { PicturesLeftBehindRow } from './PicturesLeftBehind.tsx';
+import { ImportCard } from './ImportCard.tsx';
 import { countsLine, PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -39,11 +41,12 @@ import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { ActionBar, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
+import { readStoredMap } from '../modules/library/packMaps.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 
-/** A bundle just saved with a picture missing (B14; page 24, IM1b): what the panel shows until it is closed. */
+/** A pack just saved: what the import's card shows until it is closed (FX2-15), and IM1b's panel when a picture is missing. */
 interface Imported extends PackPictures {
   saved: SavedPack;
   name: string;
@@ -62,7 +65,18 @@ interface Imported extends PackPictures {
    * ⚑ C-3; page 67, 67-18, 67-19 B and C). Null after a first import, whose toast has no Undo either.
    */
   undo: UpdateUndo | null;
+  /** IM1b's panel is open over the card (B14; page 24): a .zip's picture missing, until ✕ or its last picture. */
+  sheet: boolean;
 }
+
+/**
+ * The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15; page 72, 72-H1 to H3 and P7): running, with the step
+ * it is on; done, with what came in; or failed, with the preview kept for Try again.
+ */
+type Card =
+  | { state: 'running'; name: string; updated: boolean; step: ImportStep }
+  | { state: 'failed'; name: string; updated: boolean; message: string; preview: Preview }
+  | ({ state: 'done' } & Imported);
 
 // "Rules library": the packs in your library, grouped by kind with filter chips, sorted by name or last updated, and
 // a find field from 8 packs (lr-1, 2026-11-02). Each pack is a Pack row (lr-2) with Browse and Update on it, and a ⋯
@@ -72,14 +86,24 @@ interface Imported extends PackPictures {
 // behind Browse. Attaching packs to a campaign happens on its Campaign screen.
 //
 // A file may be a bundle, a .zip of the pack and its pictures (B14, p2p-27; mockup december/24, IM1 and IM1b, approved
-// 2026-11-18 with fixes): once saved, each map's picture is kept with the pack. Every picture found: no panel, the
-// toast "Saltwick Island imported, with 2 maps.". A picture missing: the pack is imported all the same and the panel
-// names it, with what it costs and "Add it…" to pick the file.
+// 2026-11-18 with fixes): once saved, each map's picture is kept with the pack. A picture missing: the pack is imported
+// all the same and IM1b's panel names it, with what it costs and "Add it…" to pick the file.
+//
+// The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15; page 72, frames 72-H1 to H3 and P7, approved
+// 2026-12-07): after Save to your library the screen is at its top and the card stands where the preview stood, in
+// place of the built toast: running, then what came in, or failed with Try again. The new pack's row is first and
+// marked until it is closed. fxl-9's Pictures left behind row and fxl-12's Undo sit at its top (B3).
 export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser; onBack: () => void }) {
   const [bundle, setBundle] = useState<ChosenBundle | null>(null);
   // The picked file's own name: the Imported panel's ticked row when its pictures were left behind (fxl-9).
   const [fileName, setFileName] = useState('');
-  const [imported, setImported] = useState<Imported | null>(null);
+  const [card, setCard] = useState<Card | null>(null);
+  const done = card?.state === 'done' ? card : null;
+  // The card as it is now, for leaving the screen: an Update's Undo still on it goes to the toast (`dismissCard`).
+  const cardNow = useRef<Card | null>(null);
+  useEffect(() => {
+    cardNow.current = card;
+  }, [card]);
   // B14 audit 1 and 3 (Francis's picks, 2026-11-24; IM1 draws the new pack in view): the pack a bundle's import ends on.
   // Once the import is over (every picture found, the panel closed, or its last picture added), the list brings that
   // pack's row into view and focus lands on its Browse; where the row isn't listed (a filter), on Import a file.
@@ -154,14 +178,14 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
 
   /** "Add it…" (IM1b): the picked files become the missing maps' pictures; with none left, the panel gives way to the toast. */
   async function addMissing(files: File[]) {
-    if (!imported || files.length === 0 || stillSaving()) return;
-    const picked = matchPicked(imported.missing, files);
-    if (picked.length === 0) return setProblem(`None of those is a missing picture. Pick ${imported.missing.map((map) => map.file).join(', ')}.`);
+    if (!done || files.length === 0 || stillSaving()) return;
+    const picked = matchPicked(done.missing, files);
+    if (picked.length === 0) return setProblem(`None of those is a missing picture. Pick ${done.missing.map((map) => map.file).join(', ')}.`);
     setBusy(true);
-    let { found, missing } = imported;
+    let { found, missing } = done;
     let failed: string | null = null;
     for (const { map, file } of picked) {
-      const why = await savePicture(db, user, imported.saved, map, file);
+      const why = await savePicture(db, user, done.saved, map, file);
       if (why) failed = why;
       else {
         found = [...found, map];
@@ -170,8 +194,10 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     }
     setBusy(false);
     setProblem(failed);
-    if (missing.length > 0) return setImported({ ...imported, found, missing });
-    giveWayToToast(imported, importedWords(imported.name, found.length, imported.updated));
+    if (missing.length > 0) return setCard({ ...done, found, missing });
+    // With none left the panel closes; the card stays, and the built toast says so (its Undo stays on the card).
+    setCard({ ...done, found, missing: [], sheet: false });
+    setNotice(importedWords(done.name, found.length, done.updated));
   }
 
   /**
@@ -184,24 +210,11 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   }
 
   /**
-   * The panel closes and gives way to the built toast; after an Update the toast carries the Update's Undo, as an Update
-   * from a .zip with every picture has it (fxl-12, the designer's, approved with 67-18 D).
+   * The Update's Undo, on the import's card (B3) and on IM1b's panel (fxl-12, ⚑ C-3; page 67, 67-18 B and C): the Update
+   * undone by its own Undo, no new way to write. Made: the card closes and a toast says so, with no Undo of its own. Not
+   * made: the built error toast (`undone`), and the card stays.
    */
-  function giveWayToToast(done: Imported, words: string) {
-    setImported(null);
-    setLandOn(done.saved.id);
-    const { undo } = done;
-    if (!undo) return setNotice(words);
-    setNotice(null);
-    toast({ text: words, onUndo: toastUndo(undo) });
-  }
-
-  /**
-   * The panel's Undo (fxl-12, ⚑ C-3; page 67, 67-18 B and C, 67-19 B and C): the Update undone by its own Undo, no new
-   * way to write. Made: the panel closes and a toast says so, with no Undo of its own. Not made: the built error toast
-   * (`undone`), and the panel stays.
-   */
-  function undoFromPanel(done: Imported) {
+  function undoFromCard(done: Imported) {
     const { undo } = done;
     if (!undo || stillSaving()) return;
     void undo({
@@ -210,7 +223,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       onDone: (result) => {
         undone(result);
         if (!result.ok) return;
-        setImported(null);
+        setCard(null);
         setLandOn(done.saved.id);
         setNotice(null);
         toast({ text: `${done.name}'s update was undone.` });
@@ -219,31 +232,61 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   }
 
   /**
-   * "Import the .zip…" (fxl-9, SB-3): the picked .zip's pictures are kept with the pack already imported, its words not
-   * read in again. Every picture in it: the panel gives way to the built toast; one missing: the panel becomes IM1b; a
-   * file that is not this pack's .zip: said in plain words, the panel stays.
+   * "Import the .zip…" (fxl-9, SB-3), on the import's card (B3): the picked .zip's pictures are kept with the pack already
+   * imported, its words not read in again. Every picture in it: the row leaves the card and the built toast says so; one
+   * missing: IM1b's panel opens; a file that is not this pack's .zip: said in plain words, the card stays as it is.
    */
   async function addZip(file: File | undefined) {
-    if (!imported || !file || stillSaving()) return;
+    if (!done || !file || stillSaving()) return;
     setBusy(true);
-    const read = await readPackZip(file, imported.pack);
+    const read = await readPackZip(file, done.pack);
     if (!read.ok) {
       setBusy(false);
       return setProblem(read.message);
     }
-    const pictures = await savePackPictures(db, user, imported.saved, onlyMaps(imported.pack, imported.leftBehind), read.bundle);
+    const pictures = await savePackPictures(db, user, done.saved, onlyMaps(done.pack, done.leftBehind), read.bundle);
     setBusy(false);
     setProblem(null);
-    if (pictures.missing.length > 0) return setImported({ ...imported, file: read.bundle.name, ...pictures, leftBehind: [] });
-    giveWayToToast(imported, importedWords(imported.name, pictures.found.length, imported.updated));
+    if (pictures.missing.length > 0) return setCard({ ...done, file: read.bundle.name, ...pictures, leftBehind: [], sheet: true });
+    setCard({ ...done, ...pictures, leftBehind: [] });
+    setNotice(importedWords(done.name, pictures.found.length, done.updated));
+  }
+
+  /** A preview opens for a new file: a finished card gives way to it (one runs only while no import does). */
+  function openPreview(next: Preview) {
+    dismissCard();
+    setPreview(next);
+  }
+
+  /**
+   * The card goes (Close, Browse it, a new preview). An Update's Undo not used on it is handed to the built toast, so it
+   * stays one tap away as #317 and #504 have it, as fxl-12's toast that replaces the panel keeps it (⚑ FX2-15 1).
+   */
+  function dismissCard() {
+    const now = cardNow.current;
+    if (now?.state === 'done' && now.undo) toast({ text: `${now.name} was updated.`, onUndo: toastUndo(now.undo) });
+    setCard(null);
+  }
+
+  /**
+   * One import at a time (B11): a file picked while one runs is answered by the toast and read no further. The labels
+   * say it on a tap; this says it for a file picked through the input itself, which takes focus by keyboard, where Enter
+   * opens the picker past the label (the #764 review, V8). Read before the file, which would clear the running bundle.
+   */
+  function oneAtATime(event: ChangeEvent<HTMLInputElement>): boolean {
+    if (card?.state !== 'running') return false;
+    event.target.value = '';
+    toast({ text: oneAtATimeWords(card.name, card.step) });
+    return true;
   }
 
   async function startUpdate(target: LibraryPack, event: ChangeEvent<HTMLInputElement>) {
+    if (oneAtATime(event)) return;
     const pack = await readFile(event);
     if (!pack) return;
     const made = await updatePreview(db, target, pack);
     if (!made.ok) return setProblem(made.message);
-    setPreview(made.preview);
+    openPreview(made.preview);
   }
 
   async function startDelete(pack: LibraryPack) {
@@ -303,64 +346,70 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     return () => void undo({ isBusy: () => busyNow.current, setBusy, onDone: undone });
   }
 
-  async function save() {
-    if (!preview) return;
+  // Leaving the screen with an Update's Undo still on the card hands it to the toast, where #504 has it.
+  const leave = useEffectEvent(() => dismissCard());
+  useEffect(() => () => leave(), []);
+
+  /**
+   * Save to your library (or the Update's button): the screen goes to its top, where the import's card stands in place
+   * of the preview (FX2-15, 72-H1). The pack's own save is one step with no count; a bundle's maps are then counted
+   * picture by picture (B11). Done: the card says what came in (72-H2), in place of the built toast. Refused: the card
+   * says so, and Try again saves the same preview again; nothing was saved, so nothing is listed.
+   */
+  async function save(saving: Preview) {
+    const { name } = saving.pack.meta;
+    const updated = saving.mode === 'update';
+    setPreview(null);
+    setNotice(null);
+    setProblem(null);
     setBusy(true);
-    const refused = (message: string) => {
-      setBusy(false);
-      setProblem(message);
-    };
+    setCard({ state: 'running', name, updated, step: { kind: 'pack' } });
+    // The page's own scroller (absent in a test's document, so nothing is said there).
+    document.scrollingElement?.scrollTo?.({ top: 0 });
     let saved: SavedPack;
     let undo: UpdateUndo | null = null;
-    if (preview.mode === 'update') {
-      const result = await updateWithUndo(registry, db, user, preview.target, preview.pack);
+    if (saving.mode === 'update') {
+      const result = await updateWithUndo(registry, db, user, saving.target, saving.pack);
       if (!result.ok) return refused(result.message);
-      saved = preview.target;
-      // An Update's toast has Undo (#317, ⚑ B-2 A; frame 56-5), and so has the panel that stands in its place (fxl-12).
+      saved = saving.target;
+      // An Update's Undo (#317, ⚑ B-2 A), on the card in place of the toast (fxl-12, B3).
       undo = result.value;
     } else {
-      const result = await runCommand(registry, db, user, importPack, { pack: preview.pack });
+      const result = await runCommand(registry, db, user, importPack, { pack: saving.pack });
       if (!result.ok) return refused(result.message);
       saved = { id: result.value, ownerUserId: user.id };
     }
-    const { name } = preview.pack.meta;
-    const updated = preview.mode === 'update';
-    let said: string | null = updated ? `${name} was updated.` : `${name} was added to your library.`;
+    let pictures: PackPictures = { found: [], missing: [] };
+    let leftBehind: PackMap[] = [];
     if (bundle) {
-      // The bundle's pictures are kept with the pack: all found, the toast says so; any missing, the panel names it.
-      const pictures = await savePackPictures(db, user, saved, preview.pack, bundle);
-      if (pictures.missing.length > 0) {
-        setImported({ saved, name, updated, file: bundle.name, pack: preview.pack, ...pictures, leftBehind: [], undo });
-        said = null;
-      } else {
-        if (pictures.found.length > 0) said = importedWords(name, pictures.found.length, updated);
-        setLandOn(saved.id);
-      }
+      // The bundle's pictures are kept with the pack, the card counting them; any missing, IM1b's panel names it.
+      const maps = saving.pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap).length;
+      if (maps > 0) setCard({ state: 'running', name, updated, step: { kind: 'maps', done: 0, of: maps } });
+      pictures = await savePackPictures(db, user, saved, saving.pack, bundle, undefined, (count, of) =>
+        setCard((now) => (now?.state === 'running' ? { ...now, step: { kind: 'maps', done: count, of } } : now)),
+      );
     } else {
-      // A file that was not a .zip: the maps whose picture is not kept with the pack are named in the panel, in place of
-      // the toast (fxl-9). A fresh import keeps nothing yet; an Update counts only the maps with none kept (SB-2), and a
-      // read of those that can't be made says nothing rather than warn of pictures the pack may already have.
+      // A file that was not a .zip: the maps whose picture is not kept with the pack are named at the card's top (fxl-9,
+      // B3). A fresh import keeps nothing yet; an Update counts only the maps with none kept (SB-2), and a read of those
+      // that can't be made says nothing rather than warn of pictures the pack may already have.
       // A pack that names no map asks nothing of the pictures kept.
-      const hasMaps = preview.pack.entries.some((entry) => entry.kind === 'map');
+      const hasMaps = saving.pack.entries.some((entry) => entry.kind === 'map');
       const kept = updated && hasMaps ? await loadKeptPictures(db, saved.id) : new Set<string>();
-      const leftBehind = kept ? picturesLeftBehind(preview.pack, kept, false) : [];
-      if (leftBehind.length > 0) {
-        setImported({ saved, name, updated, file: fileName, pack: preview.pack, found: [], missing: [], leftBehind, undo });
-        said = null;
-      }
+      leftBehind = kept ? picturesLeftBehind(saving.pack, kept, false) : [];
     }
     setBusy(false);
-    if (said && undo) {
-      setNotice(null);
-      toast({ text: said, onUndo: toastUndo(undo) });
-    } else setNotice(said);
-    setPreview(null);
+    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, leftBehind, undo, sheet: pictures.missing.length > 0 });
     setBundle(null);
     setVersion((v) => v + 1);
+
+    function refused(message: string) {
+      setBusy(false);
+      setCard({ state: 'failed', name, updated, message, preview: saving });
+    }
   }
 
   useEffect(() => {
-    if (!landOn || landed.current === landOn || !Array.isArray(packs) || imported || preview) return;
+    if (!landOn || landed.current === landOn || !Array.isArray(packs) || card || preview) return;
     const pack = packs.find((p) => p.id === landOn.id);
     if (!pack) return; // the list read again after the save names it
     landed.current = landOn;
@@ -369,7 +418,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     const target = browse ?? here?.querySelector<HTMLElement>(`#${CSS.escape(importId)}`);
     target?.focus();
     target?.scrollIntoView?.({ block: 'nearest' });
-  }, [landOn, packs, imported, preview, importId]);
+  }, [landOn, packs, card, preview, importId]);
 
   if (converting) return <ConvertWithAi onBack={() => setConverting(false)} />;
 
@@ -435,7 +484,11 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     list.filter((pack) => showing === 'all' || pack.kind === showing),
     list.length >= FIND_FROM ? find : '',
   );
-  const groups = groupByKind(sortPacks(found, sort));
+  // The pack just imported is first in the list while the card shows (72-H2): its kind's group first, it first in it.
+  const fresh = done && !done.updated ? done.saved.id : null;
+  const groups = groupByKind(sortPacks(found, sort))
+    .map((group) => ({ ...group, items: [...group.items].sort((a, b) => Number(b.id === fresh) - Number(a.id === fresh)) }))
+    .sort((a, b) => Number(b.items[0]?.id === fresh) - Number(a.items[0]?.id === fresh));
 
   return (
     <section ref={screenRef} className="library">
@@ -445,7 +498,17 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
         {!preview && (
           // One accent (lr-1): top right on a tablet, the phone's bottom bar on a phone (06).
           <ActionBar>
-            <label htmlFor={importId} className="button-primary library__file-button">
+            {/* Not the accent while the import's card shows (B30, 72-H1), and one import at a time: a tap while one runs is
+                answered by a toast, never a disabled button. */}
+            <label
+              htmlFor={importId}
+              className={`${card ? 'button-secondary' : 'button-primary'} library__file-button`}
+              onClick={(event) => {
+                if (card?.state !== 'running') return;
+                event.preventDefault();
+                toast({ text: oneAtATimeWords(card.name, card.step) });
+              }}
+            >
               Import a file
             </label>
             <input
@@ -454,8 +517,9 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
               type="file"
               // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
               onChange={async (event) => {
+                if (oneAtATime(event)) return;
                 const pack = await readFile(event);
-                if (pack) setPreview({ mode: 'import', pack });
+                if (pack) openPreview({ mode: 'import', pack });
               }}
             />
           </ActionBar>
@@ -467,18 +531,30 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       <NoticeToast message={notice} />
       <ErrorToast message={problem} />
 
-      {preview && <PackPreview preview={preview} busy={busy} onSave={() => void save()} onCancel={() => setPreview(null)} />}
-      {imported && (
-        <ImportedPanel
-          imported={imported}
-          onAdd={(files) => void addMissing(files)}
-          onZip={(file) => void addZip(file)}
-          onUndo={() => undoFromPanel(imported)}
+      {preview && <PackPreview preview={preview} busy={busy} onSave={() => void save(preview)} onCancel={() => setPreview(null)} />}
+      {card && (
+        <ImportCard
+          card={card.state === 'done' ? { ...card, canUndo: card.undo !== null } : card}
           onClose={() => {
-            setLandOn(imported.saved.id);
-            setImported(null);
+            if (done) setLandOn(done.saved.id);
+            else setBundle(null);
+            dismissCard();
           }}
+          onBrowse={() => {
+            const pack = done && list.find((p) => p.id === done.saved.id);
+            if (!pack) return setProblem('One moment: the library is still reading it.');
+            guarded(() => {
+              dismissCard();
+              void startBrowse(pack);
+            });
+          }}
+          onRetry={() => card.state === 'failed' && void save(card.preview)}
+          onUndo={() => done && undoFromCard(done)}
+          zipPicker={done && <ZipPicker name={done.name} onZip={(file) => void addZip(file)} />}
         />
+      )}
+      {done?.sheet && done.missing.length > 0 && (
+        <ImportedPanel imported={done} onAdd={(files) => void addMissing(files)} onUndo={() => undoFromCard(done)} onClose={() => setCard({ ...done, sheet: false })} />
       )}
 
       {packs === null && <p role="status">Opening…</p>}
@@ -535,6 +611,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
                 <LibraryRow
                   key={pack.id}
                   pack={pack}
+                  fresh={pack.id === fresh}
                   needs={needsLine(pack.requires, names)}
                   confirming={deleting?.pack.id === pack.id}
                   onUpdate={(event) => void startUpdate(pack, event)}
@@ -559,72 +636,21 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
 }
 
 /**
- * The import's result when a picture is missing (B14; page 24, IM1b): a Side sheet, "Imported" over the pack's name;
- * a ticked row for the bundle and what the pack holds, one for the maps whose pictures were found, then each missing
- * picture by its path in the bundle with what it costs. Its one accent, "Add it…", picks the file; the ✕ closes.
+ * The import's result when a picture is missing from a .zip (B14; page 24, IM1b): a Side sheet over the import's card,
+ * "Imported" over the pack's name; a ticked row for the bundle and what the pack holds, one for the maps whose pictures
+ * were found, then each missing picture by its path in the bundle with what it costs. Its one accent, "Add it…", picks
+ * the file; the ✕ closes it, and the card stays.
  *
- * Its Pictures left behind variant (fxl-9; page 67, frames 67-9 and 67-12 E, approved 2026-12-05): a file that was not a
- * .zip, whose maps' pictures did not come with it. The ticked row for the file, then the warning row with the count and
- * where the pictures are; its one accent, "Import the .zip…" (the primary Button, no icon, as 67-9 draws it), picks the
- * pack's .zip.
- *
- * After an Update, either form carries the Update's Undo at its foot's start (fxl-12, ⚑ C-3; page 67, 67-18 B, 67-19 B):
- * the small secondary Button with the turned-back arrow, never underlined; the accent keeps the foot's end. On a phone
- * the panel asks for a toast above its top edge (`data-toast-above`, as K22d's pop-ups do; 67-19 A), so an error toast
- * never covers its foot.
+ * After an Update it carries the Update's Undo at its foot's start (fxl-12, ⚑ C-3; page 67, 67-18 B, 67-19 B): the small
+ * secondary Button with the turned-back arrow, never underlined; the accent keeps the foot's end. On a phone the panel
+ * asks for a toast above its top edge (`data-toast-above`, as K22d's pop-ups do; 67-19 A), so an error toast never covers
+ * its foot. (fxl-9's Pictures left behind row moved to the import's card's top, B3.)
  */
-function ImportedPanel({
-  imported,
-  onAdd,
-  onZip,
-  onUndo,
-  onClose,
-}: {
-  imported: Imported;
-  onAdd: (files: File[]) => void;
-  onZip: (file: File | undefined) => void;
-  onUndo: () => void;
-  onClose: () => void;
-}) {
+function ImportedPanel({ imported, onAdd, onUndo, onClose }: { imported: Imported; onAdd: (files: File[]) => void; onUndo: () => void; onClose: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
-  const { found, missing, leftBehind } = imported;
+  const { found, missing } = imported;
   const tick = <Icon name="tick" size={20} />;
   const foot = `sheet-foot sheet-foot--end${imported.undo ? ' sheet-foot--split' : ''}`;
-  const undo = imported.undo && (
-    <button type="button" className="button-secondary button-secondary--small" onClick={onUndo}>
-      <Icon name="anticlockwise-rotation" size={20} />
-      Undo
-    </button>
-  );
-  if (leftBehind.length > 0) {
-    return (
-      <Dialog side label={imported.name} over={imported.updated ? 'Updated' : 'Imported'} onClose={onClose}>
-        <RowList dotted>
-          <ListRow icon={tick} title={imported.file} sub={`The pack: ${countsLine(imported.pack.counts)}.`} />
-          <PicturesLeftBehindRow count={leftBehind.length} />
-        </RowList>
-        <div className={foot} data-toast-above="side">
-          {undo}
-          {/* The primary Button with no icon, as frame 67-9 draws it (FX5 ⚑ 2): the Sheet's one accent. */}
-          <button type="button" className="button-primary" onClick={() => picker.current?.click()}>
-            Import the .zip…
-          </button>
-          <input
-            ref={picker}
-            type="file"
-            // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the read checks the file.
-            hidden
-            aria-label={`Choose ${imported.name}'s .zip`}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              onZip(file);
-            }}
-          />
-        </div>
-      </Dialog>
-    );
-  }
   return (
     <Dialog side label={imported.name} over={imported.updated ? 'Updated' : 'Imported'} onClose={onClose}>
       <RowList dotted>
@@ -636,7 +662,12 @@ function ImportedPanel({
         ))}
       </RowList>
       <div className={foot} data-toast-above="side">
-        {undo}
+        {imported.undo && (
+          <button type="button" className="button-secondary button-secondary--small" onClick={onUndo}>
+            <Icon name="anticlockwise-rotation" size={20} />
+            Undo
+          </button>
+        )}
         <StackedButton icon="easel" label={missing.length === 1 ? 'Add it…' : 'Add them…'} variant="primary" onClick={() => picker.current?.click()} />
         <input
           ref={picker}
@@ -656,9 +687,37 @@ function ImportedPanel({
   );
 }
 
+/**
+ * "Import the .zip…" (fxl-9, SB-3), at the import's card's top (B3): the primary Button with no icon, as frame 67-9 draws
+ * it, the card's one accent while pictures are left behind; it picks the pack's .zip.
+ */
+function ZipPicker({ name, onZip }: { name: string; onZip: (file: File | undefined) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button type="button" className="button-primary" onClick={() => picker.current?.click()}>
+        Import the .zip…
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the read checks the file.
+        hidden
+        aria-label={`Choose ${name}'s .zip`}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          onZip(file);
+        }}
+      />
+    </>
+  );
+}
+
 /** One pack in the library: the Pack row with Browse, Update and its ⋯ (lr-2, lr-3). */
 function LibraryRow({
   pack,
+  fresh,
   needs,
   confirming,
   onUpdate,
@@ -671,6 +730,8 @@ function LibraryRow({
   children,
 }: {
   pack: LibraryPack;
+  /** The pack just imported, while the import's card shows (the Pack row's New variant). */
+  fresh: boolean;
   needs: string;
   /** The delete confirm is open: it stands in for the buttons. */
   confirming: boolean;
@@ -699,6 +760,7 @@ function LibraryRow({
       usedBy={uses}
       version={pack.version}
       updated={when}
+      fresh={fresh}
       actions={
         confirming ? undefined : (
           <>
