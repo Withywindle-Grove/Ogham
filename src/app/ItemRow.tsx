@@ -263,10 +263,10 @@ export function ItemRow({
   // The weapon's sheets (ah-1, ah-3): Attack's, the mode sheet, and a blocked Attack's when the mode's stack is spent.
   const [sheet, setSheet] = useState<'attack' | 'modes' | 'spent' | null>(null);
   const modes = modeView && hasModeButton(modeView.modes) ? modeView : null;
-  /** Undo from a toast: the log's Undo of this person's newest change of that kind. */
-  const undoNewest = (type: string) => () =>
+  /** Undo from a toast: the log's Undo of this person's newest change of that kind on that line (#711), not another row's. */
+  const undoNewest = (type: string, lineId: string = line.id) => () =>
     void run(async () => {
-      return undoRunResult(await undoLatest(registry, db, user, campaign.id, type));
+      return undoRunResult(await undoLatest(registry, db, user, campaign.id, type, { table: 'inventory_lines', id: lineId }));
     });
   /**
    * Use one up (Fire, Drink, Eat, Use): its own command, `item.use` (Design on #552), logged in the same words as the
@@ -285,7 +285,7 @@ export function ItemRow({
     if (!done) return;
     const said = usedWords(word, target.name, target.details, left);
     const spent = spentMode && modeView ? `. ${modeLine({ ...modeView, engaged: false, why: 'spent' })}` : '';
-    toast({ text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${spent}`, onUndo: undoNewest('item.use') });
+    toast({ text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${spent}`, onUndo: undoNewest('item.use', target.id) });
   }
   /**
    * Wield (ah-2): in hand at once, through the item sheet's own equip check: a class that can't hold it says why; a

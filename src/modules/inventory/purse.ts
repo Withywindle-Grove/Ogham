@@ -114,6 +114,16 @@ export async function loadStashCoin(db: Db, campaignId: string, locationId: stri
   return wholeCoins(await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('location_id', locationId).maybeSingle());
 }
 
+/**
+ * A carrier's purse row (#711): what a coin toast's Undo is on, so Undo on one purse leaves another's change of the same
+ * kind. Null when there is no row, or it couldn't be read.
+ */
+export async function purseRowOf(db: Db, campaignId: string, carrier: { actorId: string | null; locationId: string | null }): Promise<{ table: 'purses'; id: string } | null> {
+  const query = db.from('purses').select('id').eq('campaign_id', campaignId);
+  const { data, error } = await (carrier.actorId ? query.eq('actor_id', carrier.actorId) : query.eq('location_id', carrier.locationId ?? '')).maybeSingle();
+  return !error && data ? { table: 'purses', id: data.id } : null;
+}
+
 /** A purse row's coins as whole numbers of 1 or more (anything else left out); null for no row or an error. */
 function wholeCoins({ data, error }: { data: { coins: Json } | null; error: unknown }): Coins | null {
   if (error || !data) return null;
