@@ -124,3 +124,13 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 - ⚑ lu-28: "Give XP or a level…" sits under the GM console's ⋯ (lu-4): XP to characters, XP to party XP, or a level now, with a reason; logged.
 - ⚑ lu-29 (Q15): XP the GM gives straight to a character, and a level the GM gives, can be taken at once: no gate holds them. XP the GM puts into party XP waits for safety as usual.
 - ⚑ lu-30 (Q14 = A): a level the GM gives raises the character's XP to that level's threshold when it is below; XP never drops.
+
+## Step 10: Undo
+**At the table:** Odo confirmed level 3, then sees he picked the wrong spell.
+**Proposed:** the toast "Level N · Undo" puts everything back (numbers, picks, the HP roll); the level waits again and the notice returns; the preview reopens with the old picks. Training stays done and its cost stays spent: Undo removes the level, not the weeks. The GM's log gets a reversing line.
+**Question 16:** A the player from the toast, then only the GM from the log; B the player from the log until the next session.
+
+**Francis:** "a"
+
+- ⚑ lu-31: Undo of a level is a reversing event: everything the level brought comes off, the level waits again, the preview reopens with the earlier picks; training done stays done and its cost stays spent.
+- ⚑ lu-32 (Q16 = A): the player undoes from the toast; after it, only the GM, from the log.
