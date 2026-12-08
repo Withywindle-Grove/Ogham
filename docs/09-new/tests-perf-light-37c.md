@@ -1,0 +1,1 @@
+- 2026-12-08 — [ui] On a player's own screen a failed store read shows the screen's one Error line (pst-4) with Try again; frame 37C's light error inside At hand gives way to it there and stays where the light keeps its own read (the GM's view, the character overview) — Francis, 8 Dec 2026 (A): one error line per screen is calmer, and both offer Try again.
