@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: three small design questions owed before build, ruled 2026-12-08 (sdq-1 to sdq-4): encounter loop B's sent coin, creation entry format's table in Advantages, the Update preview's empty find (#568 item 1)
-absorbed-into: `docs/09-new/claude-project-thread-wkgyoy.md` (the 09 lines); `docs/design/mockups/index.md` (pictures 74-A1, 74-A2, 74-P1, 74-B1, 74-C1; page 74, `december/74-small-design-questions.html`, drawn in full after the rulings, with its critique and phone audit). Not yet in a spec, 05 or 06: see "Docs to update" under each ruling
+absorbed-into: `docs/09-new/claude-project-thread-wkgyoy.md` (the 09 lines); `docs/design/mockups/index.md` (pictures 74-A1, 74-A2, 74-P1, 74-B1, 74-C1; page 74, `december/74-small-design-questions.html`, drawn in full after the rulings, with its critique and phone audit; approved 2026-12-08, the tablet by Francis, the phone by Claude). Not yet in a spec, 05 or 06: see "Docs to update" under each ruling
 supersedes: none. sdq-1 confirms the last clause of elb-8 (`encounter-loop-b-a-2026-12-06.md`, on the branch `encounter-loop-b-sitting-a`)
 ---
 
