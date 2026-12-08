@@ -166,6 +166,18 @@ export function withPackChoices(setting: { all: readonly { kind: string; packEnt
   return out;
 }
 
+/**
+ * The keys of the campaign's choices that hold one attached pack's option's choice (kindred abilities line, seam 1):
+ * its bare id when it is the copy the bare id reads (the first option of that id, as `withPackChoices` reads it), and
+ * its pack's keys (`packChoiceKey`, its link's `metaId` and `refId`). The kindred line tries each of the rule's
+ * choices under every one of them, so a cross-pack key reads the choice tried (cl-1). None for a pack not attached.
+ */
+export function ruleChoiceKeys(setting: { all: readonly { kind: string; packEntryId: string; packId: string }[]; packs: readonly CampaignPack[] }, optionId: string, packId: string): string[] {
+  const first = setting.all.find((e) => e.kind === 'option' && e.packEntryId === optionId);
+  const pack = setting.packs.find((p) => p.packId === packId);
+  return [...(first?.packId === packId ? [optionId] : []), ...[...new Set([pack?.metaId, pack?.refId])].flatMap((ref) => (ref ? [packChoiceKey(ref, optionId)] : []))];
+}
+
 /** The rule that counts for a `ruleKey` group (the campaign's effective choice for the topic); null when no attached pack has the key. */
 export function groupChoice(setting: Pick<CampaignSetting, 'ruleGroups'>, ruleKey: string): { optionId: string; packId: string; choiceId: string } | null {
   const group = setting.ruleGroups.find((g) => g.ruleKey === ruleKey);
