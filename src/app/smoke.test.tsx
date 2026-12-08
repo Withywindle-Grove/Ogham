@@ -3747,8 +3747,11 @@ describe('the rules library', () => {
     expect(world.tables.packs).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: 'Save to your library' }));
-    expect(await screen.findByText('River Rules was added to your library.')).toBeTruthy();
+    // The import's card in place of the toast (FX2-15); the new row reads "New, version 0.1" until the card is closed.
+    expect(await screen.findByRole('heading', { name: 'River Rules is in your library.' })).toBeTruthy();
     expect(await screen.findByText('1 race, 2 items')).toBeTruthy();
+    expect(screen.getByText('New, version 0.1')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByText(/Not used by a campaign, version 0\.1, updated/)).toBeTruthy();
     expect(world.tables.library_entries).toHaveLength(3);
   });
@@ -3803,7 +3806,7 @@ describe('the rules library', () => {
     await openLibrary(user);
     await user.upload(screen.getByLabelText('Import a file'), packJson('0.1', [{ id: 'rope-50ft', name: 'Rope, 50 ft', slots: 1 }, { id: 'lantern', name: 'Lantern' }]));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
-    await screen.findByText('River Rules was added to your library.');
+    await screen.findByRole('heading', { name: 'River Rules is in your library.' });
 
     await user.upload(
       screen.getByLabelText('Update River Rules from a file'),
@@ -3877,7 +3880,7 @@ describe('the rules library', () => {
     expect(screen.getByText('1 item, 1 stat block.')).toBeTruthy();
     expect(screen.getByText(`item "Rope, 50 ft": "wt" isn't a key ${BRAND.appName} knows; it was left out.`)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save to your library' }));
-    expect(await screen.findByText('Table gear was added to your library.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Table gear is in your library.' })).toBeTruthy();
     expect(world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-lurker')?.data).toMatchObject({ hp: '3d8', hpAverage: 13, fields: { AC: '6' } });
   });
 });
