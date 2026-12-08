@@ -11,6 +11,10 @@
 //    504), "too many requests" (429) or a request that could not be sent, so one bad moment doesn't stop a screen.
 //    Never a write or a database function: a command tried again keeps its own request id (commands.ts), and that
 //    is the caller's to do. (Not the failure of 5 December: that was a database function stopped at its time limit.)
+// 3. At most READS_AT_ONCE row reads are sent at the same time (ticket #724, pa-7); the rest wait their turn and go
+//    in the order they were asked. A screen still on today's path sends a burst of reads on open; the cap keeps seven
+//    devices from sending them all at once. Writes and database functions (commands among them) never wait: fetch
+//    cannot tell a command from a read function, and a tap is never held behind reads.
 //
 // Everything else (writes, database functions, sign-in, files) passes through untouched. What a person may read is
 // unchanged: a read is shared only with a read that carries the same sign-in.
@@ -26,7 +30,17 @@ export interface ReadFetchOptions {
   online?: () => boolean;
   /** The clock (ms); the tests set it. */
   now?: () => number;
+  /** How many row reads are sent at the same time at most (READS_AT_ONCE). */
+  atOnce?: number;
 }
+
+/**
+ * How many row reads one device sends at the same time (ticket #724). Proposed from P0's baseline (seven devices,
+ * 7 Dec: a player's Scene sends 189 requests on its first open, and the slowest single read took 1.6 s in that
+ * burst): 6, the number a browser keeps open to one server over HTTP/1.1, so a device is never slower than a browser
+ * of that kind, and seven devices send at most 42 reads at once. Francis may move it (the ticket's ⚑).
+ */
+export const READS_AT_ONCE = 6;
 
 /** Statuses that say "not now": the read is worth another try. 500 is left out: the database gave its answer. */
 const TRY_AGAIN = new Set([429, 502, 503, 504]);
@@ -67,19 +81,67 @@ function readKey(url: string, init: RequestInit | undefined): string {
   return `${changes}\n${url}\n${headers.sort().join('\n')}`;
 }
 
-/** Wraps a `fetch` so equal row reads in flight share one request and a failed row read is tried again. */
+/**
+ * Wraps a `fetch` so equal row reads in flight share one request, a failed row read is tried again, and at most
+ * READS_AT_ONCE row reads are sent at the same time.
+ */
 export function sharedReadFetch(base: Fetch, options: ReadFetchOptions = {}): Fetch {
   const tries = options.tries ?? 3;
   const wait = options.wait ?? sleep;
   const online = options.online ?? isOnline;
   const now = options.now ?? Date.now;
+  const atOnce = options.atOnce ?? READS_AT_ONCE;
   const inFlight = new Map<string, { answer: Promise<Response>; since: number }>();
+
+  // The cap: how many reads are being sent, and the reads waiting their turn, first asked first.
+  let sending = 0;
+  const waiting: (() => void)[] = [];
+  /** Waits for a place to send a read. A caller that stops a waiting read takes it out of the line. */
+  const waitForPlace = (signal: AbortSignal | null | undefined): Promise<void> =>
+    new Promise<void>((go, stop) => {
+      const turn = () => {
+        signal?.removeEventListener('abort', leave);
+        go();
+      };
+      const leave = () => {
+        const at = waiting.indexOf(turn);
+        if (at >= 0) waiting.splice(at, 1);
+        stop(new DOMException('The read was stopped.', 'AbortError'));
+      };
+      if (signal?.aborted) return leave();
+      signal?.addEventListener('abort', leave, { once: true });
+      waiting.push(turn);
+    });
+  /**
+   * Sends a read now if a place is free (in this same turn, so nothing changes for a device under the cap). A freed
+   * place passes straight to the read first in line, so a read asked later never slips in ahead of it.
+   */
+  const sendCapped = (input: RequestInfo | URL, init: RequestInit | undefined): Promise<Response> => {
+    const send = (): Promise<Response> => {
+      let answer: Promise<Response>;
+      try {
+        answer = base(input, init);
+      } catch (error) {
+        answer = Promise.reject(error);
+      }
+      return answer.finally(() => {
+        const next = waiting.shift();
+        if (next) next();
+        else sending -= 1;
+      });
+    };
+    if (sending < atOnce) {
+      sending += 1;
+      return send();
+    }
+    return waitForPlace(init?.signal).then(send);
+  };
 
   const withTries = async (input: RequestInfo | URL, init: RequestInit | undefined): Promise<Response> => {
     for (let attempt = 1; ; attempt += 1) {
       const last = attempt >= tries;
       try {
-        const response = await base(input, init);
+        const response = await sendCapped(input, init);
         if (last || !TRY_AGAIN.has(response.status)) return response;
         // This answer is dropped: let go of its body.
         void response.body?.cancel().catch(() => undefined);

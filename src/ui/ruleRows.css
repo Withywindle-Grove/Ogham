@@ -104,6 +104,46 @@
   overflow-wrap: anywhere;
 }
 
+/* The kindred abilities a rule gives (ka-1 to ka-3; 73-A1, 73-P1): one line each under the source line, body text in
+   ink, the kindreds' names bold; it wraps inside the row. A cut line ends in "and N more ›", a quiet link in the
+   sentence whose tap area is 44 px tall without moving the line (`.button-quiet--inline`), kept whole: on a phone it
+   drops to its own line when it does not fit. */
+.rule-row__gives {
+  overflow-wrap: anywhere;
+}
+
+.rule-row__gives b {
+  font-weight: var(--weight-bold);
+}
+
+.rule-row__more {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  padding-block: 0;
+  margin-block: calc((var(--tap) - var(--text-16) * var(--line-body)) / -2);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* Its pop-up (ka-7; 73-A2): each kindred a small heading, then each ability, its name bold. */
+.rule-gives__kindred {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.rule-gives + .rule-gives .rule-gives__kindred {
+  margin-block-start: var(--space-3);
+}
+
+.rule-gives__ability {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
 /* "Run by hand ›" (ex-7; fl-1, 2026-11-05): a quiet link in the text column, lined up with the words above, opening
    the rules; "· the app doesn't apply this yet" beside it as plain muted text, wrapping under it when narrow. */
 .rule-row__manual-line {

@@ -1,0 +1,238 @@
+// The seven-device request counter's sums (ticket #722; spec performance-store, Seam 3 and What counts; pa-6): what
+// counts as a request, the tally of one tap per device and in all, the answer sizes, the 1 s thresholds, the gate, and
+// the read function's time with seven callers at once (the stop rule, #727; reported only).
+// Pure: scripts/perf-run.mjs drives the seven browsers and records each request; this file only reads the records.
+// A record: { device, url, method, start, end, bytes } (start and end in ms on one clock).
+
+/** The four screens of pa-6, as the counter names them. */
+export const SCREENS = ['gm-scene', 'players-scene', 'player-tab', 'pack-tab'];
+
+/**
+ * The screens on the store: the players' Scene (P2, P3), the Player tab (P4) and the Pack tab (P5). The gate holds the
+ * targets of these only (story 40). The GM's Scene is not moved in this loop (⚑ 17), so the 30 in all is not held yet.
+ */
+export const MOVED_SCREENS = ['players-scene', 'player-tab', 'pack-tab'];
+
+/** The targets of pa-6 the gate holds (request counts only, ruling B7). `perTap` is pa-6's aim of 2 per tap. */
+export const TARGETS = { perTap: 2, sceneFirstOpen: 10, allSeven: 30 };
+
+/**
+ * The per-tap targets this loop holds on its moved screens: the counts measured on CI after main was merged in and the
+ * Pack move's double read was fixed (#736, 8 Dec 2026). Francis's ruling C on the stop rule: record the measured counts
+ * as the targets; reaching pa-6's 2 per tap (the pa-9 redraw) goes to the later loop with the GM's Scene. A screen not
+ * named here is held to `TARGETS.perTap`.
+ */
+export const MEASURED_PER_TAP = {
+  'players-scene': { turn: 9, move: 9 },
+  'player-tab': { turn: 6, move: 6 },
+  'pack-tab': { turn: 6, move: 11 },
+};
+
+/** The per-tap target of a screen on one tap ('turn' or 'move'). */
+export const perTapTarget = (screen, tap) => MEASURED_PER_TAP[screen]?.[tap] ?? TARGETS.perTap;
+
+/** An answer over this many bytes carries a note (⚑ 11: reported, not gated). */
+export const SIZE_NOTE_BYTES = 200 * 1024;
+
+/** The waiting tag and the catching-up pill show after this long (pst-2, pst-3; ⚑ 12: reported, not moved here). */
+export const THRESHOLD_MS = 1000;
+
+/**
+ * The name of a counted request (its table, or `rpc <function>`), or null when it does not count: a request is a
+ * database REST call or rpc; storage, auth, the Realtime socket and the browser's permission requests do not count.
+ */
+export function countedRead(url, method) {
+  if (method === 'OPTIONS') return null;
+  let path;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const rest = /\/rest\/v1\/(rpc\/)?([^/?]+)/.exec(path);
+  if (!rest) return null;
+  return rest[1] ? `rpc ${rest[2]}` : rest[2];
+}
+
+/**
+ * One tap's tally: every counted request that started at or after `at`, per device (count, reads by name, slowest,
+ * time to quiet: its last request's end after the tap, 0 when it sent none) and in all. `at` is one time for every
+ * device, or one per device (a first open, counted from each device's own tap).
+ */
+export function tally(records, { at, devices }) {
+  const out = { total: 0, slowest: null, quietMs: 0, devices: {} };
+  const from = (id) => (typeof at === 'number' ? at : (at[id] ?? Infinity));
+  for (const id of devices) out.devices[id] = { count: 0, reads: {}, slowest: null, quietMs: 0 };
+  for (const r of records) {
+    const name = countedRead(r.url, r.method);
+    const device = out.devices[r.device];
+    if (!name || !device || r.start < from(r.device)) continue;
+    const ms = r.end - r.start;
+    device.count += 1;
+    device.reads[name] = (device.reads[name] ?? 0) + 1;
+    if (!device.slowest || ms > device.slowest.ms) device.slowest = { name, ms };
+    device.quietMs = Math.max(device.quietMs, r.end - from(r.device));
+    out.total += 1;
+    if (!out.slowest || ms > out.slowest.ms) out.slowest = { device: r.device, name, ms };
+    out.quietMs = Math.max(out.quietMs, device.quietMs);
+  }
+  return out;
+}
+
+/**
+ * How long the tap took to save: the tapping device's first counted write (any request but a plain GET read) that
+ * started at or after the tap, in ms; null when it sent none. The waiting tag shows when this passes 1 s.
+ */
+export function tapMs(records, device, at) {
+  const writes = records
+    .filter((r) => r.device === device && r.start >= at && r.method !== 'GET' && countedRead(r.url, r.method))
+    .sort((a, b) => a.start - b.start);
+  return writes.length ? writes[0].end - writes[0].start : null;
+}
+
+/** The largest answer of each counted read, largest first; `over` when it passes the 200 KB note. */
+export function sizes(records) {
+  const largest = new Map();
+  for (const r of records) {
+    const name = countedRead(r.url, r.method);
+    if (name) largest.set(name, Math.max(largest.get(name) ?? 0, r.bytes ?? 0));
+  }
+  return [...largest]
+    .map(([name, bytes]) => ({ name, bytes, over: bytes > SIZE_NOTE_BYTES }))
+    .sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));
+}
+
+const TAPS = [
+  ['turn', 'the turn tap'],
+  ['move', 'the move tap'],
+];
+
+/**
+ * What fails the gate, one line each (none: it passes). Only the moved screens' targets are held: the measured count
+ * per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
+ * Time is reported, never gated (pa-6, ruling B7).
+ */
+export function gate(result, moved = MOVED_SCREENS) {
+  const fails = [];
+  for (const { id, screen } of result.devices) {
+    if (!moved.includes(screen)) continue;
+    const opened = result.phases.open.devices[id].count;
+    if (screen === 'players-scene' && opened > TARGETS.sceneFirstOpen) {
+      fails.push(`${id} (${screen}): ${opened} requests on the first open, target about ${TARGETS.sceneFirstOpen}`);
+    }
+    for (const [phase, words] of TAPS) {
+      const count = result.phases[phase].devices[id].count;
+      const target = perTapTarget(screen, phase);
+      if (count > target) fails.push(`${id} (${screen}): ${count} requests on ${words}, target ${target} or fewer`);
+    }
+  }
+  if (SCREENS.every((screen) => moved.includes(screen))) {
+    for (const [phase, words] of TAPS) {
+      const total = result.phases[phase].total;
+      if (total >= TARGETS.allSeven) fails.push(`all seven devices: ${total} requests on ${words}, target under ${TARGETS.allSeven}`);
+    }
+  }
+  return fails;
+}
+
+/** How the 1 s thresholds fare (⚑ 12): where the catching-up pill and the waiting tag would show. Reported only. */
+export function thresholds(result) {
+  const n = result.devices.length;
+  const late = (phase) => result.devices.filter(({ id }) => result.phases[phase].devices[id].quietMs > THRESHOLD_MS).map(({ id }) => id);
+  const turn = late('turn');
+  const move = late('move');
+  const named = (ids) => (ids.length ? ` (${ids.join(', ')})` : '');
+  const tag = (ms) => (ms === null ? 'sent no write the run saw' : `was saved in ${ms} ms (would ${ms > THRESHOLD_MS ? '' : 'not '}show)`);
+  return [
+    `Catching-up pill (after 1 s): would show on ${turn.length} of ${n} devices after the turn tap${named(turn)}, on ${move.length} of ${n} after the move tap${named(move)}.`,
+    `Waiting tag (after 1 s): the turn tap ${tag(result.tapMs.turn)}; the move tap ${tag(result.tapMs.move)}.`,
+  ];
+}
+
+/** The read function's limit of the stop rule (pa-5, pa-6): about 200 ms as the slowest of seven callers at once. Reported only. */
+export const READ_LIMIT_MS = 200;
+
+/**
+ * The read function's time (#727; the stop rule, pa-5): `read` is { name, rounds }, each round the seven callers' calls
+ * sent at once, each { ms } or { ms, error }; `error` alone: the measure could not be taken. The headline is the slowest call of the rounds after the first (the first
+ * is cold: the connections are new), the first said apart; a failed call is said, never counted as a time. Reported
+ * only: the gate never reads it (time is never gated, ruling B7); the driver reads it against the stop rule.
+ */
+export function readTimeLines({ name, rounds, error }) {
+  if (error) return [`${name}, seven callers at once: not measured (${error}).`];
+  const timed = (round) => round.filter((call) => !call.error).map((call) => Math.round(call.ms));
+  const slowest = (round) => (timed(round).length ? Math.max(...timed(round)) : null);
+  const [cold, ...warm] = rounds.map(slowest);
+  const warmTimes = warm.filter((ms) => ms !== null);
+  const head = warmTimes.length ? `slowest ${Math.max(...warmTimes)} ms` : 'no round after the first';
+  const note = warmTimes.length && Math.max(...warmTimes) > READ_LIMIT_MS ? ` (over about ${READ_LIMIT_MS} ms: the stop rule, pa-5)` : '';
+  const coldWords = cold === null || cold === undefined ? 'the first round, cold, had no answer' : `the first round, cold, ${cold} ms`;
+  const lines = [`${name}, seven callers at once: ${head}${note}; ${coldWords}.`];
+  if (rounds.length > 1) lines.push(`Each round’s slowest: ${rounds.map((round) => slowest(round) ?? 'none').join(', ')} ms.`);
+  const failed = rounds.flat().filter((call) => call.error);
+  if (failed.length) lines.push(`${failed.length} call${failed.length === 1 ? '' : 's'} failed: ${[...new Set(failed.map((call) => call.error))].join('; ')}.`);
+  return lines;
+}
+
+/**
+ * The stop rule's second measure (pa-5, #733): a player's Scene's first open, per device, against about 10. Reported
+ * only: the gate holds it once the players' Scene is a moved screen (MOVED_SCREENS); until then the driver reads it.
+ */
+export function sceneOpenLine(result) {
+  const scenes = result.devices.filter(({ screen }) => screen === 'players-scene');
+  if (!scenes.length) return null;
+  const counts = scenes.map(({ id }) => [id, result.phases.open.devices[id].count]);
+  const most = Math.max(...counts.map(([, count]) => count));
+  const note = most > TARGETS.sceneFirstOpen ? ` (over about ${TARGETS.sceneFirstOpen})` : '';
+  return `A player's Scene, first open (the stop rule, pa-5; about ${TARGETS.sceneFirstOpen} per device; reported, not gated): ${counts.map(([id, count]) => `${id} ${count}`).join(', ')}; the most ${most}${note}.`;
+}
+
+/** One device's reads by name, most first: "events ×9, campaigns ×4". */
+const readsWords = (reads) =>
+  Object.entries(reads)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, count]) => `${name} ×${count}`)
+    .join(', ') || 'none';
+
+const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
+const slow = (s) => (s ? `${s.ms} ms (${s.device ? `${s.device}, ` : ''}${s.name})` : 'none');
+
+/** The run's report in Markdown, for the ticket's pr-text.md: counts, slowest, quiet, sizes, thresholds, the gate. */
+export function formatReport(result, moved = MOVED_SCREENS) {
+  const { open, turn, move } = result.phases;
+  const lines = ['| Device | Screen | First open | Next turn | Move an item |', '|---|---|---|---|---|'];
+  for (const { id, screen } of result.devices) {
+    lines.push(`| ${id} | ${screen} | ${open.devices[id].count} | ${turn.devices[id].count} | ${move.devices[id].count} |`);
+  }
+  lines.push(`| In all | | ${open.total} | ${turn.total} | ${move.total} |`);
+  lines.push('');
+  lines.push(`Slowest request: first open ${slow(open.slowest)}; Next turn ${slow(turn.slowest)}; move an item ${slow(move.slowest)}.`);
+  lines.push(`Every device quiet after: first open ${open.quietMs} ms; Next turn ${turn.quietMs} ms; move an item ${move.quietMs} ms.`);
+  lines.push('');
+  const sceneLine = sceneOpenLine(result);
+  if (sceneLine) {
+    lines.push(sceneLine);
+    lines.push('');
+    lines.push('Reads by device, on the first open (the players’ Scene):');
+    for (const { id, screen } of result.devices) if (screen === 'players-scene') lines.push(`- ${id}: ${readsWords(open.devices[id].reads)}`);
+    lines.push('');
+  }
+  lines.push('Reads by device, on Next turn:');
+  for (const { id } of result.devices) lines.push(`- ${id}: ${readsWords(turn.devices[id].reads)}`);
+  lines.push('');
+  lines.push('Answer sizes (largest per read; a note over 200 KB; not gated, ⚑ 11):');
+  for (const s of result.sizes) lines.push(`- ${s.name}: ${kb(s.bytes)}${s.over ? ' (over 200 KB)' : ''}`);
+  lines.push('');
+  for (const line of thresholds(result)) lines.push(line);
+  lines.push('');
+  if (result.read) {
+    lines.push('The read function’s time (the stop rule, pa-5; reported, not gated):');
+    for (const line of readTimeLines(result.read)) lines.push(line);
+    lines.push('');
+  }
+  const fails = gate(result, moved);
+  const which = moved.length ? moved.join(', ') : 'none';
+  lines.push(fails.length ? `Gate: fails (screens moved: ${which}).` : `Gate: passes (screens moved: ${which}).`);
+  for (const fail of fails) lines.push(`- ${fail}`);
+  return lines.join('\n');
+}

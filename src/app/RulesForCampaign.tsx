@@ -11,7 +11,7 @@
 // and a change that hides one sets it back to its default in the same logged change (A1); a change that moves the
 // setting's load method moves the campaign's too, so every load is read again (A3); a pack's presets open a preview,
 // then apply at once with Undo (A8). Each of these is one `rules.setOptions`, and its Undo one more.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import { encumbranceModeOf, ENCUMBRANCE_WORDS, ruleGroupPicksOf, startLevelFixedOf, withRuleGroupPick, type EncumbranceMode } from '../core/campaignSettings.ts';
 import { copyText } from './clipboard.ts';
@@ -53,7 +53,8 @@ import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
-import { forgetCampaignSetting, loadCampaignSetting, ownEntriesOf, type CampaignSetting } from './campaignSetting.ts';
+import { choiceInPlay, choicesWithPackKeys, forgetCampaignSetting, loadCampaignSetting, ownEntriesOf, ruleChoiceKeys, type CampaignSetting } from './campaignSetting.ts';
+import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
@@ -215,6 +216,30 @@ export function RulesForCampaign({
     // `single` is read when asked, not followed: rotating the tablet doesn't reopen groups.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, user.id, campaign.id, focus]);
+
+  // The kindred abilities each rule gives (ka-1 to ka-6): the kindreds in play as the packs wrote them, the campaign's
+  // choices with the pack keys (cl-1). Read once per setting: the rows draw on every render.
+  // The kindreds in alphabetical order (Francis 2026-12-08, as creation's Kindred step): the stack decides between two of one name.
+  const allowedKindreds = useMemo(
+    () => (setting ? kindredsOf(entriesInPlay(setting.all), setting.racesAsWritten ?? [], stackOrder(setting.packs).map((link) => link.packId)) : []),
+    [setting],
+  );
+  const kindreds = useMemo(
+    () => (setting ? kindredReading(allowedKindreds, choicesWithPackKeys(setting), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
+    [setting, allowedKindreds],
+  );
+  // What a change does to the allowed kindreds' abilities (ka-8), for the "Change <rule>?" pop-up: each kindred's
+  // abilities read before the change and after the whole plan (the rule chosen and every add-on it moves). Words, or
+  // '' when nothing is gained or lost.
+  const kindredChangeText = (plan: OptionsPlan): string => {
+    if (!setting || allowedKindreds.length === 0) return '';
+    const read = (packs: readonly CampaignPack[]) => choicesWithPackKeys({ ...setting, packs });
+    const after = setting.packs.map((pack) => {
+      const change = plan.changes.find((c) => c.linkId === pack.id);
+      return change ? { ...pack, optionChoices: withMoved(pack.optionChoices, change.previous, change.next) } : pack;
+    });
+    return kindredChangeWords(kindredChanges(allowedKindreds, read(setting.packs), read(after))).join(' ');
+  };
 
   if (!settings) return null;
   const retired = !!campaign.retiredAt;
@@ -448,6 +473,10 @@ export function RulesForCampaign({
   // A `ruleKey` clash: one callout before the sources, "Decided above" in their rows; the winner is the GM's pick
   // (`settings.ruleGroups`), else the pack on top (one choice per group, 07; built in #283).
   const clashes = ruleClashes(shown, ruleGroupPicksOf(settings));
+  // The choice a row's kindred line reads as current (ka-5): the row's own; on a row "Decided above", that pack's own
+  // choice in force (`choiceInPlay` with its pack id; Francis 2026-12-08), so the line says what is in play now.
+  const lineCurrent = (source: RuleSource, option: OptionalRule): string =>
+    (setting && decidedAbove(clashes, source.packId, option) ? choiceInPlay(setting, option.id, source.packId) : undefined) ?? choiceOf(option, source.choices);
   const whyBlocked = (option: OptionalRule) => (retired ? RETIRED_WORDS : option.changeLater === 'lock' ? `${option.name} can't change once the campaign has started.` : undefined);
 
   // A change of choices as it would be saved: each pack's (an add-on it hides back to its default, A1), the rules it
@@ -508,6 +537,7 @@ export function RulesForCampaign({
       manual={option.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(option)}
+      gives={kindreds?.lines(source.packId, { id: option.id, name: option.name, choices: own.choices ?? option.choices }, lineCurrent(source, option))}
       blocked={whyBlocked(option)}
       onBlocked={(why) => toast({ text: why })}
       onChoose={(choiceId) => chooseOption(source.link, option, choiceId)}
@@ -678,6 +708,7 @@ export function RulesForCampaign({
     if (busy) return;
     void set(...appRuleSetting(ruleId, value));
   }
+  const askingKindreds = asking ? kindredChangeText(asking.plan) : '';
 
   return (
     <div ref={here} className="campaign-rules__screen">
@@ -711,6 +742,8 @@ export function RulesForCampaign({
               {line}
             </p>
           ))}
+          {/* Who gains and loses abilities (ka-8, 73-A3): one paragraph, gains first, never cut; none when nothing changes. */}
+          {askingKindreds && <p className="reading">{askingKindreds}</p>}
           <div className="dialog__actions">
             <button
               type="button"

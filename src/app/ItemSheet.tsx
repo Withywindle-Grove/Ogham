@@ -52,6 +52,7 @@ import { Icon } from '../ui/icons.tsx';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
+import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
 import { chargeFact, homebrewItem, type Run } from './packHelpers.ts';
 import './PackScreen.css';
 import './RulesBrowser.css';
@@ -256,6 +257,9 @@ export function ItemSheet(props: ItemSheetProps) {
   // Empty… on a container (ruled 2026-10-24): what's inside.
   const inside = isContainer(line) ? lines.filter((l) => l.containerLineId === line.id) : [];
   const toast = useToast();
+  // The player's own Pack on the campaign store: Give to… shows at once (perf P7b).
+  const atOnce = useContext(AtOnce);
+  const tapToast = useTapToast();
   const hasCount = line.chargesLeft !== null || secret?.total != null;
   const amount = amountText(line, mode, rules, lines);
   // The version this copy shows: a change made from it is refused if someone changed the item since.
@@ -323,19 +327,30 @@ export function ItemSheet(props: ItemSheetProps) {
   async function leaving(type: string, write: () => Promise<{ ok: true; value: unknown } | { ok: false; message: string }>, text: string) {
     const done = await run(write, true);
     if (!done) return;
-    toast({
-      text,
-      onUndo: () =>
-        void (async () => {
-          let back = null as CameBack | null;
-          const undone = await run(async () => {
-            const result = undoRunResult(await undoLatest(registry, db, user, campaign.id, type));
-            if (result.ok) back = result.value;
-            return result;
-          });
-          const said = undone ? cameBackText(back) : null;
-          if (said) toast({ text: said });
-        })(),
+    toast({ text, onUndo: undoLeaving(type) });
+  }
+  /** A leaving toast's Undo: the log's Undo of the newest change of that kind, and what came back if some was used. */
+  const undoLeaving = (type: string) => () =>
+    void (async () => {
+      let back = null as CameBack | null;
+      const undone = await run(async () => {
+        const result = undoRunResult(await undoLatest(registry, db, user, campaign.id, type));
+        if (result.ok) back = result.value;
+        return result;
+      });
+      const said = undone ? cameBackText(back) : null;
+      if (said) toast({ text: said });
+    })();
+  /**
+   * Give to… on the player's own Pack on the campaign store, shown at once (perf P7b; frame 71-B1): the sheet shuts, the
+   * thing leaves the pack and the stash's count moves, with the toast and Undo; refused or unanswered, it comes back and
+   * the toast turns into the error toast (pst-1). Saved, the pack is read as after any change.
+   */
+  function giveAtOnce(input: Parameters<typeof moveItem.run>[2], text: string) {
+    const tap = runCommand(registry, db, user, moveItem, input);
+    onClose();
+    void tapToast(tap, { text, onUndo: undoLeaving(moveItem.name) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
+      if (done.ok) void run(async () => done);
     });
   }
   function onMove(qty: number, place: Placement | null, action = moving) {
@@ -345,10 +360,15 @@ export function ItemSheet(props: ItemSheetProps) {
     if (action === 'drop') return void leaving('inventory.remove', () => runCommand(registry, db, user, removeItem, { line: ref, qty, of: line.qty }), `Dropped ${words}`);
     if (!place) return;
     if (place.kind === 'away') return void leaving('inventory.giveAway', () => runCommand(registry, db, user, giveAway, { line: ref, qty, of: line.qty, to: place.to }), `Gave ${words} away to ${place.to}`);
-    if (place.kind === 'give') return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, { line: ref, to: place.to, qty, of: line.qty }), `Gave ${words} to ${place.to.name}`);
+    if (place.kind === 'give') {
+      const given = { line: ref, to: place.to, qty, of: line.qty };
+      if (atOnce) return giveAtOnce(given, `Gave ${words} to ${place.to.name}`);
+      return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, given), `Gave ${words} to ${place.to.name}`);
+    }
     if (place.kind === 'equip') return void putOnOrOff();
-    if (place.kind === 'carried') return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }), true);
-    return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, containerLineId: place.containerId, qty, of: line.qty }), true);
+    // Ruling 1's sentences on a refusal, once the answer is in (P7b ⚑ 4).
+    if (place.kind === 'carried') return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }).then(inRefusalWords), true);
+    return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, containerLineId: place.containerId, qty, of: line.qty }).then(inRefusalWords), true);
   }
   /** Once it's on: gear that stops casting says so in a toast, with Undo (takes it off again; B25). */
   function afterOn(check: EquipCheck, done: boolean) {

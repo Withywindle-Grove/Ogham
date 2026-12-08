@@ -15,7 +15,7 @@ import type { Choices } from '../modules/library/options.ts';
 import { stepSeconds, weatherNow } from '../modules/expedition/procedure.ts';
 import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type WeatherTags } from '../modules/expedition/travel.ts';
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
-import { loadWeather } from '../modules/expedition/weatherPlay.ts';
+import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
@@ -131,6 +131,11 @@ export async function loadTravelView(
   members: GroupOf,
   marchers: readonly Marcher[],
   viewer?: { userId: string; gm: boolean },
+  /**
+   * A player's own Scene on the campaign store (perf P3a): the expedition's travel rows, lost groups, weather, load tiers
+   * and town switches as read there, so none of them is read here. The pack bands' inventory is still read here.
+   */
+  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches },
 ): Promise<TravelView | null> {
   const { expedition, clock } = scene;
   if (!expedition || !clock) return null;
@@ -147,13 +152,15 @@ export async function loadTravelView(
   const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
   const now = weatherNow({ rules: exploration, mode, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: choicesInPlay(setting), season: date?.season ?? null } });
   const ids = marchers.map((m) => m.id);
-  const [rows, lost, weather, loads, switches] = await Promise.all([
-    loadTravelGroups(db, campaignId, expedition.id),
-    loadLost(db, campaignId, expedition.id),
-    now ? loadWeather(db, expedition.id, now.period) : Promise.resolve(null),
-    loadLoadTiers(db, ids),
-    loadTownSwitches(db, campaignId),
-  ]);
+  const [rows, lost, weather, loads, switches] = stored
+    ? [stored.travel, stored.lost, now ? (stored.weather.find((w) => w.period === now.period) ?? null) : null, new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches]
+    : await Promise.all([
+        loadTravelGroups(db, campaignId, expedition.id),
+        loadLost(db, campaignId, expedition.id),
+        now ? loadWeather(db, expedition.id, now.period) : Promise.resolve(null),
+        loadLoadTiers(db, ids),
+        loadTownSwitches(db, campaignId),
+      ]);
   if (!rows || !lost || weather === undefined) return null;
   const tierOf = loads;
   const encumbranceMode = encumbranceModeOf(settings);

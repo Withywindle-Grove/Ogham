@@ -56,6 +56,7 @@ import { callerOf, circleInitials, elsewhereLine, lightLine, litSummary } from '
 import { statusWordsOf, useStatusBook } from './Statuses.tsx';
 import { ringView } from './statusRings.ts';
 import { registry } from './services.ts';
+import { usePlayersScene } from './useCampaignStore.ts';
 import './MarchingOrder.css';
 
 interface Loaded {
@@ -105,7 +106,7 @@ export function MarchingOrder({
   const show = useToast();
   const blocked = useBlockedSheet();
   const logVersion = useLogVersion();
-  const [loaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  const [ownLoaded, setLoaded] = useState<Loaded | null | 'error'>(null);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
   const [version, setVersion] = useState(0);
   // The rows as just moved on this device, shown at once while the move is saved.
@@ -115,16 +116,32 @@ export function MarchingOrder({
   const [saved, setSaved] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { book: statusBook } = useStatusBook(db, user, campaign.id, logVersion + version);
+  // A player's own Scene reads the orders, the groups, the marchers, the lights and the clock from the campaign store
+  // (perf P3c, #733); the campaign's settings stay outside (pa-9) and are read again with each answer of the store. The
+  // GM, and his view as the player, keep their own reads (⚑ 17).
+  const onStore = !isGm(user, campaign.id) && player === undefined;
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  const storeTime = onStore ? (fromStore.value?.time ?? null) : null;
+  const storeShared = onStore ? (fromStore.value?.shared ?? null) : null;
+  const storeEmpty = onStore && !fromStore.value && (fromStore.status === 'refused' || fromStore.failed);
+  const storeRetry = fromStore.retry;
+  /** After this device's own change, and on Try again: read again at once (the store's read too, on the store). */
+  const reread = () => {
+    setVersion((v) => v + 1);
+    if (onStore) storeRetry();
+  };
+  const ownKey = onStore ? 0 : logVersion + version;
+  const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : logVersion + version, onStore ? storeTime : undefined);
 
   useEffect(() => {
+    if (onStore && (!storeTime || !storeShared)) return;
     let current = true;
     void Promise.all([
-      loadMarchingOrders(db, campaign.id),
-      loadGroupMembers(db, campaign.id),
-      loadMarchers(db, campaign.id),
-      loadLights(db, campaign.id),
-      loadClockNow(db, campaign.id),
+      storeShared ? storeShared.marchingOrders : loadMarchingOrders(db, campaign.id),
+      storeTime ? storeTime.members : loadGroupMembers(db, campaign.id),
+      storeTime ? storeTime.marchers : loadMarchers(db, campaign.id),
+      storeShared ? storeShared.lights : loadLights(db, campaign.id),
+      storeTime ? (storeTime.scene.clock?.seconds ?? 0) : loadClockNow(db, campaign.id),
       loadCampaignSettings(db, campaign.id),
     ]).then(([orders, members, party, lights, now, settings]) => {
       if (!current) return;
@@ -134,7 +151,9 @@ export function MarchingOrder({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion, version]);
+  }, [db, campaign.id, ownKey, onStore, storeTime, storeShared]);
+  // A refused store read, or none answered before anything was read, is the error state (with Try again).
+  const loaded = storeEmpty ? 'error' : ownLoaded;
 
   useEffect(() => {
     let current = true;
@@ -160,7 +179,7 @@ export function MarchingOrder({
         <p className="marching__note" role="alert">
           Couldn't load the marching order. Check your connection and try again.
         </p>
-        <StackedButton icon="refresh" label="Try again" onClick={() => setVersion((v) => v + 1)} />
+        <StackedButton icon="refresh" label="Try again" onClick={() => reread()} />
       </section>
     );
   }
@@ -189,7 +208,7 @@ export function MarchingOrder({
 
   /** After either Undo below: reads again, then says why nothing was undone. */
   const afterUndo = (undone: UndoLatest) => {
-    setVersion((v) => v + 1);
+    reread();
     const notUndone = whyNotUndone(undone);
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -212,7 +231,7 @@ export function MarchingOrder({
     const latest = await loadCampaignSettings(db, campaign.id);
     if (!latest) return show({ text: "Couldn't change the caller. Check your connection and try again.", error: true });
     const result = await runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: { ...latest, caller: id } as Json });
-    setVersion((v) => v + 1);
+    reread();
     if (!result.ok) return show({ text: result.message, error: true });
     // This change's own event, kept for its Undo.
     const found = await findLatestChange(db, campaign.id, 'campaign.update', user.id, { table: 'campaigns', id: campaign.id });
@@ -231,7 +250,7 @@ export function MarchingOrder({
     const result = await runCommand(registry, db, user, setMarchingOrder, { target, order, rows: next });
     setBusy(false);
     setMoving(null);
-    setVersion((v) => v + 1);
+    reread();
     if (!result.ok) return show({ text: result.message, error: true });
     show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set') });
   }
@@ -406,7 +425,7 @@ export function MarchingOrder({
             setSaved(false);
             if (why) return show({ text: why, error: true });
             const result = await runCommand(registry, db, user, applyMarchingPreset, { target, order, name });
-            setVersion((v) => v + 1);
+            reread();
             if (!result.ok) return show({ text: result.message, error: true });
             show({ text: `Marching as “${name}”`, onUndo: () => void undoNewest('marching.usePreset') });
           }}
@@ -416,7 +435,7 @@ export function MarchingOrder({
               return false;
             }
             const result = await runCommand(registry, db, user, saveMarchingPreset, { target, order: partyOrder, name });
-            setVersion((v) => v + 1);
+            reread();
             if (!result.ok) {
               show({ text: result.message, error: true });
               return false;
@@ -428,7 +447,7 @@ export function MarchingOrder({
           onDelete={async (name) => {
             if (why) return show({ text: why, error: true });
             const result = await runCommand(registry, db, user, deleteMarchingPreset, { target, order: partyOrder, name });
-            setVersion((v) => v + 1);
+            reread();
             if (!result.ok) return show({ text: result.message, error: true });
             show({ text: `Deleted “${name}”`, onUndo: () => void undoNewest('marching.deletePreset') });
           }}

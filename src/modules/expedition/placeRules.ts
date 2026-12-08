@@ -518,7 +518,12 @@ export function chainAfterRead(last: readonly ChainEntry[], read: { chain: Chain
 export async function loadPlayersRules(db: Db, campaignId: string, asPlayer?: string): Promise<PlayersRule[] | null> {
   const { data, error } = await db.rpc('place_rules_for_players', readsAs(campaignId, asPlayer));
   if (error) return null;
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+  return readPlayersRules((data ?? []) as Record<string, unknown>[]);
+}
+
+/** The rows of public.place_rules_for_players (its own read, or the part of the players' Scene read, perf P2). Pure. */
+export function readPlayersRules(rows: readonly Record<string, unknown>[]): PlayersRule[] {
+  return rows.map((r) => ({
     group: Number(r.group_number),
     placeName: String(r.place_name ?? ''),
     name: String(r.name ?? ''),
@@ -531,7 +536,15 @@ export async function loadPlayersRules(db: Db, campaignId: string, asPlayer?: st
 export async function loadPlayersCheck(db: Db, campaignId: string, asPlayer?: string): Promise<PlayersCheck[] | null> {
   const { data, error } = await db.rpc('encounter_check_for_players', readsAs(campaignId, asPlayer));
   if (error) return null;
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => {
+  return readPlayersCheck((data ?? []) as Record<string, unknown>[]);
+}
+
+/**
+ * The rows of public.encounter_check_for_players as each group's check. Pure: `loadPlayersCheck` and the players' Scene
+ * on the campaign store (perf P3a, public.scene_for_players) share it.
+ */
+export function readPlayersCheck(rows: readonly Record<string, unknown>[]): PlayersCheck[] {
+  return rows.map((r) => {
     const raw = isObject(r.checked) ? r.checked : {};
     const check = readCheck({ ...raw, id: 'place-check', when: null });
     if (raw.none === true) return { group: Number(r.group_number), placeName: String(r.place_name ?? ''), eachMove: false, every: null, chance: null, none: true };

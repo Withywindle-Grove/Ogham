@@ -7,7 +7,9 @@
 //   * an id renamed by `replaces` that another attached pack still names is a line under "Good to know" (#343);
 //   * an Update names the characters it changes, and its button says the campaigns (56-5, #318);
 //   * then what changed, one row a kind with its counts (a kind with nothing changed left out), a kind over 50 with a
-//     find field, the places refreshed and kept with Compare, and why it changed, three then a fold (58-4 to 58-6, #384).
+//     find field, the places refreshed and kept with Compare, and why it changed, three then a fold (58-4 to 58-6, #384);
+//   * a find that matches nothing reads "No item matches “quill”." with no list heads, and a list the find leaves
+//     empty is not drawn, its head included (sdq-3, frames 74-B1 and 74-B3, #794).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NamingPack } from '../modules/library/renamedStillNamed.ts';
@@ -175,6 +177,30 @@ describe('the Update preview (frame 56-5, #318)', () => {
     const lots = Array.from({ length: 9999 }, (_, i) => ({ kind: 'item' as const, packEntryId: `r-${i}`, name: `R ${i}`, data: {} }));
     render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks(lots, lots.map((e) => ({ ...e, data: { v: 2 } }))), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
     expect(screen.getByRole('button', { name: 'Items, 9,999 reworded' })).toBeTruthy();
+  });
+
+  // Purpose (sdq-3, frame 74-B1): a find that matches nothing shows one quiet line and no list heads; while some lists
+  // still match, a list with no match is not drawn, its head included; the find keeps what was typed.
+  it('shows one line for a find that matches nothing, and leaves out a list with no match', () => {
+    const gone = [{ kind: 'item' as const, packEntryId: 'reed-lamp', name: 'Reed lamp', data: {} }];
+    const many = Array.from({ length: 60 }, (_, i) => ({ kind: 'item' as const, packEntryId: `reed-${i}`, name: `Reed token ${i}`, data: {} }));
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks(gone, many), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Items, 1 removed, 60 new' }));
+    const dialog = screen.getByRole('dialog');
+    const findField = screen.getByRole('searchbox', { name: 'Find an item' });
+    expect(dialog.textContent).toContain('Removed');
+    expect(dialog.textContent).toContain('New');
+    fireEvent.change(findField, { target: { value: 'lamp' } });
+    expect(dialog.querySelectorAll('li')).toHaveLength(1);
+    expect(dialog.textContent).toContain('Removed');
+    expect(dialog.textContent).not.toContain('New');
+    // The status is there and empty while some list matches, so a screen reader hears the line when it fills.
+    expect(screen.getByRole('status').textContent).toBe('');
+    fireEvent.change(findField, { target: { value: ' quill ' } });
+    expect(screen.getByRole('status').textContent).toBe('No item matches “quill”.');
+    expect(dialog.querySelectorAll('li, ul')).toHaveLength(0);
+    expect(dialog.textContent).not.toContain('Removed');
+    expect((findField as HTMLInputElement).value).toBe(' quill ');
   });
 
   // Purpose (#476): a find that changes a long list's rows swaps the list whole, never row by row: Safari counts every

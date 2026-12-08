@@ -149,18 +149,28 @@ export async function loadScene(db: Db, campaignId: string): Promise<SceneState 
     db.from('expeditions').select('mode').eq('campaign_id', campaignId).eq('undone', false).order('created_at', { ascending: false }).limit(1),
   ]);
   if (clock.error || session.error || expedition.error || campaign.error || latest.error || lastTrip.error) return null;
-  const campaignMode = (campaign.data as { mode?: string } | null)?.mode === 'adventure' ? 'adventure' : 'downtime';
-  const lastMode = (lastTrip.data?.[0] as { mode?: string } | undefined)?.mode ?? null;
-  const saidAt = (campaign.data as { season_not_now_at?: string | null } | null)?.season_not_now_at ?? null;
-  const latestRow = latest.data?.[0] as { started_at?: string; number?: number } | undefined;
-  const latestStart = latestRow?.started_at ?? null;
+  return readScene({ clock: clock.data, session: session.data, expedition: expedition.data, campaign: campaign.data, latest: latest.data?.[0] ?? null, lastTrip: lastTrip.data?.[0] ?? null });
+}
+
+/**
+ * The scene from its rows (each null when there is none): the clock, the running session and the expedition under way,
+ * the campaign's mode and "Not now", the newest session and the newest expedition. Pure: `loadScene` and the players'
+ * Scene on the campaign store (perf P3a, public.scene_for_players) read the same rows through it.
+ */
+export function readScene(rows: { clock: unknown; session: unknown; expedition: unknown; campaign: unknown; latest: unknown; lastTrip: unknown }): SceneState {
+  const record = (value: unknown) => (isRecord(value) ? value : null);
+  const [clock, session, expedition, campaign, latest, lastTrip] = [rows.clock, rows.session, rows.expedition, rows.campaign, rows.latest, rows.lastTrip].map(record);
+  const campaignMode = campaign?.mode === 'adventure' ? 'adventure' : 'downtime';
+  const lastMode = typeof lastTrip?.mode === 'string' ? lastTrip.mode : null;
+  const saidAt = typeof campaign?.season_not_now_at === 'string' ? campaign.season_not_now_at : null;
+  const latestStart = typeof latest?.started_at === 'string' ? latest.started_at : null;
   return {
-    clock: clock.data ? toClock(clock.data as Record<string, unknown>) : null,
-    session: session.data ? toSession(session.data as Record<string, unknown>) : null,
-    expedition: expedition.data ? toExpedition(expedition.data as Record<string, unknown>) : null,
+    clock: clock ? toClock(clock) : null,
+    session: session ? toSession(session) : null,
+    expedition: expedition ? toExpedition(expedition) : null,
     seasonNotNow: seasonNotNowHolds(saidAt, latestStart),
     played: latestStart !== null,
-    lastSession: typeof latestRow?.number === 'number' ? latestRow.number : null,
+    lastSession: typeof latest?.number === 'number' ? latest.number : null,
     campaignMode,
     lastMode,
   };
@@ -387,26 +397,28 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
   const rows = (data ?? []) as Record<string, unknown>[];
   return ids.flatMap((id) => {
     const r = rows.find((row) => row.id === id);
-    if (!r) return [];
-    const first = Array.isArray(r.classes) ? (r.classes[0] as { classRef?: unknown } | undefined) : undefined;
-    return [
-      {
-        ref: toCharacterRef(r as Parameters<typeof toCharacterRef>[0]),
-        name: String(r.name ?? ''),
-        level: typeof r.level === 'number' ? r.level : 1,
-        classRef: typeof first?.classRef === 'string' ? first.classRef : null,
-        raceRef: typeof r.race_ref === 'string' ? r.race_ref : null,
-        hpCurrent: typeof r.hp_current === 'number' ? r.hp_current : null,
-        hpMax: typeof r.hp_max === 'number' ? r.hp_max : null,
-        bonusHp: {
-          bonus_hp: typeof r.bonus_hp === 'number' ? r.bonus_hp : null,
-          bonus_hp_source: r.bonus_hp_source ?? null,
-          bonus_hp_until_rest: r.bonus_hp_until_rest === true,
-          bonus_hp_ends_at: typeof r.bonus_hp_ends_at === 'number' ? r.bonus_hp_ends_at : null,
-        },
-      },
-    ];
+    return r ? [wentCharacterOf(r)] : [];
   });
+}
+
+/** One character as `loadWhoWent` gives it, from its row (or the campaign store's party part, perf P3d, #738). Pure. */
+export function wentCharacterOf(r: Record<string, unknown>): WentCharacter {
+  const first = Array.isArray(r.classes) ? (r.classes[0] as { classRef?: unknown } | undefined) : undefined;
+  return {
+    ref: toCharacterRef(r as Parameters<typeof toCharacterRef>[0]),
+    name: String(r.name ?? ''),
+    level: typeof r.level === 'number' ? r.level : 1,
+    classRef: typeof first?.classRef === 'string' ? first.classRef : null,
+    raceRef: typeof r.race_ref === 'string' ? r.race_ref : null,
+    hpCurrent: typeof r.hp_current === 'number' ? r.hp_current : null,
+    hpMax: typeof r.hp_max === 'number' ? r.hp_max : null,
+    bonusHp: {
+      bonus_hp: typeof r.bonus_hp === 'number' ? r.bonus_hp : null,
+      bonus_hp_source: r.bonus_hp_source ?? null,
+      bonus_hp_until_rest: r.bonus_hp_until_rest === true,
+      bonus_hp_ends_at: typeof r.bonus_hp_ends_at === 'number' ? r.bonus_hp_ends_at : null,
+    },
+  };
 }
 
 // Commands ---------------------------------------------------------------------------------------------------------

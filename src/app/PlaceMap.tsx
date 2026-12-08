@@ -19,6 +19,7 @@ import { MapCard, MapPopup, MapWanted, type MapSource } from '../ui/MapParts.tsx
 import { EyeToggle } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { PhotoError, shrinkMap } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
 import { registry } from './services.ts';
@@ -350,12 +351,25 @@ export interface PlayersMapsRead {
   retry: () => void;
 }
 
+/** The maps of a screen emptied by a refusal: none. */
+const NO_MAPS: ReadonlyMap<number, PlayersMap> = new Map();
+
 /**
- * The maps a player's groups see (P5; public.map_for_players), read again with the log and the group's signal. "Not read
- * yet" (null) is kept apart from "read, none shared" (an empty map); a failed read keeps the last good one, so the frame
- * never blinks away on a network blip, and with none says so (the caller's Try again calls `retry`).
+ * The maps a player's groups see (P5; public.map_for_players). "Not read yet" (null) is kept apart from "read, none
+ * shared" (an empty map); a failed read keeps the last good one, so the frame never blinks away on a network blip, and
+ * with none says so (the caller's Try again calls `retry`). With `storeUser` (a player's own Scene, perf P2) they come
+ * from the campaign store (the copy and title; the file and its link stay outside, pa-9); a refused read empties them.
+ * Without it they are read here, again with the log and the group's signal.
  */
-export function usePlayersMaps(db: Db, campaignId: string, player: boolean): PlayersMapsRead {
+export function usePlayersMaps(db: Db, campaignId: string, player: boolean, storeUser: string | null = null): PlayersMapsRead {
+  const scene = usePlayersScene(db, player ? storeUser : null, campaignId);
+  const own = useMapsRead(db, campaignId, player && storeUser === null);
+  if (storeUser === null) return own;
+  return { maps: scene.status === 'refused' ? NO_MAPS : (scene.value?.maps ?? null), failed: scene.failed, retry: scene.retry };
+}
+
+/** The maps read on their own, again with the log and the group's signal. */
+function useMapsRead(db: Db, campaignId: string, player: boolean): PlayersMapsRead {
   const logVersion = useLogVersion();
   const [round, setRound] = useState(0);
   const [read, setRead] = useState<{ maps: ReadonlyMap<number, PlayersMap> | null; failed: boolean }>({ maps: null, failed: false });

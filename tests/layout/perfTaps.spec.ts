@@ -1,0 +1,175 @@
+// Page 71's taps shown at once (perf P7b, ticket #730; mockup december/71-perf-states-sitting-a.html, approved
+// 2026-12-06: the tablet by Francis, the phone by Claude), in a real browser on the stand-in database, whose three taps'
+// writes the harness answers late, never, or refused (layout.html?…&taps=…, src/testing/layoutHarness.tsx). Purposes,
+// in plain words:
+//   1. A1: a tap on − shows the hit points at once, with the toast and Undo, before the database answers.
+//   2. A2, P1: hit points refused: the figure goes back, with the fade (pst-8), and the toast turns into the error toast
+//      "You can't change this now.", no Undo, no Try again (pst-1; P7b ⚑ 1, C).
+//   3. A3: a Take refused because someone changed it first: the thing back in the stash, "Someone changed this first."
+//   4. A4: a spend refused because the purse holds less by then: the coin back with the fade, "Someone changed this
+//      first. It's 8 herons now."
+//   5. B1, P2: a put-in and a spend both waiting: after a second the dashed "waiting" tag after the stash's count and
+//      after the coin (pst-2; none beside hit points, P7b ⚑ 2); the toast is the newest tap's.
+//   6. D4: no answer: at 10 s the hit points go back, with the fade, and "Not saved: the server didn't answer." (pst-9).
+//   7. The fade is drawn with motion on (its first moment held for the picture) and not at all with reduced motion.
+//   8. Each frame at its size, light and dark: nothing runs past the screen, no target under 44 px, nothing too small
+//      (layoutProblems), and no serious accessibility problem.
+// Named pictures go to test-results/layout-screens for sitting C.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+
+const TABLET = { width: 1180, height: 820 };
+const PHONE = { width: 375, height: 812 };
+type Size = typeof TABLET;
+type Scheme = 'light' | 'dark';
+
+/** Opens Wren's Player screen as Sam; the taps' writes answer as the database does until `tapsFromNow`. */
+async function open(page: Page, size: Size, scheme: Scheme, flags = '') {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize(size);
+  await page.goto(`/layout.html?as=player&taps=live${flags}`);
+  await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+  await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
+  await expect(page.getByText('Opening…')).toHaveCount(0);
+}
+
+/** From now on the taps' writes answer as `mode` says. */
+async function tapsFromNow(page: Page, mode: 'hold' | 'refuse' | 'stale' | 'short') {
+  await page.evaluate((m) => ((window as unknown as { harnessTaps?: string }).harnessTaps = m), mode);
+}
+
+async function toPack(page: Page) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
+}
+
+async function checked(page: Page, shot: string) {
+  await page.evaluate(() => document.fonts.ready);
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page)).toEqual([]);
+  await page.screenshot({ path: `test-results/layout-screens/${shot}.png` });
+}
+
+/**
+ * The fade's pictures (purpose 7): with reduced motion (the config's) it has no animation; with motion on it plays
+ * `value-return`, its first moment held for the picture (a still, as the frames draw it).
+ */
+async function fadeShots(page: Page, shot: string) {
+  const fade = page.locator('.value-return').first();
+  await expect(fade).toBeAttached();
+  expect(await fade.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  await checked(page, `${shot}-reduced-motion`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const name = await fade.evaluate((el) => {
+    el.classList.remove('value-return');
+    void (el as HTMLElement).offsetWidth;
+    el.classList.add('value-return');
+    for (const animation of el.getAnimations()) {
+      animation.pause();
+      animation.currentTime = 0;
+    }
+    return getComputedStyle(el).animationName;
+  });
+  expect(name).toBe('value-return');
+  await checked(page, shot);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+}
+
+const minus = (page: Page) => page.getByRole('button', { name: 'Take 1 damage' }).click();
+
+/** Spends `amount` of the coin named `coin` from Wren's coin line. */
+async function spend(page: Page, coin: string, amount: number) {
+  await page.getByRole('button', { name: /^Coin: / }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Spend…' }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: coin }).fill(String(amount));
+  await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^Spend ${amount} `) }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(scheme, () => {
+    test('A1: hit points shown at the tap, with the toast and Undo', async ({ page }) => {
+      await open(page, TABLET, scheme);
+      await tapsFromNow(page, 'hold');
+      await minus(page);
+      await expect(page.getByRole('status').filter({ hasText: /^Took 1 damage/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+      await expect(page.locator('.sync-tag')).toHaveCount(0);
+      await checked(page, `71-A1-hp-at-the-tap-tablet-${scheme}`);
+    });
+
+    for (const [frame, size] of [
+      ['A2-hp-refused-tablet', TABLET],
+      ['P1-hp-refused-375', PHONE],
+    ] as const) {
+      test(`${frame.slice(0, 2)}: hit points refused, the figure back with the fade, the toast turned`, async ({ page }) => {
+        await open(page, size, scheme);
+        await tapsFromNow(page, 'refuse');
+        await minus(page);
+        await expect(page.getByRole('alert')).toHaveText("You can't change this now.", { timeout: 6000 });
+        await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+        await expect(page.locator('.hp-box .value-return')).toBeAttached();
+        await fadeShots(page, `71-${frame}-${scheme}`);
+      });
+    }
+
+    test('A3: a Take refused, the thing back in the stash, the toast turned', async ({ page }) => {
+      await open(page, TABLET, scheme, '&coin=1&stash=1');
+      await toPack(page);
+      await page.getByRole('button', { name: /^Party stash/ }).click();
+      const stash = page.getByRole('region', { name: 'Party stash' });
+      await tapsFromNow(page, 'stale');
+      await stash.getByRole('button', { name: 'Take Silver ewer' }).click();
+      await expect(page.getByRole('alert')).toHaveText('Someone changed this first.');
+      await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+      await expect(stash.getByRole('button', { name: 'Take Silver ewer' })).toBeVisible();
+      await checked(page, `71-A3-take-refused-tablet-${scheme}`);
+    });
+
+    test('A4: a spend refused, the coin back with the fade, what it holds now said', async ({ page }) => {
+      await open(page, TABLET, scheme, '&coin=1');
+      await toPack(page);
+      await tapsFromNow(page, 'short');
+      await spend(page, 'Herons', 12);
+      await expect(page.getByRole('alert')).toHaveText("Someone changed this first. It's 8 herons now.");
+      await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ })).toBeVisible();
+      await expect(page.locator('.pack__coin .value-return')).toBeAttached();
+      await fadeShots(page, `71-A4-spend-refused-tablet-${scheme}`);
+    });
+
+    for (const [frame, size, flags, coin] of [
+      ['B1-two-taps-waiting-tablet', TABLET, '&coin=1&stash=1', 'Herons'],
+      ['P2-two-taps-waiting-375', PHONE, '&coin=messy&stash=1', 'Heron marks'],
+    ] as const) {
+      test(`${frame.slice(0, 2)}: a put-in and a spend waiting, each value's tag after a second`, async ({ page }) => {
+        await open(page, size, scheme, flags);
+        await toPack(page);
+        await tapsFromNow(page, 'hold');
+        await page.getByRole('button', { name: /^Chalk/ }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Give to…' }).click();
+        await page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: /^Give to / }).first().click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await spend(page, coin, 4);
+        // Under a second nothing shows; then the dashed tag after the stash's count and after the coin.
+        await expect(page.locator('.sync-tag--waiting')).toHaveCount(2, { timeout: 3000 });
+        await expect(page.getByRole('button', { name: /^Party stash/ }).locator('.sync-tag--waiting')).toBeVisible();
+        await expect(page.locator('.pack__coin .sync-tag--waiting')).toBeVisible();
+        await expect(page.getByRole('status').filter({ hasText: /spent 4/ })).toBeVisible();
+        await checked(page, `71-${frame}-${scheme}`);
+      });
+    }
+
+    test('D4: no answer at ten seconds, the hit points back with the fade', async ({ page }) => {
+      test.setTimeout(60_000);
+      await open(page, TABLET, scheme);
+      await tapsFromNow(page, 'hold');
+      await minus(page);
+      // The burst goes after two seconds; ten seconds later the tap is given up.
+      await expect(page.getByRole('alert')).toHaveText("Not saved: the server didn't answer.", { timeout: 16_000 });
+      await expect(page.locator('.hp-box .value-return')).toBeAttached();
+      await fadeShots(page, `71-D4-tap-no-answer-tablet-${scheme}`);
+    });
+  });
+}

@@ -227,20 +227,22 @@ const EVENT_COLUMNS = 'id, seq, type, level, actor_user_id, target_table, target
  * inventory's and the clock's lines, and the campaign's GMs (members). No new read, no new right. Null on error.
  * The events come a page at a time (`allRows`: the database sends at most 1,000 rows a request), all of them, so the
  * newest moves are never cut off. It reads the whole history each time; narrowing it is for later (status file, Q4).
+ * `ctx.gmUserIds`: the campaign's GMs already read (a player's own Pack, from the campaign store, perf P5): the members
+ * are then not read again; the log stays its own read (pa-9).
  */
 export async function loadStashHistory(
   db: Db,
   campaignId: string,
-  ctx: Omit<StashContext, 'gmUserIds'>,
+  ctx: Omit<StashContext, 'gmUserIds'> & { gmUserIds?: ReadonlySet<string> },
 ): Promise<StashHistory | null> {
   const [events, members] = await Promise.all([
     allRows((from, to) =>
       db.from('events').select(EVENT_COLUMNS).eq('campaign_id', campaignId).in('target_table', ['inventory_lines', 'campaign_clocks']).order('seq', { ascending: true }).range(from, to),
     ),
-    db.from('members').select('user_id, base_role').eq('campaign_id', campaignId),
+    ctx.gmUserIds ? null : db.from('members').select('user_id, base_role').eq('campaign_id', campaignId),
   ]);
-  if (!events || members.error) return null;
-  const gmUserIds = new Set((members.data ?? []).flatMap((m) => (m.base_role === 'gm' && typeof m.user_id === 'string' ? [m.user_id] : [])));
+  if (!events || members?.error) return null;
+  const gmUserIds = ctx.gmUserIds ?? new Set((members?.data ?? []).flatMap((m) => (m.base_role === 'gm' && typeof m.user_id === 'string' ? [m.user_id] : [])));
   const read = events.map((row): LogEvent => {
     const r = row as Record<string, unknown>;
     return {

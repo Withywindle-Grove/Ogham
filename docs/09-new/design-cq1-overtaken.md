@@ -1,1 +1,0 @@
-- 2026-12-07 — [process] Layout jobs one at a time on CI (cq-1) is closed as overtaken (cqo-4): the PC's runners were retired on 2026-12-02, so no machine is left to queue on; cq-1b's own groups on GitHub stay — "yes, close it as overtaken" (Francis) — `design/rulings/process-ci-queue-overtaken-2026-12-07.md`

@@ -55,6 +55,12 @@ export interface CampaignSetting {
    * hand: read as none.
    */
   xpTables?: ResolvedEntry[];
+  /**
+   * The kindreds after stacking (one per id: the copy the stack keeps) with their fields as the pack wrote them, before
+   * any option is read (kindred abilities line, ka-2): the rule row's line compares them under each choice
+   * (kindredLines.ts `kindredsOf`). Absent in fixtures built by hand: read as none, and no row has a line.
+   */
+  racesAsWritten?: ResolvedEntry[];
   /** The rules sets with their optional rules applied, lowest in the stack first. */
   rulesSets: Record<string, unknown>[];
   /** The campaign's items after stacking (one per id: the winner), marked as in `all`. */
@@ -174,6 +180,21 @@ export function withPackChoices(setting: { all: readonly { kind: string; packEnt
   return out;
 }
 
+/** The campaign's choices in play with each pack's own option also under its pack's keys (cl-1): the one reading the kindred line and the setting share. */
+export const choicesWithPackKeys = (setting: Parameters<typeof choicesInPlay>[0]): Record<string, string> => withPackChoices(setting, choicesInPlay(setting));
+
+/**
+ * The keys of the campaign's choices that hold one attached pack's option's choice (kindred abilities line, seam 1):
+ * its bare id when it is the copy the bare id reads (the first option of that id, as `withPackChoices` reads it), and
+ * its pack's keys (`packChoiceKey`, its link's `metaId` and `refId`). The kindred line tries each of the rule's
+ * choices under every one of them, so a cross-pack key reads the choice tried (cl-1). None for a pack not attached.
+ */
+export function ruleChoiceKeys(setting: { all: readonly { kind: string; packEntryId: string; packId: string }[]; packs: readonly CampaignPack[] }, optionId: string, packId: string): string[] {
+  const first = setting.all.find((e) => e.kind === 'option' && e.packEntryId === optionId);
+  const pack = setting.packs.find((p) => p.packId === packId);
+  return [...(first?.packId === packId ? [optionId] : []), ...[...new Set([pack?.metaId, pack?.refId])].flatMap((ref) => (ref ? [packChoiceKey(ref, optionId)] : []))];
+}
+
 /** The rule that counts for a `ruleKey` group (the campaign's effective choice for the topic); null when no attached pack has the key. */
 export function groupChoice(setting: Pick<CampaignSetting, 'ruleGroups'>, ruleKey: string): { optionId: string; packId: string; choiceId: string } | null {
   const group = setting.ruleGroups.find((g) => g.ruleKey === ruleKey);
@@ -225,7 +246,7 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   const stackable = entries.filter((e) => e.kind === 'option' || e.kind === 'patch' || !keptOut(e) || !allowedKeys.has(entryKey(e)));
   const stacked = resolveStack(stackable, packs.map((p) => ({ id: p.id, packId: p.packId, name: p.name, priority: p.priority, kind: p.kind, overrides: p.overrides })));
   // Each pack's own option also under its pack's key, for a cross-pack key (cl-1).
-  const choices = withPackChoices({ all: stacked, packs }, choicesInPlay({ all: stacked, packs }));
+  const choices = choicesWithPackKeys({ all: stacked, packs });
   // The race as it is in play: its `byOption` for the campaign's choices (cs-5, bq2-1), then its optional abilities when
   // their option is on (07 Races). Then every class's raceMaxLevels merged into the races' classMaxLevels (pg-2), so
   // a choice that lifts a race's limits stays lifted: the one place race limits are read from (classLimits.ts).
@@ -308,6 +329,7 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
     all: resolved,
     traitListsInFull: inFull.filter((e) => e.kind === 'traitList').map(titled),
     ownEntries: entries.map((e) => won.get(ownKey(e)) ?? titled(inPlayOf({ ...e, alsoIn: [], preferred: false }))),
+    racesAsWritten: stacked.filter((e) => e.kind === 'race'),
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,
