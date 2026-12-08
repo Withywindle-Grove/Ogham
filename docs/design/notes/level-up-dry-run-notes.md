@@ -101,3 +101,13 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 - ⚑ lu-23: the preview's choices use creation's pickers; later-level picks have one pack shape (07's `atLevels` trait list).
 - ⚑ lu-24 (Q11): a class whose spells come only from books found in play gains no spell at level-up; not a gap.
 - ⚑ lu-25 (Q12 = A): every choice is made before Confirm; there is no "decide later". A player who can't decide leaves the preview, and the level keeps waiting (the notice stays).
+
+## Step 8: Confirm, and what lands on the sheet
+**At the table:** Sister Hale reaches the level where her patron grants a new garb tier, and confirms.
+**Proposed:** the garb tier shows under New abilities with the patron's words; on Confirm the numbers fill the sheet, new abilities show their dots, new spells enter the book, the garb items enter the Pack; one toast "Level N · Undo"; one log line for the GM naming the mentor where there was one.
+**Question 13:** garb items: A into the Pack at once, free, as the pack says; B a notice, the GM hands them over.
+
+**Francis:** "a"
+
+- ⚑ lu-26: Confirm applies everything at once, with one toast and Undo; the GM's log line names the level and the mentor.
+- ⚑ lu-27 (Q13 = A): a patron's garb tier reached at level-up goes into the Pack at once, free, as at creation (#596 item 24).
