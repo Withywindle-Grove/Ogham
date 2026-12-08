@@ -10,10 +10,13 @@
 //   The kindreds passed are the allowed ones only (ka-4), each as the pack wrote it (not the setting's `all`, which
 // already carries the current choice's abilities): `kindredsOf` on Rules for this campaign, `kindredsAllowedAt` on set-up step 3.
 import { gateOf, withRequiredGroups } from './campaignAllowed.ts';
-import { optionGate } from './optionGate.ts';
+import { optionGate, packChoiceKey } from './optionGate.ts';
 import { raceInPlay } from './raceOptions.ts';
 import { switchChoices } from './ruleChoices.ts';
-import type { Choices } from './options.ts';
+import { choiceOf } from './ruleGroups.ts';
+import { readOptions, type Choices } from './options.ts';
+import type { PackEntry } from './packFile.ts';
+import { traitNoteWords } from './ruleText.ts';
 import type { PackAllowing } from './settingChapters.ts';
 
 /** A kindred as the pack wrote it: its id, its name, its fields (byOption and optionalAbilities unread). */
@@ -238,4 +241,75 @@ export function kindredsAllowedAt(packs: readonly (PackAllowing & { entries: rea
     }
   }
   return [...out.values()];
+}
+
+/** An ability's words in the "and N more ›" pop-up (ka-7): its `note` (plain words or blocks), else its `blurb`; '' for none (C5: the name alone). */
+export function abilityWords(data: Record<string, unknown>): string {
+  const note = traitNoteWords(data.note);
+  if (note) return note;
+  return typeof data.blurb === 'string' ? data.blurb.trim() : '';
+}
+
+/** A rule row's line, ready to draw (ka-1, ka-3, ka-7): its words, its pop-up's title, and what it gives (each ability with its fields). */
+export interface RowKindredLine {
+  words: KindredLineWords;
+  title: string;
+  gifts: KindredGift[];
+}
+
+/**
+ * What a screen reads its rule rows' lines from (spec kindred-abilities-line, "The three places that draw the row"):
+ * the allowed kindreds as the packs wrote them, the campaign's choices with the pack keys, and the keys one pack's rule
+ * is held under. `lines` gives a row's lines, each rule read once for its choice (the row draws on every render).
+ */
+export interface KindredReading {
+  lines: (packId: string, rule: { id: string; name: string; choices: RuleInput['choices'] }, current: string | null) => RowKindredLine[];
+}
+
+/** The reading from its three parts (Rules for this campaign and set-up step 3 each build their own). */
+export function kindredReading(kindreds: readonly KindredInput[], choices: Readonly<Choices>, keysOf: (packId: string, optionId: string) => readonly string[]): KindredReading {
+  const kept = new Map<string, RowKindredLine[]>();
+  return {
+    lines(packId, rule, current) {
+      if (kindreds.length === 0) return [];
+      const key = JSON.stringify([packId, rule.id, rule.name, current, rule.choices.map((c) => [c.id, c.name])]);
+      const known = kept.get(key);
+      if (known) return known;
+      const input: RuleInput = { choices: rule.choices, keys: keysOf(packId, rule.id), current };
+      const lines = kindredAbilityLines(kindreds, choices, input).map((line) => {
+        const words = kindredLineWords(line, input);
+        return { words, title: kindredPopUpTitle(rule.name, words.opening), gifts: line.gifts };
+      });
+      kept.set(key, lines);
+      return lines;
+    },
+  };
+}
+
+/**
+ * Set-up step 3's reading (ka-6): the kindreds the picked packs allow (`kindredsAllowedAt`), and their draft choices
+ * as an attached campaign would hold them: each rule's choice (its default when none is made) under its bare id, the
+ * top pack's copy first, and under its pack's keys (`packChoiceKey`, its `metaId` and `refId`; cl-1). The packs come
+ * top of the stack first (`setupOrder`).
+ */
+export function setupKindredReading(packs: readonly (PackAllowing & { packId: string; entries: readonly { name?: string }[] })[]): KindredReading {
+  const choices: Choices = {};
+  const keys = new Map<string, string[]>();
+  for (const pack of packs) {
+    for (const rule of readOptions(pack.entries.filter((e) => e.kind === 'option') as PackEntry[])) {
+      const chosen = choiceOf(rule, pack.optionChoices);
+      const own: string[] = [];
+      if (!(rule.id in choices)) {
+        choices[rule.id] = chosen;
+        own.push(rule.id);
+      }
+      for (const ref of new Set([pack.metaId, pack.refId])) {
+        if (!ref) continue;
+        choices[packChoiceKey(ref, rule.id)] = chosen;
+        own.push(packChoiceKey(ref, rule.id));
+      }
+      keys.set(JSON.stringify([pack.packId, rule.id]), own);
+    }
+  }
+  return kindredReading(kindredsAllowedAt(packs), choices, (packId, optionId) => keys.get(JSON.stringify([packId, optionId])) ?? []);
 }

@@ -11,7 +11,7 @@
 // and a change that hides one sets it back to its default in the same logged change (A1); a change that moves the
 // setting's load method moves the campaign's too, so every load is read again (A3); a pack's presets open a preview,
 // then apply at once with Undo (A8). Each of these is one `rules.setOptions`, and its Undo one more.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import { encumbranceModeOf, ENCUMBRANCE_WORDS, ruleGroupPicksOf, startLevelFixedOf, withRuleGroupPick, type EncumbranceMode } from '../core/campaignSettings.ts';
 import { copyText } from './clipboard.ts';
@@ -53,7 +53,8 @@ import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
-import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { choicesInPlay, forgetCampaignSetting, loadCampaignSetting, ruleChoiceKeys, withPackChoices, type CampaignSetting } from './campaignSetting.ts';
+import { kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
@@ -215,6 +216,13 @@ export function RulesForCampaign({
     // `single` is read when asked, not followed: rotating the tablet doesn't reopen groups.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, user.id, campaign.id, focus]);
+
+  // The kindred abilities each rule gives (ka-1 to ka-6): the kindreds in play as the packs wrote them, the campaign's
+  // choices with the pack keys (cl-1). Read once per setting: the rows draw on every render.
+  const kindreds = useMemo(
+    () => (setting ? kindredReading(kindredsOf(entriesInPlay(setting.all), setting.racesAsWritten ?? []), withPackChoices(setting, choicesInPlay(setting)), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
+    [setting],
+  );
 
   if (!settings) return null;
   const retired = !!campaign.retiredAt;
@@ -508,6 +516,7 @@ export function RulesForCampaign({
       manual={option.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(option)}
+      gives={kindreds?.lines(source.packId, { id: option.id, name: option.name, choices: own.choices ?? option.choices }, decidedAbove(clashes, source.packId, option) ? null : choiceOf(option, source.choices))}
       blocked={whyBlocked(option)}
       onBlocked={(why) => toast({ text: why })}
       onChoose={(choiceId) => chooseOption(source.link, option, choiceId)}
