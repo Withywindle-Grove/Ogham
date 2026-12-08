@@ -33,7 +33,7 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
   return done.value;
 }
 async function undoNewest(person: Person, campaignId: string, type: string) {
-  const eventId = await latestChange(asDb(person), campaignId, type, person.id);
+  const eventId = await latestChange(asDb(person), campaignId, type, person.id, null);
   if (!eventId) throw new Error(`No ${type} to undo.`);
   await ok(as(person, undoChange, { campaignId, eventId, authorUserId: person.id }));
 }
@@ -106,7 +106,7 @@ describe('Buying, selling and lodging in town (M5b step 6e)', () => {
     expect((await as(world.playerA, replyRequest, { request: (await requestOf(world.playerA, campaignId, asked.id))!, accept: false })).ok).toBe(false);
 
     // Buy it made a line, which the generic Undo never removes (hard rule 4; as Add): the line stays, Remove takes it out.
-    const eventId = (await latestChange(asDb(world.playerA), campaignId, 'request.reply', world.playerA.id))!;
+    const eventId = (await latestChange(asDb(world.playerA), campaignId, 'request.reply', world.playerA.id, null))!;
     expect((await as(world.playerA, undoChange, { campaignId, eventId, authorUserId: world.playerA.id })).ok).toBe(false);
     expect((await reedLines(campaignId, reed)).some((l) => l.name === 'Lantern')).toBe(true);
   });

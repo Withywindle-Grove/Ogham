@@ -121,7 +121,7 @@ describe('secret activities as requests (S4-3)', () => {
     const first = await scout(t, 3);
     await ok(as(world.gm, answerRequest, { request: first, answer: yes, activity: { spend: 3 } }));
     expect(await spentOf(t)).toBe(3);
-    const eventId = await latestChange(asDb(world.gm), t.campaignId, 'request.answer', world.gm.id);
+    const eventId = await latestChange(asDb(world.gm), t.campaignId, 'request.answer', world.gm.id, null);
     expect(eventId).not.toBeNull();
     await ok(as(world.gm, undoChange, { campaignId: t.campaignId, eventId: eventId!, authorUserId: world.gm.id }));
     expect(await spentOf(t)).toBe(0);

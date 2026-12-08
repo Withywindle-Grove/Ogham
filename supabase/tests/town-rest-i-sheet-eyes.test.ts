@@ -170,7 +170,11 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
   // Purpose (tri-2): the tap's Undo hides the part and the row again; the player reads nothing of the chapel; the place
   // stays made (only the GM ever sees it).
   it('Undo of the tap hides the part and the row; the place stays made', async () => {
-    expect(await undoTownPart(registry, asDb(world.gm), await userOf(world.gm), campaignId, true)).toBeNull();
+    // The part's own row (#711): the chapel's description, shown on this visit to the town.
+    const before = await visitNow();
+    const chapel = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'tide-chapel').eq('undone', false).single()).id as string;
+    const piece = must(await world.admin.from('place_pieces').select('id').eq('place_id', chapel).eq('kind', 'description').single()).id as string;
+    expect(await undoTownPart(registry, asDb(world.gm), await userOf(world.gm), { campaignId, townId: before.place!.id, visitId: before.id, pieceId: piece }, true)).toBeNull();
     expect(await bodies(world.playerA)).toEqual([]);
     const visit = await visitNow();
     expect((visit.place!.town as Record<string, { shown: boolean }>)['place:tide-chapel']?.shown ?? false).toBe(false);

@@ -141,9 +141,10 @@ export interface ChangeTarget {
 /**
  * The newest change of a kind this person made in the campaign ("inventory.remove"): what a toast's Undo undoes
  * (B23, ruled 2026-10-25; the same Undo as the log, with the same rules). Null when there's none to find. `on`: only a
- * change to that one row (#711), so Undo on Wren's row never reaches Ash's; `null` means any row.
+ * change to that one row (#711), so Undo on Wren's row never reaches Ash's. Required: a caller that means any row
+ * passes `null` and says why at the call.
  */
-export async function latestChange(db: Db, campaignId: string, type: string, userId: string, on: ChangeTarget | null = null): Promise<string | null> {
+export async function latestChange(db: Db, campaignId: string, type: string, userId: string, on: ChangeTarget | null): Promise<string | null> {
   const found = await findLatestChange(db, campaignId, type, userId, on);
   return found.kind === 'found' ? found.eventId : null;
 }
@@ -180,9 +181,9 @@ export type UndoLatest =
  * `runCommand` and `undoChange`, as the log's Undo does. It shows nothing and refreshes nothing: the screen does both.
  * The registry and the database come from the caller, as for `runCommand` (hard rule 6). `on` (#711): the row the
  * toast's change was on, so Undo on one row leaves another row's change of the same kind (the encounter run's Back,
- * review of #647 F4, is one such row); `null` means the newest of the kind on any row.
+ * review of #647 F4, is one such row). Required: `null` (the newest of the kind on any row) only with its reason at the call.
  */
-export async function undoLatest(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, on: ChangeTarget | null = null): Promise<UndoLatest> {
+export async function undoLatest(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, on: ChangeTarget | null): Promise<UndoLatest> {
   // A tap shown at once may still wait for its answer (perf P7b): the newest change is looked for once the queue is empty.
   await whenQueueEmpty(db, campaignId);
   const found = await findLatestChange(db, campaignId, type, user.id, on);
