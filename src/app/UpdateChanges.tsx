@@ -13,6 +13,7 @@ import {
   kindCountWords,
   kindTitleWords,
   moreNotesWords,
+  noKindMatchWords,
   otherGmWords,
   refreshedCountWords,
   refreshedWhereWords,
@@ -51,6 +52,26 @@ function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<str
   }, [group]);
   // One list alone needs no head of its own: the pop-up's title says it.
   const heads = lists.length > 1;
+  // A list the find leaves empty is not drawn, its head included (sdq-3).
+  const shown = lists
+    .map((list) => ({
+      list,
+      rows:
+        list.label === 'Renamed'
+          ? renamed
+              .filter((r) => wanted(r.to.name) || wanted(r.from.name))
+              .map((r) => {
+                const line = renamedLineWords(r.from.name, r.to.name, users.get(`${r.to.kind}/${r.to.packEntryId}`) ?? []);
+                return (
+                  <li key={`${r.to.kind}/${r.to.packEntryId}`}>
+                    <strong>{r.to.name}</strong>
+                    {line && <span className="library__kind-was">{line}</span>}
+                  </li>
+                );
+              })
+          : list.names.filter(wanted).map((name, i) => <li key={`${i}-${name}`}>{name}</li>),
+    }))
+    .filter(({ rows }) => rows.length > 0);
   return (
     <>
       {/* Critique 3: a kind of more than 50 has a find field at its head. */}
@@ -62,32 +83,22 @@ function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<str
           <input id={findId} className="field__input" type="search" autoComplete="off" placeholder={findKindWords(group.words)} value={find} onChange={(e) => setFind(e.target.value)} />
         </div>
       )}
-      {lists.map((list) => {
-        const rows =
-          list.label === 'Renamed'
-            ? renamed
-                .filter((r) => wanted(r.to.name) || wanted(r.from.name))
-                .map((r) => {
-                  const line = renamedLineWords(r.from.name, r.to.name, users.get(`${r.to.kind}/${r.to.packEntryId}`) ?? []);
-                  return (
-                    <li key={`${r.to.kind}/${r.to.packEntryId}`}>
-                      <strong>{r.to.name}</strong>
-                      {line && <span className="library__kind-was">{line}</span>}
-                    </li>
-                  );
-                })
-            : list.names.filter(wanted).map((name, i) => <li key={`${i}-${name}`}>{name}</li>);
-        return (
-          <section key={list.label} aria-label={heads ? list.label : undefined}>
-            {heads && <p className="label">{list.label}</p>}
-            {/* Keyed by its rows, so a find that changes them swaps the list whole. Taken out one by one, Safari counts
-                the bullets left again after each: 16 s for 9,999 (#476). */}
-            <ul key={rows.map((row) => row.key).join('\n')} className="library__count-list library__kind-list">
-              {rows}
-            </ul>
-          </section>
-        );
-      })}
+      {shown.length === 0 && (
+        // sdq-3 (frame 74-B1): one quiet line, no list headings; a status a screen reader hears.
+        <p className="auth__meta" role="status">
+          {noKindMatchWords(group.words, find)}
+        </p>
+      )}
+      {shown.map(({ list, rows }) => (
+        <section key={list.label} aria-label={heads ? list.label : undefined}>
+          {heads && <p className="label">{list.label}</p>}
+          {/* Keyed by its rows, so a find that changes them swaps the list whole. Taken out one by one, Safari counts
+              the bullets left again after each: 16 s for 9,999 (#476). */}
+          <ul key={rows.map((row) => row.key).join('\n')} className="library__count-list library__kind-list">
+            {rows}
+          </ul>
+        </section>
+      ))}
     </>
   );
 }

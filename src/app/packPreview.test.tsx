@@ -177,6 +177,29 @@ describe('the Update preview (frame 56-5, #318)', () => {
     expect(screen.getByRole('button', { name: 'Items, 9,999 reworded' })).toBeTruthy();
   });
 
+  // Purpose (sdq-3, frame 74-B1): a find that matches nothing shows one quiet line and no list heads; while some lists
+  // still match, a list with no match is not drawn, its head included; the find keeps what was typed.
+  it('shows one line for a find that matches nothing, and leaves out a list with no match', () => {
+    const gone = [{ kind: 'item' as const, packEntryId: 'reed-lamp', name: 'Reed lamp', data: {} }];
+    const many = Array.from({ length: 60 }, (_, i) => ({ kind: 'item' as const, packEntryId: `reed-${i}`, name: `Reed token ${i}`, data: {} }));
+    render(<PackPreview preview={{ mode: 'update', target, pack: read.pack, diff: comparePacks(gone, many), changes: [], campaigns: 1 }} busy={false} onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Items, 1 removed, 60 new' }));
+    const dialog = screen.getByRole('dialog');
+    const findField = screen.getByRole('searchbox', { name: 'Find an item' });
+    expect(dialog.textContent).toContain('Removed');
+    expect(dialog.textContent).toContain('New');
+    fireEvent.change(findField, { target: { value: 'lamp' } });
+    expect(dialog.querySelectorAll('li')).toHaveLength(1);
+    expect(dialog.textContent).toContain('Removed');
+    expect(dialog.textContent).not.toContain('New');
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.change(findField, { target: { value: ' quill ' } });
+    expect(screen.getByRole('status').textContent).toBe('No item matches “quill”.');
+    expect(dialog.querySelectorAll('li, ul')).toHaveLength(0);
+    expect(dialog.textContent).not.toContain('Removed');
+    expect((findField as HTMLInputElement).value).toBe(' quill ');
+  });
+
   // Purpose (#476): a find that changes a long list's rows swaps the list whole, never row by row: Safari counts every
   // bullet left again after each row taken out, 16 s for 9,999. One that changes no row leaves the list as it is.
   it('swaps a kind’s list whole when the find changes its rows, and keeps it when it changes none', () => {

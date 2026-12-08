@@ -9,11 +9,13 @@
 //   * Places in your campaigns: "1 takes the book’s new words", "2 keep your words", the mill "Book’s words changed."
 //     and the shed "2 parts players saw kept.", each with Compare; Reed Hollow named as Ada's;
 //   * Why it changed: three notes by date, then "4 more" folded;
-//   * a kind opened: the renames say who uses them; Items, over 50, has a find field that narrows the list;
+//   * a kind opened: the renames say who uses them; Items, over 50, has a find field that narrows the list, and a find
+//     that matches nothing reads "No item matches “quill”." with no list (sdq-3, frame 74-B1 of december/74);
 //   * Compare: the GM's words beside the book's, the book's changed words underlined;
 //   * at 1180 × 820 and 375, light and dark; every target 44 px and 8 px apart, nothing sideways, no serious axe problem.
 //     Saves `test-results/layout-screens/update-grouped-*.png` (58-4), `update-places-*.png` (58-5),
-//     `update-kind-*.png` and `update-renamed-*.png` (58-4, a kind opened) and `update-compare-*.png` (58-6).
+//     `update-kind-*.png` and `update-renamed-*.png` (58-4, a kind opened), `update-find-nothing-*.png` (74-B1) and
+//     `update-compare-*.png` (58-6).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -121,6 +123,13 @@ for (const size of [
         await find.fill('token 9999');
         await expect(dialog.getByRole('listitem')).toHaveCount(1);
         // Axe reads the pop-up narrowed to one row: 9,999 rows outlast its time, and every row is alike.
+        expect(await accessibilityProblems(page)).toEqual([]);
+        // sdq-3 (frame 74-B1): a find that matches nothing shows one quiet line, no list and no head.
+        await find.fill('quill');
+        await expect(dialog.getByRole('status')).toHaveText('No item matches “quill”.');
+        await expect(dialog.getByRole('listitem')).toHaveCount(0);
+        await page.screenshot({ path: `test-results/layout-screens/update-find-nothing-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await find.fill('');
         await page.screenshot({ path: `test-results/layout-screens/update-kind-${size.width}-${scheme}.png` });
