@@ -1074,12 +1074,16 @@ export function SyncTag({ waiting, ageMinutes }: { waiting?: boolean; ageMinutes
 /**
  * The fade on a value a refused or unanswered tap sent back (pst-8; page 71, A2 to A4, D4, P1): the press flash's tint
  * behind the value, fading to none over `--value-return`, once each time `at` changes (when it went back; 0: never).
- * No movement, no words; none under reduced motion; never on a silent go-back (pst-5), whose `at` the screen leaves 0.
+ * No movement, no words; none under reduced motion; never on a silent go-back (pst-5), whose `at` the screen leaves 0;
+ * never for a value that went back before the part was drawn.
  */
 export function ValueReturn({ at, className, children }: { at: number; /** The value's own class: one span, no box added. */ className?: string; children: ReactNode }) {
-  const classes = [className, at > 0 ? 'value-return' : null].filter(Boolean).join(' ');
+  // A value that went back before this was drawn (a row drawn again, the screen opened later) does not fade again.
+  const [atDraw] = useState(at);
+  const fading = at > 0 && at !== atDraw;
+  const classes = [className, fading ? 'value-return' : null].filter(Boolean).join(' ');
   return (
-    <span key={at} className={classes || undefined}>
+    <span key={fading ? at : 0} className={classes || undefined}>
       {children}
     </span>
   );

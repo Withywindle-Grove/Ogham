@@ -80,7 +80,7 @@ const noTaps = () => () => undefined;
 /**
  * A value's tap state, by the keys it shows (`coin:<character>`, `line:<line>`, `carrier:<carrier>`): `waiting` once a
  * tap on any of them has waited a second (pst-2's tag), and `returnedAt`, when one last went back after a refusal or
- * no answer, not silently (pst-8's fade; 0: none since the value was drawn). With `db` null, neither.
+ * no answer, not silently (pst-8's fade; 0: none). With `db` null, neither.
  */
 export function useTapState(db: Db | null, campaignId: string, keys: readonly string[]): { waiting: boolean; returnedAt: number } {
   const list = keys.join('\n');
@@ -95,11 +95,9 @@ export function useTapState(db: Db | null, campaignId: string, keys: readonly st
   const state = useSyncExternalStore(db ? subscribe : noTaps, snapshot, snapshot);
   const [sinceText, backText] = state.split('|');
   const since = sinceText ? Number(sinceText) : null;
-  const back = Number(backText);
-  // A value that went back before it was drawn does not fade when drawn (a screen opened later).
-  const [backAtDraw] = useState(back);
   const late = useLate(since);
-  return { waiting: since !== null && late === since, returnedAt: back !== backAtDraw ? back : 0 };
+  // A part drawn after the value went back does not fade (`ValueReturn` keeps the time it was drawn with).
+  return { waiting: since !== null && late === since, returnedAt: Number(backText) };
 }
 
 /** The waiting time `since` once its second has passed (else null): a timer, so the tag shows without another tap. */

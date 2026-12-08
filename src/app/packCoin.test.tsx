@@ -824,5 +824,10 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     expect(line.querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons');
     expect(line.querySelector('.value-return')).toBeTruthy();
     expect(purseOf(wren)).toEqual({ heron: 8 });
+    // The fade is once: the coin line drawn again later (after the stash's screen) does not fade again.
+    await user.click(screen.getByRole('button', { name: /^Party stash/ }));
+    await screen.findByRole('region', { name: 'Party stash' });
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    expect((await coinRow()).querySelector('.value-return')).toBeNull();
   });
 });

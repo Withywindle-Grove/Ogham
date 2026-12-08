@@ -13,7 +13,7 @@ import { NO_ANSWER, type WentBack } from '../core/commandQueue.ts';
 import { notAllowed, ok, RETIRED, stale, type CommandResult } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { ToastHost, useToast } from '../ui/ToastHost.tsx';
-import { ARCHIVED_WORDS, NOT_ALLOWED_WORDS, STALE_WORDS, useTapToast, wentBackWords } from './tapShown.tsx';
+import { ARCHIVED_WORDS, NOT_ALLOWED_WORDS, STALE_WORDS, useTapState, useTapToast, wentBackWords } from './tapShown.tsx';
 
 const went = vi.hoisted(() => ({ back: null as WentBack | null }));
 vi.mock('../core/commandQueue.ts', async (original) => ({ ...(await original<typeof import('../core/commandQueue.ts')>()), lastWentBack: () => went.back }));
@@ -107,5 +107,23 @@ describe("a tap's toast", () => {
     await refused.user.click(screen.getByRole('button', { name: 'Undo' }));
     await refused.answer(stale());
     expect(refused.onUndo).not.toHaveBeenCalled();
+  });
+});
+
+describe("a value's fade (pst-8)", () => {
+  function Coin() {
+    const { returnedAt } = useTapState(db, 'camp-reed', ['coin:wren']);
+    return <span data-testid="returned">{returnedAt}</span>;
+  }
+
+  // Purpose: a value that went back after a refusal or no answer fades; one that went back silently (pst-5) never does.
+  it('gives the time it went back for the fade, and none for a silent go-back', () => {
+    went.back = { reason: 'refused', silent: false, message: 'No.', at: 1234 };
+    render(<Coin />);
+    expect(screen.getByTestId('returned').textContent).toBe('1234');
+    cleanup();
+    went.back = { reason: 'refused', silent: true, message: 'No.', at: 1234 };
+    render(<Coin />);
+    expect(screen.getByTestId('returned').textContent).toBe('0');
   });
 });
