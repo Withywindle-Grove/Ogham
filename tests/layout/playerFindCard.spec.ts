@@ -85,8 +85,18 @@ test.describe('the find card on the Player tab (K18c)', () => {
     expect((await head.boundingBox())!.y).toBeGreaterThan(top.y);
     // Scrolled down: the next find grows the card, and the row in the middle of the screen keeps its place.
     await page.evaluate(() => window.scrollTo(0, 400));
-    // The element in the middle of the screen: the row her eye is on.
-    await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)?.setAttribute('data-eye', ''));
+    // The row her eye is on: the first of the tab's own rows (a box with no box inside it, outside the card) at or below
+    // the middle of the screen. Not simply the element at the middle point: where that falls in a gap between rows, it
+    // is the pane that holds the card too, which moves with the card by design.
+    await page.evaluate(() => {
+      const mid = window.innerHeight / 2;
+      const rows = [...document.querySelectorAll('.player__pane *')].filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.height > 0 && box.bottom > mid && el.children.length === 0 && !el.closest('.find-card-host');
+      });
+      rows.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+      rows[0]?.setAttribute('data-eye', '');
+    });
     const target = page.locator('[data-eye]');
     const was = (await target.boundingBox())!;
     await arrives(page, 'Silver key');
