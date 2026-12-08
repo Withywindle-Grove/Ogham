@@ -195,9 +195,9 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
 
 /**
  * Whether a pop-up's words are longer than it (FX2-7, #748; frame 72-B3): the part that scrolls (the card, or Side's
- * body) holds more than it shows. Exported for the tests.
+ * body) holds more than it shows.
  */
-export function overflows(card: HTMLElement): boolean {
+function overflows(card: HTMLElement): boolean {
   const scroller = card.querySelector<HTMLElement>(':scope > .dialog__side-body') ?? card;
   return scroller.scrollHeight > scroller.clientHeight + 1;
 }

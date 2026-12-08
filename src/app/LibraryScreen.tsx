@@ -268,7 +268,20 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     setCard(null);
   }
 
+  /**
+   * One import at a time (B11): a file picked while one runs is answered by the toast and read no further. The labels
+   * say it on a tap; this says it for a file picked through the input itself, which takes focus by keyboard, where Enter
+   * opens the picker past the label (the #764 review, V8). Read before the file, which would clear the running bundle.
+   */
+  function oneAtATime(event: ChangeEvent<HTMLInputElement>): boolean {
+    if (card?.state !== 'running') return false;
+    event.target.value = '';
+    toast({ text: oneAtATimeWords(card.name, card.step) });
+    return true;
+  }
+
   async function startUpdate(target: LibraryPack, event: ChangeEvent<HTMLInputElement>) {
+    if (oneAtATime(event)) return;
     const pack = await readFile(event);
     if (!pack) return;
     const made = await updatePreview(db, target, pack);
@@ -504,6 +517,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
               type="file"
               // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
               onChange={async (event) => {
+                if (oneAtATime(event)) return;
                 const pack = await readFile(event);
                 if (pack) openPreview({ mode: 'import', pack });
               }}

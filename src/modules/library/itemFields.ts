@@ -104,8 +104,9 @@ function qualitiesOf(data: Record<string, unknown>): string[] {
   const keyOf = (q: string) => (withFigures(q)?.word ?? q).toLowerCase();
   for (const q of all) {
     const at = kept.findIndex((k) => keyOf(k) === keyOf(q));
-    if (at < 0) kept.push(q);
-    else if (withFigures(q) && !withFigures(kept[at]!)) kept[at] = q;
+    const before = kept[at];
+    if (before === undefined) kept.push(q);
+    else if (withFigures(q) && !withFigures(before)) kept[at] = q;
   }
   return kept;
 }
@@ -113,7 +114,7 @@ function qualitiesOf(data: Record<string, unknown>): string[] {
 /** Whether an item is treasure: its category a key of a rules set's `treasureWeights`, or marked `treasure: true`. */
 function isTreasure(category: string, data: Record<string, unknown>, rulesSets: readonly Record<string, unknown>[]): boolean {
   if (data.treasure === true) return true;
-  return category !== '' && rulesSets.some((r) => isRecord(r.encumbrance) && isRecord(r.encumbrance.treasureWeights) && category in r.encumbrance.treasureWeights);
+  return category !== '' && rulesSets.some((r) => isRecord(r.encumbrance) && isRecord(r.encumbrance.treasureWeights) && Object.hasOwn(r.encumbrance.treasureWeights, category));
 }
 
 function kindOf(category: string, data: Record<string, unknown>, rulesSets: readonly Record<string, unknown>[]): ItemKind {

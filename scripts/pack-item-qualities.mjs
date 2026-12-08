@@ -3,8 +3,9 @@
 // writes out in full. The app matches a name without regard to case, and a quality whose first word is followed by
 // figures ("Missile (40/80/160)") by that word; a quality no rules set names shows its name alone. So:
 // - a note for an `itemQualities` that isn't a list, or an entry of it that isn't `{ name, text }` in words;
-// - a note, once a quality, for an item's quality (its `qualities`, its weapon's and its armour's, its `weaponTags`) that
-//   no `itemQualities` entry in the file names, with the items that carry it.
+// - a note, once a quality, for an item's quality (its `qualities`, its weapon's and its armour's, its `weaponTags`, and
+//   "Two-handed" for `hands: 2`, as the app reads them) that no `itemQualities` entry in the file names, with the items
+//   that carry it.
 // Notes only; nothing blocks an import. Used by scripts/pack-format.mjs; tested in scripts/pack-item-qualities.test.mjs.
 // Every name in the tests is made up.
 
@@ -20,11 +21,11 @@ export function qualityKey(quality) {
   return (found ? found[1] : quality).toLowerCase();
 }
 
-/** An item's qualities as the app reads them. */
+/** An item's qualities as the app reads them (src/modules/library/itemFields.ts, qualitiesOf): "Two-handed" for `hands: 2`. */
 function qualitiesOf(item) {
   const weapon = isObject(item.weapon) ? item.weapon : {};
   const armour = isObject(item.armour) ? item.armour : {};
-  return [...words(item.qualities), ...words(weapon.qualities), ...words(armour.qualities), ...words(item.weaponTags)];
+  return [...words(item.qualities), ...words(weapon.qualities), ...words(armour.qualities), ...words(item.weaponTags), ...(item.hands === 2 ? ['Two-handed'] : [])];
 }
 
 /** The item qualities' words on each rules set, and the items' qualities no rules set names (FX2-8). */

@@ -4,8 +4,7 @@
 // levels, the frame's long name wrapping beside its stepper, the foot), and a prayer caster (the whole list, every spell
 // its own row, the chosen first and bold: page 72, 72-C1, fx2-14); then messy data: a count of 9 with 0 beside it, a level with nothing to choose (it says
 // "Nothing to choose at level 2."), and an empty book (its note alone: no level line, no slot counted at the foot).
-// The level's line and the empty book are two of Francis's three fixes of 2026-11-18 (the third, the fold's square, went
-// with the fold, fx2-14).
+// The level's line and the empty book are Francis's fixes of 2026-11-18; every spell is its own row (fx2-14).
 // Last, the first spells open (FS1; page 46, 46A and 46B, approved 2026-11-26): Prepare one of 2 chosen with the long
 // spell and a slot empty, and the Magic tab's Prepare row and empty row in that state.
 import type { ReactElement, ReactNode } from 'react';

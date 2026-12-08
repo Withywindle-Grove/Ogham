@@ -7,7 +7,7 @@ import { itemQualityNotes } from './pack-item-qualities.mjs';
 describe('the checker reads "Two-handed" for hands: 2, as the app does', () => {
   // Purpose: a two-handed item in a pack whose rules sets give "Two-handed" no words gets the checker's note; with the
   // words given, no note.
-  it.fails('notes "Two-handed" with no words, and not with words', () => {
+  it('notes "Two-handed" with no words, and not with words', () => {
     const pole = { id: 'reed-pole', name: 'Reed pole', category: 'weapon', hands: 2, weapon: { damage: '1d6' } };
     expect(itemQualityNotes({ rulesSets: [{ id: 'fen-rules', itemQualities: [] }], items: [pole] })).toEqual([
       'Item quality "Two-handed" (on "reed-pole") has no words in any rules set\'s itemQualities; the item\'s pop-up shows its name alone.',

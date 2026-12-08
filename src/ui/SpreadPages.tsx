@@ -245,6 +245,12 @@ export function SpreadPages({ name, blocks, source, foot, level, links }: { name
 
   const pages = laid?.pages ?? [];
   const count = pages.length;
+  const turning = count > 1;
+  // The first lay measures before the side chevrons' columns exist (they come with more than one page): once they do,
+  // the pages are laid again at the width the words now have (the #764 review, V9), not only when the fonts are ready.
+  useLayoutEffect(() => {
+    if (turning && !sheet) lay();
+  }, [turning, sheet, lay]);
   const shown = Math.min(at, Math.max(0, count - 1));
   const page = pages[shown] ?? [];
   useLayoutEffect(() => {
@@ -292,7 +298,6 @@ export function SpreadPages({ name, blocks, source, foot, level, links }: { name
       // None past either end: the chevron's place kept empty, so the words do not move (finding 23).
       <span className="spread-pages__side spread-pages__side--none" aria-hidden="true" />
     );
-  const turning = count > 1;
   const pageWords = turning ? (sheet ? `${shown + 1} of ${count}` : `Page ${shown + 1} of ${count}`) : null;
 
   return (
