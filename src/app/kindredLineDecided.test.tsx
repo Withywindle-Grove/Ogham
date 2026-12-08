@@ -33,7 +33,7 @@ afterEach(() => cleanup());
 describe('a row “Decided above” (Francis 2026-12-08)', () => {
   // Purpose: when another pack decides the rule's group, the losing pack's row still says what its own choice in
   // force gives: "Also gives …", not "Choosing On also gives …".
-  it.fails('Rules for this campaign: the line says what that pack’s own choice gives now', async () => {
+  it('Rules for this campaign: the line says what that pack’s own choice gives now', async () => {
     type Entry = { kind: string; data: Record<string, unknown> };
     const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
     const attach = (id: string, name: string, entries: Entry[], choices: Record<string, string>) => {

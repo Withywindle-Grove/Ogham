@@ -5,12 +5,18 @@
 // choice of R, the other rules at the campaign's choices. So both ways a pack writes it count (`optionalAbilities`
 // behind `whenOption`, a `byOption`'s abilities; ka-2), a key naming several choices counts for each (of-12), a key
 // with no choice reads the `on` choice, and a cross-pack key counts on the rule of the pack it names (cl-1), as long
-// as the rule's `keys` hold its pack's key (campaignSetting.ts `ruleChoiceKeys`). Lifted limits and score changes are
-// never on a line: only abilities are compared. An ability the kindred has by its own `abilities` is never given.
+// as the rule's `keys` hold its pack's key (campaignSetting.ts `ruleChoiceKeys`). The abilities are then read one step
+// further, as the app reads a kindred (`withAbilitiesInPlay`, plf-11): an ability whose own `option` is not in force is
+// not in play. So a kindred's own ability behind its own `option` is a third way a rule gives (ka-2, Francis
+// 2026-12-08); a plain own ability (no `option`) is never given. Lifted limits and score changes are never on a line:
+// only abilities are compared.
 //   The kindreds passed are the allowed ones only (ka-4), each as the pack wrote it (not the setting's `all`, which
 // already carries the current choice's abilities): `kindredsOf` on Rules for this campaign, `kindredsAllowedAt` on set-up step 3.
+// Both give them in alphabetical order by kindred name (Francis 2026-12-08, as creation's Kindred step, cs-38): the
+// row's line, its pop-up's headings and the "Change <rule>?" sentences. A kindred's abilities keep the pack's order.
+import { alphabetical } from '../characters/creationOrder.ts';
 import { gateOf, withRequiredGroups } from './campaignAllowed.ts';
-import { optionGate, packChoiceKey } from './optionGate.ts';
+import { optionGate, packChoiceKey, withAbilitiesInPlay } from './optionGate.ts';
 import { raceInPlay } from './raceOptions.ts';
 import { switchChoices } from './ruleChoices.ts';
 import { choiceOf } from './ruleGroups.ts';
@@ -34,7 +40,10 @@ export interface RuleInput {
    * reads) and its pack's keys (`packChoiceKey`), so every key form reads the choice being tried.
    */
   keys: readonly string[];
-  /** The rule's current choice; null when a clash callout decides it ("Decided above"): every giving choice then reads "Choosing …". */
+  /**
+   * The rule's current choice: on a row "Decided above", that pack's own choice in force (`choiceInPlay` with the
+   * pack's id; Francis 2026-12-08). Null when none is known: every giving choice then reads "Choosing …".
+   */
   current: string | null;
 }
 
@@ -44,14 +53,14 @@ export interface GivenAbility {
   data: Record<string, unknown>;
 }
 
-/** One kindred on a line: its name and the abilities given, in the pack's order. */
+/** One kindred on a line: its name and the abilities given, in the pack's order. Kindreds come alphabetically. */
 export interface KindredGift {
   id: string;
   name: string;
   abilities: GivenAbility[];
 }
 
-/** One line of a rule's row: the choices that give the same, and what they give, kindreds in the pack's order. */
+/** One line of a rule's row: the choices that give the same, and what they give, kindreds in the order passed (alphabetical). */
 export interface KindredLine {
   /** The choices' ids, in the rule's order. */
   choices: string[];
@@ -62,9 +71,14 @@ export interface KindredLine {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The kindred's abilities, by name, read for these choices, each with its fields; in the order `raceInPlay` keeps. */
+/**
+ * The kindred's abilities in play, by name, read for these choices, each with its fields; in the order `raceInPlay`
+ * keeps. Read as the app reads a kindred: `raceInPlay`, then `withAbilitiesInPlay` (an ability whose own `option` is
+ * not in force is left out; plf-11).
+ */
 function abilitiesAt(kindred: KindredInput, choices: Readonly<Choices>): Map<string, Record<string, unknown>> {
-  const list = raceInPlay(kindred.data, choices).abilities;
+  const [inPlay] = withAbilitiesInPlay([{ kind: 'race', data: raceInPlay(kindred.data, choices) }], choices);
+  const list = inPlay?.data.abilities;
   const out = new Map<string, Record<string, unknown>>();
   for (const ability of Array.isArray(list) ? list : []) {
     if (isRecord(ability) && typeof ability.name === 'string' && ability.name.trim() && !out.has(ability.name)) out.set(ability.name, ability);
@@ -72,9 +86,16 @@ function abilitiesAt(kindred: KindredInput, choices: Readonly<Choices>): Map<str
   return out;
 }
 
-/** The names of the kindred's own abilities: never "given". */
-const ownNames = (kindred: KindredInput): Set<string> =>
-  new Set((Array.isArray(kindred.data.abilities) ? kindred.data.abilities : []).flatMap((a) => (isRecord(a) && typeof a.name === 'string' ? [a.name] : [])));
+/**
+ * The names of the kindred's plain own abilities (no `option` of their own): never "given". An own ability behind its
+ * own `option` is given by the choice that puts it in play (Francis 2026-12-08).
+ */
+const plainOwnNames = (kindred: KindredInput): Set<string> =>
+  new Set(
+    (Array.isArray(kindred.data.abilities) ? kindred.data.abilities : []).flatMap((a) =>
+      isRecord(a) && typeof a.name === 'string' && !(typeof a.option === 'string' && a.option.trim()) ? [a.name] : [],
+    ),
+  );
 
 /** The campaign's choices with the rule at this choice, under every key it is held by. */
 const withRule = (choices: Readonly<Choices>, rule: RuleInput, choiceId: string): Choices => ({ ...choices, ...Object.fromEntries(rule.keys.map((k) => [k, choiceId])) });
@@ -86,10 +107,14 @@ const withRule = (choices: Readonly<Choices>, rule: RuleInput, choiceId: string)
  */
 export function kindredAbilityLines(kindreds: readonly KindredInput[], choices: Readonly<Choices>, rule: RuleInput): KindredLine[] {
   if (rule.choices.length < 2 || rule.keys.length === 0) return [];
-  const read = kindreds.map((kindred) => ({ kindred, own: ownNames(kindred), at: rule.choices.map((c) => abilitiesAt(kindred, withRule(choices, rule, c.id))) }));
+  const atChoice = rule.choices.map((c) => withRule(choices, rule, c.id));
+  // Per kindred: its plain own abilities, and its abilities in play at each of the rule's choices, in the rule's order.
+  const perKindred = kindreds.map((kindred) => ({ kindred, plainOwn: plainOwnNames(kindred), byChoice: atChoice.map((at) => abilitiesAt(kindred, at)) }));
   const giftsOf = (index: number): KindredGift[] =>
-    read.flatMap(({ kindred, own, at }) => {
-      const abilities = [...at[index]!].filter(([name]) => !own.has(name) && at.some((other, i) => i !== index && !other.has(name))).map(([name, data]) => ({ name, data }));
+    perKindred.flatMap(({ kindred, plainOwn, byChoice }) => {
+      const here = byChoice[index];
+      if (!here) return [];
+      const abilities = [...here].filter(([name]) => !plainOwn.has(name) && byChoice.some((other, i) => i !== index && !other.has(name))).map(([name, data]) => ({ name, data }));
       return abilities.length > 0 ? [{ id: kindred.id, name: kindred.name, abilities }] : [];
     });
   const sameAs = (gifts: KindredGift[]) => JSON.stringify(gifts.map((g) => [g.id, g.abilities.map((a) => a.name)]));
@@ -211,16 +236,21 @@ export function kindredChangeWords(changes: readonly KindredChange[]): string[] 
 /**
  * The allowed kindreds as the pack wrote them, on Rules for this campaign: the races among the campaign's entries in
  * play (`entriesInPlay` of the setting's `all`, as `kindsIn` reads it), each the copy the stack keeps, its fields read
- * from the raw entries (the same pack and id). In the setting's order.
+ * from the raw entries (the same pack and id). In alphabetical order by name (`alphabetical`, cs-38): `packOrder`, the
+ * campaign's pack ids in stack order (`stackOrder`), decides between two of one name. Not the setting's order, which
+ * is by database row id.
  */
 export function kindredsOf(
   inPlay: readonly { kind: string; packId: string; packEntryId: string; name: string }[],
   raw: readonly { kind: string; packId: string; packEntryId: string; data: Record<string, unknown> }[],
+  packOrder: readonly string[] = [],
 ): KindredInput[] {
-  return inPlay.flatMap((entry) => {
-    if (entry.kind !== 'race') return [];
-    const own = raw.find((r) => r.kind === 'race' && r.packId === entry.packId && r.packEntryId === entry.packEntryId);
-    return own ? [{ id: entry.packEntryId, name: entry.name, data: own.data }] : [];
+  return alphabetical(
+    inPlay.filter((entry) => entry.kind === 'race'),
+    packOrder,
+  ).flatMap((entry) => {
+    const asWritten = raw.find((r) => r.kind === 'race' && r.packId === entry.packId && r.packEntryId === entry.packEntryId);
+    return asWritten ? [{ id: entry.packEntryId, name: entry.name, data: asWritten.data }] : [];
   });
 }
 
@@ -228,7 +258,7 @@ export function kindredsOf(
  * The kindreds set-up step 3 allows, as the pack wrote them (kindred abilities line, ka-4): a race some attached pack
  * allows through the gate `kindsAllowed` reads (`optionGate(entry, choices, gate).inPlay`). One per id: the first copy
  * in the packs' order, so the caller passes them top of the stack first. Its name is its entry's `name`, else its
- * data's, else its id.
+ * data's, else its id. In alphabetical order by that name (cs-38); two of one name keep the packs' order.
  */
 export function kindredsAllowedAt(packs: readonly (PackAllowing & { entries: readonly { name?: string }[] })[]): { id: string; name: string; data: Record<string, unknown> }[] {
   const out = new Map<string, { id: string; name: string; data: Record<string, unknown> }>();
@@ -236,18 +266,22 @@ export function kindredsAllowedAt(packs: readonly (PackAllowing & { entries: rea
     const gate = gateOf(pack);
     for (const entry of pack.entries) {
       if (entry.kind !== 'race' || out.has(entry.packEntryId) || !optionGate(entry, pack.optionChoices, gate).inPlay) continue;
-      const named = (entry as { name?: unknown }).name ?? entry.data.name;
+      const named = entry.name ?? entry.data.name;
       out.set(entry.packEntryId, { id: entry.packEntryId, name: typeof named === 'string' && named.trim() ? named : entry.packEntryId, data: entry.data });
     }
   }
-  return [...out.values()];
+  return alphabetical([...out.values()]);
 }
 
-/** An ability's words in the "and N more ›" pop-up (ka-7): its `note` (plain words or blocks), else its `blurb`; '' for none (C5: the name alone). */
+/**
+ * An ability's words in the "and N more ›" pop-up (ka-7): its `note` (plain words or blocks), else its `blurb`, else
+ * its `summary`, as creation reads them (`abilitiesByKind`); '' for none (C5: the name alone).
+ */
 export function abilityWords(data: Record<string, unknown>): string {
   const note = traitNoteWords(data.note);
   if (note) return note;
-  return typeof data.blurb === 'string' ? data.blurb.trim() : '';
+  const plain = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  return plain(data.blurb) || plain(data.summary);
 }
 
 /** A rule row's line, ready to draw (ka-1, ka-3, ka-7): its words, its pop-up's title, and what it gives (each ability with its fields). */
@@ -291,24 +325,29 @@ export function kindredReading(kindreds: readonly KindredInput[], choices: Reado
  * as an attached campaign would hold them: each rule's choice (its default when none is made) under its bare id, the
  * top pack's copy first, and under its pack's keys (`packChoiceKey`, its `metaId` and `refId`; cl-1). The packs come
  * top of the stack first (`setupOrder`).
+ *   A limit (review of #793): when two picked packs hold an option of one id, the bare id goes to the top pack's copy
+ * here, while an attached campaign gives it to the first copy in its entries (`ruleChoiceKeys`), which is by database
+ * row id. So the line can sit on the other pack's row once the campaign is made. No pack does this today.
  */
 export function setupKindredReading(packs: readonly (PackAllowing & { packId: string; entries: readonly { name?: string }[] })[]): KindredReading {
   const choices: Choices = {};
   const keys = new Map<string, string[]>();
   for (const pack of packs) {
+    // Cast: `readOptions` reads only `kind`, `packEntryId` and `data` of an option entry, which every pack entry has;
+    // set-up's entries are `PackEntry`s, typed loosely here so a caller may pass the gate's shape.
     for (const rule of readOptions(pack.entries.filter((e) => e.kind === 'option') as PackEntry[])) {
       const chosen = choiceOf(rule, pack.optionChoices);
-      const own: string[] = [];
-      if (!(rule.id in choices)) {
+      const heldUnder: string[] = [];
+      if (!Object.hasOwn(choices, rule.id)) {
         choices[rule.id] = chosen;
-        own.push(rule.id);
+        heldUnder.push(rule.id);
       }
       for (const ref of new Set([pack.metaId, pack.refId])) {
         if (!ref) continue;
         choices[packChoiceKey(ref, rule.id)] = chosen;
-        own.push(packChoiceKey(ref, rule.id));
+        heldUnder.push(packChoiceKey(ref, rule.id));
       }
-      keys.set(JSON.stringify([pack.packId, rule.id]), own);
+      keys.set(JSON.stringify([pack.packId, rule.id]), heldUnder);
     }
   }
   return kindredReading(kindredsAllowedAt(packs), choices, (packId, optionId) => keys.get(JSON.stringify([packId, optionId])) ?? []);
