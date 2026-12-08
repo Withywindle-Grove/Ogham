@@ -89,3 +89,15 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 - ⚑ lu-20: the preview is the four groups above, every line with its source and Rules ›.
 - ⚑ lu-21 (Q9 = C): pack work gives each such ability its level, so the preview lists it; until a pack is updated, the preview also offers "Read your class's level rules ›". Pack task.
 - ⚑ lu-22 (Q10): the player confirms alone; the GM sees the log line (05 as written).
+
+## Step 7: choices at the new level
+**At the table:** Odo and Wren each have something to pick.
+**Proposed:** the preview's Choices to make, one row each, with creation's pickers: Learn a spell (`learnByLevel`), a new cantrip (page 68's approved frames), a trait pick at this level (G-263), minor spells only (#688), skill points to spend, a roll for a new rune. Technical call (the designer's; no screen change): later-level picks use one pack shape, 07's trait list with `atLevels`; fae-woodland's fighter talents move to it (pack task).
+**Question 11:** fae-woodland's magician gains no new spells at level-up, because its spells come from books found in play: right or a gap? **Question 12:** A every choice before Confirm; B Confirm now, open choices to a "To finish" notice.
+
+**Francis:** "11. correct"
+**Francis:** "12. A; if the player can't decide and wants to wait on leveling, they can, but there's no "decide later" option"
+
+- ⚑ lu-23: the preview's choices use creation's pickers; later-level picks have one pack shape (07's `atLevels` trait list).
+- ⚑ lu-24 (Q11): a class whose spells come only from books found in play gains no spell at level-up; not a gap.
+- ⚑ lu-25 (Q12 = A): every choice is made before Confirm; there is no "decide later". A player who can't decide leaves the preview, and the level keeps waiting (the notice stays).
