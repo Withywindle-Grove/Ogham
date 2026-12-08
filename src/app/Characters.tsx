@@ -13,7 +13,7 @@ import { speedMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
-import { alignmentAbout, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
+import { alignmentAbout, conModifierApplies, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CampaignHeading } from './CampaignHeading.tsx';
 import { PartyList } from './PartyList.tsx';
@@ -604,13 +604,15 @@ function CreateCharacterSteps({
     if (!fill || !explainDraft || !setting) return null;
     return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses, classAc) : explainDraft(fill) };
   };
-  // The HP prompt says what to roll and what to add (A6; words batch 1, §2).
+  // The HP prompt says what to roll and what to add (A6; words batch 1, §2); nothing to add from a level whose class
+  // row stops the modifier (#562), so the roll alone is the hit points.
+  const hpScoreModifier = chosen && conModifierApplies(chosen.klass.data, level) ? hpModifierOf(guidedFills) : null;
   const hpAsk = rules && hpRequiredOf(rules.settings)
-    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: hpModifierOf(guidedFills) }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
+    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: hpScoreModifier }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
     : null;
   // Who they are (cr-12): the roll typed, the class's dice and the HP modifier shown, the pack's minimum applied.
   // The modifier's ability by its full name ("for your Grit", after-test A7/A9).
-  const hpModifier = hitDice ? hpModifierOf(guidedFills) : null;
+  const hpModifier = hitDice ? hpScoreModifier : null;
   const hpRule: HpRoll | null =
     chosen && setting && hpAsk
       ? {

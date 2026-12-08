@@ -8,13 +8,30 @@ const filled = { attack: 19, hitDice: '1d8', 'abilityModifiers.MUS': { melee: 0,
 describe('the Combat tiles (sr-1)', () => {
   it('each tile has a caption saying what it is: hit dice and modifier, what is worn, the XP to the next level', () => {
     // Purpose: no tile on the full sheet is a bare number.
-    expect(hpCaption(filled, null, short)).toBe('1d8, MUS +1');
+    expect(hpCaption(filled, null, 1, short)).toBe('1d8, MUS +1');
     expect(acTileCaption([{ name: 'Reed coat', slot: 'armour', armour: 12 }], filled, short, 'ascending')).toBe('Reed coat, NIM +1');
     expect(acTileCaption([], filled, short, 'descending')).toBe('unarmoured, NIM −1');
     expect(acTileCaption([], filled, short, 'ascending', true)).toBe('set by hand');
     expect(levelCaption(0, 1, { levels: [{ level: 2, xp: 2000 }] })).toBe('0 / 2,000 XP');
     expect(levelCaption(2500, 2, { levels: [{ level: 2, xp: 2000 }] })).toBe('2,500 XP');
     expect(levelCaption(null, 1, null)).toBe('');
+  });
+});
+
+// #562 (M1): an invented class whose level 10 row stops the score's hit point modifier.
+describe('the hit point caption where a class row stops the modifier (#562)', () => {
+  const fenKeeper = { progression: [{ level: 9, hitDice: '9d8' }, { level: 10, hitDice: '9d8+2', conModifierApplies: false }] };
+
+  it('at level 9 (no flag) the caption names the modifier; at level 10 (flag false) the hit dice alone', () => {
+    // Purpose: from the row that says the modifier stops, the caption adds nothing wrong; the row before is as today.
+    expect(hpCaption({ ...filled, hitDice: '9d8' }, fenKeeper, 9, short)).toBe('9d8, MUS +1');
+    expect(hpCaption({ ...filled, hitDice: '9d8+2' }, fenKeeper, 10, short)).toBe('9d8+2');
+  });
+
+  it('a pack with no flag at all keeps the modifier at every level', () => {
+    // Purpose: a pack that never says the modifier stops reads as today.
+    const plain = { progression: [{ level: 9, hitDice: '9d8' }, { level: 10, hitDice: '9d8+2' }] };
+    expect(hpCaption({ ...filled, hitDice: '9d8+2' }, plain, 10, short)).toBe('9d8+2, MUS +1');
   });
 });
 
