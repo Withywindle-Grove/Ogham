@@ -26,6 +26,16 @@ describe('the light a cast starts (SB-8)', () => {
     expect(at({ lightTypeId: 'fen-glow', duration: { value: 3, unit: 'turns' } })).toEqual({ typeId: 'fen-glow', seconds: 3 * TURN, warnSeconds: TURN });
   });
 
+  // #573: the unit is read without regard to case, for the spell's own duration and the light type's.
+  it("reads the spell's and the light type's unit without regard to case", () => {
+    for (const unit of ['Turns', 'TURNS', 'turns']) {
+      expect(at({ lightTypeId: 'fen-glow', duration: { value: 6, unit } })?.seconds).toBe(6 * TURN);
+      expect(at({ lightTypeId: 'fen-glow', duration: { formula: '2 + level', unit } }, 4)?.seconds).toBe(6 * TURN);
+      const capital = new Map([['fen-glow', { ...fenGlow, unit }]]);
+      expect(spellLight({ lightTypeId: 'fen-glow', duration: 'Until dawn' }, ['wardens'], 1, capital, units)).toEqual({ typeId: 'fen-glow', seconds: 6 * TURN, warnSeconds: TURN });
+    }
+  });
+
   it("the spell's duration as a formula is worked out at the caster's level", () => {
     expect(at({ lightTypeId: 'fen-glow', duration: { formula: '2 + level', unit: 'turn' } }, 4)).toEqual({ typeId: 'fen-glow', seconds: 6 * TURN, warnSeconds: TURN });
   });
