@@ -113,6 +113,7 @@ import { campaignChoices, weaponSetup } from "./weaponSetup.ts";
 import { ownedByWeaponSkills } from "../modules/characters/weaponSkills.ts";
 import { languageList } from "../modules/characters/creationGuide.ts";
 import { EntryPanel, useOnline } from "../ui/creation.tsx";
+import { SpreadEntry } from "./SpreadEntry.tsx";
 import {
   acLines,
   acShown,
@@ -837,6 +838,7 @@ export function CharacterSheet({
     sheetOf && (
       <SheetView
         character={sheetOf}
+        linksFrom={{ db, campaignId: sheetOf.campaignId }}
         fieldDefs={fieldDefs}
         showHidden={seesAsGm}
         setting={setting}
@@ -1089,7 +1091,10 @@ function SheetView({
   pins,
   onMovePoints,
   bonusTake,
+  linksFrom,
 }: {
+  /** Where a spread's links read their entries from (FX2-11a): the database and the character's campaign. */
+  linksFrom?: { db: Db; campaignId: string };
   /**
    * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
    * its ask, drawn in the entry's place.
@@ -2727,7 +2732,17 @@ function SheetView({
   return (
     <>
       {body}
-      {entry && (
+      {entry?.spread && linksFrom ? (
+        // A class's or kindred's spread, in pages (FX2-11a; 72-B6, B6b, P3): its own level's row bold.
+        <SpreadEntry
+          db={linksFrom.db}
+          campaignId={linksFrom.campaignId}
+          name={entry.name}
+          spread={entry.spread}
+          level={character.level}
+          onClose={() => setEntry(null)}
+        />
+      ) : entry && (
         // The entry, to read (ct3-11): the creation step's entry, without its Pick; an open class's chip opens that class.
         <EntryPanel
           name={entry.name}
