@@ -1,24 +1,22 @@
 ---
-status: written 2026-12-08 from the `/to-spec` step (Francis's "go", through the coordinator); the test seams agreed by Francis on 2026-12-08 ("Yes, the four seams"; Further Notes, "Seams"); tickets #798 to #805 made; sitting B rulings written in (EB1, EB4, EB7), 2026-12-08. No interview: everything below was ruled at sitting A or on page 74.
+status: written 2026-12-08 from the `/to-spec` step (Francis's "go", through the coordinator); the test seams agreed by Francis on 2026-12-08 ("Yes, the four seams"; Further Notes, "Seams"); tickets #798 to #805 made; sitting B rulings written in (EB1, EB4, EB7), 2026-12-08. EB6 (the free trip back, #803) dropped the same day (Francis, 8 Dec 2026, F-015: "no going back to arrival after leaving"; it replaces ar-1's free trip back). No interview: everything below was ruled at sitting A or on page 74.
 loop: encounter loop B (one spec)
-rulings: docs/design/rulings/encounter-loop-b-a-2026-12-06.md (S1, elb-1 to elb-13, G-113 out, "Page 69 approved", "What follows from those"); docs/design/rulings/small-design-questions-2026-12-08.md (sdq-1, sdq-4, and "For the spec"); 09 lines in docs/09-new/encounter-loop-b-sitting-a.md and on `main` (sdq-1 to sdq-4). Earlier rulings read with them: ar-1, ar-1d to ar-1g (`adventure-arrival-return-2026-12-02.md`), lb-19, fxl-4, p2p-2, p2p-5, dp-5, mc-28a, enc-15, enc-23, dg-12, dg-19, ZS-T9, AS-T4
+rulings: docs/design/rulings/encounter-loop-b-a-2026-12-06.md (S1, elb-1 and elb-2, elb-5 to elb-13 (elb-3 and elb-4 struck by F-015, 8 Dec), G-113 out, "Page 69 approved", "What follows from those"); docs/design/rulings/small-design-questions-2026-12-08.md (sdq-1, sdq-4, and "For the spec"); 09 lines in docs/09-new/encounter-loop-b-sitting-a.md and on `main` (sdq-1 to sdq-4). Earlier rulings read with them: lb-19, fxl-4, p2p-2, p2p-5, dp-5, mc-28a, enc-15, enc-23, dg-12, dg-19, ZS-T9, AS-T4
 intents: docs/intents/encounter-loop-b-2026-12-06.md (accepted)
 mockups: december/69-encounter-loop-b-sitting-a.html, approved 2026-12-07 (Francis the tablet-landscape and PC frames of the chosen options; Claude the phone frames 69-9, 69-15, 69-19; findings 1, 3 and 13 applied). december/74-small-design-questions.html, approved 2026-12-08 (Francis the tablet, Claude the phone), frames 74-C1 to 74-C3 and 74-P7: they replace frame 69-13 C's "after", which is not redrawn
-order: EB1 first (the pack fields and readers). Then the migration-free rows (EB2 to EB5) side by side where they share no file. The three rows that need the database (EB6, EB7, EB8) wait: no migration enters this loop while the performance loop (pull request 736) is open, and their database half is built on Home One
-migrations: three needed (EB6, EB7, EB8; flagged, see Further Notes, "Migrations")
+order: EB1 first (the pack fields and readers). Then the migration-free rows (EB2 to EB5) side by side where they share no file. The two rows that need the database (EB7, EB8) wait: no migration enters this loop while the performance loop (pull request 736) is open, and their database half is built on Home One
+migrations: two needed (EB7, EB8; flagged, see Further Notes, "Migrations")
 ---
 
-# Spec: encounter loop B (arriving at an Area, the trip back, locks, and what a person carries)
+# Spec: encounter loop B (arriving at an Area, the method from its mode, locks, and what a person carries)
 
-The GM starts an expedition at an Area's arrival place with one tap, and the Area's `mode` fills in the exploration method. The trip back to an arrival place reads "No time" and moves no clock. Crossing into an Area of another mode changes the method by itself; the GM can also change it by hand. A locked way names its key and who carries it, and stays open once the GM says Yes. A way that opens after an event opens by the GM's "Open the way". Coin a person carries is a row on her sheet, sent like a find's coin. An entry of the setting named from a place reads like its same-pack twin. Every example is invented ("Saltwick Island", "The Sunken Mill", "Mother Sedge", "Wren", "herons").
+The GM starts an expedition at an Area's arrival place with one tap, and the Area's `mode` fills in the exploration method. Crossing into an Area of another mode changes the method by itself; the GM can also change it by hand. A locked way names its key and who carries it, and stays open once the GM says Yes. A way that opens after an event opens by the GM's "Open the way". Coin a person carries is a row on her sheet, sent like a find's coin. An entry of the setting named from a place reads like its same-pack twin. Every example is invented ("Saltwick Island", "The Sunken Mill", "Mother Sedge", "Wren", "herons").
 
 ## Problem Statement
 
 **Starting at an Area is a hunt.** At Depart the GM opens the Area in "Where?" and finds "0. Arrival". A search for the Area's name finds nothing (G-254).
 
 **An Area's `mode` does nothing.** A pack marks an Area `dungeon`, `pointToPoint` or `settlement` (lb-19). The app reads none of it: the GM sets the method by hand at Depart, and the method never changes during the trip.
-
-**The trip back costs time it should not.** ar-1 ruled that a trip to an arrival place costs none of its own time. Move on still shows the way's written time, and the database refuses a move of no time (G-251).
 
 **An encounter's distance has the wrong unit indoors.** The app's own Point to point says "feet" everywhere; a moor measures in feet too (enc-15).
 
@@ -49,7 +47,7 @@ The GM may still change the method before Start; the quiet line goes once the GM
 
 **By hand** (elb-13; 69-18 E, 69-19 D). "Exploration method…" in the band's ⋯ opens the method switch. A pick acts at once; toast "Now exploring by Dungeon." with Undo. It holds until the next crossing.
 
-**The free trip back** (elb-3, elb-4, ar-1, ar-1d to ar-1g; 69-4, 69-5, 69-6). On Move on, a way whose far end is its Area's arrival place reads **No time**, from that Area or another. An obstacle's extra turns still count ("1 turn"). A tap moves, as any way. The clock does not move, no light burns down, the rest count does not move, no reminder comes due; the move's own checks still come up. Toast: "Moved to 0. Arrival. No time passed." with Undo. Players read "No time" on the same way. Leaving the arrival place costs the way's time.
+**No trip back** (Francis, 8 Dec 2026, F-015: "no going back to arrival after leaving"; it replaces ar-1's free trip back). The free trip back (ar-1, elb-3, elb-4; frames 69-4, 69-5, 69-6, 69-9 D) is not built. A party that leaves an arrival place does not go back to it. Hiding the arrival place from Move on once left is #812's, with its own ruling and mockup; until then Move on lists it at its written time, as built.
 
 **The distance's unit** (elb-5; 69-7). Where the party is point to point, the Distance sheet's unit and roll follow the Area's `mode`: a `dungeon` Area measures as the setting's turn-by-turn way does, any other as its longer way does. No new control.
 
@@ -100,16 +98,8 @@ The GM may still change the method before Start; the quiet line goes once the GM
 28. As a GM, I want the pick to act at once with a toast and Undo, so that there is no confirm.
 29. As a GM, I want my pick to hold until the next crossing, so that the app does not undo my choice in the same Area.
 
-**The free trip back (elb-3, elb-4, ar-1)**
-30. As a GM, I want a way to an arrival place to read "No time", so that I see the trip is free.
-31. As a GM, I want it free from any Location, of its Area or another, so that the rule is the same everywhere.
-32. As a GM, I want an obstacle's extra turns to still count ("1 turn"), so that a shut sluice still costs time.
-33. As a GM, I want the clock, the lights, the rest count and the reminders not to move, so that "no time" is true.
-34. As a GM, I want the move's own checks still to come up, so that an encounter on every move still happens.
-35. As a GM, I want the toast "Moved to 0. Arrival. No time passed." with Undo, so that the free trip is said once the sheet has closed.
-36. As a GM, I want leaving the arrival place to cost the way's time, so that only the trip in is free.
-37. As a player, I want "No time" on the same way, so that my screen agrees with the GM's.
-38. As a GM, I want two ways to the same arrival place both to read "No time", so that the pack's ways stay as written.
+**The free trip back: dropped**
+30 to 38. Dropped (Francis, 8 Dec 2026, F-015: "no going back to arrival after leaving"; it replaces ar-1's free trip back). The numbers are kept so that the tickets' references hold.
 
 **The distance's unit (elb-5)**
 39. As a GM, I want the Distance sheet's unit to follow the Area's `mode` when we play point to point, so that a moor reads yards and a cellar reads feet.
@@ -195,11 +185,7 @@ The GM may still change the method before Start; the quiet line goes once the GM
 **EB5. An entry of the setting named from a place (69-14, 69-15 D). No migration expected.**
 - The GM's place card: the Detail row under a contents line, the person's stat line, the find's item line, read through EB1. Every screen that shows a piece's lines at hand, found by the callers of `src/app/placeLinesAtHand.ts`: `PlaceCard.tsx`, `GmPlacePage.tsx`, `SceneTime.tsx`, `LinkedNote.tsx` (all in `src/app/`); and the person's line in `src/app/TownPlaceSheet.tsx`. Each reads the setting's entry the same way. A find given out names the setting's library entry in `find.give`, as built for an adventure's own entry.
 
-**EB6. The free trip back (69-4, 69-5, 69-6, 69-9 D). Needs a migration (Home One).**
-- Move on's row (`src/ui/MoveOnParts.tsx`, `src/modules/expedition/moveOn.ts`) reads "No time" where `arrivalTrip` (`src/modules/expedition/areas.ts`, built by #372, read by nothing yet) says the route is free; "1 turn" etc. with an obstacle's extra turns.
-- The move command takes a move of no time. The database today refuses one (`place_moves.turns` between 1 and 1000, `seconds` at least 1; `supabase/migrations/20261111150000_dec_4c_move_between_places.sql`). The migration accepts 0 turns only when the far end is the arrival place of its Area, read from the stored pack entries, and refuses it otherwise. A move of no time moves no clock, burns no light and starts no reminder; the move's checks still come due.
-- The players' read of the ways on (`campaign_ways_on`) says a free way is free, so their row reads "No time"; it sends nothing of `arrivalId` or `mode` (hard rule 5; a database test).
-- The toast's words; the log line as for any move.
+**EB6. Dropped** (Francis, 8 Dec 2026, F-015: "no going back to arrival after leaving"; it replaces ar-1's free trip back). Ticket #803 is closed as not planned. No migration for a move of no time; `arrivalTrip` (`src/modules/expedition/areas.ts`, from #372) stays on `main`, read by nothing, for #812 to keep or remove.
 
 **EB7. The method at a crossing and by hand (69-17, 69-18, 69-19 B to D). Needs a migration (Home One).**
 - A new command changes an expedition's method: nothing changes an expedition's `mode` after Start today. One logged event, undone by a reversing event; the GM's alone (a permission case each way); its row in `logged_commands`.
@@ -217,7 +203,6 @@ The GM may still change the method before Start; the quiet line goes once the GM
 
 **Shared rules, one function each** (driver: "One shared rule, one function").
 - The method an Area is played by: EB1 adds it; EB2, EB3 and EB7 use it.
-- Whether a way is free: `arrivalTrip` (`src/modules/expedition/areas.ts`), built; EB6 reads it, and the database's check follows the same rule.
 
 ## Testing Decisions
 
@@ -232,15 +217,13 @@ A good test checks what a GM or a player sees and what a tap does: which method 
 - `pack:check`: each new note, on an invented pack that earns it; a pack with none of the fields earns none.
 
 **Seam 2: the commands and the database** (prior art: the place move database tests, the ways-on tests including `sf_311`'s, the encounter answers' tests, the permission cases, the undo tests). The database tests run on Home One.
-- A move of no time into an arrival place is taken; one into any other place is refused; Undo reverses it; the clock, lights and rest count do not move.
 - The method's change: by hand and at a crossing, logged, undone; at a crossing one Undo reverses both the move and the method; a player is refused.
 - A lock's Yes records the way open; Undo locks it again; "Open the way" and its Undo; a player is refused.
-- **Hidden means hidden.** A player's ways read "No time" on a free way and gain an opened way, and nothing else: no `arrivalId`, no `mode`, no closed `onlyAfter` way, no lock's key or note.
+- **Hidden means hidden.** A player's ways gain an opened way, and nothing else: no `arrivalId`, no `mode`, no closed `onlyAfter` way, no lock's key or note.
 - The app's command list and `logged_commands` match (the built health test).
 
 **Seam 3: the rendered screens** (prior art: `departList.test.tsx`, `placePicker.test.tsx`, `moveOnParts.test.tsx`, `personSheet.test.tsx`, `placeCard.test.tsx`, `startClock.test.tsx`).
 - Depart: Arrive on a folded and an open heading; the search row; the method filled in and "Set by …"; the line gone after a change; no Arrive on an Area with no arrival place.
-- Move on: "No time"; "1 turn" with an obstacle; the toast; the players' row.
 - A crossing: the step's line, the toast, Undo; by hand from the ⋯.
 - A lock: the row's line, the block with and without a carrier, Yes and its toast, Undo, never asked again.
 - An `onlyAfter` way: the words, "Not open.", Open the way, the toast, Undo.
@@ -257,8 +240,8 @@ A good test checks what a GM or a player sees and what a tap does: which method 
 - A locked container, and an item that makes a hazard safe (G-173's other half, ZS-F21's extension).
 - The app unlocking or opening by itself (elb-6 B, elb-7 B: not chosen).
 - Depart opening already filled with the last Area's arrival place (elb-1 B: not chosen).
-- A second button for the trip back on the place card (elb-3 B: not chosen).
-- A "why" line beside "No time" (finding 6: none proposed).
+- The free trip back to an arrival place (ar-1, elb-3, elb-4): dropped (Francis, 8 Dec 2026, F-015: "no going back to arrival after leaving"; it replaces ar-1's free trip back).
+- Hiding an arrival place from Move on once the party has left it: #812, after its own ruling and mockup.
 - The private packs' own pass (`forArea`, `locked`, `onlyAfter`, the refs): the Pack Creator's, after EB1 merges.
 - Frame 69-13 C's redraw: page 74 replaces it (sdq-1); the redraw is the designer's, not this loop's build.
 
@@ -266,7 +249,7 @@ A good test checks what a GM or a player sees and what a tap does: which method 
 
 **Seams** (agreed by Francis on 2026-12-08: "Yes, the four seams"). Four, the same four as encounter loop A: seam 1 the pack readers; seam 2 the commands and the database (Home One); seam 3 the rendered screens; seam 4 the real-browser layout suite. No new seam.
 
-**Migrations (flagged).** Three rows need one each: EB6 (a move of no time), EB7 (an expedition's method changed), EB8 (a way's state, and the players' read widened). The project's rule: no migration enters a new loop while Home One holds the performance loop's tickets (pull request 736, open on 8 Dec). So EB6 to EB8 cannot start until the performance loop is merged. EB1 to EB5 need none and may start once fixes loop 2 is merged to `main`. EB6 and EB7 both change the move's database function: one ticket after the other, never side by side. None drops, renames or deletes data; each adds or widens.
+**Migrations (flagged).** Two rows need one each: EB7 (an expedition's method changed), EB8 (a way's state, and the players' read widened). EB6's (a move of no time) went with EB6. The project's rule: no migration enters a new loop while Home One holds the performance loop's tickets (pull request 736, open on 8 Dec). So EB7 and EB8 cannot start until the performance loop is merged. EB1 to EB5 need none and may start once fixes loop 2 is merged to `main`. EB7 and EB8 both change the move's database function: one ticket after the other, never side by side. None drops, renames or deletes data; each adds or widens.
 
 **Checked before sitting B.** Both parts found in the code on `main` 25a0973 (a priced lump: EB4; the clock between two methods' steps: EB7), and ruled at sitting B.
 
