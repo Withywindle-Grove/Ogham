@@ -416,7 +416,7 @@ describe('a part new in an Update (#574; lb-12)', () => {
   // Purpose: a campaign opened before an Update made from the Rules library reads the new part when the GM comes back
   // to it: the setting rules kept for the campaign on this device are read again, so "Bog bestiary" is allowed and its
   // creature offered at once (the fault filed in #574); after the Update's Undo they are read again too.
-  it.fails("a campaign's kept setting rules read the new part after an Update made from the library", async () => {
+  it("a campaign's kept setting rules read the new part after an Update made from the library", async () => {
     // Version 2 brings the two parts and a creature in each.
     const moor = (version: string, added: Record<string, unknown>[], creatures: Record<string, unknown>[]) =>
       readPackJson(JSON.stringify({
