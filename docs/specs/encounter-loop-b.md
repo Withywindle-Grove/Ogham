@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-08 from the `/to-spec` step (Francis's "go", through the coordinator); waiting for Francis's word on the test seams (Further Notes, "Seams"), then `/to-tickets`. No interview: everything below was ruled at sitting A or on page 74.
+status: written 2026-12-08 from the `/to-spec` step (Francis's "go", through the coordinator); the test seams agreed by Francis on 2026-12-08 ("Yes, the four seams"; Further Notes, "Seams"); `/to-tickets` next. No interview: everything below was ruled at sitting A or on page 74.
 loop: encounter loop B (one spec)
 rulings: docs/design/rulings/encounter-loop-b-a-2026-12-06.md (S1, elb-1 to elb-13, G-113 out, "Page 69 approved", "What follows from those"); docs/design/rulings/small-design-questions-2026-12-08.md (sdq-1, sdq-4, and "For the spec"); 09 lines in docs/09-new/encounter-loop-b-sitting-a.md and on `main` (sdq-1 to sdq-4). Earlier rulings read with them: ar-1, ar-1d to ar-1g (`adventure-arrival-return-2026-12-02.md`), lb-19, fxl-4, p2p-2, p2p-5, dp-5, mc-28a, enc-15, enc-23, dg-12, dg-19, ZS-T9, AS-T4
 intents: docs/intents/encounter-loop-b-2026-12-06.md (accepted)
@@ -264,7 +264,7 @@ A good test checks what a GM or a player sees and what a tap does: which method 
 
 ## Further Notes
 
-**Seams** (for Francis's word, as the `to-spec` skill asks). Four, the same four as encounter loop A: seam 1 the pack readers; seam 2 the commands and the database (Home One); seam 3 the rendered screens; seam 4 the real-browser layout suite. No new seam.
+**Seams** (agreed by Francis on 2026-12-08: "Yes, the four seams"). Four, the same four as encounter loop A: seam 1 the pack readers; seam 2 the commands and the database (Home One); seam 3 the rendered screens; seam 4 the real-browser layout suite. No new seam.
 
 **Migrations (flagged).** Three rows need one each: EB6 (a move of no time), EB7 (an expedition's method changed), EB8 (a way's state, and the players' read widened). The project's rule: no migration enters a new loop while Home One holds the performance loop's tickets (pull request 736, open on 8 Dec). So EB6 to EB8 cannot start until the performance loop is merged. EB1 to EB5 need none and may start once fixes loop 2 is merged to `main`. EB6 and EB7 both change the move's database function: one ticket after the other, never side by side. None drops, renames or deletes data; each adds or widens.
 
