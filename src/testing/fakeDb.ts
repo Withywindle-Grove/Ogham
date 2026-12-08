@@ -509,7 +509,10 @@ export function createFakeDb(): FakeWorld {
       // Players receive a rules set's magicItems.charges (2026-10-23); the rest of magicItems stays the GM's.
       const magic = data.magicItems as Row | undefined;
       if (entry.kind === 'rulesSet' && magic && typeof magic.charges === 'object') visible.magicItems = { charges: magic.charges };
-      if (seasonsLeak) visible.specialSeasons = forPlayers(data.specialSeasons);
+      // A special seasons list the rules set's own gmOnly names stays the GM's whole (#764, …_fx2_764_listed_seasons_hidden.sql).
+      if (seasonsLeak && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('specialSeasons'))) {
+        visible.specialSeasons = forPlayers(data.specialSeasons);
+      }
       if (overridesLeak) visible.byOption = playersOverrides;
       entry.data = visible;
       tables.library_entry_secrets = tables.library_entry_secrets.filter((s) => s.id !== entry.id);

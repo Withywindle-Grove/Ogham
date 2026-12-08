@@ -131,7 +131,7 @@ describe('a rules set’s special seasons named in its gmOnly list (#764, review
   // season at all, neither the rules set's own (its names included, not only its start chances) nor an optional
   // rule's override's, in the campaign's read or in the table itself; the GM still reads both whole. (The override
   // case was already kept by #742; it is checked here beside the top level, which was not.)
-  it.fails('never reach a player’s device, at the top level or in an override; the GM reads them whole', async () => {
+  it('never reach a player’s device, at the top level or in an override; the GM reads them whole', async () => {
     const TOP_SEASON = 'The Drowning Moon';
     const OVERRIDE_SEASON = 'The Low Causeway Weeks';
     const read = readPackJson(
