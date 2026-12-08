@@ -2,7 +2,7 @@
 // request, the tally per device and in all, the answer sizes, the 1 s thresholds and the gate. No browser and no
 // database: the records are written here as the runner (scripts/perf-run.mjs) records them. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { countedRead, formatReport, gate, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
+import { countedRead, formatReport, gate, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
 
 const BASE = 'http://127.0.0.1:54321';
 const rec = (device, path, start, end, extra = {}) => ({ device, url: `${BASE}${path}`, method: 'GET', start, end, bytes: 100, ...extra });
@@ -129,9 +129,20 @@ describe('the gate (pa-6: request counts only)', () => {
     expect(gate(result({ open: 130, turn: 134, move: 44 })).length).toBeGreaterThan(0);
   });
 
-  // Purpose: a moved screen over 2 requests on a tap fails the gate, naming the device, the tap and the count.
-  it('fails when a moved screen goes over 2 requests on a tap', () => {
-    expect(gate(result({ turn: 3, move: 1 }), ['players-scene'])).toEqual(['scene-1 (players-scene): 3 requests on the turn tap, target 2 or fewer']);
+  // Purpose: a moved screen with no measured target is held to pa-6's 2 per tap, and over it fails the gate, naming the
+  // device, the tap and the count.
+  it('holds a moved screen with no measured target to 2 requests on a tap', () => {
+    expect(gate(result({ turn: 3, move: 1 }), ['gm-scene'])).toEqual(['gm (gm-scene): 3 requests on the turn tap, target 2 or fewer']);
+  });
+
+  // Purpose (#736, ruling C on the stop rule): each screen this loop moved is held to its count measured after main was
+  // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 11.
+  it('holds each moved screen to its measured count per tap', () => {
+    expect(MEASURED_PER_TAP).toEqual({ 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 11 } });
+    expect(gate(result({ turn: 6, move: 9 }), ['players-scene', 'pack-tab'])).toEqual([]);
+    expect(gate(result({ turn: 7, move: 9 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 7 requests on the turn tap, target 6 or fewer']);
+    expect(gate(result({ turn: 2, move: 12 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 12 requests on the move tap, target 11 or fewer']);
+    expect(gate(result({ turn: 10, move: 2 }), ['players-scene'])).toEqual(['scene-1 (players-scene): 10 requests on the turn tap, target 9 or fewer']);
   });
 
   // Purpose: a moved players' Scene over about 10 requests on its first open fails the gate.

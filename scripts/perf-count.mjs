@@ -13,8 +13,23 @@ export const SCREENS = ['gm-scene', 'players-scene', 'player-tab', 'pack-tab'];
  */
 export const MOVED_SCREENS = ['players-scene', 'player-tab', 'pack-tab'];
 
-/** The targets of pa-6 the gate holds (request counts only, ruling B7). */
+/** The targets of pa-6 the gate holds (request counts only, ruling B7). `perTap` is pa-6's aim of 2 per tap. */
 export const TARGETS = { perTap: 2, sceneFirstOpen: 10, allSeven: 30 };
+
+/**
+ * The per-tap targets this loop holds on its moved screens: the counts measured on CI after main was merged in and the
+ * Pack move's double read was fixed (#736, 8 Dec 2026). Francis's ruling C on the stop rule: record the measured counts
+ * as the targets; reaching pa-6's 2 per tap (the pa-9 redraw) goes to the later loop with the GM's Scene. A screen not
+ * named here is held to `TARGETS.perTap`.
+ */
+export const MEASURED_PER_TAP = {
+  'players-scene': { turn: 9, move: 9 },
+  'player-tab': { turn: 6, move: 6 },
+  'pack-tab': { turn: 6, move: 11 },
+};
+
+/** The per-tap target of a screen on one tap ('turn' or 'move'). */
+export const perTapTarget = (screen, tap) => MEASURED_PER_TAP[screen]?.[tap] ?? TARGETS.perTap;
 
 /** An answer over this many bytes carries a note (⚑ 11: reported, not gated). */
 export const SIZE_NOTE_BYTES = 200 * 1024;
@@ -93,8 +108,8 @@ const TAPS = [
 ];
 
 /**
- * What fails the gate, one line each (none: it passes). Only the moved screens' targets are held: 2 or fewer per tap
- * per device, about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
+ * What fails the gate, one line each (none: it passes). Only the moved screens' targets are held: the measured count
+ * per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
  * Time is reported, never gated (pa-6, ruling B7).
  */
 export function gate(result, moved = MOVED_SCREENS) {
@@ -107,7 +122,8 @@ export function gate(result, moved = MOVED_SCREENS) {
     }
     for (const [phase, words] of TAPS) {
       const count = result.phases[phase].devices[id].count;
-      if (count > TARGETS.perTap) fails.push(`${id} (${screen}): ${count} requests on ${words}, target ${TARGETS.perTap} or fewer`);
+      const target = perTapTarget(screen, phase);
+      if (count > target) fails.push(`${id} (${screen}): ${count} requests on ${words}, target ${target} or fewer`);
     }
   }
   if (SCREENS.every((screen) => moved.includes(screen))) {
