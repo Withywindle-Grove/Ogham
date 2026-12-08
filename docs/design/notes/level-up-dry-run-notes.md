@@ -1,0 +1,24 @@
+# Level-up dry run (paper), 8 Dec 2026
+
+Intent: `../../intents/level-up-loop-2026-12-08.md`. Pack: fae-woodland with its training option on; the gate step is replayed with the other kinds. Invented party: Wren (a Lantern Warden, fighter type), Odo (a hedge caster), Sister Hale (a patron's priest). Pack facts come from the private pack check of 8 Dec (notes repository, `scratch/level-up-loop/pack-check.md`); its rules and numbers stay there.
+
+Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-gated, requirement-gated), provided by packs; gates can combine (training that must also happen in downtime, in a town); the GM can give XP or a level outside the rules (a milestone); level-up finishes before the Magic tab loop.
+
+## Step 1: XP lands in the pot
+**At the table:** the party clears a barrow: a bog lurker killed, a silver chalice taken, a hidden shrine found. Still underground.
+**Proposed:** the GM's XP waiting pot fills from End fight and Split Loot; other setting sources only through + Bonus XP. Players see nothing.
+**Question 1:** how the pack's optional XP sources (words only in fae-woodland: milestones, deeds, exploration, spending, magic items) reach the pot. A quick line per source, B Bonus XP only, C worked out from pack data.
+
+**Francis:** "the xp for bog lurker is "banked" until they are back to safety, the hidden shrine may grant xp (also to the bank) based on setting rules. the chalice XP is not sent to the bank - xp from treasure is measured only when returned to safety (a settlement), and is only ever counted once (if the chalice was brought to a settlement, left the settlement, returned to the settlement, do not count it on the second return)"
+**Francis:** "both players and gm should be able to view banked experience (it should be clearly labeled as party xp, since it remains shared until it's distributed)"
+**Francis:** "Gm should be able to allocate xp directly to players or to the bank (where it is shared) at any time, but it is an infrequent action so it can be somewhat hidden."
+**Francis:** "We need to model all the optional xp sources as they hit our packs. homebrew may create additional sources. for core functionality model what is in the [classic-advanced] setting - xp from monsters, xp from treasure, and xp at gm discretion. as we find more sources in pack we will flag them as gaps that need to be added."
+**Francis:** "q1 is A, in the sense that the bank should contain buckets of xp from each category as the pack lists them."
+
+- ⚑ lu-1: the pot is **party XP**, shared until it is given out; players and the GM both see it, labelled as party XP (changes 05: the pot was GM-only).
+- ⚑ lu-2: XP from foes and from setting sources (a found shrine) goes to party XP at once; it waits there until the party is back in safety.
+- ⚑ lu-3: treasure XP is not banked when the treasure is taken: it counts only when the treasure reaches a settlement, and only once per treasure (a second return of the same chalice counts nothing) (changes 05: Split Loot's "Treasure · N" line).
+- ⚑ lu-4: the GM can give XP at any time, straight to characters or into party XP; it is rare, so it sits out of the way.
+- ⚑ lu-5: the core sources are the classic setting's: foes, treasure, the GM's say. Every other source is modelled when a pack brings it, and each new one is flagged as a gap (11); homebrew may add sources.
+- ⚑ lu-6 (Q1 = A): party XP holds one bucket per source, as the pack lists them.
+- Technical note: "counted once per treasure" needs a mark on the treasure that it has been counted (data; a migration later, outside the performance loop).
