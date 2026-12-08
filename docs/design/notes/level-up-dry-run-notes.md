@@ -62,3 +62,16 @@ Ruled before the run (Francis, 8 Dec): four gate kinds (none, place-gated, time-
 - ⚑ lu-13: "Ready to level" is a notice in the player's Notices box; when a rule needs downtime (a mentor, or another), the notice says so plainly, and it shows on the downtime screen too, once that screen is built.
 - ⚑ lu-14 (Q5): the place gate holds the XP award; the time and requirement gates hold taking the level. Each setting has its own gates, or none: the pack says.
 - ⚑ lu-15 (Q6 = A): one badge; the card names what is still needed.
+
+## Step 5: training
+**At the table:** downtime in the village; Odo looks for a mentor of his class and a higher level.
+**Proposed:** Odo's notice says the level waits on training in downtime; the training card is filled from the pack (a mentor the GM names, or Alone; the weeks as a roll the player types or a number the GM sets; the cost worked out with its sum); a progress line while it runs; the preview opens when it ends.
+**Question 7:** who starts training: A the player asks and the GM allows (the cost leaves the purse then); B the GM; C the player alone. **Question 8:** no XP while training: A the share is lost as the rule says, with Keep; B held.
+
+**Francis:** "GM should have access to a list of mentors from all their loaded packs. this information can be shared with the player so that they know where they have to go to "engage" the mentor. once at the location of the mentor, or if opting to train alone, your example picks up."
+**Francis:** "q7. A (during downtime via that interface)"
+**Francis:** "q8. A (whatever the pack says)"
+
+- ⚑ lu-16: the GM has a list of the mentors in every pack the campaign has loaded (who trains which class, to what level, where); the GM can share a mentor's place with the player, so the party knows where to go. Training starts at the mentor's place, or anywhere when training alone. Pack task: mentors are words in two packs' places today.
+- ⚑ lu-17 (Q7 = A): the player asks during downtime, on the downtime screen; the GM allows; the cost leaves the player's purse then.
+- ⚑ lu-18 (Q8 = A): XP during training follows the pack: where it says none, the share is lost and shown as such, with Keep for a house rule.
