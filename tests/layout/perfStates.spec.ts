@@ -4,7 +4,8 @@
 // (layout.html?…&reads=…, src/testing/layoutHarness.tsx). Purposes, in plain words:
 //   1. C1, C2, P3, P3t: on the Pack, a read out past a second puts "Catching up…" in the header (before its icons on a
 //      tablet, in the title's place on a phone, where nothing under the bar moves); tapped, its sentence (a pop-up under
-//      the pill on a tablet, the page's first line on a phone).
+//      the pill on a tablet, the page's first line on a phone). The Pack keeps what it held last time, its Coin line
+//      first in the drawing, so the world has Wren's coin (&coin=1) and the line is read before the reads are held.
 //   2. D1, P4: the server does not answer: the Error line "The server didn't answer." with Try again tops the Player
 //      tab, its content under it.
 //   3. D2: with nothing read yet, the line alone; D3: offline, the words as built ("Check your connection").
@@ -24,11 +25,12 @@ const SIZES = [
 
 const SAY = 'Showing the last values read. Fresh ones are on the way.';
 
-/** Opens Wren's Player screen as Sam; `reads` answers the store's reads from the first (`live`: as the database). */
-async function open(page: Page, width: number, height: number, scheme: 'light' | 'dark', reads = 'live') {
+/** Opens Wren's Player screen as Sam; `reads` answers the store's reads from the first (`live`: as the database);
+ *  `flags` adds the harness's other flags (`&coin=1`: Wren's purse and the setting's coins). */
+async function open(page: Page, width: number, height: number, scheme: 'light' | 'dark', reads = 'live', flags = '') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
-  await page.goto(`/layout.html?as=player&reads=${reads}`);
+  await page.goto(`/layout.html?as=player&reads=${reads}${flags}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
 }
 
@@ -52,10 +54,12 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name}, ${scheme}`, () => {
       test(`${tablet ? 'C1, C2' : 'P3, P3t'}: catching up on the Pack, then its sentence`, async ({ page }) => {
-        await open(page, size.width, size.height, scheme);
+        await open(page, size.width, size.height, scheme, 'live', '&coin=1');
         await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
         await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
         await expect(page.getByText('Opening…')).toHaveCount(0);
+        const coin = page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ });
+        await expect(coin).toBeVisible();
         const first = await page.locator('.player__pane').boundingBox();
         await readsFromNow(page, 'hold');
         const pill = page.getByRole('button', { name: 'Catching up…' });
@@ -67,10 +71,14 @@ for (const size of SIZES) {
           await expect(page.locator('.top-row__title')).toHaveCount(0);
           expect((await page.locator('.player__pane').boundingBox())?.y).toBe(first?.y);
         }
+        // What it held last time stays, the coin line with it, at full strength and tappable.
+        await expect(coin).toBeVisible();
+        await expect(coin).toBeEnabled();
         await checked(page, `71-${tablet ? 'C1-catching-up-tablet' : 'P3-catching-up-375'}-${scheme}`);
         await pill.click();
         await expect(page.getByText(SAY)).toBeVisible();
         if (!tablet) await expect(page.locator('.player__pane > .catching-up-say--flow:first-child')).toBeVisible();
+        await expect(coin).toBeVisible();
         await checked(page, `71-${tablet ? 'C2-catching-up-tapped-tablet' : 'P3t-catching-up-tapped-375'}-${scheme}`);
         // A tap elsewhere closes it.
         await page.locator('.player__pane').click({ position: { x: 4, y: 4 } });
