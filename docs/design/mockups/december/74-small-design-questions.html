@@ -270,7 +270,7 @@ document.getElementById('out').innerHTML = `
 <h1>Page 74: three small design questions (sdq-1 to sdq-3)</h1>
 <div class="note"><p><b>Drawn 2026-12-08, after the rulings.</b> Francis ruled the three questions on 8 December 2026 from sketches (the five pictures <code>png/74-*.png</code>); this page draws them in full, with their states, light and dark. Rulings: <code>../../rulings/small-design-questions-2026-12-08.md</code>. Nothing here is built. The tablet frames are Francis’s to approve; the phone frames (74-P1 to P7) are Claude’s.</p>
 <p><b>What is new on each frame is little:</b> A, a built table block under a built bullet; B, one muted line; C, one row fewer and the built toast. Every other part is drawn as approved on pages 70, 58 and 69 (page 69 is on the branch <code>encounter-loop-b-sitting-a</code>).</p>
-<p><b>One thing drawn that no ruling covers yet</b> <span class="flag">⚑</span>: when the coin was all she carried, her sheet says “Nothing now.” under “Carries” (74-C2, 74-P7), after the place card’s built “Carries nothing now.”</p></div>
+<p><b>Ruled after the drawing (sdq-4, Francis, 8 Dec, A):</b> when the coin was all she carried, her sheet says “Nothing now.” under “Carries” (74-C2, 74-P7), after the place card’s built “Carries nothing now.”</p></div>
 
 <h1>A. A table named in Advantages, at creation (sdq-2; tablet landscape)</h1>
 ${frame('74-A1', '<b>A class.</b> “Glimmers” names a table; it is drawn under that bullet as the built table block (the title bar, the head row, banded rows), at the bullet’s text width. The next bullet follows it. The card is the approved one of page 70 (70-D1), 720 px, centred.', pair(A1))}
@@ -284,7 +284,7 @@ ${frame('74-B3', '<b>A kind with several lists.</b> While some lists match, a li
 
 <h1>C. A person’s coin, once sent (sdq-1; tablet)</h1>
 ${frame('74-C1', '<b>The send, and after.</b> The GM’s sheet of a person (only the GM sees it). Once the coin is sent, its row leaves her list. The toast is the built one of a send, with Undo.', pair(C1))}
-${frame('74-C2', '<b>States.</b> Sent to a character. A thing she sent stays on the list as “Sent to Wren.”, as built; only coin leaves. The coin was all she carried: “Nothing now.” (⚑ new words).', pair(C2))}
+${frame('74-C2', '<b>States.</b> Sent to a character. A thing she sent stays on the list as “Sent to Wren.”, as built; only coin leaves. The coin was all she carried: “Nothing now.” (sdq-4, ruled A).', pair(C2))}
 ${frame('74-C3', '<b>Her line on the place’s card, and messy data.</b> The Carries line stops naming the coin. A large sum, an empty purse, a long name.', pair(C3))}
 
 <h1>P. Phone, 375 by 812 (Claude’s to approve)</h1>
@@ -309,13 +309,13 @@ ${frame('74-P6, P7', '<b>The coin, sent.</b> P6: the row gone; the toast sits ju
 <p class="note"><b>What works.</b> Each ruling is drawn with built parts only. The table sits at its bullet’s text width, so the bullet still owns it. The no-match line replaces empty labels and a blank pop-up. <b>Cognitive load:</b> low; the table is the only thing that adds reading, and only where the pack names one. <b>Hierarchy:</b> in A the table’s filled title bar is the strongest mark in the entry after the name; it is the built block’s look.</p>
 <table class="sc"><tr><th>#</th><th>Finding</th><th>Fix offered</th></tr>
 <tr><td>1</td><td><b>Medium. Two rules on one list</b> (74-C2). A thing she sent stays, marked “Sent to Wren.”, with “Take it back”; coin she sent goes. Once the toast has gone, her sheet gives no sign of the coin and no way back but the log.</td><td>Ruled (sdq-1, A): none here. The spec states both rules side by side. Other option, not chosen: the row stays as “Sent …”. (<code>clarify</code>)</td></tr>
-<tr><td>2</td><td><b>Medium. “Nothing now.” is new words</b> (74-C2, 74-P7). No ruling covers a person’s sheet whose list is empty; before sdq-1 a list could not empty, since sent things stay.</td><td><span class="flag">⚑</span> For Francis. A: “Nothing now.” under “Carries”, as drawn. B: neither the label nor a line. (<code>onboard</code>)</td></tr>
+<tr><td>2</td><td><b>Medium. “Nothing now.” is new words</b> (74-C2, 74-P7). No ruling covers a person’s sheet whose list is empty; before sdq-1 a list could not empty, since sent things stay.</td><td>Ruled 8 Dec (sdq-4): A, “Nothing now.” under “Carries”, as drawn. B, neither the label nor a line, not chosen. (<code>onboard</code>)</td></tr>
 <tr><td>3</td><td><b>Medium. On a phone a table pushes Pick below the edge</b> (74-P1, 74-P3). With a four-row table the class’s sheet is 779 px of content in 731; with twelve rows, 1043. Without a table this class fits. The cut is the only cue.</td><td>None here: it is the built sheet’s scrolling (page 70, finding 9; sweep row S-25). Said to Francis before he ruled.</td></tr>
 <tr><td>4</td><td><b>Low. A wide table’s title sits off-centre</b> (74-P2). The title bar is centred over the whole table (377 px in a 327 px box), so it reads as pushed right until the box is scrolled. A cut column is the only cue that it scrolls.</td><td>None here: the built block. Other option: the block’s “title at the start” variant inside a bullet. (<code>adapt</code>)</td></tr>
 <tr><td>5</td><td><b>Low. The no-match line must be spoken.</b> A screen reader user who types hears nothing unless the line is announced.</td><td>For the spec: the line is a status (drawn with <code>role="status"</code>).</td></tr>
 <tr><td>6</td><td><b>Low, drawing only. The screens behind B and C are not drawn.</b> The pop-ups stand alone on the page’s ground; the phone frames P4 to P7 stand over a blank page.</td><td>Nothing: the screens behind are pages 58 and 69’s, unchanged.</td></tr>
 </table>
-<p class="note"><b>Question for Francis:</b> finding 2 only.</p>
+<p class="note"><b>Question for Francis:</b> finding 2 only; ruled A on 8 December (sdq-4).</p>
 
 <h1>The phone audit (impeccable audit on 74-P1 to P7, run from the skill’s text)</h1>
 <table class="sc"><tr><th>#</th><th>Head</th><th>Finding</th><th>Fix offered</th></tr>
@@ -326,7 +326,7 @@ ${frame('74-P6, P7', '<b>The coin, sent.</b> P6: the row gone; the toast sits ju
 <tr><td>11</td><td>Accessibility</td><td><b>Low.</b> Focus and spoken names cannot be seen in a drawing. Where focus lands when the coin’s row leaves is not drawn.</td><td>For the spec: focus goes to the next row, or to “Edit the piece’s words” when none is left.</td></tr>
 </table>
 <p class="note"><b>What passed, by script, light / dark.</b> <b>Contrast:</b> the no-match line 7.13 / 6.79; the list labels 7.13 / 6.79; the find’s words 17.89 / 14.44; the table’s title bar 10.43 / 6.42, its head row 17.89 / 13.01, a banded row 15.56 / 10.76; the toast 17.11 / 15.87; “Sent to Wren.” 17.89 / 13.01; “Nothing now.” 7.13 / 6.79; nothing under 4.5:1. <b>Targets:</b> ✕ 44 by 44; Back 62 by 44; Pick 58 by 44; Undo 86 by 44; a sheet’s row 46 high; the find field 44 high. <b>Type:</b> no words under 14 px. <b>Performance:</b> nothing to measure in a still drawing.</p>
-<p class="note"><b>Phone verdict (Claude, 2026-12-08): approved, P1 to P6.</b> They meet the 375 px rules: no word under 14 px, 44 px targets, nothing past an edge, the messy data holds. Finding 3 is the build’s scrolling and S-25’s to change. <b>P7 waits for finding 2.</b> Hallmark was not run on this page.</p>
+<p class="note"><b>Phone verdict (Claude, 2026-12-08): approved, P1 to P7.</b> They meet the 375 px rules: no word under 14 px, 44 px targets, nothing past an edge, the messy data holds. Finding 3 is the build’s scrolling and S-25’s to change. P7 was approved once finding 2 was ruled (sdq-4). Hallmark was not run on this page.</p>
 
 <h1>Self-review</h1>
 <table class="sc"><tr><th>Check</th><th>Found</th></tr>
