@@ -355,12 +355,10 @@ const findIc = `<path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.3 15.
 const kindOpen = (ph) => `${hd('Items, 812 reworded')}
   <div class="find" role="searchbox" aria-label="Find an item">${ico(findIc, 20)}<span>Find an item</span></div>
   <ul class="lst">${ITEMS.map((i) => `<li>${i}</li>`).join('')}</ul>
-  <p class="small" style="text-align:center">802 more below, A to Z</p>
-  <div class="pfoot">${btn('Back')}</div>`;
+  <p class="small" style="text-align:center">802 more below, A to Z</p>`;
 const f4p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${kindOpen(true)}</div></div>`;
 const renamed = `${hd('Classes, 3 renamed')}
-  <ul class="lst"><li><b>Lantern Warden</b>was Lamp-bearer. Wren uses it.</li><li><b>Fen-walker</b>was Marsh scout</li><li><b>Keeper of the Sluices and the Seven Locks</b>was Lock-keeper</li></ul>
-  <div class="pfoot">${btn('Back')}</div>`;
+  <ul class="lst"><li><b>Lantern Warden</b>was Lamp-bearer. Wren uses it.</li><li><b>Fen-walker</b>was Marsh scout</li><li><b>Keeper of the Sluices and the Seven Locks</b>was Lock-keeper</li></ul>`;
 const f4r = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${renamed}</div></div>`;
 
 // ---- 58-5: the same preview, scrolled to the places and why it changed (A-I2, D-1 A, D-2 A, A-F7) ----
@@ -394,8 +392,7 @@ const compare = (ph) => `${hd('The Sunken Mill')}
     ${ph ? '' : '<p class="colh">Your words</p><p class="colh">The book’s new words</p>'}
     ${cmpPart('Your notes', 'A mill on stilts. Old Tam keeps it and owes the party a favour since the flood.', 'A mill on stilts ' + chg('over the race. The wheel turns though no water runs. A trapdoor under the millstone leads to the cellar.'), ph)}
     ${cmpPart('What the players see', 'A tall mill, its wheel still.', 'A tall mill ' + chg('on stilts') + '. Its wheel ' + chg('turns, slowly, over dry mud') + '.', ph)}
-  </div>
-  <div class="pfoot">${btn('Back')}</div>`;
+  </div>`;
 const f6t = (m) => `<div class="dev cut ${m}"><div class="veil"></div><div class="pop w720" style="width:calc(var(--device-cut-w) - var(--space-6))">${compare(false)}</div></div>`;
 const f6p = (m) => `<div class="dev ph ${m}"><div class="veil"></div><div class="sheetup">${compare(true)}</div></div>`;
 
@@ -491,13 +488,13 @@ ${frame('58-2', 'B4, opened from Import files with several files (⚑ 1 B): the 
 ${frame('58-3', 'Each file’s preview is 56-5’s with the grouping of 58-4, with <b>1 of 3</b> beside the ✕ (the Move on queue’s pattern). Its accent names the next file, “Update, then The Reed Zine” (critique 1; the last file’s accent says what it does, as a single Update or Import does; a long name wraps inside the button). ⚑ 2 A: no Skip; ✕ ends the run, what is saved stays and the toast says it. ⚑ 3 A: at the end one toast, “Updated 2 and added 1.”, one Undo for the whole run. A failure stops the run (B4): it names what was saved and what was not, and offers Try again from there.', pair(f3t, 'Light, tablet (cut), file 1 of 3', 'Dark, tablet (cut), file 1 of 3', '58-3-step-tablet') + gap + pair(f3p, 'Light, phone, file 1 of 3', 'Dark, phone, file 1 of 3', '58-3-step-375') + gap + pair(f3end, 'Light, phone, the end', 'Dark, phone, the end', '58-3-end-375') + gap + pair(f3stop, 'Light, phone, stopped (error)', 'Dark, phone, stopped (error)', '58-3-stopped-375'))}
 
 <h1>58-4. One Update, grouped by kind</h1>
-${frame('58-4', 'C-I1: the characters stay first (56-5); below them <b>What changed</b>, one row a kind in a fixed order, its counts in words (“3 renamed”, “812 reworded”), a kind with nothing changed left out. Then <b>Places in your campaigns</b> and <b>Why it changed</b> under sub-headings of their own (critique 2), the sections in the heading face (H5). A row opens the kind’s list as a step of the same pop-up, with Back; a kind of more than 50 has a find field at its head (critique 3). 9,999 fits at 375.', pair(f4t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-4-grouped-tablet') + gap + pair(f4p, 'Light, phone, a kind opened', 'Dark, phone, a kind opened', '58-4-kind-375') + gap + pair(f4r, 'Light, phone, renames', 'Dark, phone, renames', '58-4-renamed-375'))}
+${frame('58-4', 'C-I1: the characters stay first (56-5); below them <b>What changed</b>, one row a kind in a fixed order, its counts in words (“3 renamed”, “812 reworded”), a kind with nothing changed left out. Then <b>Places in your campaigns</b> and <b>Why it changed</b> under sub-headings of their own (critique 2), the sections in the heading face (H5). A row opens the kind’s list in a pop-up closed by ✕ only, no Back (sdq-5, 2026-12-08; as built since D2 of #476); a kind of more than 50 has a find field at its head (critique 3). 9,999 fits at 375.', pair(f4t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-4-grouped-tablet') + gap + pair(f4p, 'Light, phone, a kind opened', 'Dark, phone, a kind opened', '58-4-kind-375') + gap + pair(f4r, 'Light, phone, renames', 'Dark, phone, renames', '58-4-renamed-375'))}
 
 <h1>58-5. The places and why it changed</h1>
 ${frame('58-5', 'A-I2 with D-1 A and D-2 A. How many places take the book’s new words (a row opening their names), then each place that keeps the GM’s words by name with its campaign, “Book’s words changed.” and <b>Compare</b>, the row’s › in a column of its own (H4). ⚑ 10 A: a place players have seen part of is listed with the kept places, “Book’s words changed. 2 parts players saw kept.” (critique 5). A campaign whose GM is someone else is named and left (story 25). Then <b>Why it changed</b>, the file’s own notes, newest first, each date a muted line above its note (H5), three shown and the rest folded (⚑ 12 A).', pair(f5t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-5-places-tablet') + gap + pair(f5p, 'Light, phone', 'Dark, phone', '58-5-places-375'))}
 
 <h1>58-6. Compare</h1>
-${frame('58-6', 'D-2 A: only from the preview, and it only shows. A step of the same pop-up, Wide on a tablet: the GM’s words beside the book’s new words, one part at a time, only the parts that differ. The column heads once, at the top, in sentence case (H6); stacked on a phone each block keeps its plain head. The book’s changed words are underlined, and a screen reader hears “changed:” before them (critique 4); colour carries nothing. Back returns to the preview at its place.', pair(f6t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-6-compare-tablet') + gap + pair(f6p, 'Light, phone', 'Dark, phone', '58-6-compare-375'))}
+${frame('58-6', 'D-2 A: only from the preview, and it only shows. Closed by ✕ only, no Back (sdq-5, 2026-12-08). A step of the same pop-up, Wide on a tablet: the GM’s words beside the book’s new words, one part at a time, only the parts that differ. The column heads once, at the top, in sentence case (H6); stacked on a phone each block keeps its plain head. The book’s changed words are underlined, and a screen reader hears “changed:” before them (critique 4); colour carries nothing. ✕ returns to the preview at its place.', pair(f6t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-6-compare-tablet') + gap + pair(f6p, 'Light, phone', 'Dark, phone', '58-6-compare-375'))}
 
 <h1>58-7. The import notes, the expected ones grouped</h1>
 ${frame('58-7', 'B5: the import preview as built (in the page, not a pop-up), its real notes first; the notes the reader tags as expected go under one folded line, “23 expected notes”, its head styled as its neighbours’ (⚑ 9 B, H7). Folded on the tablet, opened on the phone. Skipped stays its own group.', pair(f7t, 'Light, tablet (cut)', 'Dark, tablet (cut)', '58-7-notes-tablet') + gap + pair(f7p, 'Light, phone, opened', 'Dark, phone, opened', '58-7-notes-375'))}

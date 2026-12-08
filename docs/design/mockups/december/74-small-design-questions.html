@@ -232,7 +232,7 @@ const ITEMS = ['Bog-iron lantern, hooded and shuttered, with a spare horn pane',
 const LONGQ = 'the lantern of the drowned reeve of the outer bar and all its panes';
 const findBox = (kind, typed) => `<div class="find" role="searchbox" aria-label="Find ${kind}">${FIND}<span${typed ? ' class="typed"' : ''}>${typed || `Find ${kind}`}</span></div>`;
 const noMatch = (kind, typed) => `<p class="nomatch" role="status">No ${kind} matches “${typed}”.</p>`;
-const upop = (title, body) => `<div class="upop" role="dialog" aria-label="${title}"><div class="hd"><p class="h2">${title}</p><span class="x" role="button" aria-label="Close">${X}</span></div>${body}<div class="pfoot"><span class="btn" role="button">Back</span></div></div>`;
+const upop = (title, body) => `<div class="upop" role="dialog" aria-label="${title}"><div class="hd"><p class="h2">${title}</p><span class="x" role="button" aria-label="Close">${X}</span></div>${body}</div>`;
 const lst = (rows) => `<ul class="lst">${rows.map((r) => `<li>${r}</li>`).join('')}</ul>`;
 const kindFull = upop('Items, 812 reworded', `${findBox('an item')}${lst(ITEMS)}<p class="more">807 more below, A to Z</p>`);
 const kindNone = upop('Items, 812 reworded', `${findBox('an item', 'quill')}${noMatch('item', 'quill')}`);
@@ -278,7 +278,7 @@ ${frame('74-A2', '<b>A kindred.</b> The same, under “Held breath”.', pair(A2
 ${frame('74-A3', '<b>States</b> (the card alone). Left: a table the viewer may not see draws nothing, title included; the bullet reads as it does today (hard rule 5, pp-9). Right: a bullet that names two tables draws both, in the pack’s order.', `${pair(A3a, 'A table not for this viewer, light', 'Dark')}${gap}${pair(A3b, 'Two tables, light', 'Dark')}`)}
 
 <h1>B. The Update preview’s find that matches nothing (sdq-3; tablet)</h1>
-${frame('74-B1', '<b>One kind, one list</b> (the pop-up alone, 440 px; the kind’s list of 58-4). Nothing found: one quiet line in the list’s place, “No item matches “quill”.”, with the word the find field uses. The find keeps what was typed; Back stays.', pair(B1))}
+${frame('74-B1', '<b>One kind, one list</b> (the pop-up alone, 440 px; the kind’s list of 58-4). Nothing found: one quiet line in the list’s place, “No item matches “quill”.”, with the word the find field uses. The find keeps what was typed; the pop-up closes by ✕ only, no Back (sdq-5).', pair(B1))}
 ${frame('74-B2', '<b>With matches, and messy.</b> A find with matches is as built. A long find that matches nothing: the field clips it, the line says it whole and wraps.', pair(B2))}
 ${frame('74-B3', '<b>A kind with several lists.</b> While some lists match, a list with no match is not drawn, label included. When none matches: the one line, no labels.', pair(B3))}
 
@@ -325,7 +325,7 @@ ${frame('74-P6, P7', '<b>The coin, sent.</b> P6: the row gone; the toast sits ju
 <tr><td>10</td><td>Theming</td><td><b>Low.</b> Raw letter-spacing: .06em on the table’s title bar and .04em on the small capitals, as the build has them.</td><td>A tracking token, if wanted; not this page’s.</td></tr>
 <tr><td>11</td><td>Accessibility</td><td><b>Low.</b> Focus and spoken names cannot be seen in a drawing. Where focus lands when the coin’s row leaves is not drawn.</td><td>For the spec: focus goes to the next row, or to “Edit the piece’s words” when none is left.</td></tr>
 </table>
-<p class="note"><b>What passed, by script, light / dark.</b> <b>Contrast:</b> the no-match line 7.13 / 6.79; the list labels 7.13 / 6.79; the find’s words 17.89 / 14.44; the table’s title bar 10.43 / 6.42, its head row 17.89 / 13.01, a banded row 15.56 / 10.76; the toast 17.11 / 15.87; “Sent to Wren.” 17.89 / 13.01; “Nothing now.” 7.13 / 6.79; nothing under 4.5:1. <b>Targets:</b> ✕ 44 by 44; Back 62 by 44; Pick 58 by 44; Undo 86 by 44; a sheet’s row 46 high; the find field 44 high. <b>Type:</b> no words under 14 px. <b>Performance:</b> nothing to measure in a still drawing.</p>
+<p class="note"><b>What passed, by script, light / dark.</b> <b>Contrast:</b> the no-match line 7.13 / 6.79; the list labels 7.13 / 6.79; the find’s words 17.89 / 14.44; the table’s title bar 10.43 / 6.42, its head row 17.89 / 13.01, a banded row 15.56 / 10.76; the toast 17.11 / 15.87; “Sent to Wren.” 17.89 / 13.01; “Nothing now.” 7.13 / 6.79; nothing under 4.5:1. <b>Targets:</b> ✕ 44 by 44; Back 62 by 44 (Back since taken out, sdq-5); Pick 58 by 44; Undo 86 by 44; a sheet’s row 46 high; the find field 44 high. <b>Type:</b> no words under 14 px. <b>Performance:</b> nothing to measure in a still drawing.</p>
 <p class="note"><b>Phone verdict (Claude, 2026-12-08): approved, P1 to P7.</b> They meet the 375 px rules: no word under 14 px, 44 px targets, nothing past an edge, the messy data holds. Finding 3 is the build’s scrolling and S-25’s to change. P7 was approved once finding 2 was ruled (sdq-4). Hallmark was not run on this page.</p>
 
 <h1>Self-review</h1>

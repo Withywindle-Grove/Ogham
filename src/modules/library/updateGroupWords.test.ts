@@ -1,7 +1,8 @@
 // The grouped Update preview's words (spec update-at-scale D4, ticket #384; frames 58-4 and 58-5 of december/58,
 // approved 2026-12-02). What it checks, in plain words:
 //   * a kind's row reads "Spells" over "1 removed, 14 new, 40 reworded", the counts in that fixed order with 0 left out,
-//     and 9,999 with its comma; the pop-up's title is "Items, 812 reworded";
+//     and 9,999 with its comma; the pop-up's title is "Items, 812 reworded"; a find that matches nothing reads
+//     "No item matches “quill”." (sdq-3);
 //   * a rename reads "was Lamp-bearer. Wren uses it.", with two or more users named in a list;
 //   * the places' words: "14 take the book’s new words", "1 takes…", "In The Marsh Road and Winter at Reedholm" (more
 //     than three campaigns counted), "2 keep your words", a kept place's line with the parts players saw, and a
@@ -17,6 +18,7 @@ import {
   kindCountWords,
   kindTitleWords,
   moreNotesWords,
+  noKindMatchWords,
   otherGmWords,
   refreshedCountWords,
   refreshedWhereWords,
@@ -29,6 +31,7 @@ describe('a kind’s line', () => {
     expect(kindTitleWords(['XP table', 'XP tables'])).toBe('XP tables');
     expect(findKindWords(['item', 'items'])).toBe('Find an item');
     expect(findKindWords(['spell', 'spells'])).toBe('Find a spell');
+    expect(noKindMatchWords(['item', 'items'], ' quill ')).toBe('No item matches “quill”.');
     expect(kindCountWords({ renamed: 0, removed: 1, new: 14, reworded: 40 })).toBe('1 removed, 14 new, 40 reworded');
     expect(kindCountWords({ renamed: 3, removed: 0, new: 0, reworded: 0 })).toBe('3 renamed');
     expect(kindCountWords({ renamed: 0, removed: 0, new: 0, reworded: 9999 })).toBe('9,999 reworded');
