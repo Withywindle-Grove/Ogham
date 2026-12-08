@@ -217,7 +217,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
   // Purpose (#736, ruling C): a move on the player's own Pack reads the Pack's slice and the Scene's slice once each.
   // The Pack reads both again after its change, and the screen that hosts it (the character list) read the Scene's
   // again on top, so each move asked for the Scene's slice twice (and for what is new and the settings again with it).
-  it.fails('reads each of the store’s slices once after a move', async () => {
+  it('reads each of the store’s slices once after a move', async () => {
     // Ticks as the database sends them: each carries the campaign's tick number, so a tick an answer already covers
     // reads nothing (the stand-in sends none, and every tick of it reads again). The stand-in's tick is its count of the
     // campaign's log lines, as its read functions answer with. This world is made afresh for each test.
