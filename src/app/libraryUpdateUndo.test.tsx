@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // Undo an Update from the Rules library (spec supplement-import, "Undo an Update"; ticket #317; ⚑ B-2 ruled A; frame
 // 56-5: the toast after the Update is today's toast with Undo). Invented packs only. What it checks:
-//   * after an Update, the toast says it was updated and offers Undo;
+//   * after an Update, the import's card says it was updated and offers Undo at its top (FX2-15, B3; the toast before);
+//   * the card gone with its Undo unused (another preview opened, the screen left), the toast takes the Undo (⚑ FX2-15 1);
 //   * a tap on Undo puts the pack back as it was before the Update: its version, and its entries (one the Update
 //     changed, one it removed, one it added), the hidden field of the removed one included;
 //   * the Undo names the Update it undoes, so the places that Update refreshed get their old words back (#382);
 //   * the library's list reads again after the Undo.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -58,7 +59,7 @@ describe("an Update's Undo (#317)", () => {
       almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', notes: SECRET, gmOnly: ['notes'] }]),
     );
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
-    await screen.findByText('Sedge Almanac was added to your library.');
+    await screen.findByRole('heading', { name: 'Sedge Almanac is in your library.' });
     const asImported = entries();
 
     await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac('2', [{ id: 'rope', name: 'Rope, tarred', slots: 2 }, { id: 'eel-trap', name: 'Eel trap' }]));
@@ -100,7 +101,7 @@ describe("an Update's Undo (#317)", () => {
       almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', slots: 1, notes: SECRET, gmOnly: ['notes'] }]),
     );
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
-    await screen.findByText('Sedge Almanac was added to your library.');
+    await screen.findByRole('heading', { name: 'Sedge Almanac is in your library.' });
     // The pack is attached to the GM's campaign, where Wren holds a Bog bell.
     const packId = String(world.tables.packs[0]?.id);
     const campaignId = String(world.tables.campaigns[0]?.id);
@@ -125,8 +126,8 @@ describe("an Update's Undo (#317)", () => {
     await update('3', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell, polished', slots: 2, notes: NEW_SECRET, gmOnly: ['notes'] }]);
     expect(bell()).toMatchObject({ name: 'Bog bell, polished', removed: false });
 
-    const undo = screen.getAllByRole('button', { name: 'Undo' });
-    await user.click(undo[undo.length - 1]!);
+    // The last Update's Undo, on the import's card (FX2-15, B3); the one before it went to the toast as its card closed.
+    await user.click(within(document.querySelector<HTMLElement>('.import-card')!).getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe('2'));
     expect(bell()).toMatchObject({ name: kept.name, data: kept.data, removed: true });
     expect(bellSecret()).toEqual(kept.secret);
@@ -144,7 +145,7 @@ describe("an Update's Undo (#317)", () => {
     await screen.findByRole('heading', { name: 'Rules library' });
     await user.upload(screen.getByLabelText('Import a file'), almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bog-bell', name: 'Bog bell', slots: 1 }]));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
-    await screen.findByText('Sedge Almanac was added to your library.');
+    await screen.findByRole('heading', { name: 'Sedge Almanac is in your library.' });
     const packId = String(world.tables.packs[0]?.id);
     const campaignId = String(world.tables.campaigns[0]?.id);
     world.tables.campaign_packs.push({ id: 'link-sedge', campaign_id: campaignId, pack_id: packId, pack_name: 'Sedge Almanac', option_choices: {}, overrides: {}, priority: 1 });
@@ -164,13 +165,13 @@ describe("an Update's Undo (#317)", () => {
     await update('3', [{ id: 'rope', name: 'Rope', slots: 1 }, { id: 'bronze-bell', name: 'Bronze bell', replaces: ['bog-bell'] }]);
     expect(rows()).toEqual(['bronze-bell', 'marsh-folk', 'rope']);
 
-    const undo = screen.getAllByRole('button', { name: 'Undo' });
-    await user.click(undo[undo.length - 1]!);
+    // The last Update's Undo, on the import's card (FX2-15, B3); the one before it went to the toast as its card closed.
+    await user.click(within(document.querySelector<HTMLElement>('.import-card')!).getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe('2'));
     expect(rows()).toEqual(['bog-bell (kept)', 'marsh-folk', 'rope']);
   });
 
-  /** The Rules library open, Sedge Almanac imported (version 1), then updated to version 2, its toast showing. */
+  /** The Rules library open, Sedge Almanac imported (version 1), then updated to version 2, its card showing. */
   async function updated(user: ReturnType<typeof userEvent.setup>) {
     render(<Root db={world.db} />);
     await screen.findByRole('heading', { name: 'Your campaigns' });
@@ -179,7 +180,7 @@ describe("an Update's Undo (#317)", () => {
     await screen.findByRole('heading', { name: 'Rules library' });
     await user.upload(screen.getByLabelText('Import a file'), almanac('1', [{ id: 'rope', name: 'Rope', slots: 1 }]));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
-    await screen.findByText('Sedge Almanac was added to your library.');
+    await screen.findByRole('heading', { name: 'Sedge Almanac is in your library.' });
     await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac('2', [{ id: 'rope', name: 'Rope, tarred', slots: 1 }]));
     await user.click(await screen.findByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }));
     await screen.findByText('Sedge Almanac was updated.');

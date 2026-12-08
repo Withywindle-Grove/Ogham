@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // A pack arrives with its pictures in one bundled file (plan scene-point-to-point B14; p2p-27; mockup december/24,
 // frames IM1 and IM1b, approved 2026-11-18 with fixes). Invented pack and places only. In plain words:
-//   * every picture found: no panel, the toast "Saltwick Island imported, with 2 maps.", the pack's row in the library,
-//     and each picture kept with the pack;
-//   * a picture missing: the pack is imported all the same, and a panel names the missing picture by its path in the
-//     bundle with what it costs; "Add it…" takes the file, and with none left the panel gives way to the toast;
-//   * a pack with no pictures (a plain file) imports as before.
+//   * every picture found: no panel; the import's card says the pack is in the library (FX2-15, 72-H2, in place of the
+//     built toast), the pack's row is in the library, and each picture is kept with the pack;
+//   * a picture missing: the pack is imported all the same, and a panel over the card names the missing picture by its
+//     path in the bundle with what it costs; "Add it…" takes the file, and with none left the panel closes with the toast;
+//   * a pack with no pictures (a plain file) imports with the card, and nothing kept;
+//   * the card's Close lands on the new pack's row (B14 audits 1 and 3, now at the card's Close).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,10 +61,10 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
   const kept = () => [...world.files.keys()].sort();
   const packId = () => String(world.tables.packs.find((p) => p.name === 'Saltwick Island')?.id);
 
-  // Purpose (IM1 with its fix): with every picture found there is no panel, only the toast and the pack's row.
-  it('every picture found: the toast says so, no panel, and each picture is kept with the pack', async () => {
+  // Purpose (IM1 with its fix; FX2-15): with every picture found there is no panel, only the card and the pack's row.
+  it('every picture found: the card says so, no panel, and each picture is kept with the pack', async () => {
     await importFile(await bundle({ 'images/map-harbour.png': 'harbour', 'images/map-beach.png': 'beach' }));
-    await screen.findByText('Saltwick Island imported, with 2 maps.');
+    await screen.findByRole('heading', { name: 'Saltwick Island is in your library.' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(kept()).toEqual([`pack-files/${packId()}/map-beach`, `pack-files/${packId()}/map-harbour`]);
     await waitFor(() => expect(document.querySelector('.pack-row')?.textContent).toContain('Saltwick Island'));
@@ -72,6 +73,7 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
   // Purpose (IM1b): a missing picture is named by its path with its one consequence; the pack is still imported; "Add
   // it…" takes the file, and the panel gives way to the toast.
   it('a picture missing: the panel names it, the pack is imported, and "Add it…" adds it', async () => {
+    // The panel stands over the card (FX2-15); "Add it…" closes it with the toast, the card stays.
     const user = await importFile(await bundle({ 'images/map-harbour.png': 'harbour' }));
     const panel = await screen.findByRole('dialog', { name: 'Imported: Saltwick Island' });
     expect(within(panel).getByText('Imported')).toBeTruthy();
@@ -104,16 +106,20 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
   // The new pack's row, where focus lands (its first control, Browse).
   const landed = () => (document.activeElement as HTMLElement | null)?.getAttribute('aria-label');
 
-  // Purpose (audit 1 and 3, Francis's picks 24 Nov; IM1 draws the new pack in view): with every picture found, the list
-  // brings the new pack's row into view, and focus lands on it (the preview that held "Save to your library" is gone).
-  it("every picture found: the new pack's row is brought into view and takes focus", async () => {
+  /** The card's Close. */
+  const closeCard = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(within((await screen.findByRole('heading', { name: 'Saltwick Island is in your library.' })).closest<HTMLElement>('.import-card')!).getByRole('button', { name: 'Close' }));
+
+  // Purpose (audit 1 and 3, Francis's picks 24 Nov; now at the card's Close, FX2-15): with every picture found, the card's
+  // Close brings the new pack's row into view, and focus lands on it.
+  it("every picture found: the card's Close brings the new pack's row into view and gives it focus", async () => {
     const seen: Element[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
       seen.push(this);
     };
     try {
-      await importFile(await bundle({ 'images/map-harbour.png': 'harbour', 'images/map-beach.png': 'beach' }));
-      await screen.findByText('Saltwick Island imported, with 2 maps.');
+      const user = await importFile(await bundle({ 'images/map-harbour.png': 'harbour', 'images/map-beach.png': 'beach' }));
+      await closeCard(user);
       await waitFor(() => expect(landed()).toBe('Browse Saltwick Island'));
       expect(seen).toContain(document.activeElement);
     } finally {
@@ -121,36 +127,40 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
     }
   });
 
-  // Purpose (audit 3): closing the panel by its ✕ returns focus to the new pack's row.
-  it("closing the panel by its ✕ returns focus to the new pack's row", async () => {
+  // Purpose: closing the panel by its ✕ leaves the card, and the card's Close returns focus to the new pack's row.
+  it("closing the panel by its ✕ leaves the card; its Close returns focus to the new pack's row", async () => {
     const user = await importFile(await bundle({}));
     await user.click(within(await screen.findByRole('dialog', { name: 'Imported: Saltwick Island' })).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await closeCard(user);
     await waitFor(() => expect(landed()).toBe('Browse Saltwick Island'));
   });
 
-  // Purpose (audit 3): closing the panel by Escape does the same.
-  it("closing the panel by Escape returns focus to the new pack's row", async () => {
+  // Purpose: closing the panel by Escape does the same.
+  it('closing the panel by Escape leaves the card', async () => {
     const user = await importFile(await bundle({}));
     await screen.findByRole('dialog', { name: 'Imported: Saltwick Island' });
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
+    await closeCard(user);
     await waitFor(() => expect(landed()).toBe('Browse Saltwick Island'));
   });
 
-  // Purpose (audit 3): when "Add it…" finds the last picture, the panel gives way to the toast and focus lands on the row.
-  it("the panel giving way to the toast leaves focus on the new pack's row", async () => {
+  // Purpose: when "Add it…" finds the last picture, the panel closes with the toast, and the card stays.
+  it('the panel closing with the toast leaves the card', async () => {
     const user = await importFile(await bundle({ 'images/map-harbour.png': 'harbour' }));
     const panel = await screen.findByRole('dialog', { name: 'Imported: Saltwick Island' });
     await user.upload(within(panel).getByLabelText('Choose the missing picture: images/map-beach.png'), new File(['beach'], 'IMG_0042.png', { type: 'image/png' }));
     await screen.findByText('Saltwick Island imported, with 2 maps.');
+    await closeCard(user);
     await waitFor(() => expect(landed()).toBe('Browse Saltwick Island'));
   });
 
-  // Purpose: a pack that names no picture imports as it always has: the same words, no panel, nothing kept. (A plain
-  // file that names maps opens the Pictures left behind panel since fxl-9: picturesLeftBehindScreens.test.tsx.)
-  it('a plain pack file imports as before', async () => {
+  // Purpose: a pack that names no picture imports with the card, no panel, nothing kept. (A plain file that names maps
+  // shows the Pictures left behind row at the card's top since B3: picturesLeftBehindScreens.test.tsx.)
+  it('a plain pack file imports with the card and keeps nothing', async () => {
     await importFile(new File([JSON.stringify({ ...JSON.parse(saltwick), images: [] })], 'saltwick-island.pack.json'));
-    await screen.findByText('Saltwick Island was added to your library.');
+    await screen.findByRole('heading', { name: 'Saltwick Island is in your library.' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(kept()).toEqual([]);
   });

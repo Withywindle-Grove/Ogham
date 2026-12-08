@@ -40,7 +40,7 @@ test('imports a bundle and saves a picture per named screen', async ({ page }) =
   const out = 'test-results/bench-layout/all';
   const result = await runBenchSteps(page, { home: '/layout.html?as=gm', file: await bundle(), packName: 'Heron Isle', campaign: 'The Drowned Marches', out });
   expect(result.updated).toBe(false);
-  expect(result.notes).toEqual(['the app said: Heron Isle imported, with 1 map.']);
+  expect(result.notes).toEqual(['the app said: Heron Isle is in your library.']);
   expect(result.saved).toEqual(SCREENS.map((s) => `${out}/${s.name}.png`));
 });
 
