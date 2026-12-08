@@ -10,21 +10,22 @@
 // - a note for a `heading` that isn't words.
 // Warnings and notes only; nothing blocks an import. Used by scripts/pack-format.mjs; tested in
 // scripts/pack-burden-words.test.mjs. Every name in the tests is made up.
+import { isUnnamed } from '../src/modules/inventory/burdenWords.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const entriesOf = (file, part) => (Array.isArray(file[part]) ? file[part].filter(isObject) : []);
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
 
-/** A level's limit as a figure its label may hold: "400" or "1,600". */
-const figures = (max) => [String(max), max.toLocaleString('en')];
-
-/** A level the app counts as unnamed: no label, or a label that holds its own limit (the same rule as the app's `isUnnamed`). */
+/**
+ * A level the app counts as unnamed: the app's own rule (`isUnnamed`, one source, cs-36), on a level whose limit is a
+ * whole number; with none, only a missing label makes it unnamed. scripts/unnamed-level-cases.test.mjs holds the cases.
+ */
 export function unnamedLevel(tier, maxKey) {
   if (!isObject(tier)) return false;
   const max = tier[maxKey];
-  if (!isText(tier.label)) return true;
-  return Number.isInteger(max) && figures(max).some((f) => new RegExp(`(^|[^0-9,])${f}([^0-9,]|$)`).test(tier.label));
+  if (!Number.isInteger(max)) return !isText(tier.label);
+  return isUnnamed({ label: tier.label, max });
 }
 
 /** Every list of levels a section gives, with where it sits: its own coin and slot tiers, and those under its `byOption`. */

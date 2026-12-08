@@ -539,9 +539,10 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
   // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
   // (bold, first); long: level 1 holds the four as given plus a 70-letter spell, chosen once (bold, wrapping beside its
-  // stepper). Invented names.
+  // stepper); none: level 1 as given, nothing chosen (72-P6, its line as built, "None chosen"; #753 review, Francis: A).
+  // Invented names.
   const prepareListFlag = new URLSearchParams(window.location.search).get('prepareList');
-  if (magicFlag === '1' && (prepareListFlag === '999' || prepareListFlag === 'long')) {
+  if (magicFlag === '1' && (prepareListFlag === '999' || prepareListFlag === 'long' || prepareListFlag === 'none')) {
     (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.type = 'divine';
     const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
     const one = lore.levels.find((l) => l.level === 1)!;
@@ -550,6 +551,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       for (let n = one.spells.length + 1; n <= 999; n += 1) spell(`fen-chant-${n}`, `Fen chant ${n}`, { range: '30 ft', duration: '1 turn' });
       one.spells.push(...Array.from({ length: 999 - one.spells.length }, (_, i) => `fen-chant-${one.spells.length + i + 1}`));
       row.chosen = [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }];
+    } else if (prepareListFlag === 'none') {
+      row.chosen = [];
     } else {
       spell('reed-crown', 'The reed crown of the drowned abbot that sings beneath the black water', { range: 'self', duration: '1 hour' });
       one.spells.push('reed-crown');
@@ -2831,6 +2834,14 @@ if (playersTownFlag !== null) {
   }
 }
 
+// ?importFails=1 (FX2-15; the #764 review, V3): the pack's save (`import_pack`) comes back as a dropped connection does,
+// so the Rules library's import card shows its failed state.
+if (new URLSearchParams(window.location.search).get('importFails') === '1') {
+  const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+    name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+}
+
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
 if (as && people[as]) world.signInAs(people[as]);
@@ -2946,23 +2957,24 @@ if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
     { id: 'jewellery', name: 'Jewellery' },
   ];
   rules.itemQualities = [
-    { name: 'Missile', text: 'Thrown or shot: short range +1 to hit, long range −1 to hit. Uses sling stones.' },
-    { name: 'Blunt', text: 'Strikes without an edge: may be used by those who shed no blood.' },
+    { name: 'Missile', text: 'Close: +1 to hit. Far: −2 to hit.' },
+    { name: 'Blunt', text: 'Strikes without an edge.' },
+    { name: 'Quiet', text: 'Makes no sound.' },
+    { name: 'Snag', text: 'Catches in brush.' },
     { name: 'Floats', text: 'Worn in water, it keeps its wearer up.' },
     { name: 'Melee', text: 'Used hand to hand.' },
-    { name: 'Brace', text: 'Set against a charge, it strikes first and deals double damage.' },
   ];
   const stones = { id: 'sling-stone', name: 'Sling stones', category: 'ammunition', unitName: 'sling stone', pluralName: 'sling stones', weightCoin: 1 };
   line('line-sling-stones', wren, 'Sling stones', { category: 'ammunition', qty: 12, stack: 20, weight_coin: 1, source_entry_id: 'sling-stone', item_data: stones });
   line('line-reed-sling', wren, 'Reed sling', {
     category: 'weapon',
-    weight_coin: 20,
+    weight_coin: 15,
     equipped: true,
     item_data: {
-      id: 'reed-sling', name: 'Reed sling', category: 'weapon', slot: 'hand', hands: 1, weightCoin: 20, value: { heron: 2 }, source: 'Fen Almanac, p. 58',
+      id: 'reed-sling', name: 'Reed sling', category: 'weapon', slot: 'hand', hands: 1, weightCoin: 15, value: { heron: 3 }, source: 'Fen Almanac, p. 58',
       blurb: 'A fen child’s sling.',
       description: 'A cord of twisted reed and a leather cup; a fen child’s first weapon, and a poacher’s last.',
-      weapon: { damage: '1d4', qualities: ['Missile (40/80/160)', 'Blunt'], modes: { button: 'pouch', list: [{ id: 'stones', name: 'Sling stones', draws: { itemId: 'sling-stone' } }] } },
+      weapon: { damage: '1d3', qualities: ['Missile (30/60/90)', 'Blunt', 'Quiet', 'Snag'], modes: { button: 'pouch', list: [{ id: 'stones', name: 'Sling stones', draws: { itemId: 'sling-stone' } }] } },
       weaponTags: ['Missile', 'Blunt'],
     },
   });
@@ -2988,7 +3000,7 @@ if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
     item_data: {
       id: 'eel-spear', name: spear, category: 'weapon', slot: 'hand', hands: 2, weightCoin: 999, value: { heron: 999 },
       description: 'Black bog-oak, iron-shod, with a barbed hook behind the blade for pulling eels and ferrymen out of the water.',
-      weapon: { damage: '1d10', qualities: ['Melee', 'Brace', 'Missile (10/20/30)', 'Blunt', 'Hooked', 'Reach of the long pole', 'Slow'] },
+      weapon: { damage: '1d10', qualities: ['Melee', 'Snag', 'Missile (10/20/30)', 'Blunt', 'Hooked', 'Reach of the long pole', 'Slow'] },
       weaponTags: ['Melee', 'Missile'],
     },
   });

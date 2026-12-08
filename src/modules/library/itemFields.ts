@@ -60,7 +60,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const capital = (word: string) => (word ? `${word.charAt(0).toUpperCase()}${word.slice(1)}` : '');
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
-/** A quality's first word and the figures after it ("Missile (40/80/160)" → "Missile", "40/80/160"); null with no figures. */
+/** A quality's first word and the figures after it ("Missile (30/60/90)" → "Missile", "30/60/90"); null with no figures. */
 function withFigures(quality: string): { word: string; figures: string } | null {
   const found = /^(\S+)\s+(\(?\s*[−+-]?\d.*?)\s*$/.exec(quality);
   if (!found) return null;
@@ -81,7 +81,7 @@ function wordsNamed(name: string, rulesSets: readonly Record<string, unknown>[])
 
 /**
  * A quality as a labelled line (fx2-7, B22): its name and its words, from the highest rules set that names it; a
- * quality followed by figures ("Missile (40/80/160)") is matched by its first word and says its figures first; with no
+ * quality followed by figures ("Missile (30/60/90)") is matched by its first word and says its figures first; with no
  * words, its name alone.
  */
 export function qualityLine(quality: string, rulesSets: readonly Record<string, unknown>[] = []): Line {
@@ -94,7 +94,7 @@ export function qualityLine(quality: string, rulesSets: readonly Record<string, 
 
 /**
  * The item's qualities, each once: its own `qualities`, its weapon's and its armour's, its `weaponTags` and "Two-handed"
- * for `hands: 2`; one first word with figures stands for the bare word ("Missile (40/80/160)" and "Missile").
+ * for `hands: 2`; one first word with figures stands for the bare word ("Missile (30/60/90)" and "Missile").
  */
 function qualitiesOf(data: Record<string, unknown>): string[] {
   const weapon = isRecord(data.weapon) ? data.weapon : {};
@@ -104,8 +104,9 @@ function qualitiesOf(data: Record<string, unknown>): string[] {
   const keyOf = (q: string) => (withFigures(q)?.word ?? q).toLowerCase();
   for (const q of all) {
     const at = kept.findIndex((k) => keyOf(k) === keyOf(q));
-    if (at < 0) kept.push(q);
-    else if (withFigures(q) && !withFigures(kept[at]!)) kept[at] = q;
+    const before = kept[at];
+    if (before === undefined) kept.push(q);
+    else if (withFigures(q) && !withFigures(before)) kept[at] = q;
   }
   return kept;
 }
@@ -113,7 +114,7 @@ function qualitiesOf(data: Record<string, unknown>): string[] {
 /** Whether an item is treasure: its category a key of a rules set's `treasureWeights`, or marked `treasure: true`. */
 function isTreasure(category: string, data: Record<string, unknown>, rulesSets: readonly Record<string, unknown>[]): boolean {
   if (data.treasure === true) return true;
-  return category !== '' && rulesSets.some((r) => isRecord(r.encumbrance) && isRecord(r.encumbrance.treasureWeights) && category in r.encumbrance.treasureWeights);
+  return category !== '' && rulesSets.some((r) => isRecord(r.encumbrance) && isRecord(r.encumbrance.treasureWeights) && Object.hasOwn(r.encumbrance.treasureWeights, category));
 }
 
 function kindOf(category: string, data: Record<string, unknown>, rulesSets: readonly Record<string, unknown>[]): ItemKind {

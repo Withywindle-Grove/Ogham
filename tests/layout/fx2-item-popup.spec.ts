@@ -48,13 +48,15 @@ for (const size of SIZES) {
       await expect(sheet).toContainText('A cord of twisted reed and a leather cup');
       expect(await linesOf(sheet)).toEqual([
         'Weapon Reed sling',
-        'Damage 1d4',
+        'Damage 1d3',
         'Qualities',
-        'Missile 40/80/160. Thrown or shot: short range +1 to hit, long range −1 to hit. Uses sling stones.',
-        'Blunt Strikes without an edge: may be used by those who shed no blood.',
+        'Missile 30/60/90. Close: +1 to hit. Far: −2 to hit.',
+        'Blunt Strikes without an edge.',
+        'Quiet Makes no sound.',
+        'Snag Catches in brush.',
         'Ammunition 12 sling stones',
-        'Cost 2 herons',
-        'Weight 20 coins',
+        'Cost 3 herons',
+        'Weight 15 coins',
       ]);
       await expect(sheet).not.toContainText(RAW);
       // The rows as built.

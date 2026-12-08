@@ -13,7 +13,8 @@
       "name": "Fen gear rules",
       "itemQualities": [
         { "name": "Missile", "text": "Thrown or shot at a distance." },
-        { "name": "Thunder-tube", "text": "Loud; it wakes the fen." }
+        { "name": "Thunder-tube", "text": "Loud; it wakes the fen." },
+        { "name": "Two-handed", "text": "Needs both hands." }
       ],
       "scores": {
         "dice": "2d6",

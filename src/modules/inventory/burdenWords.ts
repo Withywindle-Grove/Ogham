@@ -56,9 +56,9 @@ export function levelWords(levels: readonly Tier[], sources: readonly BurdenSour
   if (levels.length === 0 || !levels.some(isUnnamed)) return { words: built, from: null };
   const top = [...sources].reverse();
   const giving = [...top.filter((s) => s.pack === own), ...top.filter((s) => s.pack !== own)].find((s) => levelNamesOf(s.section)?.length === levels.length);
-  if (!giving) return { words: built, from: null };
-  const names = levelNamesOf(giving.section)!;
-  const words = levels.map((t, i) => (isUnnamed(t) ? names[i]! : t.label));
+  const names = giving ? levelNamesOf(giving.section) : null;
+  if (!giving || !names) return { words: built, from: null };
+  const words = levels.map((t, i) => (isUnnamed(t) ? (names[i] ?? t.label) : t.label));
   return { words, from: giving.pack === own ? null : giving.pack };
 }
 

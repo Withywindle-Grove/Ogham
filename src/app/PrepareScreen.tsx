@@ -73,7 +73,7 @@ export function slotsToFill(view: Pick<PrepareView, 'levels'>): number {
 
 /**
  * What Prepare chooses from, and how (dec-8 C; December 1a): the class's list with the patron's swaps, a book
- * caster's narrowed to the book, and whether it is the whole list (no longer folded: fx2-14). Shared with the Magic tab, so its Prepare
+ * caster's narrowed to the book, and whether it is the whole list (every spell its own row: fx2-14). Shared with the Magic tab, so its Prepare
  * row counts the same empty slots as Prepare's foot (fsr-9).
  */
 export function prepareSource(setting: CampaignSetting, figures: Figures, character: MyCharacter) {
@@ -90,7 +90,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
     classListOf(setting),
   );
   // A book caster chooses from the book (the class list's spells that are in it, at their level); any other caster
-  // from the whole list, every spell its own row (mp-1; the fold went with fx2-14).
+  // from the whole list, every spell its own row (mp-1; fx2-14).
   const inBook = new Set(spellBookOf(character.spellBook));
   const candidates = book ? new Map([...swapped.list].map(([level, ids]) => [level, ids.filter((id) => inBook.has(id))])) : swapped.list;
   return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips: cantripsOf(casting, swapped.list, spellBookOf(character.spellBook), character.level, choicesInPlay(setting)) };
