@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-08 from Francis's "go" (the reader-faults loop, step 2; to-spec followed in a Projects thread, no interview). No design sitting: each issue was ruled before (S2-F1, S4-F1, M1, D2 on 4 December; lb-12 for #574) or is technical, and none changes how a screen looks (each issue says "none: data and logic only"). The test seams: proposed below, put to Francis 2026-12-08 (waiting).
+status: written 2026-12-08 from Francis's "go" (the reader-faults loop, step 2; to-spec followed in a Projects thread, no interview). No design sitting: each issue was ruled before (S2-F1, S4-F1, M1, D2 on 4 December; lb-12 for #574) or is technical, and none changes how a screen looks (each issue says "none: data and logic only"). The test seams, agreed by Francis 2026-12-08 ("Yes, fast tests only"): seam 1 the app's rules without a screen, seam 2 rendered screens in Vitest; no layout run, no database test.
 loop: the reader-faults loop (one spec: eight faults in how the app reads a pack, a setting's lists and the undo log)
 rulings: Francis on the issues, 4 December 2026: S2-F1 and S4-F1 (#561), M1 (#562), D2 (#563); lb-12 and A-D1 (a setting's toolkit part marked `startsOn` is allowed until "off" is stored; `src/modules/library/campaignAllowed.ts`, header); pp-5, pp-7 and pp-22 (`docs/09-decisions-log.md`, 2026-12-05). This spec's own choices: docs/09-new/claude-project-thread-7uqt16.md
 intents: the eight issues, #555, #560, #561, #562, #563, #573, #574, #711 (Ogham); no intent file
@@ -154,7 +154,7 @@ Undo (#711)
 
 ## Further Notes
 
-- **For sitting B (⚑ none known yet).** The seams wait for Francis's word. The scout of the driver's list (`.claude/agents/driver.md`, The spec's parts) runs after the tickets.
+- **For sitting B (⚑ none known yet).** The seams are agreed (front matter). The scout of the driver's list (`.claude/agents/driver.md`, The spec's parts) runs after the tickets.
 - **The issues become the tickets.** `to-tickets` may reuse each issue as its ticket (a sub-issue of this spec's parent) rather than file it again; #711 gets three.
 - **Size.** Every row but #711 touches one to three app files and their tests. #711b is the widest: 14 files.
 - **Estimate:** 8 / 11 / 16 builder turns, low / likely / high, before review rounds (10 rows). The unknowns: #573 and #574, whose causes are not found yet.
