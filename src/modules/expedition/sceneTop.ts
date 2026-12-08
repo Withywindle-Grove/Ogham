@@ -25,9 +25,38 @@ export function sessionStateOf(scene: { session: unknown; played?: boolean }): S
 
 /** The line above the heading: "Session 1. Saltwick Island."; with no session yet, the campaign's name (st-2). */
 export function sessionLine(input: { state: SessionState; campaignName: string; sessionNumber: number | null; region: string | null }): string {
-  if (input.state === 'none') return input.campaignName;
-  const parts = [input.sessionNumber !== null ? `Session ${input.sessionNumber}.` : null, input.region ? `${input.region}.` : null].filter(Boolean);
-  return parts.length > 0 ? parts.join(' ') : input.campaignName;
+  const { session, rest } = sessionLineParts(input);
+  return [session, rest].filter(Boolean).join(' ');
+}
+
+/**
+ * The same line in its two parts (FX2-14; 72-G2): "Session 4." (the GM's link to the number, fx2-2), null with no
+ * session yet or no number; and the rest ("Saltwick Island.", or the campaign's name when there is nothing else).
+ */
+export function sessionLineParts(input: { state: SessionState; campaignName: string; sessionNumber: number | null; region: string | null }): { session: string | null; rest: string } {
+  if (input.state === 'none') return { session: null, rest: input.campaignName };
+  const session = input.sessionNumber !== null ? `Session ${input.sessionNumber}.` : null;
+  const region = input.region ? `${input.region}.` : '';
+  return { session, rest: session || region ? region : input.campaignName };
+}
+
+/** What the session number's field holds, read (FX2-14): a whole number of 1 or more, else null (Set says why). */
+export function sessionNumberOf(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && n <= 2147483647 ? n : null;
+}
+
+/**
+ * The pop-up's line under the field (72-G2): the next session's number, and, when another session holds the number,
+ * that both stay ("The next session will be 3. Session 2 is in the log already: both stay, each with its date.").
+ * Nothing for a number that isn't one.
+ */
+export function sessionNumberLine(input: { number: number | null; usedByAnother: boolean }): string | null {
+  if (input.number === null) return null;
+  const next = `The next session will be ${input.number + 1}.`;
+  return input.usedByAnother ? `${next} Session ${input.number} is in the log already: both stay, each with its date.` : next;
 }
 
 /**
