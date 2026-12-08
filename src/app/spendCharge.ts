@@ -56,7 +56,7 @@ export function useSpendCharge({
   const toast = useToast();
   const undo = () =>
     void run(async () => {
-      return undoRunResult(await undoLatest(registry, db, user, campaign.id, useCharge.name));
+      return undoRunResult(await undoLatest(registry, db, user, campaign.id, useCharge.name, { table: 'inventory_lines', id: line.id }));
     });
   return () => {
     if (busy) return;

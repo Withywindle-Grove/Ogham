@@ -14,7 +14,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { giveFind, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, undoFind } from '../modules/expedition/findSend.ts';
 import { hoardRows, magicPieceOf, namedThings, oneThing, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
-import { heldLinesOf, loadHolders, loadRevealed, showItemTruth } from '../modules/expedition/itemTruth.ts';
+import { heldLinesOf, loadHolders, loadRevealed, showItemTruth, truthShowOf } from '../modules/expedition/itemTruth.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
@@ -290,6 +290,8 @@ export function useHoards({
       return show({ text: "Couldn't show it. Try again.", error: true });
     }
     const result = await runCommand(registry, db, user, showItemTruth, { campaignId: campaign.id, row, piece, lines });
+    // The show's own row (#711): Undo on this item's toast leaves another item's show.
+    const on = result.ok ? await truthShowOf(db, row.id, piece.id) : null;
     setBusy(false);
     refresh();
     if (!result.ok) return show({ text: result.message, error: true });
@@ -300,7 +302,7 @@ export function useHoards({
       text: truthToastWords(magic.name, thing, holders),
       onUndo: () =>
         void (async () => {
-          const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, showItemTruth.name));
+          const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, showItemTruth.name, on) : { kind: 'nothing' });
           refresh();
           if (notUndone) show({ text: notUndone, error: true });
         })(),

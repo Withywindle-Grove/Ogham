@@ -24,7 +24,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { amountWords, coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { NamedCarrier } from '../modules/inventory/inventory.ts';
-import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
+import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseRowOf, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useOnline } from '../ui/creation.tsx';
@@ -182,7 +182,9 @@ export function PurseSheet({
         : `Give${chosen ? ` ${chosen.name}` : ''}${amount ? ` ${amount}` : ''}`;
 
   async function undo(type: string) {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, carrier.campaignId, type));
+    // This purse's own change (#711): Undo on one purse leaves another purse's change of the same kind.
+    const on = await purseRowOf(db, carrier.campaignId, carrier);
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   }
