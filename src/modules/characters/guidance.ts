@@ -37,6 +37,17 @@ export function hpModifierOf(filled: Record<string, unknown>): { value: number; 
   return null;
 }
 
+/**
+ * Whether the scores' HP modifier counts at this level (#562, M1): false only where the class's progression row in
+ * force (the highest at or below the level, as the fills read it) says `conModifierApplies: false`. True with no
+ * class, no row or no flag. The one place that reads the flag: the HP caption, its pop-up and creation's prompt ask it.
+ */
+export function conModifierApplies(klass: Record<string, unknown> | null | undefined, level: number): boolean {
+  const rows = (Array.isArray(klass?.progression) ? klass.progression : []).filter(isRecord);
+  const row = rows.filter((r) => typeof r.level === 'number' && r.level <= level).sort((a, b) => (b.level as number) - (a.level as number))[0];
+  return row?.conModifierApplies !== false;
+}
+
 /** Alignment's ⓘ: the pack's general note and each alignment's line, else the fallback (words batch 1, §3). */
 export function alignmentAbout(rulesSets: readonly Record<string, unknown>[]): string {
   const notes = top(rulesSets, 'alignmentNotes');

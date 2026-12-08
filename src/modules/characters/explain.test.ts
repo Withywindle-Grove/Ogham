@@ -47,6 +47,19 @@ describe('how a figure is worked out (ruled 2026-10-26)', () => {
     ]);
   });
 
+  // Purpose: #562 (M1): the pop-up has no modifier line from the level whose class row stops it; the row before it,
+  // and a pack with no flag, keep the line.
+  it('hit points where a class row stops the modifier: no line at level 10, the line at level 9 and with no flag', () => {
+    const progression = [{ level: 9, hitDice: '9d8' }, { level: 10, hitDice: '9d8+2', conModifierApplies: false }];
+    const at = (level: number, hitDice: string, klass: Record<string, unknown>) => explainHp({ ...warden, level, filled: { ...warden.filled, hitDice }, klass }, { current: null, max: null });
+    expect(at(9, '9d8', { ...warden.klass, progression })).toContain('+1 from Constitution.');
+    expect(at(10, '9d8+2', { ...warden.klass, progression })).toEqual([
+      'Hit dice: 9d8+2 for a Lantern Warden at level 10.',
+      'Damage and healing change the current number; the most rises when you go up a level.',
+    ]);
+    expect(at(10, '9d8+2', { ...warden.klass, progression: progression.map(({ level, hitDice }) => ({ level, hitDice })) })).toContain('+1 from Constitution.');
+  });
+
   // Purpose: tfw-2 (2026-11-19; voice rule 16): with no hit dice the lines say nothing about the GM setting them.
   it('hit points with no hit dice: no line about the GM', () => {
     expect(explainHp({ ...warden, filled: {}, klass: null, klassName: null }, { current: null, max: null })).toEqual([

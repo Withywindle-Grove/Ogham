@@ -1,6 +1,28 @@
 // Guided creation's words (A5; words batch 1, ruled 2026-10-26). Invented setting.
 import { describe, expect, it } from 'vitest';
-import { alignmentAbout, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from './guidance.ts';
+import { alignmentAbout, conModifierApplies, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from './guidance.ts';
+
+// #562 (M1): one function answers whether the score's hit point modifier counts at a level. Invented class.
+describe('whether the hit point modifier counts at a level (#562)', () => {
+  const fenKeeper = { progression: [{ level: 1, hitDice: '1d8' }, { level: 9, hitDice: '9d8' }, { level: 10, hitDice: '9d8+2', conModifierApplies: false }, { level: 11, hitDice: '9d8+4', conModifierApplies: false }] };
+
+  it('counts at level 9 (no flag) and not at level 10 or later (flag false), the row in force read as the fills read it', () => {
+    // Purpose: the row at or below the level decides; a level between rows reads the row below it.
+    expect(conModifierApplies(fenKeeper, 9)).toBe(true);
+    expect(conModifierApplies(fenKeeper, 10)).toBe(false);
+    expect(conModifierApplies(fenKeeper, 12)).toBe(false);
+    expect(conModifierApplies(fenKeeper, 4)).toBe(true);
+  });
+
+  it('counts with no class, no progression, no row at the level, or a pack with no flag at all', () => {
+    // Purpose: a pack that never says the modifier stops reads as today.
+    expect(conModifierApplies(null, 10)).toBe(true);
+    expect(conModifierApplies({}, 10)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 10, conModifierApplies: false }] }, 9)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 10, hitDice: '9d8+2' }] }, 10)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 10, conModifierApplies: true }] }, 10)).toBe(true);
+  });
+});
 
 describe('the HP prompt (words batch 1, §2)', () => {
   it('the roll first, then what to add; per die and "(at least 1)" only when the pack says; zero is left out', () => {
