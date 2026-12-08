@@ -1,7 +1,7 @@
 ---
 status: pending
-milestone: the level-up loop, sitting A (lu-1 to lu-32, from the paper dry run of 8 Dec 2026): from XP gained to the sheet updated, the gates on levelling, the GM's exception
-absorbed-into: none yet
+milestone: the level-up loop, sitting A (lu-1 to lu-32, from the paper dry run of 8 Dec 2026; Francis confirmed all 8 Dec): from XP gained to the sheet updated, the gates on levelling, the GM's exception
+absorbed-into: `docs/09-new/claude-project-thread-c2mhv5.md` (the 09 lines). Not yet absorbed: 05 to 08 and 11, which the spec carries
 supersedes: none. Changes 05 "XP and levels" where each ruling says; keeps E36 (Who shares), E43 (Learn a spell), E44 (fixed HP gains), mg-3 and mg-11 (cantrips at level-up, page 68)
 ---
 

@@ -50,4 +50,4 @@ Losing a level (R2). A kindred at the classless starting level (its own loop, cl
 - ⚑ What the player and the GM see between "Ready to level" and the level gained, under each gate.
 
 ## Links (filled in later)
-Ruling: — · Mockup: — · Spec: — · Pull request: —
+Ruling: `../design/rulings/level-up-loop-a-2026-12-08.md` · Mockup: — · Spec: — · Pull request: #806 (design)
