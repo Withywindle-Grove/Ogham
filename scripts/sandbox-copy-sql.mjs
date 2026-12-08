@@ -1,133 +1,9 @@
 // The sandbox copy's SQL (issue #771; the tool is scripts/sandbox-copy.mjs, how it works is in sandbox-copy-lib.mjs):
-// which tables are copied and which are left out, the read before the copy, and the one DO block that makes it.
+// the read before the copy, and the one DO block that makes it (the table rules are in sandbox-copy-tables.mjs).
 
-/**
- * The tables copied, in the order they are written (a row is written after the rows it points at). A name the
- * database doesn't have is passed over, so the list may run ahead of a project. `members` is written by hand.
- */
-export const COPY_TABLES = [
-  'campaigns',
-  'assets',
-  'packs',
-  'library_entries',
-  'library_entry_secrets',
-  'campaign_packs',
-  'campaign_pack_secrets',
-  'campaign_rules_revs',
-  'field_definitions',
-  'known_items',
-  'party_groups',
-  'group_place_signals',
-  'marching_orders',
-  'town_piece_resets',
-  'campaign_clocks',
-  'companies',
-  'locations',
-  'sessions',
-  'expeditions',
-  'actors',
-  'actor_secrets',
-  'character_alignments',
-  'character_layouts',
-  'character_lights',
-  'character_play',
-  'character_rests',
-  'character_statuses',
-  'status_secrets',
-  'carrier_loads',
-  'party_group_members',
-  'purses',
-  'inventory_lines',
-  'inventory_line_secrets',
-  'company_invitations',
-  'finds_seen',
-  'places',
-  'place_notes',
-  'place_pieces',
-  'place_rule_switches',
-  'group_places',
-  'piece_shows',
-  'town_piece_shows',
-  'travel_groups',
-  'travel_group_secrets',
-  'expedition_places',
-  'weather_rolls',
-  'group_lost',
-  'camps',
-  'camp_entries',
-  'check_results',
-  'waiting_encounters',
-  'encounter_answers',
-  'check_dismissals',
-  'knowledge_shares',
-  'reminders',
-  'table_pins',
-  'shop_stock',
-  'hook_sends',
-  'calls_seen',
-  'notes',
-];
+import { COPY_TABLES, HAND_TABLES, OVERRIDES, SCOPES, SKIP_TABLES } from './sandbox-copy-tables.mjs';
 
-/** Written by hand: the GM's row and the sandbox player's row, nobody else's. */
-export const HAND_TABLES = ['members'];
-
-/**
- * The tables left out: the history (the log, messages, sheet changes, rolls, check results and their reveals, place
- * moves, activity runs), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly) and the
- * campaign's tick (made again on the first change).
- */
-export const SKIP_TABLES = [
-  'events',
-  'activity_runs',
-  'place_moves',
-  'messages',
-  'gm_messages',
-  'message_recipients',
-  'sheet_changes',
-  'rolls',
-  'check_reveals',
-  'table_reads',
-  'requests',
-  'invites',
-  'campaign_ticks',
-];
-
-/**
- * Which rows of a table are the campaign's (`$1` is the campaign's id; `s` the table). Most tables hold a campaign_id;
- * the rest reach it through a character or the homebrew pack. Read with the source's id to copy, and with the copy's
- * id to look at what was written.
- */
-export const SCOPES = {
-  campaigns: 's.id = $1',
-  actor_secrets: 's.actor_id in (select a.id from public.actors a where a.campaign_id = $1)',
-  library_entries: 's.pack_id in (select p.id from public.packs p where p.campaign_id = $1)',
-  library_entry_secrets: 's.pack_id in (select p.id from public.packs p where p.campaign_id = $1)',
-  // Only a session still running: past sessions are history.
-  sessions: 's.campaign_id = $1 and s.ended_at is null and not s.undone',
-  // Check results are history, but an encounter still waiting comes from one (its one source: a check or a place), so
-  // the results the copied encounters come from are copied with them.
-  check_results: 's.id in (select w.check_result_id from public.waiting_encounters w where w.campaign_id = $1)',
-  // A call's "seen" mark is each player's; with every player folded into one account, the first mark of each call.
-  calls_seen:
-    's.id in (select distinct on (c.send_id) c.id from public.calls_seen c where c.campaign_id = $1 order by c.send_id, c.seen_at, c.id)',
-};
-
-/**
- * Columns not copied as they are (`$2` is the sandbox player's id). The copy is named "<name> (sandbox)", starts
- * active (Q3 = a) and new; its sigil is set after its pictures exist. Every player character goes to the sandbox
- * player, the GM's and the ownerless ones too (Q2 = b); an alignment's owner follows its character's.
- */
-export const OVERRIDES = {
-  'campaigns.name': "s.name || ' (sandbox)'",
-  'campaigns.sigil_asset_id': 'null',
-  'campaigns.retired_at': 'null',
-  'campaigns.created_at': 'now()',
-  'campaigns.updated_at': 'now()',
-  'actors.owner_type': "case when s.kind = 'pc' then 'user' else s.owner_type end",
-  'actors.owner_user_id': "case when s.kind = 'pc' then $2 else pg_temp.sandbox_id(s.owner_user_id) end",
-  'character_alignments.owner_user_id':
-    "(select case when a.kind = 'pc' then $2 when a.owner_type = 'user' then pg_temp.sandbox_id(a.owner_user_id) end from public.actors a where a.id = s.actor_id)",
-};
+export { COPY_TABLES, HAND_TABLES, OVERRIDES, SCOPES, SKIP_TABLES };
 
 /** The first word of the error a dry run ends with, then the counts as JSON. */
 export const DRY_RUN_MARK = 'SANDBOX-DRY-RUN';
@@ -215,16 +91,17 @@ begin
     raise exception 'The sandbox player can''t be the campaign''s GM.';
   end if;
 
-  -- Every table that holds a campaign's rows must be named, copied or left out: a table added later stops the copy
-  -- instead of being left behind without a word.
+  -- Every table that holds a campaign's rows, or links to a table the copy copies, must be named, copied or left
+  -- out: a table added later stops the copy instead of being left behind without a word.
   select string_agg(c.relname, ', ' order by c.relname) into found
   from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
   where ns.nspname = 'public' and c.relkind in ('r', 'p')
     and (exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'campaign_id' and not a.attisdropped)
-      or exists (select 1 from pg_constraint k where k.conrelid = c.oid and k.contype = 'f' and k.confrelid in ('public.campaigns'::regclass, 'public.actors'::regclass)))
+      or exists (select 1 from pg_constraint k join pg_class r on r.oid = k.confrelid join pg_namespace rn on rn.oid = r.relnamespace
+                 where k.conrelid = c.oid and k.contype = 'f' and rn.nspname = 'public' and r.relname = any (copy_tables || hand_tables)))
     and not c.relname = any (copy_tables || hand_tables || skip_tables);
   if found is not null then
-    raise exception 'These tables hold a campaign''s rows and the copy doesn''t know them: %. Add each to the copy or to the tables left out (scripts/sandbox-copy-lib.mjs).', found;
+    raise exception 'These tables hold a campaign''s rows and the copy doesn''t know them: %. Add each to the copy or to the tables left out (scripts/sandbox-copy-tables.mjs).', found;
   end if;
 
   -- The tables written, as the database has them.

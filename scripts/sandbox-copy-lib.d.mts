@@ -3,7 +3,7 @@
 interface StorageLike {
   from(bucket: string): {
     copy(from: string, to: string): Promise<{ error: { message?: string } | null }>;
-    list(folder: string, options?: { limit?: number }): Promise<{ data: { id: string | null; name: string }[] | null; error: { message?: string } | null }>;
+    list(folder: string, options?: { limit?: number; offset?: number }): Promise<{ data: { id: string | null; name: string }[] | null; error: { message?: string } | null }>;
     remove(paths: string[]): Promise<unknown>;
   };
 }

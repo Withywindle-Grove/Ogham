@@ -72,14 +72,14 @@ const keys = (storage) => Object.keys(storage.files).sort();
 
 describe('sandbox copy: the files', () => {
   // Purpose (finding 3): when copying a later file fails, the files already copied are taken back.
-  it.fails('takes back the files it copied when a later file fails', async () => {
+  it('takes back the files it copied when a later file fails', async () => {
     const storage = fakeStorage(sourceFiles(), { failCopyAt: 2 });
     await expect(copyCampaign({ target: [], storage, source: SOURCE, player: PLAYER, run: fakeRun() })).rejects.toThrow(/unreachable/);
     expect(keys(storage)).toEqual(Object.keys(sourceFiles()).sort());
   });
 
   // Purpose (finding 4): every homebrew file is copied, those in folders and those past the first thousand too.
-  it.fails('copies every homebrew file, in folders and past a thousand', async () => {
+  it('copies every homebrew file, in folders and past a thousand', async () => {
     const files = { [`pack-files/${HOMEBREW}/maps/mill.png`]: 'the mill', [`pack-files/${HOMEBREW}/maps/deep/weir.png`]: 'the weir' };
     for (let i = 0; i < 1001; i += 1) files[`pack-files/${HOMEBREW}/f${String(i).padStart(4, '0')}.txt`] = `file ${i}`;
     const storage = fakeStorage(files);
@@ -91,7 +91,7 @@ describe('sandbox copy: the files', () => {
   });
 
   // Purpose (finding 5): when the database's answer is lost after it kept the copy, the copy's pictures stay.
-  it.fails("keeps the files of a copy the database kept, though the run failed", async () => {
+  it("keeps the files of a copy the database kept, though the run failed", async () => {
     const storage = fakeStorage(sourceFiles());
     await expect(copyCampaign({ target: [], storage, source: SOURCE, player: PLAYER, run: fakeRun({ block: dropped, kept: true }) })).rejects.toThrow(/connection dropped/);
     expect(keys(storage)).toHaveLength(4);

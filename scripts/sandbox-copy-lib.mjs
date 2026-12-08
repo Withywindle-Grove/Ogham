@@ -1,5 +1,5 @@
 // The parts of the sandbox copy (scripts/sandbox-copy.mjs, issue #771) that the database test and the unit tests share:
-// the arguments, which project, the files, and running the copy (its tables and SQL are in sandbox-copy-sql.mjs).
+// the arguments, which project, the files, and running the copy (its table rules are in sandbox-copy-tables.mjs, its SQL in sandbox-copy-sql.mjs).
 //
 // The copy is one SQL statement (a DO block), so it is all or nothing: it switches off the user triggers of every table
 // it writes (`alter table … disable trigger user`, ruled by the owner on 7 Dec 2026, Q1 = A), inserts the copied rows
@@ -142,9 +142,28 @@ export function rowsOf(printed) {
   return Array.isArray(parsed) ? parsed : (parsed.rows ?? []);
 }
 
+/** How many names the storage service lists at a time. */
+const PAGE = 1000;
+
+/** Every file under a folder, its subfolders included, as paths below that folder (the service lists one level). */
+async function listAll(storage, bucket, folder) {
+  const found = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const listed = await storage.from(bucket).list(folder, { limit: PAGE, offset });
+    if (listed.error) throw new Error(`Listing ${bucket}/${folder} failed: ${listed.error.message}`);
+    const page = listed.data ?? [];
+    for (const entry of page) {
+      if (entry.id === null) found.push(...(await listAll(storage, bucket, `${folder}/${entry.name}`)).map((path) => `${entry.name}/${path}`));
+      else found.push(entry.name);
+    }
+    if (page.length < PAGE) return found;
+  }
+}
+
 /**
- * Copies the files the copy's rows name: each picture to its new path, and the homebrew pack's files to the new
- * pack's folder. Returns the paths written (to take back if the copy fails) and the source files that weren't there.
+ * Copies the files the copy's rows name: each picture to its new path, and the homebrew pack's files (in folders
+ * too) to the new pack's folder. Returns the paths written (to take back if the copy fails) and the source files
+ * that weren't there. If a copy fails, the files already written are taken back before it throws.
  */
 export async function copyFiles(storage, look, preset) {
   const written = [];
@@ -161,16 +180,18 @@ export async function copyFiles(storage, look, preset) {
     }
     throw new Error(`Copying ${bucket}/${from} failed: ${done.error.message}`);
   };
-  for (const asset of look.assets) {
-    if (asset.path) await copyOne(FILES_BUCKET, asset.path, newPath(asset.path, preset));
-  }
-  if (look.homebrew) {
-    const listed = await storage.from(PACK_FILES_BUCKET).list(look.homebrew, { limit: 1000 });
-    if (listed.error) throw new Error(`Listing the homebrew pack's files failed: ${listed.error.message}`);
-    for (const file of listed.data ?? []) {
-      if (file.id === null) continue;
-      await copyOne(PACK_FILES_BUCKET, `${look.homebrew}/${file.name}`, `${preset[look.homebrew]}/${file.name}`);
+  try {
+    for (const asset of look.assets) {
+      if (asset.path) await copyOne(FILES_BUCKET, asset.path, newPath(asset.path, preset));
     }
+    if (look.homebrew) {
+      for (const path of await listAll(storage, PACK_FILES_BUCKET, look.homebrew)) {
+        await copyOne(PACK_FILES_BUCKET, `${look.homebrew}/${path}`, `${preset[look.homebrew]}/${path}`);
+      }
+    }
+  } catch (error) {
+    await removeFiles(storage, written);
+    throw error;
   }
   return { written, missing };
 }
@@ -210,8 +231,20 @@ export async function copyCampaign({ target, storage, source, player, dryRun = f
   try {
     run(target, sql);
   } catch (error) {
-    await removeFiles(storage, files.written);
+    // The answer can be lost after the database kept the copy: its pictures are taken back only when it is not there.
+    if (copyKept(run, target, campaignId) === false) await removeFiles(storage, files.written);
+    else error.message += ` The copied files were kept: if no campaign has the id ${campaignId}, remove its folders by hand.`;
     throw error;
   }
   return { campaignId, name, counts: null, missing: files.missing };
+}
+
+/** Whether the database holds the copy's campaign; null when it can't be asked. */
+function copyKept(run, target, campaignId) {
+  try {
+    const [row] = rowsOf(run(target, `select exists (select 1 from public.campaigns c where c.id = '${campaignId}'::uuid) as kept`));
+    return row?.kept === true;
+  } catch {
+    return null;
+  }
 }

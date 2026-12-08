@@ -55,7 +55,7 @@ afterAll(async () => {
 describe('the sandbox copy, after review (#778)', () => {
   // Purpose (finding 1, ruling A): a GM's note held back for Downtime is copied, but only the GM reads it: the copy
   // cuts its link to the log line, which alone kept it hidden.
-  it.fails("copies a held-back GM note as the GM's alone", async () => {
+  it("copies a held-back GM note as the GM's alone", async () => {
     const forPlayer = must(await world.outsider.db.from('notes').select('text').eq('campaign_id', copy).order('text'));
     const forGm = must(await world.gm.db.from('notes').select('text, audience, annotates_event_id').eq('campaign_id', copy).order('text'));
     expect(forPlayer).toEqual([{ text: 'The heron watches the ford.' }]);
@@ -85,7 +85,7 @@ describe('the sandbox copy, after review (#778)', () => {
 
   // Purpose (finding 6): a table the copy doesn't know, linked to a copied table but holding no campaign id, stops the
   // copy. The table is made inside the same statement, so it is gone again when the copy stops.
-  it.fails("stops at a table it doesn't know that links to a copied table", () => {
+  it("stops at a table it doesn't know that links to a copied table", () => {
     const target = crypto.randomUUID();
     const copying = copySql({ source, player: world.outsider.id, preset: { [source]: target } }).trim().replace(/;$/, '');
     const probe =
