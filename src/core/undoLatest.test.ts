@@ -37,7 +37,8 @@ const as = (user: CurrentUser, command: typeof addSome, qty: number) => {
 };
 const undoAs = (user: CurrentUser, type: string) => {
   world.signInAs(user.id);
-  return undoLatest(registry, world.db, user, campaign, type);
+  // Any row: these tests change one line, the rope.
+  return undoLatest(registry, world.db, user, campaign, type, null);
 };
 const findAs = (user: CurrentUser, type: string) => {
   world.signInAs(user.id);
@@ -171,12 +172,12 @@ describe('Undo on its own row (#711): two rows, one kind of change', () => {
     expect(reverts()).toHaveLength(0);
   });
 
-  // Purpose: with no target (`null`, the default until #787), Undo keeps today's behaviour: the newest of the kind.
-  it('undoLatest with no target still undoes the newest of the kind on any row', async () => {
+  // Purpose: with `null` (any row, said at the call), Undo undoes the newest of the kind on any row.
+  it('undoLatest with null undoes the newest of the kind on any row', async () => {
     await addTo(ROPE, 5);
     await addTo(LAMP, 3);
     world.signInAs(sam.id);
-    expect(await undoLatest(registry, world.db, sam, campaign, 'inventory.add')).toMatchObject({ kind: 'undone', result: { ok: true } });
+    expect(await undoLatest(registry, world.db, sam, campaign, 'inventory.add', null)).toMatchObject({ kind: 'undone', result: { ok: true } });
     expect(rope().qty).toBe(5);
     expect(lamp().qty).toBe(1);
   });
@@ -265,7 +266,7 @@ describe('an Undo behind a tap shown at once (perf P7b, #730)', () => {
       const { shown, addShown, open } = heldTap();
       world.signInAs(sam.id);
       const tap = runCommand(shown, world.db, sam, addShown, { campaignId: campaign, lineId: ROPE, qty: 9 });
-      const undone = undoLatest(shown, world.db, sam, campaign, 'inventory.add');
+      const undone = undoLatest(shown, world.db, sam, campaign, 'inventory.add', null);
       for (let i = 0; i < 20; i += 1) await Promise.resolve();
       expect(reverts()).toHaveLength(0);
       open();

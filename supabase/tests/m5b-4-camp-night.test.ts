@@ -55,7 +55,7 @@ type Night = Awaited<ReturnType<typeof freshNight>>;
 const entriesOf = async (t: Night) => (await loadCamps(asDb(world.gm), t.campaignId, t.trip, 0))?.get(1)?.entries ?? [];
 async function undoLatest(person: Person, t: Night, type: string) {
   const user = await userOf(person);
-  const eventId = await latestChange(asDb(person), t.campaignId, type, user.id);
+  const eventId = await latestChange(asDb(person), t.campaignId, type, user.id, null);
   return runCommand(registry, asDb(person), user, undoChange, { campaignId: t.campaignId, eventId: eventId!, authorUserId: user.id });
 }
 

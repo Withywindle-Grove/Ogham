@@ -197,7 +197,7 @@ describe('B15: a hoard as one piece, a magic item’s truth as a piece', () => {
 
   it('3. Undo of the show takes back both the piece and the real name, from every read and the log', async () => {
     const gm = await userOf(world.gm);
-    const eventId = await latestChange(asDb(world.gm), world.campaignId, showItemTruth.name, gm.id);
+    const eventId = await latestChange(asDb(world.gm), world.campaignId, showItemTruth.name, gm.id, null);
     expect(eventId).not.toBeNull();
     await ok(as(world.gm, undoChange, { campaignId: world.campaignId, eventId: eventId!, authorUserId: gm.id }));
     for (const player of [world.playerA, world.playerB]) {
@@ -463,7 +463,7 @@ describe('B15: a revealed name is for everyone (Francis, 2026-11-21: "Once it\'s
     }
 
     const gm = await userOf(world.gm);
-    const eventId = await latestChange(asDb(world.gm), world.campaignId, showItemTruth.name, gm.id);
+    const eventId = await latestChange(asDb(world.gm), world.campaignId, showItemTruth.name, gm.id, null);
     expect(eventId).not.toBeNull();
     await ok(as(world.gm, undoChange, { campaignId: world.campaignId, eventId: eventId!, authorUserId: gm.id }));
     await nothingOfIt();

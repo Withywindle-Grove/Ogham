@@ -117,6 +117,20 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today: not decided'));
   });
 
+  // Purpose (seam 2, #711): the GM flips the rope, then another thing's stock changes before the toast goes; Undo on the
+  // rope's toast puts the rope back on "?" and leaves the other thing's answer alone.
+  it('Undo on one flip undoes that thing, not a later flip of another', async () => {
+    seed(SHORT);
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    await user.click(within(rowOf('A coil of rope')).getByRole('radio', { name: 'In stock' }));
+    await screen.findByText('A coil of rope: in stock today');
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'spyglass', day: 1, answer: 'out' });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone).map((r) => [r.item_id, r.answer])).toEqual([['spyglass', 'out']]));
+  });
+
   // Purpose (review bug 2): with the table open, the day turns; the next flip writes the new day, never the day the table first read.
   it('writes the new day after the day turns with the table open', async () => {
     seed(SHORT);
