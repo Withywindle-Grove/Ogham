@@ -245,7 +245,7 @@
   <ul>
     <li><b>81-1</b> The players' Scene: Move on (the one accent) beside the place's name; "Where to?" is gone; the place tile's buttons are Knowledge, Rules and Common; under the tiles, only this place's own activities.</li>
     <li><b>81-2</b> The players' Move on: the GM's sheet, less "Somewhere else…" and "End expedition". Unexplored places read "4. Unexplored". The arrival place is not listed once left (fx3-1).</li>
-    <li><b>81-3</b> After a tap: the party moves at once; the toast says where, what it took and what follows, with Undo. Beside it, ⚑ 1 B: what another player sees if only the caller moves.</li>
+    <li><b>81-3</b> The caller's tap tells the GM where the party wants to go; the party does not move until the GM taps Move on the card (sl-1). Another player's tap names the caller.</li>
     <li><b>81-4</b> The GM's Move on with no second step (F-013): "Takes" sits on the way button as today; "Then …" and the crossing line move onto the place's row; a locked way still opens its own question (elb-6).</li>
     <li><b>81-5</b> Common: the setting's common activities in one pop-up, grouped as the pack groups them, each opening its rule.</li>
     <li><b>81-6</b> Knowledge for players: always on the tile; with nothing shared it says so.</li>
@@ -306,7 +306,7 @@
 </template>
 
 <template id="toast">
-  <div class="toast tc"><span class="disc">⌖</span><div class="w"><div class="t1">Moved to 4. Unexplored</div><div class="t2">Climbing, 2 turns · moved by Wenna</div></div><span class="btn small">Undo</span><span class="bar"></span></div>
+  <div class="toast tc"><span class="disc">⌖</span><div class="w"><div class="t1">Asked the GM: 4. Unexplored</div><div class="t2">Climbing, 2 turns · the GM moves the party</div></div><span class="btn small">Undo</span><span class="bar"></span></div>
 </template>
 
 <!-- ===== 81-1 ===== -->
@@ -318,13 +318,13 @@
 <div class="row" id="r2"></div>
 
 <!-- ===== 81-3 ===== -->
-<h2>81-3 · After a tap: the toast; and ⚑ 1 B, a player who is not the caller</h2>
+<h2>81-3 · The caller's tap tells the GM (sl-1); another player's tap; the GM's card</h2>
 <div class="row" id="r3"></div>
 <div class="row">
-  <div><p class="cap">81-3 B · only if ⚑ 1 is B: Tamsin taps a way</p>
-    <div class="crop light lin"><div class="popup" style="width:480px"><span class="x">✕</span><div class="counter">Move on</div><div class="ptitle">Wenna Rook moves the party</div><p>Wenna is the caller. Tell her where you want to go.</p></div></div></div>
-  <div><p class="cap">81-3 C · only if ⚑ 1 is C: the GM's card</p>
-    <div class="crop light lin"><div class="popup" style="width:480px"><div class="counter">Waiting for you</div><div class="ptitle">Tamsin asks to move on</div><p>To 4. The Miller's Loft, climbing, 2 turns.</p><div class="row2 eq"><span class="btn">Not now</span><span class="btn">Move</span></div></div></div></div>
+  <div><p class="cap">81-3 B · Tamsin, not the caller, taps a way (sl-1)</p>
+    <div class="crop light lin"><div class="popup" style="width:480px"><span class="x">✕</span><div class="counter">Move on</div><div class="ptitle">Wenna Rook moves the party</div><p>Wenna is the caller. Her tap tells the GM where the party wants to go.</p></div></div></div>
+  <div><p class="cap">81-3 C · the GM's card in Waiting for you (sl-1)</p>
+    <div class="crop light lin"><div class="popup" style="width:480px"><div class="counter">Waiting for you</div><div class="ptitle">Wenna, the caller: move on</div><p>To 4. The Miller's Loft, climbing, 2 turns.</p><div class="row2 eq"><span class="btn">Not now</span><span class="btn">Move</span></div></div></div></div>
 </div>
 
 <!-- ===== 81-4 ===== -->
@@ -375,9 +375,9 @@
 <div class="note">
   <p><b>Critique (impeccable critique, Claude, 9 Dec): 33 of 40.</b> Status 3 · language 4 · control and freedom 3 · consistency 4 · error prevention 3 · recognition 4 · efficiency 4 · minimal 3 · recovery 3 · help 2. Pick findings by number.</p>
   <ol>
-    <li><b>A player's tap on a locked way is not drawn.</b> Players never learn of a lock (mc-28b), so their tap cannot ask "Do they get through?". Lean: the tap goes to the GM's Waiting for you as that question, and the player's toast says "The GM decides if you get through." (one more frame).</li>
+    <li><b>A player's tap on a locked way.</b> Settled by sl-1: the caller's ask reaches the GM, whose Move on the card meets the lock's question (elb-6) as any GM move does. Nothing more to draw.</li>
     <li><b>"Common" alone may read as a word with no object.</b> Lean: keep Francis's word; the pop-up's title says what it holds ("What anyone can do anywhere").</li>
-    <li><b>The toast is the only sign for the GM that a player moved the party.</b> Lean: the GM gets the same toast (with Undo), and the log line names who moved.</li>
+    <li><b>The GM must see the caller's ask at once.</b> Lean: the card in Waiting for you, and the GM's toast "Wenna asks to move on" (no Undo on the GM's).
     <li><b>Two muted lines on a GM row</b> ("2. Unexplored for the players", then "Then a roll…") make the row tall. Lean: keep both; only rows with a check or a crossing get the second line.</li>
     <li><b>The sheet keeps the built "MOVE ON" counter above its title.</b> Lean: keep it; it is the app's built pop-up pattern (06), not this page's to change.</li>
     <li><b>Undo's reach is not said.</b> After 5 s the move is undone from the log only. Lean: as built for every toast (tr-2); nothing new.</li>
@@ -406,7 +406,7 @@
   const toastHtml = '<div class="toastpos">' + document.getElementById('toast').innerHTML + '</div>';
   put('r1', 'scene', [['81-1 · light', 'light lin'], ['81-1 · dark', 'dark lin']]);
   put('r2', 'scene', [['81-2 · light, Move on tapped', 'light lin', veil('pmove')], ['81-2 · dark', 'dark lin', veil('pmove')]]);
-  put('r3', 'scene', [['81-3 A · light, after Wenna, the caller, taps Climbing', 'light lin', toastHtml]]);
+  put('r3', 'scene', [['81-3 A · light, after Wenna, the caller, taps Climbing (sl-1: the GM is told; Undo takes the ask back)', 'light lin', toastHtml]]);
   put('r4', 'gmove', [['81-4 · the GM’s sheet, light', 'light lin'], ['81-4 · dark', 'dark lin']]);
   put('r5', 'scene', [['81-5 · Common, light', 'light lin', veil('common')], ['81-5 · dark', 'dark lin', veil('common')]]);
 </script>

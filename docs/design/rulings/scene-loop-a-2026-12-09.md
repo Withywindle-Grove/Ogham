@@ -20,12 +20,12 @@ Intent: `docs/intents/scene-loop-2026-12-09.md`. Mockup: `docs/design/mockups/de
 
 | # | Ruling | Francis | Frame |
 |---|---|---|---|
+| sl-1 | **A player's Move on moves nothing: the caller's tap tells the GM.** The caller's tap on a way sends the GM an ask (05 Requests: a card in Waiting for you, "Wenna, the caller: move on", the place, the way and its time) and the GM's toast says so; the party moves only when the GM taps Move on that card, which runs the GM's move as built (a locked way still asks, elb-6). The caller's toast reads "Asked the GM", with Undo taking the ask back. Another player's tap opens a pop-up naming the caller (Claude's reading of "when the caller taps"). New: today a player's tap writes nothing and tells nobody (pw-1, `src/app/PlayersWhereTo.tsx`). | "when the caller taps a move it notifies the gm. no movement is triggered currently by the party." (9 Dec, 18:34 UTC, on ⚑ 1) | 81-3 |
 
 ## ⚑ To rule, one at a time
 
 | # | Question | Recommended |
 |---|---|---|
-| ⚑ 1 | When a player taps a way on their Move on: A the party moves at once; B only the caller's tap moves it; C it asks the GM | B |
 | ⚑ 2 | F-003: what goes under "Activities" when the setting's common ones move to Common? | to ask after ⚑ 1 |
 | ⚑ 3 | F-013: where the second step's words go (Takes, Then, the crossing line); the lock keeps its question | as drawn on 81-4 |
 | ⚑ 4 | Players' Knowledge: always on the place tile, named "Knowledge", saying so when nothing is shared | as drawn on 81-6 |
