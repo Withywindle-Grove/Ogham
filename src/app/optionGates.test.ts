@@ -9,8 +9,7 @@ import { equipBlocks } from '../modules/inventory/equipWarnings.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { entriesInPlay, fieldsAddedBy, fieldsInPlay, withFieldsAdded } from '../modules/library/optionGate.ts';
 import { readPackJson } from '../modules/library/packFile.ts';
-import { bookView } from '../modules/library/settingInPlay.ts';
-import { choicesInPlay, settingFrom, type CampaignSetting } from './campaignSetting.ts';
+import { bookView, choicesInPlay, settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 
 const read = readPackJson(fixture);
 if (!read.ok) throw new Error(read.message);
@@ -31,7 +30,7 @@ function campaign(optionChoices: Record<string, string> = {}): CampaignSetting {
     overrides: {},
     campaignHomebrew: false,
   };
-  return settingFrom([link], entries, {});
+  return settingInPlay([link], entries, {});
 }
 
 const ids = (list: readonly { packEntryId: string }[]) => list.map((e) => e.packEntryId).sort();
@@ -167,7 +166,7 @@ describe('an overlay extending a base option (of-1)', () => {
     campaignHomebrew: false,
   });
   const both = (baseChoices: Record<string, string>) =>
-    settingFrom([link('link-1', 'fixture-fen-options', 'Fen options', 'setting', 1, baseChoices), link('link-2', 'fixture-reed-overlay', 'Reed zine', 'homebrew', 2, {})], [...entries, ...overlayEntries], {});
+    settingInPlay([link('link-1', 'fixture-fen-options', 'Fen options', 'setting', 1, baseChoices), link('link-2', 'fixture-reed-overlay', 'Reed zine', 'homebrew', 2, {})], [...entries, ...overlayEntries], {});
 
   // Purpose: with the overlay's choice stored on the base option, the overlay's rules set (keyed on the base option)
   // gives the campaign its carrying method: slots, with the overlay's numbers.
@@ -192,7 +191,7 @@ describe('an overlay extending a base option (of-1)', () => {
 
   // Purpose: once the overlay is detached, a stored Reed slots choice falls back to the base's default, as its row shows.
   it("falls back to the base's default once the overlay that brought the choice is gone", () => {
-    const alone = settingFrom([link('link-1', 'fixture-fen-options', 'Fen options', 'setting', 1, { 'fen-carrying': 'slot' })], entries, {});
+    const alone = settingInPlay([link('link-1', 'fixture-fen-options', 'Fen options', 'setting', 1, { 'fen-carrying': 'slot' })], entries, {});
     expect(choicesInPlay(alone)['fen-carrying']).toBe('none');
     expect(alone.encumbrance.mode).toBeNull();
   });

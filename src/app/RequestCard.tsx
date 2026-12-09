@@ -62,7 +62,7 @@ import { denominationsOf, readCost } from '../modules/inventory/coinWords.ts';
 import { loadPurse } from '../modules/inventory/purse.ts';
 import { purchaseToast } from './purchaseToast.ts';
 import { useSpendSheet } from './spendSheet.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { copyOf, oneOffCopy } from './itemCopy.ts';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';

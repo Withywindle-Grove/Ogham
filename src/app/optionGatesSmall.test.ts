@@ -10,7 +10,7 @@ import { startingEquipment, startingPicks } from '../modules/characters/starting
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { readPackJson } from '../modules/library/packFile.ts';
-import { settingFrom, type CampaignSetting } from './campaignSetting.ts';
+import { settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 
 const read = readPackJson(fixture);
 if (!read.ok) throw new Error(read.message);
@@ -18,7 +18,7 @@ const entries = read.pack.entries.map((e) => ({ ...e, packId: 'fen-small' }));
 
 function campaign(optionChoices: Record<string, string> = {}): CampaignSetting {
   const link: CampaignPack = { id: 'link-1', campaignId: 'c-1', packId: 'fen-small', name: 'Fen small options', shortName: 'Fen small', version: '0.1', kind: 'setting', optionChoices, priority: 1, overrides: {}, campaignHomebrew: false };
-  return settingFrom([link], entries, {});
+  return settingInPlay([link], entries, {});
 }
 
 /** The Gear step's pick groups, as StartingGear.tsx finds them: the rules set's picks whose table is in play. */

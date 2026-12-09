@@ -3,7 +3,7 @@
 // and "Over by N gp" when the shopping went over.
 import { coinsOf, entryMoneyOf, showMoney, type Coin } from '../modules/characters/startingGear.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { characterListId, listChoicesOf } from '../modules/characters/spellListPick.ts';
 

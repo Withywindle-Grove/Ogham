@@ -1,5 +1,5 @@
 // The setting's switch that lifts the kindreds' class and level limits (cl-1, spec creation-loop, seam 1), read through
-// settingFrom as the app builds the campaign's rules. Invented packs only: Fen Rules (the setting, with the lift and
+// settingInPlay as the app builds the campaign's rules. Invented packs only: Fen Rules (the setting, with the lift and
 // the Human's follow-up) and The Reed Zine (a supplement whose kindred follows the setting's lift by the cross-pack
 // key "fen-rules:lift-kindred-limits=on"). Every reader of the cap is asked the same question: the class offer, the
 // class entry's "Level cap" line, the kindred entry's "May not be…" line, the "Fixed level" stepper's cap
@@ -9,7 +9,7 @@ import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPac
 import { classesFor, classLevelCap, raceAsPlayed } from '../modules/characters/creation.ts';
 import { classHeadings, raceHeadings } from '../modules/characters/creationSteps.ts';
 import { explainLevel } from '../modules/characters/explain.ts';
-import { choicesInPlay, settingFrom, withPackChoices } from './campaignSetting.ts';
+import { choicesInPlay, settingInPlay, withPackChoices } from '../modules/library/settingInPlay.ts';
 
 // As the app loads them: an entry's and a link's packId is the library row's id; other packs name the pack by its
 // link's metaId and refId (its `meta.id`), which a cross-pack key uses.
@@ -51,7 +51,7 @@ const zine: CampaignEntry[] = [
   entry('reed-zine', 'race', 'bog-kin', 'Bog kin', { classMaxLevels: { 'reed-cutter': 3 }, byOption: { 'moss-rules:lift-kindred-limits=on': { classMaxLevels: {} }, 'fen-rules:lift-every-limit=on': { classMaxLevels: {} } } }),
 ];
 
-const settingWith = (fenChoices: Record<string, string>) => settingFrom([link('fen-rules', 'Fen Rules', 1, fenChoices), link('reed-zine', 'The Reed Zine', 2, {})], [...fen, ...zine], null);
+const settingWith = (fenChoices: Record<string, string>) => settingInPlay([link('fen-rules', 'Fen Rules', 1, fenChoices), link('reed-zine', 'The Reed Zine', 2, {})], [...fen, ...zine], null);
 type Setting = ReturnType<typeof settingWith>;
 const found = (setting: Setting, kind: string, id: string) => setting.all.find((e) => e.kind === kind && e.packEntryId === id)!;
 const classes = (setting: Setting) => setting.all.filter((e) => e.kind === 'class');

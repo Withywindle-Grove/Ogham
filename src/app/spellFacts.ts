@@ -5,7 +5,7 @@ import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
 import { spellLight } from '../modules/expedition/spellLight.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 

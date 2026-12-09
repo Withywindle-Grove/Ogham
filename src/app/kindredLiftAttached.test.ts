@@ -4,7 +4,8 @@
 // packId is the library row's id; another pack names it by its `meta.id`). Invented content only (hard rule 2).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from './commandRegistry.ts';
-import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { runCommand, type Command, type CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { attachPack, setPackOptions } from '../modules/library/campaignPacks.ts';

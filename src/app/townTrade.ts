@@ -6,7 +6,7 @@ import type { Request } from '../modules/requests/requests.ts';
 import { readAvailability } from '../modules/requests/shopStock.ts';
 import { readBuyPrompt, readSellPrompt, saleShare, suggestedSale } from '../modules/requests/townRequests.ts';
 import { priceText } from '../modules/inventory/coinWords.ts';
-import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import type { TradeView } from './TownRequestCards.tsx';
 import { entryByRef } from '../modules/library/stack.ts';
 

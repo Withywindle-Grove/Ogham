@@ -19,7 +19,7 @@ import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
-import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { speedOf, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad } from '../modules/inventory/packView.ts';

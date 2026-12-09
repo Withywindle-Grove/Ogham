@@ -10,7 +10,7 @@ import { campaignUnits, loadScene } from '../modules/expedition/play.ts';
 import { readTable, type ReadTable } from '../modules/expedition/tables.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
 import { readSecretActivityPrompt, type Request, type SecretActivityPrompt } from '../modules/requests/requests.ts';
-import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { terrainOf } from './travelView.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { entryByRef } from '../modules/library/stack.ts';

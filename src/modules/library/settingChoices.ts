@@ -125,3 +125,23 @@ export function groupChoice(setting: { readonly ruleGroups: readonly RuleGroup[]
  */
 export const settledChoices = (setting: Parameters<typeof choicesInPlay>[0] & { readonly choices?: Readonly<Record<string, string>> }): Readonly<Record<string, string>> =>
   setting.choices ?? choicesWithPackKeys(setting);
+
+/**
+ * One attached pack's own option's choice in play, read from the settled choices (SP7, #845): under its bare id when
+ * that pack's copy is the one the bare id reads, else under its pack's keys (`ruleChoiceKeys`, cl-1). Undefined when
+ * the settled choices hold none for it (an option that extends another, a pack not attached).
+ */
+export function packChoiceOf(setting: Parameters<typeof settledChoices>[0], optionId: string, packId: string): string | undefined {
+  const settled = settledChoices(setting);
+  return ruleChoiceKeys(setting, optionId, packId)
+    .map((key) => settled[key])
+    .find((chosen) => chosen !== undefined);
+}
+
+/**
+ * The settled choices as they would read with these packs' stored choices (a change the GM is weighing, not saved
+ * yet): the same reading as the setting's own, so a screen can compare before with after without settling the
+ * choices itself (SP7, #845).
+ */
+export const choicesIfStored = (setting: Parameters<typeof choicesInPlay>[0], packs: readonly CampaignPack[]): Record<string, string> =>
+  choicesWithPackKeys({ all: setting.all, packs });

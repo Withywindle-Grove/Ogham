@@ -4,7 +4,7 @@ import { weaponDamageRule, type DamageRule } from '../modules/characters/weaponD
 import { allowedPicks, proficiencyFor, weaponChoices, type Proficiency } from '../modules/characters/weaponSkills.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
 /** The campaign's choice for each optional rule (its default when not chosen), as the ruleKey groups resolve it. */

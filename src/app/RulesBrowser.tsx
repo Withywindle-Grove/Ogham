@@ -53,7 +53,7 @@ function articleWords(entry: BrowsedEntry, stack: readonly CampaignPack[] | unde
 }
 
 /**
- * The stack's winners as the campaign plays them (settingFrom): a copy in an article not allowed never wins over another
+ * The stack's winners as the campaign plays them (settingInPlay): a copy in an article not allowed never wins over another
  * pack's copy in play, whatever the order; it stays among the other versions, so the GM can read it. Patches and
  * options never compete.
  */

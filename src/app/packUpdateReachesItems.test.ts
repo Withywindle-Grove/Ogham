@@ -20,7 +20,8 @@ import { hasModeButton, modeState, weaponModesOf } from '../modules/inventory/we
 import { drawnAmmunition, lineFigureParts, modeFigureParts } from './CarrierItems.tsx';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { readPackJson } from '../modules/library/packFile.ts';
-import { lineInPlay, settingFrom } from './campaignSetting.ts';
+import { lineInPlay } from './lineInPlay.ts';
+import { settingInPlay } from '../modules/library/settingInPlay.ts';
 import { wornGearOf } from './EquipWarning.tsx';
 
 const link = (packId: string, name: string, kind: CampaignPack['kind'], priority: number, optionChoices: Record<string, string> = {}): CampaignPack => ({
@@ -53,7 +54,7 @@ const bowEntry: CampaignEntry = {
   packId: 'pack-fen',
   data: { id: 'reed-bow', name: 'Reed bow', category: 'weapon', slot: 'hand', weapon: { damage: '1d6', qualities: ['Missile'], range: '5/10/15', modes: MODES } },
 };
-const fen = (entries: CampaignEntry[] = [bowEntry]) => settingFrom([link('pack-fen', 'Fen Rules', 'setting', 1)], entries, {});
+const fen = (entries: CampaignEntry[] = [bowEntry]) => settingInPlay([link('pack-fen', 'Fen Rules', 'setting', 1)], entries, {});
 
 /** A Reed bow added before the update: its own copy has no modes and no range. */
 const oldBow = (weapon: Record<string, unknown> = { damage: '1d6', qualities: ['Missile'] }) => ({
@@ -217,7 +218,7 @@ describe('the patches still work over the merge (of-13)', () => {
   const materials = readPackJson(materialsFixture);
   if (!base.ok || !materials.ok) throw new Error('fixture');
   const entries = [...base.pack.entries.map((e) => ({ ...e, packId: 'fixture-fen-options' })), ...materials.pack.entries.map((e) => ({ ...e, packId: 'fixture-mire-materials' }))];
-  const bone = settingFrom([link('fixture-fen-options', 'Fen options', 'setting', 1), link('fixture-mire-materials', 'Mire materials', 'homebrew', 2, { 'mire-metals': 'bone' })], entries, {});
+  const bone = settingInPlay([link('fixture-fen-options', 'Fen options', 'setting', 1), link('fixture-mire-materials', 'Mire materials', 'homebrew', 2, { 'mire-metals': 'bone' })], entries, {});
   const knife = (weapon: Record<string, unknown>) => ({ category: 'weapon', details: { slot: 'hand', weapon }, sourceEntryId: 'eel-knife', sourcePackId: 'fixture-fen-options' });
 
   it('patches the line’s own key once, as before', () => {
@@ -234,7 +235,7 @@ describe('the patches still work over the merge (of-13)', () => {
 
   it('a corrected key (fp-1) comes from the entry while the patch still reaches the line’s own damage once', () => {
     const fixed = entries.map((e) => (e.packEntryId === 'eel-knife' ? { ...e, data: { ...e.data, weapon: { damage: '1d4', magicBonus: 1 } } } : e));
-    const withBonus = settingFrom([link('fixture-fen-options', 'Fen options', 'setting', 1), link('fixture-mire-materials', 'Mire materials', 'homebrew', 2, { 'mire-metals': 'bone' })], fixed, {});
+    const withBonus = settingInPlay([link('fixture-fen-options', 'Fen options', 'setting', 1), link('fixture-mire-materials', 'Mire materials', 'homebrew', 2, { 'mire-metals': 'bone' })], fixed, {});
     const now = lineInPlay(withBonus, knife({ damage: '1d4', magicBonus: 2 }));
     expect(now.details.weapon).toEqual({ damage: '1d4−1', magicBonus: 1 });
     expect(now.lines).toEqual(['Damage −1: Bone, Mire materials']);
@@ -251,7 +252,7 @@ describe('the patches still work over the merge (of-13)', () => {
       ...base.pack.entries.map((e) => ({ ...e, packId: 'fixture-fen-options', ...(e.packEntryId === 'eel-knife' ? { data: { ...e.data, weapon: { damage: '1d4', magicBonus: 1 } } } : {}) })),
       ...more.pack.entries.map((e) => ({ ...e, packId: 'fixture-mire-materials' })),
     ];
-    const patchedBonus = settingFrom([link('fixture-fen-options', 'Fen options', 'setting', 1), link('fixture-mire-materials', 'Mire materials', 'homebrew', 2, { 'mire-metals': 'bone' })], fixed, {});
+    const patchedBonus = settingInPlay([link('fixture-fen-options', 'Fen options', 'setting', 1), link('fixture-mire-materials', 'Mire materials', 'homebrew', 2, { 'mire-metals': 'bone' })], fixed, {});
     const now = lineInPlay(patchedBonus, knife({ damage: '1d4', magicBonus: 3 }));
     expect((now.details.weapon as Record<string, unknown>).magicBonus).toBe(2);
     expect(now.lines).toHaveLength(2);
@@ -265,7 +266,7 @@ describe('armour already owned after a pack update (review of #596)', () => {
   if (!base.ok) throw new Error('fixture');
   const fenEntries = base.pack.entries.map((e) => ({ ...e, packId: 'fixture-fen-options' }));
   const added = (id: string, name: string, data: Record<string, unknown>): CampaignEntry => ({ kind: 'item', packEntryId: id, name, packId: 'fixture-fen-options', data: { id, name, ...data } });
-  const setting = settingFrom(
+  const setting = settingInPlay(
     [link('fixture-fen-options', 'Fen options', 'setting', 1)],
     [
       ...fenEntries,
@@ -324,7 +325,7 @@ describe('an unidentified item’s told bonus (K22a)', () => {
   // tells through the database) reaches the player's numbers while K2 isn't built: the worn gear and the drawn
   // ammunition carry what was told into bonusHidden; untold, AC leaves the bonus out.
   it('a told bonus counts for the player’s AC and travels with the drawn ammunition', () => {
-    const strange = settingFrom(
+    const strange = settingInPlay(
       [link('pack-fen', 'Fen Rules', 'setting', 1)],
       [{ kind: 'rulesSet', packEntryId: 'fen-rules', name: 'Fen rules', packId: 'pack-fen', data: { itemCategories: [{ id: 'strange-armour', name: 'Strange armour', unidentified: true }] } }],
       {},

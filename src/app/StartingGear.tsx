@@ -77,7 +77,7 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem, forSale } from './AddItem.tsx';
 import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { registry } from './services.ts';

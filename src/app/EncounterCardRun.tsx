@@ -20,7 +20,7 @@ import type { Mode } from '../modules/expedition/modes.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { stackOrder } from '../modules/library/stack.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { EncounterRun } from './EncounterRun.tsx';
 import { encounterPiecesOf, type EncounterCardLoop, type StatBlockRef } from './EncounterWaiting.tsx';
 import { characterFigures } from './fromSetting.ts';

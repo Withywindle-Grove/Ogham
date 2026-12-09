@@ -62,10 +62,8 @@ import { useLogVersion } from "./campaignLog.tsx";
 import type { CharacterPlay } from "../modules/characters/playState.ts";
 import type { InventoryLine } from "../modules/inventory/inventory.ts";
 import type { TreasureSwitch } from "../modules/inventory/treasureSwitch.ts";
-import {
-  loadCampaignSetting,
-  type CampaignSetting,
-} from "./campaignSetting.ts";
+import { loadCampaignSetting } from "./campaignSetting.ts";
+import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
 import {
   fieldsListLeavesOut,
   layoutHints,

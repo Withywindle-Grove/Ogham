@@ -8,8 +8,8 @@ import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { weaponLine } from '../modules/characters/weaponSkills.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { readPackJson } from '../modules/library/packFile.ts';
-import { choicesInPlay, settingFrom, type CampaignSetting } from './campaignSetting.ts';
-import { lineInPlay } from './campaignSetting.ts';
+import { choicesInPlay, settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { lineInPlay } from './lineInPlay.ts';
 
 describe('a rule that sets every weapon’s damage (of-8)', () => {
   const read = readPackJson(fixture);
@@ -31,7 +31,7 @@ describe('a rule that sets every weapon’s damage (of-8)', () => {
       overrides: {},
       campaignHomebrew: false,
     };
-    return settingFrom([link], entries, {});
+    return settingInPlay([link], entries, {});
   }
 
   const item = (setting: CampaignSetting, id: string) => setting.items.find((e) => e.packEntryId === id)!;
