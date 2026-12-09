@@ -4,7 +4,7 @@
 // checker does (scripts/pack-areas.mjs), and the loops that play an Area's mode and its arrival place will.
 // An Area's knowledge is its own `gm.sections` (⚑ B-1 ruled B, 2026-12-01), read as any place's (placeFacts.ts).
 
-import { isPointToPoint, POINT_TO_POINT_ID, type Mode } from './modes.ts';
+import { isPointToPoint, modeById, POINT_TO_POINT_ID, type Mode } from './modes.ts';
 import { isArea, isLocation, placeTypeOf, type PackPlace } from './placeTree.ts';
 
 /** The ways an Area is played (lb-19), as a pack writes them. */
@@ -102,4 +102,49 @@ export function arrivalTrip(route: { to: string }, obstacle: { extraTurns: numbe
   if (!to || !isLocation(to)) return { free: false, extraTurns };
   const area = areaOf(to, places);
   return { free: !!area?.arrivalId && area.arrivalId === to.entryId, extraTurns };
+}
+
+/** A place of a chain as the GM's device reads it (`loadPlaceChain`): its id, its name and its entry, types in the new words. */
+export interface ChainPlace {
+  entryId: string;
+  name: string;
+  data: Record<string, unknown>;
+}
+
+/** A chain's types are already in the new words (`withPlaceType`), so they are read as the newest format version. */
+const CHAIN_WORDS_VERSION = 4;
+
+/** The Area of a place chain (the place, then the places it sits in): the nearest Area with its fields; null when none is. */
+export function chainAreaOf(chain: readonly ChainPlace[]): (AreaFields & { entryId: string; name: string }) | null {
+  for (const entry of chain) {
+    const area = readArea(entry.data, CHAIN_WORDS_VERSION);
+    if (area) return { ...area, entryId: entry.entryId, name: entry.name };
+  }
+  return null;
+}
+
+/** A crossing's change of method: the method's id and the Area that plays it. */
+export interface Crossing {
+  method: string;
+  /** The Area's name, as the pack writes it ("The Shingle Beach"). */
+  area: string;
+}
+
+/**
+ * Whether a move from `here` to `there` (each a place chain) changes the expedition's method (EB7, elb-2 C; spec
+ * encounter-loop-b, "A crossing"). It does when the far end sits in an Area other than the party's, that Area has a
+ * `mode`, and the method it is played by (`methodOfArea`, the one shared rule) is not the expedition's `current` one.
+ * A move inside the same Area changes nothing, so a method picked by hand holds until the next crossing (elb-13 A); an
+ * Area with no `mode`, or no Area, changes nothing (as Depart, `departAreaMethod`: "none, or no Area: as built"). The
+ * expedition's old ids ("dungeon", "wilderness") are read as the modes they stand for (`modeById`). `modes` are the
+ * campaign's (`readExploration`). Pure.
+ */
+export function crossingOf(here: readonly ChainPlace[], there: readonly ChainPlace[], modes: readonly Mode[], current: string): Crossing | null {
+  const far = chainAreaOf(there);
+  if (!far?.mode) return null;
+  const near = chainAreaOf(here);
+  if (near && near.entryId === far.entryId) return null;
+  const method = methodOfArea(far.mode, modes);
+  if (method === current || modeById(modes, current)?.id === method) return null;
+  return { method, area: far.name };
 }

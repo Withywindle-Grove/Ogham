@@ -7,6 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Check } from '../modules/expedition/modes.ts';
 import type { MoveCheck } from '../modules/expedition/moveOn.ts';
+import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
 import type { WayTaken } from '../modules/expedition/placeMove.ts';
 
 /** One move, as Move on asks the strip to make it. */
@@ -29,6 +30,8 @@ export interface MoveRequest {
   throughCheck?: Check | null;
   /** The place the move goes into has its "none" in force (G-27, dg-4): the move asks for no check of its own. */
   intoNone?: boolean;
+  /** A crossing into an Area played another way (EB7): the method the move changes to, in the same request. */
+  method?: MethodChange | null;
 }
 
 /** What the strip offers Move on. */
@@ -45,15 +48,22 @@ export interface SceneMover {
 // Two contexts, as sceneCard.tsx keeps one: the mover's ref (read at the moment of use) and the check (state, so the
 // sheet's words follow the strip as it loads and changes).
 const MoverContext = createContext<RefObject<SceneMover | null> | null>(null);
-const CheckContext = createContext<{ check: MoveCheck | null; setCheck: (check: MoveCheck | null) => void } | null>(null);
+const CheckContext = createContext<{ check: MoveCheck | null; setCheck: (check: MoveCheck | null) => void; method: MethodNow | null; setMethod: (method: MethodNow | null) => void } | null>(null);
 
 const sameCheck = (a: MoveCheck | null, b: MoveCheck | null) => JSON.stringify(a) === JSON.stringify(b);
+// The strip builds its method afresh each render: what a crossing reads of it (the ids, names, marks and paces) decides
+// whether it changed, so a new object with the same words never starts another render.
+const methodKey = (m: MethodNow | null) =>
+  m === null ? '' : JSON.stringify([m.current, m.methods.map((x) => [x.id, x.name]), m.modes.map((x) => [x.id, x.forArea ?? null, x.pace])]);
+const sameMethod = (a: MethodNow | null, b: MethodNow | null) => a === b || methodKey(a) === methodKey(b);
 
 export function SceneMoveProvider({ children }: { children: ReactNode }) {
   const moverRef = useRef<SceneMover | null>(null);
   const [check, setCheckNow] = useState<MoveCheck | null>(null);
+  const [method, setMethodNow] = useState<MethodNow | null>(null);
   const setCheck = useCallback((next: MoveCheck | null) => setCheckNow((was) => (sameCheck(was, next) ? was : next)), []);
-  const shared = useMemo(() => ({ check, setCheck }), [check, setCheck]);
+  const setMethod = useCallback((next: MethodNow | null) => setMethodNow((was) => (sameMethod(was, next) ? was : next)), []);
+  const shared = useMemo(() => ({ check, setCheck, method, setMethod }), [check, setCheck, method, setMethod]);
   return (
     <MoverContext.Provider value={moverRef}>
       <CheckContext.Provider value={shared}>{children}</CheckContext.Provider>
@@ -62,12 +72,14 @@ export function SceneMoveProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * The time strip offers its mover and the check a move asks for now (null mover: it offers none, e.g. on a player's
- * device or the compact strip). Each render's newest functions are offered; the check is shared only when it changes.
+ * The time strip offers its mover, the check a move asks for now and the expedition's method (EB7: for a crossing's
+ * step; null mover: it offers none, e.g. on a player's device or the compact strip). Each render's newest functions are
+ * offered; the check and the method are shared only when they change.
  */
-export function useSceneMoverListener(mover: SceneMover | null, check: MoveCheck | null): void {
+export function useSceneMoverListener(mover: SceneMover | null, check: MoveCheck | null, method: MethodNow | null = null): void {
   const moverRef = useContext(MoverContext);
   const setCheck = useContext(CheckContext)?.setCheck;
+  const setMethod = useContext(CheckContext)?.setMethod;
   useEffect(() => {
     if (!moverRef || !mover) return;
     moverRef.current = mover;
@@ -78,6 +90,9 @@ export function useSceneMoverListener(mover: SceneMover | null, check: MoveCheck
   useEffect(() => {
     if (setCheck && mover) setCheck(check);
   }, [setCheck, mover, check]);
+  useEffect(() => {
+    if (setMethod && mover) setMethod(method);
+  }, [setMethod, mover, method]);
 }
 
 /** The strip's mover now, or null when no strip is listening. Read at the moment of use, never kept. */
@@ -89,4 +104,9 @@ export function useSceneMover(): () => SceneMover | null {
 /** The check each move asks for after it, as the strip last said (null: none, or no strip). */
 export function useSceneMoveCheck(): MoveCheck | null {
   return useContext(CheckContext)?.check ?? null;
+}
+
+/** The expedition's method and the methods offered, as the strip last said (EB7); null: no strip, or none yet. */
+export function useSceneMoveMethod(): MethodNow | null {
+  return useContext(CheckContext)?.method ?? null;
 }

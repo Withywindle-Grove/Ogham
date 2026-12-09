@@ -3943,7 +3943,7 @@ export function createFakeDb(): FakeWorld {
     // Move on (December step 4, piece c), like …_dec_4c_move_between_places.sql: the party (group 1) goes to the place
     // and the clock moves on, under one request: Where now?'s move, the move's record, Advance by…'s clock (lights,
     // rest answers, status timers) and the shows a return visit brings back. A repeat gives back what the first made.
-    move_between_places: ({ campaign, place, turns, by_seconds, way_by, way_name, seen_version, rest }, tag) => {
+    move_between_places: ({ campaign, place, turns, by_seconds, way_by, way_name, seen_version, rest, mode_id }, tag) => {
       const clockRow = () => tables.campaign_clocks.find((c) => c.campaign_id === campaign);
       const answer = (visit: Row | undefined, back: number): Result => ({ data: { visit: visit ? { ...visit } : null, clock: clockRow() ? { ...clockRow() } : null, back_shown: back }, error: null });
       const made = madeBy('group_places', tag);
@@ -3979,6 +3979,11 @@ export function createFakeDb(): FakeWorld {
       const moved = moveClock(campaign, seen_version, tag, (seconds) => seconds + by, rest ?? null);
       if (moved.error) return moved;
       const back = groupRpcs.back_at_place!({ visit: visit.id }, tag);
+      // A crossing (EB7, …_eb7_804_method_change.sql): the method changes in the same request, after the clock.
+      if (typeof mode_id === 'string' && mode_id.trim()) {
+        const changed = expeditionRpcsRest.change_expedition_method!({ expedition: expedition.id, mode_id }, tag);
+        if (changed.error) return changed;
+      }
       return answer(visit, Number(back.data ?? 0));
     },
     // Like public.party_moves (…_dec_4c_move_between_places.sql): the moves the reader may know of, each by its clock
@@ -4205,6 +4210,20 @@ export function createFakeDb(): FakeWorld {
       if (row.ended_at !== null) return plain('That expedition has ended.');
       if (row.safe_paths === true) return copy(row);
       changeRow('expeditions', row, { safe_paths: true }, tag);
+      return copy(row);
+    },
+    // The method by hand or at a crossing (EB7; …_eb7_804_method_change.sql): the GM's, on an expedition under way; the
+    // same method changes nothing; the step count starts from the clock now.
+    change_expedition_method: ({ expedition, mode_id }, tag) => {
+      const row = tables.expeditions.find((x) => x.id === expedition);
+      if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
+      if (row.undone) return plain('That expedition was undone.');
+      if (row.ended_at !== null && row.ended_at !== undefined) return plain('That expedition has ended.');
+      const picked = typeof mode_id === 'string' ? mode_id.trim() : '';
+      if (picked.length < 1 || picked.length > 200) return plain('Pick an exploration method.');
+      if (row.mode === picked) return copy(row);
+      const now = Number(tables.campaign_clocks.find((c) => c.campaign_id === row.campaign_id)?.seconds ?? row.started_at ?? 0);
+      changeRow('expeditions', row, { mode: picked, steps_from: Math.max(now, Number(row.started_at ?? 0)) }, tag);
       return copy(row);
     },
     // In a safe place? (m8b-0 delivery 5; …_m8b_0_safe_place_answer.sql): the GM's, on an ended expedition; changeable.

@@ -6,12 +6,12 @@
 // The split party's pop-up (pt-f3 point 3) is the caller's to draw (`onBlocked`): it has no approved picture yet.
 import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { destinationsOf, intoNoneOf, throughOf, wayMoveOf, wayOf } from '../modules/expedition/moveOnRows.ts';
+import { destinationsOf, intoNoneOf, methodChangeOf, throughOf, wayMoveOf, wayOf } from '../modules/expedition/moveOnRows.ts';
 import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { useSceneMoveCheck, useSceneMover } from './sceneMove.tsx';
+import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover } from './sceneMove.tsx';
 
 /** Why Move on can't read its ways (a toast; the sheet then closes). */
 export const MOVE_ON_UNREAD = "Couldn't read the ways on from here. Check your connection and try again.";
@@ -55,6 +55,8 @@ export function MoveOnWiring({
   const show = useToast();
   const mover = useSceneMover();
   const check = useSceneMoveCheck();
+  // The expedition's method, for a crossing into an Area played another way (EB7): the step says so, the move sends it.
+  const method = useSceneMoveMethod();
   const [read, setRead] = useState<MoveOnRead | null | 'unread'>(null);
   useEffect(() => {
     let current = true;
@@ -105,6 +107,7 @@ export function MoveOnWiring({
       way: way.by ? { by: way.by, name: way.name } : null,
       throughCheck: throughOf(read, link.barrier?.through ?? null)?.check ?? null,
       intoNone: intoNoneOf(read, destinationId),
+      method: methodChangeOf(read, destinationId, method),
     });
     if (sent) onMoved?.();
   }
@@ -113,7 +116,7 @@ export function MoveOnWiring({
     <MoveOnSheet
       here={inSentence(read.here.name)}
       destinations={destinationsOf(read)}
-      moveOf={(id, key) => wayMoveOf(read, id, key, check)}
+      moveOf={(id, key) => wayMoveOf(read, id, key, check, method)}
       onMove={(id, key) => void go(id, key)}
       onAnswer={(id, key, yes) => (yes ? void go(id, key) : onClose())}
       onElsewhere={onElsewhere}

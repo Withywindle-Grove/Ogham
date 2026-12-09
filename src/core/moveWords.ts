@@ -18,3 +18,17 @@ export const MOVE_ON_WORDS = {
   /** A player's line: "The party is back at The Stair." or, that place not shown to them, "The party went back." */
   playerUndone: (from: string | null) => (from ? `The party is back at ${from}.` : 'The party went back.'),
 };
+
+/**
+ * The words for a change of exploration method (EB7; spec encounter-loop-b, "A crossing" and "By hand"; frames 69-17,
+ * 69-18 B, D and E, 69-19 C). The method's and the Area's names are the packs'. Here, beside the move's words,
+ * because the log (core) says them too; the step's "Changes" line is Move on's own (`changesWords`, moveOnRows.ts).
+ */
+export const METHOD_WORDS = {
+  /** The toast's sentence after a crossing or a change by hand (69-18 B and E): "Now exploring by Wilderness." */
+  now: (method: string) => `Now exploring by ${method}.`,
+  /** A player's sentence after the party's move or a change by hand (69-18 D): "Exploring by Wilderness now." */
+  playerNow: (method: string | null) => (method ? `Exploring by ${method} now.` : 'The exploration method changed.'),
+  /** After the GM's name, a change by hand: "changed the exploration method to Dungeon" (no name known: "changed the exploration method"). */
+  gmChanged: (method: string | null) => (method ? `changed the exploration method to ${method}` : 'changed the exploration method'),
+};

@@ -72,6 +72,7 @@ import {
   endSession,
   fullRest,
   leaveBySafePaths,
+  changeMethod,
   answerSafePlace,
   passDowntime,
   seasonNotNow,
@@ -834,6 +835,13 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, expedition: await w.freshExpedition(campaignId) };
   }, true),
   rule("a player can't lead the party out by safe paths", 'playerA', leaveBySafePaths, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId) }), false),
+  // The exploration method by hand (EB7, elb-13 A): the GM's, on the expedition under way.
+  rule('the GM can change the exploration method', 'gm', changeMethod, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, expedition: await w.freshExpedition(campaignId), mode: 'wilderness' };
+  }, true),
+  rule("a player can't change the exploration method", 'playerA', changeMethod, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId), mode: 'wilderness' }), false),
+  rule("an outsider can't change the exploration method", 'outsider', changeMethod, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId), mode: 'wilderness' }), false),
   // In a safe place? (m8b-0 delivery 5): the GM's answer on End expedition's summary, on an ended expedition.
   rule('the GM can say whether the party ended somewhere safe', 'gm', answerSafePlace, async (w) => {
     const campaignId = await w.freshCampaign(false);

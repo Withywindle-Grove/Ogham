@@ -36,7 +36,7 @@ import { AreaRows, DestinationRow, MoveOnSheet, ProposalSheet, ProposalsWaiting,
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { EndExpeditionRow, RefreshFailedRow, WhereToLine } from '../ui/WhereToParts.tsx';
 import { playersDestinationsOf, WHERE_TO_WORDS, wayTapWords, type PlayersDestination } from '../modules/expedition/playersWays.ts';
-import { PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
+import { changesWords, PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
 import type { WayOn } from '../modules/library/waysOn.ts';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -109,7 +109,7 @@ const gmDestinations = (spots: Spot[]): GmDestination[] => {
 };
 
 /** What one way's move does, in the sheet's words, as a screen would build it from the pure helpers. */
-function moveOf(spots: Spot[], id: string, key: string): WayMove {
+function moveOf(spots: Spot[], id: string, key: string, changes: string | null = null): WayMove {
   const spot = spots.find((s) => s.id === id)!;
   const way = spot.ways.find((w) => w.key === key)!;
   const barrier = way.barrier ?? null;
@@ -118,19 +118,26 @@ function moveOf(spots: Spot[], id: string, key: string): WayMove {
     title: `${way.word} to ${keyedName(spot.number, spot.name)}`,
     takes: takesWords(way, barrier),
     then: thenWords(CHECK, through),
+    changes,
     obstacle: barrier ? { name: nameOf(barrier), extra: obstacleExtraWords(barrier), note: barrier.note, needsApproval: barrier.needsApproval } : null,
   };
 }
 
+/**
+ * The layout page's crossing (`?moveOn=way-crossing`, EB7; 69-18 A, 69-19 B): the landing sits in another Area, played
+ * by another way, so its step says what changes; the Area's name is long, for the messy case.
+ */
+const CROSSING_CHANGES = changesWords({ id: 'trek', name: 'Wilderness', area: 'The Shingle Beach below the Drowned Customs House' }); // words: names
+
 const nothing = () => undefined;
 
 /** The GM's own Move on, in place: the list, or one way's step. */
-function GmSheet({ opening, spots = SPOTS, preview = true, wayOut = false, onClose = nothing }: { opening?: { id: string; key: string }; spots?: Spot[]; preview?: boolean; wayOut?: boolean; onClose?: () => void }) {
+function GmSheet({ opening, spots = SPOTS, preview = true, wayOut = false, crossing = false, onClose = nothing }: { opening?: { id: string; key: string }; spots?: Spot[]; preview?: boolean; wayOut?: boolean; crossing?: boolean; onClose?: () => void }) {
   return (
     <MoveOnSheet
       here="the jetty"
       destinations={gmDestinations(spots)}
-      moveOf={(id, key) => moveOf(spots, id, key)}
+      moveOf={(id, key) => moveOf(spots, id, key, crossing && id === LANDING.id ? CROSSING_CHANGES : null)}
       onMove={nothing}
       onAnswer={nothing}
       onElsewhere={nothing}
@@ -366,7 +373,8 @@ export function MoveOnLayoutPage({ state }: { state: string }) {
     );
   }
   // `way-long` (sf-15; PU1 C): a long name that wraps in the step's title, and 999 turns.
-  const opening = state === 'way' ? { id: 'wreck', key: 'row' } : state === 'way-long' ? { id: 'stair', key: 'climb' } : state === 'obstacle' ? { id: 'cave', key: 'row' } : state === 'obstacle-plain' ? { id: 'shed', key: 'piles' } : undefined;
+  // `way-crossing` (EB7; 69-18 A, 69-19 B): into the landing, in another Area played another way: its "Changes" line.
+  const opening = state === 'way' ? { id: 'wreck', key: 'row' } : state === 'way-long' ? { id: 'stair', key: 'climb' } : state === 'way-crossing' ? { id: LANDING.id, key: 'row' } : state === 'obstacle' ? { id: 'cave', key: 'row' } : state === 'obstacle-plain' ? { id: 'shed', key: 'piles' } : undefined;
   return (
     <main className="gallery__move-page">
       <h1>The jetty</h1>
@@ -375,7 +383,7 @@ export function MoveOnLayoutPage({ state }: { state: string }) {
       ) : state === 'proposal-plain' ? (
         <ProposalSheet id="p-ash" askedBy="Ash" move={moveOf(SPOTS, 'wreck', 'row')} count="2 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} />
       ) : (
-        <GmSheet opening={opening} spots={[...HARBOUR_SPOTS, LONG, LANDING]} preview={false} wayOut={state === 'way-out'} />
+        <GmSheet opening={opening} spots={[...HARBOUR_SPOTS, LONG, LANDING]} preview={false} wayOut={state === 'way-out'} crossing={state === 'way-crossing'} />
       )}
     </main>
   );

@@ -6,7 +6,7 @@ import type { LogLevel } from './eventTags.ts';
 import { readsChanged } from './readFetch.ts';
 import { moveWords, readRows } from './marchingRows.ts';
 import { groupName, groupWords } from './partyGroups.ts';
-import { MOVE_ON_WORDS } from './moveWords.ts';
+import { METHOD_WORDS, MOVE_ON_WORDS } from './moveWords.ts';
 import { timeWords } from './timeWords.ts';
 import { TRAVEL_PLACE_WORDS } from './travelWords.ts';
 import { isJoin } from './undo.ts';
@@ -117,6 +117,11 @@ export interface LogNames {
    * a name only once that place has been shown to their group; null until then).
    */
   partyMoves?: Map<string, { turns: number; to: string | null; from: string | null }>;
+  /**
+   * The exploration methods' names by id (EB7), from the setting the reader's device has: a change of method's line
+   * names the method ("Now exploring by Wilderness."); without one it says the method changed.
+   */
+  modeNames?: Map<string, string>;
 }
 
 const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
@@ -876,8 +881,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       // A move between linked places undone (Move on; ruled by the lead, 2026-11-11): the line says the party is back,
       // and where. The GM's copy has the move's record in it; a player's has the clock's part alone, and names a place
       // only when it has been shown to their group (public.party_moves).
-      if (main.targetTable === 'campaign_clocks' && (names.partyMoves?.has(main.revertsEventId ?? '') || names.eventTypes?.get(main.revertsEventId ?? '') === 'place.moveOn')) {
-        const move = names.partyMoves?.get(main.revertsEventId ?? '');
+      // A crossing's Undo (EB7) puts the method back too: its expedition's change may lead the line, so the clock's
+      // part is looked for among all of the line's changes.
+      const clockBack = main.targetTable === 'campaign_clocks' ? main : entry.events.find((e) => e.targetTable === 'campaign_clocks');
+      if (clockBack && (names.partyMoves?.has(clockBack.revertsEventId ?? '') || names.eventTypes?.get(clockBack.revertsEventId ?? '') === 'place.moveOn')) {
+        const move = names.partyMoves?.get(clockBack.revertsEventId ?? '');
         if (!entry.events.some((e) => e.targetTable === 'place_moves')) return MOVE_ON_WORDS.playerUndone(move?.from ?? null);
         // The visit the move made is the one marked undone; the visit it left is current again.
         const made = entry.events.find((e) => e.targetTable === 'group_places' && e.after?.undone === true);
@@ -1351,6 +1359,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // Leave the dungeon's Use safe paths (of-5, sq-2).
     case 'expedition.safePaths':
       return by('led the party out by safe paths');
+    // The method by hand (EB7, elb-13 A): "changed the exploration method to Dungeon".
+    case 'expedition.method':
+      return by(METHOD_WORDS.gmChanged(typeof after.mode === 'string' ? (names.modeNames?.get(after.mode) ?? null) : null));
     // In a safe place? (m8b-0 delivery 5): the GM's answer, its own Verbose line.
     case 'expedition.safePlace':
       return by(after.ended_safe === true ? 'said the party ended in a safe place' : after.ended_safe === false ? 'said the party ended somewhere not safe' : 'took back the answer to In a safe place?');
@@ -1410,13 +1421,18 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     case 'place.moveOn': {
       const clock = entry.events.find((e) => e.targetTable === 'campaign_clocks' && e.type === 'place.moveOn');
       const record = entry.events.find((e) => e.targetTable === 'place_moves' && e.before === null)?.after;
+      // A crossing (EB7; 69-18 D): the move changed the expedition's method in the same request; the line says which.
+      const crossed = entry.events.find((e) => e.targetTable === 'expeditions' && typeof e.after?.mode === 'string')?.after?.mode;
+      const methodName = typeof crossed === 'string' ? (names.modeNames?.get(crossed) ?? null) : null;
       if (!record) {
         const move = names.partyMoves?.get(clock?.id ?? '');
-        return `${MOVE_ON_WORDS.playerMoved(move?.to ?? null, move?.turns ?? null)}${ranOutWords()}`;
+        const now = typeof crossed === 'string' ? ` ${METHOD_WORDS.playerNow(methodName)}` : '';
+        return `${MOVE_ON_WORDS.playerMoved(move?.to ?? null, move?.turns ?? null)}${now}${ranOutWords()}`;
       }
       const passed = timeWords(Number(clock?.after?.seconds ?? 0) - Number(clock?.before?.seconds ?? 0));
       const way = typeof record.way_name === 'string' ? record.way_name.trim() : '';
-      return `${by(MOVE_ON_WORDS.gmMoved(placeFromEntry(), way || null, typeof record.turns === 'number' ? record.turns : null, passed))}${ranOutWords()}`;
+      const now = typeof crossed === 'string' ? ` ${methodName ? METHOD_WORDS.now(methodName) : 'The exploration method changed.'}` : '';
+      return `${by(MOVE_ON_WORDS.gmMoved(placeFromEntry(), way || null, typeof record.turns === 'number' ? record.turns : null, passed))}${now}${ranOutWords()}`;
     }
     // A place picked from a pack (M8b slice 0): the GM's line alone; its pieces come unshown with it.
     case 'place.fromPack': {

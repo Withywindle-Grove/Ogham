@@ -528,8 +528,8 @@ describe("the band's menu (S3)", () => {
     await screen.findByRole('group', { name: 'Quick actions' });
     const panel = await openMenu(user);
     expect(within(panel).getByRole('switch', { name: /Travelling in darkness/ }).getAttribute('aria-checked')).toBe('false');
-    // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A).
-    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Advance by…', 'Reminders', 'End expedition', 'End session']);
+    // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method…" (EB7, elb-13 A).
+    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method…', 'Advance by…', 'Reminders', 'End expedition', 'End session']);
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
 

@@ -29,6 +29,11 @@ export interface MoveOnInput {
   way?: WayTaken | null;
   /** As Advance by…: the open rest flows' answers to apply with the move. */
   rest?: Json | null;
+  /**
+   * A crossing into an Area played another way (EB7, elb-2 C): the method's id, changed in the same request after the
+   * clock has moved, so the move's one Undo puts the method back too. The app decides the crossing; only the id is sent.
+   */
+  method?: string | null;
 }
 
 /** Move on's answer: the new visit's row id, how many pieces came back shown (0: a first visit), and the clock. */
@@ -66,6 +71,7 @@ export const moveOn = defineCommand({
       ...(by ? { way_by: by } : {}),
       ...(name ? { way_name: name } : {}),
       ...(input.rest ? { rest: input.rest } : {}),
+      ...(input.method?.trim() ? { mode_id: input.method.trim() } : {}),
     });
     if (error) return fromError(error);
     const made = isRecord(data) ? data : null;

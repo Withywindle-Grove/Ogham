@@ -4,7 +4,8 @@
 // read on a row not shown, each way's button and word, and what one way's step says. No reading here and no screen.
 
 import type { RouteWay } from '../library/routes.ts';
-import type { Check } from './modes.ts';
+import { crossingOf, type ChainPlace } from './areas.ts';
+import type { Check, Mode } from './modes.ts';
 import { obstacleExtraWords, obstacleNameOf, obstacleRowWords, takesWords, thenWords, throughCheckOf, wayTimeWords, type MoveCheck } from './moveOn.ts';
 import { shownOf, wayKeyOf, type MoveOnRead, type ShownToPlayers, type WayFromHere } from './moveOnWays.ts';
 import { placeCheckOf } from './placeRules.ts';
@@ -157,13 +158,44 @@ export function intoNoneOf(read: Pick<MoveOnRead, 'farChains' | 'switches'>, des
 }
 
 /**
- * What one way's step says (MoveOnParts' `WayMove`), as frames 12 and 13 have it, redrawn by page 24's WY1a (B9): the
- * title is the way's word and where to, "Row to 1. The Jetty" (the title says where, so there is no Where line).
+ * The expedition's method now and the methods it may change to (EB7), as the time strip shares them with Move on
+ * (sceneMove.tsx): `current` the expedition's mode id, `modes` the campaign's (`readExploration`), `methods` the
+ * methods offered with their names (`methodsOf`).
  */
-export function wayMoveOf(read: MoveOnRead, destinationId: string, key: string, check: MoveCheck | null) {
+export interface MethodNow {
+  current: string;
+  modes: readonly Mode[];
+  methods: readonly Pick<Mode, 'id' | 'name'>[];
+}
+
+/** A crossing's change, as the step and the move need it: the method's id and name, and the Area that plays it. */
+export interface MethodChange {
+  id: string;
+  name: string;
+  area: string;
+}
+
+/**
+ * The method a move to `destinationId` changes to (EB7, elb-2 C; `crossingOf`): only when the far end sits in another
+ * Area, with a `mode`, played by a method other than the expedition's, and that method is one the campaign offers.
+ * Null otherwise, and without the strip's method (`method` null).
+ */
+export function methodChangeOf(read: { hereChain: readonly ChainPlace[]; farChains: ReadonlyMap<string, readonly ChainPlace[]> }, destinationId: string, method: MethodNow | null): MethodChange | null {
+  if (!method) return null;
+  const crossing = crossingOf(read.hereChain, read.farChains.get(destinationId) ?? [], method.modes, method.current);
+  const offered = crossing ? method.methods.find((m) => m.id === crossing.method) : undefined;
+  return crossing && offered ? { id: offered.id, name: offered.name, area: crossing.area } : null;
+}
+
+/**
+ * What one way's step says (MoveOnParts' `WayMove`), as frames 12 and 13 have it, redrawn by page 24's WY1a (B9): the
+ * title is the way's word and where to, "Row to 1. The Jetty" (the title says where, so there is no Where line). A
+ * crossing adds its line under "Then" (EB7; 69-18 A): "Changes to Wilderness, as The Shingle Beach is played."
+ */
+export function wayMoveOf(read: MoveOnRead, destinationId: string, key: string, check: MoveCheck | null, method: MethodNow | null = null) {
   const found = wayOf(read, destinationId, key);
   const to = keyedName(read.farEnds.get(destinationId)?.number, farNameOf(read, destinationId));
-  if (!found) return { title: `To ${to}`, takes: '', then: null, obstacle: null };
+  if (!found) return { title: `To ${to}`, takes: '', then: null, changes: null, obstacle: null };
   const { link, way } = found;
   const barrier = link.barrier;
   const throughName = throughNameOf(read, barrier?.through ?? null);
@@ -174,6 +206,15 @@ export function wayMoveOf(read: MoveOnRead, destinationId: string, key: string, 
     title: `${wayWordOf(way)} to ${to}`,
     takes: takesWords(way, barrier),
     then: thenWords(quiet ? null : check, through),
+    changes: changesWords(methodChangeOf(read, destinationId, method)),
     obstacle: barrier ? { name: obstacleNameOf(barrier, throughName), extra: obstacleExtraWords(barrier), note: barrier.note, needsApproval: barrier.needsApproval } : null,
   };
+}
+
+/**
+ * The step's "Changes" line (EB7; 69-18 A): "to Wilderness, as The Shingle Beach is played."; null with no change. The
+ * method's and the Area's names are the packs'; the toast's and the log's words are core's (`METHOD_WORDS`).
+ */
+export function changesWords(change: MethodChange | null): string | null {
+  return change ? `to ${change.name}, as ${change.area} is played.` : null;
 }
