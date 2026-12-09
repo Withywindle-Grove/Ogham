@@ -383,7 +383,7 @@
   .ph .pop.paged .pager { flex:1; align-items:start; }
   /* page 78: the encounter run's head, words, answers; the card */
   .pop .ovr { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); margin:calc(var(--space-2) * -1) 0 0; }
-  .pop .ovr .bk { color:var(--accent); text-decoration:underline; text-underline-offset:var(--space-1); min-height:var(--tap); display:inline-flex; align-items:center; white-space:nowrap; }
+  .pop .ovr .bkb { color:var(--accent); text-decoration:underline; text-underline-offset:var(--space-1); min-height:var(--tap); display:inline-flex; align-items:center; white-space:nowrap; }
   .pop .ovr .ctr { white-space:nowrap; margin-right:auto; font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
   .pop .ovr .ctr .lk { display:inline-flex; align-items:center; min-height:var(--tap); }
   .pop .rt { font-family:var(--font-book-text); }
@@ -472,7 +472,7 @@ const gmPh = (shot, pop, o = {}) => phoneDev(shot, 'Scene', 'The Sunken Mill', o
 // The head of a step: ‹ Back (from the second), the counter with "Encounter" as a link (or plain words with no
 // section), the step's heading as the pack names it, ✕.
 const counter = (n, of, link = true) => `<span class="ctr">${link ? '<span class="lk" role="button" aria-haspopup="dialog" aria-label="Encounter: read the encounter rules">Encounter</span>' : 'Encounter'}, stage ${n} of ${of}</span>`;
-const stepHead = (n, of, heading, o = {}) => `<div class="ovr">${n > 1 ? '<span class="bk" role="button">‹ Back</span>' : ''}${counter(n, of, o.link !== false)}</div><div class="hd"><h2>${heading}</h2>${X}</div>`;
+const stepHead = (n, of, heading, o = {}) => `<div class="ovr">${n > 1 ? '<span class="bkb" role="button">‹ Back</span>' : ''}${counter(n, of, o.link !== false)}</div><div class="hd"><h2>${heading}</h2>${X}</div>`;
 const src = (p) => `<p class="src">From your setting: Fen Almanac, ${p}</p>`;
 
 const SURPRISE_RT = `<div class="rt"><p>When a party meets others, each side rolls a die. On a 1 or 2 that side is caught unawares and loses its first round.</p><p>A side that carries no light, or moves in silence, adds 1 to the other side’s chance.</p></div>${src('p. 41')}`;
