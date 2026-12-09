@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: fixes loop 3, sitting A (fx3-1 to fx3-…), opened 2026-12-09; page 77 drawn, not approved
+milestone: fixes loop 3, sitting A (fx3-1 to fx3-14), held 2026-12-09; page 77 approved 2026-12-09 (tablet by Francis, phone by Claude)
 absorbed-into: none yet. To absorb once page 77 is approved: 05 and 06, through the spec
 supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventure-arrival-return-2026-12-02.md`), by Francis's ruling of 2026-12-08 (fx3-1); HM5's Side panel and every other use of the Side variant on a tablet and the PC (fx3-7)
 ---
@@ -8,7 +8,7 @@ supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventur
 # Fixes loop 3: sitting A, 9 December 2026
 
 **Intent:** `docs/intents/fixes-loop-3-2026-12-09.md` (each item's number is the intent's).
-**Mockup:** `docs/design/mockups/december/77-fixes-loop-3-sitting-a.html` (page 77), drawn 2026-12-09 on the built app. Not approved.
+**Mockup:** `docs/design/mockups/december/77-fixes-loop-3-sitting-a.html` (page 77), drawn 2026-12-09 on the built app, redrawn the same day to Francis's notes (77-G, 77-E, 77-I). **Approved 2026-12-09:** the tablet frames by Francis ("approve"; B and C approved earlier by comment); the phone frames by Claude after the audit on the page. The PC does not differ.
 
 ## Ruled before the sitting
 
@@ -21,7 +21,7 @@ supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventur
 | fx3-7 | **Every Side panel in the app opens as the centred pop-up** on a tablet and the PC (#813, ⚑ 1 C): Give and its steps, a person's sheet, Who do they meet?, and the Side panels of the Pack tab, the character sheet, the Player screen, the calls and the town. Pop-up widths as pw-1 (440 to 720 px). The phone keeps the sheet from the foot. Ends the Side variant's use (HM5, 06 "Side … keep their own sizes"); each screen's built picture is approved at sitting C | Card, 2026-12-09: "Every side panel in the app" | 77-E (Give); the rest as built pictures at sitting C |
 | fx3-11 | **Two weapons in hand while hands allow** (#822, ⚑ 2 A): Wield on a second weapon keeps the first in hand while both fit two hands (the item's Hands); a two-handed weapon puts the other away. At hand shows each weapon in hand, in its built rows | Card, 2026-12-09: "Both stay, if hands allow" | none: built rows |
 
-## Proposed, as drawn (for Francis's yes)
+## Approved with page 77 (Francis, 9 Dec: "approve")
 
 | # | Proposal | Drawn |
 |---|---|---|
@@ -39,8 +39,8 @@ supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventur
 
 1. ~~⚑~~ Ruled fx3-7 (C). **How far does "centred" go (#813)?** A: every sheet the GM's place page opens (Give and its steps, a person's sheet, Who do they meet?). B: Give and its steps only. C: every Side panel in the app. Recommended: A.
 2. ~~⚑~~ Ruled fx3-11 (A). **Two weapons in hand (#822).** What does Wield on a second weapon do? A: both stay in hand while they fit two hands (a two-handed weapon puts the other away); At hand shows each. B: the new weapon replaces the one in hand. Recommended: A.
-3. ⚑ **Page 77's tablet frames:** approve as drawn, or name the frames to change.
+3. ~~⚑~~ Approved 2026-12-09. **Page 77's tablet frames:** approve as drawn, or name the frames to change.
 
 ## Answers
 
-(filled in as Francis answers)
+All three answered on 2026-12-09: fx3-7 (C), fx3-11 (A), page 77 approved. Comments on the pictures gave fx3-12 to fx3-14.
