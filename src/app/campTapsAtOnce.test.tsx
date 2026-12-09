@@ -112,7 +112,7 @@ async function eatFromPot() {
 }
 
 describe('camp taps on the store (review S1)', () => {
-  it.fails('shuts the sheet at the tap, and sends a second camp tap after the first instead of dropping it', async () => {
+  it('shuts the sheet at the tap, and sends a second camp tap after the first instead of dropping it', async () => {
     const eat = deferred<unknown>();
     const rpc = showCamp(eat.promise);
     await eatFromPot();
@@ -125,14 +125,14 @@ describe('camp taps on the store (review S1)', () => {
     await waitFor(() => expect(rpc.mock.calls.map(([name]) => name)).toContain('add_camp_fuel'));
   });
 
-  it.fails('tags the step a camp tap waits on "waiting" after a second', async () => {
+  it('tags the step a camp tap waits on "waiting" after a second', async () => {
     const eat = deferred<unknown>();
     showCamp(eat.promise);
     await eatFromPot();
     await waitFor(() => expect(within(stepOf('Eat')).getByText('waiting')).toBeTruthy(), { timeout: 2500 });
   });
 
-  it.fails('fades the step of a camp tap that went back', async () => {
+  it('fades the step of a camp tap that went back', async () => {
     showCamp(Promise.resolve({ data: null, error: { message: 'The camp has packed up.' } }));
     await eatFromPot();
     await waitFor(() => expect(stepOf('Eat').querySelector('.value-return')).not.toBeNull());
@@ -192,7 +192,7 @@ const marchingRows = () =>
     .map((row) => within(row).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(/[,.]/)[0]));
 
 describe('marching moves on the store (review S1)', () => {
-  it.fails('sends a second move after the first instead of dropping it', async () => {
+  it('sends a second move after the first instead of dropping it', async () => {
     const t = marchingTable();
     showMarching(t);
     await waitFor(() => expect(marchingRows()).toEqual([['Ash'], ['Wren']]));
@@ -209,7 +209,7 @@ describe('marching moves on the store (review S1)', () => {
     moves.release();
   });
 
-  it.fails('tags the marching order "waiting" while a move waits a second', async () => {
+  it('tags the marching order "waiting" while a move waits a second', async () => {
     const t = marchingTable();
     showMarching(t);
     await waitFor(() => expect(marchingRows()).toEqual([['Ash'], ['Wren']]));

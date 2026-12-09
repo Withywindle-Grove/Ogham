@@ -92,7 +92,7 @@ const advance = (db: Db, extra: { camps?: string[]; days?: TravelDayStart[] | Pr
   runCommand(registry, db, wren, advanceTime, { campaignId: CAMPAIGN, clock: CLOCK, seconds: 600, ...extra });
 
 describe('the main advance under the tap limit (review B1)', () => {
-  it.fails('never cancels the camps once the clock has moved, when the limit ends between the two requests', async () => {
+  it('never cancels the camps once the clock has moved, when the limit ends between the two requests', async () => {
     // Purpose: a slow connection cannot move the day and leave the evening's camps unapplied, with "Not saved" shown.
     const d = await device();
     const done = advance(d.db, { camps: ['camp-reedbed'] });
@@ -113,7 +113,7 @@ describe('the main advance under the tap limit (review B1)', () => {
     d.stop();
   });
 
-  it.fails('reads the clock again when the camps fail after the clock moved, rather than calling it a refusal', async () => {
+  it('reads the clock again when the camps fail after the clock moved, rather than calling it a refusal', async () => {
     // Purpose: the clock did move, so its value is not put back as unchanged: one read follows and the time waits for it.
     const d = await device();
     const done = advance(d.db, { camps: ['camp-reedbed'] });
@@ -129,7 +129,7 @@ describe('the main advance under the tap limit (review B1)', () => {
     d.stop();
   });
 
-  it.fails("starts the limit once the travel days are read, not at the tap", async () => {
+  it("starts the limit once the travel days are read, not at the tap", async () => {
     // Purpose: a slow travel read is not counted against the clock's own requests (it was outside any limit before DC4).
     const d = await device();
     let give: (days: TravelDayStart[]) => void = () => undefined;

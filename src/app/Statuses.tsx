@@ -70,7 +70,7 @@ import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, ToggleButton } from '../ui/parts.tsx';
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
@@ -144,15 +144,28 @@ export function useStatusBook(
   const storeUnread = stored === null;
   const storedParty = stored?.party;
   const storedNames = stored?.names;
+  const onStore = stored !== undefined;
+  // On the store (review S2 of the device copy loop): the settings and setting rules, which stay outside it (pa-9), are
+  // read beside the book, again with each value of the store as before, and the book is drawn from the last read of
+  // them, so a change of the store's value (a tap shown at once) draws at once, not one round trip later.
+  const [aside, setAside] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null } | null>(null);
   useEffect(() => {
-    if (storeUnread) return;
+    if (!onStore || storeUnread) return;
+    let current = true;
+    void Promise.all([loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]).then(([settings, setting]) => current && setAside({ settings, setting }));
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, campaignId, refresh, version, onStore, storeUnread, storedStatuses, storedNow]);
+  useEffect(() => {
+    if (storeUnread || (onStore && !aside)) return;
     let current = true;
     void Promise.all([
       storedStatuses ?? loadStatuses(db, campaignId),
       gm ? loadStatusSecrets(db, campaignId) : Promise.resolve(new Map<string, StatusSecret>()),
       storedNow ?? loadClockNow(db, campaignId),
-      loadCampaignSettings(db, campaignId),
-      loadCampaignSetting(db, user.id, campaignId),
+      aside ? aside.settings : loadCampaignSettings(db, campaignId),
+      aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
     ]).then(async ([statuses, secrets, now, settings, setting]) => {
       if (!current) return;
       if (!statuses || !secrets || now === null) return setBook('error');
@@ -174,7 +187,7 @@ export function useStatusBook(
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames]);
+  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, onStore, aside]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
 }

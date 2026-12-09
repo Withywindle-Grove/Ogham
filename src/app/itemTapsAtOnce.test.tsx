@@ -117,20 +117,20 @@ function Row() {
 }
 
 describe('item taps on the store while one waits (review S3)', () => {
-  it.fails('sends "One more" three times', async () => {
+  it('sends "One more" three times', async () => {
     render(<ToastHost>{onStore(<Sheet />)}</ToastHost>);
     const more = screen.getByRole('button', { name: 'One more Reed torches' });
     for (let i = 0; i < 3; i += 1) await userEvent.click(more);
     expect(sent).toEqual(['inventory.setQty', 'inventory.setQty', 'inventory.setQty']);
   });
 
-  it.fails('sends "Hide from At hand"', async () => {
+  it('sends "Hide from At hand"', async () => {
     render(<ToastHost>{onStore(<Sheet item={lantern} />)}</ToastHost>);
     await userEvent.click(screen.getByRole('button', { name: /Hide from At hand/ }));
     expect(sent).toEqual(['inventory.atHand']);
   });
 
-  it.fails('sends Use on an At hand row', async () => {
+  it('sends Use on an At hand row', async () => {
     render(<ToastHost>{onStore(<Row />)}</ToastHost>);
     await userEvent.click(screen.getByRole('button', { name: 'Use Reed torches' }));
     expect(sent).toEqual(['item.use']);

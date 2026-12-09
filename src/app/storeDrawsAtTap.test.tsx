@@ -49,7 +49,7 @@ const status = (id: string, campaignId: string, actorId: string): CharacterStatu
   ({ id, campaignId, actorId, name: 'Soaked', conditionId: null, icon: null, stacks: 1, stacking: false, levels: null, level: null, source: 'typed', note: null, startedAt: 0, endsAt: null, totalSeconds: null, unit: null, secret: false, version: 1 }) as CharacterStatus;
 
 describe("the store's value drawn at once (review S2)", () => {
-  it.fails('shows a status the store gained while the settings are still being read', async () => {
+  it('shows a status the store gained while the settings are still being read', async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -68,7 +68,7 @@ describe("the store's value drawn at once (review S2)", () => {
     });
   });
 
-  it.fails("shows the party's groups' change while the settings and pictures are still being read", async () => {
+  it("shows the party's groups' change while the settings and pictures are still being read", async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const campaign = world.addCampaign('The Ash Barrows', gm);
