@@ -1,0 +1,1 @@
+- 2026-12-09 — [ui] An ordinary button's fill in dark mode is Vellum, #3F3423 (`--button-fill`, pressed #504129), lighter than the pop-up, replacing the sheet colour that read as black on black (la-1, `design/rulings/look-of-the-app-a-2026-12-09.md`, page 79) — F-008: buttons had no fill to read as pressable.
