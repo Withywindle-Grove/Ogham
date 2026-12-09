@@ -270,11 +270,19 @@ export function PlayerScreen({
   const play = onStore ? storePlay : ownPlay;
   const [playVersion, setPlayVersion] = useState(0);
   // A change of the portrait or the maximum hit points: the host reads its list again, and on the store the Scene's slice
-  // (which holds the character) is read again here, as every change made on this screen reads its own slices (#736).
+  // (which holds the character) is read again here, as every change made on this screen reads its own slices (#736);
+  // on the Player tab its own slice too (it holds the sheet), as the hosted sheet no longer reads them again (#810).
   const sheetChanged = useCallback(() => {
     onDataChange?.();
     if (onStore) storeRetry();
-  }, [onDataChange, onStore, storeRetry]);
+    if (onTab) tabRetry();
+  }, [onDataChange, onStore, storeRetry, onTab, tabRetry]);
+  // A save on the full sheet beside Magic (off the store, so it reads none of the store's slices itself): the host reads
+  // its list, and on the store the Scene's slice is read here (#810: the host no longer reads it as well).
+  const asideSaved = useCallback(() => {
+    onSheetSaved?.();
+    if (onStore) storeRetry();
+  }, [onSheetSaved, onStore, storeRetry]);
   // After a change of the play row here: read it again (on the store, the store reads again at once).
   const playChanged = useCallback(() => {
     setPlayVersion((v) => v + 1);
@@ -821,7 +829,7 @@ export function PlayerScreen({
           <div className="player__aside">
             {/* The find card heads the right column (p45-2, FD1b). */}
             {tabCard}
-            <CharacterSheet db={db} user={user} characterId={character.id} refreshKey={sheetRefresh} {...(onSheetSaved ? { onSaved: onSheetSaved } : {})} />
+            <CharacterSheet db={db} user={user} characterId={character.id} refreshKey={sheetRefresh} onSaved={asideSaved} />
           </div>
         </SheetScope.Provider>
       )}

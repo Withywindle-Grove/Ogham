@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { addCoin, type Coins } from '../modules/inventory/purse.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { numberedTicks } from '../testing/numberedTicks.ts';
 import { Root } from './App.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -217,29 +218,12 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     return { release };
   }
   const stashRow = () => screen.getByRole('button', { name: /^Party stash/ });
-  /**
-   * Ticks as the database sends them: each carries the campaign's tick number, so a tick an answer already covers reads
-   * nothing (the stand-in sends none, and every tick of it reads again). The stand-in's tick is its count of the
-   * campaign's log lines, as its read functions answer with. This world is made afresh for each test.
-   */
-  function numberedTicks() {
-    type Channel = { on: (kind: string, options: { table?: string }, told: (payload?: unknown) => void) => Channel };
-    const live = world.db as unknown as { channel: (name: string) => Channel };
-    const channel = live.channel.bind(live);
-    live.channel = (name: string) => {
-      const made = channel(name);
-      const on = made.on.bind(made);
-      made.on = (kind, options, told) =>
-        on(kind, options, options.table !== 'campaign_ticks' ? told : () => told({ new: { campaign_id: campaign, user_id: null, tick: world.tables.events.filter((e) => e.campaign_id === campaign).length } }));
-      return made;
-    };
-  }
 
   // Purpose (#736, ruling C): a move on the player's own Pack reads the Pack's slice and the Scene's slice once each.
   // The Pack reads both again after its change, and the screen that hosts it (the character list) read the Scene's
   // again on top, so each move asked for the Scene's slice twice (and for what is new and the settings again with it).
   it('reads each of the store’s slices once after a move', async () => {
-    numberedTicks();
+    numberedTicks(world, campaign);
     const user = await openAsSam();
     await user.click(tabButton(/^Pack\b/));
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
@@ -261,7 +245,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
   // Purpose (#809): what is new reads the log again only when the store's answer comes, never on a tap's prediction.
   // The prediction alone used to start one more round of the log's two reads and the settings' read.
   it('reads what is new once after a move, with the answer, not with the prediction', async () => {
-    numberedTicks();
+    numberedTicks(world, campaign);
     const user = await openAsSam();
     await user.click(tabButton(/^Pack\b/));
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
