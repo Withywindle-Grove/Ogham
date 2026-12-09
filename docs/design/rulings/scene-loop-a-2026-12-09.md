@@ -11,6 +11,7 @@ Intent: `docs/intents/scene-loop-2026-12-09.md`. Mockup: `docs/design/mockups/de
 
 ## Approvals
 
+- 81-5, the common activities' pop-up: "good" (Francis, 9 Dec 18:46 UTC).
 - 81-2, the players' Move on sheet (tablet): APPROVED by Francis, 9 Dec 2026 18:37 UTC ("approved", pinned on 81-2).
 
 ## Facts checked (9 Dec)
@@ -29,6 +30,7 @@ Intent: `docs/intents/scene-loop-2026-12-09.md`. Mockup: `docs/design/mockups/de
 | sl-3 | **The place's own rule icon buttons and Move on's footprints stand beside the name**, as built on the GM's page (mc-49; ⚑ 2 of the GM's place page). | "for area-specific rules like "somone fell in" we have a button. Move on button is missing it's icon" (9 Dec, 18:36 UTC, pinned on 81-1) | 81-1, 81-P1 |
 | sl-4 | **Amends sl-2: the second tile returns beside the caller as "The adventure"**, its name and one Rules button that opens the adventure's rules loaded into the campaign (the adventure pack's rules, read in play as every pack's own, setting-in-play). | "return the second box - but a "rules" button which brings up the adventure rules loaded into the campaign." (9 Dec, 18:39 UTC, pinned on 81-1) | 81-1 |
 | sl-5 | **Common sits at the head of the Activities tile**, not on the place tile: it opens the setting's common activities as one pop-up, grouped as the pack groups them (81-5). The place tile keeps Knowledge and Rules. | "still looking for the "common activities" pop up sheet linked from "activities"" (9 Dec, 18:40 UTC, pinned on 81-1) | 81-1, 81-5 |
+| sl-6 | **Amends sl-5: no Common button.** An open book icon button stands beside the "Activities" heading; a tap opens the common activities' pop-up (81-5, its look kept). | "Common pop up is good but there shouldn't be a "common" button - but an open book icon next to "activities" tapping it opens the common sheet" (9 Dec, 18:46 UTC) | 81-1, 81-5 |
 
 ## ⚑ To rule, one at a time
 
