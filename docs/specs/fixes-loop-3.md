@@ -193,7 +193,7 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 - The Side variant: `Dialog`'s `side` prop (`true` or `'wide'`; `.dialog--side`, `.dialog--side-wide` in `src/ui/Dialog.css`; the toast above it in `src/ui/ToastHost.tsx` and `.dialog--side` in `src/ui/parts.css`).
 - The Pack tab's worded back link, the model for FX3-4 (06, "One top row": "‹ <campaign>").
 - The Send step and Which character (`SendSheet`, `WhichCharacter`, `src/app/HoardSheet.tsx`); a person's sheet (`src/app/PersonSheet.tsx`); Give… on a Treasure piece (fxl-1).
-- An item's detail row: `itemRowParts` (`src/app/placeLinesAtHand.ts`) gives its Damage and Range; `BookDetailRow` (`src/app/BookDetail.tsx`) draws it, its Count alone variant (`countAlone`, fxl-6) drops the name.
+- An item's detail row: `itemRowParts` (`src/app/placeLinesAtHand.ts`) gives its Damage and Range; `BookDetailRow` (`src/app/BookDetail.tsx`) draws it, its Count alone variant (the `alone` prop, words by `countAlone`, fxl-6) drops the name.
 - The item sheet's "Bonus" line: `bonusOf` in `src/modules/library/itemFields.ts` (shown only once told, K22a).
 - Where each stat line and item stands, and what is left for the fold: `linesAtHand` (`src/modules/expedition/pieceNames.ts`); the fold's heading `BOOK_TEXT_HEADING` (`src/app/PlaceFacts.tsx`).
 - A place's Knowledge with its Area's part: `knowledgeParts` (`src/modules/expedition/placeKnowledge.ts`); the pop-up's "no knowledge" words (`src/app/KnowledgeSheet.tsx`).
@@ -210,7 +210,7 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 - If the Pack tab joins the performance gate's screens (`MOVED_SCREENS`, `scripts/perf-count.mjs`), it joins in this ticket's own commit (performance retro, finding 1b).
 
 **FX3-2. No way back to a landing place (#812, fx3-1; 77-D)**
-- One rule, pure, in the expedition module: given the Area's `arrivalId` and the places the party's group has been, whether a way's far end is a landing place already left. "Left" means the group has stood at that place in this campaign and stands elsewhere now.
+- One rule, pure, in the expedition module: given the Area's `arrivalId` and the places the party's group has been, whether a way's far end is a landing place already left. "Left" means the group has stood at that place in this campaign and stands elsewhere now: a `group_places` row for the place, not undone, with `moved_on` true (read as `loadLastPlaces` reads them, `src/modules/expedition/townPlaces.ts`; set by the move commands). No new stored state.
 - Every list of destinations takes it: the GM's Where to? and Move on rows (`moveOnWays`, `moveOnRows` in `src/modules/expedition/`) and the players' Where to? (`playersWays.ts`). The GM's "Somewhere else…" (the place picker) does not.
 - `arrivalTrip`'s free trip back (ar-1) is retired: the trip is no longer offered, so the rule that priced it goes, with its tests.
 - Built on top of encounter loop B (EB2 reads the Area's arrival place on the place page).
@@ -244,7 +244,7 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 - The players' place card (`PlayersPlaceCard.tsx`) is not drawn while it has no row. From its first row, as today.
 
 **FX3-9. An item's row: its bonus and its name (F-014, fx3-9, fx3-13; 77-G)**
-- `itemRowParts` gives "Bonus" and its signed figure first, then Damage and Range, from the item's `weapon` (or `armour`) block's `magicBonus`, by the rule the item sheet uses (`bonusOf`): hidden on a cursed or unidentified item until told. One reader serves both, or the row calls the sheet's.
+- `itemRowParts` gives "Bonus" and its signed figure first, then Damage and Range, from the item's `weapon` (or `armour`) block's `magicBonus`, by the rule the item sheet uses (the local `bonusOf` in `src/modules/library/itemFields.ts`; the character's own bonuses are `src/modules/characters/bonuses.ts`, not this): hidden on a cursed or unidentified item until told. One reader serves both, or the row calls the sheet's.
 - `BookDetailRow`'s Count alone variant keeps the name: "Lamp oil ×12" (fx3-13 replaces 67-3 B's "×12" alone). A dice count keeps its comma form ("Bog lurker, 1d4").
 - Every screen that draws `BookDetailRow` takes both (search its callers again before building): `PlaceCard.tsx`, `PlaceFacts.tsx`, `GmPlacePage.tsx`, `EncounterMetCard.tsx`, `EncounterCreatures.tsx`, `LinkedNote.tsx`, `SceneTime.tsx`, through `placeMeet.ts`. Give's rows (`thingWords`, `src/modules/expedition/hoard.ts`; `heldThingWords`, `src/modules/expedition/personHolds.ts`) already name the thing with its count.
 
@@ -326,7 +326,9 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 - `GmPlacePage`, `PersonSheet`, `placeLinesAtHand`, `moveOnWays` (FX3-2, FX3-7, FX3-9, FX3-10, FX3-11). Encounter loop B changes all four; this loop builds on it.
 - `PackScreen`, `SceneTime`, `campView` (FX3-1, FX3-13). The setting-in-play integration branch changes these files. Before FX3-1 and FX3-13 start, the driver lists the files each open integration branch changed against `main` and orders the overlap (performance retro, finding 3).
 
-**Order.** FX3-1 first. Then, at once, the rows that share no file: FX3-2, FX3-4, FX3-5, FX3-6, FX3-8, FX3-12, FX3-13, FX3-15, FX3-16, FX3-17 (Home One). FX3-3 before FX3-11 (`HoardSheet`, `PersonSheet`). FX3-9 before FX3-10 (`placeLinesAtHand`). FX3-7 alone on `GmPlacePage` with FX3-11's piece change, one after the other. FX3-15 before FX3-14 (town Undo).
+**Order** (as the tickets' blockers set it, 9 Dec): FX3-1 (#815) first. Then FX3-16 (#867) after #815 (`PackScreen`, `CarrierItems`); FX3-12 (#822) after #815 and #867. FX3-3 (#813) and FX3-7 (#863) before FX3-11 (#869) (`HoardSheet`, `PersonSheet`, `GmPlacePage`). FX3-9 (#865) before FX3-10 (#868) (`placeLinesAtHand`, `PlaceFacts`). FX3-13 (#835) and FX3-15's expand (#866) before its contract (#849); #849 before FX3-14 (#847) (town Undo). The rest at once where they share no file: FX3-2 (#812), FX3-4 (#814), FX3-5 (#861), FX3-6 (#862), FX3-8 (#864), FX3-17 (#791, Home One).
+
+**The scout before sitting B** (driver.md, sb4-8; 9 Dec). Every named part found on `main`, but encounter loop B's (EB2, elb-8), which are on its branch. Over 15 files: #813 (eight callers, `Dialog`, its CSS, `ToastHost`, tests), #849 and #866 (the undoable commands), #865 (`BookDetailRow`'s callers); each stays one ticket, as a sweep of one change. Lines in the ticket bodies, not their acceptance criteria: FX3-13's damage through bonus HP first; FX3-16's `notes` fallback; FX3-3's widths and the phone's sheet; FX3-9's dice-count comma form; FX3-14's way (refuse or reverse by key). Possible migrations not named: #822 and #847, each told to stop and report. `npm run migrations:pending` (9 Dec): the pending migrations not on main are encounter loop B's (`20261209120000_eb7_804_method_change.sql`, `20261209150000_eb8_805_way_states.sql`) and older branches' leftovers; FX3-17's migration is stamped after them and pushed after encounter loop B's.
 
 **For sitting B.** fx3-7's scope ruled (FX3-3: columns stay, pop-ups centre). The scout of the driver's list (`.claude/agents/driver.md`, The spec's parts) runs after the tickets.
 
