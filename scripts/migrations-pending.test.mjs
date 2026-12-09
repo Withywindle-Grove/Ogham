@@ -5,13 +5,14 @@
 // - With none pending, it says so and exits 0; a bad argument prints the usage and exits 2.
 // - It reads only refs/remotes/origin: a local branch's migration is not listed.
 // - Inside a git hook (GIT_DIR and GIT_INDEX_FILE exported), it still reads the repository at cwd, not the hook's.
+// - A pending migration older than main's newest is reported with each object it shares with a later migration on main.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { parseArgs, pendingMigrations, run, timestampOf } from './migrations-pending.mjs';
+import { objectsTouched, parseArgs, pendingMigrations, run, timestampOf } from './migrations-pending.mjs';
 
 const env = withoutGitVariables(process.env, {
   GIT_AUTHOR_NAME: 'Test',
@@ -100,10 +101,11 @@ describe('pendingMigrations', () => {
 });
 
 describe('run', () => {
-  it('prints "<file>  <branch>" lines and exits 0', () => {
+  it('prints "<file>  <branch>" lines, then an empty overlap report, and exits 0', () => {
     const lines = [];
     expect(run(['--before', '20261115000000'], { cwd: repo, log: (l) => lines.push(l) })).toBe(0);
-    expect(lines).toEqual(['20261110000000_mossy_tower.sql  mossy-tower']);
+    expect(lines[0]).toBe('20261110000000_mossy_tower.sql  mossy-tower');
+    expect(lines.at(-1)).toMatch(/^Overlap: none\./);
   });
 
   it('says so when nothing is pending', () => {
@@ -116,6 +118,61 @@ describe('run', () => {
     const errors = [];
     expect(run(['--after', 'x'], { cwd: repo, error: (l) => errors.push(l) })).toBe(2);
     expect(errors[0]).toMatch(/^Usage: npm run migrations:pending/);
+  });
+});
+
+// Retro of the performance loop, finding 4a: a pending migration stamped older than main's newest is applied out of
+// order by --include-all, so the report names each object it touches that a later migration on main also touches.
+describe('the overlap report', () => {
+  let other;
+  function inOther(...args) {
+    return execFileSync('git', args, { cwd: other, env, encoding: 'utf8' });
+  }
+  function write(name, sql) {
+    mkdirSync(path.join(other, 'supabase/migrations'), { recursive: true });
+    writeFileSync(path.join(other, 'supabase/migrations', name), sql);
+    inOther('add', '.');
+    inOther('commit', '-q', '-m', `add ${name}`);
+  }
+
+  beforeAll(() => {
+    other = mkdtempSync(path.join(tmpdir(), 'migrations-overlap-'));
+    inOther('init', '-q', '-b', 'main');
+    write('20261101000000_start.sql', 'create table public.lanterns (id int);\n');
+    inOther('checkout', '-q', '-b', 'slow-loop');
+    write(
+      '20261105000000_slow_loop.sql',
+      '-- create table public.ignored_in_a_comment (id int);\ncreate or replace function private.lantern_fuel(x int) returns int as $$ select x $$ language sql;\nalter table lanterns add column wick int;\n',
+    );
+    inOther('update-ref', 'refs/remotes/origin/slow-loop', 'HEAD');
+    inOther('checkout', '-q', 'main');
+    write('20261110000000_fast_fix.sql', 'create or replace function private.lantern_fuel(x int) returns int as $$ select x + 1 $$ language sql;\n');
+    write('20261112000000_unrelated.sql', 'create table public.bog_lurkers (id int);\n');
+    inOther('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  });
+
+  afterAll(() => {
+    if (other) rmSync(other, { recursive: true, force: true });
+  });
+
+  it('reads the functions, tables, views and triggers a migration creates, replaces, alters or drops, not its comments', () => {
+    expect(
+      objectsTouched(
+        '-- create table nope (id int);\nCREATE OR REPLACE FUNCTION private.fuel(x int) returns int;\nalter table only "Wicks" add column y int;\ncreate view if not exists burning as select 1;\ndrop trigger if exists lit on wicks;',
+      ),
+    ).toEqual(['function private.fuel', 'table public.wicks', 'trigger public.lit', 'view public.burning']);
+  });
+
+  it('lists an older pending migration that touches what a later one on main touches, with both files', () => {
+    const lines = [];
+    expect(run([], { cwd: other, log: (l) => lines.push(l) })).toBe(0);
+    expect(lines[0]).toBe('20261105000000_slow_loop.sql  slow-loop');
+    expect(lines).toContain(
+      '20261105000000_slow_loop.sql  slow-loop  function private.lantern_fuel  later on main: 20261110000000_fast_fix.sql',
+    );
+    // The table it alters was created earlier on main, and nothing later touches it: no line for it.
+    expect(lines.join('\n')).not.toContain('table public.lanterns');
+    expect(lines.join('\n')).not.toContain('ignored_in_a_comment');
   });
 });
 

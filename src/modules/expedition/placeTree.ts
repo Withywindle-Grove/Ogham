@@ -46,6 +46,7 @@ export type PlaceType = (typeof PLACE_TYPES)[number];
 /** The words of format versions 1 to 3 that read differently in version 4 (lb-18): `site` was the Area, `area` the Location. */
 const OLD_WORDS: Readonly<Record<string, PlaceType>> = { site: 'area', area: 'location' };
 
+// twin: private.place_type (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 /**
  * A place's type in the new words, read by its pack's format version (lb-18, E-D2): in versions 1 to 3 `site` is an
  * `area` and `area` a `location`; in version 4 the type is as written; `region`, `floor`, `room` and `building` are alike

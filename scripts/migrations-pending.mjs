@@ -4,7 +4,10 @@
 //
 // Usage: git fetch origin, then npm run migrations:pending [-- --before <timestamp or migration file name>]
 // It fetches nothing itself: it reads the remote branches as the last fetch left them (refs/remotes/origin).
-// Prints one line per migration file and branch, oldest first: "<file>  <branch>".
+// Prints one line per migration file and branch, oldest first: "<file>  <branch>". Then the overlap report (retro of
+// the performance loop, finding 4a): a pending migration stamped older than main's newest is applied out of order by
+// `db:push -- --include-all`; for each, every function, table, view or trigger it creates, replaces or alters that a
+// later-stamped migration on main also touches. An empty report means the out-of-order push changes no later work.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
@@ -69,6 +72,56 @@ export function pendingMigrations({ cwd = process.cwd(), before } = {}) {
   );
 }
 
+/** The SQL of one migration file on one ref. */
+export function sqlOn(ref, file, cwd) {
+  return git(['show', `${ref}:${MIGRATIONS}${file}`], cwd);
+}
+
+/**
+ * The objects a migration's SQL creates, replaces or alters, as lower-case names with their schema ("public." when
+ * none is written): functions, tables, views and triggers. Comments are dropped first.
+ */
+export function objectsTouched(sql) {
+  const text = sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const names = new Set();
+  const add = (kind, raw) => {
+    const name = raw.replace(/"/g, '').toLowerCase();
+    names.add(`${kind} ${name.includes('.') ? name : `public.${name}`}`);
+  };
+  const create = /\bcreate\s+(?:or\s+replace\s+)?(function|view|table|trigger)\s+(?:if\s+not\s+exists\s+)?([\w."]+)/gi;
+  for (const m of text.matchAll(create)) add(m[1].toLowerCase(), m[2]);
+  const alter = /\balter\s+(function|view|table)\s+(?:if\s+exists\s+)?(?:only\s+)?([\w."]+)/gi;
+  for (const m of text.matchAll(alter)) add(m[1].toLowerCase(), m[2]);
+  const drop = /\bdrop\s+(function|view|table|trigger)\s+(?:if\s+exists\s+)?([\w."]+)/gi;
+  for (const m of text.matchAll(drop)) add(m[1].toLowerCase(), m[2]);
+  return [...names].sort();
+}
+
+/**
+ * The overlap report: for each pending migration older than main's newest, the objects it touches that a migration
+ * on main with a later stamp also touches. Returns [{ file, branch, object, later }] in the pending list's order.
+ */
+export function overlaps(pending, { cwd = process.cwd() } = {}) {
+  const main = 'refs/remotes/origin/main';
+  const onMain = migrationsOn(main, cwd).map((file) => ({ file, timestamp: timestampOf(file) }));
+  const newest = onMain.reduce((top, m) => (compareTimestamps(m.timestamp, top) > 0 ? m.timestamp : top), '');
+  const touchedOnMain = new Map();
+  const touched = (file) => {
+    if (!touchedOnMain.has(file)) touchedOnMain.set(file, objectsTouched(sqlOn(main, file, cwd)));
+    return touchedOnMain.get(file);
+  };
+  const found = [];
+  for (const { file, timestamp, branch } of pending) {
+    if (compareTimestamps(timestamp, newest) >= 0) continue;
+    const mine = objectsTouched(sqlOn(`refs/remotes/origin/${branch}`, file, cwd));
+    for (const later of onMain.filter((m) => compareTimestamps(m.timestamp, timestamp) > 0)) {
+      const theirs = new Set(touched(later.file));
+      for (const object of mine) if (theirs.has(object)) found.push({ file, branch, object, later: later.file });
+    }
+  }
+  return found;
+}
+
 /** Reads the arguments: an optional --before <value>. Returns { before } or { error }. */
 export function parseArgs(argv) {
   if (argv.length === 0) return {};
@@ -89,6 +142,15 @@ export function run(argv, { cwd = process.cwd(), log = console.log, error = cons
     return 0;
   }
   for (const { file, branch } of pending) log(`${file}  ${branch}`);
+  const overlap = overlaps(pending, { cwd });
+  log('');
+  if (overlap.length === 0) {
+    log("Overlap: none. No pending migration older than main's newest touches what a later migration on main touches.");
+    return 0;
+  }
+  log("Overlap: a pending migration older than main's newest touches what a later migration on main touches.");
+  log('Pushing it with --include-all applies it after that later one. Read each pair before the push:');
+  for (const { file, branch, object, later } of overlap) log(`${file}  ${branch}  ${object}  later on main: ${later}`);
   return 0;
 }
 

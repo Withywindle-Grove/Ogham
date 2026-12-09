@@ -12,79 +12,18 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
+import { lookProblems, SUBHEADS, type Scheme } from './bookLookChecks.ts';
 
-type Scheme = 'light' | 'dark';
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
   { name: 'pc', width: 1440, height: 900 },
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 
-/** Every heading that reads the book sub-heading's look (bookFaces.css and the twelve CSS readers CEF1 moved). */
-const SUBHEADS = [
-  '.book-subhead',
-  '.book-type .pick-group__title',
-  '.book-type .campaign-fields__legend',
-  '.where-to__heading',
-  '.players-page__heading',
-  '.find-card__head',
-  '.waiting-card__title',
-  '.place-page__heading',
-  '.keeper-box__heading',
-  '.marching__title',
-  '.stash__head',
-  '.call-card__heading',
-].join(', ');
-
 async function open(page: Page, url: string, size: (typeof SIZES)[number], scheme: Scheme) {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.goto(url);
-}
-
-/** What breaks the book's look inside `scope`: each fault in words, so a failure names the element. */
-async function lookProblems(scope: Locator, scheme: Scheme, subheads: string) {
-  return scope.evaluate(
-    (root, { scheme, subheads }) => {
-      const token = (el: Element, t: string) => {
-        const probe = document.createElement('span');
-        probe.style.color = `var(${t})`;
-        el.appendChild(probe);
-        const c = getComputedStyle(probe).color;
-        probe.remove();
-        return c;
-      };
-      const seen = (el: Element) => (el as HTMLElement).offsetParent !== null || getComputedStyle(el).position === 'fixed';
-      const name = (el: Element) => `"${(el.textContent ?? '').trim().slice(0, 30)}" (${el.className})`;
-      const faults: string[] = [];
-      const heads = [...root.querySelectorAll(subheads)].filter(seen);
-      for (const h of heads) {
-        const s = getComputedStyle(h);
-        const want = token(h.parentElement!, scheme === 'light' ? '--ink' : '--muted');
-        if (s.fontWeight !== '700') faults.push(`${name(h)} weight ${s.fontWeight}`);
-        // The stock table's item name is a quiet button, not a heading: it reads the colour only (CEF1's note).
-        if (s.color !== want) faults.push(`${name(h)} colour ${s.color}, not ${want}`);
-      }
-      const labels = [...root.querySelectorAll('.book-line > .book-label')].filter(seen);
-      for (const l of labels) {
-        const want = token(l.parentElement!, '--book-label');
-        if (getComputedStyle(l).color !== want) faults.push(`${name(l)} label colour ${getComputedStyle(l).color}, not ${want}`);
-      }
-      const lines = [...root.querySelectorAll('.book-line')].filter(seen);
-      let pairs = 0;
-      for (const line of lines) {
-        const next = line.nextElementSibling;
-        if (!next || !next.classList.contains('book-line') || next.classList.contains('book-line--sub') || !seen(next)) continue;
-        // Two lines side by side (an item's Cost and Weight) are a row, not a pair one under the other.
-        if (next.getBoundingClientRect().left >= line.getBoundingClientRect().right - 1) continue;
-        const gap = next.getBoundingClientRect().top - line.getBoundingClientRect().bottom;
-        pairs += 1;
-        if (Math.abs(gap - 8) > 0.6) faults.push(`${name(line)} then ${name(next)}: ${gap.toFixed(1)} px apart`);
-      }
-      return { faults, heads: heads.length, labels: labels.length, pairs };
-    },
-    { scheme, subheads },
-  );
 }
 
 async function settle(page: Page, box: Locator) {

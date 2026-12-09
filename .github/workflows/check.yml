@@ -73,6 +73,34 @@ jobs:
           set -o pipefail
           node .pick/scripts/ci-pick-runner.mjs | tee -a "$GITHUB_OUTPUT"
 
+  # A label added to a commit that is no longer the pull request's head (retro of the creation entry format loop,
+  # finding 3: "ready" taken off and put back while a run was going; this run waited in the group, the redraw job
+  # moved the branch on, and the run then checked the old commit in full and stayed red). Concurrency already cancels
+  # a stale push run; a labelled run waits instead. When it starts and the head has moved, the newer commit has its
+  # own checks (a run, or a redraw's carried ones), so this job cancels the run before its shards start. It is the
+  # only job that may cancel, so the only one that may write to the run.
+  stale-label:
+    needs: pick
+    if: github.event_name == 'pull_request' && github.event.action == 'labeled'
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Is this commit still the head?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          now=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .head.sha || true)
+          if [ -n "$now" ] && [ "$now" != "$HEAD" ]; then
+            echo "Stale label run: the head is now $now, not $HEAD. That commit's own checks stand; this run is cancelled." | tee -a "$GITHUB_STEP_SUMMARY"
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel" > /dev/null
+            sleep 60
+          fi
+
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
   # docs/generated/ and the docs code reads, top-level Markdown, Markdown under .claude/); else code.
