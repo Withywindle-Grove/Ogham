@@ -220,7 +220,7 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 - The card's width follows pw-1 (440 to 720 px); a place in town, a book entry, keeps the 720 px cap (cef-8). The phone keeps the sheet from the foot.
 - The Side variant is retired once it has no caller: the prop, its CSS (`.dialog--side`, `.dialog--side-wide`, `.dialog__side-body`) and the toast's `side` placement. The builder checks the toast still stands above the card.
 - 06: the Detail sheet's "Side, wide" variant, the Components inventory's Side rows, Pop-up widths ("Side … keep their own sizes") and Sheet widths are brought in line in the same pull request.
-- ⚑ (for sitting B): fx3-7's ruling also names "the Side panels of the Pack tab, the character sheet, the Player screen, the calls". In the code these are not pop-ups: the Pack tab's Add item and its summary, and the full sheet, are columns beside the page on a landscape tablet (`side` and `beside` props of `PackScreen`, `StashScreen`, `CharacterSheet`, `PlayerScreen`); the calls have no Side pop-up. Recommended: they stay as columns; only the `Dialog` Side variant changes. If Francis rules otherwise, those columns need a mockup first.
+- Scope (sitting B, Francis: "Keep columns, centre pop-ups"): only the `Dialog` Side variant changes. The columns beside the page stay as they are: the Pack tab's Add item and its summary, and the full sheet beside the Player screen, on a landscape tablet (`side` and `beside` props of `PackScreen`, `StashScreen`, `CharacterSheet`, `PlayerScreen`). The calls have no Side pop-up.
 
 **FX3-4. The Party stash's back link (#814, fx3-8; 77-F)**
 - The Party stash's bare arrow becomes the worded back link "‹ <character>’s pack", the Pack tab's back-link part, at the top left; same handler. A long name is cut with "…" on a phone; its spoken name stays whole ("Back to Wren of the Lantern Wardens’ pack").
@@ -328,7 +328,7 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 
 **Order.** FX3-1 first. Then, at once, the rows that share no file: FX3-2, FX3-4, FX3-5, FX3-6, FX3-8, FX3-12, FX3-13, FX3-15, FX3-16, FX3-17 (Home One). FX3-3 before FX3-11 (`HoardSheet`, `PersonSheet`). FX3-9 before FX3-10 (`placeLinesAtHand`). FX3-7 alone on `GmPlacePage` with FX3-11's piece change, one after the other. FX3-15 before FX3-14 (town Undo).
 
-**For sitting B.** One ⚑: what fx3-7's "the Pack tab, the character sheet, the Player screen, the calls" covers (FX3-3). The scout of the driver's list (`.claude/agents/driver.md`, The spec's parts) runs after the tickets.
+**For sitting B.** fx3-7's scope ruled (FX3-3: columns stay, pop-ups centre). The scout of the driver's list (`.claude/agents/driver.md`, The spec's parts) runs after the tickets.
 
 **The issues become the tickets.** `to-tickets` may reuse #812, #813, #814, #815, #816, #822, #835, #847, #849 and #791 as tickets (sub-issues of this spec's parent) rather than file them again. #816 stays open for the players' button (scene loop) once its fault half is done.
 
