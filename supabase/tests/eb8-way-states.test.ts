@@ -138,8 +138,10 @@ describe('locks and ways that open (EB8)', () => {
       // nothing a player reads of the ways on, or of the Scene, names the lock's key, its note, the obstacle's note or
       // what opens a way; the GM's own reader leaves the closed way out too.
       expect(await sent(world.playerA)).toEqual([route.shed, route.strongroom].sort());
+      // A lock is an object (`"locked":{…}`); the marching order's own `"locked":false` is not a lock, so the scene's
+      // whole payload is searched for the object, not the bare key.
       const theirs = JSON.stringify([await ways(world.playerA), must(await world.playerA.db.rpc('scene_for_players', { campaign }))]);
-      for (const words of ['sq-iron-key', 'Iron-bound', 'Banded', WAITS, '"locked"', '"onlyAfter"', 'keyItemId', route.gate, route.stair]) expect(theirs).not.toContain(words);
+      for (const words of ['sq-iron-key', 'Iron-bound', 'Banded', WAITS, '"locked":{', '"onlyAfter"', 'keyItemId', route.gate, route.stair]) expect(theirs).not.toContain(words);
       expect(await gmOffers()).toEqual(['sq-route-shed', 'sq-route-strongroom']);
     });
   });
