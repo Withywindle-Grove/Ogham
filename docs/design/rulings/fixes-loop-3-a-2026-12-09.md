@@ -19,6 +19,7 @@ supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventur
 | fx3-3 | **Plain faults, no screen change, no mockup:** #815 (measure first), #816's fault half, #835 (a heal never lowers HP; with no maximum it adds), #847, #849 | Scope of 2026-12-08 and 2026-12-09 | none |
 
 | fx3-7 | **Every Side panel in the app opens as the centred pop-up** on a tablet and the PC (#813, ⚑ 1 C): Give and its steps, a person's sheet, Who do they meet?, and the Side panels of the Pack tab, the character sheet, the Player screen, the calls and the town. Pop-up widths as pw-1 (440 to 720 px). The phone keeps the sheet from the foot. Ends the Side variant's use (HM5, 06 "Side … keep their own sizes"); each screen's built picture is approved at sitting C | Card, 2026-12-09: "Every side panel in the app" | 77-E (Give); the rest as built pictures at sitting C |
+| fx3-11 | **Two weapons in hand while hands allow** (#822, ⚑ 2 A): Wield on a second weapon keeps the first in hand while both fit two hands (the item's Hands); a two-handed weapon puts the other away. At hand shows each weapon in hand, in its built rows | Card, 2026-12-09: "Both stay, if hands allow" | none: built rows |
 
 ## Proposed, as drawn (for Francis's yes)
 
@@ -34,7 +35,7 @@ supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventur
 ## Questions for Francis (⚑), one at a time
 
 1. ~~⚑~~ Ruled fx3-7 (C). **How far does "centred" go (#813)?** A: every sheet the GM's place page opens (Give and its steps, a person's sheet, Who do they meet?). B: Give and its steps only. C: every Side panel in the app. Recommended: A.
-2. ⚑ **Two weapons in hand (#822).** What does Wield on a second weapon do? A: both stay in hand while they fit two hands (a two-handed weapon puts the other away); At hand shows each. B: the new weapon replaces the one in hand. Recommended: A.
+2. ~~⚑~~ Ruled fx3-11 (A). **Two weapons in hand (#822).** What does Wield on a second weapon do? A: both stay in hand while they fit two hands (a two-handed weapon puts the other away); At hand shows each. B: the new weapon replaces the one in hand. Recommended: A.
 3. ⚑ **Page 77's tablet frames:** approve as drawn, or name the frames to change.
 
 ## Answers
