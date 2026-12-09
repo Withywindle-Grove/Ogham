@@ -20,6 +20,8 @@
 import { useContext, useId, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { showUndo } from '../core/commandQueue.ts';
+import { dropUndo } from '../core/tapUndo.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { amountWords, coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
@@ -182,9 +184,12 @@ export function PurseSheet({
         : `Give${chosen ? ` ${chosen.name}` : ''}${amount ? ` ${amount}` : ''}`;
 
   async function undo(type: string) {
+    // A spend shown at once is undone at once (DC1, #884): the coin comes back now, before the purse's row is read.
+    const shown = carrier.actorId ? showUndo(db, user.id, carrier.campaignId, type, { value: coinKey(carrier.actorId) }) : null;
     // This purse's own change (#711): Undo on one purse leaves another purse's change of the same kind.
     const on = await purseRowOf(db, carrier.campaignId, carrier);
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on) : { kind: 'nothing' });
+    if (!on && shown) dropUndo(shown, null);
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on, shown) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   }
