@@ -1,7 +1,7 @@
 // Gate check 59 (of-9): a sheet field whose option is off is hidden, its value kept. Followed the way a real campaign
 // goes: the invented pack scripts/fixtures/layout-keys.fixture.json (mixed-case layout keys, as packs write them) is
 // attached, "Use this sheet layout" makes the campaign's fields (field.useLayout, which writes each key in lower
-// case), and the setting is read as campaignSetting.ts reads it. The gate found every such field still showing:
+// case), and the setting is read as the setting in play (settingInPlay.ts) reads it. The gate found every such field still showing:
 // the gates were keyed by the layout's own keys ("swordDrills"), the campaign's fields by theirs ("sworddrills").
 import { beforeEach, describe, expect, it } from 'vitest';
 import fixture from '../../scripts/fixtures/layout-keys.fixture.json?raw';

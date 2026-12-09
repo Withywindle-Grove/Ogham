@@ -170,6 +170,16 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
 }
 
 /**
+ * A location's data as players may read it: without the fields its `gmOnly` list names, or the list (as the database
+ * keeps a location's readable part apart, …_m3_cleanup.sql). The one rule a made place, its read-ahead and an Update's
+ * refresh all follow; the GM's place page and place card read the whole entry.
+ */
+export function readablePart(data: Record<string, unknown>): Record<string, unknown> {
+  const hidden = new Set(['gmOnly', ...(Array.isArray(data.gmOnly) ? data.gmOnly : [])]);
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !hidden.has(key)));
+}
+
+/**
  * The place a location makes (07 "Pieces for Show players"): the description (`playerView.text`), each aspect (pf-3:
  * kind Other with its bold lead-in), each exit, each
  * person as described, each clue's text, each treasure's text, and each contents or hazards entry's `appearance`,
@@ -179,7 +189,10 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
  * into the notes, in the pack's order, split across the headings when long (⚑ 11), never cut.
  */
 export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>): { ok: true; parts: PackPlaceParts } | { ok: false; message: string } {
-  const data = entry.data;
+  // A place is made from the part players may read (review of #848, I1): the GM's read lays the hidden part over, but
+  // the place's details reach players (its number, its parent), and the read-ahead and the Update's refresh must agree
+  // with what was made.
+  const data = readablePart(entry.data);
   const view = isObject(data.playerView) ? data.playerView : {};
   const gm = isObject(data.gm) ? data.gm : {};
   const pieces: PackPiece[] = [];

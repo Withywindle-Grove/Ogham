@@ -16,6 +16,7 @@ import { campaignChoices } from '../../app/weaponSetup.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { entriesInPlay } from './optionGate.ts';
 import { changesWith, ruleClashes, type RuleSource } from './ruleGroups.ts';
+import { choicesIfStored, packChoiceOf } from './settingChoices.ts';
 import { bookView, ownEntriesOf, ruleSourcesOf, settingInPlay, type RuleSourcePack } from './settingInPlay.ts';
 
 // As the app loads them: a link's and an entry's packId is the library row's id; other packs name a pack by its link's
@@ -105,6 +106,10 @@ function bookRows(choices: { zine?: Record<string, string> } = {}) {
     entry('reed-zine', 'option', 'mire-walk', 'Mire walk', onOff('off')),
     entry('reed-zine', 'class', 'reed-cutter', 'Reed Cutter', { group: 'callings-allowed' }),
     entry('moss-notes', 'item', 'mud-lamp', 'Mud lamp', { part: 'bog-tales' }),
+    // An optional rule in the part never switched on (B2): the book view leaves it out like any entry there.
+    entry('moss-notes', 'option', 'bog-fog', 'Bog fog', { ...onOff('off'), part: 'bog-tales' }),
+    // An item only while the zine's mire walk is on: an option switches it off (the agreement's fourth case).
+    entry('moss-notes', 'item', 'marsh-stilts', 'Marsh stilts', { option: 'reed-zine:mire-walk=on' }),
     entry('moss-notes', 'patch', 'no-lantern-hook', 'No lantern hook', { byOption: 'reed-zine:mire-walk=on', match: { kind: 'item', ids: ['lantern-hook'] }, option: null }),
   ];
   return { packs, entries };
@@ -125,8 +130,19 @@ describe('the setting in play: the book view (ap4-1)', () => {
     expect(off).not.toContain('item mud-lamp');
     expect(off).not.toContain('class reed-cutter');
     expect(off).toContain('item lantern-hook');
+    expect(off).not.toContain('item marsh-stilts');
     const on = bookRows({ zine: { 'mire-walk': 'on' } });
     expect(keysOf(bookView(on.packs, on.entries))).not.toContain('item lantern-hook');
+    expect(keysOf(bookView(on.packs, on.entries))).toContain('item marsh-stilts');
+  });
+
+  // Purpose (B2): an optional rule (an option entry) in a part the campaign never switched on is left out of the book
+  // view, as any entry there is; one outside such a part stays.
+  it('leaves out an optional rule kept out by a part not allowed', () => {
+    const { packs, entries } = bookRows();
+    const keys = keysOf(bookView(packs, entries));
+    expect(keys).not.toContain('option bog-fog');
+    expect(keys).toContain('option mire-walk');
   });
 
   // Purpose: the book view shows each entry as the pack wrote it (X3): no option's byOption is applied.
@@ -174,6 +190,27 @@ describe('the setting in play: the settled choices', () => {
     expect(onScreen).toEqual(setting.choices);
     expect(campaignChoices({ ...setting, choices: undefined })).toEqual(setting.choices);
   });
+
+  // Purpose (C4): one pack's own option's choice reads from the settled choices: the zine's and Moss Notes' options of
+  // the same id each read their own pack's choice, and a pack not attached reads none.
+  it('reads one pack’s own choice through packChoiceOf', () => {
+    const setting = campaign({ zine: { 'mire-walk': 'on' }, moss: { 'mire-walk': 'off' } });
+    expect(packChoiceOf(setting, 'mire-walk', 'row-reed-zine')).toBe('on');
+    expect(packChoiceOf(setting, 'mire-walk', 'row-moss-notes')).toBe('off');
+    expect(packChoiceOf(setting, 'mire-walk', 'row-bracken-rules')).toBeUndefined();
+  });
+
+  // Purpose (C4): the choices as they would read with other stored choices (a change not saved yet) are the choices
+  // the setting would settle once those choices are stored.
+  it('reads the choices as they would be stored through choicesIfStored', () => {
+    const before = campaign();
+    const after = campaign({ zine: { 'mire-walk': 'on' } });
+    const weighed = choicesIfStored(before, after.packs);
+    expect(weighed['reed-zine:mire-walk']).toBe('on');
+    expect(weighed['moss-notes:mire-walk']).toBe('on');
+    expect(weighed['lantern-oil']).toBe(after.choices['lantern-oil']);
+    expect(before.choices['reed-zine:mire-walk']).toBe('off');
+  });
 });
 
 describe('the setting in play: the attached packs', () => {
@@ -186,6 +223,14 @@ describe('the setting in play: the attached packs', () => {
     expect(attached.find('row-fen-rules')?.name).toBe('Fen Rules');
     expect(attached.find('bracken-rules')).toBeUndefined();
     expect(attached.list.map((p) => p.name)).toEqual(['The Reed Zine', 'Moss Notes', 'Fen Rules']);
+  });
+
+  // Purpose (C8): a pack whose meta id differs from the id other packs name it by is found by its meta id alone.
+  it('finds a pack by a meta id that differs from its other ids', () => {
+    const { attached } = campaign({}, { metaId: 'moss-meta', refId: 'moss' });
+    expect(attached.find('moss-meta')?.name).toBe('Moss Notes');
+    expect(attached.find('moss')?.name).toBe('Moss Notes');
+    expect(attached.find('moss-notes')).toBeUndefined();
   });
 
   // Purpose: the zine has no groups of its own, but requires Fen Rules, so its gate reads Fen's pick list: its calling

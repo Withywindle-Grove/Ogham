@@ -39,10 +39,11 @@ export interface EntryQuery {
   /** Only these keys of the data (a lighter read); left out: the whole data. Plain names only. */
   fields?: readonly string[];
   /**
-   * 'id': by row id, always the same. Left out: as the database keeps them (a plain read without an order, as the
-   * reads before this one were: in practice the pack's own order), and by row id only for a read too long for one page.
+   * 'id': by row id, always the same. 'packEntryId': by the entry's id in its pack, as the database sorts them (then by
+   * row id). Left out: as the database keeps them (a plain read without an order, as the reads before this one were: in
+   * practice the pack's own order), and by row id only for a read too long for one page.
    */
-  order?: 'id';
+  order?: 'id' | 'packEntryId';
 }
 
 /** The three-way answer (arch1-8): the entries found, none, or a read that failed. */
@@ -90,13 +91,15 @@ export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRea
     let read = db.from('library_entries').select(columns).in('pack_id', [...query.packIds]);
     if (query.kinds) read = read.in('kind', [...query.kinds]);
     if (query.entryIds) read = read.in('pack_entry_id', [...query.entryIds]);
+    if (ordered && query.order === 'packEntryId') read = read.order('pack_entry_id');
+    // The select string is built at run time, so the client cannot type its rows: each is an object of the columns named.
     return ((ordered ? read.order('id') : read).range(from, to) as unknown as PromiseLike<Rows>).then((answer) => {
       if (answer.error) failure = answer.error.message ?? failure;
       return answer;
     });
   };
   let raw: Record<string, unknown>[] | null;
-  if (query.order === 'id') raw = await allRows((from, to) => page(from, to, true));
+  if (query.order) raw = await allRows((from, to) => page(from, to, true));
   else {
     // One page without an order is whole when it is short; a full one is read again by row id, a page at a time
     // (pages without an order may overlap or miss rows).
@@ -111,6 +114,7 @@ export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRea
     (row): EntryRow => ({
       id: String(row.id),
       packId: String(row.pack_id),
+      // The column's check constraint holds it to the pack format's kinds (the import writes only those).
       kind: row.kind as EntryKind,
       packEntryId: String(row.pack_entry_id),
       name: String(row.name ?? ''),
@@ -121,13 +125,15 @@ export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRea
   if (query.fields?.length === 0) return { kind: 'found', rows };
   const hidden = await hiddenParts(db, rows, query.fields);
   if (hidden.kind === 'couldNotRead') return hidden;
-  return {
-    kind: 'found',
-    rows: rows.map((row) => {
-      const part = hidden.parts.get(row.id);
-      return part ? { ...row, data: { ...row.data, ...part } } : row;
-    }),
-  };
+  return { kind: 'found', rows: laidOver(rows, hidden.parts) };
+}
+
+/** Each row with its hidden part (by row id) laid over its data; a row with none is kept as it is. */
+function laidOver<T extends { id: string; data: Record<string, unknown> }>(rows: T[], parts: ReadonlyMap<string, Record<string, unknown>>): T[] {
+  return rows.map((row) => {
+    const part = parts.get(row.id);
+    return part ? { ...row, data: { ...row.data, ...part } } : row;
+  });
 }
 
 /**
@@ -143,6 +149,7 @@ async function hiddenParts(
   let failure = 'The setting rules could not be read.';
   const page = (from: number, to: number, ids?: string[]) => {
     const read = db.from('library_entry_secrets').select(columns);
+    // As in readEntries: a select built at run time gives untyped rows.
     return ((ids ? read.in('id', ids) : read.in('pack_id', [...new Set(rows.map((row) => row.packId))])).order('id').range(from, to) as unknown as PromiseLike<Rows>).then((answer) => {
       if (answer.error) failure = answer.error.message ?? failure;
       return answer;
@@ -166,10 +173,7 @@ export async function withHiddenParts<T extends { id: string; packId: string; da
   if (rows.length === 0) return rows;
   const hidden = await hiddenParts(db, rows, undefined);
   if (hidden.kind === 'couldNotRead') return null;
-  return rows.map((row) => {
-    const part = hidden.parts.get(row.id);
-    return part ? { ...row, data: { ...row.data, ...part } } : row;
-  });
+  return laidOver(rows, hidden.parts);
 }
 
 /** One entry by its kind and id in its pack: the three-way answer, with the entry when found. */
@@ -179,5 +183,6 @@ export async function readEntry(
 ): Promise<{ kind: 'found'; row: EntryRow } | { kind: 'nothing' } | { kind: 'couldNotRead'; message: string }> {
   const read = await readEntries(db, { packIds: [query.packId], kinds: [query.kind], entryIds: [query.entryId], ...(query.fields ? { fields: query.fields } : {}) });
   if (read.kind !== 'found') return read;
-  return { kind: 'found', row: read.rows[0]! };
+  const [row] = read.rows;
+  return row ? { kind: 'found', row } : { kind: 'nothing' };
 }
