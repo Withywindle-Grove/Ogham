@@ -2179,8 +2179,9 @@ if (p1Page && p1Head) {
 //                lantern sent to Wren at the jetty, before the party came here (50-3 A); `messy`: a long-named lantern,
 //                oil flask ×999, the iron key and one thing no attached pack has (50-4 A, C); `before-messy` (#228):
 //                `messy`'s things, the long-named lantern and the oil flask ×999 sent to Wren at the jetty.
-//   &carries=coin|coin-only|coin-messy  with wreck (EB4, #801; 69-13 B, 74-C1 to 74-C3, 74-P7): her lantern, key, 240
-//                herons and a string of rings worth 160 (`coin`); her 240 herons alone (`coin-only`); 999,999 herons with a
+//   &carries=coin|coin-only|coin-unlisted|coin-messy  with wreck (EB4, #801; 69-13 B, 74-C1 to 74-C3, 74-P7): her lantern,
+//                key, 240 herons and a string of rings worth 160 (`coin`); her 240 herons alone (`coin-only`); 2 herons and
+//                7 zz, a coin the setting doesn't list (`coin-unlisted`, #805 round 2, ruled (a)); 999,999 herons with a
 //                long note, 0 herons, the rings and a long name (`coin-messy`).
 //   &details=1|own|messy  with wreck (spec scene-pack, piece B, #205; page 44, DT1, DT2): the Ferryman ×3 and the Mud
 //                crab ×4 on their pieces, the lamp oil's crate, an Eel no piece shows and Old Harl, who lives here on the
@@ -2373,6 +2374,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const coinHolds: Record<string, unknown[]> = {
         coin: [{ itemId: 'reed-wardens-lantern', note: 'A lantern on a pole' }, { itemId: 'reed-iron-key', note: 'On a cord at her neck' }, purse, rings],
         'coin-only': [purse],
+        // #805 round 2's ⚑, ruled (a): 2 herons and 7 of a coin the setting doesn't list; once the herons are sent, the
+        // "7 zz" row's sheet offers no send and says why.
+        'coin-unlisted': [{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }],
         'coin-messy': [
           { text: '999,999 herons', coins: { heron: 999_999 }, note: 'In nine iron-bound chests on the cart, each sealed with the Reeve’s own wax and the mark of the Outer Bar' },
           { text: '0 herons', coins: { heron: 0 }, note: 'An empty purse' },
