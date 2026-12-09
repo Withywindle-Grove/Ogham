@@ -30,6 +30,7 @@ import {
   deleteMarchingPreset,
   loadMarchers,
   loadMarchingOrders,
+  marchingKey,
   playersReorderOf,
   playersSeeHpOf,
   saveMarchingPreset,
@@ -43,7 +44,8 @@ import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { groupName, groupOf, type GroupOf } from '../core/partyGroups.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { InfoButton, SkeletonRows, StackedButton } from '../ui/parts.tsx';
+import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
+import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -125,6 +127,9 @@ export function MarchingOrder({
   const storeShared = onStore ? (fromStore.value?.shared ?? null) : null;
   const storeEmpty = onStore && !fromStore.value && (fromStore.status === 'refused' || fromStore.failed);
   const storeRetry = fromStore.retry;
+  // A move shown at once (DC8; page 71's states): the order's "waiting" tag after a second, and its fade when it went
+  // back (review S1).
+  const marchTap = useTapState(onStore ? db : null, campaign.id, [marchingKey(group)]);
   /** After this device's own change, and on Try again: read again at once (the store's read too, on the store). */
   const reread = () => {
     setVersion((v) => v + 1);
@@ -133,8 +138,19 @@ export function MarchingOrder({
   const ownKey = onStore ? 0 : logVersion + version;
   const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : logVersion + version, onStore ? storeTime : undefined);
 
+  // On the store, the settings are read beside it, again with each of its values, and the order is drawn from their
+  // last read: a move shown at once draws at once (review S1 and S2 of the device copy loop).
+  const [settingsAside, setSettingsAside] = useState<Awaited<ReturnType<typeof loadCampaignSettings>> | undefined>(undefined);
   useEffect(() => {
-    if (onStore && (!storeTime || !storeShared)) return;
+    if (!onStore || !storeTime || !storeShared) return;
+    let current = true;
+    void loadCampaignSettings(db, campaign.id).then((found) => current && setSettingsAside(found));
+    return () => {
+      current = false;
+    };
+  }, [db, campaign.id, onStore, storeTime, storeShared]);
+  useEffect(() => {
+    if (onStore && (!storeTime || !storeShared || settingsAside === undefined)) return;
     let current = true;
     void Promise.all([
       storeShared ? storeShared.marchingOrders : loadMarchingOrders(db, campaign.id),
@@ -142,7 +158,7 @@ export function MarchingOrder({
       storeTime ? storeTime.marchers : loadMarchers(db, campaign.id),
       storeShared ? storeShared.lights : loadLights(db, campaign.id),
       storeTime ? (storeTime.scene.clock?.seconds ?? 0) : loadClockNow(db, campaign.id),
-      loadCampaignSettings(db, campaign.id),
+      onStore ? settingsAside : loadCampaignSettings(db, campaign.id),
     ]).then(([orders, members, party, lights, now, settings]) => {
       if (!current) return;
       if (orders === 'error' || !members || !party || !lights || now === null || !settings) return setLoaded('error');
@@ -151,7 +167,7 @@ export function MarchingOrder({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, ownKey, onStore, storeTime, storeShared]);
+  }, [db, campaign.id, ownKey, onStore, storeTime, storeShared, settingsAside]);
   // A refused store read, or none answered before anything was read, is the error state (with Try again).
   const loaded = storeEmpty ? 'error' : ownLoaded;
 
@@ -243,13 +259,15 @@ export function MarchingOrder({
   /** A move: shown at once, saved, then an Undo toast. From an old copy it's refused, said, and the latest shown. */
   async function move(next: Rows) {
     if (why) return show({ text: why, error: true });
-    if (busy) return;
+    // On the store a move is never held by the one before (review S1): it queues behind it, shown at once.
+    if (busy && !onStore) return;
     const before = rows;
     setMoving(next);
-    setBusy(true);
+    if (!onStore) setBusy(true);
     const result = await runCommand(registry, db, user, setMarchingOrder, { target, order, rows: next });
-    setBusy(false);
-    setMoving(null);
+    if (!onStore) setBusy(false);
+    // A later move made meanwhile stays shown.
+    setMoving((shown) => (shown === next ? null : shown));
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
     show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set', result.value.id) });
@@ -343,7 +361,14 @@ export function MarchingOrder({
           {othersLine ? <p className="marching__say">{othersLine}</p> : said && <p className="marching__say">{said}</p>}
           <p className="marching__way">
             <span aria-hidden="true">↑</span> Front
+            {marchTap.waiting && (
+              <>
+                {' '}
+                <SyncTag waiting />
+              </>
+            )}
           </p>
+          <ValueReturn at={marchTap.returnedAt} className="marching__rows">
           <SortableList
             items={items}
             label="Marching order, front to back"
@@ -385,6 +410,7 @@ export function MarchingOrder({
               </div>
             )}
           />
+          </ValueReturn>
           <p className="marching__way">Rear</p>
         </>
       )}

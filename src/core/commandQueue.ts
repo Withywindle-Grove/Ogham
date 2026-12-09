@@ -16,6 +16,9 @@
 //     driver's advisor, option (b): no guessed version, no added read, no migration). The previous answer is the last
 //     tap's that changed, or may have changed, the database: agreed, or no answer (whose own read follows it).
 //   - Undo of a tap shown at once shows at once too (DC1, #884; src/core/tapUndo.ts, `showUndo` below).
+//   - A tap of two requests (the GM's main advance: the clock, then the evening's camps; review B1 of the device copy
+//     loop) says when its first has landed (RunMeta.landed): the limit then cancels nothing, and a later failure reads
+//     its slices again. What it needs before its send (Command.ready: Next day's travel days) is read before its limit.
 import { campaignStore, type CampaignStore } from './campaignStore.ts';
 import type { HeldPrediction, StorePrediction } from './storeHeld.ts';
 import { keepTap, showUndoOn, takeShownUndo } from './tapUndo.ts';
@@ -70,8 +73,13 @@ export interface QueuedCommand<O> {
   userId: string;
   campaignId: string;
   change: StoreChange | null;
-  /** Sends the command: cancelled with `signal`; with `version`, the seen version taken at send time. */
-  send: (signal: AbortSignal | undefined, version: number | undefined) => Promise<CommandResult<O>>;
+  /**
+   * Sends the command: cancelled with `signal`; with `version`, the seen version taken at send time; `landed`, which
+   * its run calls once its first request has changed the database (RunMeta.landed).
+   */
+  send: (signal: AbortSignal | undefined, version: number | undefined, landed?: () => void) => Promise<CommandResult<O>>;
+  /** What the tap must have before its send (Command.ready): waited for in its turn, before its limit starts. */
+  ready?: Promise<unknown> | null;
   /** The row and version an answer carries (a versioned command's). */
   answered?: (output: O) => { key: string; version: number } | null;
 }
@@ -233,8 +241,12 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
     wentBack = keepTap(queue, store, change, was);
   }
   return queue.add(async () => {
+    // What the tap must have before its send (review B1: Next day's travel days) is read outside its limit.
+    if (job.ready) await job.ready.catch(() => undefined);
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Once a request of the tap has changed the database (a tap of two requests), the limit no longer cancels it.
+    let landed = false;
     const deadline = new Promise<'no answer'>((resolve) => {
       timer = setTimeout(() => resolve('no answer'), TAP_LIMIT);
     });
@@ -244,7 +256,8 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       const version = wanted instanceof Promise ? await Promise.race([wanted, deadline]) : wanted;
       // The reads sent before the tap went out: a read sent after this, before the answer, was sent while it was out.
       const outFrom = store.readsSent();
-      const result = version === 'no answer' ? version : await Promise.race([job.send(controller.signal, version), deadline]);
+      const sent = version === 'no answer' ? null : job.send(controller.signal, version, () => (landed = true));
+      const result = sent === null ? 'no answer' : await Promise.race([sent, deadline.then<CommandResult<O> | 'no answer'>((none) => (landed ? sent : none))]);
       if (result === 'no answer') {
         controller.abort();
         for (const { held: h } of held) h.drop();
@@ -265,6 +278,16 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
         // waits for). Asked after the mark and the keep, so it counts as sent after the answer. None in the common path.
         for (const { screen } of held) if (store.sentSeq(screen) > outFrom) void store.afterRead(screen, { ask: true });
         stopWaiting();
+        return result;
+      }
+      if (landed) {
+        // Its first request changed the database and a later one failed (review B1): not a refusal. Its slices are read
+        // again, as after no answer, and the value waits for that read; a move behind it waits for it too.
+        for (const { held: h } of held) h.drop();
+        wentBack();
+        queue.wentBack(change.values, { reason: 'refused', silent: false, message: result.message });
+        queue.last = { store, mark: store.readsSent(), version: null };
+        void Promise.all(held.map(({ screen }) => store.afterRead(screen, { ask: true }))).then(stopWaiting);
         return result;
       }
       const silent = await takenAway(store, held, result, deadline);

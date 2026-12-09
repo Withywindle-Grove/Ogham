@@ -6,25 +6,25 @@
 // their own pack; the GM sees who hasn't eaten; Give food to a character with none, from your own pack); and the
 // watches, night check and sleep as lines until their step is built (part 2). The GM sees and does all of it; a
 // player does it for their own characters. Every change is at once, with Undo on the toast.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { showUndo, type StoreChange } from '../core/commandQueue.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { rowOf, whyNotUndone } from './undoWords.ts';
-import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
+import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampEntryKind, type CampStep } from '../modules/expedition/camp.ts';
 import { setHp } from '../modules/characters/hp.ts';
-import { wentBackWords } from './tapShown.tsx';
+import { useTapState, wentBackWords } from './tapShown.tsx';
 import { addStatus } from '../modules/expedition/statusPlay.ts';
 import { loadMarchingOrders } from '../modules/expedition/marchingPlay.ts';
 import { SleepStep, WatchesStep } from './CampNight.tsx';
-import { addCampFuel, loadCasters, campSleep, campTalk, cookAtCamp, eatAtCamp, setCampWatches, type CampActor, type CampRow } from '../modules/expedition/campPlay.ts';
+import { addCampFuel, campEntryKey, loadCasters, campSleep, campTalk, cookAtCamp, eatAtCamp, setCampWatches, type CampActor, type CampRow } from '../modules/expedition/campPlay.ts';
 import { cookPortions, foodChoices, type FoodLine } from '../modules/expedition/eating.ts';
 import { leftWords } from '../modules/expedition/lightPlay.ts';
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import { loadInventory, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { Chip, Note, SkeletonRows, Stepper } from '../ui/parts.tsx';
+import { Chip, Note, SkeletonRows, Stepper, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { CampInfo } from './campView.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -59,6 +59,12 @@ export interface CampCardProps {
   /** The group forced the march today: the Sleep step says "Rest due (forced march)" (ruled 2026-11-03, SC-4-3 A). */
   forcedMarch?: boolean;
   onChanged: () => void;
+  /**
+   * A player's own Scene on the campaign store (DC8; review S1 of the device copy loop): a camp tap shows at once, its
+   * sheet shuts at the tap, a second tap queues behind it instead of being held, and the step it waits on gets page 71's
+   * "waiting" tag and fade. Elsewhere (the GM, the GM's view as a player) a tap waits for its answer, as before.
+   */
+  atOnce?: boolean;
 }
 
 type Sheet = { kind: 'fuel' } | { kind: 'cook' } | { kind: 'eat'; member: CampMember } | null;
@@ -76,7 +82,7 @@ export function effectWords(effects: readonly Record<string, unknown>[]): string
 
 const kindWord = (kind: string | null) => (kind ? ` (${kind})` : '');
 
-export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged }: CampCardProps) {
+export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false }: CampCardProps) {
   const show = useToast();
   const gm = isGm(user, campaign.id);
   const [lines, setLines] = useState<InventoryLine[] | null | 'error'>(null);
@@ -136,22 +142,31 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
   };
 
   async function write<I>(command: { name: string; change?: (input: I) => StoreChange | null }, input: I, done: string, on: (value: unknown) => ChangeTarget = (value) => rowOf('camp_entries', value)): Promise<boolean> {
-    if (busy) return false;
-    setBusy(true);
+    const shownKey = command.change?.(input)?.values[0];
+    // On the store a camp tap shows at once (review S1): its sheet shuts now and it is never held by the one before.
+    const shown = atOnce && shownKey !== undefined && command.name.startsWith('camp.');
+    if (busy && !shown) return false;
+    if (shown) setSheet(null);
+    else setBusy(true);
     const result = await runCommand(registry, db, user, command as never, input as never);
-    setBusy(false);
+    if (!shown) setBusy(false);
     onChanged();
     if (!result.ok) {
       show({ text: result.message, error: true });
       return false;
     }
-    setSheet(null);
-    const shownKey = command.change?.(input)?.values[0];
+    if (!shown) setSheet(null);
     show({ text: done, onUndo: () => void undoNewest(command.name, on(result.value), shownKey) });
     return true;
   }
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? 'Someone';
+  /** The values a step shows that a camp tap changes (campEntryKey): its tap's waiting tag and fade go on that step. */
+  const tapKeys = (step: CampStep): string[] => {
+    const kind = TAP_KINDS[step.part];
+    if (!kind) return [];
+    return kind === 'watches' ? [campEntryKey(camp.id, kind, null)] : members.map((m) => campEntryKey(camp.id, kind, m.id));
+  };
 
   function fireLine(): string {
     if (!fire.lit) return 'Not lit yet';
@@ -308,7 +323,9 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
             <li key={step.id} className="camp__step">
               <p className="camp__name">{step.name}</p>
               {step.note && <p className="camp__note">{step.note}</p>}
-              {stepBody(step)}
+              <StepTap db={atOnce ? db : null} campaignId={campaign.id} keys={tapKeys(step)}>
+                {stepBody(step)}
+              </StepTap>
             </li>
           ))}
         </ol>
@@ -368,6 +385,25 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
 }
 
 const isFood = (line: InventoryLine) => foodKindOf(line.details) !== null;
+
+/** The entry kind each step's camp tap makes (campPlay's taps shown at once: eat, fuel, watches, sleep). */
+const TAP_KINDS: Partial<Record<string, CampEntryKind>> = { fire: 'fuel', eat: 'meal', watches: 'watches', sleep: 'sleep' };
+
+/**
+ * A step's body with page 71's states of a camp tap on it (pst-2, pst-8; review S1): the body fades when the tap went
+ * back, and the dashed "waiting" tag follows it once the tap has waited a second. With `db` null, neither.
+ */
+function StepTap({ db, campaignId, keys, children }: { db: Db | null; campaignId: string; keys: readonly string[]; children: ReactNode }) {
+  const tap = useTapState(db, campaignId, keys);
+  return (
+    <>
+      <ValueReturn at={tap.returnedAt} className="camp__body">
+        {children}
+      </ValueReturn>
+      {tap.waiting && <SyncTag waiting />}
+    </>
+  );
+}
 
 function FuelSheet({ info, mine, carried, loading, onClose, onPut }: { info: CampInfo; loading: boolean; mine: readonly CampMember[]; carried: (id: string) => InventoryLine[]; onClose: () => void; onPut: (m: CampMember, line: InventoryLine, qty: number) => void }) {
   const fuel = info.fire?.fuelItem ?? null;

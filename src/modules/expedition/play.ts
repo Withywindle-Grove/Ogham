@@ -6,7 +6,7 @@
 // its end keeps how long it took; a full rest gives back the ability uses that come back on a rest or a day.
 // Each command is an intent with a request id, and names the copy it was made from, so two devices can't
 // overwrite each other (supabase/migrations/…_m5_clock.sql). Every one undoes from the log.
-import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { DEFAULT_TIME } from '../../core/campaignSettings.ts';
 import { taggedDb } from '../../core/eventTags.ts';
@@ -626,13 +626,17 @@ export interface TravelDayStart {
 // `days` may still be reading when the command is made (DC4, #887): the GM's Next day shows its new time at the tap,
 // and the request waits for the travel days at its send, so the move and its days stay one request and one Undo.
 type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]> };
-const advance = async (db: Db, input: Advance) => {
+const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
+  // Read before the send on Next day (Command.ready below): here at once.
   const days = await input.days;
   const moved = await rpcRow(
     db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) }),
     toClock,
   );
   if (!moved.ok || !input.camps?.length) return moved;
+  // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps is "may have
+  // changed" (the clock is read again), not a refusal.
+  meta?.landed?.();
   const { error } = await db.rpc('apply_camps', { campaign: input.campaignId, camps: input.camps });
   return error ? fromError(error) : moved;
 };
@@ -659,7 +663,9 @@ export const advanceTime = defineCommand({
     const payload: AdvanceChange = { to: input.clock.seconds + input.seconds };
     return { campaignId: input.campaignId, kind: 'time.advance', values: [clockKey(input.campaignId)], payload };
   },
-  run: (db, _user, input) => advance(db, input),
+  // Next day's travel days are read while the new time shows: the send waits for them, outside its limit (review B1).
+  ready: (input) => (input.days instanceof Promise ? input.days : null),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /**
@@ -670,7 +676,7 @@ export const nextPartOfDay = defineCommand({
   name: 'time.partOfDay',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => advance(db, input),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /**
