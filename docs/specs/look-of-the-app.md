@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 79's approval at 17:56 UTC). No interview: everything below was ruled at sitting A. The test seams are proposed in Further Notes, "Seams", and wait for Francis's yes. One ⚑ for sitting B (Further Notes).
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 79's approval at 17:56 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). One ⚑ for sitting B (Further Notes).
 loop: the look of the app (the button-look design sitting of Francis's order, 8 Dec: after fixes loop 3, before the encounter steps loop; one spec)
 parent: #878
 rulings: docs/design/rulings/look-of-the-app-a-2026-12-09.md (la-1 to la-14); 09 lines in docs/09-new/claude-project-thread-6og24c.md. Earlier rulings read with them: tr-2 to tr-23 (the toast, `design/rulings/toast-restyle-2026-11-25.md`; tr-1 superseded by la-6), tf-4 (the Selected wash), p2p-16 (one height in a row), B19 (Button row), fx3-4 and fx3-5 (fixes loop 3), es-5 (round page chevrons), ps-2a (the Player tab on a phone), M5-6 (the marching order)
@@ -211,7 +211,7 @@ At the table (feedback of 8 Dec, F-008), an ordinary button was white on a white
 
 ## Further Notes
 
-**Seams** (proposed; waiting for Francis's yes): three existing seams, no new one: A the design-system check, B the drawn screens, C the real-browser layout suite. The toast's tests are the plan dec-17 list, re-pointed to la-6's dress.
+**Seams** (agreed by Francis on 2026-12-09: "Yes, the three seams"): three existing seams, no new one: A the design-system check, B the drawn screens, C the real-browser layout suite. The toast's tests are the plan dec-17 list, re-pointed to la-6's dress.
 
 **⚑ 1 for sitting B.** Does the GM's band also drop the place's name (79-10 C's top bar draws it; la-14 was ruled on the players' Scene)? Recommended: yes, the same rule on both, told to Francis in the thread on 9 Dec ("unless you say otherwise").
 
