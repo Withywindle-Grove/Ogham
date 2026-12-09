@@ -1,12 +1,12 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 79's approval at 17:56 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Sitting B, 2026-12-09: ⚑ 1 ruled la-15, the GM's band drops the place's name too (Francis, "Yes, both drop it").
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 79's approval at 17:56 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Sitting B, 2026-12-09: ⚑ 1 ruled la-15, the GM's band drops the place's name too (Francis, "Yes, both drop it"). Tickets #896 to #903 made 2026-12-09 (Francis, "File them").
 loop: the look of the app (the button-look design sitting of Francis's order, 8 Dec: after fixes loop 3, before the encounter steps loop; one spec)
 parent: #878
 rulings: docs/design/rulings/look-of-the-app-a-2026-12-09.md (la-1 to la-15); 09 lines in docs/09-new/claude-project-thread-6og24c.md. Earlier rulings read with them: tr-2 to tr-23 (the toast, `design/rulings/toast-restyle-2026-11-25.md`; tr-1 superseded by la-6), tf-4 (the Selected wash), p2p-16 (one height in a row), B19 (Button row), fx3-4 and fx3-5 (fixes loop 3), es-5 (round page chevrons), ps-2a (the Player tab on a phone), M5-6 (the marching order)
 plan carried in: `docs/plans/dec-17-toast-restyle.md`, rows T1, T2 and T3, never built (its dress D is replaced by la-6; its timing, hold, error stay and tests stand)
 intents: docs/intents/look-of-the-app-2026-12-09.md (F-008, F-007 part 4, Francis's note of 9 Dec 17:06 UTC)
 mockups: december/79-look-of-the-app-sitting-a.html, approved 2026-12-09 (Francis the tablet, light and dark; Claude the phone, after the audit). Where frames differ, the later frame (79-10 C, 79-11, 79-12) and the rulings win
-order: LA1, LA2 and LA3 first, at once (they share no file); LA4 after LA1 and LA2; LA5, LA6 and LA7 after LA4, at once. Builds start after fixes loop 3 and the encounter steps loop are on `main`
+order: LA-T1 #896, LA-T2 #897 and LA-T3 #898 at once; LA-T7 #899 after #896; LA-T4 #900 after #896 and #897; LA-T5 #901, LA-T6 #902 and LA-T8 #903 after #900. Builds start after fixes loop 3 and the encounter steps loop are on `main`
 migrations: none
 ---
 
@@ -220,3 +220,18 @@ At the table (feedback of 8 Dec, F-008), an ordinary button was white on a white
 **Order.** LA1 (tokens, `buttons.css`, the button-like controls), LA2 (the group part and its sweep) and LA3 (the toast) share no file and go at once; LA2's sweep may touch a screen LA1 touches only through its stylesheet: the ticket checks before it starts. LA4 needs LA1's tokens and LA2's group. LA5, LA6 and LA7 need LA4 and share no file with each other (`PlayerScreen` and `player/`; `PlayersScenePage`, `PartyGroups`, `MarchingOrder`, `SceneTime`; `GmPlacePage`). Builds start after fixes loop 3 (it changes `GmPlacePage`, `Dialog` and the Pack rows) and the encounter steps loop (it changes `SpreadPages` and the encounter cards) are on `main`, so their pictures are redrawn once.
 
 **Fragile.** The fill changes the look of almost every screen at once: the gallery's baselines and many layout pictures move together. The LA1 ticket lists every moved picture and checks each by eye; nothing else may move on them. Both bands' headings without the place are the one change to a shared reader (`bandHeading`).
+
+**Tickets** (sub-issues of #878, native blocked-by, made 2026-12-09):
+
+| Ticket | Builds | Blocked by | Frames |
+|---|---|---|---|
+| LA-T1 #896 | LA1, the button fill | none | 79-1 B and D, 79-2, 79-3, 79-P, 79-5, 79-6 L2 |
+| LA-T2 #897 | LA2, button groups | none | 79-4 G2 |
+| LA-T3 #898 | LA3, the toast | none | 79-8 T1 |
+| LA-T4 #900 | LA4 tiles; LA5 head band and left column | #896, #897 | 79-7 B1 and phone, 79-11 |
+| LA-T5 #901 | LA5 right column, aligned tops, die glyphs | #900 | 79-9 E, 79-11 |
+| LA-T6 #902 | LA6 placement; both bands without the place (la-14, la-15) | #900 | 79-9 A, 79-12 |
+| LA-T7 #899 | LA6 the marching order as ranks | #896 | 79-12 |
+| LA-T8 #903 | LA7 the GM's place page | #900 | 79-9 B, 79-10 C |
+
+Frames not built here: 79-1 Today, A, C and 79-6 L1, L3 to L5, 79-4 G1, 79-7 B2, 79-8 T0 and T2 (options not chosen); 79-7 Today (as built); 79-9 C and D (the Pack and Magic tab loops); 79-10 A, B and their phones (replaced by 79-11 and 79-12). The full list: grimoire-notes `scratch/look-of-the-app/tickets-draft.md`.
