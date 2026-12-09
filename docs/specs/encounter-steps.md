@@ -1,11 +1,11 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, 16:02 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams").
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, 16:02 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #854 to #858 made 2026-12-09 (Francis, "File them").
 loop: encounter steps (loop 6 of Francis's order, 8 Dec; one spec)
 parent: #853
 rulings: docs/design/rulings/encounter-steps-a-2026-12-09.md (es-1 to es-5); 09 lines in docs/09-new/claude-project-thread-wmp66n.md. Earlier rulings read with them: enc-13, enc-14, enc-17, enc-23, SB-1, SB-3, SB-6 (encounter loop A); elb-5 (encounter loop B); fx2-18 to fx2-22 (Spread pages); cef-1 to cef-11 (the book format)
 intents: the table feedback of 8 Dec, F-007 and F-009 to F-012 (notes repository, scratch/feedback/feedback-log.md)
 mockups: december/78-encounter-steps-sitting-a.html, approved 2026-12-09 (Francis the tablet, "Approve as drawn", after his four comments; Claude the phone)
-order: ES1 (the readers) first; then the screens side by side where they share no file
+order: ET1 #854 (ES1), ET2 #855 (ES4) and ET5 #858 (ES3) at once; ET3 #856 (ES2, head and rules) after #854 and #855; ET4 #857 (ES2, Distance) after #854 and #856. Builds start after encounter loop B and fixes loop 2 are on `main`
 migrations: none
 ---
 
@@ -141,3 +141,13 @@ Part of this is pack data, not the app: the sheets already show a step's rule wo
 **Order.** ES1 first. ES2 and ES3 share no file with each other; ES4 shares `SpreadPages` with ES2's pop-up, so ES4 goes before ES2 or with it. Builds start after encounter loop B merges (it changes `distanceOf`'s mode, EB3) and after fixes loop 2 is on `main`.
 
 **Fragile.** The counter as a link inside `Dialog`'s head is the one change to a shared part; the builder keeps other pop-ups' heads unchanged and says so in its status.
+
+**Tickets** (sub-issues of #853, native blocked-by, made 2026-12-09):
+
+| Ticket | Builds | Blocked by | Frames |
+|---|---|---|---|
+| ET1 #854 | ES1, the readers | none | none: data and logic only |
+| ET2 #855 | ES4, round chevrons | none | 78-3, 78-P3 (the chevrons) |
+| ET3 #856 | ES2, the head, Back, words, rules link | #854, #855 | 78-1, 78-3, 78-5 A, 78-P1, 78-P3 |
+| ET4 #857 | ES2, the Distance sheet | #854, #856 | 78-2, 78-5 B, 78-P2 |
+| ET5 #858 | ES3, the card | none | 78-4, 78-5 C and D, 78-P4 |
