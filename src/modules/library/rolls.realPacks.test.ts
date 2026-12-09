@@ -3,7 +3,7 @@
 // so where the newest-pack folder is missing (GitHub) this is skipped, as tableRowShapes.test.tsx is. It holds no game content:
 // it reads the packs in place and checks only which roll types the Saves and Scores lines are built from.
 import { describe, expect, it } from 'vitest';
-import { settingFrom } from '../../app/campaignSetting.ts';
+import { settingInPlay } from './settingInPlay.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { readPackJson } from './packFile.ts';
 import { savesLine, scoresLine } from './rolls.ts';
@@ -49,7 +49,7 @@ function settingOf(stack: Pack[]) {
     links.push({ id: `link-${i}`, campaignId: 'c', packId: id, name: id, shortName: id, version: '', kind: read.pack.meta.kind, optionChoices: {}, priority: stack.length - i, overrides: {}, campaignHomebrew: false });
     entries.push(...read.pack.entries.map((e) => ({ ...e, packId: id })));
   });
-  return settingFrom(links, entries, {});
+  return settingInPlay(links, entries, {});
 }
 
 /** The December stack in the order given, top first; null when the packs aren't here (skipped). */

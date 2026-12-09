@@ -29,7 +29,8 @@ import {
 import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isContainer, isSeparate, lightCarriesUse, possessive } from '../modules/inventory/packView.ts';
 import { AddItem } from './AddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 // The Pack's parts, each in its own file so other screens can reuse them (M5 step 3).
 import { CarrierItems, type WeaponBreakdown, type WeaponLine, type WeaponRolls } from './CarrierItems.tsx';
 import { ChargesDialog } from './ChargesDialog.tsx';
@@ -62,6 +63,7 @@ import { usePlayerView } from './playerView.ts';
 import { markFindsSeen, type FindEntry } from '../modules/characters/findsSeen.ts';
 import { anchorIn, FINDS_NOT_MARKED, packFindsOf, readPackFinds, type PackFinds } from './packFinds.ts';
 import { FindCard } from './FindCard.tsx';
+import { entryByRef } from '../modules/library/stack.ts';
 
 // Kept here too, for the screens that already import it from the Pack (AddItem, WaitingForYou).
 export { homebrewItem } from './packHelpers.ts';
@@ -1146,7 +1148,7 @@ function PackTab({
       {askCharges && (
         <ChargesDialog
           line={askCharges}
-          entry={loaded.setting.items.find((e) => e.packId === askCharges.sourcePackId && e.packEntryId === askCharges.sourceEntryId) ?? null}
+          entry={entryByRef(loaded.setting.items.filter((e) => e.packId === askCharges.sourcePackId), 'item', askCharges.sourceEntryId) ?? null}
           rules={loaded.setting.charges}
           campaignId={campaign.id}
           busy={busy}

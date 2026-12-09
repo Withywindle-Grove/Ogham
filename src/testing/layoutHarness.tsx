@@ -35,6 +35,10 @@
 //               `proposal` a proposed way (1 of 3), `proposal-plain` one with no obstacle (2 of 3), `players` Where to?
 //               with your proposal, `players-other` with another's, `queue` the proposals' queue worked by hand
 //   ?placePage=spots|spot|hand|none  the GM's place page (dec-7 piece 5b): see the block that builds it, below
+//   &hidden=kind:field,…  those fields kept in each entry's hidden part (#844); &unread=1 never kept at all; see below;
+//               tests/layout/gmHiddenFacts.spec.ts
+//   &presets=lost  River Rules' presets on a rules set Fen Rules wins (#842); &titled=1 River Rules' book named by its
+//               title (#842); tests/layout/ruleSourcesPictures.spec.ts
 //   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
 //   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
@@ -3278,6 +3282,60 @@ function harnessDb(db: typeof world.db): typeof world.db {
       };
     },
   });
+}
+
+// &presets=lost (#842, SP4; Francis, 9 Dec: "Each pack's own, everywhere"): River Rules' rules set names two presets,
+// and Fen Rules, above it in the stack, has a rules set of the same id that wins it. Rules for this campaign still
+// lists River Rules' own presets in its group.
+if (new URLSearchParams(window.location.search).get('presets') === 'lost') {
+  Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>, {
+    optionPresets: [
+      { id: 'river-gentle', name: 'Gentle river', notes: 'Lanterns burn without oil.' },
+      { id: 'river-hard', name: 'Hard river', notes: 'Lanterns need oil.' },
+    ],
+  });
+  world.tables.library_entries.push({ id: 'entry-fen-river-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'river-rules', name: 'Fen river rules', data: { id: 'river-rules', name: 'Fen river rules' } });
+}
+
+// &titled=1 (#842, SP4): River Rules names its book by a code ("rr") with the book's title in its sources map (G-212),
+// and its Armour class rule cites a page of it, so set-up's step 3 names the rule's book by its title, not its code.
+if (new URLSearchParams(window.location.search).get('titled') === '1') {
+  const river = world.tables.packs.find((p) => p.id === 'pack-river')!;
+  river.extra_meta = { ...((river.extra_meta ?? {}) as Record<string, unknown>), sourceTitles: { rr: 'The Ferryman’s Book' } };
+  Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-ac-style')!.data as Record<string, unknown>, { source: 'rr p. 12' });
+}
+
+// &hidden=kind:field,… (#844, arch2-8): those fields of every entry of that kind kept in the entry's hidden part, as a
+// pack that lists them in its gmOnly does (the database splits them into library_entry_secrets): the GM's screens read
+// them back through the shared read of library entries; a player never does. As the database's split does
+// (private.split_hidden_fields, 20261130200000_g70_one_hidden_field.sql), the gmOnly list itself goes to the hidden
+// part with the fields it names, and the readable part keeps neither.
+// &unread=1 with it: the hidden part is not kept at all, as a read that never lays it over would see the entry, so a
+// layout spec can tell a fact the screen reads from the hidden part from one it holds elsewhere.
+const hiddenFlag = new URLSearchParams(window.location.search).get('hidden');
+const hiddenUnread = new URLSearchParams(window.location.search).get('unread') === '1';
+if (hiddenFlag) {
+  for (const [kind, field] of hiddenFlag.split(',').map((pair) => pair.split(':'))) {
+    for (const entry of world.tables.library_entries) {
+      const data = (entry.data ?? {}) as Record<string, unknown>;
+      if (entry.kind !== kind || !field || !(field in data)) continue;
+      const { [field]: kept, gmOnly: readableList, ...rest } = data;
+      entry.data = rest;
+      if (hiddenUnread) continue;
+      const secret = world.tables.library_entry_secrets.find((s) => s.id === entry.id);
+      const secretData = (secret?.data ?? {}) as Record<string, unknown>;
+      const listed = [readableList, secretData.gmOnly].flatMap((list) => (Array.isArray(list) ? (list as string[]) : []));
+      const hidden = { ...secretData, gmOnly: [...new Set([...listed, field])], [field]: kept };
+      if (secret) secret.data = hidden;
+      else world.tables.library_entry_secrets.push({ id: entry.id, pack_id: entry.pack_id, data: hidden });
+    }
+  }
+}
+
+// Like the database (campaign_packs.pack_name is never empty): a link keeps its pack's name. The links pushed above
+// by hand mostly leave it out, and a read that needs it then fails (the attach command's rule sources, review of #848).
+for (const link of world.tables.campaign_packs) {
+  link.pack_name ??= world.tables.packs.find((pack) => pack.id === link.pack_id)?.name ?? '';
 }
 
 // The device's theme and text size, as the app applies them before it starts (src/main.tsx).

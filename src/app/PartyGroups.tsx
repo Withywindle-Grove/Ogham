@@ -20,7 +20,8 @@ import { modeById, optionOn, readExploration } from '../modules/expedition/modes
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
-import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { PlaceLine } from './PlaceCard.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
@@ -67,6 +68,7 @@ import { withPictures, type PlayersScene, type PlayersTime } from '../modules/ex
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** The players' map, not read: the GM's view as another player has no read naming that player yet (read, none shared). */
 
@@ -353,7 +355,7 @@ export function PartyGroups({
   // The expedition's step on the clock (P4): a shared section's "turn 9" counts in it from the last change of method, as the strip does (EB7).
   const tripMode = expedition ? modeById(exploration.modes, expedition.mode) : null;
   const turns: TurnClock | null = expedition && units && tripMode && !isPartOfDay(tripMode.step.unit) ? turnClockOf(expedition, tripMode.step, units) : null;
-  const choices = setting ? choicesInPlay(setting) : {};
+  const choices = setting ? settledChoices(setting) : {};
   const checks = expedition ? (modeById(exploration.modes, expedition.mode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
   // The town screen (M5b step 6c): the setting's towns, and the checks of the mode the party is in (or was last in).
   const townRules = readTown(setting?.rulesSets ?? [], choices);
@@ -464,7 +466,7 @@ export function PartyGroups({
                       row={row}
                       actor={actor}
                       itemOf={(id) => {
-                        const entry = setting?.items.find((e) => e.packEntryId === id);
+                        const entry = entryByRef(setting?.items, 'item', id);
                         return entry ? yieldItemOf(entry) : null;
                       }}
                       onChanged={() => setVersion((v) => v + 1)}

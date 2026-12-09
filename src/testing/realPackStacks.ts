@@ -1,7 +1,7 @@
 // The private packs (realPacks.ts) as a campaign uses them, for the local-only tests: each pack with the packs it needs
 // under it, read by the app's own setting reader. An overlay's classes, races and armour lean on the setting it needs,
 // so a test that reads an overlay alone judges it by less than the app has. Holds no game content.
-import { settingFrom, type CampaignSetting } from '../app/campaignSetting.ts';
+import { type CampaignSetting, settingInPlay } from '../modules/library/settingInPlay.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { requiredIds } from '../modules/library/libraryList.ts';
 import { readPackJson, type PackKind } from '../modules/library/packFile.ts';
@@ -55,5 +55,5 @@ export function settingOfStack(stack: readonly StackedPack[], choices: Record<st
     overrides: {},
     campaignHomebrew: false,
   }));
-  return settingFrom(links, stack.flatMap((p) => p.entries), {});
+  return settingInPlay(links, stack.flatMap((p) => p.entries), {});
 }

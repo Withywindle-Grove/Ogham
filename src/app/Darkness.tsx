@@ -12,7 +12,7 @@ import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { lightable, loadLights, secondsLeft, type CharacterLight, type LightOption } from '../modules/expedition/lightPlay.ts';
 import { FALLBACK_MODES, modeById, readExploration } from '../modules/expedition/modes.ts';
 import { loadScene, type SceneState } from '../modules/expedition/play.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import './Darkness.css';
 

@@ -5,6 +5,7 @@
 // lists its people by name). Each as the box draws them: "Name—Role", the description, then the pack's lead-in lines,
 // the alignment after "Demeanour" only (pf-27). No "Carries" line (l5-3). Nothing is written.
 import type { Db } from '../../core/supabase.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 
 /** One labelled line of a person's box, its label as drawn ("Demeanour (Lantern):"). */
 export interface KeeperLine {
@@ -66,11 +67,6 @@ export function keepersOf(rows: readonly { packEntryId: string; name: string; da
 
 /** A pack's place's people, for its sheet: null when they couldn't be read (the box says so; the rest of the sheet opens). */
 export async function loadTownPlacePeople(db: Db, packId: string, placeEntryId: string): Promise<Keeper[] | null> {
-  const { data, error } = await db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'npc');
-  if (error) return null;
-  const rows = (data ?? []).flatMap((row) => {
-    const r = row as { pack_entry_id?: unknown; name?: unknown; data?: unknown };
-    return isObject(r.data) ? [{ packEntryId: String(r.pack_entry_id ?? ''), name: typeof r.name === 'string' ? r.name : '', data: r.data }] : [];
-  });
-  return keepersOf(rows, placeEntryId);
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['npc'] }));
+  return rows && keepersOf(rows, placeEntryId);
 }

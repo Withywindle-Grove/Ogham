@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { pickMembers } from '../modules/library/supplementList.ts';
-import { ownEntriesOf, settingFrom } from './campaignSetting.ts';
+import { ownEntriesOf, settingInPlay } from '../modules/library/settingInPlay.ts';
 
 const groups = [{ id: 'callings', name: 'Callings' }, { id: 'allowed-classes', name: 'Allowed classes', parentId: 'callings', mode: 'pickMany' as const, of: 'classes' as const }];
 const parts = [{ id: 'classes', name: 'Classes and levels', kind: 'rules' as const, group: 'callings' }];
@@ -22,7 +22,7 @@ const cls = (packId: string, id: string, name: string, more: Record<string, unkn
 function twoPacks(fenChoices: Record<string, string> = {}, mossKind: CampaignPack['kind'] = 'setting') {
   const fen = link('fen', 2, fenChoices, { parts, groups });
   const moss = link('moss', 1, {}, { kind: mossKind });
-  return settingFrom(
+  return settingInPlay(
     [fen, moss],
     [
       cls('fen', 'lantern-warden', 'Lantern Warden', { part: 'classes', group: 'allowed-classes' }),

@@ -6,6 +6,7 @@
 // to keep (`meta.keep`), never asked to read characters a second way.
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from './allRows.ts';
+import { readEntries, rowsOf } from './entryRead.ts';
 import { entryUses, type UsesCampaign, type UsesCharacter } from './entryUses.ts';
 import type { Choices } from './optionGate.ts';
 import { replacedBy } from './replaces.ts';
@@ -91,10 +92,10 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
  */
 export async function keepOnSave(db: Db, packId: string, incoming: readonly Entry[]): Promise<{ kind: string; pack_entry_id: string }[] | null> {
   const [stored, world] = await Promise.all([
-    allRows((from, to) => db.from('library_entries').select('id, kind, pack_entry_id, data').eq('pack_id', packId).order('id').range(from, to)),
+    readEntries(db, { packIds: [packId] , order: 'id' }).then(rowsOf),
     loadUsesWorld(db, packId),
   ]);
   if (!stored || !world) return null;
-  const entries = stored.map((row) => ({ kind: row.kind, packEntryId: row.pack_entry_id, data: record(row.data) }));
+  const entries = stored.map((row) => ({ kind: row.kind, packEntryId: row.packEntryId, data: row.data }));
   return entriesToKeep(entries, incoming, world, packId).map((e) => ({ kind: e.kind, pack_entry_id: e.packEntryId }));
 }

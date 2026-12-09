@@ -11,7 +11,7 @@ import { layoutHints, pickedTraitEntries, traitListsOf, traitSteps } from '../mo
 import { campaignChoices } from './weaponSetup.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { groupChoice, type CampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, groupChoice } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

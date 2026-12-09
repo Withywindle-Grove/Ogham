@@ -38,7 +38,8 @@ import { DieGlyph, RollRow, dieOf } from '../ui/dice.tsx';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
-import { choicesInPlay, loadCampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { settledChoices } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
@@ -110,7 +111,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     const units = campaignUnits(settings, rulesSets);
     const exploration = readExploration(rulesSets);
     const mode: Mode = modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode) ?? FALLBACK_MODES[0]!;
-    const choices = choicesInPlay(setting);
+    const choices = settledChoices(setting);
     const months = monthsOf(setting.calendar);
     const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
     const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;

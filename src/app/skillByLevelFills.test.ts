@@ -3,7 +3,7 @@
 // name and number is invented (hard rule 2).
 import { describe, expect, it } from 'vitest';
 import { settingFills } from './fromSetting.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 
 const reedSense = { byLevel: [{ level: 1, value: '1 in 6' }, { level: 4, value: '2 in 6' }, { level: 8, value: '3 in 6' }] };
 const rules = { skills: [{ id: 'reed-sense', name: 'Reed-sense', die: 'd6', fill: { classes: { 'lantern-warden': reedSense } } }] };

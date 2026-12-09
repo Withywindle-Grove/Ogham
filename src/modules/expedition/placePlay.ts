@@ -26,6 +26,7 @@ import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { placeTypeOf, type PackPlace } from './placeTree.ts';
 import { readTable, type ReadTable } from './tables.ts';
 import { readTownState, type TownState } from './town.ts';
+import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 
 /** The headings the GM's notes on a place sit under (R1 text; structured in R2, DG13), in order. */
@@ -201,11 +202,15 @@ export async function loadRecentPlaceRows(db: Db, campaignId: string, limit = 8)
 
 /**
  * The attached packs' places as the picker lists them (M8b slice 0, pull request 2): a few fields of each location
- * entry (never its GM side; the GM's device alone reads them), with the pack's name and kind. Null if it couldn't be
- * loaded. Cached per campaign while the campaign's packs don't change (`forgetPackPlaces`).
+ * entry as this person may read them (the shared read lays a field the pack hides over for the GM: a place's number,
+ * its parent), with the pack's name and kind. Null if it couldn't be loaded. Kept per person and campaign (review of
+ * #848, I3: a GM's list is never given to the next person signed in on the tab) while the campaign's packs don't
+ * change (`forgetPackPlaces`).
  */
 export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] | null> {
-  const cached = packPlacesCache.get(campaignId);
+  const { data: signedIn } = await db.auth.getSession();
+  const key = `${signedIn.session?.user.id ?? ''}:${campaignId}`;
+  const cached = packPlacesCache.get(key);
   if (cached) return cached;
   const links = await db.from('campaign_packs').select('pack_id, pack_name, packs(kind)').eq('campaign_id', campaignId).order('priority');
   if (links.error) return null;
@@ -213,47 +218,41 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
   if (packs.length === 0) return [];
   const versions = await loadFormatVersions(db, packs.map((p) => p.id));
   if (!versions) return null;
+  const rows = rowsOf(
+    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id' }),
+  );
+  if (!rows) return null;
   const out: PackPlace[] = [];
-  const PAGE = 1000;
-  for (let from = 0; ; from += PAGE) {
-    const page = await db
-      .from('library_entries')
-      .select('pack_id, pack_entry_id, name, type:data->type, parent:data->parentId, key:data->key, hex:data->hex, terrain:data->terrain, settlement:data->settlement, replaces:data->replaces, mode:data->mode, arrival:data->arrivalId')
-      .in('pack_id', packs.map((p) => p.id))
-      .eq('kind', 'location')
-      .order('id')
-      .range(from, from + PAGE - 1);
-    if (page.error) return null;
-    for (const row of page.data ?? []) {
-      const r = row as Record<string, unknown>;
-      const pack = packs.find((p) => p.id === String(r.pack_id));
-      if (!pack) continue;
-      // An Area's own fields (lb-19; EB2: Arrive and the method from the Area), read by the pack's format version.
-      const area = readArea({ type: rawType(r.type), mode: r.mode, arrivalId: r.arrival }, versions.get(pack.id) ?? 1);
-      out.push({
-        packId: pack.id,
-        packName: pack.name,
-        packKind: pack.kind,
-        entryId: String(r.pack_entry_id),
-        name: text(r.name),
-        type: placeTypeOf(rawType(r.type), versions.get(pack.id) ?? 1),
-        parentId: text(r.parent) || null,
-        key: text(r.key) || null,
-        hex: text(r.hex) || null,
-        settlement: !!r.settlement && typeof r.settlement === 'object',
-        terrain: text(r.terrain) || null,
-        ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
-        ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
-      });
-    }
-    if ((page.data ?? []).length < PAGE) break;
+  for (const { packId, packEntryId, name, data: r } of rows) {
+    const pack = packs.find((p) => p.id === packId);
+    if (!pack) continue;
+    // An Area's own fields (lb-19; EB2: Arrive and the method from the Area), read by the pack's format version.
+    const area = readArea({ type: rawType(r.type), mode: r.mode, arrivalId: r.arrivalId }, versions.get(pack.id) ?? 1);
+    out.push({
+      packId: pack.id,
+      packName: pack.name,
+      packKind: pack.kind,
+      entryId: packEntryId,
+      name: text(name),
+      type: placeTypeOf(rawType(r.type), versions.get(pack.id) ?? 1),
+      parentId: text(r.parentId) || null,
+      key: text(r.key) || null,
+      hex: text(r.hex) || null,
+      settlement: !!r.settlement && typeof r.settlement === 'object',
+      terrain: text(r.terrain) || null,
+      ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
+      ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
+    });
   }
-  packPlacesCache.set(campaignId, out);
+  packPlacesCache.set(key, out);
   return out;
 }
+/** By `<user id>:<campaign id>`. */
 const packPlacesCache = new Map<string, PackPlace[]>();
-/** Forget the cached list (the campaign's packs changed, or a test). */
-export const forgetPackPlaces = (campaignId?: string) => (campaignId ? packPlacesCache.delete(campaignId) : packPlacesCache.clear());
+/** Forget the kept lists of a campaign, for everyone signed in on this device (its packs changed); all of them without one (a test). */
+export function forgetPackPlaces(campaignId?: string): void {
+  for (const key of [...packPlacesCache.keys()]) if (campaignId === undefined || key.endsWith(`:${campaignId}`)) packPlacesCache.delete(key);
+}
 
 /**
  * Each pack's format version, by pack id (lb-18, E-D2): the version its places' types are read by. A pack the reader
@@ -276,16 +275,15 @@ export async function loadFormatVersions(db: Db, packIds: readonly string[]): Pr
 export const withPlaceType = (data: Record<string, unknown>, formatVersion: number): Record<string, unknown> => ({ ...data, type: placeTypeOf(rawType(data.type), formatVersion) });
 
 /**
- * One location entry whole (its GM side included), for the pick, its `type` in the new words (`withPlaceType`): null
- * when it isn't there or can't be read.
+ * One location entry as this person may read it (the shared read: the GM gets its hidden part laid over), its `type` in
+ * the new words (`withPlaceType`): null when it isn't there or can't be read. The GM's place page and place card show
+ * it whole; a place made from it takes its readable part only (`composePackPlace`, `readablePart`).
  */
 export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
-  const [{ data, error }, versions] = await Promise.all([
-    db.from('library_entries').select('pack_id, pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', entryId).maybeSingle(),
-    loadFormatVersions(db, [packId]),
-  ]);
-  if (error || !data || !versions) return null;
-  return { packId: String(data.pack_id), packEntryId: String(data.pack_entry_id), name: text(data.name), data: withPlaceType((data.data ?? {}) as Record<string, unknown>, versions.get(packId) ?? 1) };
+  const [found, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId }), loadFormatVersions(db, [packId])]);
+  if (found.kind !== 'found' || !versions) return null;
+  const { row } = found;
+  return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1) };
 }
 
 /**
@@ -296,11 +294,9 @@ export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string
 export async function loadPlaceLines(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
-  const { data, error } = await db.from('library_entries').select('pack_entry_id, identity:data->identity').eq('pack_id', packId).eq('kind', 'location').in('pack_entry_id', [...ids]);
-  if (error) return out;
-  for (const row of data ?? []) {
-    const line = plainLinks(text((row as Record<string, unknown>).identity).trim());
-    if (line) out.set(String(row.pack_entry_id), line);
+  for (const row of rowsOf(await readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: ids, fields: ['identity'] })) ?? []) {
+    const line = plainLinks(text(row.data.identity).trim());
+    if (line) out.set(row.packEntryId, line);
   }
   return out;
 }
@@ -312,11 +308,9 @@ export async function loadPlaceLines(db: Db, packId: string, ids: readonly strin
 export async function loadPackTables(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, ReadTable>> {
   const out = new Map<string, ReadTable>();
   if (ids.length === 0) return out;
-  const { data, error } = await db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'table').in('pack_entry_id', [...ids]);
-  if (error) return out;
-  for (const row of data ?? []) {
-    const table = readTable(String(row.pack_entry_id), text(row.name), (row.data ?? {}) as Record<string, unknown>);
-    if (table) out.set(String(row.pack_entry_id), table);
+  for (const row of rowsOf(await readEntries(db, { packIds: [packId], kinds: ['table'], entryIds: ids })) ?? []) {
+    const table = readTable(row.packEntryId, text(row.name), row.data);
+    if (table) out.set(row.packEntryId, table);
   }
   return out;
 }
@@ -324,8 +318,8 @@ export async function loadPackTables(db: Db, packId: string, ids: readonly strin
 /** A stat block's name in a pack (the watch's "In a fight"); '' when it isn't there (its id is never shown). */
 export async function loadStatBlockName(db: Db, packId: string, id: string): Promise<string> {
   if (!id) return '';
-  const { data, error } = await db.from('library_entries').select('name').eq('pack_id', packId).eq('kind', 'statBlock').eq('pack_entry_id', id).maybeSingle();
-  return error || !data ? '' : text(data.name);
+  const found = await readEntry(db, { packId, kind: 'statBlock', entryId: id, fields: [] });
+  return found.kind === 'found' ? text(found.row.name) : '';
 }
 
 /**

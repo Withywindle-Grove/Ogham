@@ -42,7 +42,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, type ResolvedEntry, stackOrder } from '../modules/library/stack.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 
 /**
  * A kindred's creation tables in this campaign (cs-1), with what the attached packs offer for the slots it doesn't fill

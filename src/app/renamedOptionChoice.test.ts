@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { readOptions } from '../modules/library/options.ts';
 import { choiceOf } from '../modules/library/ruleGroups.ts';
-import { choiceInPlay, choicesInPlay, settingFrom } from './campaignSetting.ts';
+import { choiceInPlay, choicesInPlay, settingInPlay } from '../modules/library/settingInPlay.ts';
 import { loadMethodOf } from './loadMethod.ts';
 
 const lampOil: CampaignEntry = {
@@ -55,7 +55,7 @@ describe('a rule choice stored under a renamed option', () => {
   it("reaches the rules sets' byOption and the rule group, and the stored map is left as it was", () => {
     const stored = { 'lantern-oil': 'scarce' };
     const packs = [fen(stored)];
-    const setting = settingFrom(packs, entries, null);
+    const setting = settingInPlay(packs, entries, null);
     expect(setting.rulesSets[0]?.oilNote).toBe('Scarce');
     expect(setting.ruleGroups.find((g) => g.ruleKey === 'oil')?.winner.choiceId).toBe('scarce');
     expect(packs[0]!.optionChoices).toBe(stored);

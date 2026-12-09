@@ -9,7 +9,7 @@ import { APP_WHY, languageText, packWhy, settingLanguages, stepGuide, stepTitle,
 import type { FieldDefinition, FieldValues } from '../modules/characters/fields.ts';
 import { languageApprovals, languagesLine, languagesPlan, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { APP_HELP, withStepApprovals } from '../modules/characters/creationSteps.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
@@ -423,12 +423,12 @@ export function WeaponSkillsLine({ setting, classRef, level, weaponSkills, asRow
   const weapons = weaponSetup(setting, classRef, level);
   const picks = weaponSkillsOf(weaponSkills);
   if (!weapons || !setting || picks.length === 0) return null;
-  const name = (itemId: string) => setting.items.find((i) => i.packEntryId === itemId)?.name ?? itemId;
+  const name = (itemId: string) => entryByRef(setting.items, 'item', itemId)?.name ?? itemId;
   const p = weapons.proficiency;
   const penalty = p.penalty !== 0 ? `A weapon you haven't picked: ${p.penalty > 0 ? '+' : ''}${p.penalty} to hit.` : '';
   // A pick outside the class (a GM-approved exception, R3-5) says its cost in place (as-8): "Bog sling (not your class’s
   // weapon, usable at −2 to hit)".
-  const outside = (itemId: string) => (penaltyWords(p) && weapons.restricted.some((w) => w.packEntryId === itemId) ? ` (not your class’s weapon, ${penaltyWords(p)})` : '');
+  const outside = (itemId: string) => (penaltyWords(p) && !!entryByRef(weapons.restricted, 'item', itemId) ? ` (not your class’s weapon, ${penaltyWords(p)})` : '');
   const rule = about && (
     <Dialog label="Weapon skills" onClose={() => setAbout(false)} reading={asRow}>
       {p.note && <p>{p.note}</p>}
