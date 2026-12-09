@@ -69,7 +69,7 @@ async function make() {
 
 describe('a place made from a pack entry with a hidden part', () => {
   // Purpose: a place made from an entry whose number, parent, settlement and encounter check are hidden stores none of them.
-  it.fails('stores details and notes without what the entry hides', async () => {
+  it('stores details and notes without what the entry hides', async () => {
     const place = await make();
     const row = world.tables.places.find((p) => p.id === place.id)!;
     expect(row.pack_key).toBeNull();
@@ -84,7 +84,7 @@ describe('a place made from a pack entry with a hidden part', () => {
   });
 
   // Purpose: a place made from such an entry, then put through an Update that changes the entry, takes the new words and is not kept as edited.
-  it.fails('is refreshed by an Update, not kept as edited', async () => {
+  it('is refreshed by an Update, not kept as edited', async () => {
     await make();
     const read = await loadMadePlaces(db, 'pack-fen', gm);
     if (!read) throw new Error('The made places could not be read.');

@@ -201,11 +201,15 @@ export async function loadRecentPlaceRows(db: Db, campaignId: string, limit = 8)
 
 /**
  * The attached packs' places as the picker lists them (M8b slice 0, pull request 2): a few fields of each location
- * entry (never its GM side; the GM's device alone reads them), with the pack's name and kind. Null if it couldn't be
- * loaded. Cached per campaign while the campaign's packs don't change (`forgetPackPlaces`).
+ * entry as this person may read them (the shared read lays a field the pack hides over for the GM: a place's number,
+ * its parent), with the pack's name and kind. Null if it couldn't be loaded. Kept per person and campaign (review of
+ * #848, I3: a GM's list is never given to the next person signed in on the tab) while the campaign's packs don't
+ * change (`forgetPackPlaces`).
  */
 export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] | null> {
-  const cached = packPlacesCache.get(campaignId);
+  const { data: signedIn } = await db.auth.getSession();
+  const key = `${signedIn.session?.user.id ?? ''}:${campaignId}`;
+  const cached = packPlacesCache.get(key);
   if (cached) return cached;
   const links = await db.from('campaign_packs').select('pack_id, pack_name, packs(kind)').eq('campaign_id', campaignId).order('priority');
   if (links.error) return null;
@@ -236,12 +240,15 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
       ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
     });
   }
-  packPlacesCache.set(campaignId, out);
+  packPlacesCache.set(key, out);
   return out;
 }
+/** By `<user id>:<campaign id>`. */
 const packPlacesCache = new Map<string, PackPlace[]>();
-/** Forget the cached list (the campaign's packs changed, or a test). */
-export const forgetPackPlaces = (campaignId?: string) => (campaignId ? packPlacesCache.delete(campaignId) : packPlacesCache.clear());
+/** Forget the kept lists of a campaign, for everyone signed in on this device (its packs changed); all of them without one (a test). */
+export function forgetPackPlaces(campaignId?: string): void {
+  for (const key of [...packPlacesCache.keys()]) if (campaignId === undefined || key.endsWith(`:${campaignId}`)) packPlacesCache.delete(key);
+}
 
 /**
  * Each pack's format version, by pack id (lb-18, E-D2): the version its places' types are read by. A pack the reader
@@ -264,8 +271,9 @@ export async function loadFormatVersions(db: Db, packIds: readonly string[]): Pr
 export const withPlaceType = (data: Record<string, unknown>, formatVersion: number): Record<string, unknown> => ({ ...data, type: placeTypeOf(rawType(data.type), formatVersion) });
 
 /**
- * One location entry whole (its GM side included), for the pick, its `type` in the new words (`withPlaceType`): null
- * when it isn't there or can't be read.
+ * One location entry as this person may read it (the shared read: the GM gets its hidden part laid over), its `type` in
+ * the new words (`withPlaceType`): null when it isn't there or can't be read. The GM's place page and place card show
+ * it whole; a place made from it takes its readable part only (`composePackPlace`, `readablePart`).
  */
 export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
   const [found, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId }), loadFormatVersions(db, [packId])]);

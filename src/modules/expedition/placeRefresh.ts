@@ -8,7 +8,7 @@
 // shown to players keeps its words (D-1 A); the rest refresh, and the place is listed with the kept ones.
 import { replacedBy } from '../library/replaces.ts';
 import type { PackEntry } from '../library/packFile.ts';
-import { composePackPlace, type PackPiece, type PackPlaceEntry, type PackPlaceParts } from './placeFromPack.ts';
+import { composePackPlace, readablePart, type PackPiece, type PackPlaceEntry, type PackPlaceParts } from './placeFromPack.ts';
 import { NOTE_HEADINGS, type Piece, type PlaceNotes } from './placePlay.ts';
 
 /** A piece of a made place as stored, with whether any group has been shown it. */
@@ -140,10 +140,9 @@ function asStored(value: unknown): unknown {
   return Object.fromEntries(keys.map((key) => [key, asStored(given[key])]));
 }
 
-/** An entry's data as a place is made from it (loadPackPlaceEntry): as stored, without the parts `gmOnly` hides. */
+/** An entry's data as a place is made from it (`composePackPlace`): its readable part (`readablePart`), as stored. */
 function madeFromData(data: Record<string, unknown>): Record<string, unknown> {
-  const hidden = new Set(['gmOnly', ...(Array.isArray(data.gmOnly) ? data.gmOnly : [])]);
-  return asStored(Object.fromEntries(Object.entries(data).filter(([key]) => !hidden.has(key)))) as Record<string, unknown>;
+  return asStored(readablePart(data)) as Record<string, unknown>;
 }
 
 /** Each location by every id it goes by: its own, and an old one its `replaces` lists (the rename rule, replaces.ts). */
