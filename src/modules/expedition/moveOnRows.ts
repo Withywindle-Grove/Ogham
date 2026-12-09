@@ -104,9 +104,9 @@ const farNameOf = (read: MoveOnRead, id: string): string => read.farEnds.get(id)
 /**
  * The GM's destinations, one row a place, in the Locations' order (`byMapNumber`, Q1: no map number first, in the pack's
  * order of its links, then by number): every way of every link to it as a button; "Hidden from players" only when
- * every link to it is hidden; under one not shown, what its players read; the first obstacle met on its ways as the
- * row's warning. Where the far ends sit in more than one place, the rows stand under their names (WT1 A,
- * `areaSections`): the party's own Area first.
+ * every link to it is hidden (an opened `onlyAfter` way is not: #805 A); under one not shown, what its players read; the
+ * first obstacle met on its ways as the row's warning. Where the far ends sit in more than one place, the rows stand
+ * under their names (WT1 A, `areaSections`): the party's own Area first.
  */
 export function destinationsOf(read: MoveOnRead): DestinationOf[] {
   const rows = numberedDestinationsOf(read);
@@ -127,7 +127,8 @@ function numberedDestinationsOf(read: MoveOnRead): DestinationOf[] {
     const closedLink = links.find((l) => l.closed);
     const open = links.filter((l) => !l.closed);
     const met = open.find((l) => l.barrier && !l.locked)?.barrier ?? null;
-    const shown = shownOf(links.every((l) => l.route.hidden), far?.shown ?? false);
+    // An opened `onlyAfter` way is sent to players even when `hidden` (#805's ⚑ 1, ruled A, 9 Dec 2026).
+    const shown = shownOf(links.every((l) => l.route.hidden && !(l.route.onlyAfter && !l.closed)), far?.shown ?? false);
     return {
       id,
       number: far?.number ?? null,

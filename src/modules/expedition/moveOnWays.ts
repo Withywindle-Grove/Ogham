@@ -58,7 +58,7 @@ export function waysFrom(routes: readonly { route: Route; barrier: Barrier | nul
  * campaign has been at that place, on a visit not undone, in an expedition not undone; a route with `onlyAfter` only
  * once the GM has opened it (EB8, `opened`; read here when not given). Reads nothing more when no route waits. Null when
  * it can't be read. The GM's readers use it (Move on, the way out); the players' own read, `campaign_ways_on`, gates by
- * the same rules (20261209150000_eb8_805_way_states.sql): the id a route waits for and the id a place was made with are
+ * the same rules (20261209180000_elb_805_reveal_on_open.sql): the id a route waits for and the id a place was made with are
  * each read through the pack's renames (`loadRenames`).
  */
 export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[], renames: ReadonlyMap<string, string>, opened?: ReadonlySet<string>): Promise<T[] | null> {

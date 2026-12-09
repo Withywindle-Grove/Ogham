@@ -5,9 +5,9 @@
 //     way open already writes nothing more; a route with no lock is refused and nothing moves;
 //   * Open the way: one Simple line, the GM's; open already is refused; a route that waits for nothing is refused; Undo
 //     closes it, and it can be opened again;
-//   * hidden means hidden: a player is never sent a closed `onlyAfter` way, nor a `hidden` one once opened, and never a
-//     lock's key, note or state; once opened, the way is sent like any other; a player reads no row and no line of a
-//     way's state;
+//   * hidden means hidden: a player is never sent a closed `onlyAfter` way, nor a `hidden` way that waits for nothing,
+//     and never a lock's key, note or state; once opened, the way is sent like any other, `hidden` or not (#805's ⚑ 1,
+//     ruled A, 9 Dec 2026), and its Undo unsends it; a player reads no row and no line of a way's state;
 //   * a player and an outsider can't open a way or leave a lock open, through the app, the function or the table;
 //   * the logged command and its making match the app's.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,7 +45,8 @@ const NOTE = 'Iron-bound oak. Forced, it is heard in the yard.';
 const WAITS = 'when three lamps are lit';
 
 // From the Counting Room (6): the Customs Shed (4), a plain way; the Strongroom (7), behind a locked door the Iron key
-// opens; the Reed Gate (5), not open until three lamps are lit; the Water Stair (10), the same, and hidden besides.
+// opens; the Reed Gate (5), not open until three lamps are lit; the Water Stair (10), the same, and hidden besides; the
+// Bolt Hole (11), hidden and waiting for nothing.
 const quayPack = () => {
   const walk = [{ by: 'walk', name: 'Walk', value: 1, unit: 'turn' }];
   const read = readPackJson(
@@ -59,12 +60,14 @@ const quayPack = () => {
         { id: 'sq-strongroom', name: 'The Strongroom', type: 'area', key: '7', playerView: { text: 'Iron shelves.' } },
         { id: 'sq-gate', name: 'The Reed Gate', type: 'area', key: '5', playerView: { text: 'Reeds over the water.' } },
         { id: 'sq-stair', name: 'The Water Stair', type: 'area', key: '10', playerView: { text: 'Steps into the dark.' } },
+        { id: 'sq-bolt', name: 'The Bolt Hole', type: 'area', key: '11', playerView: { text: 'A crawl behind the ledgers.' } },
       ],
       routes: [
         { id: 'sq-route-shed', from: 'sq-counting', to: 'sq-shed', hidden: false, oneWay: false, travel: walk },
         { id: 'sq-route-strongroom', from: 'sq-counting', to: 'sq-strongroom', hidden: false, oneWay: false, travel: walk, barrier: { name: 'The strongroom door', extraTurns: 0, needsApproval: false, note: 'Banded.' }, locked: { keyItemId: 'sq-iron-key', note: NOTE } },
         { id: 'sq-route-gate', from: 'sq-counting', to: 'sq-gate', hidden: false, oneWay: false, travel: walk, onlyAfter: { note: WAITS } },
         { id: 'sq-route-stair', from: 'sq-counting', to: 'sq-stair', hidden: true, oneWay: false, travel: walk, onlyAfter: {} },
+        { id: 'sq-route-bolt', from: 'sq-counting', to: 'sq-bolt', hidden: true, oneWay: false, travel: walk },
       ],
     }),
   );
@@ -79,7 +82,7 @@ describe('locks and ways that open (EB8)', () => {
   let quay = '';
   let counting = '';
   let strongroom = '';
-  const route: Record<'shed' | 'strongroom' | 'gate' | 'stair', string> = { shed: '', strongroom: '', gate: '', stair: '' };
+  const route: Record<'shed' | 'strongroom' | 'gate' | 'stair' | 'bolt', string> = { shed: '', strongroom: '', gate: '', stair: '', bolt: '' };
   const ways = async (person: Person) => must(await person.db.rpc('campaign_ways_on', { campaign })) as WayRow[];
   const sent = async (person: Person) => (await ways(person)).filter((r) => r.group_number === 1).map((r) => r.route_id).sort();
   const rowIdOf = async (entryId: string) => must(await world.admin.from('library_entries').select('id').eq('pack_id', quay).eq('kind', 'route').eq('pack_entry_id', entryId).single()).id as string;
@@ -133,31 +136,34 @@ describe('locks and ways that open (EB8)', () => {
   }, 60_000);
 
   describe('hidden means hidden', () => {
-    it('a player is sent the open ways and the locked one, never a closed `onlyAfter` way, and nothing of a lock', async () => {
-      // Purpose: hard rule 5: the closed way is the gate's doing (the plain and the locked ways are sent beside it), and
-      // nothing a player reads of the ways on, or of the Scene, names the lock's key, its note, the obstacle's note or
-      // what opens a way; the GM's own reader leaves the closed way out too.
+    it('a player is sent the open ways and the locked one, never a closed `onlyAfter` way nor a hidden one, and nothing of a lock', async () => {
+      // Purpose: hard rule 5: the closed way is the gate's doing (the plain and the locked ways are sent beside it), a
+      // `hidden` way that waits for nothing is never sent, and nothing a player reads of the ways on, or of the Scene,
+      // names the lock's key, its note, the obstacle's note or what opens a way; the GM's own reader leaves the closed
+      // way out too, and offers the hidden one (the GM's alone).
       expect(await sent(world.playerA)).toEqual([route.shed, route.strongroom].sort());
       // A lock is an object (`"locked":{…}`); the marching order's own `"locked":false` is not a lock, so the scene's
       // whole payload is searched for the object, not the bare key.
       const theirs = JSON.stringify([await ways(world.playerA), must(await world.playerA.db.rpc('scene_for_players', { campaign }))]);
-      for (const words of ['sq-iron-key', 'Iron-bound', 'Banded', WAITS, '"locked":{', '"onlyAfter"', 'keyItemId', route.gate, route.stair]) expect(theirs).not.toContain(words);
-      expect(await gmOffers()).toEqual(['sq-route-shed', 'sq-route-strongroom']);
+      for (const words of ['sq-iron-key', 'Iron-bound', 'Banded', WAITS, '"locked":{', '"onlyAfter"', 'keyItemId', route.gate, route.stair, route.bolt]) expect(theirs).not.toContain(words);
+      expect(await gmOffers()).toEqual(['sq-route-bolt', 'sq-route-shed', 'sq-route-strongroom']);
     });
   });
 
   describe('Open the way (elb-7 A)', () => {
-    it('opens it for the campaign in one Simple line; the players are sent it; a hidden one stays unsent', async () => {
-      // Purpose: the GM's tap is one logged line of its own; from then the way is sent to a player like any other,
-      // and the GM's reader offers it; the hidden way, opened too, is still never sent (critique finding 9).
+    it('opens it for the campaign in one Simple line; the players are sent it, a hidden one too; a hidden way that waits for nothing stays unsent', async () => {
+      // Purpose: the GM's tap is one logged line of its own; from then the way is sent to a player like any other, and
+      // the GM's reader offers it; opening a way the pack also marks `hidden` reveals it too (#805's ⚑ 1, ruled A, 9 Dec
+      // 2026), while a `hidden` way with no `onlyAfter` is still never sent.
       const requestId = crypto.randomUUID();
       await ok(as(world.gm, openWay, { campaignId: campaign, packId: quay, route: 'sq-route-gate', label: '5. The Reed Gate' }, requestId));
       expect((await eventsOf(requestId)).map((e) => [e.type, e.target_table, e.level])).toEqual([['way.open', 'way_states', 'simple']]);
       expect(await standing('opened')).toEqual(['sq-route-gate']);
       expect(await sent(world.playerA)).toEqual([route.shed, route.strongroom, route.gate].sort());
-      expect(await gmOffers()).toEqual(['sq-route-gate', 'sq-route-shed', 'sq-route-strongroom']);
+      expect(await gmOffers()).toEqual(['sq-route-bolt', 'sq-route-gate', 'sq-route-shed', 'sq-route-strongroom']);
       await ok(as(world.gm, openWay, { campaignId: campaign, packId: quay, route: 'sq-route-stair', label: '10. The Water Stair' }));
-      expect(await sent(world.playerA)).not.toContain(route.stair);
+      expect(await sent(world.playerA)).toEqual([route.shed, route.strongroom, route.gate, route.stair].sort());
+      expect(await sent(world.playerA)).not.toContain(route.bolt);
       // The way sent says nothing of what opened it.
       expect(JSON.stringify(await ways(world.playerA))).not.toContain(WAITS);
     });
@@ -169,8 +175,10 @@ describe('locks and ways that open (EB8)', () => {
     });
 
     it('Undo closes it again, and it can be opened again', async () => {
-      // Purpose: the row is marked undone, never removed (hard rule 4); the players lose the way; a new opening stands.
+      // Purpose: the row is marked undone, never removed (hard rule 4); the players lose the way, the hidden one too
+      // (unsent again after its Undo, #805's ⚑ 1, ruled A); a new opening stands.
       expect(await undoNewest('way.open')).toMatchObject({ ok: true });
+      expect(await sent(world.playerA)).toEqual([route.shed, route.strongroom, route.gate].sort());
       expect(await undoNewest('way.open')).toMatchObject({ ok: true });
       expect(await standing('opened')).toEqual([]);
       expect((await states()).filter((s) => s.state === 'opened').every((s) => s.undone)).toBe(true);

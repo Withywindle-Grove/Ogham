@@ -4675,7 +4675,11 @@ export function createFakeDb(): FakeWorld {
         for (const r of tables.library_entries) {
           if (r.pack_id !== here.pack_id || r.kind !== 'route') continue;
           const whole = { ...((r.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === r.id)?.data ?? {}) as Row) };
-          if (!plainFalse(whole.hidden)) continue;
+          // EB8 (…_eb8_805_way_states.sql; elb-7 A): a route with `onlyAfter` (an object) waits for the GM to open it in
+          // this campaign; once opened it is sent even when `hidden` (#805's ⚑ 1, ruled A, …_elb_805_reveal_on_open.sql).
+          const waits = isPlainObject(whole.onlyAfter);
+          const opened = waits && tables.way_states.some((ws) => ws.campaign_id === campaign && ws.pack_id === here.pack_id && ws.route_entry_id === r.pack_entry_id && ws.state === 'opened' && !ws.undone);
+          if (!plainFalse(whole.hidden) && !opened) continue;
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
           const isHere = (named: unknown) => end(named) === here.pack_entry_id || end(named) === entryNow(here.pack_id, here.pack_entry_id);
           const leaves = isHere(whole.from);
@@ -4693,9 +4697,8 @@ export function createFakeDb(): FakeWorld {
             )
           )
             continue;
-          // EB8 (…_eb8_805_way_states.sql; elb-7 A): a route with `onlyAfter` (an object) is sent only once the GM has
-          // opened it in this campaign; a `hidden` one stays unsent either way (above).
-          if (isPlainObject(whole.onlyAfter) && !tables.way_states.some((ws) => ws.campaign_id === campaign && ws.pack_id === here.pack_id && ws.route_entry_id === r.pack_entry_id && ws.state === 'opened' && !ws.undone)) continue;
+          // A closed `onlyAfter` way is never sent (above, `waits`).
+          if (waits && !opened) continue;
           const farEntry = String(entryNow(here.pack_id, leaves ? end(whole.to) : end(whole.from)));
           const madeFrom = (entryId: string) => tables.places.filter((p) => p.campaign_id === campaign && p.pack_id === here.pack_id && p.pack_entry_id && entryNow(p.pack_id, p.pack_entry_id) === entryId && !p.undone);
           const far = byOwnId(madeFrom(farEntry).filter((p) => shownToGroup(p.id)), farEntry);
