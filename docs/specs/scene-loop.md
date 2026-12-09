@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 81's approval at 18:54 UTC). No interview: everything below was ruled at sitting A. The test seams: Further Notes, "Seams" (asked 2026-12-09).
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 81's approval at 18:54 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the four seams"; Further Notes, "Seams").
 loop: the scene loop (loop 7 of Francis's order of 8 Dec: after the encounter steps loop, before level-up; one spec)
 parent: #907
 rulings: docs/design/rulings/scene-loop-a-2026-12-09.md (sl-1 to sl-12); 09 lines in docs/09-new/claude-project-thread-bbnkxq.md. Earlier rulings read with them: la-4, la-6, la-7, la-13 (page 79, the players' Scene, the toast); mc-42, mc-42a, dp-4 (a proposed way's sheet and its queue, page 12); pw-1 (first play: a player's tap moves nothing; replaced by sl-1); mc-28b (what a player's ways hold); mc-49 (a place rule's icon button); mc-76 (the caller); p4s-2, sf-10, fxl-3 (shared knowledge); elb-6, elb-12 (encounter loop B: the lock's question, the crossing line); fx3-1 (no way back to an arrival place); B5 (rest as a shared flow); DG10 (the common player actions)
@@ -162,7 +162,7 @@ At the table on 8 Dec (F-001, F-002, F-003, F-013) the players' Scene showed a "
 
 ## Further Notes
 
-**Seams** (asked 2026-12-09): four existing seams, no new one: 1 the pack reader, 2 the commands and the database, 3 the drawn screens, 4 the real-browser layout suite.
+**Seams** (agreed by Francis on 2026-12-09, 18:58 UTC: "Yes, the four seams"): four existing seams, no new one: 1 the pack reader, 2 the commands and the database, 3 the drawn screens, 4 the real-browser layout suite.
 
 **⚑ for sitting B**
 - ⚑ 1: with no caller set, does Move on's tap say "The GM chooses a caller" (recommended), or does any player's tap ask the GM?
