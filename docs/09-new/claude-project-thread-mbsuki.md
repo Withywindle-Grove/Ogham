@@ -1,0 +1,1 @@
+- 2026-12-09 — [process] Fixes loop 3's spec written: `docs/specs/fixes-loop-3.md`, rows FX3-1 to FX3-17 (fx3-1 to fx3-14, pir-1 to pir-3, #791 from the fixes loop 2 retro's finding 1b); four existing seams; one migration (FX3-17, Home One) — Francis's `/to-spec`, 9 Dec
