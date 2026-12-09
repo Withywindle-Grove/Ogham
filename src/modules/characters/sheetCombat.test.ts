@@ -18,20 +18,20 @@ describe('the Combat tiles (sr-1)', () => {
   });
 });
 
-// #562 (M1): an invented class whose level 10 row stops the score's hit point modifier.
+// #562 (M1): an invented class whose level 5 row stops the score's hit point modifier.
 describe('the hit point caption where a class row stops the modifier (#562)', () => {
-  const fenKeeper = { progression: [{ level: 9, hitDice: '9d8' }, { level: 10, hitDice: '9d8+2', conModifierApplies: false }] };
+  const fenKeeper = { progression: [{ level: 4, hitDice: '4d6' }, { level: 5, hitDice: '4d6+1', conModifierApplies: false }] };
 
-  it('at level 9 (no flag) the caption names the modifier; at level 10 (flag false) the hit dice alone', () => {
+  it('at level 4 (no flag) the caption names the modifier; at level 5 (flag false) the hit dice alone', () => {
     // Purpose: from the row that says the modifier stops, the caption adds nothing wrong; the row before is as today.
-    expect(hpCaption({ ...filled, hitDice: '9d8' }, fenKeeper, 9, short)).toBe('9d8, MUS +1');
-    expect(hpCaption({ ...filled, hitDice: '9d8+2' }, fenKeeper, 10, short)).toBe('9d8+2');
+    expect(hpCaption({ ...filled, hitDice: '4d6' }, fenKeeper, 4, short)).toBe('4d6, MUS +1');
+    expect(hpCaption({ ...filled, hitDice: '4d6+1' }, fenKeeper, 5, short)).toBe('4d6+1');
   });
 
   it('a pack with no flag at all keeps the modifier at every level', () => {
     // Purpose: a pack that never says the modifier stops reads as today.
-    const plain = { progression: [{ level: 9, hitDice: '9d8' }, { level: 10, hitDice: '9d8+2' }] };
-    expect(hpCaption({ ...filled, hitDice: '9d8+2' }, plain, 10, short)).toBe('9d8+2, MUS +1');
+    const plain = { progression: [{ level: 4, hitDice: '4d6' }, { level: 5, hitDice: '4d6+1' }] };
+    expect(hpCaption({ ...filled, hitDice: '4d6+1' }, plain, 5, short)).toBe('4d6+1, MUS +1');
   });
 });
 

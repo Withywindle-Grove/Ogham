@@ -134,6 +134,7 @@ describe('creation.redo', () => {
     const before = JSON.parse(JSON.stringify(tam(id)));
     expect(await runCommand(registry, world.db, user, redoCreation, { character: ref, choice: witch, fields: { background: '' } })).toMatchObject({ ok: true });
     expect(linesOf(id)).toEqual(['l-rope']);
+    // Any row: this test makes one redo only.
     const eventId = await latestChange(world.db, campaign, 'creation.redo', me, null);
     expect(eventId).not.toBeNull();
     expect(await runCommand(registry, world.db, user, undoChange, { campaignId: campaign, eventId: eventId!, authorUserId: me })).toMatchObject({ ok: true });

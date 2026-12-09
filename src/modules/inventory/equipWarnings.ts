@@ -47,8 +47,7 @@ export const inWeaponCategory = (item: unknown): boolean => isRecord(item) && is
  */
 export function isListedWeapon(item: Value): boolean {
   if (!isRecord(item)) return false;
-  const { category } = throughBase(item);
-  if (isAmmunition(category) || !isWeaponCategory(category)) return false;
+  if (!inWeaponCategory(item) || isAmmunition(throughBase(item).category)) return false;
   return isRecord(item.weapon) || strings(item.weaponTags).length > 0;
 }
 

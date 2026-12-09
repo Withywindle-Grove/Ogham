@@ -160,7 +160,8 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
     void once(async () => {
       const itemIds = resetIds(rows);
       // One of this shop's stock rows the reset puts back on "?" (#711): Undo takes back this shop's reset, not another's.
-      const resetRow = read.lines.find((l) => itemIds.includes(l.itemId))?.id ?? '';
+      // Only a row not on "?" yet: reset_shop_stock leaves the others as they are, so they get no event (review of #784).
+      const resetRow = read.lines.find((l) => l.answer !== 'undecided' && itemIds.includes(l.itemId))?.id ?? '';
       if (itemIds.length === 0) return show({ text: 'Nothing here has a chance to roll, so nothing goes back on “?”.' });
       const done = await runCommand(registry, db, user, resetStock, { campaignId, serviceId: shop.stockKey, day, itemIds });
       if (!done.ok) return show({ text: done.message, error: true });

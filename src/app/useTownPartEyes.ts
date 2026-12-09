@@ -53,11 +53,11 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
         changed();
         if (!done.ok) return show({ text: done.message, error: true });
         // This part's own show row (#711): Undo shows this part again, not another part hidden after it.
-        const on = await townPieceShowOf(db, visitId, part.id);
+        const showRow = await townPieceShowOf(db, visitId, part.id);
         return show({
           text: `Hidden from players: ${what}`,
           onUndo: () =>
-            void undoLatest(registry, db, user, campaignId, hideTownPiece.name, on).then((undone) => {
+            void undoLatest(registry, db, user, campaignId, hideTownPiece.name, showRow).then((undone) => {
               changed();
               const notUndone = whyNotUndone(undone);
               if (notUndone) show({ text: notUndone, error: true });

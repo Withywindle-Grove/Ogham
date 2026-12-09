@@ -388,7 +388,10 @@ export function CarrierItems({
                   const offReason = offReasonOf(line.name, now.off);
                   // A weapon's modes (ah-3, G-211): the one in use feeds the figure, its parts and the rules that bear; its
                   // stack is looked for in everything the character carries.
-                  const item = { ...(entry?.data ?? {}), ...line.details, category: line.category };
+                  // Its base rides along (pp-6, #561), so the rule die reads the category through it, as the class's list does.
+                  const baseId = (line.details as Record<string, unknown>).baseId;
+                  const base = typeof baseId === 'string' && baseId ? (items.find((e) => e.packEntryId === baseId)?.data ?? null) : null;
+                  const item = { ...(entry?.data ?? {}), ...line.details, category: line.category, ...(base ? { base } : {}) };
                   const modes = atHand ? weaponModesOf(item) : null;
                   // The chosen mode is the line's own (Design on #569: shared and logged).
                   const state = modes ? modeState(modes, line.modeId ?? null, allLines, carrier.actorId) : null;
