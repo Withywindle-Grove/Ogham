@@ -219,7 +219,7 @@ const pair4 = (a, b, la, lb) => `<div class="pair"><div><p>${la} light</p>${a('l
 document.getElementById('out').innerHTML = `
 <h1>Page 80: the device copy and every tap at once, sitting A</h1>
 <div class="note">
-<p><b>Drawn 2026-12-09, not approved.</b> For the intent <code>../../intents/speed-device-copy-2026-12-09.md</code> (Francis: “When I say fast I want 10x speed. I want as close to immediate as we can get”). Rulings of this page: <code>../../rulings/device-copy-a-2026-12-09.md</code>. Each ${F} is a question put to Francis; the frames draw Claude’s recommended answer until he rules. Francis approves the tablet landscape (A to C); the phone (P) is Claude’s, after <code>impeccable audit</code>. The PC does not differ from the tablet here, so it is not drawn.</p>
+<p><b>Drawn 2026-12-09, not approved.</b> For the intent <code>../../intents/speed-device-copy-2026-12-09.md</code> (Francis: “When I say fast I want 10x speed. I want as close to immediate as we can get”). Rulings of this page: <code>../../rulings/device-copy-a-2026-12-09.md</code>. Five questions were put to Francis one at a time, dc-1 to dc-5, all ruled 2026-12-09. Francis approves the tablet landscape (A to C); the phone (P) is Claude’s, after <code>impeccable audit</code>. The PC does not differ from the tablet here, so it is not drawn.</p>
 <p><b>What this page adds to page 71.</b> Page 71 (pst-1 to pst-14) already draws a refused tap, a tap that waits, last content while fresh data arrives, no answer, and access taken away. This page re-uses all of them. New here: the campaign opens from what this device saw last time (A), start-up goes straight into the last campaign (B), and the GM’s Next day shows at once with its consequences following (C). Nothing on this page is a new part: the info pill, the waiting tag, the toast, the fade and the error toast are page 71’s.</p>
 <p><b>Speed (measured 9 Dec on the PC, WebKit, test project; grimoire-notes <code>scratch/performance-2026-12-09/notes.md</code>).</b> A player’s campaign opens in 4.3 to 4.6 s the first time and 1.3 to 1.7 s after; the GM’s Next day shows in 1.4 to 1.9 s; a tap shown at once (give an item) shows in 0.05 s. The targets of this page: any open after the first under 0.3 s; every tap under 0.1 s.</p>
 <p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam Siltwater; Ash; the coin is herons; the Reed Marches and the Drowned Steps. Hard rule 10: no confirm, no disabled button, toast and Undo.</p>
@@ -227,15 +227,15 @@ document.getElementById('out').innerHTML = `
 
 <h1>A. Open from the device (tablet landscape)</h1>
 ${frame('80-A1', '<b>Opened from the device.</b> Wren’s player taps the Reed Marches on Your campaigns. The Player tab shows at once, from what this device saw last time, at full strength and tappable. It is the built screen: the point is that nothing else shows. Behind it the store reads again; values that changed change in place, with no mark (page 71, pst-3). Target: under 0.3 s.', pair(A1))}
-${frame('80-A2, A2t', '<b>The refresh is slow.</b> Under 1 s nothing shows. After 1 s the ⓘ “Catching up…” pill stands in the header (pst-3), until the fresh values are in. <b>Tapped</b> (A2t), its sentence, reworded ' + F + ': “' + SAY + '” pst-6 said the values were from this session; with a copy on the device they can be from last week, so the words say “last time”. No date and no age are shown: the pill goes when the fresh values come.', pair4(A2, A2t, 'A2', 'A2t'))}
-${frame('80-A3a, A3b', '<b>Something hidden since</b> ' + F + ' (hard rule 5). Between two sessions the GM took back the Map of the Drowned Steps. A3a: the copy shows it for a moment, as this device saw it. A3b: the refresh answers and the row goes, silently: no fade, no toast, no word (pst-5, pst-8: a mark would hint at what was hidden). Usually under 1 s. Drawn as Claude recommends: a named exception to hard rule 5, “the device copy shows what this person was last sent, until the first refresh”. If Francis rules “check first”, A3a is never seen and A1 waits about 0.5 to 1 s.', pair4(A3a, A3b, 'A3a', 'A3b'))}
+${frame('80-A2, A2t', '<b>The refresh is slow.</b> Under 1 s nothing shows. After 1 s the ⓘ “Catching up…” pill stands in the header (pst-3), until the fresh values are in. <b>Tapped</b> (A2t), its sentence, reworded (dc-4, Francis): “' + SAY + '” pst-6 said the values were from this session; with a copy on the device they can be from last week, so the words say “last time”. No date and no age are shown: the pill goes when the fresh values come.', pair4(A2, A2t, 'A2', 'A2t'))}
+${frame('80-A3a, A3b', '<b>Something hidden since</b> (dc-1, Francis: “Show at once”; hard rule 5). Between two sessions the GM took back the Map of the Drowned Steps. A3a: the copy shows it for a moment, as this device saw it. A3b: the refresh answers and the row goes, silently: no fade, no toast, no word (pst-5, pst-8: a mark would hint at what was hidden). Usually under 1 s. A named exception to hard rule 5: “the device copy shows what this person was last sent, until the first refresh”.', pair4(A3a, A3b, 'A3a', 'A3b'))}
 ${frame('80-A4', '<b>The first open on this device</b> (no copy yet, or after sign-out). As built: one “Opening…” until the store’s first read. A3 of the speed batch (the setting rules in one read) brings this from 4.3 s to about 1.5 s; it does not reach 0.3 s, and nothing here pretends it does.', pair(A4))}
 
 <h1>B. Start-up opens the last campaign (tablet)</h1>
-${frame('80-B1', '<b>Straight into the last campaign</b> ' + F + '. Wren’s player opens the app: it goes straight to the campaign and tab they were on last, from the device (A1), with no stop on Your campaigns. The screen is the built Player tab; the way to the list is where it is today, the campaign’s name at the top left (“‹ The Reed Marches”). Today’s reload into a new version already does this (<code>keptPlace</code>, <code>SignedIn.tsx</code>); here it holds for every start. A campaign gone since opens its copy, then empties as page 71 draws it (pst-5, frame 71-E2: “You can no longer see this.” and “See your campaigns”). Signed out, or another person signed in: Your campaigns, as today.', pair(B1))}
+${frame('80-B1', '<b>Straight into the last campaign</b> (dc-5, Francis: “Straight in”). Wren’s player opens the app: it goes straight to the campaign and tab they were on last, from the device (A1), with no stop on Your campaigns. The screen is the built Player tab; the way to the list is where it is today, the campaign’s name at the top left (“‹ The Reed Marches”). Today’s reload into a new version already does this (<code>keptPlace</code>, <code>SignedIn.tsx</code>); here it holds for every start. A campaign gone since opens its copy, then empties as page 71 draws it (pst-5, frame 71-E2: “You can no longer see this.” and “See your campaigns”). Signed out, or another person signed in: Your campaigns, as today.', pair(B1))}
 
 <h1>C. The GM’s Next day at once (tablet)</h1>
-${frame('80-C1', '<b>At the tap</b> ' + F + '. The GM taps Next day. The new day shows at once in the Scene’s heading, with the toast and Undo (the toast’s words are the new day). Target: under 0.1 s; today 1.4 to 1.9 s.', pair(C1))}
+${frame('80-C1', '<b>At the tap</b> (dc-3, Francis: “New time at once”; Next turn the same). The GM taps Next day. The new day shows at once in the Scene’s heading, with the toast and Undo (the toast’s words are the new day). Target: under 0.1 s; today 1.4 to 1.9 s.', pair(C1))}
 ${frame('80-C2', '<b>The consequences follow.</b> The light, the camp and the rations are worked out by the database. Under 1 s nothing shows; after 1 s each line still waiting gets the dashed “waiting” tag (pst-2), and it goes when the line has its new value.', pair(C2))}
 ${frame('80-C3', '<b>Settled.</b> The lantern burnt out in the night, the camp packed up and everyone rested, one day of rations eaten. Values change in place. The toast and its Undo are the one Next day (Undo takes back the day and all of this, as today).', pair(C3))}
 ${frame('80-C4', '<b>No answer.</b> The day goes back to the evening with the fade (pst-8), and the error toast says the tap did not count (pst-9). Tapping Next day again is the retry. A refusal reads the same way with its own reason.', pair(C4))}
@@ -249,7 +249,7 @@ ${frame('80-P2, P3', '<b>P2</b> after the refresh, the hidden map gone (A3b): 99
 <tr><th>Target</th><th>The path, with numbers</th><th>Reachable?</th></tr>
 <tr><td>Any open after the first, under 0.3 s (A1)</td><td>Read the slices from IndexedDB (the setting rules’ own copy is about 600 kB and reads in tens of ms on the PC) and draw the tab (a tab drawn from nothing: about 0.25 s, measured). No network on the path.</td><td>Yes on the PC; a tablet is not measured yet. The ticket times it in the kit.</td></tr>
 <tr><td>Start-up to the last campaign (B1), under 1 s</td><td>Load the app from cache 0.46 s (measured), then today <code>auth/v1/user</code> 0.54 to 0.59 s before anything. With the signed-in person read from the device (speed batch, item 8): about 0.46 s plus A1.</td><td>Yes, only after the speed batch’s item 8. Without it about 1.3 s.</td></tr>
-<tr><td>Every tap under 0.1 s</td><td>A tap with a prediction shows in 0.05 s (give, measured). 229 commands exist; 3 have a prediction today. Each one needs its own, written by hand.</td><td>Yes per tap; the number of taps is the size of the loop ${F}.</td></tr>
+<tr><td>Every tap under 0.1 s</td><td>A tap with a prediction shows in 0.05 s (give, measured). 229 commands exist; 3 have a prediction today. Each one needs its own, written by hand.</td><td>Yes per tap. This loop: the table’s taps, about 30 (dc-2); the rest later.</td></tr>
 <tr><td>The GM’s Next day under 0.1 s (C1)</td><td>The GM’s Scene is not on the store (80 to 94 requests a tap). The prediction needs the GM’s clock and the lines it touches in a store slice of their own.</td><td>Yes with a small GM clock slice; the rest of the GM’s Scene stays for its own loop.</td></tr>
 <tr><td>The first open on a device (A4)</td><td>4.3 to 4.6 s today; the setting rules in one read: about 1.5 s.</td><td>Not 0.3 s. Not a target of this loop.</td></tr>
 <tr><td>Someone else’s change on my screen</td><td>2.6 to 5 s today; out of this loop (the push needs a spike).</td><td>Not in this loop.</td></tr>
@@ -264,15 +264,43 @@ ${frame('80-P2, P3', '<b>P2</b> after the refresh, the hidden map gone (A3b): 99
 <tr><td>Messy data</td><td>0 hit points (P1), 999 herons and a 46-letter name (P2, P3).</td></tr>
 <tr><td>Every state</td><td>First open with nothing (A4), from the copy (A1), slow (A2), hidden since (A3), partial (C2), settled (C3), no answer (C4). Offline and access taken away: page 71 (D3, E1, E2).</td></tr>
 <tr><td>One accent button</td><td>Next day on the GM’s Scene; none on the Player tab; Add item on the Pack.</td></tr>
-<tr><td>Hard rule 5</td><td>A3 is the one place a hidden thing can show; it is a question (${F}).</td></tr>
+<tr><td>Hard rule 5</td><td>A3 is the one place a hidden thing can show; ruled dc-1.</td></tr>
 <tr><td>Not drawn</td><td>Motion. Undo of Next day shown at once (it is the same: the day goes back at once, the rest follows).</td></tr>
 </table>
 
 <h1>Findings (impeccable critique)</h1>
-<div class="note" id="findings"><p>To be run before the page goes to Francis.</p></div>
+<div class="note" id="findings">
+<p><b>Run by Claude (Opus), 2026-12-09, on the first drawing.</b> <code>impeccable critique</code> on the tablet frames (A1 to C4), <code>impeccable audit</code> on the phone frames (P1 to P3) at 375 px, light and dark, looked at in the page’s own pictures. Mode: Operate (a calm screen at the table). Personas: a player opening the app between sessions; the GM moving the day on mid-talk; a player on a phone, thumb already moving to a row.</p>
+<table class="sc">
+<tr><th>Heuristic</th><th>Score</th><th>Why</th></tr>
+<tr><td>Visibility of system status</td><td>3</td><td>The pill and the waiting tags say what is still coming, after 1 s. Lost point: a copy from last week looks the same as a fresh screen for that first second (finding 1).</td></tr>
+<tr><td>Match with the players’ words</td><td>4</td><td>“Day 15 of Thaw, morning.” is the table’s own words; the pill’s sentence says “last time”, not “cache”.</td></tr>
+<tr><td>User control and freedom</td><td>3</td><td>Undo on Next day; the way to Your campaigns stays at the top left (B1). Lost point: a row that vanishes can move the one under a finger (finding 2).</td></tr>
+<tr><td>Consistency</td><td>4</td><td>Every part and word is page 71’s, except the pill’s sentence.</td></tr>
+<tr><td>Error prevention</td><td>3</td><td>A tap on a value from the copy before the refresh may be refused (finding 1); C2 shows the new day beside last night’s lines for up to a few seconds (finding 3).</td></tr>
+<tr><td>Recognition over recall</td><td>4</td><td>Nothing to remember; the last campaign comes to you.</td></tr>
+<tr><td>Flexibility and efficiency</td><td>4</td><td>One tap fewer at every start (B1); Next day needs no wait.</td></tr>
+<tr><td>Minimal design</td><td>4</td><td>No new part; nothing shows under 1 s.</td></tr>
+<tr><td>Error recovery</td><td>3</td><td>No answer and refusals follow pst-1 and pst-9; the retry is the control itself.</td></tr>
+<tr><td>Help</td><td>3</td><td>The pill’s one sentence; nothing else needed.</td></tr>
+<tr><td><b>Total</b></td><td><b>35 of 40</b></td><td></td></tr>
+</table>
+<p><b>What works.</b> The fast path adds nothing to look at: the screen is simply there. The page re-uses page 71 for every slow, refused or emptied case, so the build has no new part.</p>
+<p><b>Findings, by priority.</b> Pick by number.</p>
+<table class="sc">
+<tr><th>#</th><th>Frames</th><th>What</th><th>Fix proposed</th><th>Whose</th></tr>
+<tr><td>1</td><td>A1, A2</td><td>In the first second a copy from last week looks like a fresh screen. A player may tap − on a hit-point value that the GM changed since.</td><td>No drawing change. For the spec: a tap made on the copy before the first refresh carries the value’s version, so the database refuses a stale one and pst-1’s error toast says where things stand. Command: <code>harden</code>.</td><td>For the spec</td></tr>
+<tr><td>2</td><td>A3b, P2</td><td>When a hidden row goes, the rows under it move up 54 px. A thumb on its way to Party stash may land on Add item’s row.</td><td>Accept: it happens once, in the first second after an open, and only when something was hidden since. Keeping a blank gap would hint at what was hidden (hard rule 5). Command: <code>harden</code>.</td><td>Note only</td></tr>
+<tr><td>3</td><td>C2, P3</td><td>The heading says morning while the light still reads “2 hours left” for up to a few seconds. The waiting tag marks it, but the two can read as a contradiction.</td><td>Keep the tags (pst-2). For the spec: where the device can work out a line itself (a lantern’s hours, a ration count), predict it too, so fewer lines wait. Command: <code>clarify</code>.</td><td>For the spec</td></tr>
+<tr><td>4</td><td>A2t, P1t</td><td>“Fresh values are on the way.” is 12 words with the first sentence; on the phone it takes two lines and pushes the page down after a tap (as pst-12 rules).</td><td>Kept to Francis’s choice of words (dc-4). Command: <code>clarify</code>.</td><td>Francis (dc-4)</td></tr>
+<tr><td>5</td><td>B1</td><td>The phone’s way back to Your campaigns is in ≡ (as built), not drawn here.</td><td>Drawing only: the phone keeps the built drawer. No change.</td><td>Note only</td></tr>
+</table>
+<p><b>Phone audit (P1 to P3, 375 by 812).</b> Measured in the browser: no frame overflows sideways; every button and row is 44 px or more; 0 hit points, 999 herons and the 43- and 46-letter names wrap and fit; the pill takes the bar’s title place, so the page does not move when it comes. Contrast: page 71’s tokens and pairs, measured there (5.65:1 or better). No phone issue blocks approval.</p>
+<p>Not checked here: motion, a real screen reader, and any tablet’s real speed.</p>
+</div>
 
 <h1>Left open</h1>
-<p class="note" id="open">The ${F} questions, put to Francis one at a time: 1, a copy shown before the server’s check (A3); 2, which taps this loop shows at once; 3, Next day at once (C); 4, the pill’s words while refreshing (A2t); 5, straight into the last campaign (B1).</p>
+<p class="note" id="open">No ⚑ left: dc-1 to dc-5 ruled by Francis, 2026-12-09. The tablet frames (A to C) wait for his approval; the phone frames (P) are Claude’s, audited above.</p>
 `;
 </script>
 </body>
