@@ -9,7 +9,7 @@ import { APP_WHY, languageText, packWhy, settingLanguages, stepGuide, stepTitle,
 import type { FieldDefinition, FieldValues } from '../modules/characters/fields.ts';
 import { languageApprovals, languagesLine, languagesPlan, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { APP_HELP, withStepApprovals } from '../modules/characters/creationSteps.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';

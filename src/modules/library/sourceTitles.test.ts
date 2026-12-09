@@ -5,7 +5,7 @@
 //   Every `source` in an entry's data is titled, nested ones and class-keyed ones too, and nothing else changes.
 //   The "pack, page" line doesn't repeat the pack's name when the source already names its book.
 import { describe, expect, it } from 'vitest';
-import { settingFrom } from '../../app/campaignSetting.ts';
+import { settingInPlay } from './settingInPlay.ts';
 import type { CampaignPack } from './campaignPacks.ts';
 import { packAndPage, readSourceTitles, tidyPage, titledData, titledSource } from './sourceTitles.ts';
 
@@ -65,7 +65,7 @@ describe("the campaign's setting (T6)", () => {
     const link = (packId: string, priority: number, sourceTitles?: Record<string, string>): CampaignPack => ({
       id: `link-${packId}`, campaignId: 'c', packId, name: packId, shortName: packId, version: '1', kind: 'setting', optionChoices: {}, priority, overrides: {}, campaignHomebrew: false, ...(sourceTitles ? { sourceTitles } : {}),
     });
-    const setting = settingFrom(
+    const setting = settingInPlay(
       [link('heron', 2, { i3: 'The Heron Almanac, issue 3' }), link('fen', 1)],
       [
         { packId: 'heron', kind: 'class', packEntryId: 'reed-warden', name: 'Reed Warden', data: { id: 'reed-warden', name: 'Reed Warden', source: 'i3 p. 8' } },

@@ -20,7 +20,8 @@ import { modeById, optionOn, readExploration } from '../modules/expedition/modes
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadScene, type Expedition } from '../modules/expedition/play.ts';
-import { loadCampaignSetting, settledChoices, type CampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { PlaceLine } from './PlaceCard.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';

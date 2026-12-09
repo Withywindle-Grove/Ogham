@@ -66,7 +66,7 @@ import { useBackWord, useCreationLeave, useLeaveWord } from '../ui/creation.tsx'
 import { Note, WarningLine } from '../ui/parts.tsx';
 import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow, PrimeXpTable, ScoresStrip, ScoreTile, ScoreTiles, StartOverCallout, TradeChips } from '../ui/creation.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { choiceInPlay, groupChoice, type CampaignSetting } from './campaignSetting.ts';
+import { groupChoice, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronFitTo, patronNotOpen, patronRowLine, patronsFor } from '../modules/characters/patrons.ts';
 import { useCreationSplit } from './useWide.ts';
 
@@ -107,7 +107,7 @@ function methodsOf(setting: CampaignSetting): CreationMethod[] {
   const winner = groupChoice(setting, 'creation-method');
   const methods = creationMethods(
     setting.all.filter((e) => e.kind === 'option' && (!winner || (e.packEntryId === winner.optionId && e.packId === winner.packId))),
-    (optionId) => (winner && optionId === winner.optionId ? winner.choiceId : choiceInPlay(setting, optionId)),
+    (optionId) => (winner && optionId === winner.optionId ? winner.choiceId : settledChoices(setting)[optionId]),
   );
   return methodsToPick(methods);
 }
@@ -160,7 +160,7 @@ export function adjustShown(setting: CampaignSetting, choice: GuidedChoice | nul
 }
 
 /** The chosen choice of an option, as the campaign set it (else the option's default). */
-const optionChoice = (setting: CampaignSetting, optionId: string): string | undefined => choiceInPlay(setting, optionId);
+const optionChoice = (setting: CampaignSetting, optionId: string): string | undefined => settledChoices(setting)[optionId];
 
 /**
  * Whether a rule gated by an option applies (a start-over or re-roll rule's `option`, read from the pack): on unless

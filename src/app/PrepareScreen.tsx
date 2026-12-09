@@ -14,7 +14,7 @@ import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, Stepper } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { classListOf, patronInSetting } from './patronGarb.ts';
 import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';

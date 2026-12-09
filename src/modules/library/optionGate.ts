@@ -64,7 +64,7 @@ export function specParts(spec: unknown): SpecPart[] {
 
 /**
  * The key under which the campaign's choices hold one pack's option's choice in play (cl-1): the setting reader adds
- * one for each attached pack's option (campaignSetting.ts `withPackChoices`), so a cross-pack key reads that pack's
+ * one for each attached pack's option (settingChoices.ts `withPackChoices`), so a cross-pack key reads that pack's
  * switch. A pack not attached, or an option it lacks, has none: the key is off.
  */
 export const packChoiceKey = (packId: string, optionId: string): string => `${packId}:${optionId}`;

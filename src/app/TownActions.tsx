@@ -35,7 +35,7 @@ import { Icon, type IconName } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { forSale } from './AddItem.tsx';
 import { priceText } from '../modules/inventory/coinWords.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';

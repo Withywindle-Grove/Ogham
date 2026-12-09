@@ -50,7 +50,7 @@ import { StatusRingMark, StatusRingTap } from '../ui/StatusRing.tsx';
 import './LightSection.css';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useToast } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 

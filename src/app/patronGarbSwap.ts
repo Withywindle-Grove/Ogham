@@ -15,7 +15,7 @@ import { gearContextOf, piecesName, piecesOf, startingEquipment } from '../modul
 import { addItem, loadInventory, removeItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { bundleOf, copyOf } from './itemCopy.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext } from './EquipWarning.tsx';
 import { patronGarbFor, patronGarbGiven } from './patronGarb.ts';
 import { registry } from './services.ts';

@@ -29,7 +29,7 @@ import { titledData } from './sourceTitles.ts';
 
 // The module's whole interface in one place: the readers it settles the choices with, and the attached packs' value.
 export { attachedPacksOf, ruleSourcesOf, type AttachedPacks, type RuleSourcePack } from './attachedPacks.ts';
-export { choiceInPlay, choicesInPlay, choicesWithPackKeys, choiceWords, groupChoice, ruleChoiceKeys, settledChoices, withPackChoices } from './settingChoices.ts';
+export { choiceInPlay, choicesIfStored, choicesInPlay, choicesWithPackKeys, choiceWords, groupChoice, packChoiceOf, ruleChoiceKeys, settledChoices, withPackChoices } from './settingChoices.ts';
 
 export interface CampaignSetting {
   packs: CampaignPack[];

@@ -14,7 +14,7 @@ import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { readPackJson } from '../modules/library/packFile.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { settingFrom, type CampaignSetting } from './campaignSetting.ts';
+import { settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 
 const read = readPackJson(fixture);
 if (!read.ok) throw new Error(read.message);
@@ -40,7 +40,7 @@ function setting(optionChoices: Record<string, string> = {}): CampaignSetting {
     overrides: {},
     campaignHomebrew: false,
   };
-  return settingFrom([link], entries, {});
+  return settingInPlay([link], entries, {});
 }
 
 /** The campaign's fields as "Use this sheet layout" makes them from the pack's layout. */

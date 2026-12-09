@@ -25,7 +25,7 @@ import {
 } from "../modules/characters/nightRest.ts";
 import { limitedAbilities, slotsOf } from "../modules/characters/playState.ts";
 import { loadRestActors } from "../modules/characters/restLoad.ts";
-import type { CampaignSetting } from "./campaignSetting.ts";
+import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
 import { characterFigures } from "./fromSetting.ts";
 import "./NightRest.css";
 

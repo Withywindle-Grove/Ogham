@@ -52,8 +52,8 @@ import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
-import { choiceInPlay, choicesWithPackKeys, forgetCampaignSetting, loadCampaignSetting, ownEntriesOf, ruleChoiceKeys, type CampaignSetting } from './campaignSetting.ts';
-import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { choicesIfStored, ownEntriesOf, packChoiceOf, ruleChoiceKeys, ruleSourcesOf, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -225,7 +225,7 @@ export function RulesForCampaign({
     [setting],
   );
   const kindreds = useMemo(
-    () => (setting ? kindredReading(allowedKindreds, choicesWithPackKeys(setting), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
+    () => (setting ? kindredReading(allowedKindreds, settledChoices(setting), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
     [setting, allowedKindreds],
   );
   // What a change does to the allowed kindreds' abilities (ka-8), for the "Change <rule>?" pop-up: each kindred's
@@ -233,7 +233,7 @@ export function RulesForCampaign({
   // '' when nothing is gained or lost.
   const kindredChangeText = (plan: OptionsPlan): string => {
     if (!setting || allowedKindreds.length === 0) return '';
-    const read = (packs: readonly CampaignPack[]) => choicesWithPackKeys({ ...setting, packs });
+    const read = (packs: readonly CampaignPack[]) => choicesIfStored(setting, packs);
     const after = setting.packs.map((pack) => {
       const change = plan.changes.find((c) => c.linkId === pack.id);
       return change ? { ...pack, optionChoices: withMoved(pack.optionChoices, change.previous, change.next) } : pack;
@@ -442,9 +442,9 @@ export function RulesForCampaign({
   // (`settings.ruleGroups`), else the pack on top (one choice per group, 07; built in #283).
   const clashes = ruleClashes(shown, ruleGroupPicksOf(settings));
   // The choice a row's kindred line reads as current (ka-5): the row's own; on a row "Decided above", that pack's own
-  // choice in force (`choiceInPlay` with its pack id; Francis 2026-12-08), so the line says what is in play now.
+  // choice in force (`packChoiceOf`, from the settled choices; Francis 2026-12-08), so the line says what is in play now.
   const lineCurrent = (source: RuleSource, option: OptionalRule): string =>
-    (setting && decidedAbove(clashes, source.packId, option) ? choiceInPlay(setting, option.id, source.packId) : undefined) ?? choiceOf(option, source.choices);
+    (setting && decidedAbove(clashes, source.packId, option) ? packChoiceOf(setting, option.id, source.packId) : undefined) ?? choiceOf(option, source.choices);
   const whyBlocked = (option: OptionalRule) => (retired ? RETIRED_WORDS : option.changeLater === 'lock' ? `${option.name} can't change once the campaign has started.` : undefined);
 
   // A change of choices as it would be saved: each pack's (an add-on it hides back to its default, A1), the rules it

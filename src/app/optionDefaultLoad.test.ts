@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { OPTION_DEFAULT_CASES } from '../testing/optionDefaultCases.ts';
-import { settingFrom } from './campaignSetting.ts';
+import { settingInPlay } from '../modules/library/settingInPlay.ts';
 
 const load = (label: string) => ({ encumbrance: { coin: { tiers: [{ label, max: 400 }] } } });
 
@@ -16,6 +16,6 @@ describe("the load tiers with an optional rule's default", () => {
       option ? [{ packId: `pack-${i}`, kind: 'option', packEntryId: 'lamp-oil', name: 'Lamp oil', data: { id: 'lamp-oil', choices: [{ id: 'on' }, { id: 'off' }], replaces: ['lantern-oil'], ...option } }] : [],
     );
     const rulesSet: CampaignEntry = { packId: `pack-${rulesIn}`, kind: 'rulesSet', packEntryId: 'fen-oil', name: 'Fen oil', data: { id: 'fen-oil', ...load('Plain'), byOption: { 'lamp-oil=on': load('Lit') } } };
-    expect(settingFrom(links, [...options, rulesSet], null).encumbrance.coin?.tiers.map((t) => t.label)).toEqual([on ? 'Lit' : 'Plain']);
+    expect(settingInPlay(links, [...options, rulesSet], null).encumbrance.coin?.tiers.map((t) => t.label)).toEqual([on ? 'Lit' : 'Plain']);
   });
 });

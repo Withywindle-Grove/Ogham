@@ -1,9 +1,9 @@
-// A supplement's patch into the setting's lists, read through settingFrom as the app builds the campaign's rules (cl-3,
+// A supplement's patch into the setting's lists, read through settingInPlay as the app builds the campaign's rules (cl-3,
 // ZS-T1; spec creation-loop, seam 1; ticket #607). Invented packs only: Fen Rules (the setting) and The Reed Zine (a
 // supplement that changes the setting's Lantern Warden under its own option).
 import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
-import { settingFrom } from './campaignSetting.ts';
+import { settingInPlay } from '../modules/library/settingInPlay.ts';
 
 const entry = (packId: string, kind: CampaignEntry['kind'], id: string, name: string, data: Record<string, unknown> = {}): CampaignEntry => ({ packId, kind, packEntryId: id, name, data: { id, name, ...data } });
 const link = (packId: string, name: string, priority: number, choices: Record<string, string>): CampaignPack => ({
@@ -34,7 +34,7 @@ const zine = (change: Record<string, unknown>, kind = 'class'): CampaignEntry[] 
   entry('reed-zine', 'option', 'lamps', 'Lamps', { default: 'on', choices: [{ id: 'on', name: 'Lamps' }, { id: 'off', name: 'No lamps' }] }),
   entry('reed-zine', 'patch', 'warden-lamps', 'Warden lamps', { byOption: 'lamps=on', match: { kind }, change }),
 ];
-const settingWith = (entries: CampaignEntry[]) => settingFrom([link('fen-rules', 'Fen Rules', 1, {}), link('reed-zine', 'The Reed Zine', 2, { lamps: 'on' })], [...fen, ...entries], null);
+const settingWith = (entries: CampaignEntry[]) => settingInPlay([link('fen-rules', 'Fen Rules', 1, {}), link('reed-zine', 'The Reed Zine', 2, { lamps: 'on' })], [...fen, ...entries], null);
 const warden = (entries: CampaignEntry[]) => settingWith(entries).all.find((e) => e.kind === 'class' && e.packEntryId === 'lantern-warden')!;
 
 describe("a supplement's patch into the setting's lists (cl-3)", () => {

@@ -12,7 +12,7 @@ import { offeredConditions, type Condition } from '../modules/expedition/statusP
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import { isMinorCaster } from '../modules/library/minorCaster.ts';
 import type { Choices } from '../modules/library/options.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
 export interface CampFireType {

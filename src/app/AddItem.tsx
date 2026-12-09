@@ -19,7 +19,7 @@ import { BaseArmourChoice } from './BaseArmour.tsx';
 import { findHomebrewItem, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { homebrewItem } from './PackScreen.tsx';
 import { registry } from './services.ts';

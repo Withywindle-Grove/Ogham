@@ -1,11 +1,11 @@
 // Which pack's switch governs when two attached packs carry an option of the same id (dec-required-packs-and-pack-
 // choices-2026-11-13, "Not confirmed"). A test only: it states what happens today and changes nothing. Two invented
 // packs, Fen Rules and Moss Rules, each with the option "lantern-light" (Bright or Dim) and a rules set whose
-// `byOption` writes which choice it read. Read through settingFrom (the campaign's setting rules, as the app builds
+// `byOption` writes which choice it read. Read through settingInPlay (the campaign's setting rules, as the app builds
 // them), choiceInPlay and choicesInPlay (the single global reader), with the stack in both orders.
 import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
-import { choiceInPlay, choicesInPlay, settingFrom } from './campaignSetting.ts';
+import { choiceInPlay, choicesInPlay, settingInPlay } from '../modules/library/settingInPlay.ts';
 
 const option = (packId: string): CampaignEntry => ({
   packId,
@@ -39,9 +39,9 @@ const fenFirst = [option('pack-fen'), rulesSet('pack-fen', 'fen-rules-set'), opt
 const mossFirst = [option('pack-moss'), rulesSet('pack-moss', 'moss-rules-set'), option('pack-fen'), rulesSet('pack-fen', 'fen-rules-set')];
 
 /** Each rules set's lightNote, by rules set id, as the campaign's setting rules resolve it. */
-const notes = (packs: CampaignPack[], entries: CampaignEntry[]) => Object.fromEntries(settingFrom(packs, entries, null).rulesSets.map((r) => [String(r.id), r.lightNote]));
+const notes = (packs: CampaignPack[], entries: CampaignEntry[]) => Object.fromEntries(settingInPlay(packs, entries, null).rulesSets.map((r) => [String(r.id), r.lightNote]));
 /** The single global reader's choice. */
-const global = (packs: CampaignPack[], entries: CampaignEntry[]) => choiceInPlay(settingFrom(packs, entries, null), 'lantern-light');
+const global = (packs: CampaignPack[], entries: CampaignEntry[]) => choiceInPlay(settingInPlay(packs, entries, null), 'lantern-light');
 
 describe('two packs carry an option of the same id: what happens today', () => {
   // Fen Rules has Bright switched on, Moss Rules has Dim.
@@ -50,7 +50,7 @@ describe('two packs carry an option of the same id: what happens today', () => {
 
   // Purpose: the stack is resolved with both packs' option kept (an option is each pack's own), so the reader has two.
   it('keeps both packs’ option entries in the campaign’s setting rules', () => {
-    expect(settingFrom(fenOnTop, fenFirst, null).all.filter((e) => e.kind === 'option').map((e) => e.packId).sort()).toEqual(['pack-fen', 'pack-moss']);
+    expect(settingInPlay(fenOnTop, fenFirst, null).all.filter((e) => e.kind === 'option').map((e) => e.packId).sort()).toEqual(['pack-fen', 'pack-moss']);
   });
 
   // Purpose: the single global reader reads the switch of whichever pack's option comes first in the entries it is

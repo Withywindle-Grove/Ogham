@@ -23,7 +23,8 @@ import { readPackJson } from '../modules/library/packFile.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { Root } from './App.tsx';
-import { forgetCampaignSetting, settingFrom } from './campaignSetting.ts';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { settingInPlay } from '../modules/library/settingInPlay.ts';
 import { traitListCopy } from './homebrewAdds.ts';
 
 vi.mock('./services.ts', async () => {
@@ -99,7 +100,7 @@ describe('an ability gated by its option, as the campaign reads it (plf-11)', ()
   const link = (choice: 'on' | 'off'): CampaignPack => ({ id: 'link-1', campaignId: 'c-1', packId: 'fen', name: 'Fen sample', shortName: 'Fen', version: '0.1', kind: 'setting', optionChoices: { 'fen-lamp-skills': choice }, priority: 1, overrides: {}, campaignHomebrew: false });
   const names = (data: Row | undefined) => ((data?.abilities ?? []) as Row[]).map((a) => a.name);
   const lists = (choice: 'on' | 'off') => {
-    const setting = settingFrom([link(choice)], entries, {});
+    const setting = settingInPlay([link(choice)], entries, {});
     const of = (kind: string, id: string) => setting.all.find((e) => e.kind === kind && e.packEntryId === id);
     const ctx = { all: setting.all, rulesSets: setting.rulesSets, packName: () => 'Fen', scores: {}, label: (key: string) => key, raceRef: 'bog-folk', classRef: 'lantern-warden' };
     const popUp = (entry: { headings: readonly unknown[] } | null) => JSON.stringify(entry?.headings ?? []);
@@ -145,9 +146,9 @@ describe('a typed trait added to homebrew while a power is hidden (plf-11; hard 
     const entries = read.pack.entries.map((e) => ({ ...e, packId: 'fen' }));
     const fen = (choice: 'on' | 'off'): CampaignPack => ({ id: 'link-1', campaignId: 'c-1', packId: 'fen', name: 'Fen sample', shortName: 'Fen', version: '0.1', kind: 'setting', optionChoices: { 'fen-lamp-skills': choice }, priority: 1, overrides: {}, campaignHomebrew: false });
     const homebrew: CampaignPack = { id: 'link-hb', campaignId: 'c-1', packId: 'hb', name: 'The Ash Barrows homebrew', shortName: 'Homebrew', version: '1', kind: 'homebrew', optionChoices: {}, priority: 2, overrides: {}, campaignHomebrew: true };
-    const copy = traitListCopy(settingFrom([fen('on')], entries, {}), { listId: 'heron-signs', name: 'Marsh heron', note: '' });
+    const copy = traitListCopy(settingInPlay([fen('on')], entries, {}), { listId: 'heron-signs', name: 'Marsh heron', note: '' });
     if (!copy) throw new Error('No copy of the list.');
-    const after = settingFrom([homebrew, fen('off')], [...entries, { kind: 'traitList', packEntryId: 'heron-signs', name: 'Heron signs', data: copy, packId: 'hb' }], {});
+    const after = settingInPlay([homebrew, fen('off')], [...entries, { kind: 'traitList', packEntryId: 'heron-signs', name: 'Heron signs', data: copy, packId: 'hb' }], {});
     const [list] = traitListsOf(after.all);
     expect(list?.entries.map((e) => e.name)).toEqual(['Grey heron', 'Marsh heron']);
     expect(list?.entries[0]?.abilities?.map((a) => a.name)).toEqual(["Heron's patience", 'Heron lamp']);
