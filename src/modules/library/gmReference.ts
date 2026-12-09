@@ -21,6 +21,7 @@ import { groupActions, readPlayerActions } from '../expedition/playerActions.ts'
 import { sourceWords } from './sourceTitles.ts';
 import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
+import { ENCOUNTER_RULE_PATHS } from './encounterRules.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
 import { pursuitWithoutParts } from './situational.ts';
@@ -72,10 +73,10 @@ export const STANDARD_TITLES: Record<StandardPanel, string> = {
 const COMBAT_SECTIONS: readonly [path: string[], heading: string][] = [
   [['initiative'], 'Initiative'],
   [['surprise'], 'Surprise'],
-  [['procedures', 'encounter'], 'Encounters'],
   // 07 lets a rules set keep its encounter rules at the top level too (reference only); it doesn't say which wins
-  // when both are there, so both show, the procedure first (the area-4 re-check, 2026-11-04).
-  [['encounter'], 'Encounters'],
+  // when both are there, so both show, the procedure first (the area-4 re-check, 2026-11-04). The encounter run's rules
+  // pop-up reads the same paths (encounterRules.ts, ES1).
+  ...ENCOUNTER_RULE_PATHS.map((path): [string[], string] => [[...path], 'Encounters']),
   [['combat'], 'Fighting'],
   [['morale'], 'Morale'],
   [['death'], 'Death and dying'],

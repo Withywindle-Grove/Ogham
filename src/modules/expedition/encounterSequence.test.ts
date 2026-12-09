@@ -2,7 +2,7 @@
 // Every setting, creature, person, table and number here is invented.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { distanceModeOf, distanceOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
+import { distanceAfter, distanceModeOf, distanceOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
 import { pointToPoint, readMode, FALLBACK_MODES, type Mode } from './modes.ts';
 
 const fenSteps = [
@@ -191,6 +191,48 @@ describe("the distance's unit and numbers", () => {
     expect(readDistanceRoll('1d6')).toEqual({ count: 1, sides: 6, multiplier: 1, average: 3 });
     expect(readDistanceRoll('3d4*5')!.average).toBe(37);
     expect(readDistanceRoll('1d6 * 3')).toEqual({ count: 1, sides: 6, multiplier: 3, average: 10 });
+  });
+});
+
+describe('the distance when someone is surprised (es-1, ES1)', () => {
+  const wary = (roll: Record<string, unknown> = { distanceRollSurprised: '1d4 * 10' }) => readMode({ id: 'creep', step: { value: 1, unit: 'turn' }, distanceUnit: 'feet', distanceRoll: '1d8 * 10', ...roll })!;
+
+  // Purpose: the mode reader keeps the second roll exactly as the pack wrote it, beside the first.
+  it('keeps distanceRollSurprised as written', () => {
+    expect(wary()).toMatchObject({ distanceRoll: '1d8 * 10', distanceRollSurprised: '1d4 * 10' });
+    expect(wary({ distanceRollSurprised: ' 2d6+4 ' }).distanceRollSurprised).toBe('2d6+4');
+    expect(wary({ distanceRollSurprised: undefined })).not.toHaveProperty('distanceRollSurprised');
+  });
+
+  // Purpose: when the party, the other side or both are surprised, the field opens at the surprised roll's average and steps by its multiplier, flagged as that roll.
+  it("opens at the surprised roll's numbers when anyone is surprised", () => {
+    for (const surprise of ['party', 'others', 'both'] as const)
+      expect(distanceAfter(distanceOf(wary()), surprise), surprise).toEqual({ unit: 'feet', average: 25, step: 10, surprisedRoll: true });
+  });
+
+  // Purpose: with nobody surprised, or no surprise answer in this run, the numbers are the normal roll's, as built.
+  it('keeps the normal roll with Neither or no surprise answer', () => {
+    for (const surprise of ['neither', null, undefined] as const)
+      expect(distanceAfter(distanceOf(wary()), surprise), String(surprise)).toEqual({ unit: 'feet', average: 45, step: 10, surprisedRoll: false });
+  });
+
+  // Purpose: with no surprised roll, or one the app can't read, a surprise changes nothing: the numbers are as built.
+  it('keeps the normal roll when the surprised roll is missing or unreadable', () => {
+    for (const roll of [{}, { distanceRollSurprised: '2d6+4' }, { distanceRollSurprised: 'close' }, { distanceRollSurprised: '1d4 * 0' }])
+      expect(distanceAfter(distanceOf(wary(roll)), 'party'), JSON.stringify(roll)).toEqual({ unit: 'feet', average: 45, step: 10, surprisedRoll: false });
+  });
+
+  // Purpose: a readable surprised roll on a mode whose normal roll is missing still gives the surprised numbers, and Neither then opens empty, as built.
+  it('reads the surprised roll even without a normal one', () => {
+    const only = readMode({ id: 'm', step: { value: 1, unit: 'day' }, distanceRollSurprised: '1d6 * 10' })!;
+    expect(distanceAfter(distanceOf(only), 'both')).toEqual({ unit: 'yards', average: 35, step: 10, surprisedRoll: true });
+    expect(distanceAfter(distanceOf(only), 'neither')).toEqual({ unit: 'yards', average: null, step: 1, surprisedRoll: false });
+  });
+
+  // Purpose: the distance step the sheets read carries the surprised roll's numbers, so the sheet can open at them once the run's surprise answer is known.
+  it("carries the surprised roll's numbers on the distance step", () => {
+    const step = read({ mode: wary() }).find((s) => s.kind === 'distance');
+    expect(step?.kind === 'distance' && step.distance).toEqual({ unit: 'feet', average: 45, step: 10, whenSurprised: { average: 25, step: 10 } });
   });
 });
 

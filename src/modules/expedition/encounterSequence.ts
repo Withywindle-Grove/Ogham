@@ -2,13 +2,16 @@
 // `docs/design/rulings/encounter-loop-a-2026-12-05.md`; 07, Encounters and fights; 11 G-291 to G-293). One reader: given
 // the campaign's rules sets, the mode in play and the campaign's tables, it returns the steps to show, in order, each
 // with its kind, heading, words and source; for `actions` the reaction rows and the modifier column; for `distance`
-// the unit, the opening number and the size of a step. The sheets read this and nothing else. The free-form
-// `surprise`, `encounter` and `encounters` sections stay reference text (the GM reference screen); `wildEncounters`
-// is untouched. And one function for the other side's name. Nothing is written and nothing is rolled. Pure.
+// the unit, the opening number and the size of a step, and the surprised roll's (es-1; `distanceAfter` picks by the
+// run's surprise answer). The sheets read this and nothing else. The free-form `surprise`, `encounter` and
+// `encounters` sections stay reference text (the GM reference screen; the run's rules pop-up, encounterRules.ts);
+// `wildEncounters` is untouched. And one function for the other side's name. Nothing is written and nothing is
+// rolled. Pure.
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { methodOfArea, type AreaFields } from './areas.ts';
 import { isPartOfDay } from './clock.ts';
 import { isPointToPoint, modeById, type Mode } from './modes.ts';
+import type { SurpriseAnswer } from './encounterSteps.ts';
 import { readRow, rowLabel } from './tables.ts';
 
 /** The step kinds the app has a sheet for (enc-13). */
@@ -43,6 +46,16 @@ export interface DistanceNumbers {
   unit: string;
   average: number | null;
   step: number;
+  /** The mode's `distanceRollSurprised`, read (es-1): its average and step, used when anyone is surprised; absent with none readable. */
+  whenSurprised?: { average: number; step: number };
+}
+
+/** The numbers the field opens with in this run (`distanceAfter`), and whether they came from the surprised roll (its quiet line). */
+export interface DistanceOpening {
+  unit: string;
+  average: number | null;
+  step: number;
+  surprisedRoll: boolean;
 }
 
 interface StepBase {
@@ -147,7 +160,19 @@ export function readDistanceRoll(value: unknown): DistanceRoll | null {
 export function distanceOf(mode: Mode): DistanceNumbers {
   const unit = mode.distanceUnit ?? (isPointToPoint(mode) || mode.pace === 'turn' ? 'feet' : 'yards');
   const roll = readDistanceRoll(mode.distanceRoll);
-  return { unit, average: roll?.average ?? null, step: roll?.multiplier ?? 1 };
+  const surprised = readDistanceRoll(mode.distanceRollSurprised);
+  return { unit, average: roll?.average ?? null, step: roll?.multiplier ?? 1, ...(surprised ? { whenSurprised: { average: surprised.average, step: surprised.multiplier } } : {}) };
+}
+
+/**
+ * The distance field's numbers given this run's surprise answer (es-1; spec encounter-steps, ES1): with the party, the
+ * other side or both surprised and a readable surprised roll, its average and step, flagged; else (Neither, no answer
+ * in this run, no surprised roll) the numbers as built. The answer is the run's own, never one read from elsewhere.
+ */
+export function distanceAfter(numbers: DistanceNumbers, surprise: SurpriseAnswer | null | undefined): DistanceOpening {
+  const { unit, average, step, whenSurprised } = numbers;
+  const anyone = surprise === 'party' || surprise === 'others' || surprise === 'both';
+  return anyone && whenSurprised ? { unit, ...whenSurprised, surprisedRoll: true } : { unit, average, step, surprisedRoll: false };
 }
 
 /**

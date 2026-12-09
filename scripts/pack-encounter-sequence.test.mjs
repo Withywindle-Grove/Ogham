@@ -85,6 +85,28 @@ describe('the encounter loop fields in pack:check', () => {
     ]);
   });
 
+  // Purpose: a surprised distance roll the app can't read is noted (es-1), and a readable one beside a distanceRoll earns nothing.
+  it('notes a distanceRollSurprised the app cannot read', () => {
+    const pack = fen();
+    rules(pack).exploration.modes[0].distanceRollSurprised = '1d4 * 10';
+    expect(encounterSequenceNotes(pack)).toEqual([]);
+    rules(pack).exploration.modes[0].distanceRollSurprised = 'close by';
+    expect(encounterSequenceNotes(pack)).toEqual([
+      'rulesSets: "fen-rules", mode "creep": distanceRollSurprised "close by" can\'t be read; write "<n>d<sides>" or "<n>d<sides> * <multiplier>" ("1d4 * 10"). The distance would open from distanceRoll when someone is surprised.',
+    ]);
+  });
+
+  // Purpose: a surprised distance roll on a mode with no distanceRoll is noted (es-1): without someone surprised the distance opens empty.
+  it('notes a distanceRollSurprised on a mode with no distanceRoll', () => {
+    const pack = fen();
+    delete rules(pack).exploration.modes[0].distanceRoll;
+    rules(pack).exploration.modes[0].distanceRollSurprised = '1d4 * 10';
+    expect(encounterSequenceNotes(pack)).toEqual([
+      'rulesSets: "fen-rules", mode "creep": distanceRollSurprised has no distanceRoll beside it; when nobody is surprised the distance would open empty.',
+    ]);
+    expect(formatNotes(pack).filter((n) => /distanceRollSurprised/.test(n) && !/no distanceRoll beside it/.test(n))).toEqual([]);
+  });
+
   // Purpose: a distanceUnit or a shortName that isn't a short word is noted.
   it('notes a distanceUnit or shortName that is not a short word', () => {
     const pack = fen();
