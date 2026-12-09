@@ -30,4 +30,4 @@ Beside it, one shared read of library entries lays the GM's hidden part (`withHi
 - ⚑ Where "the setting in play" is written in `docs/04` (it has no glossary of domain words).
 
 ## Links (filled in later)
-Ruling: `docs/design/rulings/arch-pass-2-2026-12-02.md` (arch2-1 to arch2-3, arch2-5, arch2-7, arch2-8, arch2-10) · Plan: — · Pull request: — · Status report: —
+Ruling: `docs/design/rulings/arch-pass-2-2026-12-02.md` (arch2-1 to arch2-3, arch2-5, arch2-7, arch2-8, arch2-10) · Spec: `docs/specs/setting-in-play.md` (with `docs/intents/2026-12-09-arch-setting-in-play-same-everywhere.md`) · Pull request: — · Status report: —
