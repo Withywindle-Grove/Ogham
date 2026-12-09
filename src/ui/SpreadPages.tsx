@@ -2,8 +2,8 @@
 // P3, approved 2026-12-07): a class's or a kindred's spread as the book prints it, in pages, no tabs. The pages break
 // where the screen fills, by the clean-break rule (`pagesOf`, src/modules/library/spreadPages.ts): every block is drawn
 // once, out of sight, at the page's width, and measured; the page function says where each page ends. On a tablet and
-// a PC a 44 px chevron sits at each side of the words, none past either end, and the foot says "Page 1 of 3" beside the
-// pop-up's own button. On a phone (the sheet, under 700 px) the chevrons sit in the foot beside "1 of 4", in the
+// a PC a round 44 px chevron (es-5; mockup december/78, 78-3 and 78-P3) sits at each side of the words, none past
+// either end, and the foot says "Page 1 of 3" beside the pop-up's own button. On a phone (the sheet, under 700 px) the chevrons sit in the foot beside "1 of 4", in the
 // thumb's reach, and the sheet keeps one height on every page, the tallest page's, so the foot stays put (P3; the
 // audit's findings 22 and 23). A table whose first column is the level marks the character's own level's row bold;
 // a link mark is a link where the caller can open it (fx2-22), else its label. When the screen changes size the pages

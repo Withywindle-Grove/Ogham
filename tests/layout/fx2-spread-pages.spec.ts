@@ -53,6 +53,15 @@ const box44 = async (target: Locator) => {
   return box;
 };
 
+/** A round 44 px chevron (es-5): 44 by 44, its corners the pill's, so it reads as a circle. */
+const round44 = async (target: Locator) => {
+  const box = (await target.boundingBox())!;
+  expect(Math.round(box.width)).toBe(44);
+  expect(Math.round(box.height)).toBe(44);
+  expect(await target.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(22);
+  return box;
+};
+
 /** The page count in the foot: "Page 2 of 4" (tablet, PC) or "2 of 4" (phone), as numbers. */
 const pageCount = async (dialog: Locator) => {
   // One page: no count and no chevrons.
@@ -84,7 +93,6 @@ for (const size of SIZES) {
       } else {
         // A side chevron, outside the words, at their right.
         expect(nextBox.x).toBeGreaterThanOrEqual(words.x + words.width);
-        expect(nextBox.height).toBeGreaterThanOrEqual(88);
       }
       await expect(dialog.getByText('From your setting’s rules: Fen sample, pp. 18 to 19.')).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
@@ -149,13 +157,40 @@ for (const size of SIZES) {
       await expect(dialog.getByRole('link', { name: 'Light and dark' })).toHaveCount(0);
     });
 
+    test(`es-5, 78-3${phone ? ', 78-P3' : ''}: the chevrons are round 44 px buttons, and nothing moves when the page turns (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openEntry(page, 'spread', size, scheme, /^Class: Lantern Warden/, 'Lantern Warden');
+      const { of } = await pageCount(dialog);
+      expect(of).toBeGreaterThanOrEqual(2);
+      const prev = dialog.getByRole('button', { name: phone ? 'Previous page' : 'Page 1' });
+      const next = (n: number) => dialog.getByRole('button', { name: phone ? 'Next page' : `Page ${n + 1}` });
+      // Page 1: the next chevron round; the previous one's place kept empty, the same size.
+      const nextOne = await round44(next(1));
+      const empty = (await dialog.locator('.spread-pages__side--none').first().boundingBox())!;
+      expect(Math.round(empty.width)).toBe(44);
+      expect(Math.round(empty.height)).toBe(44);
+      const column = (await dialog.locator('.spread-pages__column').boundingBox())!;
+      await page.screenshot({ path: `test-results/layout-screens/78-3-round-chevrons-class-page-1-${size.name}-${scheme}.png` });
+      // Page 2: both chevrons round; the previous one where the empty place was; the next one and the words unmoved.
+      await next(1).click();
+      expect((await pageCount(dialog)).at).toBe(2);
+      const prevBox = await round44(prev);
+      expect(Math.abs(prevBox.x - empty.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await dialog.locator('.spread-pages__column').boundingBox())!.x - column.x)).toBeLessThanOrEqual(1);
+      if (of > 2) expect(Math.abs((await round44(next(2))).x - nextOne.x)).toBeLessThanOrEqual(1);
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/78-3-round-chevrons-class-page-2-${size.name}-${scheme}.png` });
+    });
+
     test(`fx2-27: the kindred takes the same pages (${size.name}, ${scheme})`, async ({ page }) => {
       const dialog = await openEntry(page, 'spread', size, scheme, /^Kindred: Bog folk/, 'Bog folk');
       const { of, words } = await pageCount(dialog);
       expect(of).toBeGreaterThanOrEqual(1);
-      // One page: no count and no chevrons; more: the count, as the class's.
+      // One page: no count and no chevrons; more: the count, as the class's, and round chevrons (es-5).
       if (of === 1) await expect(dialog.locator('.spread-pages__side')).toHaveCount(0);
-      else expect(words).toMatch(/1 of /);
+      else {
+        expect(words).toMatch(/1 of /);
+        await round44(dialog.getByRole('button', { name: phone ? 'Next page' : 'Page 2' }));
+      }
       await expect(dialog.getByText('From your setting’s rules: Fen sample, p. 7.')).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
