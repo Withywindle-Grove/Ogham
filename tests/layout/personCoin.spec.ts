@@ -95,6 +95,24 @@ for (const size of SIZES) {
         await shot(page, 'nothing', size.width, scheme);
       });
 
+      // Purpose (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026): after her 2 herons are sent, the "7 zz" left on
+      // her (a coin the setting doesn't list) opens a sheet that offers no send and says why, in one plain line.
+      test('coin the setting has no word for offers no send, and says why', async ({ page }) => {
+        await open(page, scheme, 'coin-unlisted');
+        await page.getByRole('button', { name: SEDGE }).click();
+        await page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText('2 herons, 7 zz', { exact: true }).click();
+        await page.getByRole('dialog', { name: /2 herons, 7 zz$/ }).getByText('To a character').click();
+        await page.getByRole('dialog', { name: 'Send to' }).getByText(WREN).click();
+        await expect(page.locator('.toast').filter({ hasText: `Sent to ${WREN}: 2 herons.` })).toBeVisible();
+        await page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText('7 zz', { exact: true }).click();
+        const left = page.getByRole('dialog', { name: /7 zz$/ });
+        await expect(left.getByText('The setting has no such coin, so it can’t be sent.')).toBeVisible();
+        await expect(left.getByText(/To a character|To the party stash/)).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await shot(page, 'unlisted', size.width, scheme);
+      });
+
       // Purpose: 74-C3 messy: 999,999 herons with a long note, 0 herons and a long name wrap; nothing sideways.
       test('a large sum, an empty purse and a long name', async ({ page }) => {
         await open(page, scheme, 'coin-messy');
