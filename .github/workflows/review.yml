@@ -10,6 +10,7 @@
 #   or the open of a pull request that already carries "ready" (retro of the kindred abilities line, finding 3: a
 #   spec PR that leaves draft at its merge paid for a review after the merge). Leave "ready" on: taking it off and
 #   putting it back pays for a second review and a second layout run. The "review" label still asks for one.
+#   A "ready" added while the opening review still runs cancels it and reviews once, at "ready": one review, not two.
 # - Claude reads only: Read, Grep, Glob, git diff/log and gh pr view/diff. It returns the review as text, and a
 #   separate job (which Claude never runs in) posts it as one comment, updated on each run. When there is no review
 #   (the credit is used up, Claude didn't start), that comment says so and why (2026-11-10).

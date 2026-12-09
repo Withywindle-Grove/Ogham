@@ -99,7 +99,7 @@ jobs:
           if [ -n "$now" ] && [ "$now" != "$HEAD" ]; then
             echo "Stale label run: the head is now $now, not $HEAD. That commit's own checks stand; this run is cancelled." | tee -a "$GITHUB_STEP_SUMMARY"
             gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel" > /dev/null
-            sleep 60
+            sleep 60 # holds this job while the cancel lands: no other job needs it, so the shards would start otherwise
           fi
 
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
