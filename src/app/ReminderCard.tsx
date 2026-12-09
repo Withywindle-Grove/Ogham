@@ -9,7 +9,7 @@
 // is the GM's: players never see the card.
 import { useState } from 'react';
 import { cardView, checkedWords, modifierWords, type CardLine } from '../modules/expedition/card.ts';
-import { elapsedSteps } from '../modules/expedition/clock.ts';
+import { dueStep } from '../modules/expedition/clock.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -152,7 +152,7 @@ export function ReminderCard({
   const cls = (line: CardLine, id: ReturnType<typeof firstAnswer>['id']) => (single?.accent && firstAnswer(line).id === id ? 'primary' : 'secondary');
   // Counted as the time strip counts ("Turn 3" is the strip's turn 3; fixed 2026-11-03, m5b-2 Departures item 9).
   const nextWords = (line: CardLine) =>
-    line.nextAt !== null && stepSeconds && startedAt !== null ? `next at ${stepWord} ${elapsedSteps(line.nextAt, startedAt, stepSeconds)}` : null;
+    line.nextAt !== null && stepSeconds && startedAt !== null ? `next at ${stepWord} ${dueStep(line.nextAt, startedAt, stepSeconds)}` : null;
 
   // In "Waiting for you" a check that rolls its table is one encounter's card (EN1 A): the panel's crossed swords and the
   // table's name as its heading, no "Due now" and no line head.
