@@ -1,8 +1,8 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 79's approval at 17:56 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). One ⚑ for sitting B (Further Notes).
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 79's approval at 17:56 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Sitting B, 2026-12-09: ⚑ 1 ruled la-15, the GM's band drops the place's name too (Francis, "Yes, both drop it").
 loop: the look of the app (the button-look design sitting of Francis's order, 8 Dec: after fixes loop 3, before the encounter steps loop; one spec)
 parent: #878
-rulings: docs/design/rulings/look-of-the-app-a-2026-12-09.md (la-1 to la-14); 09 lines in docs/09-new/claude-project-thread-6og24c.md. Earlier rulings read with them: tr-2 to tr-23 (the toast, `design/rulings/toast-restyle-2026-11-25.md`; tr-1 superseded by la-6), tf-4 (the Selected wash), p2p-16 (one height in a row), B19 (Button row), fx3-4 and fx3-5 (fixes loop 3), es-5 (round page chevrons), ps-2a (the Player tab on a phone), M5-6 (the marching order)
+rulings: docs/design/rulings/look-of-the-app-a-2026-12-09.md (la-1 to la-15); 09 lines in docs/09-new/claude-project-thread-6og24c.md. Earlier rulings read with them: tr-2 to tr-23 (the toast, `design/rulings/toast-restyle-2026-11-25.md`; tr-1 superseded by la-6), tf-4 (the Selected wash), p2p-16 (one height in a row), B19 (Button row), fx3-4 and fx3-5 (fixes loop 3), es-5 (round page chevrons), ps-2a (the Player tab on a phone), M5-6 (the marching order)
 plan carried in: `docs/plans/dec-17-toast-restyle.md`, rows T1, T2 and T3, never built (its dress D is replaced by la-6; its timing, hold, error stay and tests stand)
 intents: docs/intents/look-of-the-app-2026-12-09.md (F-008, F-007 part 4, Francis's note of 9 Dec 17:06 UTC)
 mockups: december/79-look-of-the-app-sitting-a.html, approved 2026-12-09 (Francis the tablet, light and dark; Claude the phone, after the audit). Where frames differ, the later frame (79-10 C, 79-11, 79-12) and the rulings win
@@ -30,7 +30,7 @@ At the table (feedback of 8 Dec, F-008), an ordinary button was white on a white
 
 **The Player tab** (la-5, la-11, la-12; 79-11, 79-10 phone). The head band holds the name and the statuses at the left and Notices opposite them ("No notices" when nothing waits, so the line never moves). Under it, the two columns start on one line: Hit points, Armour class and Scores. The left column: hit points a 2×2 tile (the figure, − and + beside it, the bar at its foot), Armour class and Attack stacked beside it, the weapon in hand across the full width (its outlined card holding Attack), the light and the level side by side; At hand and everything after stay lists. The right column: Scores as one wide tile, Saves as one wide tile, then Movement and Load side by side. A die glyph stands before every roll. On a phone the head stacks: name and statuses, Notices, then the tiles.
 
-**The players' Scene** (la-7, la-13, la-14; 79-12). Left column: the place across the top (its area, name, words and buttons), the time and the weather side by side, the player's own light across. Right column: the map as the big tile, the caller (with its banner mark) and the marching buttons side by side, then the marching order across: "Marching order" and "Front → Rear" on its title line, one column per rank from left to right, and the characters who walk side by side stacked in their rank's column, each with the built party circle (its lit ring) and the name and hit points beside it (under it on a phone). The band above the page no longer repeats the place's name.
+**The players' Scene** (la-7, la-13, la-14; 79-12). Left column: the place across the top (its area, name, words and buttons), the time and the weather side by side, the player's own light across. Right column: the map as the big tile, the caller (with its banner mark) and the marching buttons side by side, then the marching order across: "Marching order" and "Front → Rear" on its title line, one column per rank from left to right, and the characters who walk side by side stacked in their rank's column, each with the built party circle (its lit ring) and the name and hit points beside it (under it on a phone). The band above the page no longer repeats the place's name (the GM's too, la-15).
 
 **The GM's place page** (la-8; 79-9 B, 79-10 C). Left column: the name with Move on; "From the book, for the GM" across; the encounter check (with its switch) and the turn (with the party's light) side by side; the buttons as one group (Knowledge and Rules; Start encounter on its own row, fx3-4); the pieces as a list. Right column: the GM's map with its key as the big tile; "Waiting for you" and the party (how many are here, who is hurt) side by side.
 
@@ -106,6 +106,7 @@ At the table (feedback of 8 Dec, F-008), an ordinary button was white on a white
 55. As a player, I want each character's party circle, its lit ring, the name and the hit points, so that I know who carries light and who is hurt.
 56. As a player, I want "Front → Rear" on the marching order's title line, so that the direction costs no extra line.
 57. As a player, I want the band above the page not to repeat the place's name, so that the screen says it once.
+57a. As a GM, I want my band not to repeat the place's name either, so that both pages follow one rule.
 58. As a player on a phone, I want the names under the circles, so that three still fit side by side at 375 px.
 
 **The GM's place page**
@@ -179,13 +180,14 @@ At the table (feedback of 8 Dec, F-008), an ordinary button was white on a white
 **LA6. The players' Scene** (la-7, la-13, la-14; mockup 79-12, 79-9 A)
 - `PlayersScenePage`'s columns take the tile grid. Left: the place's card across (its area, name, words, and its buttons as a group), the time and the weather side by side, the player's own light across. Right: the map tile (two rows), the caller tile (the built banner mark) and the marching tile (Rest, Saved orders as a group) side by side, then the marching order across.
 - The marching order on this page: "Marching order" and "Front → Rear" on one title line; one column per rank from left to right, front first; the characters of a rank stacked in its column; each the built party circle with its lit ring (`LightSymbol`), the name and the hit points beside it; under 600 px the name and hit points go under the circle. A split party, a group in darkness and the player's own group alone keep their built words (`split`, `dark`, `ownGroup`). The GM's marching order is unchanged.
-- The players' band heading leaves out the place's name: `bandHeading` is no longer given the shown place for the players' band; it reads what it reads without one (the mode and step, or the fallback). The GM's band is unchanged (see ⚑ 1).
+- The players' band heading leaves out the place's name: `bandHeading` is no longer given the shown place for the players' band; it reads what it reads without one (the mode and step, or the fallback).
 - Before anything of the place is shown (mc-50, PL2), the built "somewhere new" card and the empty right column stand, in tiles.
 - A town keeps its built cards ("Places you know", "In town"), in the left column's tiles.
 
 **LA7. The GM's place page** (la-8; mockup 79-9 B, 79-10 C, 79-10 phone)
 - Left column, as tiles: the name with Move on across; "From the book, for the GM" across; the encounter check (its switch) and the turn (the party's light) side by side; the buttons as one group (Knowledge and Rules; Start encounter on its own row, fx3-4); the pieces as today's list.
 - Right column: the GM's map with its key (fx3-5) as the big tile; "Waiting for you" and the party (how many are here, who is hurt) side by side. These read what the GM's Scene already reads elsewhere (the waiting calls, the party's hit points); no new reader of the database.
+- The GM's band heading (`bandHeadingNow` in `SceneTime`) leaves out the place's name in the same way (la-15).
 - Every state: no map, no pieces, nobody waiting ("Nobody is waiting"), nobody hurt, a split party (the party tile counts this group).
 
 **Docs** (each ticket for its part): 06 (Colour tokens, Buttons, Button row, Button group, Tile grid, Toast, the Player screen, the players' Scene, the place page), 05 (the toast's 5 seconds and hold), 03, 04 and `docs/testing.md` (6 → 5 seconds, plan dec-17).
@@ -213,8 +215,8 @@ At the table (feedback of 8 Dec, F-008), an ordinary button was white on a white
 
 **Seams** (agreed by Francis on 2026-12-09: "Yes, the three seams"): three existing seams, no new one: A the design-system check, B the drawn screens, C the real-browser layout suite. The toast's tests are the plan dec-17 list, re-pointed to la-6's dress.
 
-**⚑ 1 for sitting B.** Does the GM's band also drop the place's name (79-10 C's top bar draws it; la-14 was ruled on the players' Scene)? Recommended: yes, the same rule on both, told to Francis in the thread on 9 Dec ("unless you say otherwise").
+**⚑ 1, ruled at sitting B** (la-15, 2026-12-09, "Yes, both drop it"): the GM's band drops the place's name too.
 
 **Order.** LA1 (tokens, `buttons.css`, the button-like controls), LA2 (the group part and its sweep) and LA3 (the toast) share no file and go at once; LA2's sweep may touch a screen LA1 touches only through its stylesheet: the ticket checks before it starts. LA4 needs LA1's tokens and LA2's group. LA5, LA6 and LA7 need LA4 and share no file with each other (`PlayerScreen` and `player/`; `PlayersScenePage`, `PartyGroups`, `MarchingOrder`, `SceneTime`; `GmPlacePage`). Builds start after fixes loop 3 (it changes `GmPlacePage`, `Dialog` and the Pack rows) and the encounter steps loop (it changes `SpreadPages` and the encounter cards) are on `main`, so their pictures are redrawn once.
 
-**Fragile.** The fill changes the look of almost every screen at once: the gallery's baselines and many layout pictures move together. The LA1 ticket lists every moved picture and checks each by eye; nothing else may move on them. The players' band heading without the place is the one change to a shared reader (`bandHeading`); the GM's call is unchanged until ⚑ 1 is ruled.
+**Fragile.** The fill changes the look of almost every screen at once: the gallery's baselines and many layout pictures move together. The LA1 ticket lists every moved picture and checks each by eye; nothing else may move on them. Both bands' headings without the place are the one change to a shared reader (`bandHeading`).
