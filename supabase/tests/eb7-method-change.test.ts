@@ -197,6 +197,9 @@ describe('who may change it', () => {
 });
 
 describe('hidden means hidden', () => {
+  // What it covers: the crossing's request reaches a player as the method's id and where its count starts, and no word
+  // of an Area (the app decides the crossing and sends the id alone; no Area's `mode` is stored by the move). The
+  // players' reads of the pack's places are the ways-on tests' (sf-9, sf-311).
   it('a player reads the method and where its count starts, nothing of the Area’s mode, and “Exploring by Trekking now.”', async () => {
     const t = await freshTable();
     const requestId = crypto.randomUUID();

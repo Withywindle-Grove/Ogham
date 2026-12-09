@@ -6735,13 +6735,13 @@ export type Database = {
         Args: {
           by_seconds: number
           campaign: string
+          mode_id?: string
           place: string
           rest?: Json
           seen_version?: number
           turns: number
           way_by?: string
           way_name?: string
-          mode_id?: string
         }
         Returns: Json
       }
