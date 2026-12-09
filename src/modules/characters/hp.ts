@@ -141,32 +141,50 @@ export function splitHpChange(input: { bonus: number; hp: number; change: number
   return { bonus: bonus - fromBonus, hp: input.hp - fromHp, fromBonus, fromHp };
 }
 
+type GrantBonusInput = { character: CharacterRef; amount: number; source: BonusHpSource; ends: BonusHpEnd };
+
+/** What a grant of bonus hit points keeps, or the words for an input it refuses. */
+function grantedBonus(input: GrantBonusInput): BonusHp | string {
+  const { amount, source, ends } = input;
+  if (!(Number.isInteger(amount) && amount >= 1)) return 'Bonus HP must be a whole number, 1 or more.';
+  const name = source.name.trim();
+  if (name === '') return 'Say what grants the bonus HP.';
+  const endsAt = ends !== null && ends !== 'rest' ? ends.atClock : null;
+  if (endsAt !== null && !(Number.isInteger(endsAt) && endsAt >= 0)) return 'The end must be a time on the campaign clock.';
+  return { amount, source: source.id === undefined ? { name } : { id: source.id, name }, untilRest: ends === 'rest', endsAt };
+}
+
+/** The four columns of the character's row a grant writes. */
+const grantedColumns = (kept: BonusHp) => ({ bonus_hp: kept.amount, bonus_hp_source: { ...kept.source }, bonus_hp_until_rest: kept.untilRest, bonus_hp_ends_at: kept.endsAt });
+
+/** A grant of bonus hit points shown at once (DC5, #889): the character and the four columns its row will hold. */
+export interface BonusChange {
+  characterId: string;
+  columns: ReturnType<typeof grantedColumns>;
+}
+
 /**
  * Takes bonus hit points for a character (pp-32): the owner or the GM, exactly as `character.setHp` allows. A new grant
  * replaces what is left (amount, source and end together), never adds to it; one logged event, Undo puts back the
  * earlier amount, source and end, or none. Named for what it does, so M6's "Add bonus HP…" and M7's spells call it too.
+ * Shown at once (DC5, #889): its change is the row's four bonus columns, under the hit points' key.
  */
 export const grantBonusHp = defineCommand({
   name: 'character.grantBonusHp',
   log: 'simple',
-  target: (input: { character: CharacterRef; amount: number; source: BonusHpSource; ends: BonusHpEnd }) => input.character,
+  target: (input: GrantBonusInput) => input.character,
   allowed: mayChangeHp,
   fiat: gmRuling,
+  change: (input) => {
+    const kept = grantedBonus(input);
+    if (typeof kept === 'string') return null;
+    const payload: BonusChange = { characterId: input.character.id, columns: grantedColumns(kept) };
+    return { campaignId: input.character.campaignId, kind: 'character.grantBonusHp', values: [hpKey(input.character.id)], payload };
+  },
   run: async (db, _user, input): Promise<CommandResult<BonusHp>> => {
-    const { amount, source, ends } = input;
-    if (!(Number.isInteger(amount) && amount >= 1)) return failed('Bonus HP must be a whole number, 1 or more.');
-    const name = source.name.trim();
-    if (name === '') return failed('Say what grants the bonus HP.');
-    const endsAt = ends !== null && ends !== 'rest' ? ends.atClock : null;
-    if (endsAt !== null && !(Number.isInteger(endsAt) && endsAt >= 0)) return failed('The end must be a time on the campaign clock.');
-    const kept: BonusHp = { amount, source: source.id === undefined ? { name } : { id: source.id, name }, untilRest: ends === 'rest', endsAt };
-    const saved = fromWrite(
-      await db
-        .from('actors')
-        .update({ bonus_hp: amount, bonus_hp_source: { ...kept.source }, bonus_hp_until_rest: kept.untilRest, bonus_hp_ends_at: endsAt })
-        .eq('id', input.character.id)
-        .select('id'),
-    );
+    const kept = grantedBonus(input);
+    if (typeof kept === 'string') return failed(kept);
+    const saved = fromWrite(await db.from('actors').update(grantedColumns(kept)).eq('id', input.character.id).select('id'));
     return saved.ok ? ok(kept) : saved;
   },
 });
