@@ -141,20 +141,24 @@ async function gmGives(coins: Coins) {
 describe('the Pack tab and the stash on the campaign store (P5)', () => {
   // Purpose 1.
   it("reads the Pack's and the stash's tables only inside the store's reads", async () => {
-    const user = await openAsSam();
+    // SB-4 (#882): the Pack tab's read is made at the campaign's open, beside the Scene's, so its first visit reads none.
     const sent = reads();
+    const user = await openAsSam();
+    expect(sent.rpcs.filter((name) => name === 'pack_for_players')).toHaveLength(1);
+    const openedWith = sent.rpcs.length;
+    const openTables = sent.tables.length;
     await user.click(tabButton(/^Pack\b/));
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     expect(await screen.findByRole('button', { name: /^Coil of reed rope/ })).toBeTruthy();
     expect(await screen.findByText('30 herons')).toBeTruthy();
     await settle();
-    expect(sent.rpcs).toContain('pack_for_players');
-    expect(sent.tables.filter((t) => STORE_TABLES.includes(t))).toEqual([]);
+    expect(sent.rpcs.slice(openedWith)).not.toContain('pack_for_players');
+    expect(sent.tables.slice(openTables).filter((t) => STORE_TABLES.includes(t))).toEqual([]);
     await user.click(screen.getByRole('button', { name: /^Party stash/ }));
     const stash = within(await screen.findByRole('region', { name: 'Party stash' }));
     expect(stash.getByRole('button', { name: 'Take Silver ewer' })).toBeTruthy();
     await settle();
-    expect(sent.tables.filter((t) => STORE_TABLES.includes(t))).toEqual([]);
+    expect(sent.tables.slice(openTables).filter((t) => STORE_TABLES.includes(t))).toEqual([]);
   });
 
   // Purpose 2.
@@ -183,11 +187,12 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
 
   // Purpose 4.
   it('empties the screen on a refused read (pst-5, P8), and opens the Pack with the next answer', async () => {
-    const user = await openAsSam();
+    // The Pack's read is made at the open (SB-4, #882): it is refused there, and the Pack shows it when tapped.
     const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
     let refusing = true;
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
       name === 'pack_for_players' && refusing ? Promise.resolve({ data: { refused: true }, error: null }) : rpc(name, args)) as never);
+    const user = await openAsSam();
     await user.click(tabButton(/^Pack\b/));
     expect(await screen.findByText('You can no longer see this.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'See your campaigns' })).toBeTruthy();
@@ -196,6 +201,58 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
     await gmGives({ crown: 1 });
     expect(await screen.findByRole('button', { name: /^Coil of reed rope/ })).toBeTruthy();
     expect(await screen.findByText(/^1 crowns?, 30 herons$/)).toBeTruthy();
+  });
+});
+
+// SB-4 (#882; docs/specs/speed-batch.md, SB-4 and Seam 2): the three player slices read together at the open.
+describe("a player's open reads the three slices together (SB-4)", () => {
+  // Purpose: the Player tab's and the Pack tab's reads start while the Scene's has not answered, so none waits for another.
+  it("sends the Player tab's and the Pack's reads before the Scene's answers", async () => {
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown> & { setHeader: (k: string, v: string) => unknown; abortSignal?: (s: AbortSignal) => unknown };
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    const sent: string[] = [];
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      sent.push(name);
+      const real = rpc(name, args);
+      if (name !== 'scene_for_players') return real;
+      const builder = {
+        setHeader: (key: string, value: string) => (real.setHeader(key, value), builder),
+        abortSignal: (signal: AbortSignal) => (real.abortSignal?.(signal), builder),
+        then: (done: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => gate.then(() => real).then(done, fail),
+      };
+      return builder;
+    }) as never);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await waitFor(() => expect(sent).toContain('scene_for_players'));
+    await waitFor(() => expect(sent).toEqual(expect.arrayContaining(['player_tab_for_players', 'pack_for_players'])));
+    // The Player tab keeps its one "Opening…" until the Scene's read is in (C11).
+    expect(screen.getByText('Opening…')).toBeTruthy();
+    release();
+    expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
+    await settle();
+    // Each read once: the Player tab, shown, took the answer read ahead.
+    expect(sent.filter((name) => name === 'player_tab_for_players')).toHaveLength(1);
+    expect(sent.filter((name) => name === 'pack_for_players')).toHaveLength(1);
+  });
+
+  // Purpose: after the open a change reads the shown slices only; the Pack, not shown, shows its last coin at once when
+  // tapped and reads then (so a tap sends no more reads than before).
+  it('reads the Pack, not shown, only when it is shown after a change', async () => {
+    const sent = reads();
+    const user = await openAsSam();
+    const before = sent.rpcs.length;
+    await gmGives({ crown: 2 });
+    await settle();
+    expect(sent.rpcs.slice(before)).toContain('scene_for_players');
+    expect(sent.rpcs.slice(before)).not.toContain('pack_for_players');
+    const shownAt = sent.rpcs.length;
+    await user.click(tabButton(/^Pack\b/));
+    expect(await screen.findByText('2 crowns, 30 herons')).toBeTruthy();
+    expect(sent.rpcs.slice(shownAt).filter((name) => name === 'pack_for_players')).toHaveLength(1);
   });
 });
 
