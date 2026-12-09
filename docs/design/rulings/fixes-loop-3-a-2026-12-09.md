@@ -30,8 +30,9 @@ supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventur
 | fx3-6 | The GM's map pop-up has a Key: the Area's numbered places, number and name, at the right (under the map on a phone); the players' map has none (F-004) | 77-C |
 | fx3-8 | The Party stash's back arrow becomes the worded back link, "‹ <character>’s pack" (#814) | 77-F |
 | fx3-9 | An item's row says "Bonus +1" before Damage and Range, the item sheet's own word (F-014) | 77-G |
-| fx3-12 | A person who carries something gets Give… on her piece; her sheet gets Send all (the one accent), into the built Send step; replaces page 50's finding 1, "no Send all" (Francis, 9 Dec: "gm should be able to give all carried items to players") | 77-I |
+| fx3-12 | A piece that names a thing (as the Lantern of the Drowned) carries Give… where its arrow stands; a person's piece keeps its arrow; her sheet gets Send all (the one accent), into the built Send step; replaces page 50's finding 1, "no Send all" (Francis, 9 Dec: "gm should be able to give all carried items to players") | 77-I |
 | fx3-13 | A thing's row always reads its name and count ("Lamp oil ×12"), also under a piece whose words are only its name; replaces 67-3 B's "×12" alone (Francis, 9 Dec, on 77-G: "This should be Lamp Oil x 12") | 77-G |
+| fx3-14 | In Give's sheets and a person's sheet, each thing's row ends with the open-palm give icon in place of the arrow; "Edit the piece's words" keeps its arrow (Francis, card, 9 Dec: "Give icon on each row") | 77-E, 77-I2 |
 | fx3-10 | On a place with pieces, the book fold keeps only the rows no piece names, not the book's words; its folded line names those rows; with none, no fold (F-016) | 77-H |
 
 ## Questions for Francis (⚑), one at a time
