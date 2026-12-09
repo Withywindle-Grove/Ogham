@@ -44,12 +44,25 @@ interface ShownUndo {
 const kept = new WeakMap<TapSignals, Tap[]>();
 const shownUndos = new WeakMap<StoreChange, ShownUndo>();
 
+/** Each store's kept taps, so a store cleared at sign-out takes its taps' values with it (review B11). */
+const keptOf = new WeakMap<CampaignStore, Set<Tap>>();
+
 function remember(tap: Tap) {
-  kept.set(tap.queue, [...(kept.get(tap.queue) ?? []).filter((t) => t !== tap), tap].slice(-TAPS_KEPT));
+  const all = [...(kept.get(tap.queue) ?? []).filter((t) => t !== tap), tap];
+  for (const old of all.slice(0, -TAPS_KEPT)) keptOf.get(old.store)?.delete(old);
+  kept.set(tap.queue, all.slice(-TAPS_KEPT));
+  keptOf.set(tap.store, (keptOf.get(tap.store) ?? new Set()).add(tap));
 }
 
 function forget(tap: Tap) {
   kept.set(tap.queue, (kept.get(tap.queue) ?? []).filter((t) => t !== tap));
+  keptOf.get(tap.store)?.delete(tap);
+}
+
+/** A store cleared (sign-out, another person signing in): its kept taps, and the values before them, go too. */
+export function forgetTapsOf(store: CampaignStore): void {
+  for (const tap of keptOf.get(store) ?? []) forget(tap);
+  keptOf.delete(store);
 }
 
 /** A tap predicted on its slices (`was`: each slice's value before it), kept for its Undo. Gives back its went-back step. */

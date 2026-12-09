@@ -103,21 +103,27 @@ export function coinMoveOnPack(change: CoinMoveChange): StorePrediction {
   };
 }
 
-/** A give's or a take's Undo: the coins it moved, back on both purses as the Pack held them before the tap. */
+/**
+ * A give's or a take's Undo: the move's opposite on what the purses hold now, so a coin that changed since the tap keeps
+ * that change (review B4). The giver gets back what it had then, at most the move; the receiver gives the move back,
+ * never below 0. A purse the Pack did not hold before the tap is left as it is.
+ */
 function coinMoveBack(change: CoinMoveChange, was: ReadonlyMap<string, unknown>): SlicePrediction[] {
   const before = was.get(PACK_SLICE) as PackForPlayers | undefined;
   if (!before) return [];
   const heldBefore = (holder: CoinHolder) => (holder.actorId !== null ? before.purses.get(holder.actorId) : holder.locationId !== null ? before.stashCoins.get(holder.locationId) : undefined);
-  const back = (holder: CoinHolder) => (pack: PackForPlayers) => {
-    const was = heldBefore(holder);
-    if (!was) return pack;
+  const back = (holder: CoinHolder, by: (n: number, then: number, now: number) => number) => (pack: PackForPlayers) => {
+    const then = heldBefore(holder);
+    if (!then) return pack;
     return withCoins(pack, holder, (coins) => {
       const put: Record<string, number> = { ...coins };
-      for (const coin of Object.keys(change.coins)) put[coin] = was[coin] ?? 0;
+      for (const [coin, n] of Object.entries(change.coins)) put[coin] = by(n, then[coin] ?? 0, put[coin] ?? 0);
       return put;
     });
   };
-  return [{ screen: PACK_SLICE, apply: (value) => back(change.to)(back(change.from)(value as PackForPlayers)) }];
+  const toGiver = back(change.from, (n, then, now) => now + Math.min(then, n));
+  const fromReceiver = back(change.to, (n, _then, now) => Math.max(0, now - n));
+  return [{ screen: PACK_SLICE, apply: (value) => fromReceiver(toGiver(value as PackForPlayers)) }];
 }
 
 const light = (change: StoreChange) => change.payload as LightChange;

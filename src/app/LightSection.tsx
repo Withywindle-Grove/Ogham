@@ -178,10 +178,11 @@ export function useCharacterLight({
    * lit it stays open on a refusal, as before), or null when the tap is not made this way.
    */
   function atOnceTap<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I, toast: { text: string; type: string }): Promise<boolean> | null {
-    if (!stored || !row) return null;
+    // A tap with no change to show (a refill with no burn time kept) waits for its answer as before (review B10).
+    if (!stored || !row || !command.change?.(input)) return null;
     const lightId = row.id;
     const tap = runCommand(registry, db, user, command, input);
-    return tapToast(tap, { text: toast.text, onUndo: () => void undoNewest(toast.type, lightId)() }, { db, campaignId: carrier.campaignId, keys: [lightKey(carrier.id)] }).then((result) => {
+    return tapToast(tap, { text: toast.text, onUndo: () => void undoNewest(toast.type, lightId)() }, { db, campaignId: carrier.campaignId, keys: [lightKey(carrier.id)], undoAtOnce: true }).then((result) => {
       setVersion((v) => v + 1);
       stored.retry();
       return result.ok;

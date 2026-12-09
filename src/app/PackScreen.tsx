@@ -415,6 +415,8 @@ function PackTab({
   const atOnce = useContext(AtOnce);
   const coinTap = useTapState(atOnce?.db ?? null, campaign.id, purseOf ? [coinKey(purseOf)] : []);
   const stashTap = useTapState(atOnce?.db ?? null, campaign.id, stash?.locationId ? [carrierKey(stash.locationId)] : []);
+  // The stash's coin row too (DC7, #892; review S15): a give or a take on it waits and fades as a purse's does.
+  const stashCoinTap = useTapState(atOnce?.db ?? null, campaign.id, stash?.locationId ? [coinKey(stash.locationId)] : []);
   const tapToast = useTapToast();
   // The stash's coin (K13, pu-3): read while its own screen is open (every member may read it). Offline, the last read
   // stays, as the rest of the stash does.
@@ -918,7 +920,7 @@ function PackTab({
     const coins = onPackStore ? (stash.locationId ? (storedTab?.stashCoins.get(stash.locationId) ?? null) : null) : stashCoin?.of === stash.locationId ? stashCoin.coins : null;
     const coinRow = coins && (denominations.length > 0 || Object.keys(coins).length > 0) && (
       <>
-        <CoinLine words={coinLine(denominations, coins)} onOpen={() => setStashCoinOpen(true)} />
+        <CoinLine words={coinLine(denominations, coins)} onOpen={() => setStashCoinOpen(true)} waiting={stashCoinTap.waiting} returnedAt={stashCoinTap.returnedAt} />
         {stashCoinOpen && (
           <PurseSheet
             db={db}

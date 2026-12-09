@@ -209,6 +209,15 @@ describe('the Undo of each built tap, from the slices as they were before it (DC
     expect(storeMapping.row!(change)).toEqual({ table: 'actors', id: 'wren' });
   });
 
+  it("leaves the Player tab's bonus as it is now when the blow wrote no bonus (review B5)", () => {
+    // Purpose: as the Scene's half, the sheet's Undo puts back only what the tap wrote: hit points, not a bonus given since.
+    const change = setHp.change!({ character: { id: 'wren', campaignId: CAMPAIGN } as never, hpCurrent: 7 })!;
+    const given = { bonus_hp: 3, bonus_hp_source: { name: 'Reed charm' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null };
+    const was = { [SCENE_SLICE]: scene([], [{ id: 'wren', hp_current: 11 }]), [PLAYER_TAB_SLICE]: { sheets: new Map([['wren', { id: 'wren', hpCurrent: 11 } as SheetCharacter]]) } };
+    const now = { [SCENE_SLICE]: scene([], [{ id: 'wren', hp_current: 7 }]), [PLAYER_TAB_SLICE]: { sheets: new Map([['wren', { id: 'wren', hpCurrent: 7, bonusHp: given } as SheetCharacter]]) } };
+    expect((undone(change, was, now)[PLAYER_TAB_SLICE] as PlayerTab).sheets.get('wren')).toMatchObject({ hpCurrent: 11, bonusHp: given });
+  });
+
   it("puts a whole line back in its place, and part of a stack back on the line's count", () => {
     // Purpose: an Undo of a move shows the line where it was, or its count as it was; the rest waits for the read.
     const lamps = { id: 'lamps', name: 'Reed lamp', qty: 5, actorId: null, locationId: 'stash-1', containerLineId: 'sack', equipped: true, version: 3 };
@@ -230,6 +239,15 @@ describe('the Undo of each built tap, from the slices as they were before it (DC
     const back = undone(change, { [PACK_SLICE]: pack({ gold: 10, silver: 4 }) }, { [PACK_SLICE]: pack({ gold: 7, silver: 0, copper: 2 }) })[PACK_SLICE] as PackForPlayers;
     expect(back.purses.get('wren')).toEqual({ gold: 10, silver: 4, copper: 2 });
     expect(storeMapping.row!(change)).toBeNull();
+  });
+
+  it('adds the spent coins back to the purse now, so coin given since the spend stays (review B4)', () => {
+    // Purpose: Wren spends 3 gold (10 to 7); 5 gold reach the purse; the Undo shows 15, not the 10 held before the spend.
+    const from = { campaignId: CAMPAIGN, actorId: 'wren', locationId: null, ownerUserId: 'sam', archived: false };
+    const change = spendCoin.change!({ from, coins: { gold: 3 } })!;
+    const pack = (coins: Record<string, number>) => ({ purses: new Map([['wren', coins]]) }) as unknown as PackForPlayers;
+    const back = undone(change, { [PACK_SLICE]: pack({ gold: 10 }) }, { [PACK_SLICE]: pack({ gold: 12 }) })[PACK_SLICE] as PackForPlayers;
+    expect(back.purses.get('wren')).toEqual({ gold: 15 });
   });
 });
 

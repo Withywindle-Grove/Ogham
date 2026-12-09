@@ -55,15 +55,21 @@ const clockNow = (time: PlayersTime) => time.scene.clock?.seconds ?? 0;
 
 // Camp.
 
-/** The stand-in id of an entry shown at once, until the read gives the database's. */
-export const shownEntryId = (change: CampEntryChange) => `shown:${campEntryKey(change.campId, change.kind, change.kind === 'watches' ? null : change.actorId)}`;
+/**
+ * The stand-in id of an entry shown at once, until the read gives the database's. Each tap has its own (`tap`): two taps
+ * of one camp, kind and character before a read are two entries, each its own Undo's (review B6).
+ */
+export const shownEntryId = (change: CampEntryChange, tap: number) => `shown:${campEntryKey(change.campId, change.kind, change.kind === 'watches' ? null : change.actorId)}:${tap}`;
+let shownTaps = 0;
 
 /** The camp's entries with the tap's entry added, at the clock's now. */
 export function campEntryOnScene(change: CampEntryChange): StorePrediction {
+  shownTaps += 1;
+  const tap = shownTaps;
   return onTime((time) => {
     if (!time.camps.some((c) => c.camp.id === change.campId)) return time;
     const entry: CampEntry = {
-      id: shownEntryId(change),
+      id: shownEntryId(change, tap),
       campId: change.campId,
       kind: change.kind,
       actorId: change.actorId,

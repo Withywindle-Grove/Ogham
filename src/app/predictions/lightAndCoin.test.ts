@@ -180,6 +180,20 @@ describe('a give or a take of coin shown at once', () => {
     expect(back.stashCoins.get('stash-1')).toEqual({ heron: 2 });
     expect(storeMapping.row!(change)).toBeNull();
   });
+
+  it("undoes a give as its opposite on the purses now, so a change since the tap stays (review B4)", () => {
+    // Purpose: Wren puts 5 herons in the stash (2 to 7); Tam adds 10 there; Wren's Undo shows 12 in the stash, not 2.
+    const change = giveCoin.change!({ from: wren, to: stash, coins: { heron: 5 } })!;
+    const was = { [PACK_SLICE]: pack([['wren', { heron: 8 }]], [['stash-1', { heron: 2 }]]) };
+    const back = packOf(undone(change, was, { [PACK_SLICE]: pack([['wren', { heron: 3 }]], [['stash-1', { heron: 17 }]]) }));
+    expect(back.stashCoins.get('stash-1')).toEqual({ heron: 12 });
+    expect(back.purses.get('wren')).toEqual({ heron: 8 });
+    // A giver short of the coin gave what it had (the tap showed 0): its Undo gives back that much, never more.
+    const short = giveCoin.change!({ from: wren, to: stash, coins: { heron: 5 } })!;
+    const shortBack = packOf(undone(short, { [PACK_SLICE]: pack([['wren', { heron: 3 }]], [['stash-1', {}]]) }, { [PACK_SLICE]: pack([['wren', { heron: 0 }]], [['stash-1', { heron: 5 }]]) }));
+    expect(shortBack.purses.get('wren')).toEqual({ heron: 3 });
+    expect(shortBack.stashCoins.get('stash-1')).toEqual({ heron: 0 });
+  });
 });
 
 // On a stand-in database whose rpc calls the test answers by hand (as src/core/commandQueue.test.ts does).

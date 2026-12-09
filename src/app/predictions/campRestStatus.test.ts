@@ -116,6 +116,16 @@ describe('camp taps shown at once', () => {
     const read = scene({ entries: [old, { id: 'entry-new', campId: 'camp-1', kind: 'meal', actorId: 'wren' } as CampEntry, { id: 'entry-fuel', campId: 'camp-1', kind: 'fuel', actorId: 'wren' } as CampEntry] });
     expect(entriesOf(undo(eatAtCamp, input, was, read)).map((e) => e.id)).toEqual(['entry-old', 'entry-fuel']);
   });
+
+  it("gives each of two taps before a read its own stand-in id, and the second's Undo leaves the first's entry (review B6)", () => {
+    // Purpose: two meals of one character at one camp show as two entries; the second's Undo takes only its own off.
+    const input = { campId: 'camp-1', actor, fromPot: true };
+    const first = predict(eatAtCamp, input, scene());
+    const second = predict(eatAtCamp, input, first);
+    const ids = entriesOf(second).map((e) => e.id);
+    expect(new Set(ids).size).toBe(2);
+    expect(entriesOf(undo(eatAtCamp, input, first, second)).map((e) => e.id)).toEqual([ids[0]]);
+  });
 });
 
 describe('status taps shown at once', () => {
