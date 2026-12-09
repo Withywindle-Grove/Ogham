@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 78, encounter steps, sitting A (loop 6: the counter and its rules link, the distance when someone is surprised, the card’s results and buttons). Drawn 2026-12-09.</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  @font-face { font-family:"Bitter"; src:url(fonts/Bitter-wght.ttf) format("truetype"); font-weight:100 900; }
+  @font-face { font-family:"Alegreya Sans SC"; src:url(fonts/AlegreyaSansSC-Bold.ttf) format("truetype"); font-weight:700; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. --book-label's dark value is cef-11's
+     rose (ruled 2026-12-06, not built). */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-48:48px; --text-label:var(--text-20);
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --font-book-text:"Bitter", Georgia, serif; --font-book-descriptor:"Alegreya Sans SC", "Atkinson Hyperlegible", sans-serif;
+    --weight-heading:600; --weight-bold:700; --weight-book-name:700; --weight-book-label:400; --weight-book-descriptor:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --tab-bar:62px; --gutter:var(--space-4);
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --popup-width-max:720px; --text-save-line:12px; /* the one named exception to 14 px (2026-11-25), the save tile's at-times line only */
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-phone-w:375px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --info-1:#E2E7E8; --book-label:#B5482C; --book-band:#EFEFEF; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --info-1:#212424; --book-label:#E9877C; --book-band:#36312A; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:wrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+
+  /* devices */
+  .dev { position:relative; overflow:hidden; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); display:grid; grid-template-columns:calc(var(--tap) + var(--space-3) * 2) minmax(0,1fr); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); display:flex; flex-direction:column; }
+  /* a crop of the tablet at its real size, for a part alone */
+  .crop { position:relative; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); padding:var(--space-4); }
+  .rail { background:var(--surface); border-right:var(--line-hair) solid var(--rule); display:flex; flex-direction:column; align-items:center; gap:var(--space-2); padding-top:var(--space-2); }
+  .rail .ri { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); }
+  .rail .ri.on { background:var(--selected); box-shadow:inset var(--line-selected) 0 0 var(--selected-edge); color:var(--ink); }
+  .main { position:relative; display:flex; flex-direction:column; min-width:0; }
+  .toprow { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:var(--space-2); min-height:calc(var(--tap) + var(--space-2)); padding:0 var(--space-2) 0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); }
+  .toprow .back { color:var(--accent); text-decoration:underline; white-space:nowrap; }
+  .toprow .t { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .toprow .r { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); }
+  .ico { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .page { flex:1; padding:var(--space-4) var(--space-5); overflow:hidden; position:relative; }
+  .pbar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-2); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .pbar .t { text-align:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ph .page { padding:var(--space-3) var(--gutter); }
+  .tabbar { display:grid; grid-template-columns:repeat(3,1fr); min-height:var(--tab-bar); border-top:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .tabbar span { display:flex; align-items:center; justify-content:center; font-size:var(--text-14); color:var(--muted); }
+  .tabbar span.on { color:var(--ink); font-weight:var(--weight-bold); box-shadow:inset 0 calc(var(--line-hair) * 3) 0 var(--accent); }
+
+  /* buttons as plain blocks */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; font-family:var(--font-body); }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.sq { padding:0; width:var(--tap); }
+  .btn.hp { width:var(--tap-hp); height:var(--tap-hp); font-size:var(--text-24); padding:0; }
+  .btn.on { background:var(--selected); border-color:var(--selected-edge); box-shadow:inset 0 0 0 var(--line-hair) var(--selected-edge); }
+
+  /* the Player tab, trimmed */
+  .pl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-5); }
+  .ph .pl { grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
+  .who { display:flex; gap:var(--space-3); align-items:center; }
+  .av { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-hair) solid var(--rule); flex:none; display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-30); }
+  .nm { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .sub { font-size:var(--text-14); color:var(--muted); }
+  .hprow { display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3); }
+  .hprow .k { white-space:nowrap; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .hprow .v { font-weight:var(--weight-bold); font-size:var(--text-30); line-height:var(--line-heading); flex:1; white-space:nowrap; }
+  .bar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); margin:var(--space-2) 0 var(--space-2); overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ink); border-radius:var(--radius-pill); }
+  h3.sec { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-label); margin:var(--space-3) 0 var(--space-1); font-variant:all-small-caps; letter-spacing:.04em; }
+  /* Details, tightened (item 1): each line its own 44 px row with no gap between rows, the line under it 14 px */
+  .det { margin:0; }
+  .det .dl { display:grid; grid-template-columns:calc(var(--space-8) * 2) minmax(0,1fr); gap:var(--space-2); align-items:baseline; min-height:var(--tap); padding:var(--space-1) 0; box-sizing:border-box; border-bottom:var(--line-hair) dotted var(--rule); font-family:var(--font-book-text); }
+  .det .dl .lb { color:var(--book-label); }
+  .det .dl .v small { display:block; font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); line-height:var(--line-heading); }
+  .ph .det .dl { grid-template-columns:calc(var(--space-8) + var(--space-6)) minmax(0,1fr); }
+  .lk { color:var(--accent); text-decoration:underline; text-decoration-thickness:var(--line-control); text-underline-offset:var(--space-1); }
+  /* tiles */
+  .tiles { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:var(--space-2); }
+  .tiles.five { grid-template-columns:repeat(5, minmax(0,1fr)); }
+  .ph .tiles { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .tile { border:var(--line-hair) solid var(--control); border-radius:var(--radius); text-align:center; padding:var(--space-1) var(--space-1) var(--space-2); min-height:var(--space-8); box-sizing:border-box; }
+  .tile .n { font-size:var(--text-14); color:var(--muted); }
+  .tile .v { font-size:var(--text-24); font-weight:var(--weight-bold); line-height:var(--line-heading); }
+  .tile .m { font-size:var(--text-14); color:var(--muted); line-height:var(--line-heading); }
+  .tile .m.new { color:var(--ink); }
+  .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-3); }
+  .ph .two { grid-template-columns:minmax(0,1fr); }
+  .loadbar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); overflow:hidden; margin:var(--space-1) 0; position:relative; }
+  .loadbar i { display:block; height:100%; background:var(--ink); }
+  .tier { color:var(--accent); text-decoration:underline; font-weight:var(--weight-bold); }
+  /* the notice, as one button (item 20) */
+  .notice { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--warning); border-radius:var(--radius); background:var(--sheet); font-weight:var(--weight-bold); margin-bottom:var(--space-3); box-sizing:border-box; }
+  .notice .w { color:var(--warning); }
+  .notice .a { margin-left:auto; color:var(--ink); }
+
+  /* pop-ups (Dialog; the book format of cef-1 to cef-11) */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:7; }
+  .pop { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(calc(100% - var(--space-4) * 2), var(--popup-width-max)); box-sizing:border-box; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4) var(--space-5); z-index:8; font-family:var(--font-book-text); }
+  .pop.alone { position:relative; left:auto; top:auto; transform:none; }
+  .ph .pop { top:auto; bottom:0; left:0; right:0; transform:none; width:auto; max-height:90%; overflow:hidden; border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-3) var(--space-4); }
+  .pop .hd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .pop .hd h2 { margin:0; padding-top:calc((var(--tap) - var(--text-24) * var(--line-heading)) / 2); font-size:var(--text-24); line-height:var(--line-heading); overflow-wrap:anywhere; font-weight:var(--weight-book-name); color:var(--book-label); }
+  .pop .hd .acts { display:flex; gap:var(--space-2); }
+  .pop .x { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .pop p { margin:0 0 var(--space-2); }
+  .pop .ln { margin:0 0 var(--space-2); }
+  .pop .lb { color:var(--book-label); font-weight:var(--weight-book-label); margin-right:var(--space-1); }
+  .pop .sh { margin:var(--space-3) 0 var(--space-1); font-size:var(--text-20); font-weight:var(--weight-book-name); line-height:var(--line-heading); color:var(--ink); }
+  .dark .pop .sh { color:var(--muted); }
+  .pop ul { margin:0 0 var(--space-2); padding-left:var(--space-4); }
+  .pop li + li { margin-top:var(--space-1); }
+  .pop .src { margin:var(--space-3) 0 0; font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); }
+  .pop .ef { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); margin-top:var(--space-3); flex-wrap:wrap; }
+  .pop .ef .grow { margin-right:auto; display:flex; gap:var(--space-2); }
+  .pop .desc { font-style:italic; }
+  .pop .figs { display:flex; flex-wrap:wrap; gap:var(--space-1) var(--space-5); }
+  /* the fitted pop-up (item 11): its head and foot stay, its body scrolls inside, the whole card inside the screen */
+  .pop.fit { display:flex; flex-direction:column; max-height:calc(100% - var(--space-5) * 2); }
+  .pop.fit .body { overflow:hidden; flex:1; min-height:0; position:relative; padding-right:var(--space-3); }
+  .pop.fit .body::after { content:""; position:absolute; top:0; right:0; width:var(--space-1); height:40%; border-radius:var(--radius-pill); background:var(--control); }
+  .pop.fit .ef { border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-2); }
+  /* tabs in a pop-up (item 19): the Segmented control's look, one row */
+  .tabs { display:flex; gap:0; border-bottom:var(--line-hair) solid var(--rule); margin:0 0 var(--space-3); font-family:var(--font-body); }
+  .tabs span { min-height:var(--tap); padding:0 var(--space-4); display:inline-flex; align-items:center; color:var(--muted); }
+  .tabs span.on { color:var(--ink); font-weight:var(--weight-bold); box-shadow:inset 0 calc(var(--line-selected) * -1) 0 var(--accent); }
+  /* a book table (ds-8) */
+  .bk { width:100%; border-collapse:collapse; margin:var(--space-2) 0; font-size:var(--text-14); }
+  .bk caption { padding:var(--space-1) var(--space-3); background:var(--accent); color:var(--on-accent); font-family:var(--font-book-descriptor); font-weight:var(--weight-book-descriptor); letter-spacing:.06em; text-transform:uppercase; text-align:left; }
+  .bk th, .bk td { padding:var(--space-1) var(--space-2); border-bottom:var(--line-hair) solid var(--rule); text-align:left; }
+  .bk tbody tr:nth-child(even) { background:var(--book-band); }
+  /* on a phone a wide book table takes 4 px cell padding, so six columns fit the sheet's 343 px */
+  .ph .bk th, .ph .bk td { padding:var(--space-1); }
+  .bk tr.me td { font-weight:var(--weight-bold); }
+  .dots { display:inline-flex; gap:var(--space-1); vertical-align:middle; }
+  .dots i { width:var(--space-3); height:var(--space-3); border-radius:var(--radius-pill); border:var(--line-control) solid var(--ink); box-sizing:border-box; }
+  .dots i.f { background:var(--ink); }
+
+  /* rows */
+  .row { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; }
+  .row .w { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .row .w small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .count { display:inline-flex; align-items:center; gap:var(--space-2); }
+  .count b { min-width:var(--space-5); text-align:center; }
+  .over { font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; display:flex; justify-content:space-between; margin-top:var(--space-3); }
+
+  /* the marching order (item 21): names wrap, a long one a step smaller */
+  .mo { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-3); }
+  .ph .mo { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .mc { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-2); display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--space-1); background:var(--sheet); }
+  .mc .disc { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-control) solid var(--control); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-24); }
+  .mc .mn { font-weight:var(--weight-bold); font-size:var(--text-20); line-height:var(--line-heading); overflow-wrap:anywhere; hyphens:manual; }
+  .mc .mn.long { font-size:var(--text-16); }
+  .mc .hpl { font-size:var(--text-14); }
+  .mc .bar { width:100%; margin:0; }
+  .mc .lt { font-size:var(--text-14); color:var(--muted); }
+
+  /* the bonus band (pp-33) */
+  .band { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-1) var(--space-2); font-size:var(--text-14); }
+  .band b { color:var(--ink); }
+  .pips { display:inline-flex; gap:var(--space-1); }
+  .pips i { width:var(--space-2); height:var(--space-2); border-radius:var(--radius-pill); background:var(--info); }
+  .band .src { color:var(--muted); }
+
+  /* the end card's rows (EndCard) */
+  .card { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); }
+  .card h4 { margin:0 0 var(--space-2); font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+
+  /* choice buttons (Depart, item 9) */
+  .grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-2); }
+  .grid2 .btn { white-space:normal; text-align:center; }
+  .radio { display:grid; grid-template-columns:var(--tap) minmax(0,1fr); align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); }
+  .radio .o { width:var(--space-5); height:var(--space-5); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); box-sizing:border-box; justify-self:center; }
+  .radio .o.on { border:calc(var(--space-1) + var(--line-control)) solid var(--accent); }
+  .radio small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .field { display:flex; align-items:center; min-height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); background:var(--sheet); box-sizing:border-box; }
+  .lbl { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-1); display:block; }
+
+  /* the library (item 10) */
+  .result { border:var(--line-control) solid var(--control); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); margin-bottom:var(--space-4); }
+  .result .h { display:flex; align-items:center; gap:var(--space-2); font-weight:var(--weight-bold); font-size:var(--text-20); }
+  .tick { color:var(--info); font-weight:var(--weight-bold); }
+  .fold { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); color:var(--ink); }
+  .prog { height:var(--space-1); border-radius:var(--radius-pill); background:var(--rule); overflow:hidden; margin-top:var(--space-2); }
+  .prog i { display:block; height:100%; background:var(--info); }
+
+  /* the toast (as built, ink back) */
+  .toasthost { position:absolute; left:var(--gutter); right:var(--gutter); bottom:var(--space-3); display:flex; justify-content:center; z-index:9; }
+  .ph .toasthost { bottom:calc(var(--tab-bar) + var(--space-3)); }
+  .toast { display:flex; align-items:center; gap:var(--space-3); min-height:calc(var(--tap) + var(--space-4)); max-width:calc(var(--space-8) * 9); padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius:var(--radius-sheet); background:var(--ink); color:var(--page); box-shadow:var(--shadow-popup); box-sizing:border-box; }
+  .ph .toast { width:100%; }
+  .toast .undo { display:inline-flex; align-items:center; min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--page); border-radius:var(--radius); font-weight:var(--weight-bold); }
+  .grey { filter:grayscale(1); }
+  .sr { position:absolute; width:var(--line-hair); height:var(--line-hair); overflow:hidden; clip-path:inset(50%); }
+  /* ---- pass 4 (7 Dec): the rulings fx2-15 to fx2-29 and Home Two's findings ---- */
+  /* the save tile's at-times line: the one named exception to "nothing under 14" (ruled 2026-11-25, --text-save-line) */
+  .tile .atl { font-size:var(--text-save-line); color:var(--muted); line-height:var(--line-heading); }
+  .tile .atl b { color:var(--ink); }
+  /* finding 1: the whole Encumbrance tile is the button; the level's name keeps its underline to show it opens */
+  .tile.tap { text-align:left; padding:var(--space-2) var(--space-3); min-height:var(--space-8); }
+  /* finding 3: the notice's place is kept: while the light lasts it holds a quiet line, so nothing under it moves */
+  .lightline { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); border:var(--line-hair) solid var(--rule); border-radius:var(--radius); color:var(--muted); margin-bottom:var(--space-3); box-sizing:border-box; }
+  /* the save's pop-up: one row a part, the number at the right (the Breakdown sheet's working, pp-30) */
+  .wk { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-3); align-items:baseline; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; box-sizing:border-box; }
+  .wk b { font-size:var(--text-20); }
+  .wk.total { border-bottom:none; border-top:var(--line-control) solid var(--ink); }
+  /* finding 9: the card's figures pinned to its foot, so a row of cards lines up whatever a name does */
+  .mc .mf { margin-top:auto; width:100%; display:flex; flex-direction:column; align-items:center; gap:var(--space-1); }
+  /* fx2-21: the class info in pages. Tablet and PC: a chevron at each side, outside the words; none past either end */
+  .pager { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); gap:var(--space-2); align-items:center; }
+  .pager .side { width:var(--tap); height:calc(var(--tap) * 2); display:flex; align-items:center; justify-content:center; border:var(--line-control) solid var(--control); border-radius:var(--radius); color:var(--ink); background:var(--sheet); box-sizing:border-box; }
+  .pager .side.none { visibility:hidden; }
+  .pageno { font-size:var(--text-14); color:var(--muted); font-family:var(--font-body); margin-right:auto; }
+  .pop .hb { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 var(--space-3); margin:0 0 var(--space-2); }
+  .pop .hb .lb { margin:0; }
+  /* the phone (Claude's, fx2-20): the chevrons in the foot, beside the page count, in the thumb's reach */
+  .ph .pager { grid-template-columns:minmax(0,1fr); }
+  .ph .pager .side { display:none; }
+  .pfoot { display:flex; align-items:center; gap:var(--space-2); font-family:var(--font-body); }
+  .pfoot .pageno { margin:0; min-width:calc(var(--space-8) + var(--space-4)); text-align:center; }
+  .bk caption.cont::after { content:" (continued)"; text-transform:none; }
+  /* ---- pass 5 (7 Dec): the whole built screen behind every tablet frame (Francis: "A"), drawn from the built pictures.
+     Only the parts a ruling changes differ; each is named in its caption. ---- */
+  .bd { position:relative; overflow:hidden; box-sizing:border-box; width:var(--device-tablet-w); height:var(--device-tablet-h); background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); font-family:var(--font-book-text); }
+  .bd.tall { height:auto; padding-bottom:var(--space-6); }
+  .foldline { position:absolute; left:0; right:0; top:var(--device-tablet-h); border-top:var(--line-selected) dashed var(--info); z-index:6; }
+  .foldline span { position:absolute; right:var(--space-3); top:calc(var(--space-5) * -1); font-family:var(--font-body); font-size:var(--text-14); color:var(--info); background:var(--page); padding:0 var(--space-2); }
+  .btop { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; min-height:calc(var(--space-8) + var(--space-1)); padding:0 var(--space-5) 0 var(--space-6); }
+  .btop .back { color:var(--accent); text-decoration:underline; font-family:var(--font-body); white-space:nowrap; }
+  .btop .t { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); white-space:nowrap; }
+  .btop .r { display:flex; justify-content:flex-end; gap:var(--space-2); }
+  .bbody { display:grid; grid-template-columns:calc(var(--space-8) + var(--space-7)) minmax(0,1fr); padding-right:var(--space-6); }
+  .brail { position:relative; display:flex; flex-direction:column; align-items:center; gap:var(--space-3); padding:var(--space-4) var(--space-5) 0 var(--space-6); border-right:var(--line-hair) solid var(--rule); align-self:start; height:calc(var(--space-8) * 2 + var(--space-7)); box-sizing:border-box; margin-right:var(--space-6); }
+  .brail .ri { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); }
+  .brail .ri.on { background:var(--selected); box-shadow:inset 0 0 0 var(--line-control) var(--selected-edge); color:var(--ink); }
+  .brail .tg { position:absolute; right:calc(var(--space-3) * -1); top:var(--space-7); width:var(--space-5); height:var(--tap); border:var(--line-hair) solid var(--control); border-radius:var(--radius-pill); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  .bcols { display:grid; grid-template-columns:minmax(0,46fr) minmax(0,54fr); padding-top:var(--space-4); }
+  .bcols > .l { padding-right:var(--space-6); border-right:var(--line-hair) solid var(--rule); align-self:start; }
+  .bcols > .r { padding-left:var(--space-6); }
+  .bsec { display:flex; justify-content:space-between; align-items:center; gap:var(--space-2); font-family:var(--font-book-text); font-size:var(--text-14); font-weight:var(--weight-bold); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:var(--space-5) 0 var(--space-2); padding-bottom:var(--space-1); border-bottom:calc(var(--line-hair) * 3) double var(--rule); }
+  .bsec .say { text-transform:none; letter-spacing:0; font-weight:400; color:var(--ink); display:inline-flex; gap:var(--space-1); align-items:center; }
+  .bsec.plain { border-bottom:none; }
+  /* the head: the portrait and its four rings */
+  .bwho { display:flex; align-items:center; gap:var(--space-3); }
+  .bav { width:calc(var(--space-8) + var(--space-6)); height:calc(var(--space-8) + var(--space-6)); border-radius:var(--radius-pill); border:var(--line-hair) solid var(--ink); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:var(--text-24); font-weight:var(--weight-bold); color:var(--accent); flex:none; }
+  .ring { width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); box-sizing:border-box; border:var(--space-1) solid var(--rule); display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:var(--text-14); }
+  .ring.a { border-style:dashed; border-color:var(--info); color:var(--info); } .ring.b { border-right-color:var(--danger); border-top-color:var(--danger); color:var(--danger); } .ring.c { border-left-color:var(--info); border-bottom-color:var(--info); color:var(--info); } .ring.d { border-color:var(--ink); color:var(--ink); }
+  /* the hit points box */
+  .bhp { margin-top:var(--space-5); border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--surface); padding:var(--space-3); }
+  .blabel { font-size:var(--text-14); font-weight:var(--weight-bold); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  .bhp .row1 { display:flex; align-items:center; gap:var(--space-2); }
+  .bhp .num { font-family:var(--font-body); font-size:var(--text-48); font-weight:var(--weight-bold); line-height:var(--line-heading); }
+  .bhp .of { color:var(--muted); margin-right:auto; }
+  .segs { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:var(--space-1); margin-top:var(--space-2); }
+  .segs i { height:var(--space-3); border:var(--line-hair) solid var(--ink); border-radius:var(--radius); box-sizing:border-box; }
+  .segs i.f { background:var(--ink); }
+  .segs i.p { background:linear-gradient(90deg, var(--ink) 20%, transparent 20%); }
+  .segs.thin i { height:var(--space-2); border:none; background:var(--rule); }
+  .segs.thin i.f { background:var(--ink); }
+  .bband { display:flex; align-items:center; gap:var(--space-2); margin-top:var(--space-2); font-size:var(--text-14); flex-wrap:wrap; }
+  .bband b { font-family:var(--font-body); font-size:var(--text-16); }
+  .bband .pip { width:var(--space-3); height:var(--space-3); border-radius:var(--radius); background:var(--info); }
+  .bband .src { color:var(--muted); }
+  /* tiles as built */
+  .bt2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-top:var(--space-3); }
+  .btile { border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--surface); text-align:center; padding:var(--space-3) var(--space-2); box-sizing:border-box; }
+  .btile .n { color:var(--muted); font-size:var(--text-14); }
+  .btile .v { font-family:var(--font-body); font-size:var(--text-20); font-weight:var(--weight-bold); }
+  .btile .s { color:var(--muted); font-size:var(--text-14); }
+  .btile .at { font-size:var(--text-save-line); color:var(--muted); }
+  .btile .at b { color:var(--ink); }
+  .bgrid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--space-2); }
+  .bgrid5 { display:grid; grid-template-columns:repeat(5, 1fr); gap:var(--space-2); }
+  .bmove { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-3); }
+  .bmove .btile { text-align:left; padding:var(--space-3); min-height:calc(var(--space-8) + var(--space-7)); }
+  .bmove .ttl { font-size:var(--text-20); font-weight:var(--weight-bold); }
+  .bmove .burden { background:var(--sheet); border-color:var(--rule); }
+  .bmove .burden .ttl { font-weight:var(--weight-book-label); }
+  .bmove .burden.tap { border-color:var(--control); }
+  .bmove .burden.tap .ttl { text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:var(--space-1); }
+  .bmovehead { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-3); }
+  /* the weapon in hand and At hand */
+  .bweap { margin-top:var(--space-5); border:var(--line-control) solid var(--ink); border-radius:var(--radius); padding:var(--space-3); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-1) var(--space-2); background:var(--sheet); }
+  .bname { font-size:var(--text-20); font-weight:var(--weight-bold); }
+  .bsub { font-size:var(--text-14); color:var(--muted); }
+  .bline { font-family:var(--font-body); font-size:var(--text-16); }
+  .bline b { font-size:var(--text-20); }
+  .stk { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:calc(var(--space-8) + var(--space-5)); min-height:calc(var(--tap) + var(--space-2)); padding:var(--space-1) var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); font-weight:var(--weight-bold); font-size:var(--text-14); box-sizing:border-box; gap:0; }
+  .stk.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .brow { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--space-2); min-height:var(--space-8); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-2) 0; }
+  .brow.lit { grid-template-columns:auto minmax(0,1fr) auto; }
+  .lring { display:flex; flex-direction:column; align-items:center; font-size:var(--text-14); font-weight:var(--weight-bold); gap:var(--space-1); }
+  .lring i { width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); border:var(--space-1) solid var(--warning); border-left-color:var(--rule); box-sizing:border-box; display:flex; align-items:center; justify-content:center; color:var(--warning); font-style:normal; }
+  .bxp { margin-top:var(--space-4); border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-3); }
+  /* Details as built: a red bar at the left, "Label Value. Its line." */
+  .bdet { border-left:var(--line-selected) solid var(--accent); padding-left:var(--space-3); }
+  .bdet p { margin:0 0 var(--space-5); }
+  .bdet.tight p { margin:0 0 var(--space-2); }
+  .bdet .lb { color:var(--book-label); margin-right:var(--space-1); }
+  .bdet .lk2 { color:var(--ink); text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:var(--space-1); }
+  /* the notices box, as built */
+  .bnote { display:inline-flex; align-items:center; gap:var(--space-3); min-height:calc(var(--space-8)); padding:0 var(--space-4) 0 var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); background:var(--sheet); box-sizing:border-box; }
+  .bnote.on { border:var(--line-control) solid var(--ink); font-weight:var(--weight-bold); }
+  .bnote .w { color:var(--warning); font-weight:var(--weight-bold); }
+  .chipb { display:inline-flex; align-items:center; min-height:var(--tap); padding:0 var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); margin-right:var(--space-2); }
+  .blist { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-height:var(--space-8); border-bottom:var(--line-hair) solid var(--rule); }
+  /* pop-ups on the built screen: rows of actions as built (Give to…, Put in…, Drop) */
+  .pop .act { display:flex; justify-content:space-between; align-items:center; min-height:calc(var(--tap) + var(--space-2)); border-top:var(--line-hair) solid var(--rule); font-family:var(--font-book-text); }
+  .pop .dropb { margin-top:var(--space-3); border:var(--line-hair) solid var(--control); border-radius:var(--radius); padding:var(--space-2) var(--space-3); }
+  .pop .dropb small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .pop .bignum { font-family:var(--font-body); font-size:var(--text-30); font-weight:var(--weight-bold); }
+  .pop .moves { display:flex; align-items:center; gap:var(--space-2); border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-2); margin-top:var(--space-2); }
+  /* the Pack tab, as built */
+  .bpack .grp { font-size:var(--text-14); font-weight:var(--weight-bold); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); border-top:calc(var(--line-hair) * 3) double var(--rule); padding:var(--space-3) 0 var(--space-1); }
+  .bpack .grp span { text-transform:none; letter-spacing:0; font-weight:400; margin-left:var(--space-2); }
+  .bload { text-align:center; }
+  /* the Scene (GM), as built */
+  .gmhead { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-4); }
+  .gmhead .lab { font-size:var(--text-14); font-weight:var(--weight-bold); letter-spacing:.04em; text-transform:uppercase; }
+  .gmhead h2 { margin:0; font-size:var(--text-30); }
+  .gmhead .acts { display:flex; gap:var(--space-2); align-items:center; }
+  .steps5 { display:flex; justify-content:center; gap:var(--space-7); margin:var(--space-4) 0 var(--space-3); border-top:calc(var(--line-hair) * 3) double var(--rule); padding-top:var(--space-4); }
+  .steps5 span { display:flex; flex-direction:column; align-items:center; gap:var(--space-1); font-size:var(--text-14); font-family:var(--font-body); }
+  .steps5 i { width:calc(var(--space-7) + var(--space-2)); height:calc(var(--space-7) + var(--space-2)); border-radius:var(--radius-pill); border:var(--line-hair) solid var(--rule); background:var(--sheet); }
+  .bcard { border:var(--line-hair) solid var(--control); border-radius:var(--radius-card); padding:var(--space-3) var(--space-3); background:var(--sheet); margin-top:var(--space-3); }
+  .seg3 { display:flex; border:var(--line-hair) solid var(--control); border-radius:var(--radius-card); overflow:hidden; }
+  /* the marching order, as built */
+  .mobox { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-4); }
+  .morank { display:grid; grid-template-columns:var(--space-5) minmax(0,1fr); align-items:stretch; background:var(--surface); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-3); margin-top:var(--space-2); }
+  .morank .n { align-self:center; color:var(--muted); font-weight:var(--weight-bold); }
+  .mopeople { display:flex; justify-content:center; gap:var(--space-5); }
+  .mop { width:calc(var(--space-8) * 2 + var(--space-5)); display:flex; flex-direction:column; align-items:center; text-align:center; gap:var(--space-1); }
+  .mop .c { width:calc(var(--space-8) + var(--space-5)); height:calc(var(--space-8) + var(--space-5)); border-radius:var(--radius-pill); border:var(--line-hair) solid var(--control); background:var(--sheet); display:flex; align-items:center; justify-content:center; font-size:var(--text-30); font-weight:var(--weight-bold); flex:none; }
+  .mop .c.lit { border:var(--space-1) solid var(--warning); }
+  .mop .nm2 { font-size:var(--text-20); font-weight:var(--weight-bold); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .mop .nm2.long { font-size:var(--text-16); }
+  .mop .ft { margin-top:auto; display:flex; flex-direction:column; align-items:center; gap:var(--space-1); }
+  .mop .hp2 { font-family:var(--font-body); }
+  .mop .hp2 b { font-size:var(--text-20); }
+  .mop .pips2 { display:flex; gap:var(--line-control); }
+  .mop .pips2 i { width:var(--space-2); height:var(--space-2); border:var(--line-hair) solid var(--ink); box-sizing:border-box; }
+  .mop .pips2 i.f { background:var(--ink); }
+  /* the library, as built */
+  .blib { width:calc(var(--space-8) * 12 - var(--space-2)); margin:0 auto; font-family:var(--font-heading); }
+  .blib h2 { font-size:var(--text-30); margin:0; font-weight:var(--weight-heading); }
+  .blib .pk { display:grid; grid-template-columns:minmax(0,1fr) auto auto var(--tap); gap:var(--space-2); align-items:center; padding:var(--space-3) 0; }
+  .blib .pk b { font-size:var(--text-20); font-weight:var(--weight-heading); }
+  .blib .pk small { display:block; font-family:var(--font-body); font-size:var(--text-14); color:var(--muted); }
+  .blib .pk.new { background:var(--selected); padding-left:var(--space-2); border-radius:var(--radius); }
+  .blib .result { font-family:var(--font-body); border-color:var(--accent); }
+  /* creation's step, as built */
+  .cstep { padding:var(--space-4) var(--space-6); font-family:var(--font-book-text); }
+  .cstep .bar1 { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; border-bottom:var(--line-hair) solid var(--rule); min-height:calc(var(--space-8) - var(--space-2)); }
+  .cstep .bar1 .t { text-align:center; font-size:var(--text-24); font-weight:var(--weight-bold); }
+  .ccard { border:var(--line-hair) solid var(--rule); border-radius:var(--radius); padding:var(--space-3) var(--space-4); margin-bottom:var(--space-2); background:var(--sheet); }
+  .cside { background:var(--surface); border:var(--line-hair) solid var(--rule); border-radius:var(--radius); padding:var(--space-4); }
+  /* Prepare, as built: a whole-screen sheet */
+  .prep { font-family:var(--font-book-text); }
+  .prep .hdr { display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); border-bottom:var(--line-hair) solid var(--rule); }
+  .prep .hdr b { font-size:var(--text-24); }
+  .prep .body2 { width:calc(var(--space-8) * 16 + var(--space-4)); padding:0 var(--space-4); }
+  .prep .say2 { font-size:var(--text-14); color:var(--muted); padding:var(--space-2) 0; border-bottom:var(--line-hair) solid var(--rule); }
+  .prep .sp { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-height:calc(var(--space-8) + var(--space-1)); border-bottom:var(--line-hair) solid var(--rule); }
+  .prep .sp .nm3 { font-size:var(--text-20); }
+  .prep .sp .nm3.on { font-weight:var(--weight-bold); }
+  .prep .sp small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .prep .cnt { display:flex; gap:var(--space-4); align-items:center; font-family:var(--font-body); }
+  .prep .cnt b { font-size:var(--text-24); min-width:var(--space-5); text-align:center; }
+  /* finding 22: on a phone the paged sheet keeps one height, the tallest page's, so its foot stays put */
+  .ph .pop.paged { height:85%; display:flex; flex-direction:column; }
+  .ph .pop.paged .pager { flex:1; align-items:start; }
+  /* page 78: the encounter run's head, words, answers; the card */
+  .pop .ovr { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); margin:calc(var(--space-2) * -1) 0 0; }
+  .pop .ovr .bk { color:var(--accent); text-decoration:underline; text-underline-offset:var(--space-1); min-height:var(--tap); display:inline-flex; align-items:center; white-space:nowrap; }
+  .pop .ovr .ctr { white-space:nowrap; margin-right:auto; font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .pop .ovr .ctr .lk { display:inline-flex; align-items:center; min-height:var(--tap); }
+  .pop .rt { font-family:var(--font-book-text); }
+  .pop .rt ul { margin:0 0 var(--space-2); }
+  .pop .q { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-2); }
+  .ans { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-2); }
+  .ans.three { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .ans .btn { font-family:var(--font-heading); font-size:var(--text-20); white-space:normal; text-align:center; }
+  .ph .ans { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .ans.list { grid-template-columns:minmax(0,1fr); }
+  .dist { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
+  .dist .fx { min-width:calc(var(--space-8) * 1.5); min-height:var(--tap); box-sizing:border-box; border:var(--line-control) solid var(--control); border-radius:var(--radius); display:inline-flex; align-items:center; padding:0 var(--space-3); font-size:var(--text-20); background:var(--sheet); }
+  .dist .grow { margin-left:auto; }
+  .quiet { color:var(--muted); font-size:var(--text-14); margin:var(--space-1) 0 0; }
+  .pop2 { z-index:8; }
+  .scrim2 { position:absolute; inset:0; background:var(--scrim); z-index:8; }
+  /* the card */
+  .ecard { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); max-width:calc(var(--space-8) * 8); }
+  .ecard h4 { margin:0; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .ecard .at { color:var(--muted); margin:0 0 var(--space-2); font-size:var(--text-14); }
+  .drow { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; }
+  .drow .nm2 { font-weight:var(--weight-bold); overflow-wrap:anywhere; }
+  .drow .as { color:var(--muted); font-weight:400; }
+  .drow .sl { display:block; font-size:var(--text-14); color:var(--ink); font-family:var(--font-body); }
+  .drow .sl .lb { color:var(--book-label); margin-right:var(--space-1); }
+  .res { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:0 var(--space-4); margin:var(--space-3) 0; }
+  .res dt { color:var(--muted); font-size:var(--text-14); align-self:baseline; padding:var(--space-1) 0; }
+  .res dd { margin:0; padding:var(--space-1) 0; overflow-wrap:anywhere; }
+  .twob { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-2); }
+  .twob .btn { min-height:var(--tap-hp); }
+  .area h2 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); }
+  .area p { margin:0 0 var(--space-2); color:var(--muted); }
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) calc(var(--space-8) * 4); gap:var(--space-4); }
+  .mapbox { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); min-height:calc(var(--space-8) * 5); background:var(--surface); }
+  .pick { outline:var(--line-selected) dashed var(--warning); outline-offset:var(--space-1); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names, words and numbers only (hard rule 2). Wren is a Lantern Warden of the Bog folk; the coin is herons; a
+// weight is in coins; the setting book is "Fen Almanac". No pack's names, words, tables or numbers.
+const LONG = 'Bartholomew Reedwater-Finch of the Lower Fens'; // 45 letters
+const svg = (p, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const IC = {
+  up: svg(`<path d="M6 15l6-6 6 6" ${S}/>`, 24), down: svg(`<path d="M6 9l6 6 6-6" ${S}/>`, 24),
+  star: svg(`<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="currentColor"/>`, 24),
+  more: svg(`<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>`, 24),
+  chev: svg(`<path d="M9 6l6 6-6 6" ${S}/>`, 20), chevd: svg(`<path d="M6 9l6 6 6-6" ${S}/>`, 20),
+  left: svg(`<path d="M15 6l-6 6 6 6" ${S}/>`, 24), right: svg(`<path d="M9 6l6 6-6 6" ${S}/>`, 24),
+  warn: svg(`<path d="M12 4l9 16H3z" ${S}/><path d="M12 10v4M12 17v.5" ${S}/>`, 20),
+  flame: svg(`<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" ${S}/>`, 20),
+  check: svg(`<path d="M5 12.5l4.5 4.5L19 7.5" ${S}/>`, 20),
+  crown: svg(`<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" ${S}/>`, 24), fire: svg(`<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z" ${S}/>`, 24),
+  sack: svg(`<path d="M8 5h8l-2 3c4 2 6 6 6 9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3c0-3 2-7 6-9z" ${S}/>`, 24),
+  menu: svg(`<path d="M4 7h16M4 12h16M4 17h16" ${S}/>`, 24),
+};
+const btn = (w, o = {}) => `<span class="btn${o.pri ? ' pri' : ''}${o.sq ? ' sq' : ''}${o.hp ? ' hp' : ''}${o.on ? ' on' : ''}" role="button"${o.label ? ` aria-label="${o.label}"` : ''}${o.on !== undefined ? ` aria-pressed="${!!o.on}"` : ''}>${w}</span>`;
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const quad = (a, b) => `<div class="pair"><div><p>Light</p>${a('light')}</div><div><p>Dark</p>${a('dark')}</div><div><p>Light</p>${b('light')}</div><div><p>Dark</p>${b('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const toast = (w, undo = true) => `<div class="toasthost"><div class="toast" role="status"><span>${w}</span>${undo ? '<span class="undo" role="button">Undo</span>' : ''}</div></div>`;
+const X = '<span class="x" role="button" aria-label="Close">✕</span>';
+
+// ---- shells ----
+const RAIL_P = [['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']];
+const rail = (on, items = RAIL_P) => `<div class="rail">${items.map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${IC[k]}</span>`).join('')}</div>`;
+const topRow = (title, back = '‹ The Reed Marches') => `<div class="toprow"><span><span class="back" role="link">${back}</span></span><span class="t">${title}</span><span class="r"><span class="ico" role="button" aria-label="More">${IC.more}</span></span></div>`;
+const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}" data-shot="${shot}-${m}">${rail(on, o.rail)}<div class="main">${topRow(title, o.back)}<div class="page">${inner}</div>${o.toast || ''}</div>${o.pop ? `<div class="scrim"></div><div class="pop"${o.popStyle ? ` style="${o.popStyle}"` : ''}>${o.pop}</div>` : ''}</div>`;
+const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${IC.menu}</span><span class="t">${title}</span><span class="ico" role="button" aria-label="More">${IC.more}</span></div><div class="page">${inner}</div>${o.toast || ''}${o.noTabs ? '' : `<div class="tabbar">${(o.tabs || ['Player', 'Scene', 'Pack']).map((t) => `<span class="${t === on ? 'on' : ''}">${t}</span>`).join('')}</div>`}${o.pop ? `<div class="scrim"></div><div class="pop${o.popClass ? ' ' + o.popClass : ''}"${o.popStyle ? ` style="${o.popStyle}"` : ''}>${o.pop}</div>` : ''}</div>`;
+const crop = (shot, inner, w) => (m) => `<div class="crop ${m}" data-shot="${shot}-${m}" style="width:${w}">${inner}</div>`;
+const pagedPop = (title, pages, n, foot, o = {}) => `<div class="hd"><h2>${title}</h2>${X}</div>
+  <div class="pager"><span class="side${n === 1 ? ' none' : ''}" role="button" aria-label="Page ${n - 1}">${IC.left}</span><div>${pages[n - 1]}</div><span class="side${n === pages.length ? ' none' : ''}" role="button" aria-label="Page ${n + 1}">${IC.right}</span></div>
+  ${o.src === false ? '' : '<p class="src">From your setting\'s rules: Fen Almanac, pp. 18 to 19.</p>'}
+  <div class="ef">${o.phone ? `<span class="pfoot" style="margin-right:auto"><span style="${n === 1 ? 'visibility:hidden' : ''}">${btn(IC.left, { sq: true, label: 'Previous page' })}</span><span class="pageno">${n} of ${o.of || pages.length}</span><span style="${n === pages.length ? 'visibility:hidden' : ''}">${btn(IC.right, { sq: true, label: 'Next page' })}</span></span>` : `<span class="pageno">Page ${n} of ${pages.length}</span>`}${foot}</div>`;
+
+// ---- page 78: the encounter steps (loop 6). Invented: the setting "Fen Almanac"; the place "2. The Sunken Mill";
+// the other side "Mother Sedge, a hedge-witch"; rule words and dice invented (hard rule 2).
+const RAIL_GM = [['fire', 'Scene'], ['sack', 'Pack'], ['crown', 'Party']];
+const LONGNAME = 'Bartholomew Reedwater-Finch of the Lower Fens';
+const behind = (card = '') => `<div class="cols area"><div><h2>2. The Sunken Mill</h2><p>The wheel stands still in black water. Smoke rises from the miller’s chimney, though no miller has lived here for years.</p><p>A woman in a reed hat stirs a pot by the door.</p>${card}</div><div class="mapbox" aria-label="Map"></div></div>`;
+const gmTab = (shot, pop, o = {}) => tabDev(shot, 'Scene', '2. The Sunken Mill', o.body || behind(o.card), { rail: RAIL_GM, back: '‹ The Drowned Harbour', pop, popStyle: o.popStyle, toast: o.toast });
+const gmPh = (shot, pop, o = {}) => phoneDev(shot, 'Scene', 'The Sunken Mill', o.body || behind(o.card).replace('class="cols area"', 'class="area"').replace('<div class="mapbox" aria-label="Map"></div>', ''), { pop, popClass: o.popClass, toast: o.toast, tabs: ['Scene', 'Pack', 'Party'] });
+
+// The head of a step: ‹ Back (from the second), the counter with "Encounter" as a link (or plain words with no
+// section), the step's heading as the pack names it, ✕.
+const counter = (n, of, link = true) => `<span class="ctr">${link ? '<span class="lk" role="button" aria-haspopup="dialog" aria-label="Encounter: read the encounter rules">Encounter</span>' : 'Encounter'}, stage ${n} of ${of}</span>`;
+const stepHead = (n, of, heading, o = {}) => `<div class="ovr">${n > 1 ? '<span class="bk" role="button">‹ Back</span>' : ''}${counter(n, of, o.link !== false)}</div><div class="hd"><h2>${heading}</h2>${X}</div>`;
+const src = (p) => `<p class="src">From your setting: Fen Almanac, ${p}</p>`;
+
+const SURPRISE_RT = `<div class="rt"><p>When a party meets others, each side rolls a die. On a 1 or 2 that side is caught unawares and loses its first round.</p><p>A side that carries no light, or moves in silence, adds 1 to the other side’s chance.</p></div>${src('p. 41')}`;
+const DIST_RT = `<div class="rt"><p>How far apart the two sides are when they first see each other:</p><ul><li><b>Indoors:</b> 2d4 × 10 feet.</li><li><b>Outdoors:</b> 3d6 × 10 yards, or 1d6 × 10 yards if either side is caught unawares.</li></ul></div>${src('p. 41')}`;
+const INIT_RT = `<div class="rt"><p>Each side rolls a die. The higher roll acts first. On a tie, both act at once.</p></div>${src('p. 42')}`;
+
+const surpriseStep = (name = 'Mother Sedge', o = {}) => `${stepHead(1, 4, 'Caught unawares', o)}${o.noWords ? '' : SURPRISE_RT}<p class="q">Who is surprised?</p><div class="ans${o.list ? ' list' : ''}">${['Party', name, 'Both', 'Neither'].map((w) => btn(w)).join('')}</div>`;
+const distanceStep = (value, line, o = {}) => `${stepHead(2, 4, 'How far apart', o)}${DIST_RT}<p class="q">How far apart?</p><div class="dist">${btn('−', { sq: true, label: 'Less by 10' })}<span class="fx" role="textbox" aria-label="Distance in yards">${value}</span>${btn('+', { sq: true, label: 'More by 10' })}<span>yards</span><span class="grow">${btn('Next', { pri: true })}</span></div>${line ? `<p class="quiet">${line}</p>` : ''}`;
+const initiativeStep = (name = 'Mother Sedge') => `${stepHead(3, 4, 'Who goes first', {})}${INIT_RT}<p class="q">Who won?</p><div class="ans three">${['Party', name, 'Tie'].map((w) => btn(w)).join('')}</div>`;
+
+const SURPRISED_LINE = 'The average of the roll when someone is surprised. Set it to what was rolled.';
+const PLAIN_LINE = 'The average of the roll. Set it to what was rolled.';
+
+// The rules pop-up "Encounter" opens: the setting's encounter sections in pages (the built Spread pages).
+const RULE_PAGES = [
+  `<div class="rt"><div class="sh">The order of an encounter</div><ol><li>Who is surprised.</li><li>How far apart.</li><li>Who goes first.</li><li>What the others do.</li></ol><div class="sh">Light and surprise</div><p>A party that carries a light can never surprise anyone in the dark.</p><div class="sh">Talking first</div><p>Either side may speak before blades are drawn. The GM rolls for the others’ mood when the party speaks first.</p></div>`,
+  `<div class="rt"><div class="sh">What the others do</div><p>Roll two dice and read the mood: low is hostile, high is friendly. A party that offers food or coin adds 1.</p><div class="sh">Moving off</div><p>A side that is not surprised may slip away before the first round, if it is not seen.</p><div class="sh">Ending an encounter</div><p>An encounter ends when either side leaves, flees or falls.</p></div>`,
+];
+const rulesPop = (n, o = {}) => pagedPop('Encounters', RULE_PAGES, n, '', { phone: o.phone, src: false }).replace('<div class="ef">', `${src('pp. 40 to 41')}<div class="ef">`);
+
+// The card after the run (F-011, F-012; es-2): the Detail row with the stat line, the labelled results, Again and Done.
+const STAT = `<span class="sl"><span class="lb">Level</span>3 <span class="lb">Armour</span>7 <span class="lb">Hit points</span>14 <span class="lb">Attacks</span>Staff (+1, 1d6)</span>`;
+const dRow2 = (name, as, stat = STAT) => `<div class="drow" role="button" aria-label="${name}: read it"><span><span class="nm2">${name}</span><span class="as">, ${as}</span>${stat}</span><span class="ico">${IC.chev}</span></div>`;
+const RES = [['Surprise', 'Party surprised'], ['Distance', '30 yards'], ['Initiative', 'Mother Sedge first'], ['Reaction', 'Indifferent, uninterested']];
+const results = (rows = RES) => `<dl class="res" aria-label="The encounter’s results">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+const ecard = (o = {}) => `<section class="ecard"><h4>An encounter</h4><p class="at">At 2. The Sunken Mill.</p>${o.row || dRow2('Mother Sedge', 'a hedge-witch')}${o.start ? `<div style="margin:var(--space-3) 0">${btn('Start encounter', { pri: true })}</div>` : results(o.rows)}<div class="twob">${o.start ? '' : btn('Again')}${btn(`${IC.check}Done`, { pri: !o.start })}</div></section>`;
+
+// ---- frames ----
+const T1 = gmTab('78-1-surprise-tablet', surpriseStep());
+const T2 = gmTab('78-2-distance-tablet', distanceStep(30, SURPRISED_LINE));
+const T3 = gmTab('78-3-rules-tablet', distanceStep(30, SURPRISED_LINE));
+const T3over = (m) => T3(m).replace(/<\/div>$/, `<div class="scrim2"></div><div class="pop pop2 paged" style="z-index:9">${rulesPop(1)}</div></div>`);
+const T4 = gmTab('78-4-card-tablet', '', { card: ecard() });
+const T5a = crop('78-5a-no-words', `<div class="pop alone">${surpriseStep(LONGNAME, { link: false, noWords: true, list: true })}</div>`, 'calc(var(--space-8) * 11.25)');
+const T5b = crop('78-5b-distance-plain', `<div class="pop alone">${distanceStep(999, '', {}).replace('<div class="rt">', '<div class="rt" style="display:none">')}</div>`, 'calc(var(--space-8) * 11.25)');
+const T5c = crop('78-5c-card-messy', ecard({ row: dRow2(LONGNAME, 'a lantern warden of the deep fen', ''), rows: [['Surprise', 'No surprise'], ['Distance', '0 yards'], ['Initiative', `${LONGNAME} first`], ['Reaction', 'Neutral, uncertain']] }), 'calc(var(--space-8) * 8 + var(--space-6))');
+const T5d = crop('78-5d-card-part', ecard({ rows: [['Surprise', 'Both surprised'], ['Reaction', 'Friendly, helpful']] }), 'calc(var(--space-8) * 8 + var(--space-6))');
+const P1 = gmPh('78-P1-surprise-375', surpriseStep());
+const P2 = gmPh('78-P2-distance-375', distanceStep(30, SURPRISED_LINE));
+const P3 = gmPh('78-P3-rules-375', rulesPop(2, { phone: true }), { popClass: 'paged' });
+const P4 = gmPh('78-P4-card-375', '', { card: ecard() });
+
+document.getElementById('out').innerHTML = `
+<h1>Page 78. Encounter steps, sitting A (loop 6)</h1>
+<div class="note">
+<p><b>Drawn 2026-12-09 for sitting A of the encounter steps loop</b> (feedback F-007, F-009 to F-012). Built parts only: the Wide pop-up and its counter (page 65), the book’s words with their source line, the Button row of answers, the Average stepper, the Spread pages pop-up (page 72), the Detail row with its stat line, Stacked buttons. Tablet landscape first, light and dark side by side; the phone frames after. Every name, word and number is invented.</p>
+<p><b>Ruled before drawing</b> (Francis, 9 Dec): es-1, the distance opens at the method’s roll’s average and steps by its multiplier (built, enc-23; encounter B picks the method by Area), and a new roll is used when anyone is surprised; es-2, Message… leaves the card. Ruled 12:03: “Encounter” opens the setting’s encounter rules.</p>
+<p><b>What is pack work, not drawn as new:</b> the rule words on each step (the packs’ <code>encounterSequence</code> is empty in all of them) and the stat line on the Detail row (built; the person in the feedback picture has no stat block in the pack). <b>Not in this loop:</b> livelier answer buttons (F-007 part 4) go to the button-look sitting (F-008).</p>
+</div>
+${frame('78-1', '<b>Tablet: the first step.</b> The counter reads “Encounter, stage 1 of 4” (F-007); the word <b>Encounter</b> is a link to the setting’s encounter rules (78-3). Under the heading, the pack’s words for the step and their source, as built; then the question and the answers, as built.', pair(T1))}
+${frame('78-2', '<b>Tablet: Distance, after “Party surprised”.</b> The field opens at the average of the surprised roll (es-1), here 1d6 × 10 = 30, and − and + move by 10. Its quiet line says which roll it is. With nobody surprised, the method’s own roll and the built line (78-5b).', pair(T2))}
+${frame('78-3', '<b>Tablet: “Encounter” tapped.</b> The setting’s encounter rules in pages, over the step (the built Spread pages: “Page 1 of 2”, a chevron at each side, the source line). ✕ or Escape returns to the same step, its answer untouched. The pages read the sections the GM reference’s Combat panel shows as “Encounters”.', pair(T3over))}
+${frame('78-4', '<b>Tablet: the card after the run</b> (F-011, F-012). The Detail row keeps its stat line under the name (built: it shows when the pack gives the person a stat block). The one run-on line becomes a short list, one result a line, its step’s plain name at the left. Message… is gone (es-2); <b>Again</b> joins <b>Done</b> on one row, Done the accent.', pair(T4))}
+${frame('78-5', '<b>States, tablet width.</b> A: a setting with no encounter section: “Encounter” is plain words, not a link; a step with no words; a 45-letter name, which does not fit the row, so the answers stand as the built vertical list. B: Distance with no roll for this method: an empty field, steps of 1 (as built); here 999. C: messy card: a long name and descriptor, 0 yards, a long result wraps under its label. D: a partial run, the skipped steps left out of the list.', `<div class="pair">${['light', 'dark'].map((m) => `<div><p>${m === 'light' ? 'Light' : 'Dark'}</p>${T5a(m)}<br>${T5b(m)}<br>${T5c(m)}<br>${T5d(m)}</div>`).join('')}</div>`)}
+<h1>Phone (375 px; Claude’s to approve)</h1>
+${frame('78-P1', 'The first step as a sheet from the foot; the answers two by two; the counter and its link as on the tablet.', pair(P1))}
+${frame('78-P2', 'Distance after “Party surprised”: the field, − and +, the unit and Next on one row (Next wraps under them below 360 px); the quiet line under them.', pair(P2))}
+${frame('78-P3', 'The encounter rules on a phone, page 2 of 2: the chevrons in the foot beside the count (page 72’s phone variant).', pair(P3))}
+${frame('78-P4', 'The card: the stat line wraps; the results list keeps its two columns; Again and Done share the row.', pair(P4))}
+
+<h1>Impeccable critique (tablet) and audit (phone), the drawer’s, 9 Dec</h1>
+<div class="note">
+<p><b>Heuristics, 34 of 40.</b> Status 4 (the counter says where you are); language 4 (the book’s own headings, the app’s plain question); control 4 (Back, ✕ skips, Undo on each line, Again); consistency 4 (built parts only); error prevention 3 (finding 2); recognition 3 (finding 1); efficiency 3 (one tap an answer; the card is taller, finding 4); minimalism 3 (finding 4); recovery 4; help 2 (the rules link is the help, finding 1).</p>
+<p><b>Personas.</b> A GM new to the app: reads the step’s words and answers; may not see that “Encounter” opens more. A GM mid-fight on a tablet: one tap an answer, as built; the card now reads at a glance. A screen-reader user: the link is named “Encounter: read the encounter rules”; focus must come back to it when the rules close (finding 5).</p>
+<ol>
+<li><b>Medium. The rules link is easy to miss</b> (78-1). It is a 14 px word in capitals in the counter line, underlined in the accent. You asked for exactly this word as the link, so it is drawn so. Fix offered, if you want it louder: an open-book mark after “Encounter”. (<code>clarify</code>)</li>
+<li><b>Medium. Back can change who is surprised</b> (78-2). If the GM goes back from Distance and changes the surprise answer, the field must open again at the other roll’s average, unless the GM already typed a number. A rule for the build, no redraw. (<code>harden</code>)</li>
+<li><b>Low. The results’ labels are the app’s words, the steps’ headings the pack’s</b> (78-4). “Surprise” on the card, “Caught unawares” on the step. Lean: the app’s plain words, short and the same on every setting.</li>
+<li><b>Low. The card is about 100 px taller</b> (78-4): four lines in place of one or two. It is what F-011 asks for; the Detail row and the buttons are unchanged.</li>
+<li><b>Low. Focus after the rules close</b> (78-3): back to the “Encounter” link, and the step’s answer untouched. A rule for the build. (<code>harden</code>)</li>
+</ol>
+<p><b>Phone audit (Claude’s to approve).</b> Measured in Chromium at 375 px: no element overflows; every button is 44 px or more and 8 px apart (Again and Done 56 px); the answers go two by two; the rules sheet keeps the tallest page’s height so its foot stays put (page 72, finding 22). Contrast as the table below. Hallmark: nothing to add on a built sheet. <b>Verdict: approvable</b>, with findings 2 and 5 as build rules.</p>
+</div>
+<h1>Self-review</h1>
+<table class="sc">
+<tr><th>Check</th><th>What I found</th></tr>
+<tr><td>Contrast (from the tokens)</td><td id="contrast">computed below</td></tr>
+<tr><td>44 px targets, 8 px apart</td><td>The “Encounter” link’s box is 44 px tall inside the counter line; ‹ Back sits 12 px before it. Answers, − and +, Next, the chevrons, Again and Done 44 px or more (Again and Done 56 px, as the stacked buttons).</td></tr>
+<tr><td>375 px</td><td>Answers two by two; the distance row wraps Next to its own line; the results list keeps max-content labels (“Initiative”, 61 px) and wraps the value.</td></tr>
+<tr><td>Messy data</td><td>A 45-letter name in an answer, on the Detail row and in a result (78-5); 0 and 999.</td></tr>
+<tr><td>Every state</td><td>No section (no link); no words on a step; no roll (empty field); a partial run; nobody surprised (the built line). Offline and a refused answer stay as built (the sheet stays open with the reason). Not drawn: loading (the run opens on data already read).</td></tr>
+<tr><td>One accent</td><td>Next on Distance; Done on the card. The answer rows have none, as built.</td></tr>
+<tr><td>Not drawn</td><td>The PC (no difference from the tablet); the Reaction step (unchanged but its counter); players’ screens (nothing changes for them).</td></tr>
+</table>`;
+const hex = (h) => h.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+const L = (h) => { const [r, g, b2] = hex(h); return 0.2126 * r + 0.7152 * g + 0.0722 * b2; };
+const cr = (a, b2) => { const x = L(a), y = L(b2); return ((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
+const TK = { light: { page: '#FAFAF7', popup: '#FFFFFF', sheet: '#FFFFFF', ink: '#191714', muted: '#5E574C', label: '#B5482C', warning: '#7A4A00', info: '#2F5D7C', accent: '#6E2A1F', band: '#EFEFEF', control: '#8A8378' }, dark: { page: '#12100D', popup: '#28231D', sheet: '#1E1A16', ink: '#F1EADC', muted: '#B5AA96', label: '#E9877C', warning: '#F2D46B', info: '#8DB4D0', accent: '#C9875A', band: '#36312A', control: '#807564' } };
+document.getElementById('contrast').innerHTML = ['light', 'dark'].map((m) => { const t = TK[m]; return `<b>${m}:</b> ink on the pop-up ${cr(t.ink, t.popup)}:1; muted on the pop-up (the counter, the quiet line, a result’s label) ${cr(t.muted, t.popup)}:1; the link on the pop-up ${cr(t.accent, t.popup)}:1; a stat label on the sheet ${cr(t.label, t.sheet)}:1; a button’s edge on the pop-up ${cr(t.control, t.popup)}:1.`; }).join('<br>');
+</script>
+</body>
+</html>
