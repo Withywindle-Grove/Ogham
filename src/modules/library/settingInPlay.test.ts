@@ -6,12 +6,15 @@
 //   * the settled choices hold every option's choice, and a pack's own option under its pack's keys (cl-1);
 //   * the attached packs find a pack by its row id, its meta id and the id other packs name it by;
 //   * a pack's gate reads its required packs' groups; a pack with neither parts, groups nor requirements has none;
-//   * the rule sources carry a supplement in chapters, an extending option on its base, and the joined picks.
+//   * the rule sources carry a supplement in chapters, an extending option on its base, and the joined picks;
+//   * every screen's sources come from the one builder and give one answer: the same rule clash, a pack in chapters
+//     read as one when a change hides an add-on, each rule's book by its title (SP4 #842).
 import { describe, expect, it } from 'vitest';
 import { campaignChoices } from '../../app/weaponSetup.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { entriesInPlay } from './optionGate.ts';
-import { settingInPlay } from './settingInPlay.ts';
+import { changesWith, ruleClashes, type RuleSource } from './ruleGroups.ts';
+import { ownEntriesOf, ruleSourcesOf, settingInPlay, type RuleSourcePack } from './settingInPlay.ts';
 
 // As the app loads them: a link's and an entry's packId is the library row's id; other packs name a pack by its link's
 // metaId and refId.
@@ -47,8 +50,16 @@ const groups = [
 ];
 const onOff = (fallback: string) => ({ default: fallback, choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] });
 
+type Stored = { fen?: Record<string, string>; zine?: Record<string, string>; moss?: Record<string, string> };
+
 /** Fen Rules (setting, top), The Reed Zine (requires Fen) and Moss Notes; each link's stored choices as given. */
-function campaign(choices: { fen?: Record<string, string>; zine?: Record<string, string>; moss?: Record<string, string> } = {}, mossMore: Partial<CampaignPack> = {}) {
+function campaign(choices: Stored = {}, mossMore: Partial<CampaignPack> = {}) {
+  const { packs, entries } = fixture(choices, mossMore);
+  return settingInPlay(packs, entries, null);
+}
+
+/** The links and entries `campaign` reads, as the app loads them. */
+function fixture(choices: Stored = {}, mossMore: Partial<CampaignPack> = {}) {
   const packs = [
     // The homebrew layer sits on top of the setting (stack.ts stackOrder); a higher priority is higher.
     link('fen-rules', 'Fen Rules', 1, { kind: 'setting', parts, groups, optionChoices: choices.fen ?? {} }),
@@ -69,7 +80,7 @@ function campaign(choices: { fen?: Record<string, string>; zine?: Record<string,
     // An item only while the zine's mire walk is on, named by the cross-pack key.
     entry('moss-notes', 'item', 'bog-boots', 'Bog boots', { option: 'reed-zine:mire-walk=on' }),
   ];
-  return settingInPlay(packs, entries, null);
+  return { packs, entries };
 }
 
 describe('the setting in play: the settled choices', () => {
@@ -166,5 +177,77 @@ describe('the setting in play: the rule sources', () => {
     const zine = setting.ruleSources.find((s) => s.packId === 'row-reed-zine')!;
     expect(fen.rules.find((r) => r.id === 'lantern-oil')?.choices.map((c) => `${c.id} (${c.pack})`)).toEqual(['off (Fen Rules)', 'on (Fen Rules)', 'reed (The Reed Zine)']);
     expect(zine.rules.map((r) => r.id)).toEqual(['mire-walk']);
+  });
+});
+
+describe('the one builder of rule sources: one answer on every screen (ticket SP4 #842)', () => {
+  // Fen Rules (in chapters) gains a rule with an add-on that needs it on, and a light rule that clashes with Moss
+  // Notes' (one `ruleKey`); its book's code reads as the book's title (G-212).
+  function clashing() {
+    const { packs, entries } = fixture({ fen: { 'lantern-oil': 'on', 'oil-smoke': 'on' } });
+    const fenPack = { ...packs[0]!, sourceTitles: { FR: 'The Fen Book' } };
+    const all = [
+      ...entries,
+      entry('fen-rules', 'option', 'oil-smoke', 'Oil smoke', { ...onOff('off'), requires: { 'lantern-oil': 'on' } }),
+      entry('fen-rules', 'option', 'fen-light', 'Fen light', { ...onOff('off'), ruleKey: 'light', source: 'FR 12' }),
+      entry('moss-notes', 'option', 'moss-light', 'Moss light', { ...onOff('on'), ruleKey: 'light' }),
+    ];
+    return { packs: [fenPack, ...packs.slice(1)], entries: all };
+  }
+  const rawOf = (entries: readonly CampaignEntry[]) => (packId: string) => entries.filter((e) => e.packId === packId);
+  /** Each screen's way to its sources: the setting's own, the Rules screen's from a setting, the Setting rules screen's from what it loads, and the attach command's and set-up's from a pack's meta and its options. */
+  function everyScreen() {
+    const { packs, entries } = clashing();
+    const setting = settingInPlay(packs, entries, null);
+    const libraryShaped: RuleSourcePack[] = packs.map(({ packId, name, shortName, kind, optionChoices, priority, metaId, refId, sourceTitles, parts, groups, prefers, requires }) => ({
+      packId, name, shortName, kind, optionChoices, priority,
+      ...(metaId ? { metaId } : {}), ...(refId ? { refId } : {}), ...(sourceTitles ? { sourceTitles } : {}),
+      ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(prefers ? { prefers } : {}), ...(requires ? { requires } : {}),
+    }));
+    return {
+      setting: setting.ruleSources,
+      rulesScreen: ruleSourcesOf(setting.packs, rawOf(setting.all), (packId) => ownEntriesOf(setting, packId)),
+      settingRules: ruleSourcesOf(packs, rawOf(entries)),
+      attachAndSetUp: ruleSourcesOf(libraryShaped, (packId) => entries.filter((e) => e.packId === packId && e.kind === 'option')),
+    };
+  }
+  const clashWords = (sources: readonly RuleSource[]) => ruleClashes(sources).map((c) => `${c.ruleKey}: ${c.offers.map((o) => `${o.source.shortName} ${o.rule.id}`).join(', ')} → ${c.winner.source.shortName}`);
+
+  // Purpose: `ruleClashes` gives one answer for the same packs whichever screen's sources it gets.
+  it('gives one rule clash for the same packs on every screen', () => {
+    const screens = everyScreen();
+    for (const sources of Object.values(screens)) expect(clashWords(sources)).toEqual(['light: Moss Notes moss-light, Fen Rules fen-light → Moss Notes']);
+  });
+
+  // Purpose: a pack in chapters keeps the add-on it hides for its parent's return on every screen (`changesWith` reads
+  // `inChapters` from the supplement), so switching Fen's lantern oil off moves the same choices everywhere.
+  it('treats a pack in chapters as one on every screen when a change hides an add-on', () => {
+    const screens = everyScreen();
+    const edit = { 'row-fen-rules': { 'lantern-oil': 'off', 'oil-smoke': 'on' } };
+    for (const sources of Object.values(screens)) {
+      expect(changesWith(sources, edit)).toEqual([
+        { packId: 'row-fen-rules', previous: { 'lantern-oil': 'on', 'oil-smoke': 'on' }, next: { 'lantern-oil': 'off', 'oil-smoke': 'off', '$kept:oil-smoke': 'on' } },
+      ]);
+    }
+    // A source built by hand without its supplement (the Setting rules screen's before SP4) read Fen as a plain pack
+    // and dropped the add-on's choice.
+    const plain = screens.setting.map((source) => ({ ...source, supplement: undefined }));
+    expect(changesWith(plain, edit)[0]?.next).toEqual({ 'lantern-oil': 'off', 'oil-smoke': 'off' });
+  });
+
+  // Purpose: a rule's source names its book, not its code, wherever its source is built (G-212).
+  it('names the book a rule comes from on every screen', () => {
+    for (const sources of Object.values(everyScreen())) {
+      const fen = sources.find((s) => s.packId === 'row-fen-rules')!;
+      expect(fen.rules.find((r) => r.id === 'fen-light')?.source).toContain('The Fen Book');
+    }
+  });
+
+  // Purpose: "Written for" names a pack not among those picked by the name the library gives it (set-up's reading).
+  it('names a supplement’s setting from the packs it knows when that setting is not attached', () => {
+    const { packs, entries } = clashing();
+    const alone = packs.filter((p) => p.packId !== 'row-reed-zine').map((p) => (p.packId === 'row-fen-rules' ? { ...p, prefers: 'bracken-rules' } : p));
+    const sources = ruleSourcesOf(alone, rawOf(entries), rawOf(entries), [{ refId: 'bracken-rules', name: 'Bracken Rules' }]);
+    expect(sources.find((s) => s.packId === 'row-fen-rules')?.supplement?.writtenFor).toBe('Written for Bracken Rules; some rules may not fit.');
   });
 });
