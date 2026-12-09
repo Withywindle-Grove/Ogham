@@ -184,6 +184,8 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
     world.tables.packs.push({ id: 'pack-marsh', owner_user_id: world.addPerson('wren@lantern.example', 'Wren'), campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
     const asked: (string | undefined)[] = [];
     const from = world.db.storage.from.bind(world.db.storage);
+    // The storage's `from` is typed by the client's own bucket class, which a stand-in with a failing `list` can't
+    // match; the cast swaps it for this test's world only.
     (world.db.storage as { from: unknown }).from = (bucket: string) => {
       const real = from(bucket);
       return {

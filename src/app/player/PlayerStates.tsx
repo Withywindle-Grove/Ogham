@@ -23,25 +23,13 @@ export function PlayerStateLine({ state }: { state: PlayerState }) {
       </p>
     );
   }
-  if (state.kind === 'no-answer') {
-    // pst-4, pst-7: the Error line as built, no sign; Try again beside it (under it on a phone, where it wraps). It moves
-    // the content down when it comes (pst-10). "Check your connection" is the offline words only ("failed").
-    return (
-      <div className="player-state-line">
-        <p className="form-error" role="alert">
-          The server didn’t answer.
-        </p>
-        <button type="button" className="button-secondary" onClick={state.onTryAgain}>
-          Try again
-        </button>
-      </div>
-    );
-  }
-  // The offline words as built; Try again beside the line as for no-answer (#807, frame 71-D3).
+  // pst-4, pst-7: the Error line as built, no sign; Try again beside it (under it on a phone, where it wraps). It moves
+  // the content down when it comes (pst-10). "Check your connection" is the offline words only ("failed"), kept as
+  // built, with Try again beside them as for no-answer (#807, frame 71-D3).
   return (
     <div className="player-state-line">
       <p className="form-error" role="alert">
-        Couldn’t open this character. Check your connection and try again.
+        {state.kind === 'no-answer' ? 'The server didn’t answer.' : 'Couldn’t open this character. Check your connection and try again.'}
       </p>
       <button type="button" className="button-secondary" onClick={state.onTryAgain}>
         Try again
