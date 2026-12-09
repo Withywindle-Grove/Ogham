@@ -1,12 +1,12 @@
 ---
-status: written 2026-12-08 from Francis's `/to-spec` (no interview; everything ruled at sitting A, lu-1 to lu-32, and on page 75). Sitting B not yet held. Parts checked against the code on `main` at 3d9f8862
+status: written 2026-12-08 from Francis's `/to-spec` (no interview; everything ruled at sitting A, lu-1 to lu-32, and on page 75). Sitting B held 9 Dec 2026 (Francis, 12:06 to 12:14 UTC): 12 tickets, B1 as specified, B2 out of this loop, B3 by the session number, the four seams approved; written in 9 Dec (Further Notes, "Sitting B"). Parts checked against the code on `main` at 3d9f8862
 loop: level-up-loop (one spec, two ticket groups: Francis, 8 Dec, "One loop, two ticket groups")
 rulings: docs/design/rulings/level-up-loop-a-2026-12-08.md (lu-1 to lu-32); the walk, docs/design/notes/level-up-dry-run-notes.md; 09 lines in docs/09-new/claude-project-thread-c2mhv5.md (the sitting's, dice entry A, and this spec's own choices). Read with them: E36 (Who shares), E43 (Learn a spell), E44 (fixed HP gains), mg-3 and mg-11 (cantrips at level-up, page 68), pt-6 and pt-8 (garb is given free), cs-13 (starting XP), pp-23 (the Experience bonus), ar-1 as superseded by Francis's ruling of 8 Dec 19:50 UTC (no going back to arrival after leaving)
 intents: docs/intents/level-up-loop-2026-12-08.md
 mockups: december/75-level-up-loop-sitting-a.html (page 75), approved 2026-12-08: the tablet frames 75-A1 to M2 and RA to RC by Francis ("huge improvement. dice roll A", then "approved", pass 2); the phone frames 75-P1 to P6 by Claude after the impeccable audit. The PC does not differ. The readers and the pack format have no frame: none, data and logic only
 when: written now; **no ticket thread starts until loops 4 to 7 of Francis's order of 8 Dec are merged to `main`** (creation entry format and encounter B; fixes loop 3; then the button-look sitting and the Pack Creator job; the encounter steps loop; the scene loop). Before the first ticket thread, the driver checks this spec's "as built" lines against `main` then (Further Notes, F1)
-order: group 1, the XP award (tickets 1 to 5), then group 2, the level up (tickets 6 to 10); see Further Notes, "The two ticket groups". The pack format and the readers first in each group. **Migrations:** tickets 2 and 6 each add one; they run on Home One, never in a cloud thread
-estimate: 18 / 24 / 34 builder turns, low / likely / high, before review rounds (10 tickets)
+order: group 1, the XP award (LU1 to LU6), then group 2, the level up (LU7 to LU12); see Further Notes, "The tickets". LU1, LU2 and LU8 first. **Migrations:** LU2 and LU7 each add one; they run on Home One, never in a cloud thread
+estimate: 18 / 24 / 34 builder turns, low / likely / high, before review rounds, for the 10 tickets of the first draft; sitting B's cut into 12 adds the prefactor LU8 (about 1 to 2 turns more) and moves work without adding any
 ---
 
 # Spec: the level-up loop, from XP gained to the sheet updated
@@ -153,7 +153,7 @@ Every screen
 
 ## Implementation Decisions
 
-### The pack format (07) and the pack checker (ticket 1; none: data and logic only)
+### The pack format (07) and the pack checker (LU1; none: data and logic only)
 
 All shapes below are new or newly read; invented examples only. `pack:check` checks each and names what it cannot read. Each shape's 07 line says what the app does with it.
 
@@ -171,16 +171,17 @@ All shapes below are new or newly read; invented examples only. `pack:check` che
 - Required: **a fixed hit point gain**, a progression row's `hpGain: { fixed, addCon }` (E44, G-250; now read).
 - Required: 11 rows updated: G-32, G-244, G-250, G-263 (built, by this loop's commit), and new rows for a pack source the app cannot feed and the treasure mark.
 
-### The data (tickets 2 and 6; one migration each, on Home One)
+### The data (LU2 and LU7; one migration each, on Home One)
 
 The database changes are additions only: no column dropped or renamed, no data deleted. Each new command's name is a row of `public.logged_commands` in the same migration (`supabase/tests/m3-health.test.ts` checks it). Row-level security: party XP is read by every member of the campaign (lu-1); a mentor mark and a mentor's place only by the GM until shown (hard rule 5).
 
-- Required, ticket 2: **party XP lines**, one row each, `{ campaign, source, amount, what (words: "Bog lurker"), from (the event or treasure it came from), shared_in (the share-out it went out in, or none), created }`. A line is never deleted: a line edited or removed before sharing is changed by a command, and Undo puts it back (hard rule 4).
-- Required, ticket 2: **the treasure mark**: a treasure counted for XP is marked on its line (the item or the find it came from) with the XP it gave, so it is never counted again (lu-3).
-- Required, ticket 2: **the share-out record**: per character, the XP given and its parts (each source's part, each bonus by name, the cap's loss), so that where-from (lu-10) reads it later. The character's own XP stays on `actors.classes[].xp`.
-- Required, ticket 6: **training**: per character, `{ level, mentor (a person or "alone"), weeks, cost, started (the campaign's day), state: asked | allowed | done }`, kept after a level is undone (lu-31).
-- Required, ticket 6: **mentor marks**: the GM's mark on a campaign person (lu-19), and a per-mentor "shown to players" flag (lu-16), as places keep theirs.
-- Required, ticket 6: **a level-up record** per level taken: the level, the picks made (traits, spells, cantrips, the hit point roll), the mentor, so that Undo reopens the preview with the earlier picks (lu-31).
+- Required, LU2: **party XP lines**, one row each, `{ campaign, source, amount, what (words: "Bog lurker"), from (the event or treasure it came from), shared_in (the share-out it went out in, or none), created }`. A line is never deleted: a line edited or removed before sharing is changed by a command, and Undo puts it back (hard rule 4).
+- Required, LU2: **the treasure mark**: a treasure counted for XP is marked on its line (the item or the find it came from) with the XP it gave, so it is never counted again (lu-3).
+- Required, LU2: **the share-out record**: per character, the XP given and its parts (each source's part, each bonus by name, the cap's loss), so that where-from (lu-10) reads it later. The character's own XP stays on `actors.classes[].xp`.
+- Required, LU7: **training**: per character, `{ level, mentor (a person or "alone"), weeks, cost, started (the campaign's day), state: asked | allowed | done }`, kept after a level is undone (lu-31).
+- Required, LU7: **mentor marks**: the GM's mark on a campaign person (lu-19), and a per-mentor "shown to players" flag (lu-16), as places keep theirs.
+- Required, LU7: **a level-up record** per level taken: the level, the picks made (traits, spells, cantrips, the hit point roll), the mentor, so that Undo reopens the preview with the earlier picks (lu-31).
+- Required, LU7: **a given level**: the GM's `level.give` stored with its reason, so that the gate reader reads a level the GM gave as having no needs (lu-29) and the notice says "Level N · From the GM" (sitting B, 9 Dec: "A level" moved from group 1 to group 2, since group 1's migration has no place for it).
 
 ### The readers (pure; seam 1)
 
@@ -208,31 +209,35 @@ The database changes are additions only: no column dropped or renamed, no data d
 - Required: Undo of `level.confirm` is the existing `undo_request` (02, Foundation 1); the player's only from its toast, then the GM's from the log (lu-32). The level-up record stays, so the preview reopens with its picks; training stays done (lu-31).
 - Required: every command's allowed and not-allowed cases in `src/testing/permissionCases.ts`; the `levelUp` and `xpAwarded` events (07 Events) fire, so pack hooks on them run where a runner exists.
 
-### Where party XP is fed (ticket 3)
+### Where party XP is fed (LU3)
 
 - Required: the foes' XP is added where a fight or an encounter ends, as built when this loop starts (the encounter steps loop, number 6 in the order, may move those ends: the ticket finds them by the callers of the end commands). A stat block's XP figure is read as the pack writes it.
 - Required: treasure is counted when the party's group arrives at a settlement place (a place the pack marks a settlement, `settlement`, `src/modules/expedition/placePlay.ts`, a wayside inn included, lu-9), from every treasure the party carries that the setting counts and that is not yet marked (lu-3, lu-7).
 
 ### The screens (seam 3; page 75)
 
-- Required, ticket 3: **the Party XP row** in the Player tab's level block (`PlayerLevelBlock`, `src/app/player/PlayerLevel.tsx`): a List row under the experience line, "Party XP · N", "Shared by the party. Given out back in safety", hidden while party XP is 0; its pop-up a book pop-up (06, the book format) with the sources' book table (75-A1, A2). The same row and pop-up on every screen that draws the level block, found by the callers of `PlayerLevelBlock` (the Player tab; the GM's view of a character).
-- Required, ticket 4: **Back in safety** (75-B1): the Expedition ended card (`EndCard`, `src/app/EndCard.tsx`), once "In a safe place?" is Yes (`SafePlaceQuestion`, `src/app/EndSafety.tsx`), gains the row "Share party XP · N" with its sources in words. No row while party XP is 0, or where the setting has a place gate and the answer is No.
-- Required, ticket 4: **Share party XP** (75-B2, B3, M1, M2): a whole-screen sheet as Prepare is built; left, the sources' book table, "+ XP from the GM…", Who shares; right, the split's book table and its sum; the foot's words and the one accent. **The person circle** is the marching order's (06, Components, the marching order's person), as a toggle: chosen, a 2 px selected edge and a tick; left out, a dashed edge and the name muted; the share in words under the name. The whole row of the split table opens where-from (critique finding 1, ruled for the build). The phone: one column, the foot kept (75-P1).
-- Required, ticket 5: **Give XP or a level…** (75-G1 to G3): under the GM console's ⋯; a book pop-up; XP · A level as the segmented control (06, `seg3` as built); To, a field showing the chosen circles, opening **Give to** (75-G2), the party's circles with Party XP's (the sack icon), Party XP clearing the people; How much each (XP only); Why; one accent naming what and how many.
-- Required, ticket 7: **the notice** (75-C1 to C3, G4, D5): an urgent source (`registerUrgentSource`, `src/core/urgent.ts`) read by the Notices box (`src/app/player/PlayerNotices.tsx`, `NoticesSheet.tsx`): "Ready for level N · Level up" (a one-tap action); "Level N waits · Training" (opens the gate's book pop-up with its needs); "Training · Week 1 of 3"; "Level N · From the GM". The gate's pop-up ends on Got it, or on Plan training in downtime.
-- Required, ticket 8: **training** (75-D1 to D4): the training sheet in stages; the mentors pop-up; the weeks with dice entry A; the cost line, and when it is above the purse, "Wren has 210 herons: 390 short", Ask the GM still tappable (critique finding 4, ruled for the build); the GM's request card in Waiting for you; the GM's Mentors list with Show players and "Mark a person as a mentor…".
-- Required, ticket 9: **the preview** (75-E1 to E3): the whole-screen sheet; **dice entry A**: `RollRow` (`src/ui/dice.tsx`) then `AverageStepper` (`src/ui/creation.tsx`), opening on the average and saying so, as creation's hit points (Francis, 8 Dec, "dice roll A"); What changes as a book table; Abilities and traits as the Player tab's rows (`bAbilities` on page 72, `PlayerTraits.tsx`) with a New or Changed tag and Read; Choices as List rows opening creation's pickers; the foot. The same stepper for the training weeks.
-- Required, ticket 10: **after Confirm and Undo** (75-F1, F2): the toast with Undo (`useToast`, `src/ui/ToastHost.tsx`); the log line and the GM's Undo (`LogView`, `src/app/LogView.tsx`).
+- Required, LU3: **the Party XP row** in the Player tab's level block (`PlayerLevelBlock`, `src/app/player/PlayerLevel.tsx`): a List row under the experience line, "Party XP · N", "Shared by the party. Given out back in safety", hidden while party XP is 0; its pop-up a book pop-up (06, the book format) with the sources' book table (75-A1, A2). The same row and pop-up on every screen that draws the level block, found by the callers of `PlayerLevelBlock` (the Player tab; the GM's view of a character).
+- Required, LU4: **Back in safety** (75-B1): the Expedition ended card (`EndCard`, `src/app/EndCard.tsx`), once "In a safe place?" is Yes (`SafePlaceQuestion`, `src/app/EndSafety.tsx`), gains the row "Share party XP · N" with its sources in words. No row while party XP is 0, or where the setting has a place gate and the answer is No.
+- Required, LU4 (75-B2, M2, P1) and LU5 (75-B3, M1): **Share party XP**: a whole-screen sheet as Prepare is built; left, the sources' book table, "+ XP from the GM…", Who shares; right, the split's book table and its sum; the foot's words and the one accent. **The person circle** is the marching order's (06, Components, the marching order's person), as a toggle: chosen, a 2 px selected edge and a tick; left out, a dashed edge and the name muted; the share in words under the name. The phone: one column, the foot kept (75-P1). LU5 adds where-from (the whole row of the split table opens it: critique finding 1, ruled for the build), the one-level cap with "Capped · N lost" and Keep, and long names and five-digit numbers.
+- Required, LU6 (the XP half; 75-G1, G2, P5, P6) and LU9 (the "A level" half; 75-G3, G4): **Give XP or a level…**: under the GM console's ⋯; a book pop-up; XP · A level as the segmented control (06, `seg3` as built); To, a field showing the chosen circles, opening **Give to** (75-G2), the party's circles with Party XP's (the sack icon), Party XP clearing the people; How much each (XP only); Why; one accent naming what and how many.
+- Required, LU9: **the notice** (75-C1 to C3, G4, D5): an urgent source (`registerUrgentSource`, `src/core/urgent.ts`) read by the Notices box (`src/app/player/PlayerNotices.tsx`, `NoticesSheet.tsx`): "Ready for level N · Level up" (a one-tap action); "Level N waits · Training" (opens the gate's book pop-up with its needs); "Training · Week 1 of 3"; "Level N · From the GM". The gate's pop-up ends on Got it, or on Plan training in downtime.
+- Required, LU10: **training** (75-D1 to D4): the training sheet in stages; the mentors pop-up; the weeks with dice entry A; the cost line, and when it is above the purse, "Wren has 210 herons: 390 short", Ask the GM still tappable (critique finding 4, ruled for the build); the GM's request card in Waiting for you; the GM's Mentors list with Show players and "Mark a person as a mentor…".
+- Required, LU11: **the preview** (75-E1 to E3): the whole-screen sheet; **dice entry A**: `RollRow` (`src/ui/dice.tsx`) then `AverageStepper` (`src/ui/creation.tsx`), opening on the average and saying so, as creation's hit points (Francis, 8 Dec, "dice roll A"); What changes as a book table; Abilities and traits as the Player tab's rows (`bAbilities` on page 72, `PlayerTraits.tsx`) with a New or Changed tag and Read; Choices as List rows opening creation's pickers; the foot. The same stepper for the training weeks.
+- Required, LU12: **after Confirm and Undo** (75-F1, F2): the toast with Undo (`useToast`, `src/ui/ToastHost.tsx`); the log line and the GM's Undo (`LogView`, `src/app/LogView.tsx`).
+
+### Creation's pickers outside the step shell (LU8; none: nothing visible changes)
+
+- Required: the trait, spell, cantrip and expertise picker bodies, built inside creation's step shell (`CreationStep`), are taken out of it so that any sheet can open them (the preview, LU11). Creation looks and works as before; its existing tests pass unchanged. A prefactor, ruled at sitting B (9 Dec): make the change easy, then make the easy change.
 
 ### Not changed
 
-Creation (its pickers are reused, not changed), the sheet's figures (they read the new level as they read any level), Lose a level, the marching order, any setting's pack (the pack tasks are the Pack Creator's, after this spec: Further Notes).
+Creation's behaviour and screens (its pickers are reused; LU8 only moves their bodies), the sheet's figures (they read the new level as they read any level), Lose a level, the marching order, any setting's pack (the pack tasks are the Pack Creator's, after this spec: Further Notes).
 
 ## Testing Decisions
 
 A good test checks what a player or GM sees, or what a reader or command returns, never how it is built. Each test's purpose is written first as a plain sentence. Invented packs only (hard rule 2).
 
-Seams proposed for sitting B. No new kind of seam.
+Seams approved by Francis at sitting B (9 Dec 2026, "as proposed"). No new kind of seam.
 - **Seam 1, the app's rules without a screen** (the readers and the pack checker). Prior art: `src/modules/characters/advancement.test.ts`, `startingXp.test.ts`, `learnByLevel.test.ts`, `src/modules/library/fills` tests, `kindredGrants.test.ts`. Cases: buckets in order with a pack's own source; treasure not yet counted; the split with a half share, a hireling's none, rounding halves up, each bonus by name; the cap and its loss at an exact threshold and one past; the training loss; each gate kind alone and combined, with an `option` off; a GM-given level with no needs; the training cost alone and with a mentor; mentors filtered by class, level and `trainsTo`; the preview's four groups for a class with a set gain, a garb tier, an `atLevels` pick, a book-only caster (no Learn a spell), a modifier that stops; the checker's notes on each new shape.
 - **Seam 2, commands against the stand-in database** (`createFakeDb`, `runCommand`, as `src/modules/requests/askFor.test.ts`), and the real one on Home One (`supabase/tests/`, as `dec-16-tc12-ask-at-once.test.ts`). Cases: feed, edit, remove and share out, each with Undo; a treasure counted once across two returns; give XP and give a level; training ask, allow (the cost spent), not yet; confirm, and Undo restoring every row and keeping the record and the training; a player refused on another's character; a player reading party XP and not a hidden mentor (hard rule 5).
 - **Seam 3, rendered screens** (Testing Library). Prior art: `src/app/player/PlayerLevel.test.tsx`, `PlayerNotices.test.tsx`, `src/app/endCard.test.tsx`, `src/ui/averageStepper.test.tsx`. Cases: each frame's state on page 75, including the empty sheet, the cap with Keep, a long name.
@@ -244,7 +249,7 @@ Seams proposed for sitting B. No new kind of seam.
 - A classless starting level graduating to level 1 (its own loop, cl-8); kindred abilities at that level.
 - Retainers' own level-ups (M9, with hirelings); their share is in.
 - Split Loot itself and its treasure table (lu-11's "the same table for treasure in Split Loot"): Split Loot is not built; it takes this loop's split table when it is.
-- Manual level-up ("I'll enter it myself") and Use / Keep for figures edited by hand (05's R1 preview): not on page 75 (⚑ B2).
+- Manual level-up ("I'll enter it myself") and Use / Keep for figures edited by hand (05's R1 preview): not on page 75; out of this loop (Francis, sitting B, 9 Dec: B2). A later ruling if a table needs them.
 - A requirement on one grant rather than on the level (a rune by training, a spell mentor): the pack check keeps these apart; words only.
 - XP from items studied, and downtime projects (G-54, G-69).
 - The downtime screen itself: the notice shows there once it is built (lu-13); until then the Notices box and Waiting for you carry it.
@@ -252,20 +257,38 @@ Seams proposed for sitting B. No new kind of seam.
 
 ## Further Notes
 
-**The two ticket groups** (Francis, 8 Dec). For `/to-tickets`; each ticket names its frames, its seam and its docs.
-- Group 1, the XP award: (1) the pack format and the checker; (2) the migration, party XP, the treasure mark, the share-out record (Home One); (3) feeding party XP, the Party XP row and pop-up (75-A1, A2); (4) Back in safety and Share party XP (75-B1 to B3, M1, M2); (5) Give XP or a level (75-G1 to G3).
-- Group 2, the level up: (6) the migration, training, mentor marks, the level-up record (Home One); (7) the gate reader and the notice (75-C1 to C3, G4, D5); (8) training and mentors (75-D1 to D4); (9) the preview reader and sheet, dice entry A (75-E1 to E3, RA); (10) Confirm, the toast, the log and Undo (75-F1, F2), and the docs.
+**The tickets** (sitting B, Francis, 9 Dec 2026: 12 tickets in the two groups of 8 Dec; sub-issues of #817, native blocked-by links). Each ticket names its frames, its seam and its docs.
+
+| Ticket | Issue | What | Blocked by | Frames |
+|---|---|---|---|---|
+| LU1 | #823 | Pack format for XP and levels, and the checker | none | none: data and logic only |
+| LU2 | #824 | Migration A: party XP lines, the treasure mark, the share-out record (Home One) | none | none: data and logic only |
+| LU3 | #826 | Party XP fills, and the Party XP row | LU1, LU2 | 75-A1, A2 |
+| LU4 | #827 | Share party XP: Back in safety, the split and the sheet | LU3 | 75-B1, B2, M2, P1 |
+| LU5 | #828 | Where-from and the one-level cap | LU4 | 75-B3, M1 |
+| LU6 | #829 | Give XP (the GM's exception, the XP half) | LU4 | 75-G1, G2, P5, P6 |
+| LU7 | #830 | Migration B: training, mentor marks, the level-up record, a given level (Home One) | LU2 | none: data and logic only |
+| LU8 | #825 | Creation's pickers outside the step shell (prefactor) | none | none: nothing visible changes |
+| LU9 | #831 | Ready to level, the gates, the notice, and Give a level | LU1, LU6, LU7 | 75-C1, C2, C3, G3, G4 |
+| LU10 | #832 | Training and mentors | LU9 | 75-D1 to D5, P3, P4 |
+| LU11 | #833 | The level-up preview | LU1, LU8, LU9 | 75-E1, E2, E3, RA, P2 |
+| LU12 | #834 | Confirm, Undo, and the docs | LU10, LU11 | 75-F1, F2 |
+
+Frames 75-RB, RB2 and RC are the dice entries not chosen (Francis chose A): no ticket. At once: LU1, LU2 and LU8 first (no shared files; LU2 on Home One); then LU3; then LU4; then LU5 and LU6 together. LU7 can run on Home One any time after LU2.
+
+Why 12, not the first draft's 10: the old ticket 4 held more than one fresh worker can carry, so it is LU4 and LU5; "A level" needs group 2's data, so it moved from Give (LU6) to the gate ticket (LU9) and migration B (LU7); the preview opens creation's pickers from a sheet, so the prefactor LU8 comes first; and LU12 waits for training (LU10) so it can test "training stays done".
 
 **F1, before the first ticket thread.** Loops 4 to 7 come first and touch the encounter's end, the arrival and the scene. The driver re-reads this spec's "as built" lines (the End card, the encounter ends, the Notices box, Waiting for you) against `main` then, and brings any that moved up to date before a builder branches.
 
-**⚑ for sitting B** (Francis):
-- B1: where the GM reads party XP between returns. As specified: the Player tab's row on any character the GM opens, and the Back in safety card. 05's quiet line on the GM console is dropped. Lean: as specified.
-- B2: 05's manual level-up and Use / Keep are not on page 75. Lean: out of this loop; a later ruling if a table needs them.
-- B3: "one level per session" counts by the campaign's session number as built (`Session 4.`). Lean: as specified.
-- The seams above: approve as proposed, or say which to change.
+**Sitting B** (Francis, 9 Dec 2026, 12:06 to 12:14 UTC; ruled, nothing open):
+- The cut: 12 tickets, as the table above.
+- B1: where the GM reads party XP between returns: as specified. The Player tab's row on any character the GM opens, and the Back in safety card. 05's quiet line on the GM console is dropped.
+- B2: 05's manual level-up and Use / Keep are out of this loop; a later ruling if a table needs them.
+- B3: "one level per session" counts by the campaign's session number as built (`Session 4.`).
+- The four test seams: approved as proposed (Testing Decisions).
 
 **Spec choices** (technical, no screen; 09-new): the readers' names and shapes; one migration per group; the request kind `training`; `levelUp.gates` replacing `levelUp.when` with the checker's mapping.
 
 **The pack tasks** (sitting A, "Pack tasks"; the Pack Creator's, after the pack format lands): gates as data per setting (fae-woodland's and the old classic pack's training option; the place gate of both settings); XP sources; mentors in the adventures that name trainers; levels on level-scaled abilities; fae-woodland's fighter talents to `atLevels`; restore the training option the rebuilt classic pack lost. Until a pack is updated, "Read your class's level rules ›" carries what it has in words.
 
-**Docs to update in the tickets** (sitting A, "Docs to update"): 05 XP and levels (ticket 10 rewrites it from the rulings); 06 Award XP (now Share party XP), XP and level up, the preview, the Notices box, the console's ⋯, Components (the person circle as a toggle; the whole-screen sheet; Code columns); 07 `levelUp.gates`, `xp`, the mentor shape, `atLevels`, `hpGain` (ticket 1); 08 the level-up loop row; 11 G-32, G-244, G-250, G-263 and the new rows. 10 holds nothing open for this.
+**Docs to update in the tickets** (sitting A, "Docs to update"): 05 XP and levels (LU12 rewrites it from the rulings); 06 Award XP (now Share party XP), XP and level up, the preview, the Notices box, the console's ⋯, Components (the person circle as a toggle; the whole-screen sheet; Code columns); 07 `levelUp.gates`, `xp`, the mentor shape, `atLevels`, `hpGain` (LU1); 08 the level-up loop row; 11 G-32, G-244, G-250, G-263 and the new rows. 10 holds nothing open for this.
