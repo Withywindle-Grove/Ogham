@@ -8,13 +8,14 @@ import { readBuyPrompt, readSellPrompt, saleShare, suggestedSale } from '../modu
 import { priceText } from '../modules/inventory/coinWords.ts';
 import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
 import type { TradeView } from './TownRequestCards.tsx';
+import { entryByRef } from '../modules/library/stack.ts';
 
 export function tradeViewOf(request: Request, setting: Pick<CampaignSetting, 'rulesSets' | 'items' | 'all' | 'packs'>): TradeView | null {
   const rulesSets = setting.rulesSets;
   if (request.kind === 'buy') {
     const prompt = readBuyPrompt(request.prompt);
     if (!prompt) return null;
-    const entry = prompt.itemId ? setting.items.find((e) => e.packEntryId === prompt.itemId) : undefined;
+    const entry = entryByRef(setting.items, 'item', prompt.itemId);
     return { chance: readAvailability(entry?.data.availability)?.chance ?? '', price: priceText(entry?.data.value), suggested: null, share: null };
   }
   if (request.kind === 'sell') {
@@ -22,7 +23,7 @@ export function tradeViewOf(request: Request, setting: Pick<CampaignSetting, 'ru
     if (!prompt) return null;
     const service = prompt.serviceId ? readTown(rulesSets, settledChoices(setting))?.services.find((s) => s.id === prompt.serviceId) : undefined;
     const share = saleShare(rulesSets, prompt.serviceId, service?.rate ?? null);
-    const entry = prompt.itemId ? setting.items.find((e) => e.packEntryId === prompt.itemId) : undefined;
+    const entry = entryByRef(setting.items, 'item', prompt.itemId);
     return { chance: '', price: '', suggested: entry ? suggestedSale(entry.data.value, prompt.qty, share, rulesSets) : null, share };
   }
   return null;

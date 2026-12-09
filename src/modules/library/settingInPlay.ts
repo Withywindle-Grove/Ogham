@@ -122,6 +122,11 @@ export type SettingInPlay = CampaignSetting & Required<Pick<CampaignSetting, 'ch
 export const ownEntriesOf = (setting: Pick<CampaignSetting, 'all' | 'ownEntries'> | null | undefined, packId: string): ResolvedEntry[] =>
   (setting?.ownEntries ?? setting?.all ?? []).filter((e) => e.packId === packId);
 
+// The lookup by kind and id (arch2-7, SP5 #843): the id itself, then the entry whose `replaces` names it, so a renamed
+// entry is found by its old id on every screen. `ofKindByRef` for a list of one kind whose entries carry no kind;
+// `idsOfEntry` and `idsOfRef` for matching a pack's list of ids, never for finding an entry.
+export { entryByRef, idsOfEntry, idsOfRef, ofKindByRef } from './stack.ts';
+
 
 /**
  * The setting in play: a campaign's setting rules from its packs and entries (the calendars already added) and its

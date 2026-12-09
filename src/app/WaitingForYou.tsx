@@ -47,6 +47,7 @@ import { StackedButton } from '../ui/parts.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
 import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /**
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
@@ -159,7 +160,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
     const rule = readDungeonExit(setting?.rulesSets ?? [], choices);
     let doomTable: ReadTable | 'missing' | null = null;
     if (rule?.onFailTable) {
-      const entry = (setting?.all ?? []).find((e) => e.kind === 'table' && e.packEntryId === rule.onFailTable);
+      const entry = entryByRef(setting?.all, 'table', rule.onFailTable);
       doomTable = (entry && readTable(entry.packEntryId, entry.name, entry.data)) || 'missing';
     }
     // C6 (M5 gate): a hireling leaves with its employer and shares their result; the hirelings by their player.

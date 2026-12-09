@@ -12,7 +12,7 @@ import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, 
 import { optionSpecOn, entryOptionSpec } from '../modules/library/optionGate.ts';
 import { onPackUpdated } from '../modules/library/packUpdated.ts';
 import { applyPatches, deltaAt, patchesInPlay, patchMatches, readPatches } from '../modules/library/patches.ts';
-import { stackOrder } from '../modules/library/stack.ts';
+import { entryByRef, stackOrder } from '../modules/library/stack.ts';
 import { choicesInPlay, choiceWords, settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
 
@@ -71,7 +71,7 @@ export function lineInPlay(
   line: { category: string; details: Record<string, unknown>; sourceEntryId: string | null; sourcePackId?: string | null; revealedFields?: readonly string[] },
 ): LineInPlay {
   if (!setting || !line.sourceEntryId) return { details: line.details, lines: [], off: null };
-  const entry = setting.all.find((e) => e.kind === 'item' && e.packEntryId === line.sourceEntryId);
+  const entry = entryByRef(setting.all, 'item', line.sourceEntryId);
   const asEntry = { kind: 'item', packEntryId: line.sourceEntryId, data: { ...line.details, category: line.category } };
   const patched = applyPatches(asEntry, setting.patches, (spec) => choiceWords(setting.all, spec));
   const off = entry?.offLabel ?? (patched.removedBy ? `Off: ${choiceWords(setting.all, patched.removedBy)}` : null);

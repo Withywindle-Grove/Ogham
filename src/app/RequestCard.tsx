@@ -66,6 +66,7 @@ import type { CampaignSetting } from './campaignSetting.ts';
 import { copyOf, oneOffCopy } from './itemCopy.ts';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 // The player's side ------------------------------------------------------------------------------------------------
 
@@ -124,7 +125,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     const price = request.answer && 'price' in request.answer ? request.answer.price : '';
     if (accept && request.kind === 'buy') {
       const prompt = readBuyPrompt(request.prompt);
-      const entry = prompt?.itemId ? setting?.items.find((e) => e.packEntryId === prompt.itemId) : undefined;
+      const entry = entryByRef(setting?.items, 'item', prompt?.itemId);
       input = { ...input, buy: { carrier, item: entry ? copyOf(entry) : oneOffCopy(prompt?.item ?? request.text), cost: price } };
     }
     if (accept && request.kind === 'sell') {

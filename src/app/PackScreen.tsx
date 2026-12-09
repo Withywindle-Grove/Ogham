@@ -62,6 +62,7 @@ import { usePlayerView } from './playerView.ts';
 import { markFindsSeen, type FindEntry } from '../modules/characters/findsSeen.ts';
 import { anchorIn, FINDS_NOT_MARKED, packFindsOf, readPackFinds, type PackFinds } from './packFinds.ts';
 import { FindCard } from './FindCard.tsx';
+import { entryByRef } from '../modules/library/stack.ts';
 
 // Kept here too, for the screens that already import it from the Pack (AddItem, WaitingForYou).
 export { homebrewItem } from './packHelpers.ts';
@@ -1146,7 +1147,7 @@ function PackTab({
       {askCharges && (
         <ChargesDialog
           line={askCharges}
-          entry={loaded.setting.items.find((e) => e.packId === askCharges.sourcePackId && e.packEntryId === askCharges.sourceEntryId) ?? null}
+          entry={entryByRef(loaded.setting.items.filter((e) => e.packId === askCharges.sourcePackId), 'item', askCharges.sourceEntryId) ?? null}
           rules={loaded.setting.charges}
           campaignId={campaign.id}
           busy={busy}

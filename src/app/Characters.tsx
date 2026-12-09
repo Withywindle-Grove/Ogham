@@ -1167,7 +1167,7 @@ function CreateCharacterSteps({
         };
         const money = moneyOf(creation, coinsOf(rs), pickName);
         // Gear as lines (cw-11): each kit with what it gave, each pick's things, the given gear folded, the count and load.
-        const gear = gearGroups(creation, data.lines, load ? gearLoadWords(load, data.treasureSwitch) : '', (listId) => lists.find((l) => l.id === listId)?.name ?? 'From a pick', (tableId) => setting?.all.find((e) => e.kind === 'table' && e.packEntryId === tableId)?.name ?? tableId);
+        const gear = gearGroups(creation, data.lines, load ? gearLoadWords(load, data.treasureSwitch) : '', (listId) => lists.find((l) => l.id === listId)?.name ?? 'From a pick', (tableId) => entryByRef(setting?.all, 'table', tableId)?.name ?? tableId);
         parts.push({
           id: 'gear',
           title: guideTitle(rs, 'gear', GEAR_TITLE),
@@ -1195,7 +1195,7 @@ function CreateCharacterSteps({
         if (!putOffs.includes('languages')) checks.push({ step, problem: languagesProblem(languagePlan, picksFromSaved(languagePlan, values[languagesField.key]), false) });
       } else if (step === 'weaponSkills' && weapons) {
         const picks = weaponSkillsOf(c.weaponSkills);
-        const named = (itemId: string) => setting?.items.find((i) => i.packEntryId === itemId)?.name ?? itemId;
+        const named = (itemId: string) => entryByRef(setting?.items, 'item', itemId)?.name ?? itemId;
         parts.push({
           id: 'weaponSkills',
           title: guideTitle(rs, 'weaponSkills', 'Weapon skills'),

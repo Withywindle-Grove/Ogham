@@ -13,6 +13,7 @@ import { readSecretActivityPrompt, type Request, type SecretActivityPrompt } fro
 import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
 import { terrainOf } from './travelView.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 export interface SecretView {
   prompt: SecretActivityPrompt;
@@ -57,11 +58,11 @@ export async function loadSecretViews(db: Db, campaignId: string, setting: Campa
     const tableId = usable?.tableId ?? activity.tableId;
     let table: ReadTable | 'missing' | null = null;
     if (tableId) {
-      const entry = setting.all.find((e) => e.kind === 'table' && e.packEntryId === tableId);
+      const entry = entryByRef(setting.all, 'table', tableId);
       table = (entry && readTable(entry.packEntryId, entry.name, entry.data)) || 'missing';
     }
     const yields = usable?.yields ?? activity.yields;
-    const itemEntry = yields ? setting.items.find((e) => e.packEntryId === yields.item) : undefined;
+    const itemEntry = entryByRef(setting.items, 'item', yields?.item);
     const unitName = typeof itemEntry?.data.unitName === 'string' ? itemEntry.data.unitName : null;
     const itemName = yields ? yieldCounted(yields, itemEntry?.name ?? yields.item, unitName) : null;
     out.set(request.id, {

@@ -89,7 +89,7 @@ export async function swapPatronGarb(
     const [context, inventory] = await Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId)]);
     if (!inventory) return failed();
     const mine = inventory.lines.filter((l) => l.actorId === character.id);
-    const item = (itemId: string) => entriesInPlay(setting.items).find((e) => e.packEntryId === itemId);
+    const item = (itemId: string) => entryByRef(entriesInPlay(setting.items), 'item', itemId);
     const raceEntry = who.raceRef ? (entryByRef(setting.all, 'race', who.raceRef) ?? null) : null;
     const classEntry = entryByRef(setting.all, 'class', who.classRef) ?? null;
     const ctx = gearContextOf(raceAsPlayed(raceEntry, classEntry)?.data, (id) => item(id)?.name, who.classRef, (id) => {
