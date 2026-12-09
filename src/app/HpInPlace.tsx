@@ -11,7 +11,9 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'rea
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { KeptBonusHp } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange } from '../core/undo.ts';
+import { showUndo } from '../core/commandQueue.ts';
+import { dropUndo } from '../core/tapUndo.ts';
+import { findLatestChange, undoEvent } from '../core/undo.ts';
 import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
 import { bandSourceWords, bonusWords, burstWordsWithBonus, HP_BURST_MS, hpKey, hpLine, readHpInput, setHp, shownHp, stepWithBonus } from '../modules/characters/hp.ts';
 import { useBonusHpHeld } from './bonusHpHeld.ts';
@@ -225,12 +227,13 @@ export function HpInPlace({
         });
         return;
       }
+      // On the store, its slices show the Undo at once too (DC1, #884), before the event is looked up.
+      const shown = showUndo(db, user.id, character.campaignId, setHp.name, { value: hpKey(character.id) });
       void sending(
         (async () => {
-          if (!(await mine.sent)) return null;
+          if (!(await mine.sent)) return dropUndo(shown, null);
           const eventId = mine.eventId ?? (await findLatestChange(db, character.campaignId, setHp.name, user.id, { table: 'actors', id: character.id }).then((f) => (f.kind === 'found' ? f.eventId : null)));
-          if (!eventId) return { ok: false as const, message: "Couldn't undo that. Check your connection and try again." };
-          return runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id });
+          return undoEvent(registry, db, user, character.campaignId, eventId ?? null, shown);
         })(),
       ).then((result) => {
         if (result) undone(result);

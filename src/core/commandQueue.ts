@@ -15,8 +15,10 @@
 //     answer when that answer is of the same line, else from the first read sent after the previous answer (the
 //     driver's advisor, option (b): no guessed version, no added read, no migration). The previous answer is the last
 //     tap's that changed, or may have changed, the database: agreed, or no answer (whose own read follows it).
+//   - Undo of a tap shown at once shows at once too (DC1, #884; src/core/tapUndo.ts, `showUndo` below).
 import { campaignStore, type CampaignStore } from './campaignStore.ts';
 import type { HeldPrediction, StorePrediction } from './storeHeld.ts';
+import { keepTap, showUndoOn, takeShownUndo } from './tapUndo.ts';
 import type { CommandResult } from './commands.ts';
 import type { Db } from './supabase.ts';
 
@@ -39,6 +41,10 @@ export interface StoreMapping {
   slices(change: StoreChange): { screen: string; apply: StorePrediction }[];
   /** Where a versioned change's row's version is read: the slice, and the version in its value (undefined: not there). */
   version(change: StoreChange): { screen: string; read: (value: unknown) => number | undefined } | null;
+  /** The Undo of a tap shown at once, on each slice, from each slice's value before the tap (`was`); null: it waits. */
+  undo?(change: StoreChange, was: ReadonlyMap<string, unknown>): { screen: string; apply: StorePrediction }[] | null;
+  /** The row the tap changes, as the log keeps it: a toast's Undo on that row finds the tap by it. */
+  row?(change: StoreChange): { table: string; id: string } | null;
 }
 
 /** How long a tap waits for its answer from its send, before it is cancelled (pst-9; the database stops at 8 s). */
@@ -213,8 +219,19 @@ function slicesOf(map: StoreMapping, change: StoreChange): ReturnType<StoreMappi
 /** A tap shown at once: predicted now, sent in its turn, kept or taken back on its answer. */
 function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreChange, map: StoreMapping): Promise<CommandResult<O>> {
   const store = campaignStore(job.db, job.userId, change.campaignId);
-  const held: { screen: string; held: HeldPrediction }[] = slicesOf(map, change).map(({ screen, apply }) => ({ screen, held: store.predict(screen, apply) }));
-  const stopWaiting = queue.wait(change.values);
+  // An Undo shown at once (DC1) was predicted at its tap: its run takes those over. Any other tap is predicted now.
+  const undo = takeShownUndo(change);
+  let held: { screen: string; held: HeldPrediction }[];
+  let stopWaiting: () => void;
+  let wentBack: () => void;
+  if (undo) ({ held, stopWaiting, wentBack } = undo);
+  else {
+    const slices = slicesOf(map, change);
+    const was = new Map(slices.flatMap(({ screen }) => (store.snapshot(screen).status === 'read' ? [[screen, store.snapshot(screen).value] as const] : [])));
+    held = slices.map(({ screen, apply }) => ({ screen, held: store.predict(screen, apply) }));
+    stopWaiting = queue.wait(change.values);
+    wentBack = keepTap(queue, store, change, was);
+  }
   return queue.add(async () => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -231,6 +248,7 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       if (result === 'no answer') {
         controller.abort();
         for (const { held: h } of held) h.drop();
+        wentBack();
         queue.wentBack(change.values, { reason: 'no-answer', silent: false, message: NO_ANSWER });
         // It may have landed: the mark is taken before the read that follows, so a move behind it waits for that read.
         queue.last = { store, mark: store.readsSent(), version: null };
@@ -251,6 +269,7 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       }
       const silent = await takenAway(store, held, result, deadline);
       for (const { held: h } of held) h.drop();
+      wentBack();
       queue.wentBack(change.values, { reason: 'refused', silent, message: result.message });
       stopWaiting();
       return result;
@@ -311,6 +330,16 @@ async function versionReadAfter(
     }
     return where.read(read.answer.value);
   }
+}
+
+/**
+ * A toast's Undo of a tap shown at once (DC1, #884; src/core/tapUndo.ts): shows the Undo of this person's newest
+ * predicted tap of `kind` on the row or value now. Gives back the change to hand `event.undo` (its input's `shown`), or
+ * null (no such tap, no Undo for its group, or no mapping registered): the Undo then runs as before.
+ */
+export function showUndo(db: Db, userId: string, campaignId: string, kind: string, where: { row: { table: string; id: string } } | { value: string }): StoreChange | null {
+  const queue = queueOf(db, campaignId, false);
+  return mapping && queue ? showUndoOn(queue, campaignStore(db, userId, campaignId), mapping, kind, where) : null;
 }
 
 /** When the oldest tap still waiting on this value was made (ms since the epoch), or null (pst-2's tag, P7b). */
