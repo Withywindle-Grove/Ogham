@@ -3243,6 +3243,12 @@ if (hiddenFlag) {
   }
 }
 
+// Like the database (campaign_packs.pack_name is never empty): a link keeps its pack's name. The links pushed above
+// by hand mostly leave it out, and a read that needs it then fails (the attach command's rule sources, review of #848).
+for (const link of world.tables.campaign_packs) {
+  link.pack_name ??= world.tables.packs.find((pack) => pack.id === link.pack_id)?.name ?? '';
+}
+
 // The device's theme and text size, as the app applies them before it starts (src/main.tsx).
 applyThemeChoice(getThemeChoice());
 applyTextSize(getTextSize());
