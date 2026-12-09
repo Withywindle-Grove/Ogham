@@ -94,6 +94,16 @@ describe('the foot (cef-7)', () => {
     }
   });
 
+  it("a long pop-up's Got it foot takes the hair rule its words scroll under, as every other foot does", () => {
+    // Purpose: when a reading pop-up's words run on under Got it, the thin line shows they go on (Francis, 9 Dec, the
+    // decision card on cef-7 against FX2-7 / frame 72-B3); cef-7's "no rule" holds only where nothing scrolls.
+    const text = css('src/ui/Dialog.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const found = /\.dialog--overflows > \.dialog__actions:last-child,\s*\.dialog--overflows > :last-child > \.dialog__actions:last-child\s*\{([^}]*)\}/.exec(text);
+    expect(found, 'the long foot rule, Got it not left out').not.toBeNull();
+    expect(found![1]).toContain('border-block-start: var(--line-hair) solid var(--rule);');
+    expect(text).not.toMatch(/:not\(\.dialog__got-it\)/);
+  });
+
   it('a reading pop-up ends with Got it alone, at the right', () => {
     // Purpose: a pop-up you only read has one way out at its foot, Got it, at the right (ft-1, tfb-2).
     render(

@@ -84,9 +84,10 @@
 }
 
 /* Words longer than the card (`.dialog--overflows`, Dialog.tsx measures it): the foot has a hair rule over it, as 72-B3
-   draws it, so the words are seen to go on under it. Got it's foot is left out: cef-7 took its rule away. */
-.dialog--overflows > .dialog__actions:last-child:not(.dialog__got-it),
-.dialog--overflows > :last-child > .dialog__actions:last-child:not(.dialog__got-it) {
+   draws it, so the words are seen to go on under it. Got it's foot too: cef-7 took its rule away only where nothing
+   scrolls under it (Francis, 9 Dec, decision card: a long Got it pop-up gets the line, as FX2-7 gives every other). */
+.dialog--overflows > .dialog__actions:last-child,
+.dialog--overflows > :last-child > .dialog__actions:last-child {
   padding-block-start: var(--space-2);
   border-block-start: var(--line-hair) solid var(--rule);
 }
@@ -180,7 +181,8 @@
 }
 
 /* A reading pop-up's foot (tfb-2, 2026-11-19; page M2, approved 2026-11-19): "Got it", the plain button, alone at the
-   right with no rule over it (cef-7), as an entry from the book ends (`.entry-panel__foot` in creation.css). */
+   right with no rule over it (cef-7), as an entry from the book ends (`.entry-panel__foot` in creation.css); when its
+   words scroll under it, the rule over a long pop-up's foot (above) is its too (Francis, 9 Dec). */
 .dialog__got-it {
   padding-block-start: var(--space-3);
 }
