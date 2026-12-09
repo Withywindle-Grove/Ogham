@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it, 16:25 UTC: "/to-spec fixes loop 3"). No interview: everything below was ruled at sitting A (fx3-1 to fx3-14), in the Pack item rows ruling (pir-1 to pir-3), or filed as a fault with Francis's word to fix it here. The same message said yes to the three pending retros: the fixes loop 2 retro's finding 1b puts #791 in this loop (FX3-17). The test seams are four, all existing ones (Testing Decisions); sent to Francis to confirm.
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it, 16:25 UTC: "/to-spec fixes loop 3"). No interview: everything below was ruled at sitting A (fx3-1 to fx3-14), in the Pack item rows ruling (pir-1 to pir-3), or filed as a fault with Francis's word to fix it here. The same message said yes to the three pending retros: the fixes loop 2 retro's finding 1b puts #791 in this loop (FX3-17). The test seams are four, all existing ones (Testing Decisions); agreed by Francis on 2026-12-09 ("Yes, the four seams").
 loop: fixes loop 3 (item 5 of Francis's order of 8 Dec; one spec)
 parent: #859
 rulings: docs/design/rulings/fixes-loop-3-a-2026-12-09.md (fx3-1 to fx3-14); docs/design/rulings/pack-item-rows-2026-12-09.md (pir-1 to pir-3); 09 lines in docs/09-new/claude-project-thread-5flfpo.md and docs/09-new/claude-project-thread-fuws4x.md. Read with them: ar-1 to ar-1g (replaced by fx3-1), pw-1 to pw-8 (pop-up widths), HM5 and page 50 (a person's sheet), fxl-1, fxl-6, fxl-7, 67-3 (the place card's rows), sf-6b (lines at hand), elb-8 (encounter loop B: coin a person carries)
@@ -318,7 +318,7 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 
 ## Further Notes
 
-**Seams.** Four, all existing: 1 rules without a screen, 2 rendered screens, 3 the database (Home One, FX3-17 only), 4 the real-browser layout suite. No new seam.
+**Seams** (agreed by Francis, "Yes, the four seams"). Four, all existing: 1 rules without a screen, 2 rendered screens, 3 the database (Home One, FX3-17 only), 4 the real-browser layout suite. No new seam.
 
 **Shared parts this spec changes, and the open loops that touch them** (creation entry format retro, finding 2):
 - `Dialog` (FX3-3, the Side variant). The encounter steps spec changes `Dialog`'s head (ES2) and its rules pop-up opens over a sheet; it does not use `side`. No clash; whichever merges second runs the other's layout specs.
