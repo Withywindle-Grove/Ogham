@@ -26,7 +26,7 @@ function setUp() {
 describe("a hook's send words come from the part players may read (review of #848, Important 1)", () => {
   // Purpose: when a pack hides a hook's text and pays, the words the GM's Send would pass (the hook's text and pays as
   // read) hold neither, so a player never receives them from a send the GM did not edit.
-  it.fails('leaves the hidden text and pays out of the send words', async () => {
+  it('leaves the hidden text and pays out of the send words', async () => {
     const { world, campaign } = setUp();
     const lantern = (await loadCalls(world.db, campaign))!.adventures[0]!.hooks[0]!;
     expect({ body: lantern.text, pays: lantern.pays }).toEqual({ body: '', pays: '' });

@@ -8,7 +8,8 @@
 // shown to players keeps its words (D-1 A); the rest refresh, and the place is listed with the kept ones.
 import { replacedBy } from '../library/replaces.ts';
 import type { PackEntry } from '../library/packFile.ts';
-import { composePackPlace, readablePart, type PackPiece, type PackPlaceEntry, type PackPlaceParts } from './placeFromPack.ts';
+import { readablePart } from '../library/entryRead.ts';
+import { composePackPlace, type PackPiece, type PackPlaceEntry, type PackPlaceParts } from './placeFromPack.ts';
 import { NOTE_HEADINGS, type Piece, type PlaceNotes } from './placePlay.ts';
 
 /** A piece of a made place as stored, with whether any group has been shown it. */

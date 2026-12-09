@@ -11,7 +11,7 @@
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainHook, readStoredHook, type StoredHook } from './adventureHooks.ts';
-import { readEntries, rowsOf } from './entryRead.ts';
+import { readablePart, readEntries, rowsOf } from './entryRead.ts';
 import { plainLinks } from './linkMarks.ts';
 import { readRumourTable, type RumourGive, type RumourTable } from './rumours.ts';
 
@@ -162,6 +162,16 @@ export function toHookSend(row: SendRow): HookSend {
 }
 
 /**
+ * A hook entry's data as the GM's calls to adventure read it: its text and pays, which fill the words Send passes to
+ * send_hook, from the part players may read (`readablePart`: a field its gmOnly list names is left out, as before the
+ * shared read; hard rule 5, review of #848); the rest (its giver, its order) as the shared read lays it over for the GM.
+ */
+function sendable(data: Record<string, unknown>): Record<string, unknown> {
+  const readable = readablePart(data);
+  return { ...data, text: readable.text, pays: readable.pays };
+}
+
+/**
  * The campaign's adventures with their hooks and rumours tables, and the live sends and gives (the GM's device; a player
  * reads no hook entries and no table). An adventure is an attached pack of kind adventure that has at least one hook or
  * one rumours table. Null if it couldn't be read.
@@ -189,7 +199,7 @@ export async function loadCalls(db: Db, campaignId: string): Promise<Calls | nul
       ...pack,
       hooks: entries
         .filter((e) => e.packId === pack.packId)
-        .map((e) => plainHook(readStoredHook({ packEntryId: e.packEntryId, name: e.name, data: e.data })))
+        .map((e) => plainHook(readStoredHook({ packEntryId: e.packEntryId, name: e.name, data: sendable(e.data) })))
         .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
       rumours: tables
         .filter((e) => e.packId === pack.packId)

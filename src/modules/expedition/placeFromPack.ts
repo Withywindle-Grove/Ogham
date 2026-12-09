@@ -10,6 +10,7 @@
 // trigger, a stat line, a page) goes into the piece's gm_* columns or the notes, never into a body.
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readablePart } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
 import { PLACE_TYPES } from './placeTree.ts';
@@ -167,16 +168,6 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
     if (at >= NOTE_HEADINGS.length) return { ok: false, message: `The GM notes are too long for the card (over ${PLACE_TEXT_MAX * NOTE_HEADINGS.length} characters).` };
   }
   return { ok: true, notes };
-}
-
-/**
- * A location's data as players may read it: without the fields its `gmOnly` list names, or the list (as the database
- * keeps a location's readable part apart, …_m3_cleanup.sql). The one rule a made place, its read-ahead and an Update's
- * refresh all follow; the GM's place page and place card read the whole entry.
- */
-export function readablePart(data: Record<string, unknown>): Record<string, unknown> {
-  const hidden = new Set(['gmOnly', ...(Array.isArray(data.gmOnly) ? data.gmOnly : [])]);
-  return Object.fromEntries(Object.entries(data).filter(([key]) => !hidden.has(key)));
 }
 
 /**

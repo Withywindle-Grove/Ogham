@@ -128,6 +128,17 @@ export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRea
   return { kind: 'found', rows: laidOver(rows, hidden.parts) };
 }
 
+/**
+ * An entry's data as players may read it: without the fields its `gmOnly` list names, or the list (as the database
+ * keeps an entry's readable part apart, private.hidden_keys, …_m3_cleanup.sql). The one rule for what `gmOnly` hides:
+ * a place made from a location, its read-ahead and an Update's refresh (placeFromPack.ts, placeRefresh.ts), and a
+ * hook's send words (callsToAdventure.ts) follow it; the GM's place page and place card read the whole entry.
+ */
+export function readablePart(data: Record<string, unknown>): Record<string, unknown> {
+  const hidden = new Set(['gmOnly', ...(Array.isArray(data.gmOnly) ? data.gmOnly : [])]);
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !hidden.has(key)));
+}
+
 /** Each row with its hidden part (by row id) laid over its data; a row with none is kept as it is. */
 function laidOver<T extends { id: string; data: Record<string, unknown> }>(rows: T[], parts: ReadonlyMap<string, Record<string, unknown>>): T[] {
   return rows.map((row) => {
