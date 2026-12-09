@@ -6,6 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
+import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
 import { registerStorePredictions } from './storePredictions.ts';
 
 // Taps shown at once (perf P7b, #730): the three commands' changes show on the store's slices from the moment a screen
@@ -94,4 +95,13 @@ export function usePlayerTab(db: Db, userId: string | null, campaignId: string):
  */
 export function usePack(db: Db, userId: string | null, campaignId: string): StoreRead<PackForPlayers> {
   return useCampaignStore(db, userId, campaignId, 'pack_for_players', readPackForPlayers);
+}
+
+/**
+ * The GM's clock (DC4, #887; dc-3) from the store of `userId`: the GM, on his own Scene, whose heading reads it, so the
+ * main advance's new time shows at the tap. Null: not on the store (a player, the GM's view as a player, the compact
+ * strip), and nothing is read. The rest of the GM's Scene keeps its own reads.
+ */
+export function useGmClock(db: Db, userId: string | null, campaignId: string): StoreRead<GmClock> {
+  return useCampaignStore(db, userId, campaignId, 'gm_clock', readGmClock);
 }

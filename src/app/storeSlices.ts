@@ -8,6 +8,8 @@ import type { StorePrediction } from '../core/storeHeld.ts';
 export const SCENE_SLICE = 'scene_for_players';
 export const PLAYER_TAB_SLICE = 'player_tab_for_players';
 export const PACK_SLICE = 'pack_for_players';
+/** The GM's clock (DC4, #887): the campaign's clock row, read under the GM's own rights; the GM's Scene heading reads it. */
+export const GM_CLOCK_SLICE = 'gm_clock';
 
 /** A change made on one slice's value. */
 export interface SlicePrediction {

@@ -3127,7 +3127,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
-const TAP_RPCS = new Set(['move_into_stack', 'purse_spend']);
+// `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
+const TAP_RPCS = new Set(['move_into_stack', 'purse_spend', 'advance_clock']);
 /** `&taps=…` (above): the three taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
 function tapsAnswered(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessTaps?: string };
