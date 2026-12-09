@@ -62,6 +62,6 @@ F-013 (Move on without its second step) goes to the scene loop (7). Encounter B 
 
 ## Page 78
 
-`docs/design/mockups/december/78-encounter-steps-sitting-a.html`: frames 78-1 to 78-5 on the tablet, 78-P1 to 78-P4 on the phone, light and dark; the critique (34 of 40, five findings) and the phone audit are on the page. **Tablet: waiting for Francis's approval.** Phone: approvable (Claude's), with findings 2 and 5 as build rules.
+`docs/design/mockups/december/78-encounter-steps-sitting-a.html`: frames 78-1 to 78-5 on the tablet, 78-P1 to 78-P4 on the phone, light and dark; the critique (34 of 40, five findings) and the phone audit are on the page. **Tablet approved by Francis, 2026-12-09 16:01 UTC ("Approve as drawn", card), after his four comments (es-4, es-5, the counter left, the book format); the critique's leans stand. Phone approved by Claude the same day**, with findings 2 and 5 as build rules.
 
 Docs to update (by the spec and docs-sync): 05 (the encounter run, the card), 06 (the encounter run's counter; the card's results list; the Components rows for the Wide pop-up and Spread pages' new user), 07 (`distanceRollSurprised`), `docs/pack-checker.md` (its two notes), 09 (the lines in `docs/09-new/claude-project-thread-wmp66n.md`).
