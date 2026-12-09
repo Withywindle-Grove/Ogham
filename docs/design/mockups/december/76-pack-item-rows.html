@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 76, the Pack's item rows: the weight at the right on the name's line, a short description under the name (Francis, 9 December 2026, on PR 820's picture 71-A4). Drawn 2026-12-09 on the built app (layout page, the stand-in pack). NOT approved</title>
+<title>December: page 76, the Pack's item rows: the weight at the right on the name's line, a short description under the name (Francis, 9 December 2026, on PR 820's picture 71-A4). Drawn 2026-12-09 on the built app (layout page, the stand-in pack). Ruled 2026-12-09 (pir-1 to pir-3): 76-B approved by Francis, the phone by Claude</title>
 <style>
   /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css. The frames are pictures of the built Pack tab
      (layout.html?as=player, the stand-in pack) with the proposal laid over its own rows; no part is redrawn. */
@@ -21,7 +21,7 @@
 <body>
 <h1>Page 76 · The Pack's item rows</h1>
 <p><b>Francis, 9 Dec 2026</b> (on PR 820's picture 71-A4): "I want the weight right justified on row with the name. A short description of [if] available should show underneath." Read as: the weight at the right of the name's line; under the name a short description when the item has one.</p>
-<p><b>Status:</b> NOT approved. The tablet frames are Francis's to approve; the phone frames are Claude's (audit below).</p>
+<p><b>Status:</b> ruled 2026-12-09 (<code>../../rulings/pack-item-rows-2026-12-09.md</code>): 76-B approved by Francis (pir-1); "small" for small gear (pir-2), redrawn in 76-B1, B2, P1, P2; built in fixes loop 3 (pir-3). The phone approved by Claude. 76-A not taken.</p>
 
 <h2>Today, as built (page 08, PK1)</h2>
 <figure><img src="png/76-0-built-today-tablet-light.png" alt="The built Pack tab: each row is the name, then a quiet line such as 'Worn, 100 coins'"><figcaption>76-0. The weight is the last word of the quiet line; a row with no state and no weight shows its name only.</figcaption></figure>
@@ -56,7 +56,7 @@
 <table>
 <tr><th>Case</th><th>At the right</th><th>The quiet line</th></tr>
 <tr><td>An item with a weight</td><td>Its stack's weight: "100 coins", "1 slot"</td><td>State words, then the description</td></tr>
-<tr><td>No weight of its own (small gear, a weightless tiny thing)</td><td>"—" (⚑ 1)</td><td>As above</td></tr>
+<tr><td>No weight of its own (small gear, a weightless tiny thing)</td><td>"small" for small gear (pir-2); "—" for a weightless tiny thing</td><td>As above</td></tr>
 <tr><td>A bag whose weight changes as it fills</td><td>What it weighs now: "40 coins"</td><td>"Holds 40 of 600, half full", then the description</td></tr>
 <tr><td>No description</td><td>As above</td><td>State words only; nothing at all if there are none (the name centred, as today)</td></tr>
 <tr><td>Where the description comes from</td><td colspan="2">The item's <code>description</code>, else its <code>notes</code>, the order the GM's item rows already use (fxl-7). Cut on screen only: a screen reader hears it whole, and the item's pop-up shows it whole (as fxl-10).</td></tr>
@@ -82,14 +82,14 @@
 <li>Targets: every row 52 px or taller; the whole row is the one target.</li>
 <li>Contrast: the quiet colour on the page 6.8:1 (light), 8.3:1 (dark); the 14 px line passes.</li>
 <li>Tokens only: the 14 and 16 px sizes, the quiet colour, the row's own gaps; no new token.</li>
-<li>Result: passes. Claude approves the phone once Francis picks the tablet frame.</li>
+<li>Result: passes. Phone approved by Claude 2026-12-09.</li>
 </ul>
 
-<h2>⚑ For Francis</h2>
+<h2>Ruled (Francis, 2026-12-09, on decision cards)</h2>
 <ol>
-<li>No weight of its own: "—" (as drawn) or "small"?</li>
-<li>76-B (one quiet line, recommended) or 76-A (the description on its own line)?</li>
-<li>When: a small ticket in fixes loop 3 (sooner), or with the weight column and sort in the Pack tab loop (loop 10)? See the scope check in the pull request.</li>
+<li>pir-1: 76-B, one quiet line.</li>
+<li>pir-2: small gear reads "small".</li>
+<li>pir-3: now, a ticket in fixes loop 3.</li>
 </ol>
 </body>
 </html>
