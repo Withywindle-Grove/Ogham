@@ -160,7 +160,22 @@ describe('the overlap report', () => {
       objectsTouched(
         '-- create table nope (id int);\nCREATE OR REPLACE FUNCTION private.fuel(x int) returns int;\nalter table only "Wicks" add column y int;\ncreate view if not exists burning as select 1;\ndrop trigger if exists lit on wicks;',
       ),
-    ).toEqual(['function private.fuel', 'table public.wicks', 'trigger public.lit', 'view public.burning']);
+    ).toEqual(['function private.fuel', 'table public.wicks', 'trigger lit on public.wicks', 'view public.burning']);
+  });
+
+  it('keys triggers and policies by their table, and reads grants and revokes as the grants on an object', () => {
+    expect(
+      objectsTouched(
+        'create trigger log_change after insert on lanterns for each row execute function private.log();\ncreate trigger log_change after insert on public.wicks for each row execute function private.log();\ncreate policy "Members read" on lanterns for select using (true);\ndrop policy if exists keepers_write on public.wicks;\ngrant execute on function private.fuel(uuid) to authenticated;\nrevoke all on table lanterns from anon;',
+      ),
+    ).toEqual([
+      'grants on private.fuel',
+      'grants on public.lanterns',
+      'policy keepers_write on public.wicks',
+      'policy members read on public.lanterns',
+      'trigger log_change on public.lanterns',
+      'trigger log_change on public.wicks',
+    ]);
   });
 
   it('lists an older pending migration that touches what a later one on main touches, with both files', () => {

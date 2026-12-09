@@ -29,11 +29,12 @@ export function tokensFromDiff(diff) {
   const added = new Set();
   let file = '';
   for (const line of diff.split('\n')) {
-    if (line.startsWith('+++ ')) {
-      file = line.slice(4).replace(/^b\//, '');
+    // The file's name: from "--- a/…", then "+++ b/…" unless the file was deleted ("+++ /dev/null").
+    if (line.startsWith('--- ') || line.startsWith('+++ ')) {
+      const name = line.slice(4);
+      if (name !== '/dev/null') file = name.replace(/^[ab]\//, '');
       continue;
     }
-    if (line.startsWith('--- ')) continue;
     const sign = line[0];
     if (sign !== '-' && sign !== '+') continue;
     const target = sign === '-' ? removed : added;
@@ -52,9 +53,18 @@ export function namesOn(text, file) {
   for (const m of text.matchAll(/className=(?:"([^"]+)"|'([^']+)'|\{`([^`]+)`\})/g)) {
     for (const part of (m[1] ?? m[2] ?? m[3]).split(/\s+/)) if (/^[a-z][\w-]+$/.test(part)) names.push(part);
   }
+  // A class chosen in code: className={open ? 'sheet--open' : 'sheet'} or {cx('a', b && 'b')}.
+  const inClassName = [];
+  for (const m of text.matchAll(/className=\{([^}]*)\}/g)) {
+    inClassName.push([m.index, m.index + m[0].length]);
+    for (const q of m[1].matchAll(/["']([^"']+)["']/g)) {
+      for (const part of q[1].split(/\s+/)) if (/^[a-z][\w-]+$/.test(part)) names.push(part);
+    }
+  }
   for (const m of text.matchAll(/data-testid=["'{`]+([\w-]+)/g)) names.push(m[1]);
   for (const m of text.matchAll(/(["'`])((?:(?!\1)[^\\$])+)\1/g)) {
     if (/(?:className|data-testid)=\{?$/.test(text.slice(0, m.index))) continue;
+    if (inClassName.some(([from, to]) => m.index > from && m.index < to)) continue;
     const words = m[2].trim();
     if (/[A-Za-z]/.test(words) && (/\s/.test(words) || /^[A-Z]/.test(words)) && !/[{}<>=;]/.test(words)) names.push(words);
   }
@@ -69,7 +79,9 @@ export function namesOn(text, file) {
  * @returns {{spec: string, names: string[]}[]} sorted by spec
  */
 export function affectedSpecs({ tokens, stillHeld, specs }) {
-  const gone = tokens.filter((name) => !stillHeld(name));
+  // Only a name some spec holds is looked up in src/ (one git grep each).
+  const texts = Object.values(specs);
+  const gone = tokens.filter((name) => texts.some((text) => text.includes(name))).filter((name) => !stillHeld(name));
   const found = [];
   for (const spec of Object.keys(specs).sort()) {
     const names = gone.filter((name) => specs[spec].includes(name));

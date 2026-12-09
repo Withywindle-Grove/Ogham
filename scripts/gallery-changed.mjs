@@ -1,7 +1,8 @@
 // The gallery line, drawn instead of guessed (retro of the creation entry format loop, finding 4: two workers each
 // drew the gallery by hand on main and on the tip and compared it; the line still named 8 pictures nothing changed).
 //
-// Usage (in a cloud container or on a PC with Chromium):
+// Usage, in a cloud container only (it uses the container's Chromium; on Windows the npx call and the folder link
+// need changes it does not have; PW_CHROMIUM names another Chromium):
 //   scripts/check-slot.sh npm run gallery:changed [-- <base>]   (base: default the merge base with origin/main)
 // It checks the base out in a throwaway worktree, draws every gallery section there and here in Chromium (the
 // gallery's "fits" test saves one picture per section into test-results/gallery/), compares each pair, and prints the
@@ -108,18 +109,43 @@ async function comparer(baseDir, tipDir) {
 }
 
 /** Runs the command; returns the exit code. */
-export async function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
-  const base = argv[0] ?? git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
+export async function run(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
+  let base = argv[0];
+  if (!base) {
+    try {
+      base = git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
+    } catch {
+      error('gallery:changed: no merge base with origin/main. Run `git fetch origin main`, or name a base: npm run gallery:changed -- <commit>.');
+      return 2;
+    }
+  }
   const worktree = mkdtempSync(path.join(tmpdir(), 'gallery-base-'));
+  // Ctrl-C: remove the throwaway worktree before leaving, so git does not keep it registered.
+  const interrupted = () => {
+    try {
+      git(['worktree', 'remove', '--force', worktree], cwd);
+    } catch {
+      /* gone already */
+    }
+    process.exit(130);
+  };
+  process.once('SIGINT', interrupted);
   try {
     git(['worktree', 'add', '--detach', '-f', worktree, base], cwd);
     if (!existsSync(path.join(worktree, 'node_modules'))) symlinkSync(path.join(cwd, 'node_modules'), path.join(worktree, 'node_modules'));
     // The same drawing test on both sides: the base's copy may predate a change to how it draws (animations stopped).
     copyFileSync(path.join(cwd, GALLERY_SPEC), path.join(worktree, GALLERY_SPEC));
+    const side = (name, dir) => {
+      try {
+        return draw(dir);
+      } catch {
+        throw new Error(`gallery:changed: the gallery's drawing test failed ${name} (output above), so no line was drawn.`);
+      }
+    };
     log(`Drawing the gallery at ${base.slice(0, 8)} …`);
-    const before = draw(worktree);
+    const before = side(`at the base ${base.slice(0, 8)}`, worktree);
     log('Drawing the gallery here …');
-    const after = draw(cwd);
+    const after = side('on this branch', cwd);
     const { compare, close } = await comparer(path.join(worktree, PICTURES), path.join(cwd, PICTURES));
     const results = new Map();
     for (const name of before.filter((n) => after.includes(n))) results.set(name, await compare(name));
@@ -129,7 +155,11 @@ export async function run(argv, { cwd = process.cwd(), log = console.log } = {})
     }
     log(galleryLine(changedPictures(before, after, (name) => results.get(name))));
     return 0;
+  } catch (e) {
+    error(e.message);
+    return 1;
   } finally {
+    process.off('SIGINT', interrupted);
     try {
       git(['worktree', 'remove', '--force', worktree], cwd);
     } catch {

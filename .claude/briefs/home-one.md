@@ -12,7 +12,7 @@ Every reply to the driver goes by peer SendMessage, under 80 words.
 ## Job 1: the main database
 - Francis runs the push to the main project himself (`npm run db:push`, from the standing push folder); Claude may run it only in manual mode, with Francis approving the prompt, after `npm run db:backup` in the last 30 minutes; every other mode is blocked (`docs/testing.md`, Backups).
 - Before a push: `npm run db:backup`, then `npm run db:dry-run`; report both.
-- After a push: `npm run db:types`, then `npx supabase db advisors --linked`; report both results, which the driver writes into its handover line. Before a push with `--include-all`: `npm run migrations:pending`, and report its overlap list (empty means safe).
+- After a push: `npm run db:types`, then `npx supabase db advisors --linked`; report both results, which the driver writes into its handover line. Before a push with `--include-all`: `npm run migrations:pending`, and report its overlap list. An empty list is not proof of safety: the report reads functions, tables, views, triggers, policies and grants, compares with `main` only, and does not read indexes, types or DO blocks; read the pending files' other statements by eye.
 - A migration applied anywhere stays as it is: fix forward. Leave the CLI's suggested `migration repair` and `db pull` unused.
 
 ## Job 2: builder and checker seat

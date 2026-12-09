@@ -78,22 +78,36 @@ export function sqlOn(ref, file, cwd) {
 }
 
 /**
- * The objects a migration's SQL creates, replaces or alters, as lower-case names with their schema ("public." when
- * none is written): functions, tables, views and triggers. Comments are dropped first.
+ * The objects a migration's SQL creates, replaces, alters or drops, as lower-case names with their schema ("public."
+ * when none is written): functions, tables and views; triggers and policies keyed by their table ("trigger log_change
+ * on public.places"); and the grants on an object ("grants on public.places"), from grant and revoke. Comments are
+ * dropped first. Not read: indexes, types, sequences, materialized views, and anything built in a DO block or by
+ * dynamic SQL.
  */
 export function objectsTouched(sql) {
   const text = sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const names = new Set();
-  const add = (kind, raw) => {
+  const qualify = (raw) => {
     const name = raw.replace(/"/g, '').toLowerCase();
-    names.add(`${kind} ${name.includes('.') ? name : `public.${name}`}`);
+    return name.includes('.') ? name : `public.${name}`;
   };
-  const create = /\bcreate\s+(?:or\s+replace\s+)?(function|view|table|trigger)\s+(?:if\s+not\s+exists\s+)?([\w."]+)/gi;
+  const add = (kind, raw) => names.add(`${kind} ${qualify(raw)}`);
+  const create = /\bcreate\s+(?:or\s+replace\s+)?(function|view|table)\s+(?:if\s+not\s+exists\s+)?([\w."]+)/gi;
   for (const m of text.matchAll(create)) add(m[1].toLowerCase(), m[2]);
   const alter = /\balter\s+(function|view|table)\s+(?:if\s+exists\s+)?(?:only\s+)?([\w."]+)/gi;
   for (const m of text.matchAll(alter)) add(m[1].toLowerCase(), m[2]);
-  const drop = /\bdrop\s+(function|view|table|trigger)\s+(?:if\s+exists\s+)?([\w."]+)/gi;
+  const drop = /\bdrop\s+(function|view|table)\s+(?:if\s+exists\s+)?([\w."]+)/gi;
   for (const m of text.matchAll(drop)) add(m[1].toLowerCase(), m[2]);
+  const onTable = (kind, name, table) =>
+    names.add(`${kind} ${name.replace(/"/g, '').toLowerCase()} on ${qualify(table)}`);
+  const trigger =
+    /\b(?:create\s+(?:or\s+replace\s+)?(?:constraint\s+)?|drop\s+)trigger\s+(?:if\s+exists\s+)?([\w"]+)[^;]*?\bon\s+([\w."]+)/gi;
+  for (const m of text.matchAll(trigger)) onTable('trigger', m[1], m[2]);
+  const policy = /\b(?:create|alter|drop)\s+policy\s+(?:if\s+exists\s+)?("[^"]+"|\w+)\s+on\s+([\w."]+)/gi;
+  for (const m of text.matchAll(policy)) onTable('policy', m[1], m[2]);
+  const grant =
+    /\b(?:grant|revoke)\s[^;]*?\bon\s+(?:(?:table|function|sequence|schema)\s+|all\s+\w+\s+in\s+schema\s+)?([\w."]+)/gi;
+  for (const m of text.matchAll(grant)) names.add(`grants on ${qualify(m[1])}`);
   return [...names].sort();
 }
 

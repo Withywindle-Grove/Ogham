@@ -29,6 +29,25 @@ describe('parseTwins', () => {
       { file: 'src/modules/light/lantern.ts', name: 'lanternFuel', sql: ['private.lantern_fuel', 'private.lantern_words'], start: 5, end: 7 },
     ]);
   });
+
+  it('ends a one-line function on its own line, and reports a twin comment over a declaration it cannot read', () => {
+    const text = [
+      '// twin: private.wick_length', // 1
+      'export function wickLength(n: number): number { return n; }', // 2
+      'export function next(): number {', // 3
+      '  return 1;', // 4
+      '}', // 5
+      '// twin: private.wick_colour', // 6
+      'export default function (): string {', // 7
+      "  return 'amber';", // 8
+      '}', // 9
+    ].join('\n');
+    const unread = [];
+    expect(parseTwins(text, 'src/wick.ts', unread)).toEqual([
+      { file: 'src/wick.ts', name: 'wickLength', sql: ['private.wick_length'], start: 2, end: 2 },
+    ]);
+    expect(unread).toEqual(['src/wick.ts:6']);
+  });
 });
 
 describe('changedLines', () => {

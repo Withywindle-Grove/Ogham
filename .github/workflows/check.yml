@@ -81,7 +81,8 @@ jobs:
   # only job that may cancel, so the only one that may write to the run.
   stale-label:
     needs: pick
-    if: github.event_name == 'pull_request' && github.event.action == 'labeled'
+    # Not on a fork's pull request: its token cannot cancel a run, so the job would go red for nothing.
+    if: github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     timeout-minutes: 5
     permissions:

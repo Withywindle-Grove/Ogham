@@ -7,7 +7,8 @@
 // other side needs no change, because …; or it is changed in …). Fixes loop 2: the burden words were renamed in the
 // app alone and travel speed broke in play (#791).
 //
-// Usage: npm run twins:check [-- <base>]   (base: default the merge base with origin/main; check:quick passes its own)
+// Usage: node scripts/twin-check.mjs [<base>]   (base: default the merge base with origin/main). npm run check:quick
+// runs it with its own base.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -19,9 +20,11 @@ const DECLARATION = /^(?:export\s+)?(?:async\s+)?(?:function\s+([\w$]+)|const\s+
 
 /**
  * The twins one source file declares: { file, name, sql, start, end } with 1-based line numbers of the function's
- * first and last lines (its last line is the first line after it that closes at the left margin).
+ * first and last lines (its last line is the first line after it that closes at the left margin; a function written
+ * on one line ends on it). A twin comment with no declaration the check can read under it (a class method, an export
+ * default, a typed const) is added to `unread` as "<file>:<line>", so the run can say so.
  */
-export function parseTwins(text, file) {
+export function parseTwins(text, file, unread = []) {
   const lines = text.split('\n');
   const twins = [];
   for (let i = 0; i < lines.length; i += 1) {
@@ -30,10 +33,15 @@ export function parseTwins(text, file) {
     let j = i + 1;
     while (j < lines.length && /^\s*(\/\/|\/\*|\*)/.test(lines[j])) j += 1; // a doc comment between them
     const declared = DECLARATION.exec(lines[j] ?? '');
-    if (!declared) continue;
+    if (!declared) {
+      unread.push(`${file}:${i + 1}`);
+      continue;
+    }
     let end = j;
     while (end < lines.length && !/^[}\]][;)]*\s*$/.test(lines[end]) && !(end > j && /;\s*$/.test(lines[end]) && /^\S/.test(lines[end]))) end += 1;
     if (/^(?:export\s+)?const\s.*;\s*$/.test(lines[j])) end = j; // a one-line const
+    const opens = (lines[j].match(/\{/g) ?? []).length;
+    if (opens > 0 && opens === (lines[j].match(/\}/g) ?? []).length) end = j; // a one-line function
     twins.push({
       file,
       name: declared[1] ?? declared[2],
@@ -112,7 +120,9 @@ function sourceFiles(dir, cwd) {
 /** Runs the check; returns 0 always (it lists, it never fails). */
 export function run(argv, { cwd = process.cwd(), log = console.log, base: givenBase } = {}) {
   const base = givenBase ?? argv[0] ?? git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
-  const twins = sourceFiles('src', cwd).flatMap((file) => parseTwins(readFileSync(path.join(cwd, file), 'utf8'), file));
+  const unread = [];
+  const twins = sourceFiles('src', cwd).flatMap((file) => parseTwins(readFileSync(path.join(cwd, file), 'utf8'), file, unread));
+  for (const spot of unread) log(`twins: ${spot}: a twin comment with no function the check can read under it; it is not checked.`);
   const changed = changedLines(git(['diff', '-U0', base, '--', 'src/'], cwd));
   const migrationFiles = git(['diff', '--name-only', '--diff-filter=AM', base, '--', 'supabase/migrations/'], cwd)
     .split('\n')

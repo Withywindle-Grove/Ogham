@@ -37,6 +37,21 @@ describe('namesOn', () => {
   it("reads a CSS selector's classes", () => {
     expect(namesOn('.pack-row__name:hover, .bog { color: var(--ink); }', 'src/app/Pack.css')).toEqual(['pack-row__name']);
   });
+
+  it('reads the classes a className chooses in code', () => {
+    expect(namesOn(`<div className={open ? 'wick-sheet wick-sheet--open' : 'wick-sheet'}>`, 'src/ui/X.tsx')).toEqual([
+      'wick-sheet',
+      'wick-sheet--open',
+      'wick-sheet',
+    ]);
+  });
+});
+
+describe('tokensFromDiff, a deleted file', () => {
+  it("reads a deleted CSS file's classes as CSS, by the name on its --- line", () => {
+    const deleted = ['--- a/src/ui/Wick.css', '+++ /dev/null', '@@ -1 +0,0 @@', '-.wick-ember { gap: var(--space-2); }'].join('\n');
+    expect(tokensFromDiff(deleted)).toEqual(['wick-ember']);
+  });
 });
 
 describe('affectedSpecs', () => {
