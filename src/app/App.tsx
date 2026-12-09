@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { forgetAllKept } from './keptCreation.ts';
 import { signOut, watchSession } from '../core/auth.ts';
+import { clearCampaignStores } from '../core/campaignStore.ts';
 import type { Db } from '../core/supabase.ts';
 import { MoreMenu } from '../ui/MoreMenu.tsx';
 import { db, missingSettings } from './connection.ts';
@@ -103,6 +104,8 @@ export function Root({ db }: { db: Db }) {
         // The device's stored setting rules (perf fix 2b) belong to one person at a time: sign-out deletes them all, and a
         // different person signing in deletes the one before's. Loaded lazily, so the sign-in screen never fetches it.
         void import('./packCache.ts').then((cache) => (id === null ? cache.releaseDevice() : cache.claimDevice(id)));
+        // So do the campaign stores in memory (perf P2): sign-out clears them all, another person signing in the others'.
+        clearCampaignStores(db, id);
         setUserId(id);
       }),
     [db],

@@ -236,6 +236,33 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     expect(await screen.findByText('Took 3 bonus hit points from Bark sense')).toBeTruthy();
   });
 
+  // Purpose 4, when the clock can't be read (#718, item 1): a length on the clock whose clock read fails takes nothing and
+  // says so, rather than keeping bonus hit points with no end; a length the app can't read is still taken with no end.
+  // The clock fails only once the screen is open: on a player's own screen it comes in the campaign store's one first
+  // read, and a failed first read draws the Error line alone (pst-4), so the take's own clock read is the one that fails.
+  it('with the clock unread, a length on the clock takes nothing and says so; a length it cannot read is still taken', async () => {
+    const timed = { name: 'Bark sense', note: 'You feel the trees close by.', grantsTempHp: { formula: 'level', duration: '6 turns' } };
+    const { reed } = fenWorld({ trait: timed });
+    const { user, entry } = await openTrait('Bark sense');
+    const from = world.db.from.bind(world.db);
+    const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
+    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    expect(await screen.findByText("Couldn't read the campaign's clock. Nothing was taken. Try again.")).toBeTruthy();
+    expect(actor(reed).bonus_hp ?? 0).toBe(0);
+    expect(screen.queryByText(/^Took /)).toBeNull();
+  });
+
+  it('with the clock unread, a length the app cannot read ("until dawn") is still taken with no end', async () => {
+    const { reed } = fenWorld({ trait: { ...BARK, grantsTempHp: { formula: 'level', duration: 'until dawn' } } });
+    const { user, entry } = await openTrait('Bark sense');
+    const from = world.db.from.bind(world.db);
+    const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
+    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3));
+  });
+
   // Purpose 9.
   it('shows the button to someone who may not take them, and its tap says who may', async () => {
     fenWorld({ retired: true });
@@ -330,13 +357,21 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
 
   // Purpose 8, when the clock can't be read (review of #651, finding 1): bonus hit points with an end on the clock are
   // drawn but take nothing, since they may have ended; a − tap takes from hit points and the bonus stays as stored.
+  // On a player's own screen the clock comes in the campaign store's one read and cannot fail alone (perf P3b; no answer
+  // keeps the last content, pst-4): the clock's own reads are the GM's view of the player's, as here.
   it('with the clock unread, draws a clock-ended bonus but takes nothing from it', async () => {
-    const { reed } = fenWorld({ held: { ...HELD_4, bonus_hp_until_rest: false, bonus_hp_ends_at: 600 } });
+    const { campaign, reed } = fenWorld({ held: { ...HELD_4, bonus_hp_until_rest: false, bonus_hp_ends_at: 600 } });
     const from = world.db.from.bind(world.db);
     const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
     // `from` is typed by the database's table names; this stand-in fails the clock's reads and passes every other one on.
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
-    const user = await openPlayer();
+    world.signInAs(world.tables.members.find((m) => m.campaign_id === campaign && m.base_role === 'gm')!.user_id as string);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await user.click(await screen.findByRole('button', { name: 'View Reed’s sheet' }));
+    await screen.findByRole('region', { name: 'Vitals' });
     expect(figure('9 of 9, and 4 bonus')).toBeTruthy();
     await damage(user);
     expect(figure('8 of 9, and 4 bonus')).toBeTruthy();
@@ -381,7 +416,7 @@ describe('on the Player tab and in the GM’s view (pp-33)', () => {
     const details = await screen.findByRole('region', { name: 'Details' });
     const fold = within(details).getByRole('button', { name: 'Details' });
     if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
-    await user.click(await within(details).findByRole('button', { name: /^Bark hide.*: open its entry$/ }));
+    await user.click(await within(details).findByRole('button', { name: /: Bark hide.*\. Open$/ }));
     return within(await screen.findByRole('dialog', { name: 'Bark hide' }));
   }
   const vitals = () => within(screen.getByRole('region', { name: 'Vitals' }));

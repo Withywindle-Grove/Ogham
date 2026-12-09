@@ -7,7 +7,8 @@
 //   Burnt out: the ring is a picture, not a tap; Refill and Light another are one width, 8 px apart.
 //   Burnt out with nothing left: the words alone, no button.
 //   A long name with 999 turns and 999 refills wraps beside the ring, which keeps its 72 px column.
-//   A light that can't be read: the words and Try again in its place inside At hand, no heading (⚑ 6, B; page 37, 37C);
+//   A light that can't be read (in the GM's view of a player, where the light keeps its own read; on the player's own
+//   screen the store's one Error line shows instead, pst-4): the words and Try again in its place inside At hand, no heading (⚑ 6, B; page 37, 37C);
 //   with nothing else at hand the error alone makes At hand.
 //   Several lights: "Light…" opens "Which light?" from the foot on a phone and centred on a tablet.
 //   At Larger text, "Put out" stays under the ring, inside its target.
@@ -27,6 +28,18 @@ async function openPlayer(page: Page, head: string, larger = false) {
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   const atHand = page.getByRole('region', { name: 'At hand' });
   await expect(atHand.locator('.light-block--at-hand')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  return { atHand, light: atHand.locator('.light-block--at-hand') };
+}
+
+/** The GM's view of the player (the light keeps its own read there; ruling A on 37C, 8 Dec 2026): At hand and its light. */
+async function openGmView(page: Page, head: string) {
+  await page.goto(`/layout.html?as=gm&p1=${head}`);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await page.getByRole('button', { name: "View Brannoch Fenward’s sheet" }).click();
+  const atHand = page.getByRole('region', { name: 'At hand' });
+  await expect(atHand).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return { atHand, light: atHand.locator('.light-block--at-hand') };
 }
@@ -116,7 +129,7 @@ for (const size of SIZES) {
       });
 
       test("couldn't be read: the words and Try again in the light's place inside At hand, no heading (⚑ 6, B)", async ({ page }) => {
-        const { atHand, light } = await openPlayer(page, '1&light=error');
+        const { atHand, light } = await openGmView(page, '1&light=error');
         const alert = light.getByRole('alert');
         await expect(alert).toHaveText("Couldn't load the light. Check your connection and try again.");
         await expect(page.getByRole('heading', { name: 'Light', exact: true })).toHaveCount(0);
@@ -132,7 +145,7 @@ for (const size of SIZES) {
       });
 
       test("couldn't be read, nothing else at hand: the error alone makes At hand", async ({ page }) => {
-        const { atHand, light } = await openPlayer(page, 'bare&light=error');
+        const { atHand, light } = await openGmView(page, 'bare&light=error');
         await expect(atHand.getByRole('heading', { name: 'At hand' })).toBeVisible();
         await expect(light.getByRole('button', { name: 'Try again' })).toBeVisible();
         await noSidewaysScroll(page);

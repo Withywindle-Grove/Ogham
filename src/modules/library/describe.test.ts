@@ -27,6 +27,17 @@ describe('describing an entry', () => {
     ]);
   });
 
+  // Purpose: a class's or a kindred's spread and after-level text (FX2-10, B12) are its pages, never listed as fields
+  // in the rules browser or today's class pop-up; the entry's other fields still read as before.
+  it('a class and a kindred never list their spread or after-level text as fields', () => {
+    const spreadFields = { spread: { blocks: [{ p: 'A lantern warden tends the lamps.' }] }, afterLevel: [{ level: 5, text: 'The warden lights a lamp with a word.' }] };
+    for (const kind of ['class', 'race'] as const) {
+      const described = describeEntry(entry(kind, { id: 'lantern-warden', name: 'Lantern Warden', hitDie: 'd8', ...spreadFields }), nameOf);
+      expect(described.lines).toEqual([{ label: 'Hit die', value: 'd8' }]);
+      expect(JSON.stringify(described)).not.toContain('lamps');
+    }
+  });
+
   it('an item shows its value as money, leaves out empty parts, and says yes or no', () => {
     const described = describeEntry(
       entry('item', { id: 'rope', name: 'Rope', category: 'gear', weightCoin: 50, value: { gp: 1 }, container: null, lightTypeId: null, notes: '', cursed: false }),

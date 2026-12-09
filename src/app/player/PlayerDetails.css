@@ -63,12 +63,37 @@
   overflow-wrap: anywhere;
 }
 
-/* Frame 53-3 B (plf-10): an entry's name is the quiet link inside its line (`.button-quiet--inline`), its tap at least
-   44 px high around the words. Each line holds its words with room above and below for that tap (a one-line line is
-   then more than a tap high, as the frame's lines are), and with the lines' own 8 px between them (page 70, finding 2)
-   a name's tap stays at least 8 px clear of the next line's, and of the heading row above. */
+/* Details sits closer (fx2-4, item 1; page 72, frames 72-A1 and P1, approved 2026-12-07): 8 px between lines. */
+.player-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .player-details > .book-line {
-  padding-block: calc((var(--tap) - 1lh) / 2 + var(--space-1));
+  margin: 0;
+}
+
+/* A line that opens an entry is one button, the whole row, at least 44 px high (72-A1, P1): it reads as the other
+   lines (the label, then the words, wrapping), the entry's name underlined in the accent; no box of its own. */
+.player-details__entry {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: calc((var(--tap) - 1lh) / 2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.player-details__name {
+  text-decoration-line: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: var(--space-1);
 }
 
 .player-details > :last-child {

@@ -1655,6 +1655,12 @@ body:has(.creation-step__bar--app) .top-row {
   top: calc(0px - var(--pad));
 }
 
+/* In an open pop-up it sticks under the pop-up's head, which stays in view too (FX2-7; `--dialog-head-block`,
+   Dialog.tsx). */
+.dialog:not(.dialog--preview) .table-sheet__bar {
+  top: calc(var(--dialog-head-block, 0px) - var(--pad));
+}
+
 /* Beside the step (a name table drawn as a panel, the gallery's): no scroll of its own, so the strip stays in its
    place rather than sticking to the page; the panel's own colour. The app opens name tables as sheets. */
 .entry-panel .table-sheet__bar {

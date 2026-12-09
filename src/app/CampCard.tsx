@@ -13,6 +13,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
 import { setHp } from '../modules/characters/hp.ts';
+import { wentBackWords } from './tapShown.tsx';
 import { addStatus } from '../modules/expedition/statusPlay.ts';
 import { loadMarchingOrders } from '../modules/expedition/marchingPlay.ts';
 import { SleepStep, WatchesStep } from './CampNight.tsx';
@@ -98,7 +99,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
   const meals = mealsOf(entries);
   const talk = talkOf(entries);
   const cooking = info.camp.cooking ?? null;
-  // Who casts (D18's warning): their class in the setting has spellcasting.
+  // Who casts (D18's warning): their class in the setting has spellcasting, minor spells only aside (#717).
   const [casters, setCasters] = useState<Set<string>>(new Set());
   const memberKey = members.map((m) => m.id).join(',');
   useEffect(() => {
@@ -261,7 +262,8 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       const to = Math.min(m.hpMax ?? 0, (m.hpCurrent ?? 0) + amount);
       const character = { id: m.id, campaignId: campaign.id, ownerType: 'user' as const, ownerUserId: m.ownerUserId, approval: 'approved' as const, archived: false };
       const result = await runCommand(registry, db, user, setHp, { character, hpCurrent: to });
-      if (!result.ok) return show({ text: result.message, error: true });
+      // Ruling 1's sentences, once the answer is in (P7b ⚑ 4).
+      if (!result.ok) return show({ text: wentBackWords(result), error: true });
     }
     onChanged();
     show({ text: `Healed ${amount} HP: ${healed.map((m) => m.name).join(', ')}` });

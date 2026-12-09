@@ -284,6 +284,7 @@ export function FinishCreation({
             proficiency={weapons.proficiency}
             allowed={weapons.allowed}
             damageRule={weapons.damage}
+            rulesSets={setting.rulesSets}
             chosen={picks}
             carried={[]}
             title={stepTitle(setting.rulesSets, 'weaponSkills', 'Weapon skills')}

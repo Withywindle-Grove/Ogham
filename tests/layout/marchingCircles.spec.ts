@@ -46,7 +46,7 @@ for (const size of [
     test.describe(`the marching order as circles (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose: the caller's banner heads the card; five circles in two ranks, each inside its rank, 8 px apart; unset hit points read "— of 9".
+      // Purpose: the caller's banner heads the card; five circles in two ranks, each inside its rank, 8 px apart (on a phone two a line, FX2-16); unset hit points read "— of 9".
       test('five in two ranks, under the caller', async ({ page }) => {
         await openScene(page);
         await expect(page.getByRole('button', { name: 'Caller: Wren of the Lantern Wardens. Change the caller' })).toBeVisible();
@@ -65,7 +65,13 @@ for (const size of [
             expect(b.x).toBeGreaterThanOrEqual(box.x - 0.5);
             expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
           }
-          for (let i = 1; i < boxes.length; i += 1) expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.width)).toBeGreaterThanOrEqual(7.5);
+          // Side by side, 8 px apart; on a phone a rank holds two a line (FX2-16; 72-P4), the third under them, 8 px down.
+          for (let i = 1; i < boxes.length; i += 1) {
+            const sameLine = Math.abs(boxes[i]!.y - boxes[i - 1]!.y) < 1;
+            if (sameLine) expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.width)).toBeGreaterThanOrEqual(7.5);
+            else expect(boxes[i]!.y - (boxes[i - 1]!.y + boxes[i - 1]!.height)).toBeGreaterThanOrEqual(7.5);
+          }
+          if (boxes.length === 3) expect(boxes.filter((b) => Math.abs(b.y - boxes[0]!.y) < 1)).toHaveLength(size.width < 600 ? 2 : 3);
           // Each circle's hit-point bar is whole inside its circle, never cut by a narrow rank.
           for (const [i, c] of circles.entries()) {
             const bar = c.locator('.hp-bar');

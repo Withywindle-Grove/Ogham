@@ -75,6 +75,7 @@ export function WeaponSkillsStep({
   counter,
   locked = [],
   damageRule = null,
+  rulesSets = [],
   onPicks,
   onSave,
   onLater,
@@ -96,6 +97,8 @@ export function WeaponSkillsStep({
   locked?: string[];
   /** A rule that sets every weapon's die (of-8): the weapons' lines read it, with its reason. */
   damageRule?: DamageRule | null;
+  /** The setting's rules sets, lowest first: the weapon's entry reads its qualities' words from them (FX2-8). */
+  rulesSets?: readonly Record<string, unknown>[];
   /** Told of every change, so Back keeps the picks (cr-2). */
   onPicks?: (picks: WeaponSkill[]) => void;
   onSave: (picks: WeaponSkill[]) => Promise<boolean>;
@@ -171,6 +174,7 @@ export function WeaponSkillsStep({
     <ItemEntry
       item={open}
       damageRule={damageRule}
+      rulesSets={rulesSets}
       picked={picks.some((p) => p.itemId === open.packEntryId)}
       pickedLabel={pickedWords(picks.find((p) => p.itemId === open.packEntryId))}
       onPick={() => {
@@ -219,7 +223,7 @@ export function WeaponSkillsStep({
                 pickedLabel={pickedWords(pick)}
                 onPick={() => tap(weapon.packEntryId, weapon.name)}
                 onOpen={() => setOpened(opened === weapon.packEntryId ? null : weapon.packEntryId)}
-                entry={itemEntryContent(weapon, { damageRule })}
+                entry={itemEntryContent(weapon, { damageRule, rulesSets })}
               />
             );
           })}
@@ -255,7 +259,7 @@ export function WeaponSkillsStep({
                 pickedLabel={pickedWords(pick)}
                 onPick={() => tap(weapon.packEntryId, weapon.name)}
                 onOpen={() => setOpened(opened === weapon.packEntryId ? null : weapon.packEntryId)}
-                entry={itemEntryContent(weapon, { damageRule })}
+                entry={itemEntryContent(weapon, { damageRule, rulesSets })}
               />
             );
           })}

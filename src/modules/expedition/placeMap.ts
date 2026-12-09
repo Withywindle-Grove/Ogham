@@ -10,7 +10,7 @@
 // One copy per campaign (⚑ 1 of the plan, settled by frame 2c): a map that belongs to several of the pack's places is
 // asked for once. The place it was added at holds the tie; every other place whose map it is finds it there.
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath } from '../../core/files.ts';
+import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath, splitPackPicturePath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
 import type { Place } from './placePlay.ts';
@@ -248,9 +248,16 @@ export async function loadPlaceTie(db: Db, placeId: string): Promise<{ version: 
   return { version: Number(data.version), mapAssetId: data.map_asset_id ? String(data.map_asset_id) : null };
 }
 
-/** The picture that came with the pack for a wanted map (its `packed` path); null when it can't be fetched. */
+/**
+ * The picture that came with the pack for a wanted map (its `packed` path); null when it can't be fetched. Read past the
+ * storage's cache by the picture's last save (#769: the hosted storage served the old file for up to about a minute
+ * after a save): an unchanged picture keeps its address, a replaced one gets a new one; with no stamp, a fresh one.
+ */
 export async function loadPackPicture(db: Db, path: string): Promise<Blob | null> {
-  const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path);
+  const { folder, name } = splitPackPicturePath(path);
+  const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
+  const savedAt = listed.data?.find((file) => file.name === name)?.updated_at;
+  const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path, { cacheNonce: savedAt ?? String(Date.now()) });
   return error ? null : data;
 }
 
@@ -267,5 +274,10 @@ export interface PlayersMap {
 export async function loadPlayersMaps(db: Db, campaignId: string): Promise<Map<number, PlayersMap> | null> {
   const { data, error } = await db.rpc('map_for_players', { campaign: campaignId });
   if (error) return null;
-  return new Map((data ?? []).map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
+  return readPlayersMaps(data ?? []);
+}
+
+/** The rows of public.map_for_players (its own read, or the part of the players' Scene read, perf P2), by group. Pure. */
+export function readPlayersMaps(rows: readonly { group_number: unknown; asset_id: unknown; title?: unknown }[]): Map<number, PlayersMap> {
+  return new Map(rows.map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
 }

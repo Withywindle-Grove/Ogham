@@ -9,12 +9,13 @@ import { ruleGroupPicksOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
 import { readChargeRules, type ChargeRules } from '../modules/inventory/charges.ts';
 import { combineEncumbrance, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
+import { nameLevels } from '../modules/inventory/burdenWords.ts';
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { gateOf, groupsWithRequired, isAllowedKey, partKey, pickKey } from '../modules/library/campaignAllowed.ts';
 import { fieldsFor, fieldsOff, optionGate, optionSpecOn, entryOptionSpec, packChoiceKey, requiresOf, specParts, withAbilitiesInPlay, withRequires, type FieldFor } from '../modules/library/optionGate.ts';
 import { readOptions, resolveRules } from '../modules/library/options.ts';
-import { applyPatches, deltaAt, patchesInPlay, readPatches, type Patch } from '../modules/library/patches.ts';
+import { applyPatches, deltaAt, patchesInPlay, patchMatches, readPatches, type Patch } from '../modules/library/patches.ts';
 import { ruleGroupsOf, withExtends, type RuleGroup, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { withClassReach } from '../modules/library/raceReach.ts';
 import { withRaceOptions } from '../modules/library/raceOptions.ts';
@@ -46,6 +47,12 @@ export interface CampaignSetting {
    * hand: read as none.
    */
   xpTables?: ResolvedEntry[];
+  /**
+   * The kindreds after stacking (one per id: the copy the stack keeps) with their fields as the pack wrote them, before
+   * any option is read (kindred abilities line, ka-2): the rule row's line compares them under each choice
+   * (kindredLines.ts `kindredsOf`). Absent in fixtures built by hand: read as none, and no row has a line.
+   */
+  racesAsWritten?: ResolvedEntry[];
   /** The rules sets with their optional rules applied, lowest in the stack first. */
   rulesSets: Record<string, unknown>[];
   /** The campaign's items after stacking (one per id: the winner), marked as in `all`. */
@@ -165,6 +172,21 @@ export function withPackChoices(setting: { all: readonly { kind: string; packEnt
   return out;
 }
 
+/** The campaign's choices in play with each pack's own option also under its pack's keys (cl-1): the one reading the kindred line and the setting share. */
+export const choicesWithPackKeys = (setting: Parameters<typeof choicesInPlay>[0]): Record<string, string> => withPackChoices(setting, choicesInPlay(setting));
+
+/**
+ * The keys of the campaign's choices that hold one attached pack's option's choice (kindred abilities line, seam 1):
+ * its bare id when it is the copy the bare id reads (the first option of that id, as `withPackChoices` reads it), and
+ * its pack's keys (`packChoiceKey`, its link's `metaId` and `refId`). The kindred line tries each of the rule's
+ * choices under every one of them, so a cross-pack key reads the choice tried (cl-1). None for a pack not attached.
+ */
+export function ruleChoiceKeys(setting: { all: readonly { kind: string; packEntryId: string; packId: string }[]; packs: readonly CampaignPack[] }, optionId: string, packId: string): string[] {
+  const first = setting.all.find((e) => e.kind === 'option' && e.packEntryId === optionId);
+  const pack = setting.packs.find((p) => p.packId === packId);
+  return [...(first?.packId === packId ? [optionId] : []), ...[...new Set([pack?.metaId, pack?.refId])].flatMap((ref) => (ref ? [packChoiceKey(ref, optionId)] : []))];
+}
+
 /** The rule that counts for a `ruleKey` group (the campaign's effective choice for the topic); null when no attached pack has the key. */
 export function groupChoice(setting: Pick<CampaignSetting, 'ruleGroups'>, ruleKey: string): { optionId: string; packId: string; choiceId: string } | null {
   const group = setting.ruleGroups.find((g) => g.ruleKey === ruleKey);
@@ -181,7 +203,11 @@ export function campaignEntriesInPlay<T extends CampaignEntry>(entries: readonly
   // An entry kept, marked removed (#316), is no longer the pack's: offered nowhere (review of supplement-import, finding 4).
   const current = entries.filter((e) => !e.removed);
   const choices = choicesInPlay({ all: current, packs });
-  return current.filter((e) => e.kind === 'option' || optionSpecOn(entryOptionSpec(e.data), choices));
+  // An entry an attached pack's patch removes under the choices made (of-13, `option: null`) isn't in play either (G6).
+  const removing = patchesInPlay(readPatches(current, stackOrder([...packs])), choices).filter((p) => p.removes);
+  return current.filter(
+    (e) => e.kind === 'option' || (optionSpecOn(entryOptionSpec(e.data), choices) && (e.kind === 'patch' || !removing.some((p) => patchMatches(p, e)))),
+  );
 }
 
 /**
@@ -205,7 +231,7 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   const stackable = entries.filter((e) => e.kind === 'option' || e.kind === 'patch' || !keptOut(e) || !allowedKeys.has(entryKey(e)));
   const stacked = resolveStack(stackable, packs.map((p) => ({ id: p.id, packId: p.packId, name: p.name, priority: p.priority, kind: p.kind, overrides: p.overrides })));
   // Each pack's own option also under its pack's key, for a cross-pack key (cl-1).
-  const choices = withPackChoices({ all: stacked, packs }, choicesInPlay({ all: stacked, packs }));
+  const choices = choicesWithPackKeys({ all: stacked, packs });
   // The race as it is in play: its `byOption` for the campaign's choices (cs-5, bq2-1), then its optional abilities when
   // their option is on (07 Races). Then every class's raceMaxLevels merged into the races' classMaxLevels (pg-2), so
   // a choice that lifts a race's limits stays lifted: the one place race limits are read from (classLimits.ts).
@@ -266,7 +292,16 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
   const sets = bottomUp.flatMap((pack) =>
     resolved.filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e)).map((e) => ({ pack, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
   );
-  const sections = sets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
+  // The burden reads every pack's rules set, a copy another pack's rules set of the same id hides in the stack too
+  // (FX2-5, #746, item 5): each through its own pack's choices and the patches in play, lowest first, so a higher
+  // pack's section fills in only what it says, as the load method offered it (loadMethod.ts). Without it a higher
+  // rules set of the same id giving only an armour key hid the lower pack's coin levels, and the tile read no load.
+  const burdenSets = bottomUp.flatMap((pack) =>
+    entries
+      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !e.removed && !keptOut(e))
+      .map((e) => ({ pack, rules: resolveRules(inPlayOf({ ...e, alsoIn: [], preferred: false }).data, { ...choices, ...ownChoices(pack) }) })),
+  );
+  const sections = burdenSets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
   const giving = sections.filter((s) => s.section && typeof s.section === 'object');
   const calendarPack = stackOrder(packs).find((pack) => resolved.some((e) => e.kind === 'calendar' && e.packId === pack.packId));
   const calendar = calendarPack ? (resolved.find((e) => e.kind === 'calendar' && e.packId === calendarPack.packId)?.data ?? null) : null;
@@ -275,12 +310,17 @@ export function settingFrom(packs: CampaignPack[], entries: CampaignEntry[], set
     calendar: calendar && typeof calendar === 'object' && !Array.isArray(calendar) ? (calendar as Record<string, unknown>) : null,
     all: resolved,
     traitListsInFull: inFull.filter((e) => e.kind === 'traitList').map(titled),
+    racesAsWritten: stacked.filter((e) => e.kind === 'race'),
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,
     rulesSets: sets.map((s) => s.rules),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
-    encumbrance: combineEncumbrance(giving.map((s) => s.section)),
+    // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.
+    encumbrance: nameLevels(
+      combineEncumbrance(giving.map((s) => s.section)),
+      giving.map((s) => ({ pack: s.pack.name, section: s.section })),
+    ),
     encumbranceFrom: [...new Set(giving.map((s) => s.pack.name))].reverse(),
     charges: readChargeRules(sets.map((s) => s.rules)),
     itemCategories: new Map(

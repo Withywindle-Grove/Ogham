@@ -29,6 +29,9 @@ const inGroupThen = (row: Record<string, unknown>, userId: string | null) =>
   row.audience === 'group' && Array.isArray(row.group_user_ids) && userId !== null && row.group_user_ids.includes(userId);
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
+/** What postgrest answers for a request whose signal was aborted before it went: nothing sent, nothing changed. */
+const ABORTED: Result = { data: null, error: { message: 'AbortError: This operation was aborted' } };
+
 /** The code every fake sign-in email "contains". */
 export const FAKE_EMAIL_CODE = '246810';
 
@@ -245,6 +248,20 @@ export function createFakeDb(): FakeWorld {
     check_reveals: [],
   };
   const files = new Map<string, Blob>();
+  // Like the hosted storage in front of `pack-files` (#769, proved on TEST): a download keeps the file it first served
+  // at its address (the path and any cacheNonce) and serves it again after the file is replaced (the hosted one, for up
+  // to about a minute). A pack's file lists with its last save's stamp (`updated_at`), new for each upload, even of
+  // the same Blob again, as in `supabase/tests/b14-pack-files.test.ts` ("keeps a map's picture, reads it and replaces it").
+  const packReads = new Map<string, Blob>();
+  const savedStamps = new Map<string, { blob: Blob; stamp: string }>();
+  let saves = 0;
+  // An upload always gets a new stamp; a file put straight into `files` (a test's setup) gets one when first listed.
+  const stampFile = (key: string, blob: Blob) => savedStamps.set(key, { blob, stamp: `save-${++saves}` });
+  const stampOf = (key: string) => {
+    const blob = files.get(key);
+    if (blob && savedStamps.get(key)?.blob !== blob) stampFile(key, blob);
+    return savedStamps.get(key)?.stamp;
+  };
 
   // Like the storage rules: the GM, or whoever uploaded a portrait, may write or remove its file;
   // members may read files they can see (portraits are visible to all members).
@@ -275,7 +292,9 @@ export function createFakeDb(): FakeWorld {
     return !!asset && (isGmOf(asset.campaign_id) || (asset.kind === 'portrait' && asset.uploaded_by === me()));
   };
   // Like the database's trigger (supabase/migrations/…_m2_events.sql): an event for every changed row.
-  const watchers = new Set<{ campaignId: string; onNew: () => void; me: string | null }>();
+  // A live channel: the campaign it watches, what it calls, whose it is, and whether it is the tick table's
+  // (public.campaign_ticks, perf P1: every change of the campaign ticks it, whoever may read the change).
+  const watchers = new Set<{ campaignId: string; onNew: () => void; me: string | null; ticks: boolean }>();
   let seq = 0;
   // The next log number: past every line already in the log, so lines a page seeded by hand (the layout page's
   // event-1 to event-5) are never numbered or named twice (the duplicate key event-5 on #741's pictures).
@@ -463,7 +482,7 @@ export function createFakeDb(): FakeWorld {
       // Like the database's private.tick_place_rule_switch (dec-7 piece 3): a switch on a place's rule ticks every
       // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
       // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
-      if (watcher.campaignId === campaignId && (mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(watcher.onNew);
+      if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(watcher.onNew);
     }
   };
   // Like the database: an entry's gmOnly fields (and the list) are kept apart, where players can't read them.
@@ -475,11 +494,15 @@ export function createFakeDb(): FakeWorld {
     const forPlayers = (seasons: unknown) =>
       Array.isArray(seasons) ? seasons.map((s) => (s && typeof s === 'object' ? Object.fromEntries(Object.entries(s as Row).filter(([k]) => k !== 'start' && k !== 'encounterSwap')) : s)) : seasons;
     const seasonsLeak = entry.kind === 'rulesSet' && JSON.stringify(forPlayers(data.specialSeasons)) !== JSON.stringify(data.specialSeasons);
+    const playersOverrides = entry.kind === 'rulesSet' ? overridesForPlayers(data, forPlayers) : null;
+    const overridesLeak = playersOverrides !== null && JSON.stringify(playersOverrides) !== JSON.stringify(data.byOption);
     const sections =
       entry.kind === 'rulesSet'
         ? Object.entries(data)
-            .filter(([key, value]) => ['monsters', 'magicItems', 'procedures'].includes(key) || (key === 'specialSeasons' && seasonsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
+            .filter(([key, value]) => RULES_SET_SECRET_SECTIONS.includes(key) || (key === 'specialSeasons' && seasonsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
             .map(([key]) => key)
+            // An optional rule's override that carries a hidden section is kept apart whole; players get it without.
+            .concat(overridesLeak ? ['byOption'] : [])
         : // A patron's cult and stat block are the GM's (20261111130000_dec_1a_patrons.sql).
           entry.kind === 'patron'
           ? PATRON_GM_FIELDS.filter((key) => key in data)
@@ -505,7 +528,11 @@ export function createFakeDb(): FakeWorld {
       // Players receive a rules set's magicItems.charges (2026-10-23); the rest of magicItems stays the GM's.
       const magic = data.magicItems as Row | undefined;
       if (entry.kind === 'rulesSet' && magic && typeof magic.charges === 'object') visible.magicItems = { charges: magic.charges };
-      if (seasonsLeak) visible.specialSeasons = forPlayers(data.specialSeasons);
+      // A special seasons list the rules set's own gmOnly names stays the GM's whole (#764, …_fx2_764_listed_seasons_hidden.sql).
+      if (seasonsLeak && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('specialSeasons'))) {
+        visible.specialSeasons = forPlayers(data.specialSeasons);
+      }
+      if (overridesLeak) visible.byOption = playersOverrides;
       entry.data = visible;
       tables.library_entry_secrets = tables.library_entry_secrets.filter((s) => s.id !== entry.id);
       tables.library_entry_secrets.push({ id: entry.id, pack_id: entry.pack_id, data: hidden });
@@ -1186,7 +1213,7 @@ export function createFakeDb(): FakeWorld {
         before: null, after, fiat: false, reason: null, reverts_event_id: null, audience, owner_user_id: null, reveal_at: 'now', request_id: requestId, request_part: tag?.part ?? null, created_at: new Date().toISOString(),
       };
       tables.events.push(event);
-      for (const watcher of watchers) if (watcher.campaignId === reveal.campaign_id && mayRead(event, watcher.me)) queueMicrotask(watcher.onNew);
+      for (const watcher of watchers) if (watcher.campaignId === reveal.campaign_id && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(watcher.onNew);
     }
   };
   const repeated = (tag: Tag, id: unknown) => !!tag?.requestId && tables.events.some((e) => e.request_id === tag.requestId && e.target_id === id);
@@ -4037,7 +4064,8 @@ export function createFakeDb(): FakeWorld {
       const row: Row = {
         id: newId('session'),
         campaign_id: campaign,
-        number: Math.max(0, ...mine.map((s) => Number(s.number))) + 1,
+        // The latest session's number plus 1 (FX2-14, B10), as the database's private.session_rules.
+        number: (latestSession(mine) ? Number(latestSession(mine)!.number) : 0) + 1,
         started_at: new Date().toISOString(),
         ended_at: null,
         started_by: me(),
@@ -4056,6 +4084,17 @@ export function createFakeDb(): FakeWorld {
       changeRow('campaigns', row, { season_not_now_at: new Date().toISOString() }, tag);
       return { data: row.season_not_now_at, error: null };
     },
+    // Like the database (FX2-14, #755): the running session's number, else the latest's; the same number changes nothing.
+    set_session_number: ({ campaign, new_number }, tag) => {
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const to = Number(new_number);
+      if (!Number.isInteger(to) || to < 1) return plain('A session number is a whole number, 1 or more.');
+      const mine = tables.sessions.filter((s) => s.campaign_id === campaign && !s.undone);
+      const row = mine.find((s) => s.ended_at === null) ?? latestSession(mine);
+      if (!row) return plain('No session has started yet.');
+      if (Number(row.number) !== to) changeRow('sessions', row, { number: to }, tag);
+      return copy(row);
+    },
     end_session: ({ session, seen_version }, tag) => {
       const row = tables.sessions.find((s) => s.id === session);
       if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
@@ -4073,6 +4112,10 @@ export function createFakeDb(): FakeWorld {
       return beginExpedition(campaign, mode_id, null, place, tag);
     },
   };
+  /** The newest session by its start (the last made, on a tie), as the database orders them. */
+  function latestSession(rows: Row[]): Row | undefined {
+    return rows.reduce<Row | undefined>((best, r) => (!best || String(r.started_at) >= String(best.started_at) ? r : best), undefined);
+  }
   function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, tag: Tag): Result {
     {
       const made = madeBy('expeditions', tag);
@@ -5357,6 +5400,259 @@ export function createFakeDb(): FakeWorld {
     return { data: next, error: null };
   }
 
+  // Like public.scene_for_players (perf P1; …_perf_723_scene_read_no_pictures.sql): the players' Scene in one read,
+  // each part exactly what this fake's own player function sends (no second copy of their rules), the scene's pictures
+  // left out (pa-9), and the refusal as one plain marker (⚑ 6). The fake keeps no tick table: its tick is the count of
+  // the campaign's log lines.
+  const sceneForPlayers = async ({ campaign, as_player }: Row): Promise<Result> => {
+    const mine = tables.members.find((m) => m.campaign_id === campaign && m.user_id === me());
+    const reader = as_player === me() ? null : ((as_player as string | undefined) ?? null);
+    if (!mine || (reader !== null && (mine.base_role !== 'gm' || !tables.members.some((m) => m.campaign_id === campaign && m.user_id === reader)))) return { data: { refused: true }, error: null };
+    const args: Row = reader === null ? { campaign } : { campaign, as_player: reader };
+    const parts: Row = {};
+    // Perf P3c (…_perf_733_player_reader_parts.sql): the town's shown pieces beside the town.
+    for (const part of ['groups_meeting', 'scene_pieces', 'known_places_campaign', 'scene_town', 'scene_town_here', 'scene_town_pieces', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on', 'encounter_check_for_players', 'revealed_words']) {
+      const { data, error } = (await db.rpc(part, part === 'revealed_words' ? { campaign } : args)) as Result;
+      if (error) return { data: null, error };
+      parts[part] = data ?? [];
+    }
+    // Perf P3a (…_perf_726_scene_time_parts.sql): the time part's own reads, as this fake answers each (its read rules
+    // included), to someone reading as themselves only.
+    if (reader === null) {
+      const read = async (query: PromiseLike<unknown>) => {
+        const { data, error } = (await query) as Result;
+        if (error) throw error;
+        return data;
+      };
+      try {
+        const id = String(campaign);
+        const open = (await read(db.from('expeditions').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).maybeSingle())) as Row | null;
+        const latest = (await read(db.from('sessions').select('started_at, number').eq('campaign_id', id).eq('undone', false).order('started_at', { ascending: false }).limit(1))) as Row[];
+        const lastTrip = (await read(db.from('expeditions').select('mode').eq('campaign_id', id).eq('undone', false).order('created_at', { ascending: false }).limit(1))) as Row[];
+        parts.scene_time = {
+          clock: await read(db.from('campaign_clocks').select('*').eq('campaign_id', id).maybeSingle()),
+          session: await read(db.from('sessions').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).maybeSingle()),
+          expedition: open,
+          latest_session: latest[0] ?? null,
+          last_expedition: lastTrip[0] ?? null,
+        };
+        const trip = open ? String(open.id) : '';
+        parts.reminders = await read(db.from('reminders').select('*').eq('campaign_id', id).eq('undone', false).order('created_at', { ascending: true }));
+        parts.character_lights = await read(db.from('character_lights').select('*').eq('campaign_id', id));
+        parts.actor_names = await read(db.from('actors').select('id, name').eq('campaign_id', id));
+        parts.party_group_members = await read(db.from('party_group_members').select('actor_id, group_number').eq('campaign_id', id));
+        parts.marchers = await read(
+          db
+            .from('actors')
+            .select('id, campaign_id, name, kind, owner_user_id, approval, status, level, hp_current, hp_max, classes, portrait_asset_id, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
+            .eq('campaign_id', id)
+            .in('kind', ['pc', 'hireling'])
+            .eq('approval', 'approved'),
+        );
+        parts.character_rests = await read(db.from('character_rests').select('*').eq('campaign_id', id));
+        const camps = (await read(db.from('camps').select('*').eq('campaign_id', id).eq('expedition_id', trip).eq('undone', false))) as Row[];
+        parts.camps = camps;
+        parts.camp_entries = camps.length ? await read(db.from('camp_entries').select('*').in('camp_id', camps.map((c) => String(c.id))).eq('undone', false).order('created_at')) : [];
+        parts.travel_groups = await read(db.from('travel_groups').select('*').eq('campaign_id', id).eq('expedition_id', trip).eq('undone', false));
+        parts.group_lost = await read(db.from('group_lost').select('*').eq('campaign_id', id).eq('expedition_id', trip).eq('undone', false).is('found_day', null));
+        parts.weather_rolls = await read(db.from('weather_rolls').select('*').eq('expedition_id', trip).eq('undone', false));
+        parts.carrier_loads = await read(db.from('carrier_loads').select('actor_id, tier').eq('campaign_id', id));
+        parts.character_statuses = await read(db.from('character_statuses').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).order('created_at', { ascending: true }));
+        parts.hook_sends = await read(db.from('hook_sends').select('id, campaign_id, actor_id, player_user_id, body, pays, kind, created_at').eq('campaign_id', id).eq('undone', false));
+        parts.calls_seen = await read(db.from('calls_seen').select('send_id, seen_at').eq('campaign_id', id).eq('player_user_id', me()));
+        // Perf P3b (…_perf_727_shared_reader_parts.sql): the readers every tab of a player mounts, as this fake answers
+        // each read (its read rules included).
+        parts.messages = await read(
+          db
+            .from('messages')
+            .select('id, campaign_id, actor_id, player_user_id, from_gm, sender_user_id, body, attachment_name, attachment_type, attachment_size, disappears, read_at, created_at')
+            .eq('campaign_id', id)
+            .eq('undone', false)
+            .order('created_at', { ascending: true })
+            .limit(500),
+        );
+        parts.actors = await read(db.from('actors').select('id, campaign_id, name, kind, owner_type, owner_user_id, approval, status').eq('campaign_id', id).order('name'));
+        parts.character_play = await read(db.from('character_play').select('actor_id, pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('campaign_id', id));
+        const lines = (await read(db.from('inventory_lines').select('*').eq('campaign_id', id).order('created_at'))) as Row[];
+        parts.inventory_lines = lines;
+        parts.stashes = await read(db.from('locations').select('id, name').eq('campaign_id', id).eq('kind', 'stash'));
+        const truths = lines.some((l) => typeof (l.item_data as Row | null | undefined)?.truthPiece === 'string') ? ((await db.rpc('item_truths', { campaign: id })) as Result) : null;
+        if (truths?.error) throw truths.error;
+        parts.item_truths = truths?.data ?? [];
+        parts.finds_seen = await read(db.from('finds_seen').select('actor_id, seen_at').eq('campaign_id', id));
+        parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id));
+        parts.purses = await read(db.from('purses').select('id, actor_id').eq('campaign_id', id));
+        // Perf P3c (…_perf_733_player_reader_parts.sql): the requests (the newest 200) and the marching orders.
+        parts.requests = await read(
+          db
+            .from('requests')
+            .select('id, campaign_id, expedition_id, group_number, requester_id, actor_id, kind, direction, text, cost_text, prompt, entry, status, answer_kind, answer, answered_at, reply, created_at, version')
+            .eq('campaign_id', id)
+            .eq('undone', false)
+            .order('created_at', { ascending: false })
+            .limit(200),
+        );
+        parts.marching_orders = await read(db.from('marching_orders').select('*').eq('campaign_id', id).order('group_number'));
+        // Perf P3d (…_perf_738_host_parts.sql): the Player screen's host (the reader's own characters, their active one
+        // and alignments, the campaign's fields and companies) and the status book's casters (the characters in play).
+        const own = (await read(
+          db
+            .from('actors')
+            .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
+            .eq('campaign_id', id)
+            .eq('kind', 'pc')
+            .eq('owner_user_id', String(me()))
+            .order('created_at'),
+        )) as Row[];
+        parts.my_characters = own;
+        parts.my_member = await read(db.from('members').select('active_actor_id').eq('campaign_id', id).eq('user_id', String(me())));
+        parts.my_alignments = own.length === 0 ? [] : await read(db.from('character_alignments').select('actor_id, alignment').in('actor_id', own.map((a) => String(a.id))));
+        parts.field_definitions = await read(db.from('field_definitions').select('id, campaign_id, key, label, type, choices, field_group, sort_order, show_on_card, hidden, created_at, fill, required, from_list').eq('campaign_id', id).eq('applies_to', 'pc'));
+        parts.companies = await read(db.from('companies').select('id, name').eq('campaign_id', id));
+        parts.party = await read(
+          db.from('actors').select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max').eq('campaign_id', id).eq('kind', 'pc').eq('approval', 'approved').eq('status', 'active').order('created_at'),
+        );
+      } catch (error) {
+        return { data: null, error: error as Result['error'] };
+      }
+    }
+    const row = tables.campaigns.find((c) => c.id === campaign);
+    return {
+      data: {
+        role: mine.base_role,
+        as_player: reader,
+        tick: tables.events.filter((e) => e.campaign_id === campaign).length,
+        campaign: {
+          mode: row?.mode ?? null,
+          adventure_mode: row?.adventure_mode ?? null,
+          active_night: row?.active_night ?? false,
+          out_day: row?.out_day ?? false,
+          season_not_now_at: row?.season_not_now_at ?? null,
+          name: row?.name ?? '',
+          sigil_asset_id: row?.sigil_asset_id ?? null,
+        },
+        parts,
+      },
+      error: null,
+    };
+  };
+
+  // Like public.player_tab_for_players (perf P4; …_perf_728_player_tab_parts.sql): what only the Player tab reads, in
+  // one read, each part as this fake answers the tab's own read (its read rules included), refused as the Scene's read
+  // is. Someone named (the GM's view as a player) gets no part (⚑ 17).
+  const playerTabForPlayers = async ({ campaign, as_player }: Row): Promise<Result> => {
+    const mine = tables.members.find((m) => m.campaign_id === campaign && m.user_id === me());
+    const reader = as_player === me() ? null : ((as_player as string | undefined) ?? null);
+    if (!mine || (reader !== null && (mine.base_role !== 'gm' || !tables.members.some((m) => m.campaign_id === campaign && m.user_id === reader)))) return { data: { refused: true }, error: null };
+    const parts: Row = {};
+    if (reader === null) {
+      const read = async (query: PromiseLike<unknown>) => {
+        const { data, error } = (await query) as Result;
+        if (error) throw error;
+        return (data ?? []) as Row[];
+      };
+      try {
+        const id = String(campaign);
+        const own = await read(
+          db
+            .from('actors')
+            .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
+            .eq('campaign_id', id)
+            .eq('kind', 'pc')
+            .eq('owner_user_id', String(me()))
+            .order('name'),
+        );
+        const ownIds = own.map((a) => String(a.id));
+        parts.sheets = own;
+        parts.alignments = ownIds.length === 0 ? [] : await read(db.from('character_alignments').select('actor_id, alignment').in('actor_id', ownIds));
+        parts.field_definitions = await read(db.from('field_definitions').select('id, campaign_id, key, label, type, choices, field_group, sort_order, show_on_card, hidden, created_at, fill, required, from_list').eq('campaign_id', id).eq('applies_to', 'pc'));
+        parts.companies = await read(db.from('companies').select('id, name').eq('campaign_id', id));
+        const changes: Row[] = [];
+        for (const actor of ownIds) {
+          changes.push(...(await read(db.from('sheet_changes').select('id, campaign_id, actor_id, requester_id, field, label, from_value, to_value, status, reason, answered_at, created_at, version').eq('campaign_id', id).eq('undone', false).eq('actor_id', actor).order('created_at', { ascending: false }).limit(100))));
+        }
+        parts.sheet_changes = changes;
+        parts.treasure_switches = await read(db.from('actors').select('id, carrying_treasure').eq('campaign_id', id));
+      } catch (error) {
+        return { data: null, error: error as Result['error'] };
+      }
+    }
+    return { data: { role: mine.base_role, as_player: reader, tick: tables.events.filter((e) => e.campaign_id === campaign).length, parts }, error: null };
+  };
+
+  // Like public.pack_for_players (perf P5; …_perf_729_pack_tab_parts.sql): what only the Pack tab reads, in one read,
+  // each part as this fake answers the tab's own read (its read rules included), refused as the Player tab's read is.
+  // Someone named (the GM's view as a player) gets no part (⚑ 17).
+  const packForPlayers = async ({ campaign, as_player }: Row): Promise<Result> => {
+    const mine = tables.members.find((m) => m.campaign_id === campaign && m.user_id === me());
+    const reader = as_player === me() ? null : ((as_player as string | undefined) ?? null);
+    if (!mine || (reader !== null && (mine.base_role !== 'gm' || !tables.members.some((m) => m.campaign_id === campaign && m.user_id === reader)))) return { data: { refused: true }, error: null };
+    const parts: Row = {};
+    if (reader === null) {
+      const read = async (query: PromiseLike<unknown>) => {
+        const { data, error } = (await query) as Result;
+        if (error) throw error;
+        return (data ?? []) as Row[];
+      };
+      try {
+        const id = String(campaign);
+        parts.treasure_switches = await read(db.from('actors').select('id, carrying_treasure').eq('campaign_id', id));
+        parts.purses = await read(db.from('purses').select('id, actor_id, location_id, coins').eq('campaign_id', id));
+      } catch (error) {
+        return { data: null, error: error as Result['error'] };
+      }
+    }
+    return { data: { role: mine.base_role, as_player: reader, tick: tables.events.filter((e) => e.campaign_id === campaign).length, parts }, error: null };
+  };
+
+  // Like public.log_names (perf P3e; …_perf_739_log_names.sql): the log's names in one read, each key the read
+  // loadLogNames made on its own before, as this fake answers that read (its read rules included). The gone item lines
+  // come a page at a time here (this fake's reads stop at 1,000 rows, as a table read does), all of them, oldest first.
+  const logNames = async ({ campaign }: Row): Promise<Result> => {
+    const id = String(campaign);
+    const read = async (query: PromiseLike<unknown>) => {
+      const { data, error } = (await query) as Result;
+      if (error) throw error;
+      return (data ?? []) as Row[];
+    };
+    try {
+      const moves = (await db.rpc('party_moves', { campaign: id })) as Result;
+      if (moves.error) throw moves.error;
+      const gone: Row[] = [];
+      for (let from = 0; ; from += MAX_ROWS) {
+        const page = await read(db.from('events').select('target_id, before, seq').eq('campaign_id', id).eq('target_table', 'inventory_lines').is('after', null).order('seq', { ascending: true }).range(from, from + MAX_ROWS - 1));
+        gone.push(...page);
+        if (page.length < MAX_ROWS) break;
+      }
+      const parts: Row = {
+        members: await read(db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', id)),
+        actors: await read(db.from('actors').select('id, name').eq('campaign_id', id)),
+        companies: await read(db.from('companies').select('id, name').eq('campaign_id', id)),
+        field_definitions: await read(db.from('field_definitions').select('id, label').eq('campaign_id', id)),
+        campaign_packs: await read(db.from('campaign_packs').select('id, pack_name').eq('campaign_id', id)),
+        inventory_lines: await read(db.from('inventory_lines').select('id, name, category, item_data, stack, qty, actor_id, location_id, container_line_id').eq('campaign_id', id)),
+        locations: await read(db.from('locations').select('id, name, kind').eq('campaign_id', id)),
+        character_lights: await read(db.from('character_lights').select('id, actor_id, name').eq('campaign_id', id)),
+        character_statuses: await read(db.from('character_statuses').select('id, actor_id, name, levels, level').eq('campaign_id', id)),
+        character_rests: await read(db.from('character_rests').select('id, actor_id').eq('campaign_id', id)),
+        places: await read(db.from('places').select('id, name').eq('campaign_id', id)),
+        group_places: await read(db.from('group_places').select('id, place_id').eq('campaign_id', id)),
+        gm_messages: await read(db.from('gm_messages').select('id, body').eq('campaign_id', id)),
+        place_pieces: await read(db.from('place_pieces').select('id, body').eq('campaign_id', id)),
+        piece_shows: await read(db.from('piece_shows').select('id, piece_id, group_number').eq('campaign_id', id)),
+        safe_ends: await read(db.from('expeditions').select('id').eq('campaign_id', id).eq('ended_safe', true)),
+        sheet_changes: await read(db.from('sheet_changes').select('id, actor_id, label, to_value').eq('campaign_id', id)),
+        purses: await read(db.from('purses').select('id, actor_id').eq('campaign_id', id)),
+        party_moves: moves.data ?? [],
+        gone_lines: gone,
+        expedition_events: await read(db.from('events').select('reverts_event_id').eq('campaign_id', id).eq('target_table', 'expeditions')),
+      };
+      return { data: parts, error: null };
+    } catch (error) {
+      return { data: null, error: error as Result['error'] };
+    }
+  };
+
   const db = {
     auth: {
       onAuthStateChange(callback: (event: string, value: typeof session) => void) {
@@ -5395,10 +5691,11 @@ export function createFakeDb(): FakeWorld {
       return new Query(tables, table, me, newInvite, log, splitHidden);
     },
     channel: () => {
-      const watcher = { campaignId: '', onNew: () => {}, me: me() };
+      const watcher = { campaignId: '', onNew: () => {}, me: me(), ticks: false };
       const channel = {
-        on(_kind: string, options: { filter?: string }, onNew: () => void) {
+        on(_kind: string, options: { filter?: string; table?: string }, onNew: () => void) {
           watcher.campaignId = options.filter?.replace('campaign_id=eq.', '') ?? '';
+          watcher.ticks = options.table === 'campaign_ticks';
           watcher.onNew = onNew;
           return channel;
         },
@@ -5417,16 +5714,27 @@ export function createFakeDb(): FakeWorld {
     },
     rpc: (name: string, args: Row) => {
       let tag: string | null = null;
+      let signal: AbortSignal | null = null;
       const call = {
         setHeader(_name: string, value: string) {
           tag = value;
           return call;
         },
+        /** As postgrest's: a call whose signal is aborted is never sent (taggedDb, a tap shown at once). */
+        abortSignal(given: AbortSignal) {
+          signal = given;
+          return call;
+        },
         then<A, B = never>(onDone?: (value: Result) => A, onFail?: (reason: unknown) => B) {
           const run = () => {
+            if (signal?.aborted) return ABORTED;
             const headers = new Headers(tag ? { 'x-grimoire-command': tag } : {});
             if (name === 'undo_request' || name === 'undo_request_said') return undo(String(args.event_id), readTag(headers));
             if (name === 'import_pack') return importPack(args);
+            if (name === 'scene_for_players') return sceneForPlayers(args);
+            if (name === 'player_tab_for_players') return playerTabForPlayers(args);
+            if (name === 'pack_for_players') return packForPlayers(args);
+            if (name === 'log_names') return logNames(args);
             if (name === 'split_inventory_line') return splitLine(String(args.line), Number(args.how_many), tag, args.seen_version as number | undefined);
             if (name === 'use_ability') return markAbilityUse(args, tag);
             if (name === 'cast_spell') return castSpellRpc(args, tag);
@@ -5459,12 +5767,16 @@ export function createFakeDb(): FakeWorld {
           const may = bucket === 'pack-files' && !!pack && (pack.owner_user_id === me() || tables.campaign_packs.some((cp) => cp.pack_id === folder && isGmOf(cp.campaign_id)));
           const prefix = `pack-files/${folder}/`;
           const names = may ? [...files.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)) : [];
-          return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name })), error: null };
+          return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name, updated_at: stampOf(prefix + name) })), error: null };
         },
-        async download(path: string) {
+        async download(path: string, options?: { cacheNonce?: string }) {
           const listed = await this.list(path.split('/')[0] ?? '');
           const blob = listed.data.some((file) => file.name === path.split('/')[1]) ? files.get(`pack-files/${path}`) : undefined;
-          return blob ? { data: blob, error: null } : { data: null, error: { message: 'Object not found' } };
+          if (!blob) return { data: null, error: { message: 'Object not found' } };
+          const address = `${path}?cacheNonce=${options?.cacheNonce ?? ''}`;
+          const served = packReads.get(address) ?? blob;
+          packReads.set(address, served);
+          return { data: served, error: null };
         },
         async upload(path: string, blob: Blob) {
           // The buckets take four types of picture (#441, #454).
@@ -5474,6 +5786,7 @@ export function createFakeDb(): FakeWorld {
             if (!pack || pack.owner_user_id !== me() || path.split('/').length !== 2) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } };
             if (wrongType) return { data: null, error: wrongType };
             files.set(`pack-files/${path}`, blob);
+            stampFile(`pack-files/${path}`, blob);
             return { data: { path }, error: null };
           }
           if (bucket === 'message-files') {
@@ -5556,6 +5869,36 @@ export function createFakeDb(): FakeWorld {
 }
 
 let createdOrder = 0;
+
+/** A rules set's sections players never read (07 GM-only sections; G-45 gmReference): private.overrides_for_players. */
+const RULES_SET_SECRET_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmReference'];
+
+/**
+ * A rules set's optional rules' overrides as players read them (private.overrides_for_players, newest in
+ * …_fx2_742_gm_only_list_in_overrides.sql): each override loses the GM-only sections, those marked `"gmOnly": true` in
+ * the rules set or in the override, and those the rules set's own `gmOnly` list names (#742), keeping magicItems.charges
+ * and the players' special seasons. Null when the rules set has no overrides.
+ */
+function overridesForPlayers(data: Row, seasonsForPlayers: (seasons: unknown) => unknown): Row | null {
+  const byOption = data.byOption;
+  if (!byOption || typeof byOption !== 'object' || Array.isArray(byOption)) return null;
+  const isMarked = (value: unknown) => value !== null && typeof value === 'object' && (value as Row).gmOnly === true;
+  const names = [
+    ...RULES_SET_SECRET_SECTIONS,
+    ...Object.entries(data).filter(([, value]) => isMarked(value)).map(([key]) => key),
+    ...(Array.isArray(data.gmOnly) ? (data.gmOnly as unknown[]).map(String) : []),
+  ];
+  return Object.fromEntries(
+    Object.entries(byOption as Row).map(([spec, override]) => {
+      if (!override || typeof override !== 'object' || Array.isArray(override)) return [spec, override];
+      const out = Object.fromEntries(Object.entries(override as Row).filter(([key, value]) => !names.includes(key) && !isMarked(value)));
+      const charges = ((override as Row).magicItems as Row | undefined)?.charges;
+      if (charges && typeof charges === 'object' && !Array.isArray(charges)) out.magicItems = { charges };
+      if (Array.isArray(out.specialSeasons)) out.specialSeasons = seasonsForPlayers(out.specialSeasons);
+      return [spec, out];
+    }),
+  );
+}
 
 /**
  * The labels an entry hides one by one (`"fields.<label>"` in gmOnly, G-70; private.one_hidden_labels): only labels its
@@ -5675,6 +6018,12 @@ class Query implements PromiseLike<Result> {
 
   private inserted: Row[] | null = null;
   private failure: Result['error'] = null;
+  /** Set by taggedDb for a tap shown at once: aborted, the request is never sent (postgrest's `.abortSignal`). */
+  private signal: AbortSignal | null = null;
+  abortSignal(signal: AbortSignal) {
+    this.signal = signal;
+    return this;
+  }
   /** The write fails with this database error (a duplicate key, say), changing nothing. */
   private failWith(error: NonNullable<Result['error']>) {
     this.failure = error;
@@ -6049,6 +6398,7 @@ class Query implements PromiseLike<Result> {
 
   /** Runs the query; a write is followed by an event for each changed row, like the database's trigger. */
   private run(): Result {
+    if (this.signal?.aborted) return ABORTED;
     if (this.failure) return { data: null, error: this.failure };
     const writing = this.inserted !== null || this.patch !== null || this.deleting;
     const before = writing ? snapshotLogged(this.tables) : null;

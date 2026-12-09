@@ -26,6 +26,11 @@ export interface CountsSource {
 export interface CountsContext {
   level: number;
   saveName?: (key: string) => string;
+  /**
+   * A save's tile by its key or id, in the word its Save tile shows (its short word: "Doom" for "Doom ray or rot",
+   * #718); left out, its name.
+   */
+  saveTile?: (key: string) => string;
 }
 
 /** A trait's bonus hit points at a level: how many (dice, or a figure), for how long, and whether it is by level. */
@@ -80,12 +85,14 @@ export function durationWords(duration: string): string {
 const listed = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /** One save bonus's sentence: "+1 to every save.", "+2 to your Doom save, vs rot only (shown on your Doom tile)." */
-function saveSentence(b: SaveBonus, saveName: (key: string) => string): string {
-  const names = (b.saves ?? []).map(saveName);
+function saveSentence(b: SaveBonus, saveName: (key: string) => string, saveTile: (key: string) => string): string {
+  const keys = b.saves ?? [];
+  const names = keys.map(saveName);
   const target = names.length === 0 ? 'every save' : `your ${listed(names)} ${names.length === 1 ? 'save' : 'saves'}`;
   if (!b.against) return `${signed(b.bonus)} to ${target}.`;
   if (isOtherwise(b.against)) return `${signed(b.bonus)} to ${target} otherwise.`;
-  const where = names.length === 1 ? `your ${names[0]} tile` : 'your save tiles';
+  // The tile by the word it shows, not the save's whole name (#718).
+  const where = keys.length === 1 ? `your ${saveTile(keys[0]!)} tile` : 'your save tiles';
   return `${signed(b.bonus)} to ${target}, vs ${b.against.replace(/^vs\.? /i, '')} only (shown on ${where}).`;
 }
 
@@ -95,6 +102,7 @@ function saveSentence(b: SaveBonus, saveName: (key: string) => string): string {
  */
 export function countsSentences(source: CountsSource, ctx: CountsContext): string[] {
   const saveName = ctx.saveName ?? ((key: string) => key);
+  const saveTile = ctx.saveTile ?? saveName;
   const out: string[] = [];
   const ac = bonusOf(source.acBonus, '');
   if (ac) {
@@ -104,7 +112,7 @@ export function countsSentences(source: CountsSource, ctx: CountsContext): strin
     else if (holds === 'at-the-table') out.push(`${signed(ac.value)} to armour class, ${ac.when} only (shown on your Armour class tile).`);
     else out.push(`${signed(ac.value)} to armour class, ${ac.when} only.`);
   }
-  for (const b of saveBonusesOf(source.saveBonus)) out.push(saveSentence(b, saveName));
+  for (const b of saveBonusesOf(source.saveBonus)) out.push(saveSentence(b, saveName, saveTile));
   const xp = whole(source.xpBonus);
   if (xp) out.push(`${signed(xp)}% to experience (in your Experience bonus).`);
   const loyalty = whole(source.retainerLoyaltyBonus);

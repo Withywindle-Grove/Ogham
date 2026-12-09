@@ -4,17 +4,20 @@
 // fold rows, the Party stash as a row that opens its own screen (K11, StashScreen), the items waiting for the GM as a card with the warning sign, and the foot: the count and
 // Add item, the screen's one accent button. Tap an item for its sheet: its details and what you can do with it. After
 // any action on an item, or adding one, the item closes and the screen goes back to the top (ruled 2026-10-24).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import type { Db } from '../core/supabase.ts';
+import type { CharacterPlay } from '../modules/characters/playState.ts';
 import { chargesOf, loadHiddenCharges } from '../modules/inventory/charges.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitches, nextTreasureSwitch, setCarryingTreasure, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import {
+  carrierKey,
+  lineKey,
   loadCarriers,
   loadInventorySettings,
   loadInventory,
@@ -49,7 +52,9 @@ import { PurseSheet } from './PurseSheet.tsx';
 import { useSpendSheet } from './spendSheet.tsx';
 import { coinLine, denominationsOf, readCost } from '../modules/inventory/coinWords.ts';
 import { purchaseToast } from './purchaseToast.ts';
-import { loadPurse, loadStashCoin, type Coins } from '../modules/inventory/purse.ts';
+import { coinKey, loadPurse, loadStashCoin, type Coins } from '../modules/inventory/purse.ts';
+import { AtOnce, useTapState, useTapToast } from './tapShown.tsx';
+import type { EquipSheet } from './EquipWarning.tsx';
 import type { CharacterLightView, LightUse } from './LightSection.tsx';
 import { LitLightUse } from './LitLightUse.tsx';
 import { registry } from './services.ts';
@@ -79,6 +84,35 @@ interface Loaded {
 /** An entry as the scroll hold tells one card from the next: what it is, and whether it was taken back. */
 const findKey = (e: FindEntry) => `${e.kind === 'thing' ? e.lineId : e.purseId}:${e.kind === 'thing' ? e.arrived : JSON.stringify(e.coins)}:${e.takenBack ? 1 : 0}`;
 
+/** At hand's reads from the campaign store (perf P4), and the whole Pack tab's (perf P5): see PackTab's `stored`. */
+export interface StoredPack {
+  lines: readonly InventoryLine[];
+  carriers: readonly NamedCarrier[];
+  treasure: ReadonlyMap<string, TreasureSwitch>;
+  /** The character's sheet (the Player tab's, or the screen's character, P3f) and play row, for the equip checks. */
+  equip: { play: CharacterPlay; sheet: EquipSheet | null };
+  /** Reads the store again (after a change made here). */
+  retry: () => void;
+  /** The store's read was refused, or has not answered yet: the pack's error. */
+  failed?: true;
+  /** The whole Pack tab only (perf P5, #729): its own parts and what the Scene's read holds for it. Left out on At hand. */
+  pack?: StoredPackTab;
+}
+
+/** The whole Pack tab's reads from the campaign store (perf P5, #729), beside `StoredPack`'s. */
+export interface StoredPackTab {
+  /** loadPurse: each character's coin the reader may read. */
+  purses: ReadonlyMap<string, Coins>;
+  /** loadStashCoin: each stash's coin, by its place. */
+  stashCoins: ReadonlyMap<string, Coins>;
+  /** What is new on the character's Pack (the Player screen's one read of it, K19b); null when none is read. */
+  finds: PackFinds | null;
+  /** "Got it" was written: empties the entries at once (the Player screen's, so its count goes too). */
+  findsSeen: () => void;
+  /** The party stash's screen: the campaign's clock now and its GMs (its history's own read is the log's, pa-9). */
+  stash: { now: number; gmUserIds: ReadonlySet<string> };
+}
+
 /** No tiny categories (a setting that marks none): only items marked `unencumbering` themselves are tiny. */
 const NO_TINY: ReadonlySet<string> = new Set();
 
@@ -91,7 +125,16 @@ const sameCarrier = (line: InventoryLine, carrier: NamedCarrier) =>
  */
 export function PackScreen(props: ComponentProps<typeof PackTab>) {
   const tab = <PackTab {...props} />;
-  return props.view === 'atHand' ? tab : <PackDress>{tab}</PackDress>;
+  // A player's own Pack tab on the campaign store shows a spend, a Take and a put-in at once (perf P7b, `AtOnce`).
+  const onStore = props.stored !== undefined;
+  const atOnce = useMemo(() => (onStore ? { db: props.db, campaignId: props.campaign.id } : null), [onStore, props.db, props.campaign.id]);
+  return props.view === 'atHand' ? (
+    tab
+  ) : (
+    <AtOnce.Provider value={atOnce}>
+      <PackDress>{tab}</PackDress>
+    </AtOnce.Provider>
+  );
 }
 
 function PackTab({
@@ -115,7 +158,17 @@ function PackTab({
   onStash,
   toNew = false,
   onToNew,
+  stored,
 }: {
+  /**
+   * At hand on a player's own Player tab (perf P4, #728), and the whole Pack tab on a player's own screen (perf P5,
+   * #729): the campaign's lines, its carriers and the Carrying treasure switches from the campaign store, and on the
+   * Pack tab the coin, what is new and the stash's clock and GMs (`pack`), null until its reads are in; left out
+   * everywhere else (the GM's Pack, his view as a player), where the Pack reads its own. The setting rules and the
+   * campaign's settings stay outside the store (pa-9) and are read here, once per answer. The hidden charge totals are
+   * the GM's alone (their read rule), so a player's store holds none.
+   */
+  stored?: StoredPack | null;
   /**
    * Open at the new rows (K18c, p45-16: "and N more" on another tab): once what is new is read, the first new row is
    * brought into view, then `onToNew` says it is done.
@@ -174,7 +227,33 @@ function PackTab({
   /** Something was saved (so the log and sheet can refresh). */
   onChanged?: () => void;
 }) {
-  const [loaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  const [ownLoaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  // On the store: its lines, carriers and switches with each of its answers; the setting rules (kept on the device) and
+  // the campaign's settings read beside them, on their own path (pa-9). What is new is the whole Pack tab's, never here.
+  // The settings are read again with each of the Scene's answers (its lines), which a change of them ticks; the Player
+  // tab's own answer (the switches) reads nothing more.
+  const storedLines = stored && !stored.failed ? stored.lines : null;
+  const [outside, setOutside] = useState<{ setting: CampaignSetting; mode: EncumbranceMode; rechargeDefault: boolean } | 'error' | null>(null);
+  useEffect(() => {
+    if (!storedLines) return;
+    let current = true;
+    Promise.all([loadCampaignSetting(db, user.id, campaign.id), loadInventorySettings(db, campaign.id)]).then(
+      ([setting, settings]) => {
+        if (current) setOutside(setting && settings ? { setting, mode: settings.mode, rechargeDefault: settings.rechargeDefault } : 'error');
+      },
+      () => current && setOutside('error'),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, campaign.id, storedLines]);
+  const storeLoaded = useMemo((): Loaded | null | 'error' => {
+    if (!stored) return null;
+    if (stored.failed || outside === 'error') return 'error';
+    if (!outside) return null;
+    return { lines: [...stored.lines], carriers: [...stored.carriers], ...outside, hidden: new Map(), treasure: new Map(stored.treasure), finds: stored.pack?.finds ?? null };
+  }, [stored, outside]);
+  const loaded = stored !== undefined ? storeLoaded : ownLoaded;
   const answered = loaded !== null;
   useEffect(() => {
     if (answered) onRead?.();
@@ -222,7 +301,12 @@ function PackTab({
   // What is new is read on the whole Pack tab only, never At hand's, the GM's console or the GM's view (⚑ F5's lean).
   const findsOf = view === 'pack' && carrierId !== null && playerView === null ? carrierId : null;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<Loaded | null> => {
+    // On the store a change made here reads it again, and its answer comes back through `stored` (below).
+    if (stored !== undefined) {
+      stored?.retry();
+      return null;
+    }
     const [inventory, carriers, setting, settings, hidden, treasure, findsRead] = await Promise.all([
       loadInventory(db, campaign.id),
       loadCarriers(db, campaign.id),
@@ -241,9 +325,10 @@ function PackTab({
       finds = null;
     }
     return { lines: inventory.lines, carriers, setting, mode: settings.mode, rechargeDefault: settings.rechargeDefault, hidden, treasure: treasure ?? new Map(), finds };
-  }, [db, user, campaign.id, findsOf]);
+  }, [db, user, campaign.id, findsOf, stored]);
 
   useEffect(() => {
+    if (stored !== undefined) return;
     let current = true;
     load().then(
       (found) => current && setLoaded(found ?? 'error'),
@@ -252,7 +337,8 @@ function PackTab({
     return () => {
       current = false;
     };
-  }, [load, logVersion]);
+  }, [load, logVersion, stored]);
+
 
   const carriers = loaded && loaded !== 'error' ? loaded.carriers : [];
   const mine = showing === null ? null : (carriers.find((c) => c.actorId === showing) ?? null);
@@ -302,8 +388,16 @@ function PackTab({
   // handing something out, and the treasure switch.
   const gmTools = isGm(user, campaign.id) && playerView === null;
   const purseOf = view === 'pack' && mine && mine.actorId && (mine.ownerUserId === user.id || coinAsGm) ? mine.actorId : null;
+  // On the store (P5) the coin comes with its answers: nothing is read here.
+  const storedTab = stored?.pack;
+  const onPackStore = stored !== undefined;
+  /** A coin changed here: read it again (on the store, the store reads again at once). */
+  const purseChanged = () => {
+    setPurseVersion((v) => v + 1);
+    stored?.retry();
+  };
   useEffect(() => {
-    if (!purseOf) return;
+    if (!purseOf || onPackStore) return;
     let current = true;
     loadPurse(db, campaign.id, purseOf).then(
       (found) => current && setRead({ of: purseOf, coins: found ?? {} }),
@@ -312,16 +406,23 @@ function PackTab({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, purseOf, logVersion, purseVersion]);
-  // Only the purse read for the pack on screen (a switch of character never shows the last one's coin).
-  const purse = purseOf !== null && read?.of === purseOf ? read.coins : null;
+  }, [db, campaign.id, purseOf, logVersion, purseVersion, onPackStore]);
+  // Only the purse read for the pack on screen (a switch of character never shows the last one's coin). On the store, as
+  // its own read gave it: a purse the reader can't see (or none) is no coin.
+  const purse = purseOf === null ? null : onPackStore ? (storedTab ? (storedTab.purses.get(purseOf) ?? {}) : null) : read?.of === purseOf ? read.coins : null;
+  // A tap shown at once (perf P7b): the coin line and the stash's count carry the waiting tag after a second (pst-2;
+  // none beside hit points, P7b ⚑ 2) and fade when a tap on them went back (pst-8).
+  const atOnce = useContext(AtOnce);
+  const coinTap = useTapState(atOnce?.db ?? null, campaign.id, purseOf ? [coinKey(purseOf)] : []);
+  const stashTap = useTapState(atOnce?.db ?? null, campaign.id, stash?.locationId ? [carrierKey(stash.locationId)] : []);
+  const tapToast = useTapToast();
   // The stash's coin (K13, pu-3): read while its own screen is open (every member may read it). Offline, the last read
   // stays, as the rest of the stash does.
   const stashCoinOf = stashShown && stash && own ? stash.locationId : null;
   const [stashCoin, setStashCoin] = useState<{ of: string; coins: Coins } | null>(null);
   const [stashCoinOpen, setStashCoinOpen] = useState(false);
   useEffect(() => {
-    if (!stashCoinOf) return;
+    if (!stashCoinOf || onPackStore) return;
     let current = true;
     loadStashCoin(db, campaign.id, stashCoinOf).then(
       (found) => current && found && setStashCoin({ of: stashCoinOf, coins: found }),
@@ -330,7 +431,7 @@ function PackTab({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, stashCoinOf, logVersion, purseVersion]);
+  }, [db, campaign.id, stashCoinOf, logVersion, purseVersion, onPackStore]);
   useEffect(() => {
     if (!loaded || loaded === 'error' || !main) return;
     const [was, wasRank, wasTier] = (lastTier.current ?? '').split('|');
@@ -360,7 +461,9 @@ function PackTab({
     const done = await runCommand(registry, db, user, markFindsSeen, { character: finds.character });
     marking.current = false;
     if (!done.ok) return show({ text: FINDS_NOT_MARKED, error: true });
-    setLoaded((was) => (was && was !== 'error' && was.finds ? { ...was, finds: { ...was.finds, entries: [] } } : was));
+    // On the store (P5) the card is the Player screen's: it empties there, and its count with it.
+    if (storedTab) storedTab.findsSeen();
+    else setLoaded((was) => (was && was !== 'error' && was.finds ? { ...was, finds: { ...was.finds, entries: [] } } : was));
     onChanged?.();
   }
   // A thing whose sheet is open and that leaves the pack (the GM's Undo of its find, p45-26) closes its sheet by
@@ -494,6 +597,7 @@ function PackTab({
           carrier={ready.mine}
           lines={lines}
           {...only}
+          equip={stored?.equip}
           // Everything the character carries: a weapon mode's stack (ah-3) needn't be At hand itself.
           allLines={linesOf(ready.mine).filter((l) => l.approval !== 'pending')}
           mode="none"
@@ -631,7 +735,7 @@ function PackTab({
                     gm: coinAsGm,
                     spend: { coins, whatFor: what },
                     onChanged: () => {
-                      setPurseVersion((v) => v + 1);
+                      purseChanged();
                       onChanged?.();
                     },
                   }),
@@ -693,6 +797,8 @@ function PackTab({
     <StashRow
       name={stash.name}
       note={online ? thingCount(stashLines.length) : `${thingCount(stashLines.length)}, as last seen`}
+      waiting={stashTap.waiting}
+      returnedAt={stashTap.returnedAt}
       onOpen={() => {
         setOpen(null);
         setStash(true);
@@ -728,7 +834,7 @@ function PackTab({
       {coinShown && (
         // The coin line and the sheets it opens, in the tab's dress (K29) like the rest.
         <>
-          <CoinLine words={coinLine(denominations, purse)} onOpen={() => setCoinOpen(true)} isNew={coinNew} />
+          <CoinLine words={coinLine(denominations, purse)} onOpen={() => setCoinOpen(true)} isNew={coinNew} waiting={coinTap.waiting} returnedAt={coinTap.returnedAt} />
           {coinOpen && mine && purse && (
             <PurseSheet
               db={db}
@@ -740,7 +846,7 @@ function PackTab({
               gm={coinAsGm}
               onClose={() => setCoinOpen(false)}
               onChanged={() => {
-                setPurseVersion((v) => v + 1);
+                purseChanged();
                 onChanged?.();
               }}
             />
@@ -760,7 +866,19 @@ function PackTab({
      * Take (K12; pk-2, pk-3, PK4b): this many of the line goes loose to the taker (inventory.move, logged), then the toast
      * says it in the log line's words with the taker's load after it, and Undo; past the limit it warns, never blocks.
      */
+    /** Take's Undo: the log's Undo of the newest move, then the stash and the pack read again. */
+    const undoTake = () =>
+      void (async () => {
+        const undone = await undoLatest(registry, db, user, campaign.id, moveItem.name);
+        const back = await load();
+        if (back) setLoaded(back);
+        setStashVersion((v) => v + 1);
+        onChanged?.();
+        if (undone.kind !== 'undone') show({ text: 'There was nothing to undo.', error: true });
+        else if (!undone.result.ok) show({ text: undone.result.message, error: true });
+      })();
     const take = async (line: InventoryLine, qty: number) => {
+      if (atOnce) return takeAtOnce(line, qty);
       if (busy) return;
       setBusy(true);
       setProblem(null);
@@ -772,26 +890,30 @@ function PackTab({
       if (!done.ok) return setProblem(done.message);
       onChanged?.();
       const said = takeToast(taker.name, line, qty, loadOf(taker, fresh ?? loaded));
-      show({
-        text: said.text,
-        ...(said.warning ? { warning: said.warning } : {}),
-        // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
-        undoIcon: true,
-        onUndo: () =>
-          void (async () => {
-            const undone = await undoLatest(registry, db, user, campaign.id, moveItem.name);
-            const back = await load();
-            if (back) setLoaded(back);
-            setStashVersion((v) => v + 1);
-            onChanged?.();
-            if (undone.kind !== 'undone') show({ text: 'There was nothing to undo.', error: true });
-            else if (!undone.result.ok) show({ text: undone.result.message, error: true });
-          })(),
+      // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
+      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake });
+    };
+    /**
+     * Take on the store, shown at once (perf P7b; pa-4; frame 71-A3): the stash's line drops at once and the toast says
+     * it with the taker's load as the take leaves it, worked from what is on screen (the part taken counted on the
+     * taker), with Undo; refused or unanswered, the line comes back and the toast turns into the error toast (pst-1).
+     */
+    const takeAtOnce = (line: InventoryLine, qty: number) => {
+      setProblem(null);
+      const taken = { ...line, id: `${line.id}:taken`, qty, actorId: taker.actorId, locationId: null, containerLineId: null, equipped: false };
+      const after = { ...loaded, lines: [...loaded.lines.map((l) => (l.id === line.id ? { ...l, qty: l.qty - qty } : l)).filter((l) => l.qty > 0), taken] };
+      const said = takeToast(taker.name, line, qty, loadOf(taker, after));
+      const tap = runCommand(registry, db, user, moveItem, { line: { id: line.id, carrier: stash, version: line.version }, to: taker, qty, of: line.qty });
+      const keys = [lineKey(line.id), ...(stash.locationId ? [carrierKey(stash.locationId)] : [])];
+      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake }, { db, campaignId: campaign.id, keys }).then((done) => {
+        setStashVersion((v) => v + 1);
+        if (done.ok) onChanged?.();
       });
     };
     // The coin row first (K13; pu-3, PC6, PK4): the same row as a character's coin line, no button on it; it opens
     // "Party stash's coin", with Take… for the taker. With no coin named and none held there is no row.
-    const coins = stashCoin?.of === stash.locationId ? stashCoin.coins : null;
+    // On the store (P5), as its own read gave it: no purse is no row.
+    const coins = onPackStore ? (stash.locationId ? (storedTab?.stashCoins.get(stash.locationId) ?? null) : null) : stashCoin?.of === stash.locationId ? stashCoin.coins : null;
     const coinRow = coins && (denominations.length > 0 || Object.keys(coins).length > 0) && (
       <>
         <CoinLine words={coinLine(denominations, coins)} onOpen={() => setStashCoinOpen(true)} />
@@ -806,7 +928,7 @@ function PackTab({
             taker={taker}
             onClose={() => setStashCoinOpen(false)}
             onChanged={() => {
-              setPurseVersion((v) => v + 1);
+              purseChanged();
               setStashVersion((v) => v + 1);
               onChanged?.();
             }}
@@ -833,6 +955,7 @@ function PackTab({
           room={<LoadSummary load={loadOf(taker)} rules={rules} from={loaded.setting.encumbranceFrom} levelsPopUp />}
           list={(rowNote, rowEnd) => (
             <CarrierItems
+              equip={stored?.equip}
               carrier={stash}
               lines={stashLines}
               mode={mode}
@@ -864,6 +987,7 @@ function PackTab({
           onPutIn={() => setAdding(stash)}
           side={addItem ? null : side}
           version={logVersion + stashVersion}
+          stored={storedTab?.stash}
           onChanged={() => {
             void load().then((fresh) => fresh && setLoaded(fresh));
             onChanged?.();
@@ -910,6 +1034,7 @@ function PackTab({
             <span className="auth__meta">{itemCount(pinnedLines.length)}</span>
           </div>
           <CarrierItems
+            equip={stored?.equip}
             carrier={main}
             lines={pinnedLines}
             allLines={carriedLines}
@@ -944,6 +1069,7 @@ function PackTab({
       )}
       {(restLines.length > 0 || pinnedLines.length === 0) && (
       <CarrierItems
+        equip={stored?.equip}
         carrier={main}
         lines={restLines}
         allLines={carriedLines}
@@ -982,6 +1108,7 @@ function PackTab({
         <Dialog label="Waiting for the GM" onClose={() => setWaitingShown(false)}>
           <section aria-label="Waiting for the GM">
             <CarrierItems
+              equip={stored?.equip}
               carrier={main}
               lines={waitingLines}
               mode={mode}

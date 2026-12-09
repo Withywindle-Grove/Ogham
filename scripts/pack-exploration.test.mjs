@@ -116,7 +116,7 @@ describe('the G-07 exploration checks', () => {
       { id: 'creep', camp: { sameAs: 'roam' }, checks: [{ id: 'c', onlyWithOption: 'nope', onHit: { tableId: 't', tableChoices: ['u'], regionTables: 'yes' } }] },
       { id: 'roam' },
     ]);
-    pack.options = [{ id: 'fen-weather' }];
+    pack.options = [{ id: 'fen-weather', choices: [{ id: 'on' }] }];
     const notes = formatNotes(pack);
     expect(notes).toEqual([
       'rulesSets: "r", mode "creep", check "c": onlyWithOption names "nope", which isn\'t an option in this pack (fine if another attached pack has it).',

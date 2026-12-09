@@ -9,7 +9,7 @@
 // cost ("Search the area · 3 travel points"): its sheet asks who's acting and sends one of g4's requests (kind
 // secretActivity) to the GM, who gets the secret prompt in Waiting for you; the cost applies when the GM accepts.
 // While one waits, the button says so and a second tap explains.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import {
@@ -30,7 +30,7 @@ import {
   type Usable,
 } from '../modules/expedition/activities.ts';
 import { applyActivity, undoActivity, type ActivityOutcome } from '../modules/expedition/activityPlay.ts';
-import { loadRequests, mine, readSecretActivityPrompt, sendRequest } from '../modules/requests/requests.ts';
+import { loadRequests, mine, readSecretActivityPrompt, sendRequest, type Request } from '../modules/requests/requests.ts';
 import { unitFor, type TravelDay } from '../modules/expedition/travel.ts';
 import type { ItemCopy } from '../modules/inventory/inventory.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
@@ -43,6 +43,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { registry } from './services.ts';
 import type { TravelView } from './travelView.ts';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { terrainOf } from './travelView.ts';
 
 export interface ActivityButtonsProps {
@@ -58,6 +59,11 @@ export interface ActivityButtonsProps {
   /** The pack's items by their id, as copies to put in a pack (null: not in the setting rules). */
   itemOf: (id: string) => YieldItem | null;
   onChanged: () => void;
+  /**
+   * The signed-in player reading their own Scene (perf P3c, #733): the waiting requests come from the campaign store.
+   * Null or left out: its own read (the GM's view as the player, ⚑ 17).
+   */
+  storeUser?: string | null;
   /** The GM's view as the player (C15f): whose screen this is, so the sheet offers what that player is offered. */
   player?: string;
 }
@@ -89,27 +95,40 @@ export function offeredActivities(view: TravelView, terrainId: string | null | u
 /** The request button's words (S4-3): "Search the area · 3 travel points". */
 export const secretButtonLabel = (name: string, cost: string) => `${name}, ${cost}`;
 
-export function ActivityButtons({ db, user, campaign, group, view, row, actor, itemOf, onChanged, player }: ActivityButtonsProps) {
+/** The secret activities `who` has asked for that the GM hasn't answered, by the activity's id. Pure. */
+function waitingSecrets(found: readonly Request[], who: string): ReadonlySet<string> {
+  return new Set(
+    mine(found, who)
+      .filter((r) => r.kind === 'secretActivity' && r.status === 'waiting')
+      .flatMap((r) => readSecretActivityPrompt(r.prompt)?.activityId ?? []),
+  );
+}
+
+export function ActivityButtons({ db, user, campaign, group, view, row, actor, itemOf, onChanged, player, storeUser = null }: ActivityButtonsProps) {
   const show = useToast();
   const logVersion = useLogVersion();
   const [open, setOpen] = useState<Usable | null>(null);
   // The secret activities this player has asked for and the GM hasn't answered, by the activity's id.
-  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
+  const [ownWaiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   const hasSecret = row ? offeredActivities(view, row.terrainId, actor).some((u) => u.activity.secret) : false;
+  const who = player ?? user.id;
+  // A player's own Scene reads the requests from the campaign store (perf P3c, #733): the waiting ones among its newest,
+  // the first 50, as the read below takes them; the GM's view as the player keeps its own read (⚑ 17).
+  const onStore = storeUser !== null;
+  const stored = usePlayersScene(db, storeUser, campaign.id).value?.shared?.requests;
+  const fromStore = useMemo(() => (stored ? waitingSecrets(stored.filter((r) => r.status === 'waiting').slice(0, 50), who) : null), [stored, who]);
   useEffect(() => {
-    if (!hasSecret) return;
+    if (!hasSecret || onStore) return;
     let current = true;
     void loadRequests(db, campaign.id, { waiting: true }).then((found) => {
       if (!current || !found) return;
-      const ids = mine(found, player ?? user.id)
-        .filter((r) => r.kind === 'secretActivity' && r.status === 'waiting')
-        .flatMap((r) => readSecretActivityPrompt(r.prompt)?.activityId ?? []);
-      setWaiting(new Set(ids));
+      setWaiting(waitingSecrets(found, who));
     });
     return () => {
       current = false;
     };
-  }, [db, campaign.id, user.id, player, hasSecret, logVersion]);
+  }, [db, campaign.id, who, hasSecret, logVersion, onStore]);
+  const waiting = onStore ? (fromStore ?? ownWaiting) : ownWaiting;
   if (!row) return null;
   const offered = offeredActivities(view, row.terrainId, actor);
   const left = Math.max(0, row.total - row.spent);

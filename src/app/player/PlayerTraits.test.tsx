@@ -172,12 +172,12 @@ describe('PlayerTraits, the right column’s list (row P3, page 28)', () => {
     const tap = userEvent.setup();
     await tap.click(await screen.findByRole('button', { name: /^Horn charge/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Horn charge' });
-    expect(within(dialog).queryByRole('button', { name: 'Move up' })).toBeNull();
-    await tap.click(within(dialog).getByRole('button', { name: 'Move down' }));
+    expect(within(dialog).queryByRole('button', { name: 'Move Horn charge up in At hand' })).toBeNull();
+    await tap.click(within(dialog).getByRole('button', { name: 'Move Horn charge down in At hand' }));
     await waitFor(async () => expect(await storedOrder()).toEqual(['Fen sight', 'Horn charge']));
     const still = await screen.findByRole('dialog', { name: 'Horn charge' });
-    await waitFor(() => expect(within(still).getByRole('button', { name: 'Move up' })).toBeTruthy());
-    expect(within(still).queryByRole('button', { name: 'Move down' })).toBeNull();
+    await waitFor(() => expect(within(still).getByRole('button', { name: 'Move Horn charge up in At hand' })).toBeTruthy());
+    expect(within(still).queryByRole('button', { name: 'Move Horn charge down in At hand' })).toBeNull();
     await waitFor(() => expect(boxNames()).toEqual(['Fen sight', 'Horn charge']));
   });
 
@@ -245,7 +245,7 @@ describe('PlayerTraits, the right column’s list (row P3, page 28)', () => {
     const { rerender } = render(view(before));
     const tap = userEvent.setup();
     await tap.click(screen.getByRole('button', { name: /^Horn charge/ }));
-    await tap.click(within(await screen.findByRole('dialog', { name: 'Horn charge' })).getByRole('button', { name: 'Move down' }));
+    await tap.click(within(await screen.findByRole('dialog', { name: 'Horn charge' })).getByRole('button', { name: 'Move Horn charge down in At hand' }));
     await waitFor(() => expect(boxNames()).toEqual(['Fen sight', 'Horn charge']));
     // The stored order arrives, then an Undo from the log puts the pins back as they were.
     rerender(view(after));

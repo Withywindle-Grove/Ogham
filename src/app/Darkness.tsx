@@ -5,25 +5,43 @@
 // reminder "No light" with its one-tap "Light a torch (N left)" while the dark lasts. The screen itself never darkens.
 import { useEffect, useState } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
-import { groupOf } from '../core/partyGroups.ts';
+import { groupOf, type GroupOf } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
-import { inDarkness, lightButtonWords } from '../modules/expedition/darkness.ts';
+import { inDarkness, lightButtonWords, lightQuickWords } from '../modules/expedition/darkness.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
-import { lightable, loadLights, secondsLeft, type LightOption } from '../modules/expedition/lightPlay.ts';
+import { lightable, loadLights, secondsLeft, type CharacterLight, type LightOption } from '../modules/expedition/lightPlay.ts';
 import { FALLBACK_MODES, modeById, readExploration } from '../modules/expedition/modes.ts';
-import { loadScene } from '../modules/expedition/play.ts';
+import { loadScene, type SceneState } from '../modules/expedition/play.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import './Darkness.css';
 
-/** Whether the character's group is in the dark now (null until known), read again whenever `refresh` changes. */
-function useInDarkness(db: Db, campaignId: string, characterId: string, setting: CampaignSetting | null, refresh: number): boolean | null {
+/**
+ * The dark's reads as the campaign store holds them (a player's own screen, perf P3b, #727): the scene, the campaign's
+ * lights and the group members. The campaign's settings stay outside the store (pa-9), read again with each answer.
+ */
+export interface StoredDark {
+  scene: SceneState;
+  lights: readonly CharacterLight[];
+  members: GroupOf;
+}
+
+/**
+ * Whether the character's group is in the dark now (null until known), read again whenever `refresh` changes, or
+ * (`stored`, from the campaign store; null until its first read) with each of its answers.
+ */
+function useInDarkness(db: Db, campaignId: string, characterId: string, setting: CampaignSetting | null, refresh: number, stored?: StoredDark | null): boolean | null {
   const [dark, setDark] = useState<boolean | null>(null);
   useEffect(() => {
     // The modes come from the setting rules: until they're read, nothing is decided (no reminder on a guess).
-    if (!setting) return;
+    if (!setting || stored === null) return;
     let current = true;
-    void Promise.all([loadScene(db, campaignId), loadCampaignSettings(db, campaignId), loadLights(db, campaignId), loadGroupMembers(db, campaignId)]).then(
+    void Promise.all([
+      stored ? stored.scene : loadScene(db, campaignId),
+      loadCampaignSettings(db, campaignId),
+      stored ? stored.lights : loadLights(db, campaignId),
+      stored ? stored.members : loadGroupMembers(db, campaignId),
+    ]).then(
       ([scene, settings, lights, members]) => {
         if (!current) return;
         // Anything unreadable: no darkness (never remind on a guess).
@@ -49,7 +67,7 @@ function useInDarkness(db: Db, campaignId: string, characterId: string, setting:
     return () => {
       current = false;
     };
-  }, [db, campaignId, characterId, setting, refresh]);
+  }, [db, campaignId, characterId, setting, refresh, stored]);
   return dark;
 }
 
@@ -60,23 +78,31 @@ type DarknessProps = {
   /** Null: nothing is read (the rules not in yet, or a tab that shows its own reminder). */
   setting: CampaignSetting | null;
   light: CharacterLightView;
+  /** From the campaign store (perf P3b): the scene, lights and members are not read here; null until its first read. */
+  stored?: StoredDark | null;
   /** Changes when something may have changed (the log's live updates: the GM's Next turn, a light lit). */
   refresh: number;
 };
 
 /** "No light" now: the first light this character's pack can light (null for none), and the act that lights it. */
-export type NoLightView = { option: LightOption | null; words: string | null; lightIt: () => void };
+export type NoLightView = {
+  option: LightOption | null;
+  words: string | null;
+  /** The notices box's words for the light (fx2-9): "Light a torch", heard "Light a torch, 3 left". */
+  quick?: { words: string; heard: string } | null;
+  lightIt: () => void;
+};
 
 /**
  * Whether "No light" stands for this character, and its one-tap light: null while the group has light or it isn't
  * known. The Player tab puts it in the notices box (row C1, tfn-2); the Scene draws it as `NoLight` in its prompt slot
  * (through `Darkness`). The Pack and Magic tabs show nothing (d5-20, ruled 2026-11-20).
  */
-export function useNoLight({ db, campaignId, characterId, setting, light, refresh }: DarknessProps): NoLightView | null {
-  const dark = useInDarkness(db, campaignId, characterId, setting, refresh);
+export function useNoLight({ db, campaignId, characterId, setting, light, refresh, stored }: DarknessProps): NoLightView | null {
+  const dark = useInDarkness(db, campaignId, characterId, setting, refresh, stored);
   if (dark !== true) return null;
   const option = lightable(light.options)[0] ?? null;
-  return { option, words: lightButtonWords(option), lightIt: () => void (option && light.lightIt(option)) };
+  return { option, words: lightButtonWords(option), quick: lightQuickWords(option), lightIt: () => void (option && light.lightIt(option)) };
 }
 
 export function Darkness(props: DarknessProps) {

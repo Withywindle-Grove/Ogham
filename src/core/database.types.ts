@@ -703,6 +703,42 @@ export type Database = {
           },
         ]
       }
+      campaign_ticks: {
+        Row: {
+          campaign_id: string
+          id: number
+          tick: number
+          user_id: string | null
+        }
+        Insert: {
+          campaign_id: string
+          id?: never
+          tick?: number
+          user_id?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          id?: never
+          tick?: number
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_ticks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_ticks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaigns: {
         Row: {
           active_night: boolean
@@ -5725,19 +5761,33 @@ export type Database = {
           removed: boolean
         }[]
       }
-      campaign_ways_on: {
-        Args: { campaign: string }
-        Returns: {
-          elsewhere: boolean
-          group_number: number
-          route_id: string
-          to_area_name: string
-          to_name: string
-          to_number: string
-          to_place_id: string
-          ways: Json
-        }[]
-      }
+      campaign_ways_on:
+        | {
+            Args: { campaign: string }
+            Returns: {
+              elsewhere: boolean
+              group_number: number
+              route_id: string
+              to_area_name: string
+              to_name: string
+              to_number: string
+              to_place_id: string
+              ways: Json
+            }[]
+          }
+        | {
+            Args: { as_player: string; campaign: string }
+            Returns: {
+              elsewhere: boolean
+              group_number: number
+              route_id: string
+              to_area_name: string
+              to_name: string
+              to_number: string
+              to_place_id: string
+              ways: Json
+            }[]
+          }
       cancel_invitation: { Args: { invitation: string }; Returns: undefined }
       cast_spell: {
         Args: {
@@ -6558,6 +6608,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      log_names: {
+        Args: { campaign: string }
+        Returns: Json
+      }
       make_place_from_pack: {
         Args: {
           campaign: string
@@ -6598,14 +6652,23 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      map_for_players: {
-        Args: { campaign: string }
-        Returns: {
-          asset_id: string
-          group_number: number
-          title: string
-        }[]
-      }
+      map_for_players:
+        | {
+            Args: { campaign: string }
+            Returns: {
+              asset_id: string
+              group_number: number
+              title: string
+            }[]
+          }
+        | {
+            Args: { as_player: string; campaign: string }
+            Returns: {
+              asset_id: string
+              group_number: number
+              title: string
+            }[]
+          }
       mark_call_seen: { Args: { send: string }; Returns: string }
       mark_finds_seen: { Args: { character: string }; Returns: string }
       meet_encounter: {
@@ -6701,6 +6764,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      pack_for_players: {
+        Args: { as_player?: string; campaign: string }
+        Returns: Json
+      }
       party_moves: {
         Args: { campaign: string }
         Returns: {
@@ -6786,6 +6853,10 @@ export type Database = {
               place_name: string
             }[]
           }
+      player_tab_for_players: {
+        Args: { as_player?: string; campaign: string }
+        Returns: Json
+      }
       purse_add: {
         Args: { actor: string; campaign: string; coins: Json; location: string }
         Returns: undefined
@@ -7225,6 +7296,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      scene_for_players: {
+        Args: { as_player?: string; campaign: string }
+        Returns: Json
       }
       scene_pictures:
         | {
@@ -7817,6 +7892,28 @@ export type Database = {
           new_ready: Json
         }
         Returns: undefined
+      }
+      set_session_number: {
+        Args: { campaign: string; new_number: number }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          ended_at: string | null
+          ended_by: string | null
+          id: string
+          number: number
+          started_at: string
+          started_by: string | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       set_status_time: {
         Args: { seconds_left: number; seen_version?: number; status: string }

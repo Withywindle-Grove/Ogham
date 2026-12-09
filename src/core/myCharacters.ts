@@ -67,9 +67,15 @@ export async function loadMyCharacters(db: Db, campaignId: string, userId: strin
   ]);
   if (actors.error || member.error) return null;
   const alignments = await loadAlignments(db, actors.data.map((a) => a.id));
-  return [...actors.data]
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map((row) => toMyCharacter(row, row.id === member.data?.active_actor_id, alignments.get(row.id)));
+  return myCharactersOf(actors.data, member.data?.active_actor_id ?? null, alignments);
+}
+
+/**
+ * The characters as `loadMyCharacters` gives them, from its rows (or the campaign store's parts, perf P3d, #738): oldest
+ * first, the active one marked, each alignment put back. Pure.
+ */
+export function myCharactersOf(rows: readonly MyCharacterRow[], activeId: string | null, alignments: ReadonlyMap<string, string>): MyCharacter[] {
+  return [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((row) => toMyCharacter(row, row.id === activeId, alignments.get(row.id)));
 }
 
 /**
@@ -87,15 +93,15 @@ export async function loadCharacter(db: Db, characterId: string): Promise<MyChar
   return toMyCharacter(row, member === row.id, alignments.get(row.id));
 }
 
-type ActorRow = {
-  id: string; campaign_id: string; owner_type: string; owner_user_id: string | null; approval: string; status: string; name: string; level: number;
+export type MyCharacterRow = {
+  id: string; created_at: string; campaign_id: string; owner_type: string; owner_user_id: string | null; approval: string; status: string; name: string; level: number;
   hp_current: number | null; hp_max: number | null; backstory: string; review_note: string; review_sections: string[] | null; fields: unknown;
   portrait_asset_id: string | null; company_id: string | null; classes: unknown; race_ref: string | null; creation: unknown; edited_fields: string[] | null;
   spell_book: unknown; weapon_skills: unknown; expertise: unknown;
   bonus_hp?: number | null; bonus_hp_source?: unknown; bonus_hp_until_rest?: boolean | null; bonus_hp_ends_at?: number | null;
 };
 
-function toMyCharacter(row: ActorRow, active: boolean, alignment: Parameters<typeof withAlignment>[1]): MyCharacter {
+function toMyCharacter(row: MyCharacterRow, active: boolean, alignment: Parameters<typeof withAlignment>[1]): MyCharacter {
   return {
     id: row.id,
     campaignId: row.campaign_id,

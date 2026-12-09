@@ -14,6 +14,9 @@ export const kindTitleWords = (words: KindChanges['words']): string => words[1].
 /** A kind's find field (critique 3): "Find an item", "Find a spell". */
 export const findKindWords = (words: KindChanges['words']): string => `Find ${/^[aeiou]/i.test(words[0]) ? 'an' : 'a'} ${words[0]}`;
 
+/** A kind's find that matches nothing (sdq-3, frame 74-B1): "No item matches “quill”.". */
+export const noKindMatchWords = (words: KindChanges['words'], typed: string): string => `No ${words[0]} matches “${typed.trim()}”.`;
+
 /** A kind's counts in a fixed order, 0 left out: "1 removed, 14 new, 40 reworded". */
 export function kindCountWords(counts: KindChanges['counts']): string {
   return (['renamed', 'removed', 'new', 'reworded'] as const)

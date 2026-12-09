@@ -8,7 +8,7 @@
 //   Join up merges two groups (one tap with two groups, a pick with more): the GM, or a player while the groups are in
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
@@ -17,7 +17,7 @@ import { whyNotUndone } from './undoWords.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
-import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
+import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadScene, type Expedition } from '../modules/expedition/play.ts';
 import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
@@ -43,7 +43,7 @@ import type { ActorFacts } from '../modules/expedition/activities.ts';
 import { loadTravelView, terrainOf, type TravelView } from './travelView.ts';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
-import { loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
+import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -62,6 +62,8 @@ import { activitiesWithRules } from '../modules/expedition/playerActions.ts';
 import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
+import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
@@ -113,30 +115,69 @@ interface Loaded {
    * read failed (the screen keeps its last good list, so a network blip never reads as a closed rule).
    */
   placeRules: PlayersRule[] | null;
+  /**
+   * A player's own Scene on the campaign store (perf P2): the scene's pictures by group, read here beside the store,
+   * which keeps pictures outside (pa-9); empty otherwise.
+   */
+  pictures: Map<number, string>;
+}
+
+/**
+ * A player's own Scene on the campaign store (perf P2, #725): the parts the store holds (groups meeting, each group's
+ * place and pieces, towns, towns here, rules) put where the page reads them, with the same gates as their own reads
+ * (pieces, rules and towns here only during an expedition). The expedition, clock, groups, marchers, travel and camps
+ * come from the store too (perf P3a: `loadPlaces` is given them); the setting rules and settings, the scene's pictures
+ * and the pack bands' inventory, outside it, are read there. Null while the store's first read is out; 'error' when it
+ * got no answer with nothing read, or was refused: the page's own "Couldn't load" (the emptied state of page 71 is P8's).
+ */
+function withStore(read: Loaded | null | 'error', status: 'unread' | 'read' | 'refused', scene: PlayersScene | null, failed: boolean): Loaded | null | 'error' {
+  if (status === 'refused') return 'error';
+  if (!scene) return failed ? 'error' : null;
+  if (read === null || read === 'error') return read;
+  const under = read.expedition !== null;
+  return {
+    ...read,
+    meeting: scene.meeting,
+    scene: under ? withPictures(scene.places, read.pictures) : new Map<number, ScenePlace>(),
+    towns: scene.towns,
+    townsHere: under ? scene.townsHere : new Set<number>(),
+    placeRules: under ? scene.rules : [],
+  };
 }
 
 /**
  * The expedition under way, its groups' places, which groups share a place, and (the GM's) the places named before.
  * `gm` is false in the GM's view as the player (C15f), whose reads are the player's; `me` is whose characters are mine.
+ * `stored`: a player's own Scene, whose player parts the campaign store holds (perf P2; `withStore`), and its time part's
+ * reads (perf P3a): none of them is read here.
  */
-async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, gm: boolean, me: string, asPlayer: string | undefined) {
-  const [scene, meeting, setting, settings] = await Promise.all([loadScene(db, campaignId), loadMeeting(db, campaignId), loadCampaignSetting(db, user.id, campaignId), loadCampaignSettings(db, campaignId)]);
+async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, gm: boolean, me: string, asPlayer: string | undefined, stored: PlayersTime | null) {
+  const onStore = stored !== null;
+  const [scene, meeting, setting, settings] = await Promise.all([
+    stored ? stored.scene : loadScene(db, campaignId),
+    onStore ? Promise.resolve(new Map<number, number>()) : loadMeeting(db, campaignId),
+    loadCampaignSetting(db, user.id, campaignId),
+    loadCampaignSettings(db, campaignId),
+  ]);
   const expedition = scene?.expedition ?? null;
-  const [places, known, shown, lastPlaces, towns, switches, placeRules, here] = await Promise.all([
+  const player = !gm && !onStore;
+  const [places, known, shown, lastPlaces, towns, switches, placeRules, here, pictures] = await Promise.all([
     expedition && gm ? loadGroupPlaces(db, campaignId, expedition.id) : Promise.resolve(new Map<number, GroupPlace>()),
     gm ? loadRecentPlaceRows(db, campaignId) : Promise.resolve([]),
-    expedition && !gm ? loadScenePlaces(db, campaignId, asPlayer) : Promise.resolve(new Map<number, ScenePlace>()),
+    expedition && player ? loadScenePlaces(db, campaignId, asPlayer) : Promise.resolve(new Map<number, ScenePlace>()),
     !expedition && gm ? loadLastPlaces(db, campaignId) : Promise.resolve(new Map<number, GroupPlace>()),
     // A player's towns are extra: when they can't be read the rest of Scene still shows.
-    gm ? Promise.resolve(new Map<number, SceneTown>()) : loadSceneTowns(db, campaignId, asPlayer),
+    player ? loadSceneTowns(db, campaignId, asPlayer) : Promise.resolve(new Map<number, SceneTown>()),
     gm ? loadTownSwitches(db, campaignId) : Promise.resolve(null),
     // A player's place rules are extra too: unreadable, the place line shows without its rule buttons.
-    expedition && !gm ? loadPlayersRules(db, campaignId, asPlayer) : Promise.resolve([] as PlayersRule[]),
+    expedition && player ? loadPlayersRules(db, campaignId, asPlayer) : Promise.resolve([] as PlayersRule[]),
     // K1 (trk-1): whether a player's group is in a town shown to them, though no place there is shown yet.
-    expedition && !gm ? loadTownsHere(db, campaignId, asPlayer) : Promise.resolve(new Set<number>()),
+    expedition && player ? loadTownsHere(db, campaignId, asPlayer) : Promise.resolve(new Set<number>()),
+    // The scene's pictures stay outside the store (pa-9): extra, as loadScenePlaces reads them.
+    expedition && onStore ? loadScenePictures(db, campaignId).then((found) => found ?? new Map<number, string>()) : Promise.resolve(new Map<number, string>()),
   ]);
-  const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm }) : null;
-  const camps = travel ? await loadCamps(db, campaignId, travel.expeditionId, travel.day) : new Map<number, { camp: CampRow; entries: CampEntry[] }>();
+  const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm }, stored ?? undefined) : null;
+  const camps = !travel ? new Map<number, { camp: CampRow; entries: CampEntry[] }>() : stored ? campsOn(stored.camps, travel.day) : await loadCamps(db, campaignId, travel.expeditionId, travel.day);
   return scene && places && meeting && shown && camps && lastPlaces
     ? {
         expedition,
@@ -156,6 +197,7 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         adventure: scene.campaignMode !== 'downtime',
         units: setting ? campaignUnits(settings ?? null, setting.rulesSets) : null,
         placeRules,
+        pictures,
       }
     : null;
 }
@@ -169,6 +211,7 @@ export function PartyGroups({
   actor,
   lead,
   player,
+  errorLine = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -191,10 +234,23 @@ export function PartyGroups({
    * that player, which the database answers for the campaign's GM only (ruling a2, 2026-11-22).
    */
   player?: string;
+  /**
+   * The host's Error line ("The server didn't answer", Try again; pst-4) shows over this Scene: the Scene's own failed
+   * rows (the ways, the map) are left out and the line stands alone (P8 #731 ⚑2).
+   */
+  errorLine?: boolean;
 }) {
   const show = useToast();
   const logVersion = useLogVersion();
-  const [loaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  // A player's own Scene reads its player parts from the campaign store (perf P2); the GM's Scene and his view as a
+  // player do not, in this loop (⚑ 17).
+  const onStore = !isGm(user, campaign.id) && player === undefined;
+  const storeUser = onStore ? user.id : null;
+  const { status: storeStatus, value: stored, failed: storeFailed, retry: storeRetry } = usePlayersScene(db, storeUser, campaign.id);
+  // The time part's reads the store holds too (perf P3a): the page's own read below reads none of them.
+  const storeTime = onStore ? (stored?.time ?? null) : null;
+  const [ownRead, setLoaded] = useState<Loaded | null | 'error'>(null);
+  const loaded = useMemo(() => (onStore ? withStore(ownRead, storeStatus, stored, storeFailed) : ownRead), [onStore, ownRead, storeStatus, stored, storeFailed]);
   // A refresh that failed after a good read (piece E, TC1): the GM's page keeps what it had, with Try again.
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [version, setVersion] = useState(0);
@@ -212,19 +268,23 @@ export function PartyGroups({
   const me = player ?? user.id;
   // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
   const readAs = player !== undefined && player !== user.id ? player : undefined;
-  const ways = usePlayersWaysOn(db, campaign.id, !gm);
+  const ways = usePlayersWaysOn(db, campaign.id, !gm, storeUser);
   // The players' place card (P4): the Area's card's read and what the GM has shared (a player's only).
-  const areaCards = usePlayersPlaceCards(db, campaign.id, !gm, readAs);
+  const areaCards = usePlayersPlaceCards(db, campaign.id, !gm, readAs, storeUser);
   // The players' map (P5): the shared map of the last place shown to each of a player's groups. Its read has no form
   // naming a player yet, so in the GM's view as another player it isn't made: no map and no dashed frame show (not a
   // stuck skeleton, and never "No map shared yet." on a guess: the player may still see the last place's map).
   const mapsUnread = readAs !== undefined;
-  const playersMaps = usePlayersMaps(db, campaign.id, !gm && !mapsUnread);
+  const playersMaps = usePlayersMaps(db, campaign.id, !gm && !mapsUnread, storeUser);
 
+  // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
+  // log; until its first answer, nothing (`withStore` says loading, or the error).
+  const ownKey = onStore ? 0 : logVersion;
   useEffect(() => {
+    if (onStore && !storeTime) return;
     let current = true;
-    void Promise.all([loadGroupMembers(db, campaign.id), loadMarchers(db, campaign.id)]).then(async ([members, marchers]) => {
-      const places = await loadPlaces(db, user, campaign.id, members, marchers, gm, me, readAs);
+    void Promise.all([storeTime ? storeTime.members : loadGroupMembers(db, campaign.id), storeTime ? storeTime.marchers : loadMarchers(db, campaign.id)]).then(async ([members, marchers]) => {
+      const places = await loadPlaces(db, user, campaign.id, members, marchers, gm, me, readAs, storeTime);
       if (!current) return;
       const read = members && marchers && places ? { members, marchers, ...places } : null;
       setRefreshFailed(!read);
@@ -233,7 +293,7 @@ export function PartyGroups({
     return () => {
       current = false;
     };
-  }, [db, user, campaign.id, logVersion, version, gm, me, readAs]);
+  }, [db, user, campaign.id, ownKey, version, gm, me, readAs, onStore, storeTime]);
 
   // A place page (and with it "Waiting for you") shows for the GM wherever the party is during an expedition, and in a
   // town between expeditions (piece E); while the read is still out it may: the strip keeps what waits out of sight
@@ -269,7 +329,14 @@ export function PartyGroups({
             <p className="groups__note" role="alert">
               {GROUPS_UNREAD}
             </p>
-            <StackedButton icon="refresh" label="Try again" onClick={() => setVersion((v) => v + 1)} />
+            <StackedButton
+              icon="refresh"
+              label="Try again"
+              onClick={() => {
+                setVersion((v) => v + 1);
+                storeRetry();
+              }}
+            />
           </section>
         </div>
       </div>
@@ -400,6 +467,7 @@ export function PartyGroups({
                       }}
                       onChanged={() => setVersion((v) => v + 1)}
                       player={player}
+                      storeUser={storeUser}
                     />
                   ) : null
               : undefined
@@ -561,8 +629,8 @@ export function PartyGroups({
                     group={cardGroup(n)}
                   >
                     {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the shown description (l5b-3). */}
-                    {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} />}
-                    <PlayersWhereTo read={ways} group={n} step={stepNowOf(expedition ? modeById(exploration.modes, expedition.mode) : null, expedition, now, units)} />
+                    {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
+                    <PlayersWhereTo read={ways} lineAbove={errorLine} group={n} step={stepNowOf(expedition ? modeById(exploration.modes, expedition.mode) : null, expedition, now, units)} />
                   </PlayersLocationCard>
                 ) : (
                   <SomewhereNew group={cardGroup(n)}>
@@ -611,11 +679,12 @@ export function PartyGroups({
             // Read and none shared: nothing (or PL2's dashed frame). Not read yet: still bars (PL9). The first read
             // failed: says so with Try again (PL9), never "No map shared yet." on a guess. Not read at all (the GM's
             // view as another player): false, so neither a map nor the dashed frame.
+            // Under the host's Error line a failed read shows no card of its own (P8 #731 ⚑2).
             const card = mapsUnread ? false : map ? (
               <PlayersSceneCard key={`map-${n}`}>
                 <PlayersMapCard db={db} campaignId={campaign.id} map={map} label={label} />
               </PlayersSceneCard>
-            ) : playersMaps.maps ? null : (
+            ) : playersMaps.maps || (playersMaps.failed && errorLine) ? null : (
               <PlayersSceneCard key={`map-${n}`} label={label}>
                 {playersMaps.failed ? <RefreshFailedRow words={MAP_UNREAD_WORDS} onRetry={playersMaps.retry} /> : <SkeletonRows rows={3} label="Loading the map" />}
               </PlayersSceneCard>
@@ -662,7 +731,7 @@ export function PartyGroups({
                 </div>
               ))}
               {/* What we know (S4-4): the places shown and the maps revealed to this player, on this expedition. */}
-              {expedition && !gm && <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} />}
+              {expedition && !gm && <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} storeUser={storeUser} />}
               {!day && groupActions}
             </>
           )}

@@ -136,26 +136,23 @@ describe("the item's sheet in the Pack", () => {
     return screen.getByRole('region', { name });
   }
 
-  // Purpose: the sheet has no Part and no Replaces row, and reads "Slot Hand" and "Category Weapon" (67-7 B).
-  it('reads "Slot Hand" and "Category Weapon", with no Part and no Replaces', async () => {
+  /** The sheet's field lines (FX2-8, #749): since frames 72-B4 and B5 the Pack's pop-up has no Slot or Category row. */
+  const fieldsOf = (sheet: HTMLElement) => [...sheet.querySelectorAll('.item-fields .book-line')].map((l) => l.textContent);
+
+  // Purpose: the sheet has no Part and no Replaces row and prints no id (67-7 B); a weapon reads "Weapon Reed cutter" (FX2-8).
+  it('reads "Weapon Reed cutter", with no Part, no Replaces and no Slot row', async () => {
     const sheet = await sheetOf('Reed cutter');
-    expect(rowsOf(sheet)).toEqual([
-      ['Category', 'Weapon'],
-      ['Slot', 'Hand'],
-    ]);
-    expect(sheet.textContent).not.toMatch(/Part|Replaces|rz-arms-and-armour|rz-reed-hook/);
+    expect(fieldsOf(sheet)).toEqual(['Weapon Reed cutter']);
+    expect(sheet.textContent).not.toMatch(/Part|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook/);
   });
 
-  // Purpose: a two-word category reads the setting's word for it (67-7 C), and a slot outside the app's four is not lost.
+  // Purpose: a two-word category reads the setting's word for it (67-7 C), in FX2-8's Gear line.
   it('a two-word category reads the setting’s word, "Wondrous item"', async () => {
-    expect(rowsOf(await sheetOf('Glass bell'))).toEqual([
-      ['Category', 'Wondrous item'],
-      ['Slot', 'Worn'],
-    ]);
+    expect(fieldsOf(await sheetOf('Glass bell'))).toEqual(['Gear Wondrous item']);
   });
 
   // Purpose: a category the setting doesn't name reads as the stored word with a capital and its dashes as spaces.
   it('a category with no name in the setting reads the stored word tidied', async () => {
-    expect(rowsOf(await sheetOf('Bundle of reeds'))).toEqual([['Category', 'Reed craft']]);
+    expect(fieldsOf(await sheetOf('Bundle of reeds'))).toEqual(['Gear Reed craft']);
   });
 });

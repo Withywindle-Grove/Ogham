@@ -168,6 +168,8 @@
   --place-name-floor: calc(208px * var(--text-scale, 1));
   --press-flash: 150ms;
   --toast-time: 6s;
+  /* A value a refused or unanswered tap sent back fades from the press flash's tint to none, once (pst-8, perf P7b). */
+  --value-return: 600ms;
 
   /* Shadows: buttons a soft one; pop-ups the only deeper one */
   --shadow-button: 0 1px 2px rgb(0 0 0 / 18%);

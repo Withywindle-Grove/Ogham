@@ -139,6 +139,25 @@
   gap: var(--space-2);
 }
 
+/* Button row, variant "grid" (fx2-24; page 72, 72-G1, P5): two equal columns 8 px apart, the rows going on past four;
+   an odd last button alone at the left. A name wraps inside its button, never past it; the chosen one is bold as well
+   as washed and edged (the switch's mark, as built). */
+.button-row--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.button-row--grid > button {
+  min-width: 0;
+  min-height: var(--tap);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.button-row--grid > button[aria-pressed='true'] {
+  font-weight: var(--weight-bold);
+}
+
 /* Button row, variant "answers" (page 65, 65-3, 65-5 A): one row of equal buttons, each name on one line; a name that
    doesn't fit turns the row into the vertical list (65-5 B, 65-13 A), measured in parts.tsx (useAnswerList). */
 .button-row--answers {
@@ -817,6 +836,23 @@
   background: none;
 }
 
+/* The fade on a value a refused or unanswered tap sent back (pst-8, `ValueReturn`): the press flash's tint behind it, to
+   none, once; no movement, no layout change. None under reduced motion, below. */
+.value-return {
+  border-radius: var(--radius);
+  animation: value-return var(--value-return) ease-out;
+}
+
+@keyframes value-return {
+  from {
+    background-color: var(--tint);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
 .sync-tag {
   white-space: nowrap;
   margin-inline-start: var(--space-1);
@@ -846,6 +882,8 @@
    own line under it, at the right (the lead's toast ruling, 2026-11-13). A short toast stays one line. */
 .toast__text {
   flex: 1 1 auto;
+  /* Balanced lines, so a last word such as "20." is never left alone (pst-13, corrected to balance: ⚑ 9, sitting B). */
+  text-wrap: balance;
 }
 
 /* The warning variant (K12, PK4b): its own line under the words; on the ink toast the sign and words take the toast's
@@ -1526,6 +1564,11 @@ details[open] > summary > .disclosure::before {
   margin: var(--space-4) 0 0;
 }
 
+/* A spell chosen once or more: its name bold, in the book's bold (finding 12; page 72, 72-C1 and P6). */
+.prepare__chosen {
+  font-weight: var(--weight-book-name);
+}
+
 /* An always-ready group's fold (MG2; 68-D1): the sheet's "N more", under the rows. */
 .spell-level__fold {
   margin-top: var(--space-2);
@@ -1654,7 +1697,8 @@ details[open] > summary > .disclosure::before {
 /* Reduced motion: rings, bars and skeletons step or hold still. */
 @media (prefers-reduced-motion: reduce) {
   .skeleton__row,
-  .toast__bar {
+  .toast__bar,
+  .value-return {
     animation: none;
   }
 
@@ -2266,6 +2310,31 @@ details[open] > summary > .disclosure::before {
 /* Pin star (plan C; dec-13 C8): pressed, it is filled and washed. */
 .pin-star[aria-pressed='true'] {
   background: var(--selected);
+}
+
+/* Pin moves (pg28-7; fx2-1 item 4, page 72, frame 72-B1): a pinned one's pop-up ends with one row over a hair rule,
+   "Order in At hand" at its left and the up and down icon buttons at its right, 44 px squares 8 px apart. */
+.pin-moves {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--line-hair) solid var(--rule);
+}
+
+.pin-moves__words {
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.pin-moves__button {
+  align-self: auto;
+  width: var(--tap);
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0;
 }
 
 /* Pinned block and Pinned row (row P3; page 28, M4c, pg28-6): a pinned ability's or trait's box in the Player tab's

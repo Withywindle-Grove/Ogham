@@ -182,7 +182,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(load).toBeTruthy();
     expect(load.querySelector('.pack__bar')).toBeTruthy();
     expect(load.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(load as HTMLElement).getByRole('button', { name: /^Light, speed 40/ })).toBeTruthy();
+    expect(within(load as HTMLElement).getByRole('button', { name: /^Encumbrance: Light, speed 40/ })).toBeTruthy();
   });
 
   it('a row ends in a chevron and opens the item’s sheet: the actions as rows, Drop last and set apart', async () => {

@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-06 from Francis's `/to-spec` (the performance loop, step 2; no interview: everything was ruled at the two sittings A). The test seams and the technical decisions below were taken by the Fable advisor, for Francis (his rule of 6 December: every decision in this loop may be taken by a Fable advisor serving as a performance expert). Seam 1 the database (read functions and the tick); seam 2 the store and the command path in Vitest; seam 3 the real browser (the layout job, with the request counter folded into it). Sitting B ruled 6 December: ⚑ 1 to ⚑ 18 below (Francis; ⚑ 3 and ⚑ 8 by the Fable advisor, technical).
+status: written 2026-12-06 from Francis's `/to-spec` (the performance loop, step 2; no interview: everything was ruled at the two sittings A). The test seams and the technical decisions below were taken by the Fable advisor, for Francis (his rule of 6 December: every decision in this loop may be taken by a Fable advisor serving as a performance expert). Seam 1 the database (read functions and the tick); seam 2 the store and the command path in Vitest; seam 3 the real browser (the layout job, with the request counter in database shard 1/3). Sitting B ruled 6 December: ⚑ 1 to ⚑ 18 below (Francis; ⚑ 3 and ⚑ 8 by the Fable advisor, technical).
 loop: the performance loop (one spec: the store, its first three screens, and the states of pa-10)
 rulings: docs/design/rulings/performance-architecture-2026-12-06.md (pa-1 to pa-11, the numbers of pa-6); docs/design/rulings/perf-states-a-2026-12-06.md (pst-1 to pst-14); 09 lines of 6 December ([process] speed for seven people; [ui]/[words]/[perm] pst lines); the advisor's lines in docs/09-new/spec-performance-store.md
 intents: docs/intents/performance-loop-2026-12-06.md; docs/intents/performance-architecture-2026-12-06.md
@@ -140,7 +140,8 @@ The screens move in this order: the players' Scene, the Player tab, the Pack tab
 
 ### What counts (pa-6; advisor D10c to e)
 - A request is a database REST call or rpc. Storage, auth and the Realtime socket do not count.
-- Targets: 2 or fewer per tap per device on a moved screen; about 10 for a player's Scene's first open; under 30 in all for seven devices once the four screens of pa-6 are moved; each read function under 200 ms as the slowest of seven callers at once on a local database; every device quiet within 1 s locally.
+- Targets (pa-6's aims): 2 or fewer per tap per device on a moved screen; about 10 for a player's Scene's first open; under 30 in all for seven devices once the four screens of pa-6 are moved; each read function under 200 ms as the slowest of seven callers at once on a local database; every device quiet within 1 s locally.
+  In this loop the gate holds each moved screen to its count per tap measured after the main merge (`MEASURED_PER_TAP`, `scripts/perf-count.mjs`): the players' Scene 9 on a turn and 9 on a move, the Player tab 6 and 6, the Pack tab 6 and 11; any other screen keeps 2. A rise fails the gate. Reaching 2 per tap (the pa-9 redraw) moves to the later loop with the GM's Scene (Francis, 8 Dec 2026, ruling C).
 - Each answer's size is reported by P0's counter (a note at 200 KB), not gated; Francis sets the limit after P3 (⚑ 11, ruled 6 Dec).
 
 ## Testing Decisions
@@ -159,10 +160,10 @@ A good test checks what a person or the database sees, not how the code gets the
 - `runCommand` with a prediction: shown at once; a refusal takes it back and turns the toast; at 10 s the request is aborted and one read follows; a second tap waits in order; Undo waits for the queue; a read's answer never overwrites a waiting prediction.
 - Prior art: the fake database of `src/testing/` and the command tests of the three modules.
 
-### Seam 3: the real browser (the layout job)
+### Seam 3: the real browser (the layout job; the request counter in database shard 1/3)
 - The layout specs of each moved screen pass unchanged: Scene `tests/layout/playersPage.spec.ts`, `playersPlaceCard`, `playersMarching`, `playersTop`; Player `player-whole.spec.ts`; Pack `k29-pack-rows.spec.ts`, `packCount.spec.ts`, `packCoin.spec.ts`.
 - Page 71's frames, each as a named screenshot for sitting C, at 1180 and 375, light and dark; reduced motion on and off for the fade.
-- The request counter (P0): one Playwright script that opens seven browsers in an invented campaign (the GM, three players on the Scene, two on the Player tab, one on the Pack tab), taps the GM's Next turn and one player's move an item, and counts requests per device and in all. It runs in the existing layout job (no new job, no new dependency: `@playwright/test` is already a dev dependency) and fails a pull request whose counts pass the targets above. Its first run on `main` is the baseline in the ticket's `pr-text.md`.
+- The request counter (P0): one Playwright script that opens seven browsers in an invented campaign (the GM, three players on the Scene, two on the Player tab, one on the Pack tab), taps the GM's Next turn and one player's move an item, and counts requests per device and in all. It runs as one step in database shard 1/3, after that shard's database tests, and shard 1 also runs on pull requests that change only screen files (ruled 6 Dec; `docs/09-new/perf-722-gate.md`); no new job, no new dependency: `@playwright/test` is already a dev dependency) and fails a pull request whose counts pass the targets above. Its first run on `main` is the baseline in the ticket's `pr-text.md`.
 
 ## Out of Scope
 

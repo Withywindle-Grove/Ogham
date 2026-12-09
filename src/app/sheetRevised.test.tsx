@@ -1024,7 +1024,10 @@ describe("the GM answers a sheet change", () => {
       seen_version: 1,
     });
     expect(approve.error).toBeNull();
+    // Back to the player's own sign-in, as their device stays: the campaign store reads as whoever is signed in.
+    world.signInAs(ids.me);
     expect(await screen.findByText("Your GM approved Muscle 14.")).toBeTruthy();
+    world.signInAs(ids.gm);
     const refuse = await world.db.rpc("answer_sheet_change", {
       change: String(changes[1]!.id),
       approve: false,
@@ -1032,6 +1035,7 @@ describe("the GM answers a sheet change", () => {
       seen_version: 1,
     });
     expect(refuse.error).toBeNull();
+    world.signInAs(ids.me);
     expect(
       await screen.findByText("Your GM refused Nimble 15: Not yet"),
     ).toBeTruthy();

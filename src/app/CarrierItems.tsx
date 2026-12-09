@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import type { CharacterPlay } from '../modules/characters/playState.ts';
 import type { ChargeRules } from '../modules/inventory/charges.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -14,7 +15,7 @@ import { categoryWord } from '../modules/library/categoryWord.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { lineInPlay, offReasonOf, type CampaignSetting } from './campaignSetting.ts';
-import { asItem, equippedProblems, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
+import { asItem, equippedProblems, loadEquipContext, type EquipContext, type EquipSheet } from './EquipWarning.tsx';
 import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from '../modules/inventory/equipWarnings.ts';
 import { ItemRow } from './ItemRow.tsx';
 import { usePlayerView } from './playerView.ts';
@@ -184,7 +185,13 @@ export function CarrierItems({
   rowNote,
   rowEnd,
   newLines = [],
+  equip,
 }: {
+  /**
+   * The character's sheet and play row from the campaign store (At hand on a player's own Player tab, perf P4, #728),
+   * for the equip checks; left out, they are read here.
+   */
+  equip?: { play: CharacterPlay; sheet: EquipSheet | null } | undefined;
   /**
    * New until Got it (K20b; FD3, FD8b, p45-6, p45-11): the new lines' ids, newest first. Each carries the "New" tag
    * wherever it lies, and stands first in its group in this order; the rest keep the list's own order.
@@ -283,13 +290,13 @@ export function CarrierItems({
   useEffect(() => {
     if (!carrier.actorId) return;
     let live = true;
-    void loadEquipContext(db, user.id, campaign.id, carrier.actorId).then((context) => {
+    void loadEquipContext(db, user.id, campaign.id, carrier.actorId, equip?.play, equip?.sheet).then((context) => {
       if (live) setEquipContext(context);
     });
     return () => {
       live = false;
     };
-  }, [db, user.id, campaign.id, carrier.actorId]);
+  }, [db, user.id, campaign.id, carrier.actorId, equip]);
   const problems = equippedProblems(equipContext, lines);
   // A weapon the class's list lacks but a rules set's weapon rule allows (eq-7, mb-4): the row names the rule.
   const ruleNotes = new Map(
@@ -449,6 +456,7 @@ export function CarrierItems({
                     secret={hidden.get(line.id) ?? null}
                     gmFacts={gmFacts}
                     categorySingular={singularOf(line.category)}
+                    rulesSets={setting?.rulesSets ?? []}
                     problem={problems.get(line.id) ?? null}
                     castingNote={castingNotes.get(line.id) ?? null}
                     blockedEquip={offReason ?? (equipContext ? (equipBlocks(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null)[0] ?? null) : null)}

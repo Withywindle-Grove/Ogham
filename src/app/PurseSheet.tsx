@@ -17,14 +17,14 @@
 // a row and a tap says why it waits. Coin goes in by "Give to…" from a player's own coin (PC5).
 // Only the character's own player and the GM open these (the Pack shows the coin line to them alone); the commands
 // and the database check again (src/modules/inventory/purse.ts).
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { amountWords, coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { NamedCarrier } from '../modules/inventory/inventory.ts';
-import { addCoin, AMOUNT, giveCoin, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
+import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useOnline } from '../ui/creation.tsx';
@@ -32,6 +32,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { DestinationList, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
+import { AtOnce, useTapToast } from './tapShown.tsx';
 import './PurseSheet.css';
 import { possessive } from '../core/nameWords.ts';
 
@@ -138,6 +139,9 @@ export function PurseSheet({
   const [refusal, setRefusal] = useState<{ key: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const show = useToast();
+  // The player's own Pack on the campaign store: a spend shows at once (perf P7b; pa-4).
+  const atOnce = useContext(AtOnce);
+  const tapToast = useTapToast();
   const online = useOnline();
   // Offline, the stash coin's Take… opens the blocked-action pop-up over this sheet (⚑ 7, re-ruled "A" 25 Nov), and so
   // does Take coin's accent when the network drops while it is open (Home Two's audit of #66, finding 1, 26 Nov).
@@ -199,6 +203,7 @@ export function PurseSheet({
       if (n > row.has) return setRefusal({ key: row.coin.key, text: `${holder} has ${amountWords(row.coin, row.has) ?? `${count(row.has)} ${row.coin.label}`}.` });
     }
     if (page === 'give' && !chosen) return show({ text: 'Choose who gets it.' });
+    if (page === 'spend' && atOnce && carrier.actorId !== null) return spendAtOnce(carrier.actorId, wanted);
     setBusy(true);
     const names = namesOf(rows);
     const done =
@@ -220,6 +225,24 @@ export function PurseSheet({
     onChanged();
     // The stash's Take: Undo with the turned-back arrow above the word, as a thing's take (⚑ 6, ruled 24 Nov).
     show({ text: words, onUndo: () => void undo(type), ...(page === 'take' ? { undoIcon: true } : {}) });
+  }
+
+  /**
+   * A spend shown at once (perf P7b; frames 71-A4, B1, P2): the coin line drops as the sheet shuts, with the toast and
+   * Undo; refused, the toast turns into the error toast and the coin comes back (pst-1). The typed amount was checked
+   * above and stays the sheet's inline alert (⚑ 16, sitting B); a purse short of coin by then is "someone changed this
+   * first", with what it holds now.
+   */
+  function spendAtOnce(actorId: string, wanted: Record<string, number>) {
+    const tap = runCommand(registry, db, user, spendCoin, { from: carrier, coins: wanted, whatFor, names: namesOf(rows) });
+    onClose();
+    const short = (result: { reason: string; message: string }) => {
+      const now = heldNow(result.message, name);
+      return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
+    };
+    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)] }, short).then((result) => {
+      if (result.ok) onChanged();
+    });
   }
 
   const refusalLine = (key: string) =>

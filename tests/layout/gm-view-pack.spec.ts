@@ -8,7 +8,7 @@
 //   3. "Reveal…" opens the Reveal pop-up over it (k22-8, replacing ⚑ 40's reading and audit fix 5's own sheet), in
 //      its own form (CLAUDE.md): the Sheet K22i draws, whole on screen, and that pop-up lays out as cleanly (its own
 //      checks: k22-reveal.spec.ts); its ✕ closes it alone.
-//   4. The cursed sword (M3g2) names only what Sam can't see (audit fix 6): Sam's copy shows its "Magic bonus -1", so
+//   4. The cursed sword (M3g2) names only what Sam can't see (audit fix 6): Sam's copy shows its "Bonus −1", so
 //      the line reads "Cursed." (its lead-in gone: fxl-2, ⚑ 7 B; a capital first letter, SB-7), under the sword's
 //      details (audit fix 7), with "Reveal…" (its curse is a hidden field).
 //   5. After the ✕ on the Reveal pop-up (a tap) or Escape (a keyboard), focus is back on "Reveal…" in the player's
@@ -46,8 +46,9 @@ for (const size of [
       await expect(line).not.toContainText('Only you see this');
       expect(await line.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
       await expect(line.locator('svg')).toHaveCount(1);
-      // Under the item's figures, after its details (M3g2; audit fix 7).
-      expect(await sheet.evaluate((el) => !!(el.querySelector('dl')!.compareDocumentPosition(el.querySelector('.gm-line')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      // Under the item's figures, after its details (M3g2; audit fix 7): the figures are the one reader's lines since
+      // FX2-8 (#749, frame 72-B4), in `.item-fields`.
+      expect(await sheet.evaluate((el) => !!(el.querySelector('.item-fields')!.compareDocumentPosition(el.querySelector('.gm-line')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
       const rows = sheet.getByRole('group', { name: 'Item actions' }).getByRole('button');
       const words = await rows.allTextContents();
       expect(words.indexOf('Reveal…')).toBeGreaterThanOrEqual(0);
@@ -97,7 +98,8 @@ for (const size of [
       await openPack(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Old bronze sword/ }).click();
       const sheet = page.getByRole('region', { name: 'Old bronze sword' });
-      await expect(sheet.getByText(/Magic bonus/)).toBeVisible();
+      // Sam's copy shows its bonus, in the one reader's words since FX2-8 (#749, frame 72-B4): "Bonus −1".
+      await expect(sheet.locator('.item-fields').getByText(/^Bonus\s/)).toBeVisible();
       await expect(sheet.locator('.gm-line')).toHaveText('Cursed.');
       await expect(sheet.getByRole('button', { name: 'Reveal…' })).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/gm-view-pack-sword-${size.width}-${scheme}.png`, fullPage: true });

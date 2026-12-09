@@ -10,6 +10,7 @@ import { readLightType } from '../modules/expedition/light.ts';
 import { campOf, optionOn, type Camp, type Mode } from '../modules/expedition/modes.ts';
 import { offeredConditions, type Condition } from '../modules/expedition/statusPlay.ts';
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
+import { isMinorCaster } from '../modules/library/minorCaster.ts';
 import type { Choices } from '../modules/library/options.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
 
@@ -34,7 +35,7 @@ export interface CampInfo {
   foodItems: Set<string>;
   /** The night (D18): one watch's length in minutes, the night's length in minutes and the watches it takes (null: the pack doesn't say). */
   night: { watchMinutes: number | null; minutes: number | null; watches: number | null; startsAt?: number | null; dayMinutes?: number };
-  /** The class ids that cast (their entry has `spellcasting`): the watches warn about them (D18). */
+  /** The class ids that cast (their entry has `spellcasting`, minor spells only aside, #717): the watches warn about them (D18). */
   casterClasses: Set<string>;
   /** The pack's conditions (a bad rest's `onBadRest`). */
   conditions: Condition[];
@@ -78,7 +79,8 @@ export function campInfo(input: { setting: CampaignSetting; mode: Mode; modes: r
   const dayMinutes = input.units.day ? Math.round(input.units.day / 60) : 1440;
   // The 1st watch starts at sunset (the night is the day less its daylight, nightOf): the boxes' times of night (fl-3).
   const night = { watchMinutes, ...nightOf(daylight, watchMinutes, dayMinutes), startsAt: daylight?.sunset ?? null, dayMinutes };
-  const casterClasses = new Set(input.setting.all.filter((e) => e.kind === 'class' && isRecord(e.data.spellcasting)).map((e) => e.packEntryId));
+  // A class with minor spells only is no caster here (#717; ⚑ #625 B): `all` is patched, so a patch's `known` counts.
+  const casterClasses = new Set(input.setting.all.filter((e) => e.kind === 'class' && isRecord(e.data.spellcasting) && !isMinorCaster(e.data)).map((e) => e.packEntryId));
   return {
     camp,
     steps,

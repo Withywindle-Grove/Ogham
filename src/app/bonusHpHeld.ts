@@ -9,8 +9,11 @@ import { bonusHpNow, type BonusHp, type BonusHpEnd } from '../modules/characters
 import { toSeconds, type TimeUnits } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 
-/** Bonus hit points held, marked `unread` while they have an end on the clock and the clock is not known. */
-export type HeldBonusHp = BonusHp & { unread?: true };
+/**
+ * Bonus hit points held, marked `unread` while they have an end on the clock and the clock is not known; with an end on
+ * the clock and the clock known, `left`, the seconds to it (#715: the band says the time left).
+ */
+export type HeldBonusHp = BonusHp & { unread?: true; left?: number };
 
 /**
  * The bonus hit points a character holds now, or null with none. `clockNow`, when the screen already keeps the clock
@@ -38,7 +41,8 @@ export function useBonusHpHeld(db: Db, campaignId: string, kept: KeptBonusHp | u
 /** The bonus held at a clock reading (null: not known), marked `unread` when it has an end on the clock not read. */
 export function heldAt(kept: KeptBonusHp, now: number | null): HeldBonusHp | null {
   const held = bonusHpNow(kept, now);
-  return held && held.endsAt !== null && now === null ? { ...held, unread: true } : held;
+  if (!held || held.endsAt === null) return held;
+  return now === null ? { ...held, unread: true } : { ...held, left: held.endsAt - now };
 }
 
 /**
@@ -56,6 +60,9 @@ export function bonusEndOf(duration: string, units: TimeUnits | null, now: numbe
   const seconds = toSeconds({ value: Number(length[1]), unit: length[2]! }, units);
   return seconds && seconds > 0 ? { atClock: now + seconds } : null;
 }
+
+/** Whether a duration is a length on the clock as the app reads one ("6 turns"), which needs the clock to give its end. */
+export const lengthOnClock = (duration: string): boolean => /^(\d+)\s+([a-z]+)$/i.test(duration.trim());
 
 /** Whether a duration is a rest's length (no clock is needed to keep it). */
 export const endsAtRest = (duration: string): boolean => bonusEndOf(duration, null, null) === 'rest';

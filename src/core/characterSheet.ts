@@ -1,6 +1,7 @@
 // One character's full sheet, for its owner or the GM.
 import { keptBonusHpOf, type Approval, type KeptBonusHp } from './myCharacters.ts';
 import type { Db } from './supabase.ts';
+import type { Tables } from './database.types.ts';
 import { loadAlignments, withAlignment } from './alignments.ts';
 
 export interface SheetCharacter {
@@ -39,6 +40,15 @@ export interface SheetCharacter {
   editedFields?: string[];
 }
 
+/** The columns of `actors` the sheet reads. */
+type SheetRow = Pick<
+  Tables<'actors'>,
+  | 'id' | 'campaign_id' | 'owner_type' | 'owner_user_id' | 'approval' | 'status' | 'name' | 'level' | 'hp_current' | 'hp_max'
+  | 'backstory' | 'notes' | 'fields' | 'portrait_asset_id' | 'company_id' | 'classes' | 'race_ref' | 'creation'
+  | 'weapon_skills' | 'expertise' | 'spell_book' | 'edited_fields' | 'bonus_hp' | 'bonus_hp_source' | 'bonus_hp_until_rest'
+  | 'bonus_hp_ends_at'
+>;
+
 /** Null if the character can't be seen (or couldn't be loaded). */
 export async function loadCharacterSheet(db: Db, characterId: string): Promise<SheetCharacter | null> {
   const { data, error } = await db
@@ -50,6 +60,14 @@ export async function loadCharacterSheet(db: Db, characterId: string): Promise<S
     .maybeSingle();
   if (error || !data) return null;
   const alignments = await loadAlignments(db, [data.id]);
+  return sheetCharacterOf(data, alignments.get(data.id));
+}
+
+/**
+ * The sheet as `loadCharacterSheet` gives it, from its row (the columns it reads) and the character's alignment as the
+ * reader may see it: from that read, or from the campaign store's parts (perf P4, #728). Pure.
+ */
+export function sheetCharacterOf(data: SheetRow, alignment: string | undefined): SheetCharacter {
   return {
     id: data.id,
     campaignId: data.campaign_id,
@@ -63,7 +81,7 @@ export async function loadCharacterSheet(db: Db, characterId: string): Promise<S
     hpMax: data.hp_max,
     backstory: data.backstory,
     notes: data.notes,
-    fields: withAlignment(data.fields, alignments.get(data.id)),
+    fields: withAlignment(data.fields, alignment),
     portraitAssetId: data.portrait_asset_id,
     companyId: data.company_id,
     classRef: firstClass(data.classes),

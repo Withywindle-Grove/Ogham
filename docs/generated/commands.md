@@ -195,6 +195,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `rules.setOptions` | simple | GM: the GM can change optional rules | Player A: a player can't change optional rules |
 | `rumour.give` | simple | GM: the GM can give a rumour to the party<br>GM: the GM can give a rumour to one character | Player A: a player can't give a rumour<br>Outsider: an outsider can't give a rumour |
 | `session.end` | simple | GM: the GM can end the session | Player A: a player can't end the session |
+| `session.setNumber` | simple | GM: the GM can set the session number | Player A: a player can't set the session number |
 | `session.start` | simple | GM: the GM can start a session | Player A: a player can't start a session |
 | `sheet.approveChange` | simple | GM: the GM approves a sheet change | Player A: a player can't approve their own sheet change |
 | `sheet.refuseChange` | simple | GM: the GM refuses a sheet change with a reason | Player B: a player can't refuse a sheet change |

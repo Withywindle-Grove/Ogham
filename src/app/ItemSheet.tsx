@@ -31,6 +31,9 @@ import {
 } from '../modules/inventory/inventory.ts';
 import { amountText, EQUIP_SLOTS, isContainer, isWornSlot, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
+import { itemFields } from '../modules/library/itemFields.ts';
+import { modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
+import { ItemFieldLines } from './ItemFields.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
@@ -49,6 +52,7 @@ import { Icon } from '../ui/icons.tsx';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
+import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
 import { chargeFact, homebrewItem, type Run } from './packHelpers.ts';
 import './PackScreen.css';
 import './RulesBrowser.css';
@@ -122,6 +126,8 @@ const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'fields', 'w
 interface ItemSheetProps {
   /** The item's category's singular name (k22-3, ⚑ 4): what an emptied "Appears as" reads as. */
   categorySingular?: string;
+  /** The setting's rules sets, lowest first: the item's fields read its qualities' words from them (FX2-8). */
+  rulesSets?: readonly Record<string, unknown>[];
   /**
    * The GM's view as the player (pg32-4): the weapon's figures hidden from its player, in the GM's words, for the GM's
    * line ("Old bronze sword, magic −1"). From `CarrierItems`; empty outside the view.
@@ -217,6 +223,7 @@ export function ItemSheet(props: ItemSheetProps) {
     atHand = null,
     gmFacts = [],
     categorySingular = '',
+    rulesSets = [],
   } = props;
   const id = useId();
   const inBook = useContext(BookTypeScope);
@@ -250,6 +257,9 @@ export function ItemSheet(props: ItemSheetProps) {
   // Empty… on a container (ruled 2026-10-24): what's inside.
   const inside = isContainer(line) ? lines.filter((l) => l.containerLineId === line.id) : [];
   const toast = useToast();
+  // The player's own Pack on the campaign store: Give to… shows at once (perf P7b).
+  const atOnce = useContext(AtOnce);
+  const tapToast = useTapToast();
   const hasCount = line.chargesLeft !== null || secret?.total != null;
   const amount = amountText(line, mode, rules, lines);
   // The version this copy shows: a change made from it is refused if someone changed the item since.
@@ -263,10 +273,25 @@ export function ItemSheet(props: ItemSheetProps) {
   // "Category" reads the setting's word for the line's category (fxl-5): `categorySingular`, the shared rule's word
   // (`categoryWord`), given by the Pack; without it, the stored word tidied.
   const categoryOf = (category: string) => (category === line.category && categorySingular ? categorySingular : undefined);
-  const shown = describeEntry({ kind: 'item', packEntryId: line.sourceEntryId ?? line.id, name: line.name, data: detailData }, () => undefined, { categoryWord: categoryOf });
+  // The weapon's drawn stack and its count, the ammunition's line (FX2-8; frame 72-B4): the mode in use's, as At hand reads it.
+  const modes = weaponModesOf({ ...(entry?.data ?? {}), ...line.details });
+  const drawn = modes ? modeState(modes, line.modeId ?? null, lines, carrier.actorId) : null;
+  const ammunition = drawn?.mode?.draws && drawn.stack ? countWords(drawn.stack, drawn.left) : null;
+  // The item's fields as words, from the one reader Add item, the stock table and the weapon skills step read too (FX2-8,
+  // fx2-6, fx2-7): the line's copy alone, so an unidentified one tells its face and no more. Its weight in the campaign's
+  // mode ("30 coins for 3"); a weightless one none.
+  const weight = amount === '' ? undefined : amount === '—' ? '' : `${amount}${stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}`;
+  const fields = itemFields(
+    { name: shownName(line.name), data: detailData },
+    { rulesSets, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, ...(weight !== undefined ? { weight } : {}) },
+  );
+  // The item's own words for the At hand pop-up, as built (its description and notes).
+  const ownNotes = ['description', 'notes'].map((key) => detailData[key]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
   const lookLines = looks && typeof line.details.description !== 'string' ? [looks] : [];
-  const lineNotes = line.notes && !shown.notes.includes(line.notes) ? [line.notes] : [];
+  const lineNotes = line.notes && !fields.paragraphs.includes(line.notes) && !ownNotes.includes(line.notes) ? [line.notes] : [];
+  // The first paragraph is the item's description (else its blurb), set in italic (frames 72-B4, B5).
+  const described = [detailData.description, detailData.blurb].some((d) => typeof d === 'string' && d.trim() !== '');
   // pp-10: the notes' link marks as the Link in text, each found in the link's pack, else the item's own.
   const links = useLinkDetails(db, campaign.id);
   const linksHome = entry?.packId ?? line.sourcePackId;
@@ -302,19 +327,30 @@ export function ItemSheet(props: ItemSheetProps) {
   async function leaving(type: string, write: () => Promise<{ ok: true; value: unknown } | { ok: false; message: string }>, text: string) {
     const done = await run(write, true);
     if (!done) return;
-    toast({
-      text,
-      onUndo: () =>
-        void (async () => {
-          let back = null as CameBack | null;
-          const undone = await run(async () => {
-            const result = undoRunResult(await undoLatest(registry, db, user, campaign.id, type));
-            if (result.ok) back = result.value;
-            return result;
-          });
-          const said = undone ? cameBackText(back) : null;
-          if (said) toast({ text: said });
-        })(),
+    toast({ text, onUndo: undoLeaving(type) });
+  }
+  /** A leaving toast's Undo: the log's Undo of the newest change of that kind, and what came back if some was used. */
+  const undoLeaving = (type: string) => () =>
+    void (async () => {
+      let back = null as CameBack | null;
+      const undone = await run(async () => {
+        const result = undoRunResult(await undoLatest(registry, db, user, campaign.id, type));
+        if (result.ok) back = result.value;
+        return result;
+      });
+      const said = undone ? cameBackText(back) : null;
+      if (said) toast({ text: said });
+    })();
+  /**
+   * Give to… on the player's own Pack on the campaign store, shown at once (perf P7b; frame 71-B1): the sheet shuts, the
+   * thing leaves the pack and the stash's count moves, with the toast and Undo; refused or unanswered, it comes back and
+   * the toast turns into the error toast (pst-1). Saved, the pack is read as after any change.
+   */
+  function giveAtOnce(input: Parameters<typeof moveItem.run>[2], text: string) {
+    const tap = runCommand(registry, db, user, moveItem, input);
+    onClose();
+    void tapToast(tap, { text, onUndo: undoLeaving(moveItem.name) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
+      if (done.ok) void run(async () => done);
     });
   }
   function onMove(qty: number, place: Placement | null, action = moving) {
@@ -324,10 +360,15 @@ export function ItemSheet(props: ItemSheetProps) {
     if (action === 'drop') return void leaving('inventory.remove', () => runCommand(registry, db, user, removeItem, { line: ref, qty, of: line.qty }), `Dropped ${words}`);
     if (!place) return;
     if (place.kind === 'away') return void leaving('inventory.giveAway', () => runCommand(registry, db, user, giveAway, { line: ref, qty, of: line.qty, to: place.to }), `Gave ${words} away to ${place.to}`);
-    if (place.kind === 'give') return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, { line: ref, to: place.to, qty, of: line.qty }), `Gave ${words} to ${place.to.name}`);
+    if (place.kind === 'give') {
+      const given = { line: ref, to: place.to, qty, of: line.qty };
+      if (atOnce) return giveAtOnce(given, `Gave ${words} to ${place.to.name}`);
+      return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, given), `Gave ${words} to ${place.to.name}`);
+    }
     if (place.kind === 'equip') return void putOnOrOff();
-    if (place.kind === 'carried') return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }), true);
-    return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, containerLineId: place.containerId, qty, of: line.qty }), true);
+    // Ruling 1's sentences on a refusal, once the answer is in (P7b ⚑ 4).
+    if (place.kind === 'carried') return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }).then(inRefusalWords), true);
+    return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, containerLineId: place.containerId, qty, of: line.qty }).then(inRefusalWords), true);
   }
   /** Once it's on: gear that stops casting says so in a toast, with Undo (takes it off again; B25). */
   function afterOn(check: EquipCheck, done: boolean) {
@@ -385,7 +426,7 @@ export function ItemSheet(props: ItemSheetProps) {
           {atHand.top}
           {atHand.describe && (
             <>
-              {[...shown.notes, ...lineNotes].map((note) => (
+              {[...ownNotes, ...lineNotes].map((note) => (
                 <p key={note}>
                   <LinkedNote text={note} home={linksHome} links={links} />
                 </p>
@@ -431,8 +472,13 @@ export function ItemSheet(props: ItemSheetProps) {
         )}
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
         {traits && <p className="pack__traits">{traits}</p>}
-        {[...lookLines, ...shown.notes, ...lineNotes].map((note) => (
+        {lookLines.map((note) => (
           <p key={note}>
+            <LinkedNote text={note} home={linksHome} links={links} />
+          </p>
+        ))}
+        {[...fields.paragraphs, ...lineNotes].map((note, n) => (
+          <p key={note} className={n === 0 && described ? 'item-fields__desc' : undefined}>
             <LinkedNote text={note} home={linksHome} links={links} />
           </p>
         ))}
@@ -441,8 +487,7 @@ export function ItemSheet(props: ItemSheetProps) {
             <span className="pack__notice">What you notice.</span> {notice}
           </p>
         )}
-        {amount && amount !== '—' && <p>{mode === 'slot' ? 'Takes' : 'Weight'}: {amount}{stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}.</p>}
-        {shown.lines.length > 0 && <Lines lines={shown.lines} kv />}
+        <ItemFieldLines fields={fields} />
         {/* The GM's line under the item's figures, after its details (M3g2; audit fix 7, 2026-11-24). */}
         {gmLine && <GmLine>{gmLine}</GmLine>}
         {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}

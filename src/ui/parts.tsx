@@ -165,6 +165,7 @@ export function ButtonRow<T extends string>({
   onChange,
   small = false,
   sides = false,
+  grid = false,
   tick = false,
   answers = false,
   reaction = false,
@@ -178,6 +179,11 @@ export function ButtonRow<T extends string>({
   small?: boolean;
   /** The two-sided switch (ds-1d): the sides joined, the chosen one marked by the selected wash, the accent edge and a bold name, no tick. */
   sides?: boolean;
+  /**
+   * Variant **grid** (fx2-24; page 72, 72-G1, P5): two equal columns of buttons 8 px apart, each 44 px tall or more, a
+   * name wrapping inside its button; an odd last one alone at the left; the chosen one the selected wash, edge and a bold name.
+   */
+  grid?: boolean;
   /** The chosen one says ✓ before its name: a pick-one in a setting's chapter (december/57, 57-5). */
   tick?: boolean;
   /**
@@ -222,7 +228,7 @@ export function ButtonRow<T extends string>({
     );
   }
   return (
-    <div className={`button-row${sides ? ' button-row--switch' : ''}`} role="group" aria-label={label}>
+    <div className={`button-row${sides ? ' button-row--switch' : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}
@@ -1069,6 +1075,24 @@ export function SyncTag({ waiting, ageMinutes }: { waiting?: boolean; ageMinutes
   if (waiting) return <span className="sync-tag sync-tag--waiting">waiting</span>;
   if (ageMinutes !== undefined && ageMinutes > 2) return <span className="sync-tag sync-tag--age">seen {ageMinutes} min ago</span>;
   return null;
+}
+
+/**
+ * The fade on a value a refused or unanswered tap sent back (pst-8; page 71, A2 to A4, D4, P1): the press flash's tint
+ * behind the value, fading to none over `--value-return`, once each time `at` changes (when it went back; 0: never).
+ * No movement, no words; none under reduced motion; never on a silent go-back (pst-5), whose `at` the screen leaves 0;
+ * never for a value that went back before the part was drawn.
+ */
+export function ValueReturn({ at, className, children }: { at: number; /** The value's own class: one span, no box added. */ className?: string; children: ReactNode }) {
+  // A value that went back before this was drawn (a row drawn again, the screen opened later) does not fade again.
+  const [atDraw] = useState(at);
+  const fading = at > 0 && at !== atDraw;
+  const classes = [className, fading ? 'value-return' : null].filter(Boolean).join(' ');
+  return (
+    <span key={fading ? at : 0} className={classes || undefined}>
+      {children}
+    </span>
+  );
 }
 
 /** How long a toast lasts, app-wide (ruled mm-6, 2026-11-10; was 8). Keep `--toast-time` in tokens.css the same. */

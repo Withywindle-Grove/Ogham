@@ -231,6 +231,12 @@
   margin-bottom: var(--space-2);
 }
 
+/* A find that matches nothing (sdq-3, 74-B1): the line sits straight under the field; a long word wraps (74-B2). */
+.library__kind-none {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Why it changed (58-5, H5): each date a muted small line above its note. */
 .library__why {
   margin: 0;
@@ -327,4 +333,94 @@
   margin: 0;
   padding-left: var(--space-5);
   overflow-wrap: anywhere;
+}
+
+/* The import's card (fx2-11, fx2-25; page 72, 72-H1 to H3 and P7): where the preview stood, at the top. */
+.import-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-control) solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--sheet);
+  overflow-wrap: anywhere;
+}
+
+.import-card__bar-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.import-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+}
+
+.import-card__tick {
+  display: inline-flex;
+  flex: none;
+  color: var(--info);
+}
+
+.import-card__line {
+  margin: 0;
+}
+
+.import-card__bar {
+  block-size: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.import-card__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--info);
+}
+
+.import-card__notes {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+/* B3 (72-H2's added part): the Pictures left behind row and the Update's Undo, today's look, at the card's top. */
+.import-card__top {
+  padding-block-end: var(--space-2);
+  border-block-end: var(--line-hair) dotted var(--rule);
+}
+
+.import-card__top-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.import-card__top-foot > .button-secondary {
+  align-self: center;
+}
+
+.import-card__top-foot > .button-primary {
+  inline-size: auto;
+  margin-inline-start: auto;
+}
+
+.import-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.import-card__foot > .button-primary {
+  inline-size: auto;
 }

@@ -15,6 +15,8 @@ The loop: `docs/design/rulings/process-loop-2026-11-27.md`.
 
 Five of the loop's skills are **started by Francis only**: he types the command in the driver's session. Their files say `disable-model-invocation: true`: they are not in an agent's list of skills, and they cost no context until he types one. **The setting is not a lock.** In one trial, a cloud session that has the Skill tool named `to-spec`, and the tool loaded it. (The `driver` agent's own tool list has no Skill tool; that case was not tried.) So the rule is the guard: an agent does not start the five, and does not do their work by another route. The driver tells Francis which command to type when each step is ready (`.claude/agents/driver.md`, The loop).
 
+**In the Projects coordinator** (from 2026-12-07): Francis says "go" (or "next") to the coordinator in place of typing the command. The setting `disable-model-invocation` still keeps these skills out of a model's list, so the coordinator reads the skill's file and follows it, in a thread opened for that step. His three sittings stay.
+
 | Francis types | When |
 |---|---|
 | `/to-spec` | after sitting A |

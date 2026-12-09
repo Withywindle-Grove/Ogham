@@ -33,25 +33,51 @@ const mayChangeHp = (user: CurrentUser, character: CharacterRef): boolean =>
 /** What none looks like on the character's row: no amount, no source, no until-rest mark, no end (pp-32). */
 const NO_BONUS_HP = { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false, bonus_hp_ends_at: null } as const;
 
+type SetHpInput = { character: CharacterRef; hpCurrent: number; bonusLeft?: number };
+
+/** The columns of the character's row a change of hit points writes, or the words for an input that isn't whole. */
+function hpColumns(input: SetHpInput): HpColumns | string {
+  if (!Number.isInteger(input.hpCurrent)) return 'HP must be a whole number.';
+  const { bonusLeft } = input;
+  if (bonusLeft !== undefined && !(Number.isInteger(bonusLeft) && bonusLeft >= 0)) return 'Bonus HP must be a whole number, 0 or more.';
+  const bonus = bonusLeft === undefined ? {} : bonusLeft === 0 ? NO_BONUS_HP : { bonus_hp: bonusLeft };
+  return { hp_current: input.hpCurrent, ...bonus };
+}
+
+/** What a change of hit points writes on the character's row: current HP, and with `bonusLeft` the bonus columns. */
+export type HpColumns = { hp_current: number; bonus_hp?: number | null; bonus_hp_source?: null; bonus_hp_until_rest?: boolean; bonus_hp_ends_at?: null };
+
+/** A change of hit points shown at once (perf P7a): the character and the columns its row will hold. */
+export interface HpChange {
+  characterId: string;
+  columns: HpColumns;
+}
+
+/** The key a character's hit points are known by while a tap on them waits or goes back (perf P7a). */
+export const hpKey = (characterId: string): string => `hp:${characterId}`;
+
 /**
  * The owner or the GM sets current HP on an approved character still in play. With `bonusLeft` (pp-32), the bonus hit
  * points left after a blow (worked out by `splitHpChange`) are written in the same change, so one log line and one
  * Undo cover both; 0 left is stored as none. `bonusLeft` never sets a source or an end: a bonus can only shrink here.
+ * Shown at once (perf P7a): its change is the row's new columns.
  */
 export const setHp = defineCommand({
   name: 'character.setHp',
   log: 'verbose',
-  target: (input: { character: CharacterRef; hpCurrent: number; bonusLeft?: number }) => input.character,
+  target: (input: SetHpInput) => input.character,
   allowed: mayChangeHp,
   fiat: gmRuling,
+  change: (input) => {
+    const columns = hpColumns(input);
+    if (typeof columns === 'string') return null;
+    const payload: HpChange = { characterId: input.character.id, columns };
+    return { campaignId: input.character.campaignId, kind: 'character.setHp', values: [hpKey(input.character.id)], payload };
+  },
   run: async (db, _user, input): Promise<CommandResult<number>> => {
-    if (!Number.isInteger(input.hpCurrent)) return failed('HP must be a whole number.');
-    const { bonusLeft } = input;
-    if (bonusLeft !== undefined && !(Number.isInteger(bonusLeft) && bonusLeft >= 0)) return failed('Bonus HP must be a whole number, 0 or more.');
-    const bonus = bonusLeft === undefined ? {} : bonusLeft === 0 ? NO_BONUS_HP : { bonus_hp: bonusLeft };
-    const saved = fromWrite(
-      await db.from('actors').update({ hp_current: input.hpCurrent, ...bonus }).eq('id', input.character.id).select('id, hp_current'),
-    );
+    const columns = hpColumns(input);
+    if (typeof columns === 'string') return failed(columns);
+    const saved = fromWrite(await db.from('actors').update(columns).eq('id', input.character.id).select('id, hp_current'));
     return saved.ok ? ok(saved.value.hp_current ?? input.hpCurrent) : saved;
   },
 });
@@ -272,10 +298,25 @@ export function bonusTakeOf(amount: string): BonusTake {
 }
 
 /**
- * The band's muted words (page 66, R5): what gave them and, when a rest ends them, "until you rest" ("Bark hide, until
- * you rest"). An end on the clock is not said: page 66 draws none (⚑ in #637's pull request text).
+ * The band's muted words (page 66, R5; #715, B8, page 72, frame 72-E1): what gave them, then how long they last. A rest
+ * ends them: "until you rest" ("Bark hide, until you rest"). The clock ends them (`left`, seconds to their end): below
+ * one hour in turns, the campaign's exploration step, "Bark hide, 6 turns left"; from one hour up in hours, "2 hours
+ * left"; each count rounded up, so anything left reads at least 1. With the time left or the campaign's lengths of a
+ * turn and an hour not known, the source alone, as built.
  */
-export const bandSourceWords = (bonus: Pick<BonusHp, 'source' | 'untilRest'>): string => [bonus.source.name, bonus.untilRest ? 'until you rest' : ''].filter(Boolean).join(', ');
+export function bandSourceWords(bonus: Pick<BonusHp, 'source' | 'untilRest'>, left: number | null = null, units: Readonly<Record<string, number>> | null = null): string {
+  const turn = units?.turn;
+  const hour = units?.hour;
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'} left`;
+  const time = bonus.untilRest
+    ? 'until you rest'
+    : left !== null && left > 0 && turn && hour
+      ? left < hour
+        ? count(Math.ceil(left / turn), 'turn')
+        : count(Math.ceil(left / hour), 'hour')
+      : '';
+  return [bonus.source.name, time].filter(Boolean).join(', ');
+}
 
 /** "Took 4 bonus hit points from Bark hide" (page 66, C1): the taking's toast, with Undo. */
 export const tookBonusWords = (amount: number, source: string): string => `Took ${amount} bonus ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;
