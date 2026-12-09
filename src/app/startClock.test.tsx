@@ -411,7 +411,8 @@ describe('darkness on the player\'s screen (DG7)', () => {
     await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
     await screen.findByText('Rushlights');
     expect(screen.queryByRole('status', { name: 'No light' })).toBeNull();
-    expect(screen.queryByText('No light')).toBeNull();
+    // Not on the shown tab: the Player tab stays drawn, hidden (SB-5).
+    expect(screen.queryByText('No light', { ignore: 'script, style, [hidden] *' })).toBeNull();
   });
 
   // d5-20 (ruled 2026-11-20): "No light" no longer shows on the Magic tab either.
@@ -425,7 +426,8 @@ describe('darkness on the player\'s screen (DG7)', () => {
     await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
     await screen.findByRole('heading', { name: 'Spells' });
     expect(screen.queryByRole('status', { name: 'No light' })).toBeNull();
-    expect(screen.queryByText('No light')).toBeNull();
+    // Not on the shown tab: the Player tab stays drawn, hidden (SB-5).
+    expect(screen.queryByText('No light', { ignore: 'script, style, [hidden] *' })).toBeNull();
   });
 
   // A character with dark sight gets the same reminder, and no grey layer either.

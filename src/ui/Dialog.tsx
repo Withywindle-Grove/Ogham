@@ -7,6 +7,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseButton } from './parts.tsx';
+import { useTabShown } from './tabShown.ts';
 import './Dialog.css';
 import './bookFaces.css';
 
@@ -431,6 +432,13 @@ export function Dialog({
       queueMicrotask(() => giveFocusBack(openers));
     };
   }, [preview, openers]);
+
+  // A tab change hides the tab it was opened on (SB-5: the tabs stay drawn): it closes, through the same onClose as ✕,
+  // as it closed when the tab was unmounted. Outside a kept tab the tab is always shown.
+  const tabShown = useTabShown();
+  useEffect(() => {
+    if (!tabShown && !preview) close.current();
+  }, [tabShown, preview]);
 
   // The "preview" variant (the component gallery): the open card in place, without the dimmed page or the focus trap.
   if (preview) {

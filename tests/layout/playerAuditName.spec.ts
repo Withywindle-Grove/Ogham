@@ -156,7 +156,8 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await layoutProblems(page)).toEqual([]);
         // The Scene tab: no title, the way back as wide as ever.
         await nav.getByRole('button', { name: /Scene/ }).click();
-        await expect(page.locator('.player-head')).toHaveCount(0);
+        // None shown (the Player tab stays drawn, hidden: SB-5).
+        await expect(page.locator('.player-head:visible')).toHaveCount(0);
         expect((await back(page).boundingBox())!.width).toBeGreaterThanOrEqual(FLOOR);
         expect(await layoutProblems(page)).toEqual([]);
       });
