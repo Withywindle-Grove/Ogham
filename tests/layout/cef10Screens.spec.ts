@@ -231,6 +231,86 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    // Creation's Class step and a class's entry opened from its row (review of PR 713, nit 3): the step's group
+    // titles in the book's look, and the entry's sub-headings and lines.
+    id: 'creation-class',
+    heads: 1,
+    open: async (page, size, scheme) => {
+      await open(page, '/layout.html?as=new&creation=full', size, scheme);
+      const h1 = page.getByRole('heading', { level: 1 }).first();
+      await page.getByRole('button', { name: /The Fen Census/ }).click();
+      await page.getByRole('button', { name: 'Create your character' }).click();
+      await page.getByRole('button', { name: /^Guided/ }).click();
+      await page.getByRole('checkbox', { name: 'Pick Kindred, then calling' }).click();
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page.getByLabel('Wit', { exact: true }).fill('10');
+      await page.getByLabel('Lore', { exact: true }).fill('13');
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page.getByRole('checkbox', { name: 'Pick Stone kin' }).click();
+      await expect(h1).toHaveText('Class');
+      await page.getByRole('button', { name: 'Reed Witch', exact: true }).click();
+      await settle(page, page.locator('.entry-panel, .dialog').last());
+      return page.locator('body');
+    },
+  },
+  {
+    // A spell's entry from the Magic tab (review of PR 713, nit 3).
+    id: 'magic-spell-entry',
+    open: async (page, size, scheme) => {
+      await open(page, '/layout.html?as=player&magic=1', size, scheme);
+      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+      await page.getByRole('button', { name: 'Magic', exact: true }).click();
+      await page.getByRole('region', { name: 'Spells', exact: true }).getByRole('button', { name: /^The long lantern/ }).first().click();
+      const entry = page.getByRole('dialog', { name: /^The long lantern/ });
+      await settle(page, entry);
+      return entry;
+    },
+  },
+  {
+    // Add item, one thing chosen (review of PR 713, nit 3): its labelled lines.
+    id: 'add-item',
+    open: async (page, size, scheme) => {
+      await open(page, '/layout.html?as=player&coin=1', size, scheme);
+      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+      await page.getByRole('button', { name: 'Add item' }).first().click();
+      await page.getByLabel('Search items').fill('storm');
+      await page.getByRole('button', { name: /Storm lantern/ }).click();
+      await expect(page.getByLabel('Cost')).toHaveValue('4 herons');
+      const sheet = page.getByRole('region', { name: 'Add an item' });
+      await settle(page, sheet);
+      return sheet;
+    },
+  },
+  {
+    // At hand's pop-up for a burning light on the Player tab (frame M2n; review of PR 713, Important 2): "Light" and
+    // "Refills", 8 px apart.
+    id: 'at-hand-light',
+    pairs: 1,
+    labels: 2,
+    open: async (page, size, scheme) => {
+      await open(page, '/layout.html?as=player&p1=1', size, scheme);
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await page.getByRole('region', { name: 'At hand' }).getByRole('button', { name: 'Storm lantern', exact: true }).click();
+      const pop = page.getByRole('dialog').last();
+      await settle(page, pop);
+      return pop;
+    },
+  },
+  {
+    // A status's pop-up on the Player tab (frame M2k; review of PR 713, Important 2): "Source" as a labelled line.
+    id: 'status-sheet',
+    labels: 1,
+    open: async (page, size, scheme) => {
+      await open(page, '/layout.html?as=player&p1=1', size, scheme);
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await page.getByRole('button', { name: /^Chilled, .*Details$/ }).first().click();
+      const pop = page.getByRole('dialog', { name: 'Chilled' });
+      await settle(page, pop);
+      return pop;
+    },
+  },
+  {
     // Prepare, from the Magic tab.
     id: 'prepare',
     open: async (page, size, scheme) => {

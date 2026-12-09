@@ -86,3 +86,31 @@ for (const size of SIZES) {
     });
   }
 }
+
+// Purpose (review of PR 713, nit 7; frame 70's `.pop .sh`): in a pop-up, a book sub-heading has 12 px above it and
+// 4 px under it, after a labelled line or after a list, as the frame draws, not 20 and 12.
+for (const size of SIZES) {
+  test(`a class's entry pop-up: 12 px over each sub-heading and 4 px under it (${size.name})`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto('/layout.html?as=player&p1=details');
+    await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+    await expect(page.locator('.player-level')).toBeVisible();
+    const fold = page.getByRole('region', { name: 'Details' }).getByRole('button', { name: 'Details' });
+    await fold.scrollIntoViewIfNeeded();
+    await fold.click();
+    await page.getByRole('button', { name: 'Class: Lantern Warden. Open' }).click();
+    const entry = page.getByRole('dialog').last();
+    await expect(entry.locator('.book-subhead')).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    const spaces = await entry.locator('.book-subhead').evaluateAll((heads) =>
+      heads.map((h) => {
+        const r = h.getBoundingClientRect();
+        return [Math.round(r.top - h.previousElementSibling!.getBoundingClientRect().bottom), Math.round(h.nextElementSibling!.getBoundingClientRect().top - r.bottom)];
+      }),
+    );
+    expect(spaces).toEqual([
+      [12, 4],
+      [12, 4],
+    ]);
+  });
+}

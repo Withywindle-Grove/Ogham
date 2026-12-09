@@ -43,6 +43,17 @@
   margin-block-end: 0;
 }
 
+/* A sub-heading in such a card: 12 px over it and 4 px under it, as frame 70 draws (`.pop .sh`), not the card's gap
+   added to its own margins (review of PR 713, nit 7). The gap is 8 px, so 4 px more above and 4 px less below; a list
+   before it leaves its own 8 px under it to the gap. */
+:is(.dialog, .entry-panel) > .book-subhead {
+  margin-block: var(--space-1) calc(var(--space-1) - var(--space-2));
+}
+
+:is(.dialog, .entry-panel) > .book-list {
+  margin-block-end: 0;
+}
+
 .book-line--sub {
   margin-inline-start: var(--space-4);
 }
