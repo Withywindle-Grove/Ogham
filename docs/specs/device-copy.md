@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (dc-1 to dc-5) or is technical (Claude's). Test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #884, #886, #887, #889, #891, #892, #894, #895 made 2026-12-09 from `/to-tickets` (Francis, "File them").
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (dc-1 to dc-5) or is technical (Claude's). Test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #884, #886, #887, #889, #891, #892, #894, #895 made 2026-12-09 from `/to-tickets` (Francis, "File them"). Sitting B approved 2026-12-09 18:13 UTC ("Approve and merge").
 loop: device copy and every tap at once (the speed loop of 9 Dec 2026; one spec)
 parent: #875
 rulings: docs/design/rulings/device-copy-a-2026-12-09.md (dc-1 to dc-5); 09 lines in docs/09-new/claude-project-thread-z454sg.md. Earlier rulings read with them: pa-1 to pa-4 and pa-9 (docs/design/rulings/performance-architecture-2026-12-06.md); pst-1 to pst-14 (docs/design/rulings/perf-states-a-2026-12-06.md)
