@@ -534,6 +534,62 @@ describe('the time strip (M5 step 5)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 3' })).toBeTruthy());
     expect(clock().seconds).toBe(1200);
   });
+
+  /** Holds the stand-in database's answer to `rpc` until the returned function is called (a slow server). */
+  function holdRpc(rpc: string): () => void {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      const call = real(name, args);
+      if (name !== rpc) return call;
+      const then = call.then.bind(call);
+      return Object.assign(call, { then: (done?: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => held.then(() => then(done, fail)) });
+    }) as never);
+    return release;
+  }
+
+  // Purpose (dc-3, DC4 #887; 80-C1, C2): the GM's Next turn shows the new turn in the heading and its toast with Undo
+  // at the tap, before the database answers; the move is saved when it answers, and the heading stays.
+  it("shows Next turn's new time at the tap, before the database answers", async () => {
+    const { gm, clock } = table();
+    const user = await openGmScene(gm);
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    const release = holdRpc('advance_clock');
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeTruthy();
+    expect(await toastUndo('Turn 2.')).toBeTruthy();
+    expect(clock().seconds).toBe(0);
+    release();
+    await waitFor(() => expect(clock().seconds).toBe(600));
+    expect(await toastUndo('Turn 2, nothing due.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  // Purpose (dc-3, DC4 #887): Undo of Next turn shows the turn before at once, before the database answers the Undo,
+  // and the clock is put back when it does.
+  it("shows Next turn's Undo at once, and the clock goes back when the database answers", async () => {
+    const { gm, clock } = table();
+    const user = await openGmScene(gm);
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    const undo = await toastUndo('Turn 2, nothing due.');
+    await waitFor(() => expect(clock().seconds).toBe(600));
+    const release = holdRpc('undo_request_said');
+    await user.click(undo);
+    expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeTruthy();
+    expect(clock().seconds).toBe(600);
+    release();
+    await waitFor(() => expect(clock().seconds).toBe(0));
+    expect(await screen.findByText('Put the clock back')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
 });
 
 // fix-toast-undo-stale-lines: a toast is made during its advance, before that advance's lines are kept as "the last

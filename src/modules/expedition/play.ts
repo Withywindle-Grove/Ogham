@@ -152,6 +152,22 @@ export async function loadScene(db: Db, campaignId: string): Promise<SceneState 
   return readScene({ clock: clock.data, session: session.data, expedition: expedition.data, campaign: campaign.data, latest: latest.data?.[0] ?? null, lastTrip: lastTrip.data?.[0] ?? null });
 }
 
+/** The GM's clock on the campaign store (DC4, #887): the campaign's clock row as the GM reads it; null: none yet. */
+export interface GmClock {
+  clock: Clock | null;
+}
+
+/**
+ * The GM's clock slice's read (DC4, #887; docs/specs/device-copy.md, Next day and Next turn): the clock row, under the
+ * reader's own rights. One request, with no tick: its answer counts as tick 0, so every tick reads it again and none is
+ * skipped (a one-row read; a tick read apart from the row could cover a change the row was read before).
+ */
+export async function readGmClock(db: Db, campaignId: string): Promise<{ value: GmClock; tick: number } | null> {
+  const { data, error } = await db.from('campaign_clocks').select('*').eq('campaign_id', campaignId).maybeSingle();
+  if (error) return null;
+  return { value: { clock: isRecord(data) ? toClock(data) : null }, tick: 0 };
+}
+
 /**
  * The scene from its rows (each null when there is none): the clock, the running session and the expedition under way,
  * the campaign's mode and "Not now", the newest session and the newest expedition. Pure: `loadScene` and the players'
@@ -607,10 +623,13 @@ export interface TravelDayStart {
   pace: 'foot' | 'riding' | 'cart';
   gmPerDay: number | null;
 }
-type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] };
+// `days` may still be reading when the command is made (DC4, #887): the GM's Next day shows its new time at the tap,
+// and the request waits for the travel days at its send, so the move and its days stay one request and one Undo.
+type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]> };
 const advance = async (db: Db, input: Advance) => {
+  const days = await input.days;
   const moved = await rpcRow(
-    db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(input.days?.length ? { days: input.days as unknown as Json } : {}) }),
+    db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) }),
     toClock,
   );
   if (!moved.ok || !input.camps?.length) return moved;
@@ -618,12 +637,28 @@ const advance = async (db: Db, input: Advance) => {
   return error ? fromError(error) : moved;
 };
 
-/** The mode's main advance (Next turn, or the mode's step), and its long press +N: the clock moves on. */
+/** The key the campaign's clock is known by while a tap on it waits or goes back (DC4, #887). */
+export const clockKey = (campaignId: string): string => `clock:${campaignId}`;
+
+/** The change the mode's main advance declares (DC4, #887): the new time, the device's own sum of the step. */
+export interface AdvanceChange {
+  to: number;
+}
+
+/**
+ * The mode's main advance (Next turn, or the mode's step), and its long press +N: the clock moves on. Shown at once
+ * (dc-3, DC4 #887): its change is the new time, the clock this device has plus the step it sends.
+ */
 export const advanceTime = defineCommand({
   name: 'time.advance',
   log: 'verbose',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => {
+    if (!Number.isInteger(input.seconds) || input.seconds < 1) return null;
+    const payload: AdvanceChange = { to: input.clock.seconds + input.seconds };
+    return { campaignId: input.campaignId, kind: 'time.advance', values: [clockKey(input.campaignId)], payload };
+  },
   run: (db, _user, input) => advance(db, input),
 });
 
