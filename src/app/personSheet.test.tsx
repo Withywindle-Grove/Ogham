@@ -428,4 +428,27 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(document.activeElement?.textContent).toContain("Edit the piece's words");
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
   });
+
+  // Purpose (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026): her purse holds 2 herons and 7 of a coin the setting
+  // doesn't list; sent to Wren, the toast names the 2 herons, her row stays and reads "7 zz" with no "Sent to" line,
+  // focus stays on it, and her Carries line names it; Undo puts the whole purse back.
+  it('keeps the coin a send could not carry on her list, reading what is left', async () => {
+    const user = userEvent.setup();
+    carrying([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('2 herons, 7 zz'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 2 herons, 7 zz' })).getByText('To a character'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(await screen.findByText('Sent to Wren: 2 herons.')).toBeTruthy();
+    const back = await shedSheet();
+    expect(await within(back).findByText('7 zz')).toBeTruthy();
+    expect(within(back).queryByText(/Sent to Wren|Nothing now/)).toBeNull();
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('7 zz'));
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 7 zz.'));
+    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
+  });
 });

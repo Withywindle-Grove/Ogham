@@ -13,6 +13,8 @@
 //   - A way not open says "Not open: when three lamps are lit." (or "Not open.") and offers Open the way in place of its
 //     ways; Open the way opens it for the campaign with a toast and Undo, the row becomes a way as any other, and the
 //     players' ways on gain it, never before; its Undo, by the toast or the log, closes it again.
+//   - Opening a way the pack also marks `hidden` reveals it to players (#805's ⚑ 1, ruled A) and its row loses "Hidden
+//     from players"; its Undo, by the toast or the log, unsends it; a `hidden` way that waits for nothing stays unsent.
 //   - The log: the GM's lines say the door is open and the way opened; a player's line says nothing of the door.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -47,9 +49,10 @@ const NOTE = 'Iron-bound oak. Forced, it is heard in the yard.';
  * A campaign at Port Saltwick's customs house: the party (Wren, Sam's; Ash, Priya's hireling) stands in 6. The Counting
  * Room. From it: 4. The Customs Shed (a plain way); 7. The Strongroom (the strongroom door, locked, opened by the Iron
  * key); 8. The Cellar (locked, no key named); 5. The Reed Gate (not open until three lamps are lit); 9. The Bell Loft
- * (not open, no words). Wren carries the Iron key unless `keyless`.
+ * (not open, no words). Wren carries the Iron key unless `keyless`. With `secret`, the pack also marks the Reed Gate's
+ * way `hidden`, and adds 11. The Bolt Hole, behind a `hidden` way that waits for nothing.
  */
-async function table({ keyless = false }: { keyless?: boolean } = {}) {
+async function table({ keyless = false, secret = false }: { keyless?: boolean; secret?: boolean } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Salt Ledger', gm);
@@ -72,8 +75,12 @@ async function table({ keyless = false }: { keyless?: boolean } = {}) {
   entry('pack-quay', 'route', 'to-shed', 'to-shed', { from: 'counting', to: 'shed', travel: walk });
   entry('pack-quay', 'route', 'to-strongroom', 'to-strongroom', { from: 'counting', to: 'strongroom', travel: walk, barrier: { name: 'The strongroom door', extraTurns: 0 }, locked: { keyItemId: 'iron-key', note: NOTE } });
   entry('pack-quay', 'route', 'to-cellar', 'to-cellar', { from: 'counting', to: 'cellar', travel: walk, locked: { note: 'Opens from the far side only.' } });
-  entry('pack-quay', 'route', 'to-gate', 'to-gate', { from: 'counting', to: 'gate', travel: walk, onlyAfter: { note: 'when three lamps are lit' } });
+  entry('pack-quay', 'route', 'to-gate', 'to-gate', { from: 'counting', to: 'gate', travel: walk, onlyAfter: { note: 'when three lamps are lit' }, ...(secret ? { hidden: true } : {}) });
   entry('pack-quay', 'route', 'to-loft', 'to-loft', { from: 'counting', to: 'loft', travel: walk, onlyAfter: {} });
+  if (secret) {
+    entry('pack-quay', 'location', 'bolt', 'The Bolt Hole', { type: 'location', key: '11' });
+    entry('pack-quay', 'route', 'to-bolt', 'to-bolt', { from: 'counting', to: 'bolt', travel: walk, hidden: true });
+  }
   if (!keyless) {
     world.tables.inventory_lines.push({
       id: 'line-iron-key', campaign_id: campaign, location_id: null, actor_id: wren, library_entry_id: 'entry-item-iron-key', name: 'Iron key', category: 'gear', weight_coin: null, slots: null, stack: 1,
@@ -267,6 +274,41 @@ describe('A way that opens after an event (EB8, elb-7 A)', () => {
     // Again, undone this time from the log's line.
     await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
     await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
+    cleanup();
+    render(<LogView db={world.db} user={t.user} campaignId={t.campaign} />);
+    const logUser = userEvent.setup();
+    await logUser.click((await screen.findAllByRole('button', { name: /^You opened the way to 5\. The Reed Gate/ }))[0]!);
+    await logUser.click(await screen.findByRole('button', { name: /^Undo: You opened the way to 5\. The Reed Gate/ }));
+    await waitFor(() => expect(standing(t, 'opened')).toEqual([]));
+    expect({ opened: standing(t, 'opened'), players: await playersWays(t) }).toEqual(byToast);
+  }, 30000);
+
+  it('opening a way the pack also marks hidden reveals it; its Undo, by the toast or the log, unsends it; a hidden way that waits for nothing stays unsent', async () => {
+    // Purpose: #805's ⚑ 1, ruled A (9 Dec 2026): Open the way sends the way to players even when the pack marks it
+    // `hidden`, and the GM's row stops saying "Hidden from players"; the toast's Undo and the log's both leave it unsent
+    // and hidden again; a `hidden` way with no `onlyAfter` is never sent, and its row stays "Hidden from players".
+    const t = await table({ secret: true });
+    render(<Page t={t} />);
+    const user = userEvent.setup();
+    expect((await rowOf('5. The Reed Gate')).getByText('Hidden from players')).toBeTruthy();
+    expect((await rowOf('11. The Bolt Hole')).getByText('Hidden from players')).toBeTruthy();
+    expect(await playersWays(t)).not.toContain('entry-route-to-gate');
+    await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
+    await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
+    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).queryByText('Hidden from players')).toBeNull());
+    expect((await rowOf('11. The Bolt Hole')).getByText('Hidden from players')).toBeTruthy();
+    expect(await playersWays(t)).toContain('entry-route-to-gate');
+    expect(await playersWays(t)).not.toContain('entry-route-to-bolt');
+    // Undone by the toast.
+    await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
+    await waitFor(() => expect(standing(t, 'opened')).toEqual([]));
+    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByText('Hidden from players')).toBeTruthy());
+    const byToast = { opened: standing(t, 'opened'), players: await playersWays(t) };
+    expect(byToast.players).not.toContain('entry-route-to-gate');
+    // Again, undone this time from the log's line.
+    await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
+    await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
+    expect(await playersWays(t)).toContain('entry-route-to-gate');
     cleanup();
     render(<LogView db={world.db} user={t.user} campaignId={t.campaign} />);
     const logUser = userEvent.setup();

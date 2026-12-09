@@ -46,6 +46,11 @@ export interface HeldThing {
   coins?: Record<string, number>;
   /** Coin: the words of what a send carries ("2 herons"), the setting's coins alone; its toast names them. */
   sends?: string;
+  /**
+   * Coin: the words of what a send leaves on her ("7 zz"), the keys the setting doesn't list; left out when there are
+   * none. After a send her row reads them (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026).
+   */
+  left?: string;
   /** A lump: what it is worth, the GM's alone (pg-1). */
   worth?: Record<string, number> | null;
 }
@@ -231,20 +236,23 @@ function treasureThing(t: HeldTreasure, denominations: readonly Denomination[]):
   const name = said || t.text || 'No coin';
   // The line's own words under the amount when they say more (07 AS-T4: "A strongbox of herons and some rings").
   const note = t.note ?? (t.text && t.text !== name ? t.text : null);
-  return { key: t.key, itemId: t.lineId, name, qty: 1, note, libraryEntryId: null, treasure: 'coin', coins, sends: heldCoinWords(coins, denominations) || name };
+  // What a send can't carry: the keys the setting doesn't list (with no coins read, it carries them all).
+  const left = denominations.length > 0 ? heldCoinWords(Object.fromEntries(Object.entries(all).filter(([key]) => !Object.hasOwn(coins, key))), denominations) : '';
+  return { key: t.key, itemId: t.lineId, name, qty: 1, note, libraryEntryId: null, treasure: 'coin', coins, sends: heldCoinWords(coins, denominations) || name, ...(left ? { left } : {}) };
 }
 
 /**
  * Each of her things, held or sent (`sent`: `sentHeld` of the GM's log, every place's sends), then her coin and priced
- * lumps (EB4) in the pack's order. Coin once sent leaves her list (sdq-1): it is not returned, here or "Sent before".
- * A lump stays as a sent thing does.
+ * lumps (EB4) in the pack's order. Coin once sent leaves her list (sdq-1): it is not returned, here or "Sent before";
+ * but coin the send could not carry (a key the setting doesn't list) stays, a row of what is left ("7 zz"), with no
+ * "Sent to" line (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026). A lump stays as a sent thing does.
  */
 export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSend>, denominations: readonly Denomination[] = []): HeldState[] {
   const things: HeldState[] = holds.things.map((thing) => ({ ...thing, sent: sent.get(thing.key) ?? null }));
   const treasure: HeldState[] = (holds.treasure ?? []).flatMap((t) => {
     const went = sent.get(t.key) ?? null;
-    if (t.kind === 'coin' && went) return [];
     const thing = treasureThing(t, denominations);
+    if (t.kind === 'coin' && went) return thing.left ? [{ ...thing, name: thing.left, coins: {}, sends: thing.left, sent: null }] : [];
     return thing.name ? [{ ...thing, sent: went }] : [];
   });
   return [...things, ...treasure];

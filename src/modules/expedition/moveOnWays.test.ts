@@ -370,6 +370,22 @@ describe('the GM’s read', () => {
     expect(destinationsOf(read).map((r) => r.shown)).toEqual(['unshown', 'unshown', 'hidden']);
   });
 
+  // Purpose (#805's ⚑ 1, ruled A, 9 Dec 2026): a hidden way that waits for the GM (`onlyAfter`) reads "hidden" while
+  // closed; once the GM opens it the players are sent it, so the row no longer says hidden; its Undo makes it hidden again.
+  it('stops calling an opened `onlyAfter` way hidden, as campaign_ways_on sends it', async () => {
+    const t = await mere();
+    const db = t.world.db as unknown as Db;
+    const tower = t.world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty-tower')!;
+    tower.data = { ...(tower.data as Record<string, unknown>), onlyAfter: {} };
+    const towerRow = async () => destinationsOf((await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead).find((r) => r.name === 'The Tower')!;
+    expect((await towerRow()).shown).toBe('hidden');
+    const opened = { id: 'state-tower', campaign_id: t.campaign, pack_id: 'pack-mere', route_entry_id: 'jetty-tower', state: 'opened', label: '5. The Tower', undone: false };
+    t.world.tables.way_states.push(opened);
+    expect((await towerRow()).shown).toBe('unshown');
+    opened.undone = true;
+    expect((await towerRow()).shown).toBe('hidden');
+  });
+
   // Purpose: a piece shown during an expedition that was later undone doesn't count, as campaign_ways_on has it.
   it('doesn’t count a far end shown only in an undone expedition', async () => {
     const t = await mere();

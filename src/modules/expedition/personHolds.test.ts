@@ -426,4 +426,20 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
     expect(heldCoinSentWords(purse!, 'actor-wren', nameOf)).toBe('Sent to Wren: 2 herons.');
     expect(heldCoinSentWords(purse!, null, nameOf)).toBe('Put in the party stash: 2 herons.');
   });
+
+  // Purpose (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026): after a send of a purse of 2 herons and 7 of a coin the
+  // setting doesn't list, her row stays and reads what is left, "7 zz", with no "Sent to" line, and her Carries line
+  // names it; a purse of the setting's coins alone still leaves her list.
+  it('keeps the coin a send could not carry as her row, reading what is left', () => {
+    const odd = personHolds(sedge([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }, { coins: { heron: 240 } }]), ENTRIES, ORDER)!;
+    expect(heldStates(odd, new Map(), HERONS)[0]).toMatchObject({ name: '2 herons, 7 zz', left: '7 zz' });
+    const sent = new Map([
+      ['held:mother-sedge:holds-1', sentTo('actor-wren', 1)],
+      ['held:mother-sedge:holds-2', sentTo('actor-wren', 2)],
+    ]);
+    const rows = heldStates(odd, sent, HERONS);
+    expect(rows.map((r) => [r.name, r.sent])).toEqual([['7 zz', null]]);
+    expect(rows[0]).toMatchObject({ key: 'held:mother-sedge:holds-1', treasure: 'coin', coins: {}, note: 'A strongbox of herons and some rings' });
+    expect(carriesWords(rows, nameOf)).toEqual({ lead: 'Carries:', rest: '7 zz.' });
+  });
 });

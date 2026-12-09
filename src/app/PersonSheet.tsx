@@ -209,10 +209,11 @@ export function usePersonThings({
     setBusy(false);
     if (!result.ok) return show({ text: result.message, error: true });
     // Back to her sheet, which says where it went (page 50); coin's row leaves her list, so focus goes to the row that
-    // followed it, else to "Edit the piece's words" (sdq-1; page 74, finding 11).
+    // followed it, else to "Edit the piece's words" (sdq-1; page 74, finding 11). Coin the send couldn't carry ("7 zz")
+    // stays as its row, so focus stays on it (#805 review finding 4's ⚑, ruled (a)).
     const coin = thing.treasure === 'coin';
     const rows = statesOf(open.piece)?.filter((s) => s.sent === null || s.sent.placeId === placeId) ?? [];
-    const next = rows[rows.findIndex((s) => s.key === thing.key) + 1]?.key ?? 'edit';
+    const next = thing.left ? thing.key : (rows[rows.findIndex((s) => s.key === thing.key) + 1]?.key ?? 'edit');
     setOpen({ piece: open.piece, step: 'person', key: null, focus: coin ? next : null });
     refresh();
     const eventId = result.value.eventId;
