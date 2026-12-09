@@ -18,9 +18,12 @@
 //   7. With the screen's character (as the store's host gives it) as its sheet, the casting status is the same as with
 //      the sheet read on its own, and reads no `actors` or `character_alignments`.
 // #810 (a change on the Player tab reads each slice once, not the change's read and the hosted sheet's again):
-//   8. Wield on At hand reads the Scene's slice once, and the knife is in hand.
+//   8. Wield on At hand reads the Scene's slice once and the Player tab's once (the tick's), and the knife is in hand.
 //   9. Bonus hit points taken in the hosted sheet read the Scene's slice and the Player tab's once each, and Vitals
 //      shows the band.
+// The local review of #819 (nit 1):
+//  10. A save on the Player tab shown in Magic's place (Magic left open for a character with no spells) reads the
+//      Scene's slice: the hosted sheet there is off the store, so the save itself asks for the read.
 import { useMemo } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -32,10 +35,11 @@ import { loadCharacterPlay } from '../modules/characters/playState.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
 import { useCastingStatus, type CastingNow, type EquipSheet } from './EquipWarning.tsx';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { addP1Character, P1_CAMPAIGN } from '../testing/layoutP1Character.ts';
+import { addP1Character, P1_CAMPAIGN, type P1Head } from '../testing/layoutP1Character.ts';
 import { numberedTicks } from '../testing/numberedTicks.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { keepPlaceForReload, notePlace, noteTab } from './placeOnReload.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -58,12 +62,16 @@ beforeEach(async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
-  brannoch = await addP1Character(world, { gm, sam, fenPack });
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+
+/** Brannoch in the world `beforeEach` made, with the layout page's head `head`: each test builds him once, as it needs him. */
+async function withBrannoch(head?: P1Head) {
+  brannoch = await addP1Character(world, { gm, sam, fenPack, ...(head ? { head } : {}) });
+}
 
 /** The Player tab's own files and the hooks they read through: a read sent from one of them is on its own path. */
 const TAB_FILES = ['/CharacterSheet.tsx', '/PackScreen.tsx', '/useCarriedLoad.ts', '/EquipWarning.tsx', '/PlayerAtHand.tsx', '/PlayerSheetParts.tsx'];
@@ -108,6 +116,8 @@ async function opened() {
 }
 
 describe('the Player tab on the campaign store (P4)', () => {
+  beforeEach(() => withBrannoch());
+
   // Purpose 1.
   it("reads the sheet's, At hand's and the casting status's tables only inside the store's reads", async () => {
     const reads = countReads();
@@ -173,6 +183,7 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
 
   // Purpose 8.
   it('reads the Scene’s slice once after Wield on At hand', async () => {
+    await withBrannoch();
     numberedTicks(world, campaignOf());
     const user = await open(sam);
     await opened();
@@ -182,17 +193,15 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
     await settle();
     await settle();
     expect(reads.rpc('scene_for_players')).toBe(1);
-    expect(reads.rpc('player_tab_for_players')).toBeLessThanOrEqual(1);
+    // The Player tab's slice: once, by the campaign's tick, never a second time by the tap.
+    expect(reads.rpc('player_tab_for_players')).toBe(1);
     // The change itself is made: the knife is in hand.
     expect(world.tables.inventory_lines.find((l) => l.name === 'Eel knife')!.equipped).toBe(true);
   });
 
   // Purpose 9.
   it('reads each slice once after the hosted sheet saves (bonus hit points taken)', async () => {
-    world = createFakeDb();
-    gm = world.addPerson('priya@lantern.example', 'Priya');
-    sam = world.addPerson('sam@lantern.example', 'Sam');
-    brannoch = await addP1Character(world, { gm, sam, fenPack, head: 'bonushp' });
+    await withBrannoch('bonushp');
     numberedTicks(world, campaignOf());
     const user = await open(sam);
     await opened();
@@ -212,6 +221,41 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
     expect(reads.rpc('player_tab_for_players')).toBe(1);
     // What the player sees is kept: the band in Vitals.
     expect(await within(screen.getByRole('region', { name: 'Vitals' })).findByRole('img', { name: '5 bonus hit points from Bark hide, until you rest' })).toBeTruthy();
+  });
+
+  // Purpose 10.
+  it('reads the Scene’s slice after a save on the Player tab shown in Magic’s place (no spells)', async () => {
+    await withBrannoch('bonushp');
+    const campaign = campaignOf();
+    // No tick reaches the screen here, so the only read after the save is the one the save itself asks for.
+    const live = world.db as unknown as { channel: (name: string) => { on: (kind: string, options: { table?: string }, told: () => void) => unknown } };
+    const channel = live.channel.bind(live);
+    live.channel = (name) => {
+      const made = channel(name);
+      const on = made.on.bind(made);
+      made.on = (kind, options, told) => on(kind, options, options.table === 'campaign_ticks' ? () => undefined : told);
+      return made;
+    };
+    // The Magic tab left open (a character whose spells went): the screen shows the Player tab in its place.
+    notePlace(sam, { kind: 'campaign', campaign: { id: campaign, name: P1_CAMPAIGN, role: 'player', line: null, retiredAt: null } });
+    noteTab(campaign, 'magic');
+    keepPlaceForReload();
+    world.signInAs(sam);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await opened();
+    const details = await screen.findByRole('region', { name: 'Details' });
+    const fold = within(details).getByRole('button', { name: 'Details' });
+    if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
+    await user.click(await within(details).findByRole('button', { name: /: Bark hide.*\. Open$/ }));
+    const entry = within(await screen.findByRole('dialog', { name: 'Bark hide' }));
+    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    const reads = countReads();
+    await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));
+    await waitFor(() => expect(world.tables.actors.find((a) => a.id === brannoch)!.bonus_hp).toBe(5));
+    await settle();
+    expect(reads.rpc('scene_for_players')).toBe(1);
   });
 });
 
@@ -234,10 +278,7 @@ function tableReads() {
 
 /** Brannoch with spells, whose class's casting the coat he wears stops when `stopped` (an invented rule). */
 async function caster(stopped: boolean) {
-  world = createFakeDb();
-  gm = world.addPerson('priya@lantern.example', 'Priya');
-  sam = world.addPerson('sam@lantern.example', 'Sam');
-  brannoch = await addP1Character(world, { gm, sam, fenPack, head: 'spells' });
+  await withBrannoch('spells');
   const warden = world.tables.library_entries.find((e) => e.kind === 'class' && e.pack_entry_id === 'lantern-warden')!;
   const data = warden.data as { spellcasting: Record<string, unknown> };
   if (stopped) data.spellcasting = { ...data.spellcasting, blockedBy: { armour: 'any' }, statusName: "Can't kindle" };
@@ -249,6 +290,7 @@ const RING = "Can't kindle, while worn. Details";
 describe("the Scene's casting status and log on the campaign store (P3f)", () => {
   // Purpose 5.
   it('opens the Scene with no actors, members, companies or alignments request of its own', async () => {
+    await withBrannoch();
     const user = await open(sam);
     await opened();
     const names = tableReads();

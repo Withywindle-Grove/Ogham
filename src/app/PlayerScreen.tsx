@@ -271,14 +271,15 @@ export function PlayerScreen({
   const [playVersion, setPlayVersion] = useState(0);
   // A change of the portrait or the maximum hit points: the host reads its list again, and on the store the Scene's slice
   // (which holds the character) is read again here, as every change made on this screen reads its own slices (#736);
-  // on the Player tab its own slice too (it holds the sheet), as the hosted sheet no longer reads them again (#810).
+  // on the Player tab its own slice too (it holds the sheet). The hosted sheet reads neither itself (#810).
   const sheetChanged = useCallback(() => {
     onDataChange?.();
     if (onStore) storeRetry();
     if (onTab) tabRetry();
   }, [onDataChange, onStore, storeRetry, onTab, tabRetry]);
-  // A save on the full sheet beside Magic (off the store, so it reads none of the store's slices itself): the host reads
-  // its list, and on the store the Scene's slice is read here (#810: the host no longer reads it as well).
+  // A save on a full sheet off the store (beside Magic, or the hosted sheet when `storedSheet` is undefined), which reads
+  // none of the store's slices itself: the host reads its list, and on the store the Scene's slice is read here, once
+  // (the host does not read it, #810).
   const asideSaved = useCallback(() => {
     onSheetSaved?.();
     if (onStore) storeRetry();
@@ -749,7 +750,9 @@ export function PlayerScreen({
               campaignId={character.campaignId}
               notices={noLight ? [noLightNotice(noLight)] : []}
               refreshKey={sheetRefresh}
-              onSaved={onSheetSaved}
+              // Off the store (`storedSheet` undefined: off the store, or Magic left open for a character with no spells)
+              // the sheet reads none of the store's slices, so its save asks for them as the sheet beside Magic does.
+              onSaved={storedSheet === undefined ? asideSaved : onSheetSaved}
               beside={wide}
               onPhase={setSheetPhase}
               slots={{ saves: savesSlot, level: levelSlot, details: detailsSlot, top: topSlot, traits: traitsSlot, more: moreSlot, notices: noticesSlot }}

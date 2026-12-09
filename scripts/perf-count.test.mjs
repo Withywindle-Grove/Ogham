@@ -136,12 +136,13 @@ describe('the gate (pa-6: request counts only)', () => {
   });
 
   // Purpose (#736, ruling C on the stop rule): each screen this loop moved is held to its count measured after main was
-  // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 11.
+  // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 9 (11
+  // until #809 read the finds once a tap).
   it('holds each moved screen to its measured count per tap', () => {
-    expect(MEASURED_PER_TAP).toEqual({ 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 11 } });
+    expect(MEASURED_PER_TAP).toEqual({ 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
     expect(gate(result({ turn: 6, move: 9 }), ['players-scene', 'pack-tab'])).toEqual([]);
     expect(gate(result({ turn: 7, move: 9 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 7 requests on the turn tap, target 6 or fewer']);
-    expect(gate(result({ turn: 2, move: 12 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 12 requests on the move tap, target 11 or fewer']);
+    expect(gate(result({ turn: 2, move: 10 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 10 requests on the move tap, target 9 or fewer']);
     expect(gate(result({ turn: 10, move: 2 }), ['players-scene'])).toEqual(['scene-1 (players-scene): 10 requests on the turn tap, target 9 or fewer']);
   });
 

@@ -259,7 +259,8 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await settle();
     // One answer of the Scene's slice: what is new reads the log's two reads (the lines, the purse's lines) once.
     expect(sent.rpcs.filter((name) => name === 'scene_for_players')).toHaveLength(1);
-    expect(sent.findsLog).toHaveLength(2);  });
+    expect(sent.findsLog).toHaveLength(2);
+  });
 
   // Purpose (B1, P2; pst-2): Give to… the Party stash shows at once: the sheet shuts, the rope leaves the pack, the
   // stash's count moves and the toast shows; past a second without an answer, the dashed "waiting" tag stands after the

@@ -139,19 +139,6 @@ function playerFindsOf(read: PlayerFindsRead, lines: readonly InventoryLine[], c
 }
 
 /**
- * Everything a find card off the Pack needs, read together (the Player screen's, K18c; the Scene's, K18d): null for
- * anyone but the character's own player, or when a read fails.
- */
-export async function loadPlayerFinds(db: Db, user: CurrentUser, campaignId: string, characterId: string, stored?: StoredFinds): Promise<PlayerFinds | null> {
-  const [read, inventory, carriers] = await Promise.all([
-    readPlayerFinds(db, user, campaignId, characterId, stored),
-    stored ? stored.shared.inventory : loadInventory(db, campaignId),
-    stored ? stored.shared.carriers : loadCarriers(db, campaignId),
-  ]);
-  return read && inventory && carriers ? playerFindsOf(read, inventory.lines, carriers) : null;
-}
-
-/**
  * One read of what is new for `characterId` (null reads nothing), for a host: the Player screen (`usePackFinds`) and
  * the Scene's card (`useSceneFinds`). Null until read, and on a failed read. The second value empties the entries at
  * once, after "Got it" is written and before the next read brings the same.
@@ -172,8 +159,9 @@ export function usePlayerFinds(db: Db, user: CurrentUser, campaignId: string, ch
     if (offStore) return undefined;
     return answerFinds && answerNow !== undefined ? { shared: { finds: answerFinds }, now: answerNow } : null;
   }, [offStore, answerFinds, answerNow]);
-  const [read, setRead] = useState<{ read: PlayerFindsRead; own: { lines: readonly InventoryLine[]; carriers: readonly { actorId: string | null; name: string }[] } | null } | null>(null);
-  const [emptied, setEmptied] = useState<PlayerFindsRead | null>(null);
+  // `emptied`: "Got it" was written for this read; kept in the read's state so a read landing during the write is the
+  // one emptied (a functional update), and the next read starts full.
+  const [read, setRead] = useState<{ read: PlayerFindsRead; own: { lines: readonly InventoryLine[]; carriers: readonly { actorId: string | null; name: string }[] } | null; emptied: boolean } | null>(null);
   useEffect(() => {
     if (fromAnswer === null) return;
     let current = true;
@@ -181,10 +169,10 @@ export function usePlayerFinds(db: Db, user: CurrentUser, campaignId: string, ch
       if (!characterId) return null;
       if (fromAnswer) {
         const half = await readPlayerFinds(db, user, campaignId, characterId, fromAnswer);
-        return half && { read: half, own: null };
+        return half && { read: half, own: null, emptied: false };
       }
       const [half, inventory, carriers] = await Promise.all([readPlayerFinds(db, user, campaignId, characterId), loadInventory(db, campaignId), loadCarriers(db, campaignId)]);
-      return half && inventory && carriers ? { read: half, own: { lines: inventory.lines, carriers } } : null;
+      return half && inventory && carriers ? { read: half, own: { lines: inventory.lines, carriers }, emptied: false } : null;
     };
     load().then(
       (next) => current && setRead(next),
@@ -199,9 +187,9 @@ export function usePlayerFinds(db: Db, user: CurrentUser, campaignId: string, ch
   const finds = useMemo(() => {
     if (!read || !lines || !carriers) return null;
     const made = playerFindsOf(read.read, lines, carriers);
-    return emptied === read.read ? { ...made, entries: [] } : made;
-  }, [read, lines, carriers, emptied]);
-  const seen = useCallback(() => setEmptied(read?.read ?? null), [read]);
+    return read.emptied ? { ...made, entries: [] } : made;
+  }, [read, lines, carriers]);
+  const seen = useCallback(() => setRead((was) => was && { ...was, emptied: true }), []);
   return [characterId ? finds : null, seen];
 }
 
