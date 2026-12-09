@@ -40,4 +40,4 @@ The same screens, with fewer waits. The first open of a campaign drops from abou
 - The database's compute size or region (a spend decision; measured first).
 
 ## Links (filled in later)
-Measurements: grimoire-notes `scratch/performance-2026-12-09/notes.md` · Spec: — · Pull request: —
+Measurements: grimoire-notes `scratch/performance-2026-12-09/notes.md` · Spec: `docs/specs/speed-batch.md` · Pull request: —
