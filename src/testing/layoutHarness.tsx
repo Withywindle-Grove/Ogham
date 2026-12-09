@@ -3191,6 +3191,24 @@ function harnessDb(db: typeof world.db): typeof world.db {
   });
 }
 
+// &hidden=kind:field,… (#844, arch2-8): those fields of every entry of that kind kept in the entry's hidden part, as a
+// pack that lists them in its gmOnly does (the database splits them into library_entry_secrets): the GM's screens read
+// them back through the shared read of library entries; a player never does.
+const hiddenFlag = new URLSearchParams(window.location.search).get('hidden');
+if (hiddenFlag) {
+  for (const [kind, field] of hiddenFlag.split(',').map((pair) => pair.split(':'))) {
+    for (const entry of world.tables.library_entries) {
+      const data = (entry.data ?? {}) as Record<string, unknown>;
+      if (entry.kind !== kind || !field || !(field in data)) continue;
+      const { [field]: kept, ...rest } = data;
+      entry.data = rest;
+      const secret = world.tables.library_entry_secrets.find((s) => s.id === entry.id);
+      if (secret) secret.data = { ...(secret.data as Record<string, unknown>), [field]: kept };
+      else world.tables.library_entry_secrets.push({ id: entry.id, pack_id: entry.pack_id, data: { [field]: kept } });
+    }
+  }
+}
+
 // The device's theme and text size, as the app applies them before it starts (src/main.tsx).
 applyThemeChoice(getThemeChoice());
 applyTextSize(getTextSize());
