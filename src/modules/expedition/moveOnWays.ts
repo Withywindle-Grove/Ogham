@@ -388,7 +388,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   }
   const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
   const chainIds = [...throughIds, ...farIds];
-  const [switches, hereChain, keys, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, hereEntry, oldIdsReads), loadKeysHeld(db, campaignId, packId, keyIds), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
+  const [switches, hereChain, keys, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, hereEntry, oldIdsReads), loadKeysHeld(db, campaignId, packId, keyIds, groupsHere.size > 0 ? groupsHere : undefined), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
   if (!switches || !hereChain || !keys || chains.some((c) => c === null)) return null;
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));
   const throughs = chainOfId(throughIds, 0);

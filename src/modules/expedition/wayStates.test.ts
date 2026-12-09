@@ -56,6 +56,20 @@ describe('who carries a key (elb-6 A)', () => {
     expect((await loadKeysHeld(q.db, q.campaign, 'pack-quay', ['iron-key']))?.get('iron-key')).toEqual({ name: 'Iron key', carriers: [] });
   });
 
+  // Purpose: only those in the party at the door carry it (review of PR 797, finding 3): someone in a group split off
+  // elsewhere does not count, while someone with no group row is with the party.
+  it('counts only those in the groups at the door', async () => {
+    const q = quay();
+    q.line('pack-quay', 'iron-key', { actor: q.wren });
+    q.line('pack-quay', 'iron-key', { actor: q.ash });
+    q.line('pack-quay', 'iron-key', { actor: q.moss });
+    q.world.tables.party_groups.push({ id: 'group-2', campaign_id: q.campaign, number: 2, created_at: '2026-12-09T00:00:00Z' });
+    q.world.tables.party_group_members = q.world.tables.party_group_members.filter((m) => m.actor_id !== q.ash && m.actor_id !== q.moss);
+    q.world.tables.party_group_members.push({ id: 'member-ash', actor_id: q.ash, campaign_id: q.campaign, group_number: 2, version: 1 });
+    expect((await loadKeysHeld(q.db, q.campaign, 'pack-quay', ['iron-key'], new Set([1])))?.get('iron-key')).toEqual({ name: 'Iron key', carriers: ['Moss', 'Wren'] });
+    expect((await loadKeysHeld(q.db, q.campaign, 'pack-quay', ['iron-key'], new Set([2])))?.get('iron-key')).toEqual({ name: 'Iron key', carriers: ['Ash'] });
+  });
+
   // Purpose: a key no attached pack has is named nowhere (the step then shows the lock and its note only).
   it('names no key that no pack has', async () => {
     const q = quay();
