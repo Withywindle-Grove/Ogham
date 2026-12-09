@@ -154,18 +154,36 @@ async function orderRow(call: PromiseLike<{ data: unknown; error: { code?: strin
 /** The version the person's copy showed (nothing for an order they've never seen). */
 const seenOf = (order: { version: number } | null | undefined) => order?.version;
 
+/** A move shown at once (DC8, #894; docs/specs/device-copy.md, The taps): the group's order is now these rows. */
+export interface MarchingChange {
+  group: number;
+  /** The order's row, when the screen had read it (null: never seen). */
+  orderId: string | null;
+  rows: Rows;
+}
+
+/** The key a group's marching order is known by while a move of it waits or goes back. */
+export const marchingKey = (group: number): string => `marching:${group}`;
+
 /** A move (hold to drag a row; join the row ahead; a row of their own): the order is now these rows. */
 export const setMarchingOrder = defineCommand({
   name: 'marching.set',
   log: 'simple',
   target: (input: { target: MarchingTarget; order: MarchingOrder | null; rows: Rows }) => input.target,
   allowed: mayMarch,
-  run: (db, _user, input) =>
+  change: (input) => {
+    const payload: MarchingChange = { group: input.target.group, orderId: input.order?.id ?? null, rows: input.rows };
+    const versioned = input.order ? { versioned: input.order.id } : {};
+    return { campaignId: input.target.campaignId, kind: 'marching.set', values: [marchingKey(input.target.group)], ...versioned, payload };
+  },
+  answered: (order: MarchingOrder) => ({ key: order.id, version: order.version }),
+  run: (db, _user, input, meta) =>
     orderRow(
       db.rpc('set_marching_order', {
         campaign: input.target.campaignId,
         new_rows: input.rows as unknown as Json,
-        seen_version: seenOf(input.order),
+        // The newer of the version taken at send time (perf P7a) and the screen's copy: an order's version only grows.
+        seen_version: meta?.seenVersion === undefined || !input.order ? seenOf(input.order) : Math.max(meta.seenVersion, input.order.version),
         party_group: input.target.group,
       }),
     ),

@@ -775,12 +775,38 @@ async function statusRow(call: PromiseLike<{ data: unknown; error: { code?: stri
   return isRecord(row) && typeof row.id === 'string' ? ok(toCharacterStatus(row)) : fromError({ code: '42501', message: '' });
 }
 
+/**
+ * A Remove or a Step shown at once (DC8, #894; docs/specs/device-copy.md, The taps): the status and the step (null:
+ * Remove). A step down from its first level ends it; a step up past its last is refused by the database, and shows
+ * nothing at once.
+ */
+export interface StatusStepChange {
+  statusId: string;
+  step: 1 | -1 | null;
+}
+
+/** The key a status is known by while a tap on it waits or goes back. */
+export const statusKey = (statusId: string): string => `status:${statusId}`;
+
+function statusStoreChange(kind: string, input: StatusChange, payload: StatusStepChange) {
+  return { campaignId: input.character.campaignId, kind, values: [statusKey(input.status.id)], versioned: input.status.id, payload };
+}
+
+/** A status's row and version, as an answer carries it (a queued tap on it sends the version taken at send time). */
+const statusAnswered = (status: CharacterStatus) => ({ key: status.id, version: status.version });
+
+/** The newer of the version taken at send time (perf P7a) and the screen's copy: a status's version only grows. */
+const seenStatusVersion = (status: CharacterStatus, meta?: { seenVersion?: number }) =>
+  meta?.seenVersion === undefined ? status.version : Math.max(meta.seenVersion, status.version);
+
 /** Remove: the status ends now. Logged (Simple); Undo puts it back. */
 export const removeStatus = defineCommand({
   name: 'status.remove',
   target: (input: StatusChange) => input.character,
   allowed: mayChangeStatus,
-  run: (db, _user, input) => statusRow(db.rpc('remove_status', { status: input.status.id, seen_version: input.status.version })),
+  change: (input) => statusStoreChange('status.remove', input, { statusId: input.status.id, step: null }),
+  answered: statusAnswered,
+  run: (db, _user, input, meta) => statusRow(db.rpc('remove_status', { status: input.status.id, seen_version: seenStatusVersion(input.status, meta) })),
 });
 
 /** Step up / Step down a status with levels; down from its first level ends it. Logged (Simple); Undo steps back. */
@@ -788,7 +814,9 @@ export const stepStatus = defineCommand({
   name: 'status.step',
   target: (input: StatusChange & { step: 1 | -1 }) => input.character,
   allowed: mayChangeStatus,
-  run: (db, _user, input) => statusRow(db.rpc('step_status', { status: input.status.id, step: input.step, seen_version: input.status.version })),
+  change: (input) => statusStoreChange('status.step', input, { statusId: input.status.id, step: input.step }),
+  answered: statusAnswered,
+  run: (db, _user, input, meta) => statusRow(db.rpc('step_status', { status: input.status.id, step: input.step, seen_version: seenStatusVersion(input.status, meta) })),
 });
 
 /**
@@ -810,6 +838,25 @@ export interface RestTarget {
 }
 
 /**
+ * A rest choice or answer shown at once (DC8, #894): whose, and what they said, as public.answer_rest and
+ * public.choose_rest write it. An answer: `rest` sets when they chose to rest and clears Push on, `push` the reverse,
+ * `wait` clears both, each only where it changes something. A choice (Rest today): `chosen` sets when they chose to
+ * rest, `not` clears it; Push on is left as it is. The time set is the campaign clock's now, as the database sets it.
+ */
+export interface RestChange {
+  actorIds: string[];
+  answer: 'rest' | 'push' | 'wait' | 'chosen' | 'not';
+}
+
+/** The key a character's rest is known by while a tap on it waits or goes back. */
+export const restKey = (actorId: string): string => `rest:${actorId}`;
+
+/** The store change of a rest choice or answer. */
+export function restStoreChange(kind: string, target: { campaignId: string }, payload: RestChange) {
+  return { campaignId: target.campaignId, kind, values: payload.actorIds.map(restKey), payload };
+}
+
+/**
  * Rest this turn (Rest today), or not after all: the characters' choice for the step under way; the GM's next Next
  * turn (Next day) applies it. The GM's Rested marks everyone. Logged (Simple); Undo takes it back.
  */
@@ -817,6 +864,7 @@ export const chooseRest = defineCommand({
   name: 'rest.choose',
   target: (input: { target: RestTarget; resting: boolean }) => input.target,
   allowed: (user: CurrentUser, target: RestTarget) => target.characters.length > 0 && target.characters.every((c) => c.campaignId === target.campaignId && mayChangeStatus(user, c)),
+  change: (input) => restStoreChange('rest.choose', input.target, { actorIds: input.target.characters.map((c) => c.id), answer: input.resting ? 'chosen' : 'not' }),
   run: async (db, _user, input): Promise<CommandResult<CharacterRest[]>> => {
     const { data, error } = await db.rpc('choose_rest', { actors: input.target.characters.map((c) => c.id), resting: input.resting });
     if (error) return fromError(error);
