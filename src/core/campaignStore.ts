@@ -15,7 +15,7 @@
 //   - A device that comes back (visible, focused, online) reads again at once, in the wake's own event, so the read is
 //     sent before a tap can be made.
 //   - Ticks are heard only while a screen of the store is shown; a screen shown again shows its last content at once
-//     and reads again.
+//     and reads again. A slice read ahead (SB-4) shows its answer when first shown, and reads only if a tick came.
 //   - Sign-out, or another person signing in, clears the stores (clearCampaignStores, from App.tsx).
 //   - A read out for a second while the screen shows its last content marks the slice catching up (pst-3, P8), until
 //     an answer, no answer or a refusal ends it. A signal of its own, beside the snapshot, so the screens' slices stay
@@ -107,13 +107,20 @@ export class CampaignStore {
     slice.listeners.add(listener);
     this.shown += 1;
     if (this.shown === 1) this.listen();
-    if (slice.listeners.size === 1 && (slice.state.status === 'unread' || slice.stale)) this.request(slice, Infinity);
+    if (slice.listeners.size === 1 && ((slice.state.status === 'unread' && !slice.reading) || slice.stale)) this.request(slice, Infinity);
     return () => {
       if (!slice.listeners.delete(listener)) return;
       if (slice.listeners.size === 0) slice.stale = true;
       this.shown -= 1;
       if (this.shown === 0) this.quiet();
     };
+  }
+
+  /** Sends a slice's first read before its screen shows (SB-4): only a slice never read, with no read out or screen. */
+  readAhead<T>(screen: string, reader: StoreReader<T>): void {
+    const slice = this.slice(screen, reader);
+    if (slice.state.status !== 'unread' || slice.state.failed || slice.reading || slice.listeners.size > 0) return;
+    this.read(slice, false);
   }
 
   /** The screen's slice as it stands, with the taps' predictions made. */
@@ -164,12 +171,8 @@ export class CampaignStore {
    * show the screen (no read). Gives back the function that stops it.
    */
   watchReads(screen: string, listener: () => void): () => void {
-    let waiters = this.waiters.get(screen);
-    if (!waiters) {
-      waiters = new Set();
-      this.waiters.set(screen, waiters);
-    }
-    waiters.add(listener);
+    const waiters = this.waiters.get(screen) ?? new Set<() => void>();
+    this.waiters.set(screen, waiters.add(listener));
     return () => void waiters.delete(listener);
   }
 
@@ -341,6 +344,7 @@ export class CampaignStore {
   }
 
   private quiet() {
+    for (const slice of this.slices.values()) slice.stale = true;
     this.unsettle();
     this.stopListening?.();
     this.stopListening = null;
@@ -371,17 +375,11 @@ const stores = new WeakMap<Db, Map<string, { userId: string; store: CampaignStor
 
 /** The store of this person and campaign (made on first use). */
 export function campaignStore(db: Db, userId: string, campaignId: string): CampaignStore {
-  let byKey = stores.get(db);
-  if (!byKey) {
-    byKey = new Map();
-    stores.set(db, byKey);
-  }
+  const byKey = stores.get(db) ?? new Map<string, { userId: string; store: CampaignStore }>();
+  stores.set(db, byKey);
   const key = `${userId}\n${campaignId}`;
-  let found = byKey.get(key);
-  if (!found) {
-    found = { userId, store: new CampaignStore(db, campaignId) };
-    byKey.set(key, found);
-  }
+  const found = byKey.get(key) ?? { userId, store: new CampaignStore(db, campaignId) };
+  byKey.set(key, found);
   return found.store;
 }
 
