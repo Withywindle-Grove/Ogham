@@ -144,7 +144,7 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
   // part alone; group 2, an outsider and another campaign's player read nothing; the GM's eyes read it shown.
   it('shows a part of a place made from its pack: to the visit’s group alone', async () => {
     const done = await tap('tide-chapel', 'The Tide Chapel', '1');
-    expect(done).toEqual({ ok: true, rowOpened: true, withTown: true });
+    expect(done).toEqual({ ok: true, rowOpened: true, withTown: true, pieceId: expect.any(String) });
     const chapel = must(await world.admin.from('places').select('id, pack_parent_id').eq('campaign_id', campaignId).eq('pack_entry_id', 'tide-chapel').eq('undone', false));
     expect(chapel.map((p) => p.pack_parent_id)).toEqual(['gullwick']);
     expect(await bodies(world.playerA)).toEqual([CHAPEL_DESCRIPTION]);
@@ -185,7 +185,7 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
   it('a later tap shows the next part alone', async () => {
     await tap('tide-chapel', 'The Tide Chapel', '1');
     const done = await tap('tide-chapel', 'The Tide Chapel', '1', 1);
-    expect(done).toEqual({ ok: true, rowOpened: false, withTown: false });
+    expect(done).toEqual({ ok: true, rowOpened: false, withTown: false, pieceId: expect.any(String) });
     expect(await bodies(world.playerA)).toEqual(expect.arrayContaining([CHAPEL_DESCRIPTION, CHAPEL_PART]));
   });
 });

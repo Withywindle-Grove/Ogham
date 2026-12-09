@@ -554,13 +554,13 @@ export function readPlayersCheck(rows: readonly Record<string, unknown>[]): Play
 
 type SwitchInput = { campaignId: string; packId: string; entryId: string };
 
-/** The GM's eye on a place's rule (mc-51): open to the players, or closed. At once, logged, with Undo. */
 /** The switch row a rule's switch gave back (#711: what its toast's Undo is on); null when none came back. */
 const switchIdOf = (data: unknown): string | null => {
   const row: unknown = Array.isArray(data) ? data[0] : data;
   return row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string' ? (row as { id: string }).id : null;
 };
 
+/** The GM's eye on a place's rule (mc-51): open to the players, or closed. At once, logged, with Undo. */
 export const setRuleEye = defineCommand({
   name: 'placeRule.eye',
   target: (input: SwitchInput & { ruleId: string; open: boolean }) => ({ campaignId: input.campaignId }),

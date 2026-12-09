@@ -4,23 +4,23 @@ import { alignmentAbout, conModifierApplies, extraLanguagesHint, hpModifierOf, h
 
 // #562 (M1): one function answers whether the score's hit point modifier counts at a level. Invented class.
 describe('whether the hit point modifier counts at a level (#562)', () => {
-  const fenKeeper = { progression: [{ level: 1, hitDice: '1d8' }, { level: 9, hitDice: '9d8' }, { level: 10, hitDice: '9d8+2', conModifierApplies: false }, { level: 11, hitDice: '9d8+4', conModifierApplies: false }] };
+  const fenKeeper = { progression: [{ level: 1, hitDice: '1d6' }, { level: 4, hitDice: '4d6' }, { level: 5, hitDice: '4d6+1', conModifierApplies: false }, { level: 6, hitDice: '4d6+2', conModifierApplies: false }] };
 
-  it('counts at level 9 (no flag) and not at level 10 or later (flag false), the row in force read as the fills read it', () => {
+  it('counts at level 4 (no flag) and not at level 5 or later (flag false), the row in force read as the fills read it', () => {
     // Purpose: the row at or below the level decides; a level between rows reads the row below it.
-    expect(conModifierApplies(fenKeeper, 9)).toBe(true);
-    expect(conModifierApplies(fenKeeper, 10)).toBe(false);
-    expect(conModifierApplies(fenKeeper, 12)).toBe(false);
     expect(conModifierApplies(fenKeeper, 4)).toBe(true);
+    expect(conModifierApplies(fenKeeper, 5)).toBe(false);
+    expect(conModifierApplies(fenKeeper, 7)).toBe(false);
+    expect(conModifierApplies(fenKeeper, 3)).toBe(true);
   });
 
   it('counts with no class, no progression, no row at the level, or a pack with no flag at all', () => {
     // Purpose: a pack that never says the modifier stops reads as today.
     expect(conModifierApplies(null, 10)).toBe(true);
     expect(conModifierApplies({}, 10)).toBe(true);
-    expect(conModifierApplies({ progression: [{ level: 10, conModifierApplies: false }] }, 9)).toBe(true);
-    expect(conModifierApplies({ progression: [{ level: 10, hitDice: '9d8+2' }] }, 10)).toBe(true);
-    expect(conModifierApplies({ progression: [{ level: 10, conModifierApplies: true }] }, 10)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 5, conModifierApplies: false }] }, 4)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 5, hitDice: '4d6+1' }] }, 5)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 5, conModifierApplies: true }] }, 5)).toBe(true);
   });
 });
 

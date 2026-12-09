@@ -164,6 +164,29 @@ describe('no Something else… and no Describe (A5)', () => {
     await waitFor(() => expect(t.requests()[0]!.status).toBe('waiting'));
   });
 
+  // Purpose (seam 2, #711; review of #784, finding 4): Undo on the answer to Wren puts Wren's request back and leaves
+  // the answer to Ash, given after it, as it is.
+  it('Undo on one answer leaves a later answer to another request', async () => {
+    const t = table();
+    await sentEarlier(t, 'Pry the loose stone');
+    world.signInAs(t.jo);
+    const tag = encodeEventTag({ type: 'request.send', level: 'simple', requestId: crypto.randomUUID() });
+    await world.db.rpc('send_request', { campaign: t.campaign, actor: t.ash, kind: 'describe', body: 'Climb the chimney', cost_text: '', prompt: {} }).setHeader('x-grimoire-command', tag);
+    const user = await open(t.gm, true, 'Players');
+    const waiting = within(await screen.findByRole('region', { name: 'Waiting for you' }));
+    await openWaiting(user, 'Wren asks: Pry the loose stone');
+    await user.click(within(waiting.getByText('Wren asks').closest('.waiting-open') as HTMLElement).getByRole('button', { name: 'Yes' }));
+    await screen.findByText('Yes to Wren');
+    // Meanwhile the GM answers Ash's request (another row, the same kind of change), after Wren's.
+    const ashs = t.requests().find((r) => r.actor_id === t.ash)!;
+    const answer = encodeEventTag({ type: 'request.answer', level: 'simple', requestId: crypto.randomUUID() });
+    await world.db.rpc('answer_request', { request: String(ashs.id), answer: { kind: 'yesNo', yes: true, turns: 0, note: '' }, seen_version: Number(ashs.version) }).setHeader('x-grimoire-command', answer);
+    expect(ashs.status).toBe('answered');
+    await user.click(await toastUndo('Yes to Wren'));
+    await waitFor(() => expect(t.requests().find((r) => r.actor_id === t.wren)!.status).toBe('waiting'));
+    expect(t.requests().find((r) => r.actor_id === t.ash)!.status).toBe('answered');
+  });
+
   // Purpose: No is a quiet answer; the player reads "The GM says / No" with the note until Got it.
   it('No answers quietly: the player reads it with the note, and Got it hides it', async () => {
     const t = table();
