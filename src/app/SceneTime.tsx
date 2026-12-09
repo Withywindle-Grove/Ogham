@@ -173,7 +173,7 @@ import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
-import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting, settledChoices, type CampaignSetting } from './campaignSetting.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
@@ -858,7 +858,7 @@ export function SceneTime({
   const rulesSets = setting?.rulesSets ?? [];
   const units = campaignUnits(settings, rulesSets);
   const exploration = readExploration(rulesSets);
-  const choices = setting ? choicesInPlay(setting) : {};
+  const choices = setting ? settledChoices(setting) : {};
   const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
   // Between expeditions (dt-2, M5b step 6a): in Adventure ("in town": End expedition leaves the party there, and End
   // downtime comes back to it), or in Downtime (Start downtime).

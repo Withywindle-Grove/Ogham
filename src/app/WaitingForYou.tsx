@@ -28,7 +28,7 @@ import { homebrewItem } from './PackScreen.tsx';
 import { registry } from './services.ts';
 import './PackScreen.css';
 import './WaitingForYou.css';
-import { choicesInPlay, loadCampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting, settledChoices } from './campaignSetting.ts';
 import { useLogVersion } from './campaignLog.tsx';
 import { GmBasePickCard, GmRequestCard, LostBelowDialog, TableDialog } from './RequestCard.tsx';
 import { baseArmourChoices } from '../modules/characters/play.ts';
@@ -155,7 +155,7 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
     const ids = [...new Set(list.flatMap((r) => [r.actorId, ...(r.kind === 'secretActivity' ? (readSecretActivityPrompt(r.prompt)?.actorIds ?? []) : [])]).filter((id): id is string => id !== null))];
     const [names, setting] = await Promise.all([loadRequestNames(db, ids), list.length ? loadCampaignSetting(db, user.id, campaign.id) : Promise.resolve(null)]);
     // The doom table a failed escape roll opens: from the pack's rule, on the GM's side (never in the request).
-    const choices = setting ? choicesInPlay(setting) : {};
+    const choices = setting ? settledChoices(setting) : {};
     const rule = readDungeonExit(setting?.rulesSets ?? [], choices);
     let doomTable: ReadTable | 'missing' | null = null;
     if (rule?.onFailTable) {

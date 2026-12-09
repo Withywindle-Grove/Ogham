@@ -8,6 +8,7 @@
 //   * a pack's gate reads its required packs' groups; a pack with neither parts, groups nor requirements has none;
 //   * the rule sources carry a supplement in chapters, an extending option on its base, and the joined picks.
 import { describe, expect, it } from 'vitest';
+import { campaignChoices } from '../../app/weaponSetup.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { entriesInPlay } from './optionGate.ts';
 import { settingInPlay } from './settingInPlay.ts';
@@ -95,6 +96,18 @@ describe('the setting in play: the settled choices', () => {
     expect(zineOn.choices['reed-zine:mire-walk']).toBe('on');
     expect(zineOn.choices['moss-notes:mire-walk']).toBe('off');
     expect(setting.choices['bracken-rules:mire-walk']).toBeUndefined();
+  });
+
+  // Purpose (SP3 #841): a screen reads the settled choices, not its own reading of raw arrays, so a choice under another
+  // pack's key reads the same on a moved screen's reader (the weapon step's `campaignChoices`) as through the setting;
+  // a setting built by hand without `choices` reads them the same way from its entries.
+  it('reads the same on a moved screen’s reader as through the setting', () => {
+    const setting = campaign({ zine: { 'mire-walk': 'on' }, moss: { 'mire-walk': 'off' } });
+    const onScreen = campaignChoices(setting);
+    expect(onScreen['reed-zine:mire-walk']).toBe('on');
+    expect(onScreen['moss-notes:mire-walk']).toBe('off');
+    expect(onScreen).toEqual(setting.choices);
+    expect(campaignChoices({ ...setting, choices: undefined })).toEqual(setting.choices);
   });
 });
 

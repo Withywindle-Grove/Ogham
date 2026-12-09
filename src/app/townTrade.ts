@@ -6,7 +6,7 @@ import type { Request } from '../modules/requests/requests.ts';
 import { readAvailability } from '../modules/requests/shopStock.ts';
 import { readBuyPrompt, readSellPrompt, saleShare, suggestedSale } from '../modules/requests/townRequests.ts';
 import { priceText } from '../modules/inventory/coinWords.ts';
-import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
 import type { TradeView } from './TownRequestCards.tsx';
 
 export function tradeViewOf(request: Request, setting: Pick<CampaignSetting, 'rulesSets' | 'items' | 'all' | 'packs'>): TradeView | null {
@@ -20,7 +20,7 @@ export function tradeViewOf(request: Request, setting: Pick<CampaignSetting, 'ru
   if (request.kind === 'sell') {
     const prompt = readSellPrompt(request.prompt);
     if (!prompt) return null;
-    const service = prompt.serviceId ? readTown(rulesSets, choicesInPlay(setting))?.services.find((s) => s.id === prompt.serviceId) : undefined;
+    const service = prompt.serviceId ? readTown(rulesSets, settledChoices(setting))?.services.find((s) => s.id === prompt.serviceId) : undefined;
     const share = saleShare(rulesSets, prompt.serviceId, service?.rate ?? null);
     const entry = prompt.itemId ? setting.items.find((e) => e.packEntryId === prompt.itemId) : undefined;
     return { chance: '', price: '', suggested: entry ? suggestedSale(entry.data.value, prompt.qty, share, rulesSets) : null, share };

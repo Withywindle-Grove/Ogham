@@ -18,7 +18,7 @@ import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeC
 
 // Pass-throughs to the setting in play: the names every caller imports from here today.
 export type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-export { choiceInPlay, choicesInPlay, choicesWithPackKeys, choiceWords, groupChoice, ownEntriesOf, ruleChoiceKeys, withPackChoices } from '../modules/library/settingInPlay.ts';
+export { choiceInPlay, choicesInPlay, choicesWithPackKeys, choiceWords, groupChoice, ownEntriesOf, ruleChoiceKeys, settledChoices, withPackChoices } from '../modules/library/settingInPlay.ts';
 /** The setting in play, by its old name (`settingInPlay`). */
 export const settingFrom = settingInPlay;
 

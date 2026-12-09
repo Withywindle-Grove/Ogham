@@ -14,7 +14,7 @@ import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, Stepper } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { classListOf, patronInSetting } from './patronGarb.ts';
 import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
@@ -93,7 +93,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
   // from the whole list, every spell its own row (mp-1; fx2-14).
   const inBook = new Set(spellBookOf(character.spellBook));
   const candidates = book ? new Map([...swapped.list].map(([level, ids]) => [level, ids.filter((id) => inBook.has(id))])) : swapped.list;
-  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips: cantripsOf(casting, swapped.list, spellBookOf(character.spellBook), character.level, choicesInPlay(setting)) };
+  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips: cantripsOf(casting, swapped.list, spellBookOf(character.spellBook), character.level, settledChoices(setting)) };
 }
 
 /**
