@@ -67,6 +67,7 @@ import { withPictures, type PlayersScene, type PlayersTime } from '../modules/ex
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** The players' map, not read: the GM's view as another player has no read naming that player yet (read, none shared). */
 
@@ -464,7 +465,7 @@ export function PartyGroups({
                       row={row}
                       actor={actor}
                       itemOf={(id) => {
-                        const entry = setting?.items.find((e) => e.packEntryId === id);
+                        const entry = entryByRef(setting?.items, 'item', id);
                         return entry ? yieldItemOf(entry) : null;
                       }}
                       onChanged={() => setVersion((v) => v + 1)}

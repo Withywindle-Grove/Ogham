@@ -13,6 +13,7 @@ import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import { isMinorCaster } from '../modules/library/minorCaster.ts';
 import type { Choices } from '../modules/library/options.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 export interface CampFireType {
   typeId: string;
@@ -65,7 +66,7 @@ export function campInfo(input: { setting: CampaignSetting; mode: Mode; modes: r
   const steps = campSteps(camp, { choices: input.choices, food: foodItems.size > 0, talk });
   let fire: CampFireType | null = null;
   if (camp.fire) {
-    const entry = input.setting.all.find((e) => e.kind === 'lightType' && e.packEntryId === camp.fire!.lightTypeId);
+    const entry = entryByRef(input.setting.all, 'lightType', camp.fire.lightTypeId);
     const type = entry ? readLightType(entry.data, input.units) : null;
     const data = entry?.data ?? {};
     const fuelItem = typeof data.fuelItemId === 'string' ? data.fuelItemId : typeof data.fuel === 'string' ? data.fuel : null;

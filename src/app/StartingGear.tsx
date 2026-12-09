@@ -74,7 +74,7 @@ import { addItem, loadInventory, loadInventorySettings, removeItem, setItemQty, 
 import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { entryByRef, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
+import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem, forSale } from './AddItem.tsx';
 import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
 import type { CampaignSetting } from './campaignSetting.ts';
@@ -251,7 +251,7 @@ export function StartingGear({
   const kitApprovals = (taken: readonly Purchase[]): SpecialApproval[] =>
     specialKits
       ? taken.flatMap((p) => {
-          const kit = kits.find((k) => k.packEntryId === p.kitId || (!p.kitId && p.label === k.name));
+          const kit = (entryByRef(kits, 'startingKit', p.kitId) ?? (p.kitId ? undefined : kits.find((k) => p.label === k.name)));
           return kit ? [{ step: 'gear' as const, entryId: kit.packEntryId, name: kit.name, requirement: `${className} has no kit of its own` }] : [];
         })
       : [];
@@ -299,11 +299,11 @@ export function StartingGear({
   // The setting's given picks (of-11, G-83: "up to 4 from the adventuring items"): rows of a table players can read.
   const tablesInPlay = entriesInPlay(setting.all).filter((e) => e.kind === 'table');
   const gearPicks = startingPicks(setting.rulesSets).flatMap((pick) => {
-    const table = tablesInPlay.find((t) => t.packEntryId === pick.tableId);
+    const table = entryByRef(tablesInPlay, 'table', pick.tableId);
     const rows = table ? pickRows(table.data, ctx) : [];
     return table && rows.length > 0 ? [{ pick, table, rows }] : [];
   });
-  const kitOf = (p: Purchase) => kits.find((k) => k.packEntryId === p.kitId || (!p.kitId && p.label === k.name));
+  const kitOf = (p: Purchase) => (entryByRef(kits, 'startingKit', p.kitId) ?? (p.kitId ? undefined : kits.find((k) => p.label === k.name)));
   const kitsTaken = bought.filter((p) => kitOf(p)).length;
   /**
    * How many kits may be taken (07 `creation.kits.pick`, 1 when absent). Past it (Design, 2026-11-07): never blocked,
@@ -326,7 +326,7 @@ export function StartingGear({
     const count = entriesOf(kitTaken(kit.data, picks, ctx)).reduce((n, l) => n + l.qty, 0);
     return all.length === 0 ? '' : `${count} ${count === 1 ? 'item' : 'items'}: ${all.join(', ')}`;
   };
-  const takenOf = (kit: ResolvedEntry) => bought.find((p) => p.kitId === kit.packEntryId || (!p.kitId && p.label === kit.name));
+  const takenOf = (kit: ResolvedEntry) => bought.find((p) => (p.kitId ? idsOfEntry(kit).includes(p.kitId) : p.label === kit.name));
   const itemsBought = bought.filter((p) => !kitOf(p));
   const sourceOf = (entry: ResolvedEntry) => {
     const pack = setting.packs.find((p) => p.packId === entry.packId);
@@ -1062,7 +1062,7 @@ export function StartingGear({
   // The kit's Roll sequence (cw-11, Design's answer 3): one step per roll, then each choice, in the kit's order. A roll
   // made twice is one step with two taps (ct3-6; Francis, retest 2): each tap fills the next time, a taken row tapped
   // again comes off; with `distinct`, a taken row says "Already rolled" (plain words, no sign: it's information).
-  const rollingKit = rolling ? (kits.find((k) => k.packEntryId === rolling.kitId) ?? null) : null;
+  const rollingKit = rolling ? (entryByRef(kits, 'startingKit', rolling.kitId) ?? null) : null;
   const sequence = (() => {
     if (!rolling || !rollingKit) return null;
     const rolls = kitRolls(rollingKit.data, ctx);

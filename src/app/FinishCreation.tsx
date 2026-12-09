@@ -422,12 +422,12 @@ export function WeaponSkillsLine({ setting, classRef, level, weaponSkills, asRow
   const weapons = weaponSetup(setting, classRef, level);
   const picks = weaponSkillsOf(weaponSkills);
   if (!weapons || !setting || picks.length === 0) return null;
-  const name = (itemId: string) => setting.items.find((i) => i.packEntryId === itemId)?.name ?? itemId;
+  const name = (itemId: string) => entryByRef(setting.items, 'item', itemId)?.name ?? itemId;
   const p = weapons.proficiency;
   const penalty = p.penalty !== 0 ? `A weapon you haven't picked: ${p.penalty > 0 ? '+' : ''}${p.penalty} to hit.` : '';
   // A pick outside the class (a GM-approved exception, R3-5) says its cost in place (as-8): "Bog sling (not your class’s
   // weapon, usable at −2 to hit)".
-  const outside = (itemId: string) => (penaltyWords(p) && weapons.restricted.some((w) => w.packEntryId === itemId) ? ` (not your class’s weapon, ${penaltyWords(p)})` : '');
+  const outside = (itemId: string) => (penaltyWords(p) && !!entryByRef(weapons.restricted, 'item', itemId) ? ` (not your class’s weapon, ${penaltyWords(p)})` : '');
   const rule = about && (
     <Dialog label="Weapon skills" onClose={() => setAbout(false)} reading={asRow}>
       {p.note && <p>{p.note}</p>}

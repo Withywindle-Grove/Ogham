@@ -384,7 +384,7 @@ export function CarrierItems({
                   // removes says "Off · <choice>" and can't be put on or used.
                   const now = lineInPlay(setting, raw);
                   const line = now.details === raw.details ? raw : { ...raw, details: now.details };
-                  const entry = items.find((e) => e.packId === line.sourcePackId && e.packEntryId === line.sourceEntryId) ?? null;
+                  const entry = entryByRef(items.filter((e) => e.packId === line.sourcePackId), 'item', line.sourceEntryId) ?? null;
                   const offReason = offReasonOf(line.name, now.off);
                   // A weapon's modes (ah-3, G-211): the one in use feeds the figure, its parts and the rules that bear; its
                   // stack is looked for in everything the character carries.
@@ -400,7 +400,7 @@ export function CarrierItems({
                   // The weapon's magic and, where the setting adds it, the drawn ammunition's (mw-1, mw-3); hidden from the
                   // player while unidentified or cursed, the GM seeing it marked.
                   const stack = state?.engaged ? state.stack : null;
-                  const stackEntry = stack ? (items.find((e) => e.packId === stack.sourcePackId && e.packEntryId === stack.sourceEntryId) ?? null) : null;
+                  const stackEntry = stack ? (entryByRef(items.filter((e) => e.packId === stack.sourcePackId), 'item', stack.sourceEntryId) ?? null) : null;
                   const magic = atHand
                     ? weaponMagic(
                         { name: line.name, data: item, category: line.category, told: line.revealedFields ?? [] },
