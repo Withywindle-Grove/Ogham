@@ -1,0 +1,41 @@
+---
+status: pending
+milestone: fixes loop 3, sitting A (fx3-1 to fx3-…), opened 2026-12-09; page 77 drawn, not approved
+absorbed-into: none yet. To absorb once page 77 is approved: 05 and 06, through the spec
+supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventure-arrival-return-2026-12-02.md`), by Francis's ruling of 2026-12-08 (fx3-1); HM5's Side panel for the find sheets on a tablet and the PC, if ⚑ 1 is ruled so
+---
+
+# Fixes loop 3: sitting A, 9 December 2026
+
+**Intent:** `docs/intents/fixes-loop-3-2026-12-09.md` (each item's number is the intent's).
+**Mockup:** `docs/design/mockups/december/77-fixes-loop-3-sitting-a.html` (page 77), drawn 2026-12-09 on the built app. Not approved.
+
+## Ruled before the sitting
+
+| # | Ruling | Francis | Drawn |
+|---|---|---|---|
+| fx3-1 | **No way back to an arrival place once left** (#812). After the party leaves an Area's arrival place (`arrivalId`), "Where to?" and Move on no longer list it. The GM's "Somewhere else…" still reaches it | "the new ruling stands - no going back to arrival after leaving" (2026-12-08, F-015) | 77-D |
+| fx3-2 | **Pack item rows** as ruled (pir-1 to pir-3, `pack-item-rows-2026-12-09.md`, page 76), one ticket in this loop | pir-3 (2026-12-09) | page 76 |
+| fx3-3 | **Plain faults, no screen change, no mockup:** #815 (measure first), #816's fault half, #835 (a heal never lowers HP; with no maximum it adds), #847, #849 | Scope of 2026-12-08 and 2026-12-09 | none |
+
+## Proposed, as drawn (for Francis's yes)
+
+| # | Proposal | Drawn |
+|---|---|---|
+| fx3-4 | Start encounter takes its own full row above the foot; + Piece and + Picture stay with the count and Hide all (F-005) | 77-A |
+| fx3-5 | The players' place card is not drawn while it has no row (F-006) | 77-B |
+| fx3-6 | The GM's map pop-up has a Key: the Area's numbered places, number and name, at the right (under the map on a phone); the players' map has none (F-004) | 77-C |
+| fx3-7 | Give… and its steps open centred on a tablet and the PC (#813); reach per ⚑ 1 | 77-E |
+| fx3-8 | The Party stash's back arrow becomes the worded back link, "‹ <character>’s pack" (#814) | 77-F |
+| fx3-9 | An item's row says "Bonus +1" before Damage and Range, the item sheet's own word (F-014) | 77-G |
+| fx3-10 | On a place with pieces, the book fold keeps only the rows no piece names, not the book's words; its folded line names those rows; with none, no fold (F-016) | 77-H |
+
+## Questions for Francis (⚑), one at a time
+
+1. ⚑ **How far does "centred" go (#813)?** A: every sheet the GM's place page opens (Give and its steps, a person's sheet, Who do they meet?). B: Give and its steps only. C: every Side panel in the app. Recommended: A.
+2. ⚑ **Two weapons in hand (#822).** What does Wield on a second weapon do? A: both stay in hand while they fit two hands (a two-handed weapon puts the other away); At hand shows each. B: the new weapon replaces the one in hand. Recommended: A.
+3. ⚑ **Page 77's tablet frames:** approve as drawn, or name the frames to change.
+
+## Answers
+
+(filled in as Francis answers)
