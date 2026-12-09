@@ -249,7 +249,7 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
 
   // Purpose (cef-9; review of PR 713, nit 2): a thing with no price, no availability and nothing else opens to "Your
   // setting says nothing more", not to its name alone.
-  it.fails('says nothing more for a thing with nothing to say', async () => {
+  it('says nothing more for a thing with nothing to say', async () => {
     seed([...SHORT, { id: 'reed-whistle', name: 'Reed whistle' }]);
     show();
     const user = userEvent.setup();

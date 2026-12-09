@@ -842,6 +842,8 @@ export function GuidedCreation({
       } else if (cleared) say();
     };
     // With no row there is no entry to open (fxb-1).
+    // One reading of a class's headings for its row and its pop-up, so the two never disagree (the row's ⓘ, cef-9).
+    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists);
     const openEntry = classes.find((c) => c.packEntryId === opened && !hiddenHere(c)) ?? null;
     const openPicked = !!openEntry && klass?.packEntryId === openEntry.packEntryId;
     // Closed and not yet asked for: the sign and why, the rule in words, and Ask the GM to allow it (final drafts C).
@@ -853,7 +855,7 @@ export function GuidedCreation({
         meta={sourceOf(openEntry)}
         lead={blurbOf(openEntry.data)}
         description={descriptionOf(openEntry.data)}
-        headings={classHeadings(openEntry, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
+        headings={headingsOf(openEntry)}
         extra={levelTableOf(openEntry)}
         pages={pagesOf(openEntry)}
         picked={openPicked}
@@ -890,7 +892,7 @@ export function GuidedCreation({
           closed={!!fit.blocked && !picked}
           onPick={() => pickClass(c)}
           onOpen={() => setOpened(opened === c.packEntryId ? null : c.packEntryId)}
-          entry={{ lead: blurbOf(c.data), description: descriptionOf(c.data), headings: classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race)), part: levelTableOf(c) }}
+          entry={{ lead: blurbOf(c.data), description: descriptionOf(c.data), headings: headingsOf(c), part: levelTableOf(c) }}
         />
       );
     };

@@ -38,7 +38,7 @@ async function gaps(scope: Locator) {
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     // Purpose 1.
-    test.fails(`At hand's light pop-up: its labelled lines 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`At hand's light pop-up: its labelled lines 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
       await page.getByRole('region', { name: 'At hand' }).getByRole('button', { name: 'Storm lantern', exact: true }).click();
       const pop = page.getByRole('dialog').last();
@@ -47,7 +47,7 @@ for (const size of SIZES) {
     });
 
     // Purpose 2.
-    test.fails(`a status's pop-up: Source and Set by 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`a status's pop-up: Source and Set by 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Chilled, .*Details$/ }).first().click();
       const sheet = page.getByRole('dialog', { name: 'Chilled' }).locator('.status-sheet');
@@ -61,7 +61,7 @@ for (const size of SIZES) {
     });
 
     // Purpose 3.
-    test.fails(`the stock table: a thing's name in the book's brick (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`the stock table: a thing's name in the book's brick (${size.name}, ${scheme})`, async ({ page }) => {
       if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=8&stock=3');
