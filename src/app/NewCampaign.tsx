@@ -159,7 +159,7 @@ export function NewCampaign({
   // (a pack with parts) draws as its group (C2), "Written for" naming the pack it prefers (sp-9), a library pack too.
   // Step 3 lists them in the order picked, as before; the builder gives them top of the stack first.
   const built = ruleSourcesOf(sourcePacks, (id) => entries[id] ?? [], undefined, named(packs));
-  const sources: RuleSource[] = chosen.map((p) => built.find((s) => s.packId === p.id)!);
+  const sources: RuleSource[] = chosen.flatMap((p) => built.filter((s) => s.packId === p.id));
   // A pack option that moves the load method is the one switch for how load is carried (2026-10-24; gate check 4):
   // then the app's own Encumbrance row isn't shown and the option decides, as in Rules for this campaign (A3).
   // Read only where it matters (step 3, or a choice made there), not on every key of the name.

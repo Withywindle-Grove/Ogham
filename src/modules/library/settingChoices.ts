@@ -140,8 +140,10 @@ export function packChoiceOf(setting: Parameters<typeof settledChoices>[0], opti
 
 /**
  * The settled choices as they would read with these packs' stored choices (a change the GM is weighing, not saved
- * yet): the same reading as the setting's own, so a screen can compare before with after without settling the
- * choices itself (SP7, #845).
+ * yet), so a screen can compare before with after without settling the choices itself (SP7, #845). It reads the
+ * setting's `all` (its entries as in play, options and patches applied), while the setting settles its own choices from
+ * the stacked entries before those are applied: the two agree unless a patch or a `byOption` changes an option's
+ * default or choices (review of #848, C10).
  */
 export const choicesIfStored = (setting: Parameters<typeof choicesInPlay>[0], packs: readonly CampaignPack[]): Record<string, string> =>
   choicesWithPackKeys({ all: setting.all, packs });

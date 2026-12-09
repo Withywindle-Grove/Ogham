@@ -1,5 +1,5 @@
 // pt-9 (patrons exist only under their option; the #636 rework, 2026-11-12): a patron is gated by its own `option`
-// field (07 of-3), read by the shared option reader when the campaign's setting is read (campaignSetting.ts
+// field (07 of-3), read by the shared option reader when the campaign's setting is read (settingInPlay.ts
 // settingInPlay → optionGate). These tests check the case the port pack needs: the patron's pack names an option that
 // another attached pack carries. Every name is invented.
 import { describe, expect, it } from 'vitest';

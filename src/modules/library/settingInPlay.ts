@@ -113,7 +113,7 @@ export interface CampaignSetting {
 }
 
 /** The setting as the module builds it: every answer present. */
-export type SettingInPlay = CampaignSetting & Required<Pick<CampaignSetting, 'choices' | 'attached' | 'ruleSources'>>;
+export type SettingInPlay = CampaignSetting & Required<Pick<CampaignSetting, 'choices' | 'attached' | 'ruleSources' | 'ownEntries'>>;
 
 /**
  * A pack's own entries, before stacking (#560): what its pick lists, parts and chapters are built from, so a member
@@ -128,6 +128,9 @@ export const ownEntriesOf = (setting: Pick<CampaignSetting, 'all' | 'ownEntries'
 export { entryByRef, idsOfEntry, idsOfRef, ofKindByRef } from './stack.ts';
 
 
+/** One pack's own copy of an entry: its pack, kind and id (another pack's copy of the same id is another). */
+const ownKey = (e: { packId: string; kind: string; packEntryId: string }) => `${e.packId}|${entryKey(e)}`;
+
 /**
  * The book view (ap4-1, X3): the campaign's entries that exist in play, each with its fields as the pack wrote them, for
  * the screens that show the book (the GM reference, the rules browser in a campaign). Every attached pack's copy is
@@ -137,9 +140,8 @@ export { entryByRef, idsOfEntry, idsOfRef, ofKindByRef } from './stack.ts';
  */
 export function bookView<T extends CampaignEntry>(packs: CampaignPack[], entries: readonly T[]): T[] {
   const current = entries.filter((e) => !e.removed);
-  const ownKey = (e: { packId: string; kind: string; packEntryId: string }) => `${e.packId}|${entryKey(e)}`;
   // Each pack's own copy as the campaign plays it (#560): off when its gate, an option or a patch keeps it out.
-  const off = new Set(settingInPlay(packs, current, null).ownEntries!.filter((e) => e.optionOff).map(ownKey));
+  const off = new Set(settingInPlay(packs, current, null).ownEntries.filter((e) => e.optionOff).map(ownKey));
   return current.filter((e) => !off.has(ownKey(e)));
 }
 
@@ -206,7 +208,6 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
   const inFull = withClassReach(withRaceOptions(gated, choices));
   const resolved = withAbilitiesInPlay(inFull, choices).map(titled);
   // Each pack's own copy (#560): the stack's winner where it is this pack's, else this pack's copy read on its own.
-  const ownKey = (e: { packId: string; kind: string; packEntryId: string }) => `${e.packId}|${entryKey(e)}`;
   const won = new Map(resolved.map((e) => [ownKey(e), e]));
   const ownEntries = entries.map((e) => won.get(ownKey(e)) ?? titled(inPlayOf({ ...e, alsoIn: [], preferred: false })));
   // The rule sources from the one builder: each pack's optional rules as written (its own copies, a losing one

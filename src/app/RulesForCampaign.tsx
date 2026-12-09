@@ -432,7 +432,10 @@ export function RulesForCampaign({
   // (tests) has none: the same builder reads its entries.
   const built = !setting ? [] : (setting.ruleSources ?? ruleSourcesOf(setting.packs, (packId) => setting.all.filter((e) => e.packId === packId), (packId) => ownEntriesOf(setting, packId)));
   const linkByPack = new Map(links.map((link) => [link.packId, link]));
-  const sources: (RuleSource & { link: CampaignPack })[] = built.map((source) => ({ ...source, link: linkByPack.get(source.packId)! }));
+  const sources: (RuleSource & { link: CampaignPack })[] = built.flatMap((source) => {
+    const link = linkByPack.get(source.packId);
+    return link ? [{ ...source, link }] : [];
+  });
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs is hidden, at its default.
   const shown = offeredSources(sources);
   // The classes and kindreds any attached pack allows, as the campaign reads them: a list's "nobody can make a

@@ -171,3 +171,25 @@ describe('the setting in play finds a renamed entry by its old id', () => {
     expect(entryByRefInPlay(setting.all, 'item', 'peat-lamp')).toBeUndefined();
   });
 });
+
+describe('the rename map kept per list (review of #848, B7)', () => {
+  // Purpose: the rename map is built once per list, and a lookup asked again, on a list of one kind too, gives the same
+  // answer; a list that grew in place is read again, so a rename added to it is found.
+  it('answers the same when asked again, and reads a list again once it grew', () => {
+    const list = [ashBorn, entry('race', 'bog-folk')];
+    expect(entryByRef(list, 'race', 'ash-kin')).toBe(ashBorn);
+    expect(entryByRef(list, 'race', 'ash-kin')).toBe(ashBorn);
+    expect(entryByRef(list, 'race', 'marsh-kin')).toBeUndefined();
+    const marsh = entry('race', 'marsh-born', { replaces: ['marsh-kin'] });
+    list.push(marsh);
+    expect(entryByRef(list, 'race', 'marsh-kin')).toBe(marsh);
+    expect(entryByRef(list, 'race', 'ash-kin')).toBe(ashBorn);
+
+    const spells = [{ packEntryId: 'mud-walk', data: { replaces: ['mud-step'] } }];
+    expect(ofKindByRef(spells, 'spell', 'mud-step')).toBe(spells[0]);
+    expect(ofKindByRef(spells, 'spell', 'mud-step')).toBe(spells[0]);
+    // The same list read as another kind keeps its own map: an old id belongs to its kind.
+    expect(ofKindByRef(spells, 'patron', 'mud-step')).toBe(spells[0]);
+    expect(ofKindByRef(spells, 'spell', 'mud-run')).toBeUndefined();
+  });
+});

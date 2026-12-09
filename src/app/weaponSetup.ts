@@ -8,7 +8,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import { entryByRef } from '../modules/library/stack.ts';
 
 /** The campaign's choice for each optional rule (its default when not chosen), as the ruleKey groups resolve it. */
-export const campaignChoices = (setting: CampaignSetting): Record<string, string> => settledChoices(setting);
+export const campaignChoices = (setting: CampaignSetting): Readonly<Record<string, string>> => settledChoices(setting);
 
 export interface WeaponSetup {
   proficiency: Proficiency;

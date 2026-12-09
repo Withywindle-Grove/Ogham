@@ -78,6 +78,39 @@ describe('the shared read of library entries', () => {
     expect(rowsOf({ kind: 'nothing' })).toEqual([]);
   });
 
+  // Purpose: when the entries are read but their hidden parts cannot be, the answer is "could not read", never the
+  // entries without their hidden part (they would read as having none).
+  it('answers could not read when only the hidden part fails', async () => {
+    const t = table();
+    t.world.signInAs(t.gm);
+    t.world.failTable('library_entry_secrets', 'Failed to fetch');
+    expect(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'] })).toEqual({ kind: 'couldNotRead', message: 'Failed to fetch' });
+    expect(await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden' })).toEqual({ kind: 'couldNotRead', message: 'Failed to fetch' });
+    expect(await withHiddenParts(t.db, [{ id: 'entry-lantern-warden', packId: 'pack-fen', data: {} }])).toBeNull();
+  });
+
+  // Purpose: a read without an order that fills its first page (1,000 rows) is read again by row id, a page at a time,
+  // and loses no row.
+  it('reads a long read again by row id and loses no row', async () => {
+    const t = table(1100);
+    t.world.signInAs(t.gm);
+    const rows = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'] }));
+    expect(rows).toHaveLength(1102);
+    expect(new Set(rows?.map((row) => row.id)).size).toBe(1102);
+    expect(rows?.find((row) => row.packEntryId === 'fen-1050')?.data.secret).toBe('Walker 1050 knows the way.');
+  });
+
+  // Purpose (review of #848, B3): a read ordered by the entry's id in its pack comes back in that order, as the database
+  // sorts it, whatever order the rows were stored in.
+  it('reads in the order of the entries’ ids when asked', async () => {
+    const t = table();
+    // Stored last, with the last row id: neither the stored order nor the row ids put it first.
+    t.world.tables.library_entries.push({ id: 'entry-zz', pack_id: 'pack-fen', kind: 'class', pack_entry_id: 'ash-walker', name: 'Ash walker', data: { id: 'ash-walker' }, removed: false });
+    t.world.signInAs(t.gm);
+    const ids = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], order: 'packEntryId' }))?.map((row) => row.packEntryId);
+    expect(ids).toEqual(['ash-walker', 'lantern-warden', 'old-warden']);
+  });
+
   // Purpose: entries kept, marked removed (#316), are told apart: the pack's own, the kept ones, or both.
   it('reads the pack’s own entries, the kept ones or both', async () => {
     const t = table();
