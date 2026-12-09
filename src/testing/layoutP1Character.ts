@@ -321,7 +321,7 @@ export async function addP1Character(
     const modes = (button: string, list: Record<string, unknown>[]) => ({ button, list });
     line('line-p1-bow', 'Heron bow', { category: 'weapon', weight_coin: 30, pinned: true, item_data: { slot: 'hand', hands: 2, weapon: { damage: '1d6', modes: modes('quiver', [{ id: 'reed', name: 'Reed arrows', draws: { itemId: 'reed-arrows' } }, { id: 'bone', name: 'Bone arrows', draws: { itemId: 'bone-arrows' } }]) } } });
     line('line-p1-arrows', 'Reed arrows', { category: 'ammunition', weight_coin: 1, qty: 18, stack: 20, source_entry_id: 'reed-arrows' });
-    line('line-p1-axe', 'Hand axe of the Seven Cairns, twice reforged', { category: 'weapon', weight_coin: 30, pinned: true, item_data: { slot: 'hand', weapon: { damage: '1d6', modes: modes('grip', [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d8' }]) } } });
+    line('line-p1-axe', 'Hand axe of the Seven Cairns, twice reforged in barrow-bronze', { category: 'weapon', weight_coin: 30, pinned: true, item_data: { slot: 'hand', weapon: { damage: '1d6', modes: modes('grip', [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d8' }]) } } });
     line('line-p1-wand', 'Heron wand', { category: 'wand', weight_coin: 1, pinned: true, item_data: { charges: { initial: '2d4' } }, charges_left: 5 });
   }
   // Counts that name their unit (G-233, page 49 frame 49-1), each pinned to At hand. Invented.
@@ -340,7 +340,7 @@ export async function addP1Character(
   // pinned (Attack and Stance, a row), a bow pinned with its quiver (Wield and Quiver, a row). Invented.
   if (head === 'arms') {
     const modes = (button: string, list: Record<string, unknown>[]) => ({ button, list });
-    line('line-p1-axe', 'Hand axe of the Seven Cairns, twice reforged', { category: 'weapon', weight_coin: 30, equipped: true, item_data: { slot: 'hand', weapon: { damage: '1d6', modes: modes('grip', [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d8' }]) } } });
+    line('line-p1-axe', 'Hand axe of the Seven Cairns, twice reforged in barrow-bronze', { category: 'weapon', weight_coin: 30, equipped: true, item_data: { slot: 'hand', weapon: { damage: '1d6', modes: modes('grip', [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d8' }]) } } });
     line('line-p1-horns', 'Bog-ox horns', { category: 'weapon', weight_coin: 0, equipped: true, pinned: true, item_data: { slot: 'worn', weapon: { damage: '1d6', modes: modes('stance', [{ id: 'gore', name: 'Gore' }, { id: 'butt', name: 'Butt', damage: '1d4' }]) } } });
     line('line-p1-bow', 'Heron bow', { category: 'weapon', weight_coin: 30, pinned: true, item_data: { slot: 'hand', hands: 2, weapon: { damage: '1d6', modes: modes('quiver', [{ id: 'reed', name: 'Reed arrows', draws: { itemId: 'reed-arrows' } }, { id: 'bone', name: 'Bone arrows', draws: { itemId: 'bone-arrows' } }]) } } });
     line('line-p1-arrows', 'Reed arrows', { category: 'ammunition', weight_coin: 1, qty: 18, stack: 20, source_entry_id: 'reed-arrows' });

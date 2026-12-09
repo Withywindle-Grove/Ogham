@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { addCoin, type Coins } from '../modules/inventory/purse.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { numberedTicks } from '../testing/numberedTicks.ts';
 import { Root } from './App.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -97,15 +98,19 @@ function reads() {
   const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
   const tables: string[] = [];
   const rpcs: string[] = [];
+  /** The log's reads made for what is new (`loadFindsRead`), apart from the log's other readers (the stash's toast). */
+  const findsLog: string[] = [];
   vi.spyOn(world.db, 'from').mockImplementation(((t: string) => {
-    if (!(new Error().stack ?? '').includes('fakeDb.ts')) tables.push(t);
+    const stack = new Error().stack ?? '';
+    if (!stack.includes('fakeDb.ts')) tables.push(t);
+    if (t === 'events' && stack.includes('loadFindsRead')) findsLog.push(t);
     return from(t);
   }) as never);
   vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
     rpcs.push(name);
     return rpc(name, args);
   }) as never);
-  return { tables, rpcs };
+  return { tables, rpcs, findsLog };
 }
 
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 400)));
@@ -218,19 +223,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
   // The Pack reads both again after its change, and the screen that hosts it (the character list) read the Scene's
   // again on top, so each move asked for the Scene's slice twice (and for what is new and the settings again with it).
   it('reads each of the store’s slices once after a move', async () => {
-    // Ticks as the database sends them: each carries the campaign's tick number, so a tick an answer already covers
-    // reads nothing (the stand-in sends none, and every tick of it reads again). The stand-in's tick is its count of the
-    // campaign's log lines, as its read functions answer with. This world is made afresh for each test.
-    type Channel = { on: (kind: string, options: { table?: string }, told: (payload?: unknown) => void) => Channel };
-    const live = world.db as unknown as { channel: (name: string) => Channel };
-    const channel = live.channel.bind(live);
-    live.channel = (name: string) => {
-      const made = channel(name);
-      const on = made.on.bind(made);
-      made.on = (kind, options, told) =>
-        on(kind, options, options.table !== 'campaign_ticks' ? told : () => told({ new: { campaign_id: campaign, user_id: null, tick: world.tables.events.filter((e) => e.campaign_id === campaign).length } }));
-      return made;
-    };
+    numberedTicks(world, campaign);
     const user = await openAsSam();
     await user.click(tabButton(/^Pack\b/));
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
@@ -247,6 +240,26 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     // What the player sees is kept: the rope is in the stash, not in the pack.
     await waitFor(() => expect(stashRow().textContent).toMatch(/2 things/));
     expect(screen.queryByRole('button', { name: /^Coil of reed rope/ })).toBeNull();
+  });
+
+  // Purpose (#809): what is new reads the log again only when the store's answer comes, never on a tap's prediction.
+  // The prediction alone used to start one more round of the log's two reads and the settings' read.
+  it('reads what is new once after a move, with the answer, not with the prediction', async () => {
+    numberedTicks(world, campaign);
+    const user = await openAsSam();
+    await user.click(tabButton(/^Pack\b/));
+    await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
+    await settle();
+    const sent = reads();
+    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
+    expect(await screen.findByText('Gave Coil of reed rope to Party stash')).toBeTruthy();
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
+    await settle();
+    await settle();
+    // One answer of the Scene's slice: what is new reads the log's two reads (the lines, the purse's lines) once.
+    expect(sent.rpcs.filter((name) => name === 'scene_for_players')).toHaveLength(1);
+    expect(sent.findsLog).toHaveLength(2);
   });
 
   // Purpose (B1, P2; pst-2): Give to… the Party stash shows at once: the sheet shuts, the rope leaves the pack, the

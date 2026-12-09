@@ -27,7 +27,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import { encounterAnswerLine } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoChangeOn } from '../core/undo.ts';
+import { undoLatest } from '../core/undo.ts';
 import { answerDistance, answerInitiative, answerReaction, answerSurprise, type EncounterAnswer, type InitiativeAnswer, type SurpriseAnswer } from '../modules/expedition/encounterSteps.ts';
 import type { DistanceNumbers, EncounterStep, ReactionRow } from '../modules/expedition/encounterSequence.ts';
 import { reactionModifierLines, type ReactionCharacter } from '../modules/expedition/encounterModifiers.ts';
@@ -95,7 +95,7 @@ interface Logged {
 }
 
 /** Undoes one answer's own line (not the GM's newest of its kind, which may be another card's: review of #647, F4). */
-const undoAnswer = (db: Db, user: CurrentUser, campaignId: string, answer: Logged) => undoChangeOn(registry, db, user, campaignId, answer.command, 'encounter_answers', answer.id);
+const undoAnswer = (db: Db, user: CurrentUser, campaignId: string, answer: Logged) => undoLatest(registry, db, user, campaignId, answer.command, { table: 'encounter_answers', id: answer.id });
 
 export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged, party = null }: EncounterRunProps) {
   const show = useToast();

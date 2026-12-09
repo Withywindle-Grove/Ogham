@@ -214,8 +214,8 @@ export function weaponMagic(
  * (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); null when no rule sets one. The one reading for the at-hand
  * figure, its breakdown and the mode sheet's rows.
  */
-export function ruleDamage(rulesSets: readonly Record<string, unknown>[], damageDelta: number, weapon: unknown): string | null {
-  const ruleDie = ruleDieFor(weapon, rulesSets);
+export function ruleDamage(rulesSets: readonly Record<string, unknown>[], damageDelta: number, item: unknown): string | null {
+  const ruleDie = ruleDieFor(item, rulesSets);
   if (!ruleDie) return null;
   return damageDelta !== 0 ? (adjustDice(ruleDie, damageDelta) ?? ruleDie) : ruleDie;
 }
@@ -254,8 +254,8 @@ export function weaponFigures(
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return null;
   // A rule that sets every weapon's die (of-8) wins over the weapon's own, then takes the patches' deltas
   // (`damageDelta`, lineInPlay: "d6" with Bone −1 → "d6−1"); the reason follows the damage when given.
-  const ruleDie = ruleDieFor(item.weapon, rulesSets);
-  const damage = ruleDamage(rulesSets, damageDelta, item.weapon) ?? text(item.weapon.damage);
+  const ruleDie = ruleDieFor(item, rulesSets);
+  const damage = ruleDamage(rulesSets, damageDelta, item) ?? text(item.weapon.damage);
   const reason = ruleDie ? damageReason : null;
   const row = progressionRow(klass, level);
   // With descending AC the figure is the target number (`thac0`), which a score's modifier lowers (A4, bq3-13).
@@ -329,8 +329,8 @@ export function weaponBreakdown(
   const { damageReason = null, damageDelta = 0, shortName = (a: string) => a } = options;
   const magic = options.magic ?? NO_MAGIC;
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return [];
-  const ruleDie = ruleDieFor(item.weapon, rulesSets);
-  const damage = ruleDamage(rulesSets, damageDelta, item.weapon) ?? text(item.weapon.damage);
+  const ruleDie = ruleDieFor(item, rulesSets);
+  const damage = ruleDamage(rulesSets, damageDelta, item) ?? text(item.weapon.damage);
   const row = progressionRow(klass, level);
   const descending = options.direction === 'descending';
   const target = typeof row?.thac0 === 'number' ? row.thac0 : typeof row?.attack === 'number' && row.attackBonus === undefined ? row.attack : null;
@@ -470,7 +470,7 @@ export function weaponRolls(
   const skill = skillParts(options.skill);
   const { damageReason = null, damageDelta = 0, longName = (a: string) => a } = options;
   if (!item || !isRecord(item.weapon) || isAmmunition(item.category)) return [];
-  const ruleDie = ruleDieFor(item.weapon, rulesSets);
+  const ruleDie = ruleDieFor(item, rulesSets);
   const die = ruleDie ?? text(item.weapon.damage);
   const row = progressionRow(klass, level);
   const descending = options.direction === 'descending';

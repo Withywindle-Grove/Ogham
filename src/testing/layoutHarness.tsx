@@ -19,6 +19,8 @@
 //               joined with no character: guided creation reaches every step (Method, Patron, the hit points row,
 //               Roll for a name, First spells, Gear's pick and trinket sheets, Languages, Weapon skills, backgrounds,
 //               Details); walked in tests/layout/creationWorld.spec.ts
+//               (&marked=1: the Marsh Chaplain offered only by Kindred, then calling, and a third method, Point buy,
+//               that hides it; FX7, #708, tests/layout/markedClass.spec.ts)
 //   &send=refuse   the send command (Send to the GM) comes back refused while online
 //   &send=offline  the send fails as offline: the device reads offline and the request errors, for the page's life (Try again never succeeds)
 //   &slow=1     every answer from the stand-in database waits 600 ms, so creation's loading state (300 ms) shows
@@ -1563,12 +1565,38 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
           },
     ),
   });
+  // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
+  // its row and the Languages step draws its row with no ⓘ. Only with the flag.
+  const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
+  const withBareTongue = (rules: Record<string, unknown>): Record<string, unknown> => {
+    const languages = rules.languages as { list?: Record<string, unknown>[] } | undefined;
+    if (!bareTongue || !languages?.list) return rules;
+    return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
+  };
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? { ...found, ...addRules } : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
+  // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only
+  // (`creationMethodsOnly`, offered by "Kindred, then calling" alone), and a third method the players choose among,
+  // "Point buy", leaves it out, so it is hidden there and a pick of Point buy over it clears it with Undo. New objects
+  // in the stand-in database only: the fixture files and the scene without the flag stay as they were.
+  if (new URLSearchParams(window.location.search).get('marked') === '1') {
+    const entry = (kind: string, id: string) => world.tables.library_entries.find((e) => e.id === `entry-full-${kind}-${id}`)!;
+    const path = entry('option', 'creation-path');
+    const pathData = path.data as { choices: Record<string, unknown>[] };
+    path.data = {
+      ...pathData,
+      choices: [
+        ...pathData.choices.map((c) => (c.id === 'players-choose' ? { ...c, methods: [...(c.methods as string[]), 'point-buy'] } : c)),
+        { id: 'point-buy', name: 'Point buy', short: 'Point buy', races: 'required' },
+      ],
+    };
+    const chaplain = entry('class', 'marsh-chaplain');
+    chaplain.data = { ...(chaplain.data as Record<string, unknown>), creationMethods: ['kindred-first'], creationMethodsOnly: true };
+  }
   world.tables.campaign_packs.push({
     id: 'campaign-pack-full', campaign_id: census, pack_id: 'pack-fen-full', pack_name: 'Fen sample', overrides: {}, priority: 1,
     option_choices: { 'creation-path': 'players-choose', 'fen-weapon-drill': 'on', 'fen-kin-limits': 'lifted', 'fen-patrons': 'on' },

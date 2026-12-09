@@ -438,7 +438,7 @@ describe('weaponFigures with descending AC (A4)', () => {
     // Purpose: with descending AC and a rule that sets every weapon's die (of-8) plus a patch's −1, the line reads the target number, then the rule's die less the patch, then the rule's reason.
     const rulesSets = [{ attack: { weaponDamage: 'd6' } }];
     const options = { direction: 'descending' as const, targetLabel: 'THAC0', damageReason: 'All weapons d6', damageDelta: -1 };
-    expect(weaponFigures({ weapon: { damage: '1d8' }, weaponTags: ['Melee'] }, scores, lantern, 1, rulesSets, options)).toBe('THAC0 18, d6−1, All weapons d6');
+    expect(weaponFigures({ category: 'weapon', weapon: { damage: '1d8' }, weaponTags: ['Melee'] }, scores, lantern, 1, rulesSets, options)).toBe('THAC0 18, d6−1, All weapons d6');
   });
 });
 
@@ -448,8 +448,8 @@ describe('no damage figure, no die (pp-7)', () => {
   const rulesSets = [{ attack: { weaponDamage: 'd6' } }];
   const lantern = { progression: [{ level: 1, attackBonus: 1 }] };
   const scores = { 'abilityModifiers.STR': { melee: 1 } };
-  const net = { weapon: {}, weaponTags: ['Missile'] };
-  const sword = { weapon: { damage: '1d8' }, weaponTags: ['Melee'] };
+  const net = { category: 'weapon', weapon: {}, weaponTags: ['Missile'] };
+  const sword = { category: 'weapon', weapon: { damage: '1d8' }, weaponTags: ['Melee'] };
   const reason = { damageReason: 'All weapons d6' };
 
   // Purpose: At hand's line for a net shows no die and no reason, while a sword shows the rule's die with its reason.
@@ -468,8 +468,8 @@ describe('no damage figure, no die (pp-7)', () => {
 
   // Purpose: the die the mode sheet takes (ruleDamage) is none for a net, and the rule's with a patch's delta for a sword.
   it('gives the mode sheet no die for a net', () => {
-    expect(ruleDamage(rulesSets, 0, net.weapon)).toBeNull();
-    expect(ruleDamage(rulesSets, -1, sword.weapon)).toBe('d6−1');
+    expect(ruleDamage(rulesSets, 0, net)).toBeNull();
+    expect(ruleDamage(rulesSets, -1, sword)).toBe('d6−1');
   });
 });
 
@@ -588,7 +588,7 @@ describe('weaponBreakdown', () => {
   // Purpose: with descending AC the rows read as target numbers, and a rule's die is named by its reason.
   it("reads target numbers with descending AC, and names the rule that sets the die", () => {
     const rulesSets = [{ attack: { weaponDamage: 'd6' } }];
-    const axe = { weapon: { damage: '1d8' }, weaponTags: ['Melee'] };
+    const axe = { category: 'weapon', weapon: { damage: '1d8' }, weaponTags: ['Melee'] };
     expect(weaponBreakdown(axe, scores, lantern, 1, rulesSets, { ...names, direction: 'descending', damageReason: 'All weapons d6' })).toEqual([
       { label: 'Lantern Warden at level 1', value: '19' },
       { label: 'Melee, STR +1', value: '18' },

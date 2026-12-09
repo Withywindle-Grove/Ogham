@@ -53,7 +53,7 @@ import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
-import { choiceInPlay, choicesWithPackKeys, forgetCampaignSetting, loadCampaignSetting, ruleChoiceKeys, type CampaignSetting } from './campaignSetting.ts';
+import { choiceInPlay, choicesWithPackKeys, forgetCampaignSetting, loadCampaignSetting, ownEntriesOf, ruleChoiceKeys, type CampaignSetting } from './campaignSetting.ts';
 import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -352,7 +352,7 @@ export function RulesForCampaign({
   // change, then a toast with Undo, which puts back only the keys this change moved. Blocked on a retired campaign.
   function allowPart(link: CampaignPack, part: SupplementPart, allowed: boolean) {
     if (retired) return toast({ text: RETIRED_WORDS });
-    const entries = setting?.all.filter((e) => e.packId === link.packId) ?? [];
+    const entries = ownEntriesOf(setting, link.packId);
     void allowWith(link.id, (choices) => withPartAllowed(choices, part, allowed, entries)).then((saved) => {
       if (!saved) return;
       // Switched off, the toast names who holds something from it (#328; 56-3): "Wren and Pell use it."
@@ -437,7 +437,7 @@ export function RulesForCampaign({
     ...(link.groups ? { groups: link.groups } : {}),
     ...(link.prefers ? { prefers: link.prefers } : {}),
     ...(link.requires ? { requires: link.requires } : {}),
-    entries: setting!.all.filter((e) => e.packId === link.packId),
+    entries: ownEntriesOf(setting, link.packId),
   });
   // An option extending another pack's (of-1) shows on its base's row, its choices labelled by pack.
   const sources: (RuleSource & { link: CampaignPack })[] = withExtends(links.map((link) => ({
@@ -455,7 +455,7 @@ export function RulesForCampaign({
           supplement: {
             parts: link.parts,
             ...(link.groups ? { groups: link.groups } : {}),
-            entries: setting!.all.filter((e) => e.packId === link.packId),
+            entries: ownEntriesOf(setting, link.packId),
             writtenFor: writtenForWords(link.prefers, links.map((l) => ({ refId: l.refId ?? null, name: l.name }))),
             ...(link.requires ? { requires: link.requires } : {}),
             ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),

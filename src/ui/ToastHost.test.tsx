@@ -157,6 +157,34 @@ describe('the toast over an open pop-up', () => {
     );
     expect(host().classList.contains('toast-host--lifted')).toBe(false);
   });
+
+  // Purpose: the toast rises over a page's Add item (#807, frame 71-A4) only while no pop-up hides that page; with a
+  // pop-up open the page's button is covered, so the toast stays at the screen's foot (docs/06, Toast).
+  it('rises over the page’s Add item only while no pop-up is open over the page', async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1180);
+    const box = (top: number, bottom: number) => ({ x: 0, y: top, top, left: 0, width: 343, height: bottom - top, right: 343, bottom, toJSON: () => ({}) }) as DOMRect;
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('toast')) return box(700, 760);
+      if (this.hasAttribute('data-toast-clear')) return box(720, 764);
+      return real.call(this);
+    });
+    const page = (popUp: boolean) => (
+      <ToastHost>
+        <button type="button" data-toast-clear>
+          Add item
+        </button>
+        {popUp && <Sheet asks={false} />}
+        <NoticeToast message="Added the Bronze ring." />
+      </ToastHost>
+    );
+    const { rerender } = render(page(false));
+    expect(host().classList.contains('toast-host--clear')).toBe(true);
+    rerender(page(true));
+    // The host hears the pop-up open a moment later.
+    await act(async () => undefined);
+    expect(host().classList.contains('toast-host--clear')).toBe(false);
+  });
 });
 
 // The Pack tab's dress (K29; frame PK4b draws its toasts in the book's text face).

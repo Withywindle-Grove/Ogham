@@ -34,7 +34,7 @@
    "Pick 2") and a field group's legend ("Who they are", "Body"). */
 .book-type :is(.pick-group__title, .campaign-fields__legend) {
   font-family: var(--font-book-text);
-  font-weight: var(--weight-book-subhead);
+  font-weight: var(--weight-book-name);
   font-size: var(--text-20);
   font-variant: normal;
   letter-spacing: normal;
@@ -469,6 +469,20 @@ body:has(.creation-step__bar--app) .top-row {
   vertical-align: -3px;
 }
 
+/* A row whose entry has nothing more (cef-9; frame 70-F4): its name is text, not a button, and the ⓘ's room stays
+   empty (the same icon, unseen) so the name lines up with its neighbours'. */
+.pick-row__body--text {
+  cursor: auto;
+}
+
+.pick-row__no-info .icon {
+  visibility: hidden;
+}
+
+.pick-row--lines:has(.pick-row__body--text) .pick-row__lines {
+  cursor: auto;
+}
+
 .pick-row__blurb {
   color: var(--muted);
   font-size: var(--text-14);
@@ -587,6 +601,22 @@ body:has(.creation-step__bar--app) .top-row {
   column-gap: var(--space-2);
 }
 
+/* An entry in the book format beside the step (a wide screen): 8 px under the head row and between its lines, as in
+   its pop-up (finding 2 and 4 of page 70); ✕ level with the name's first line, as `.dialog__head` sets it, so a
+   two-line name runs on under it (frame F3). */
+.entry-panel:has(> .entry-panel__head > .book-heading) {
+  gap: var(--space-2);
+}
+
+.entry-panel__head:has(> .book-heading) {
+  align-items: start;
+}
+
+.entry-panel__head > .book-heading {
+  padding-block-start: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
 .entry-panel__name {
   margin: 0;
   font-family: var(--font-heading);
@@ -679,7 +709,6 @@ body:has(.creation-step__bar--app) .top-row {
   display: flex;
   justify-content: flex-end;
   padding-block-start: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 /* The act after a line (pp-33; page 66, 66-A1): one plain button on its own row under the line, about 12 px from the
@@ -1987,15 +2016,13 @@ body:has(.creation-step__bar--app) .top-row {
   overflow-wrap: anywhere;
 }
 
-/* An entry in the book format (dec-10 S3; cs-4, ds-8; pictures creation/final 16-A2, 16-A2b, 18-C3, 20-E2, 21-F6):
-   inside creation's book type only (`BookBody`, `BookTable` in creation.tsx). */
+/* An entry's name in the book format (dec-10 S3; cs-4; cef-2, page 70 frames A1, D1 to D4, F1 to F5): Bitter 700 in its
+   own case, in the book label's red, 24 px; the one red heading in the card. */
 .book-heading {
   font-family: var(--font-book-text);
-  font-weight: var(--weight-book-heading);
+  font-weight: var(--weight-book-name);
   font-size: var(--text-24);
   line-height: var(--line-heading);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: var(--book-label);
 }
 
@@ -2013,16 +2040,6 @@ body:has(.creation-step__bar--app) .top-row {
 }
 
 /* `.book-line`, `.book-line--sub` and `.book-subhead` live in bookFaces.css, shared with the Scene's pop-ups (P10). */
-
-/* A trait entry's Powers (mg-12; frames 68-E1, 68-E2): the label on its own line, then one line a power, under it. */
-.trait-powers {
-  flex-basis: 100%;
-}
-
-.trait-powers__line {
-  display: block;
-  margin: 0 0 var(--space-1);
-}
 
 .book-list {
   margin: 0 0 var(--space-2);
@@ -2050,7 +2067,10 @@ body:has(.creation-step__bar--app) .top-row {
 }
 
 /* A table in the book's style (ds-8): the filled title bar, the head row over its rule, the rows banded. */
+/* It never shrinks in a pop-up's column: a box that scrolls sideways would otherwise give up its height when the entry
+   is taller than the sheet (a long name on a phone), leaving a sliver; the card scrolls instead. */
 .book-table__box {
+  flex-shrink: 0;
   max-inline-size: 100%;
   margin: var(--space-2) 0;
   overflow-x: auto;
@@ -2071,7 +2091,7 @@ body:has(.creation-step__bar--app) .top-row {
   font-family: var(--font-book-descriptor);
   font-weight: var(--weight-book-descriptor);
   font-size: var(--text-16);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-book-bar);
   text-transform: uppercase;
 }
 

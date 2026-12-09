@@ -12,7 +12,7 @@ import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modu
 import { groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { categoryWord } from '../modules/library/categoryWord.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
+import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { lineInPlay, offReasonOf, type CampaignSetting } from './campaignSetting.ts';
 import { asItem, equippedProblems, loadEquipContext, type EquipContext, type EquipSheet } from './EquipWarning.tsx';
@@ -388,7 +388,11 @@ export function CarrierItems({
                   const offReason = offReasonOf(line.name, now.off);
                   // A weapon's modes (ah-3, G-211): the one in use feeds the figure, its parts and the rules that bear; its
                   // stack is looked for in everything the character carries.
-                  const item = { ...(entry?.data ?? {}), ...line.details, category: line.category };
+                  // Its base rides along (pp-6, #561), so the rule die reads the category through it, as the class's list does.
+                  const baseId = (line.details as Record<string, unknown>).baseId;
+                  // Found as the equip check finds it (asItem's lookup): through a rename, else none.
+                  const base = entryByRef(setting?.all, 'item', baseId)?.data ?? null;
+                  const item = { ...(entry?.data ?? {}), ...line.details, category: line.category, ...(base ? { base } : {}) };
                   const modes = atHand ? weaponModesOf(item) : null;
                   // The chosen mode is the line's own (Design on #569: shared and logged).
                   const state = modes ? modeState(modes, line.modeId ?? null, allLines, carrier.actorId) : null;
@@ -473,7 +477,7 @@ export function CarrierItems({
                     inflicts={inflicts}
                     modeView={state}
                     // A rule's every-weapon die (of-8) with this line's patch deltas: the die the Attack sheet rolls.
-                    ruleDamage={ruleDamage(setting?.rulesSets ?? [], now.damageDelta ?? 0, (item as Record<string, unknown>).weapon)}
+                    ruleDamage={ruleDamage(setting?.rulesSets ?? [], now.damageDelta ?? 0, item)}
                     tiny={tiny}
                     isNew={isNew.has(line.id)}
                     note={rowNote?.(line) ?? null}

@@ -68,7 +68,7 @@ const qtyOf = async (id: string) => (await world.admin.from('inventory_lines').s
 const campOf = async (t: Fresh, person: Person = world.gm) => (await loadCamps(asDb(person), t.campaignId, t.trip, 0))?.get(1) ?? null;
 async function undoLatest(person: Person, t: Fresh, type: string) {
   const user = await userOf(person);
-  const eventId = await latestChange(asDb(person), t.campaignId, type, user.id);
+  const eventId = await latestChange(asDb(person), t.campaignId, type, user.id, null);
   return runCommand(registry, asDb(person), user, undoChange, { campaignId: t.campaignId, eventId: eventId!, authorUserId: user.id });
 }
 

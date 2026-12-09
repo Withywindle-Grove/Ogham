@@ -131,6 +131,57 @@ describe('the check a move asks for', () => {
     expect(throughCheckOf(ALL, 'pack-reed', 'nowhere', [])).toBeNull();
     expect(throughCheckOf(ALL, 'pack-reed', null, [])).toBeNull();
   });
+
+  // Purpose (#555; spec reader-faults, "The crossing reads through the rename"): an obstacle's `through` stored before an
+  // Update renamed the place still finds that place, by its old id, through the one rename reader ways and `opensAfter`
+  // use; the Then line keeps "with the breakwater's chance: 2 in 6", the same answer as before the Update.
+  it('lends the chance of a place the crossing names by its old id', () => {
+    const renamed = entry('sea-wall', 'The breakwater', { parentId: 'harbour', replaces: ['breakwater'], encounterCheck: { chance: { die: 'd6', on: [1, 2] }, tableId: 'harbour-encounters' } });
+    const before = throughCheckOf(ALL, 'pack-reed', 'breakwater', []);
+    const after = throughCheckOf([harbour, renamed, wreck, jetty], 'pack-reed', 'breakwater', []);
+    expect(after).toEqual({ placeName: 'The breakwater', chance: { die: 'd6', on: [1, 2] } });
+    expect(after).toEqual(before);
+    expect(thenWords({ name: 'Encounter check', chance: null }, after)).toBe('Encounter check, with the breakwater’s chance: 2 in 6.');
+    // A chain loaded from the pack (loadPlaceChain) carries the old ids judged across the whole pack.
+    const loaded: ChainEntry = { ...renamed, data: { ...renamed.data, replaces: undefined }, oldIds: ['breakwater'] };
+    expect(throughCheckOf([loaded, harbour], 'pack-reed', 'breakwater', [])).toEqual(before);
+    // The new id still finds it.
+    expect(throughCheckOf([harbour, renamed], 'pack-reed', 'sea-wall', [])).toEqual(before);
+  });
+
+  // Purpose (#555): the chance is the renamed place's current one, so a pack that changed it in the Update shows the
+  // new chance.
+  it('lends the renamed place’s current chance', () => {
+    const changed = entry('sea-wall', 'The sea wall', { parentId: 'harbour', replaces: ['breakwater'], encounterCheck: { chance: { die: 'd6', on: [1, 2, 3] } } });
+    expect(throughCheckOf([harbour, changed], 'pack-reed', 'breakwater', [])).toEqual({ placeName: 'The sea wall', chance: { die: 'd6', on: [1, 2, 3] } });
+  });
+
+  // Purpose (#555): a `through` naming a place that is gone, and that no place lists in its `replaces`, lends no chance,
+  // as today; nor does an old id two places both claim (the rename reader gives it to neither).
+  it('lends no chance from a place that is gone', () => {
+    const renamed = entry('sea-wall', 'The breakwater', { parentId: 'harbour', replaces: ['breakwater'], encounterCheck: { chance: { die: 'd6', on: [1, 2] } } });
+    expect(throughCheckOf([harbour, renamed], 'pack-reed', 'old-pier', [])).toBeNull();
+    const rival = entry('mole', 'The mole', { parentId: 'harbour', replaces: ['breakwater'], encounterCheck: { chance: { die: 'd6', on: [1] } } });
+    expect(throughCheckOf([harbour, renamed, rival], 'pack-reed', 'breakwater', [])).toBeNull();
+    // Another pack's place of that old id is not this pack's.
+    expect(throughCheckOf([{ ...renamed, packId: 'pack-other' }], 'pack-reed', 'breakwater', [])).toBeNull();
+  });
+
+  // Purpose (#555; user stories 2 and 4): a GM's switch on the renamed place, stored under its old id before the Update
+  // or its new id after, still counts for that place; and the crossing gives the same answer as before the rename.
+  it('reads a switch on the renamed place, before and after the rename', () => {
+    const own = { chance: { die: 'd6', on: [1, 2] }, replacesScheduled: true, when: 'eachMove' };
+    const old = entry('breakwater', 'The breakwater', { parentId: 'harbour', encounterCheck: own });
+    const renamed = entry('sea-wall', 'The breakwater', { parentId: 'harbour', replaces: ['breakwater'], encounterCheck: own });
+    const switchOn = (entryId: string): RuleSwitch => ({ packId: 'pack-reed', entryId, ruleId: 'encounterCheck', which: 'inForce', value: false });
+    for (const stored of ['breakwater', 'sea-wall']) {
+      const switches = [switchOn(stored)];
+      const chain = chainOf([harbour, renamed], 'pack-reed', 'sea-wall');
+      expect(placeCheckOf(chain, switches)?.inForce).toBe(false);
+      expect(throughCheckOf([harbour, renamed], 'pack-reed', 'breakwater', switches)).toEqual(throughCheckOf([harbour, old], 'pack-reed', 'breakwater', [switchOn('breakwater')]));
+    }
+    expect(throughCheckOf([harbour, renamed], 'pack-reed', 'breakwater', [switchOn('breakwater')])).toEqual({ placeName: 'The breakwater', chance: { die: 'd6', on: [1, 2] } });
+  });
 });
 
 describe('the queue of proposed ways (mc-42a, dp-4)', () => {

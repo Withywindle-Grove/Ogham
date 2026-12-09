@@ -7,7 +7,7 @@
 //      "You can't change this now.", no Undo, no Try again (pst-1; P7b ⚑ 1, C).
 //   3. A3: a Take refused because someone changed it first: the thing back in the stash, "Someone changed this first."
 //   4. A4: a spend refused because the purse holds less by then: the coin back with the fade, "Someone changed this
-//      first. It's 8 herons now."
+//      first. It's 8 herons now." The error toast stands just above Add item, never over it (#807).
 //   5. B1, P2: a put-in and a spend both waiting: after a second the dashed "waiting" tag after the stash's count and
 //      after the coin (pst-2; none beside hit points, P7b ⚑ 2); the toast is the newest tap's.
 //   6. D4: no answer: at 10 s the hit points go back, with the fade, and "Not saved: the server didn't answer." (pst-9).
@@ -136,6 +136,11 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('alert')).toHaveText("Someone changed this first. It's 8 herons now.");
       await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ })).toBeVisible();
       await expect(page.locator('.pack__coin .value-return')).toBeAttached();
+      // The Pack's foot is on screen here, under where the toast stands by itself: the toast rises clear of Add item.
+      const add = await page.getByRole('button', { name: 'Add item' }).boundingBox();
+      const toast = await page.locator('.toast-host > .toast').boundingBox();
+      expect(add && toast).toBeTruthy();
+      if (add && toast) expect(toast.y + toast.height).toBeLessThanOrEqual(add.y);
       await fadeShots(page, `71-A4-spend-refused-tablet-${scheme}`);
     });
 

@@ -195,6 +195,25 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     await waitFor(async () => expect((await eye('The lantern')).getAttribute('aria-checked')).toBe('true'));
   });
 
+  // Purpose (seam 2, #711; review of #784, finding 4): Undo on one part's show hides that part again and leaves another
+  // part of the same place shown after it.
+  it('Undo on one part’s show leaves a later show of another part', async () => {
+    const at = await inTown();
+    await chapelMadeAndShown();
+    show(at);
+    const user = await openChapel();
+    await user.click(await eye('The lantern'));
+    await screen.findByText('Shown to players: The lantern');
+    // Meanwhile the GM shows the chapel's description (another part, the same kind of change), after the lantern.
+    const visit = (await loadGroupPlaces(world.db, campaign, at.trip))!.get(1)!;
+    const description = world.tables.place_pieces.find((pc) => String(pc.body).startsWith('A squat stone chapel'))!;
+    expect(await runCommand(registry, world.db, gm(), showTownPiece, { campaignId: campaign, visitId: visit.id, pieceId: String(description.id) })).toMatchObject({ ok: true });
+    const shownIds = () => world.tables.town_piece_shows.filter((s) => s.shown === true && !s.undone).map((s) => s.piece_id);
+    expect(shownIds()).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(shownIds()).toEqual([description.id]));
+  });
+
   // Purpose (tri-4): if the part's show fails after the row was shown, the row is put back and the toast says why.
   it('puts the row back when the part can’t be shown', async () => {
     show(await inTown());

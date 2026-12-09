@@ -61,6 +61,10 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
 
+**Every sub-agent prompt in this repo also carries two lines** (retro of the reader faults loop, finding 5: a pass cut off by the usage limit handed back nothing, and the review waited about 10 hours for a full re-run):
+- "You have a budget of about 100 tool calls. Near it, stop and hand back what you have, with a list of what you did not reach."
+- "Before you call a database test or a layout check 'not run', read the tip's check runs (`gh api repos/<owner>/<repo>/commits/<sha>/check-runs`) or the files the brief names: CI runs them." Where the reviewer has no `gh`, give it the check runs as a file.
+
 **Standards sub-agent prompt** should include:
 
 - The full diff command and commit list.

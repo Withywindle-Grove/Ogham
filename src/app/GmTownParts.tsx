@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { townRow } from '../modules/expedition/townPartShow.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
@@ -132,7 +133,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
   };
 
   const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, townRow(place.id)));
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -342,7 +343,8 @@ export function SafetyAndEncounters({
     show({
       text: flipToastWords(switches, which, on),
       onUndo: () =>
-        void undoLatest(registry, db, user, campaign.id, command.name).then((result) => {
+        // Any row (#711): Out and about today and Active tonight are the campaign's own two switches, one of each.
+        void undoLatest(registry, db, user, campaign.id, command.name, null).then((result) => {
           onChanged();
           const notUndone = whyNotUndone(result);
           if (notUndone) show({ text: notUndone, error: true });

@@ -1,0 +1,3 @@
+- 2026-12-09 — [ui] The Pack's rows show the weight at the right of the name's line and one quiet line under the name: state words, then the item's description, cut at one line (pir-1, page 76) — Francis asked to read weights at a glance and see what a thing is without opening it; one line keeps the list as long as before
+- 2026-12-09 — [words] Small gear shows "small" where a row's weight goes; a weightless tiny thing keeps "—" (pir-2) — a dash read as a missing weight, the complaint of F-021
+- 2026-12-09 — [process] Scope: the Pack row change goes in fixes loop 3; column heads and sort stay in the Pack tab loop (pir-3) — screen only, cheap, seen every session

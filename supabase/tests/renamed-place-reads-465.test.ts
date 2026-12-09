@@ -132,7 +132,7 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   const knowledge = async () => ((await loadPlayersKnowledge(asDb(world.playerA), campaignId)) ?? []).map((k) => `${k.placeName}: ${k.section.heading}`).sort();
   const share = (entryId: string, sectionAt: number, on: boolean) => ok(setKnowledgeShare, { campaignId, group: 1, packId, entryId, sectionAt, share: on });
   const undoNewest = async () => {
-    const eventId = await latestChange(asDb(world.gm), campaignId, 'placeKnowledge.eye', world.gm.id);
+    const eventId = await latestChange(asDb(world.gm), campaignId, 'placeKnowledge.eye', world.gm.id, null);
     if (!eventId) throw new Error('nothing to undo');
     await ok(undoChange, { campaignId, eventId, authorUserId: world.gm.id });
   };

@@ -6,7 +6,7 @@
 //   gets the Player screen's Use row and dots; one without uses has no dots and no Use row.
 //   A power's spell resolves into another attached pack's spells, and its row opens the power's text and the spell.
 //   A power with uses named like the class's own (Steady flame) stays with the class: it shows once.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -116,6 +116,32 @@ describe('a trait-list entry’s powers (T9, G-213)', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Still water' }));
     expect(sheet.getByText('Stand unseen in the reeds for a turn.')).toBeTruthy();
     expect(sheet.getByText('Reed lamp')).toBeTruthy();
+  });
+
+  // #706 (CEF3; spec creation-entry-format, "Powers as the Advantages are"): the Powers list is the pick step's only; on
+  // the full sheet each power is still its own Abilities row, the same rows as before, and the sign's own entry there
+  // has no Powers list and no "In short".
+  it('the Powers list leaves the sheet as it was: each power its own Abilities row, none in the sign’s entry', async () => {
+    const { me } = heronWorld();
+    const user = await openPlayer(me);
+    await openFullSheetFromMenu(user);
+    const abilities = await screen.findByRole('region', { name: 'Abilities' });
+    const rowNames = within(abilities)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    for (const power of ['Still water', "Heron's patience"]) expect(rowNames.filter((n) => n!.startsWith(power))).toHaveLength(1);
+    expect(rowNames.filter((n) => n!.startsWith('Steady flame'))).toHaveLength(1);
+    // The sign opens from its Details value and from its chip in Traits (#691); neither entry lists Powers.
+    const opens = screen.getAllByRole('button', { name: 'Grey heron: open its entry' });
+    expect(opens).toHaveLength(2);
+    for (const at of [0, 1]) {
+      await user.click(screen.getAllByRole('button', { name: 'Grey heron: open its entry' })[at]!);
+      const sign = await screen.findByRole('dialog', { name: 'Grey heron' });
+      expect(within(sign).queryByText('Powers')).toBeNull();
+      expect(within(sign).queryByText('In short')).toBeNull();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Grey heron' })).toBeNull());
+    }
   });
 
   it('a power with uses gets the Player screen’s Use row; one without uses gets none', async () => {

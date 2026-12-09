@@ -29,8 +29,8 @@ import { isGm, runCommand, type Command, type CurrentUser } from '../core/comman
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoChange, undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { undoChange, undoLatest, type ChangeTarget } from '../core/undo.ts';
+import { rowOf, whyNotUndone } from './undoWords.ts';
 import { setHp } from '../modules/characters/hp.ts';
 import { wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
@@ -209,6 +209,11 @@ import { entryByRef } from '../modules/library/stack.ts';
 
 /** An item line that recharges on a timer, as the GM's device read it. */
 type RechargeItem = Awaited<ReturnType<typeof loadRecharging>>[number];
+
+/** Any row (#711): the campaign has one clock, one session and one expedition at a time, so the newest change is the strip's own. */
+const WHOLE_CAMPAIGN = null;
+/** Any row (#711): Undo of a step that opened camps takes them back one by one, each the newest camp still open. */
+const ANY_CAMP = null;
 
 export function SceneTime({
   db,
@@ -916,9 +921,14 @@ export function SceneTime({
     return result.value;
   }
 
-  /** Undoes this person's newest change of a kind (the same Undo as the log). */
-  async function undoNewest(type: string, then?: () => void) {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
+  // The campaign's settings are its own row (#711): a settings toast's Undo takes back a change to them, never another row's.
+  const settingsRow = { table: 'campaigns', id: campaign.id };
+  /**
+   * Undoes this person's newest change of a kind on one row (#711; the same Undo as the log): a check's result, a pin, a
+   * reminder; `WHOLE_CAMPAIGN` for what the campaign has one of (its clock, session, expedition, town switches).
+   */
+  async function undoNewest(type: string, on: ChangeTarget | null, then?: () => void) {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on));
     setVersion((v) => v + 1);
     logChanged();
     if (notUndone) show({ text: notUndone, error: true });
@@ -1041,7 +1051,7 @@ export function SceneTime({
     const saved = await act(updateCampaign, { campaignId: campaign.id, settings: { ...(settings ?? {}), calendarStart: { month: next.month, day: next.day } } as Json });
     if (saved === null) return false;
     setSettings((s) => ({ ...(s ?? {}), calendarStart: { month: next.month, day: next.day } }));
-    if (toast) show({ text, onUndo: () => void undoNewest('campaign.update') });
+    if (toast) show({ text, onUndo: () => void undoNewest('campaign.update', settingsRow) });
     return true;
   }
 
@@ -1051,7 +1061,7 @@ export function SceneTime({
     const saved = await act(setStartTime, { campaignId: campaign.id, start: next, clock, units });
     if (saved === null) return false;
     setSettings((s) => ({ ...(s ?? {}), startTime: { hour: next.hour, minute: next.minute } }));
-    if (toast) show({ text: `The first day starts at ${startTimeWords(next)}`, onUndo: () => void undoNewest('time.start') });
+    if (toast) show({ text: `The first day starts at ${startTimeWords(next)}`, onUndo: () => void undoNewest('time.start', WHOLE_CAMPAIGN) });
     return true;
   }
 
@@ -1067,12 +1077,12 @@ export function SceneTime({
       if (!(await saveStart(next.date, undefined, false))) return false;
       if (!(await saveStartTime(time, false))) {
         // The date saved and the hour didn't: the date keeps its own toast and Undo.
-        show({ text: `The calendar starts on ${startWords(months, next.date)}`, onUndo: () => void undoNewest('campaign.update') });
+        show({ text: `The calendar starts on ${startWords(months, next.date)}`, onUndo: () => void undoNewest('campaign.update', settingsRow) });
         return false;
       }
       show({
         text: `The calendar starts on ${startWords(months, next.date)}; the first day starts at ${startTimeWords(time)}`,
-        onUndo: () => void undoNewest('time.start', () => void undoNewest('campaign.update')),
+        onUndo: () => void undoNewest('time.start', WHOLE_CAMPAIGN, () => void undoNewest('campaign.update', settingsRow)),
       });
       return true;
     }
@@ -1202,7 +1212,7 @@ export function SceneTime({
     // at once: the step's toast says it first and its one Undo takes back both, the step then the start.
     const season = seasonSaved.current;
     seasonSaved.current = null;
-    const undo = season ? () => void undoClock().then(() => undoNewest('campaign.update')) : () => void undoClock();
+    const undo = season ? () => void undoClock().then(() => undoNewest('campaign.update', settingsRow)) : () => void undoClock();
     // A light that burnt out with the move is not an item of "Waiting for you" (st-1, S8b): the step's toast says it, and
     // the log keeps its line ("Torch burnt out."). Without the panel (a town) it stays a line on the card, as before.
     const ended = panelOn && gm && !compact ? fresh.filter((l) => l.key.startsWith('light-out:')).map((l) => `${l.name}.`) : [];
@@ -1282,7 +1292,7 @@ export function SceneTime({
     // The reminders that fell due in the gap, merged into one card with counts.
     const due = dueOnJump(schedules, now, now + seconds);
     if (gm && due.length > 0) addToCard(cardFrom({ prompts: [], rest: null, reminders: due, to: now + seconds }, { info: scheduleInfo }), words.startsWith('to ') ? `To ${words.slice(3)}` : words);
-    show({ text: words.startsWith('to ') ? `Moved on ${words}` : `${words.charAt(0).toUpperCase()}${words.slice(1)} passed`, onUndo: () => void undoNewest('time.downtime') });
+    show({ text: words.startsWith('to ') ? `Moved on ${words}` : `${words.charAt(0).toUpperCase()}${words.slice(1)} passed`, onUndo: () => void undoNewest('time.downtime', WHOLE_CAMPAIGN) });
   }
 
   // The card's buttons --------------------------------------------------------------------------------------------
@@ -1312,7 +1322,7 @@ export function SceneTime({
     show({
       text: `${line.name}: ${outcome === 'miss' ? 'a miss' : rollsTable(line) ? 'to roll on its table' : 'a hit'}${next ? `, ${next}` : ''}${result.revealed ? ', players see it' : ''}`,
       onUndo: () =>
-        void undoNewest(command.name, () => {
+        void undoNewest(command.name, { table: 'check_results', id: result.id }, () => {
           setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
           setHit(null);
           setTablesOpen(null);
@@ -1334,7 +1344,7 @@ export function SceneTime({
       show({
         text: tapToast(tap),
         onUndo: () =>
-          void undoNewest('check.setRoll', () => {
+          void undoNewest('check.setRoll', { table: 'check_results', id: saved.id }, () => {
             unlight();
             setHit((h) => (h ? { ...h, result: { ...before, version: saved.version + 1 } } : h));
             setRecorded((m) => new Map(m).set(hit.line.key, before.rowText ? `Hit: ${before.rowText}` : 'Hit'));
@@ -1344,7 +1354,7 @@ export function SceneTime({
     }
     const read = await act(readTableByHand, { campaignId: campaign.id, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
     if (!read) return unlight();
-    show({ text: tapToast(tap), onUndo: () => void undoNewest('tables.readByHand', unlight) });
+    show({ text: tapToast(tap), onUndo: () => void undoNewest('tables.readByHand', rowOf('table_reads', read), unlight) });
   }
 
   /** B2: a pin in the Table library › (prep), for this session, or the next between sessions; Undo from the toast. */
@@ -1353,14 +1363,14 @@ export function SceneTime({
     if (on) {
       const made = await act(pinTable, { campaignId: campaign.id, tableId });
       if (!made) return;
-      show({ text: `Pinned ${name} for ${session ? 'this' : 'the next'} session`, onUndo: () => void undoNewest('tables.pin') });
+      show({ text: `Pinned ${name} for ${session ? 'this' : 'the next'} session`, onUndo: () => void undoNewest('tables.pin', rowOf('table_pins', made)) });
       return;
     }
     const pin = pins?.find((p) => p.tableId === tableId);
     if (!pin) return;
     const done = await act(unpinTable, { campaignId: campaign.id, pin });
     if (!done) return;
-    show({ text: `Unpinned ${name}`, onUndo: () => void undoNewest('tables.unpin') });
+    show({ text: `Unpinned ${name}`, onUndo: () => void undoNewest('tables.unpin', { table: 'table_pins', id: pin.id }) });
   }
 
   /** Reveal (ruled 2026-10-29): the GM shows one secret result to the players now; logged, with Undo. */
@@ -1369,7 +1379,7 @@ export function SceneTime({
     const shown = await act(revealCheck, { campaignId: campaign.id, result: hit.result });
     if (!shown) return;
     setHit({ line: hit.line, result: shown });
-    show({ text: `Showed the players ${hit.line.name}`, onUndo: () => void undoNewest('check.reveal', () => setHit((h) => (h ? { ...h, result: { ...h.result, revealed: false, version: h.result.version + 1 } } : h))) });
+    show({ text: `Showed the players ${hit.line.name}`, onUndo: () => void undoNewest('check.reveal', { table: 'check_results', id: hit.result.id }, () => setHit((h) => (h ? { ...h, result: { ...h.result, revealed: false, version: h.result.version + 1 } } : h))) });
   }
 
   /**
@@ -1388,7 +1398,7 @@ export function SceneTime({
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
-      onUndo: () => void undoNewest('encounter.start', taken.length > 0 ? () => void showAgain(taken) : undefined),
+      onUndo: () => void undoNewest('encounter.start', { table: 'waiting_encounters', id: card.encounter.id }, taken.length > 0 ? () => void showAgain(taken) : undefined),
     });
   }
 
@@ -1405,7 +1415,7 @@ export function SceneTime({
     setHit((h) => (h && h.result.id === saved.id ? { ...h, result: saved } : h));
     show({
       text: `${tap.roll}: ${tap.words}${shown ? '. Players still see the earlier words.' : ''}`,
-      onUndo: () => void undoNewest('check.setRoll', () => setHit((h) => (h && h.result.id === before.id ? { ...h, result: { ...before, version: saved.version + 1 } } : h))),
+      onUndo: () => void undoNewest('check.setRoll', { table: 'check_results', id: saved.id }, () => setHit((h) => (h && h.result.id === before.id ? { ...h, result: { ...before, version: saved.version + 1 } } : h))),
     });
   }
 
@@ -1477,7 +1487,7 @@ export function SceneTime({
       return;
     }
     setDismissedHere((was) => ({ ...was, [made.id]: line }));
-    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss') });
+    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss', rowOf('check_dismissals', made)) });
   }
 
   async function rechargeNow(line: CardLine, item: RechargeItem, amount: number, roll?: string) {
@@ -1493,7 +1503,9 @@ export function SceneTime({
     });
     if (done === null) return;
     setCard((c) => takeOne(c, line.key));
-    show({ text: `Recharged ${item.name} by ${amount}`, onUndo: () => void undoNewest('inventory.recharge') });
+    // Hidden charges are counted on the line's secret row (same id); the line itself may not change, so the event is there.
+    const on = { table: row.charges_hidden === true ? 'inventory_line_secrets' : 'inventory_lines', id: item.lineId };
+    show({ text: `Recharged ${item.name} by ${amount}`, onUndo: () => void undoNewest('inventory.recharge', on) });
   }
 
   const party = marchers.map((m) => ({ id: m.id, campaignId: m.campaignId, ownerUserId: m.ownerUserId }));
@@ -1516,7 +1528,7 @@ export function SceneTime({
       return;
     }
     const done = await act(callRest, { character: own[0]! });
-    if (done) show({ text: 'You called a rest for the group. Everyone answers Rest or Push on.', onUndo: () => void undoNewest('rest.call') });
+    if (done) show({ text: 'You called a rest for the group. Everyone answers Rest or Push on.', onUndo: () => void undoNewest('rest.call', rowOf('character_rests', done)) });
   }
 
   /** "Wren called a rest." for a flow called out of turn. */
@@ -1697,7 +1709,7 @@ export function SceneTime({
     const done = await act(endDowntime, { campaignId: campaign.id });
     if (!done) return;
     setDowntimeBegan('none');
-    show({ text: 'Downtime ended, back to adventure time', onUndo: () => void undoNewest('downtime.end') });
+    show({ text: 'Downtime ended, back to adventure time', onUndo: () => void undoNewest('downtime.end', WHOLE_CAMPAIGN) });
   }
 
   /**
@@ -1724,7 +1736,7 @@ export function SceneTime({
     // One or the other (sm-1): a turn-on puts the other half out too, at once (the command did the same in the database).
     const before = switches;
     setSwitches((s) => afterFlip(s, which, on));
-    show({ text: flipToastWords(before, which, on), onUndo: () => void undoNewest(command.name) });
+    show({ text: flipToastWords(before, which, on), onUndo: () => void undoNewest(command.name, WHOLE_CAMPAIGN) });
   }
 
   /** Travelling in darkness (S2-7): kept with the campaign's settings, so players' screens follow it; logged, with Undo. */
@@ -1732,7 +1744,7 @@ export function SceneTime({
     const saved = await act(updateCampaign, { campaignId: campaign.id, settings: { ...(settings ?? {}), travellingInDarkness: on } as Json });
     if (saved === null) return;
     setSettings((s) => ({ ...(s ?? {}), travellingInDarkness: on }));
-    show({ text: on ? 'Travelling in darkness: players without a light see the dark' : 'Travelling in daylight again', onUndo: () => void undoNewest('campaign.update') });
+    show({ text: on ? 'Travelling in darkness: players without a light see the dark' : 'Travelling in daylight again', onUndo: () => void undoNewest('campaign.update', settingsRow) });
   }
 
   function confirmRecharge(line: CardLine) {
@@ -1809,7 +1821,7 @@ export function SceneTime({
   /** End expedition itself (⋯, or the leave sheet's End without rolls): the end, and its toast with Undo (S19, T11). */
   async function endWithToast(): Promise<boolean> {
     const ending = await endNow();
-    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void undoNewest('expedition.end', unEnd(ending.taken)) });
+    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void undoNewest('expedition.end', WHOLE_CAMPAIGN, unEnd(ending.taken)) });
     return !!ending;
   }
 
@@ -1856,7 +1868,7 @@ export function SceneTime({
   async function safePathsUsed() {
     if (!expedition || expedition.safePaths) return;
     const done = await act(leaveBySafePaths, { campaignId: campaign.id, expedition });
-    if (done) show({ text: 'Left by safe paths', onUndo: () => void undoNewest('expedition.safePaths') });
+    if (done) show({ text: 'Left by safe paths', onUndo: () => void undoNewest('expedition.safePaths', WHOLE_CAMPAIGN) });
   }
 
   /**
@@ -1888,7 +1900,7 @@ export function SceneTime({
     const ending = await endNow();
     if (!ending) return;
     // Tracked like End's toast: Start downtime takes it down, so its Undo can't un-end the expedition during downtime.
-    endToast.current = toasts.show({ text: where ? `The party left ${where}.` : 'The party left the dungeon.', onUndo: () => void undoNewest('expedition.end', unEnd(ending.taken)) });
+    endToast.current = toasts.show({ text: where ? `The party left ${where}.` : 'The party left the dungeon.', onUndo: () => void undoNewest('expedition.end', WHOLE_CAMPAIGN, unEnd(ending.taken)) });
   }
 
   /** The tent (S2): Make camp's sheet where the setting has Quick camp; else it makes camp at once, with Undo. */
@@ -1924,7 +1936,7 @@ export function SceneTime({
     if (!asked) return;
     setAsking(null);
     setAskedRolls(true);
-    show({ text: asked.length === 1 ? 'Asked for the escape roll, answer it under Players' : `Asked for ${asked.length} escape rolls, answer them under Players`, onUndo: () => void undoNewest('request.ask', () => setAskedRolls(false)) });
+    show({ text: asked.length === 1 ? 'Asked for the escape roll, answer it under Players' : `Asked for ${asked.length} escape rolls, answer them under Players`, onUndo: () => void undoNewest('request.ask', rowOf('requests', asked), () => setAskedRolls(false)) });
   }
   // Travelling in darkness (S2-7): a switch in day-by-day modes (turn modes are dark without a light anyway).
   const travellingInDarkness = settings?.travellingInDarkness === true;
@@ -1949,7 +1961,7 @@ export function SceneTime({
     show({
       text: quick ? 'Quick camp made' : groupsInPlay.length > 1 ? `Camp made, ${groupsInPlay.length} groups` : 'Camp made',
       onUndo: () => void (async () => {
-        for (let i = 0; i < made; i++) await undoNewest('camp.open');
+        for (let i = 0; i < made; i++) await undoNewest('camp.open', ANY_CAMP);
       })(),
     });
   }
@@ -1967,7 +1979,7 @@ export function SceneTime({
   };
   async function setWatch(card: EncounterCard, watch: string) {
     const done = await act(setEncounterWatch, { campaignId: campaign.id, encounter: card.encounter, watch });
-    if (done) show({ text: `Awake: ${shownWatch(watch)}`, onUndo: () => void undoNewest('encounter.watch') });
+    if (done) show({ text: `Awake: ${shownWatch(watch)}`, onUndo: () => void undoNewest('encounter.watch', { table: 'waiting_encounters', id: card.encounter.id }) });
   }
   // The band's heading (S1), also the over-line of the sheets the band opens (T6b).
   const bandHeadingNow = bandHeading({ state: sessionNow, place: startPlace?.name ?? null, modeName: expedition && mode ? mode.name : null, step: expedition && mode ? stepOfLine(title, mode.name) : null, fallback: title });
@@ -2057,7 +2069,7 @@ export function SceneTime({
             sub="Stop playing for today; the clock keeps its place"
             onClick={async () => {
               const done = await act(endSession, { campaignId: campaign.id, session });
-              if (done) show({ text: `Ended session ${done.number}`, onUndo: () => void undoNewest('session.end') });
+              if (done) show({ text: `Ended session ${done.number}`, onUndo: () => void undoNewest('session.end', WHOLE_CAMPAIGN) });
             }}
           >
             End session
@@ -2177,13 +2189,13 @@ export function SceneTime({
       onSave={async (fields, reminder) => {
         const saved = reminder ? await act(editReminder, { campaignId: campaign.id, reminder, changes: fields }) : await act(addReminder, { campaignId: campaign.id, fields });
         if (!saved) return false;
-        show({ text: reminder ? `Changed the reminder ${saved.label}` : `Made the reminder ${saved.label}`, onUndo: () => void undoNewest(reminder ? 'reminder.edit' : 'reminder.add') });
+        show({ text: reminder ? `Changed the reminder ${saved.label}` : `Made the reminder ${saved.label}`, onUndo: () => void undoNewest(reminder ? 'reminder.edit' : 'reminder.add', { table: 'reminders', id: saved.id }) });
         return true;
       }}
       onStop={async (reminder, active) => {
         const saved = await act(editReminder, { campaignId: campaign.id, reminder, changes: { active } });
         if (!saved) return false;
-        show({ text: active ? `Started the reminder ${saved.label} again` : `Stopped the reminder ${saved.label}`, onUndo: () => void undoNewest('reminder.edit') });
+        show({ text: active ? `Started the reminder ${saved.label} again` : `Stopped the reminder ${saved.label}`, onUndo: () => void undoNewest('reminder.edit', { table: 'reminders', id: saved.id }) });
         return true;
       }}
     />
@@ -2205,14 +2217,14 @@ export function SceneTime({
     if (from === to) return;
     const done = await act(setSessionNumber, { campaignId: campaign.id, number: to });
     if (!done) return;
-    show({ text: `Session ${from} is now Session ${done.number}.`, onUndo: () => void undoNewest('session.setNumber') });
+    show({ text: `Session ${from} is now Session ${done.number}.`, onUndo: () => void undoNewest('session.setNumber', WHOLE_CAMPAIGN) });
   }
 
   /** Start session, or Resume session after a pause (B7): one tap, Undo in the toast. */
   async function beginSession() {
     const started = await act(startSession, { campaignId: campaign.id });
     if (!started) return;
-    show({ text: `Started session ${started.number}`, onUndo: () => void undoNewest('session.start') });
+    show({ text: `Started session ${started.number}`, onUndo: () => void undoNewest('session.start', WHOLE_CAMPAIGN) });
   }
 
   // Who may open the procedure from the strip's title (B5): the GM during an expedition; players when the setting's
@@ -2424,7 +2436,7 @@ export function SceneTime({
       };
       show({
         text: `${saved ? `${tap.roll}: ${tap.words}` : `${line.name}: the row wasn't saved`}${(saved ?? result).revealed ? ', players see it' : ''}`,
-        onUndo: () => void (saved ? undoNewest('check.setRoll', () => void undoNewest(command.name, restore)) : undoNewest(command.name, restore)),
+        onUndo: () => void (saved ? undoNewest('check.setRoll', { table: 'check_results', id: saved.id }, () => void undoNewest(command.name, { table: 'check_results', id: result.id }, restore)) : undoNewest(command.name, { table: 'check_results', id: result.id }, restore)),
       });
     } finally {
       rollingRow.current = false;
@@ -2595,7 +2607,7 @@ export function SceneTime({
                 act={act}
                 // Without a provider (no panel anywhere) nothing else claims the accent while the card is up.
                 accent={waitingAccent === undefined ? owner !== 'session' : accentOn(endId)}
-                onUndo={() => void undoNewest('expedition.end', () => setEnded(null))}
+                onUndo={() => void undoNewest('expedition.end', WHOLE_CAMPAIGN, () => setEnded(null))}
                 onAnswer={async (safe) => {
                   const done = await act(answerSafePlace, { campaignId: campaign.id, expedition: endShown, safe });
                   if (done) setEnded(done);
@@ -2642,7 +2654,7 @@ export function SceneTime({
     setDepartFrom(null);
     setPlaceText('');
     setWherePicked(null);
-    show({ text: `Started an expedition: ${departMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.backShown)}`, onUndo: () => void undoNewest('expedition.start') });
+    show({ text: `Started an expedition: ${departMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.backShown)}`, onUndo: () => void undoNewest('expedition.start', WHOLE_CAMPAIGN) });
   }
   // The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): "Exploration method…" in the band's ⋯ opens Depart's own
   // switch (the grid, fx2-24) in a pop-up, a sheet from the foot on a phone, over the name of the Area the party is in
@@ -2654,7 +2666,7 @@ export function SceneTime({
     const picked = methods.find((m) => m.id === id);
     if (!expedition || !picked || picked.id === methodNow?.id) return;
     const done = await act(changeMethod, { campaignId: campaign.id, expedition, mode: picked.id });
-    if (done) show({ text: METHOD_WORDS.now(picked.name), onUndo: () => void undoNewest('expedition.method') });
+    if (done) show({ text: METHOD_WORDS.now(picked.name), onUndo: () => void undoNewest('expedition.method', { table: 'expeditions', id: expedition.id }) });
   }
   const methodDialog = asking === 'method' && gm && expedition && (
     <SheetScope.Provider value>
@@ -3130,7 +3142,7 @@ export function SceneTime({
                 <CloseButton onClose={() => setDowntimeBegan('none')} />
               </div>
               <div className="time-strip__controls">
-                <button type="button" className="button-secondary" onClick={() => void undoNewest('downtime.start', () => setDowntimeBegan('none'))}>
+                <button type="button" className="button-secondary" onClick={() => void undoNewest('downtime.start', WHOLE_CAMPAIGN, () => setDowntimeBegan('none'))}>
                   Undo
                 </button>
               </div>
@@ -3165,7 +3177,7 @@ export function SceneTime({
                 const correction = correctTime({ now, lights: lights ?? [], effects: [], statuses: engineStatuses(liveStatuses, statusSecrets, now, nameOf) }, to);
                 const moved = await act(setTime, { campaignId: campaign.id, clock, to });
                 const ranOut = correction ? ranOutLine(correction) : null;
-                if (moved) show({ text: `Set the time to ${clockWords(to, units)}${ranOut ? `, ${ranOut}` : ''}`, onUndo: () => void undoNewest('time.set') });
+                if (moved) show({ text: `Set the time to ${clockWords(to, units)}${ranOut ? `, ${ranOut}` : ''}`, onUndo: () => void undoNewest('time.set', WHOLE_CAMPAIGN) });
               }}
             />
           )}
@@ -3670,7 +3682,7 @@ function FullRestPanel({
                 show({
                   text: heal ? `Healed ${amount}, HP ${hp}` : `Took ${amount} damage, HP ${hp}`,
                   onUndo: async () => {
-                    await undoLatest(registry, db, user, campaign.id, 'character.setHp');
+                    await undoLatest(registry, db, user, campaign.id, 'character.setHp', { table: 'actors', id: healing.ref.id });
                   },
                 });
             }}

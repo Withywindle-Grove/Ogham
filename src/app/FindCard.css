@@ -38,7 +38,7 @@
 .find-card__head {
   margin: 0 0 var(--space-1);
   font-family: var(--font-book-text);
-  font-weight: var(--weight-book-subhead);
+  font-weight: var(--weight-book-name);
   font-size: var(--text-20);
   line-height: var(--line-heading);
   color: var(--book-subhead);

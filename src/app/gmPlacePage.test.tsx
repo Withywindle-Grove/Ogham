@@ -253,7 +253,24 @@ describe('the GM’s place page', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  // Purpose (B3; p2p-10, p2p-11; page 23, LA1): the pieces stand in the book's format with no "Pieces" heading: the
+  // Purpose (#711): a piece's eye toast Undo hides that piece again, not another piece shown after it.
+  it('Undo on one piece’s show leaves a later show of another piece', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await at('jetty');
+    page(trip, row);
+    const description = wordsOf(await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` }));
+    await user.click(within(description.closest('li') as HTMLElement).getByRole('button', { name: 'Show players' }));
+    expect(await screen.findByText(/Shown to the party: Black piles/)).toBeTruthy();
+    // Meanwhile the GM shows the ring (another piece, the same kind of change), after the description.
+    const ring = world.tables.place_pieces.find((p) => String(p.body).startsWith('Green copper'))!;
+    expect(await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: { id: String(ring.id) } })).toMatchObject({ ok: true });
+    const shownIds = () => world.tables.piece_shows.filter((s) => s.shown === true && !s.undone).map((s) => s.piece_id);
+    expect(shownIds()).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(shownIds()).toEqual([ring.id]));
+  });
+
+  // Purpose (B3; p2p-10, p2p-11; page 23, LA1): the pieces stand in the book’s format with no "Pieces" heading: the
   // description once, first, the words in it that name another piece bold and underlined; each further piece led by
   // its own word in bold, a piece with none by its words alone, and no kind word anywhere; each with its bare eye. The
   // count and Hide all stand at the foot, beside "+ Piece" (hx-2: Hide all only while something is shown). No
@@ -421,6 +438,29 @@ describe('the GM’s place page', () => {
     expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(1);
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(0));
+  });
+
+  // Purpose (#711): the eye's toast Undo takes back its own section's share, not a later share of another section.
+  it("Undo on one section's share leaves a later share of another section", async () => {
+    const entry = world.tables.library_entries.find((e) => e.id === `entry-${HARBOUR.id}`)!;
+    entry.data = { ...HARBOUR, gm: { sections: [...HARBOUR.gm.sections, { heading: 'What the ferrymen say', text: 'The bar moves every spring.' }] } };
+    const user = userEvent.setup();
+    const { trip, row } = await at('harbour');
+    page(trip, row);
+    await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left');
+    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
+    const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
+    // Two sections show folded; the first one's fold opens to its eye.
+    await user.click(within(sheet).getByRole('button', { name: /^What everyone knows/ }));
+    await user.click(await within(sheet).findByRole('switch', { name: 'Share with the party: What everyone knows' }));
+    expect(await within(sheet).findByText('1 of 2 sections shared.')).toBeTruthy();
+    // Meanwhile the GM shares the other section (the same kind of change, another row), after the first.
+    const { setKnowledgeShare } = await import('../modules/expedition/placeKnowledge.ts');
+    expect(await runCommand(registry, world.db, gm(), setKnowledgeShare, { campaignId: campaign, group: 1, packId: 'pack-reed', entryId: HARBOUR.id, sectionAt: 1, share: true })).toMatchObject({ ok: true });
+    const shared = () => world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => Number(k.section_at));
+    expect(shared().sort()).toEqual([0, 1]);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(shared()).toEqual([1]));
   });
 
   // Purpose (#465; ruled A, 2026-12-03; hard rule 5): after an Update renames the place's entry, Knowledge opens the same

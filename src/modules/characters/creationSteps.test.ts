@@ -310,6 +310,20 @@ describe('the ability adjustment (cr-11)', () => {
     expect(canLower(named, 'CHARM', 12, warden, label)).toEqual({ ok: false, why: "CHARM isn't tradeable in this setting.", never: true });
   });
 
+  it('a prime is never lowered, even when the setting\'s list names it; a listed non-prime lowers; a change of class follows the new prime (D2, #563)', () => {
+    const listed = { ...rule, lowerable: ['MUS', 'WIT', 'LORE'] };
+    const keys = Object.keys(base);
+    // The warden's prime is MUS: listed, but refused with the prime's words, and the tap still answers.
+    expect(canLower(listed, 'MUS', 13, warden, label)).toEqual({ ok: false, why: 'MUS is a prime: it can only be raised.', never: true });
+    expect(canLower(listed, 'WIT', 16, warden, label)).toEqual({ ok: true });
+    expect(canLower(listed, 'LORE', 9, warden, label)).toEqual({ ok: true });
+    expect(tradeableScores(listed, keys, warden, label)).toEqual({ lowerable: ['WIT', 'LORE'], raisable: ['MUS'], kept: ['NIM', 'GRT', 'CHARM'] });
+    // The reed witch's prime is LORE: now LORE is refused and MUS, no longer a prime, lowers.
+    expect(canLower(listed, 'LORE', 9, witch, label)).toEqual({ ok: false, why: 'LORE is a prime: it can only be raised.', never: true });
+    expect(canLower(listed, 'MUS', 13, witch, label)).toEqual({ ok: true });
+    expect(tradeableScores(listed, keys, witch, label)).toEqual({ lowerable: ['MUS', 'WIT'], raisable: ['LORE'], kept: ['NIM', 'GRT', 'CHARM'] });
+  });
+
   it('each trade is a chip "WIT −2 → MUS +1"; a chip\'s ✕ takes back that lowering and the raise it paid for, the others stay (ct-3)', () => {
     const trades: Trade[] = [{ kind: 'lower', key: 'WIT' }, { kind: 'raise', key: 'MUS' }, { kind: 'lower', key: 'CHARM' }, { kind: 'raise', key: 'MUS' }, { kind: 'lower', key: 'LORE' }];
     expect(tradeChips(trades, rule, label).map((c) => c.text)).toEqual(['WIT −2 → MUS +1', 'CHARM −2 → MUS +1', 'LORE −2']);

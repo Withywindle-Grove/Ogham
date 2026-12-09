@@ -508,5 +508,10 @@ describe('elsewhere (pp-33)', () => {
     expect(bonusEndOf('', units, 0)).toBeNull();
     expect(bonusEndOf('until dawn', units, 0)).toBeNull();
     expect(bonusEndOf('6 turns', null, 0)).toBeNull();
+    // #573: the unit is read without regard to case; words stay words.
+    expect(bonusEndOf('6 Turns', units, 100)).toEqual({ atClock: 3700 });
+    expect(bonusEndOf('6 TURNS', units, 100)).toEqual({ atClock: 3700 });
+    expect(bonusEndOf('Until dawn', units, 0)).toBeNull();
+    expect(bonusEndOf('Until Rest', null, null)).toBe('rest');
   });
 });

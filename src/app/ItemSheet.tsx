@@ -324,17 +324,20 @@ export function ItemSheet(props: ItemSheetProps) {
    * Undo of that change. Giving part of a stack inside the party splits it; Undo merges the part back (ruled
    * 2026-10-26). If the receiver used some, what's left comes back and a toast says how much was used (5b).
    */
-  async function leaving(type: string, write: () => Promise<{ ok: true; value: unknown } | { ok: false; message: string }>, text: string) {
+  async function leaving(type: string, write: () => Promise<{ ok: true; value: unknown } | { ok: false; message: string }>, text: string, on: string = line.id) {
     const done = await run(write, true);
     if (!done) return;
-    toast({ text, onUndo: undoLeaving(type) });
+    toast({ text, onUndo: undoLeaving(type, on) });
   }
-  /** A leaving toast's Undo: the log's Undo of the newest change of that kind, and what came back if some was used. */
-  const undoLeaving = (type: string) => () =>
+  /**
+   * A leaving toast's Undo: the log's Undo of the newest change of that kind on that line (#711: this thing, not another
+   * row's), and what came back if some was used. Emptying changes the things inside, not the container: `on` is one of them.
+   */
+  const undoLeaving = (type: string, on: string = line.id) => () =>
     void (async () => {
       let back = null as CameBack | null;
       const undone = await run(async () => {
-        const result = undoRunResult(await undoLatest(registry, db, user, campaign.id, type));
+        const result = undoRunResult(await undoLatest(registry, db, user, campaign.id, type, { table: 'inventory_lines', id: on }));
         if (result.ok) back = result.value;
         return result;
       });
@@ -766,7 +769,7 @@ export function ItemSheet(props: ItemSheetProps) {
                       onClick={() => {
                         setEmptying(null);
                         const things = inside.length === 1 ? '1 thing' : `${inside.length} things`;
-                        void leaving('inventory.empty', () => runCommand(registry, db, user, emptyContainer, { line: ref, to: 'drop' }), `Emptied ${line.name}: ${things} dropped`);
+                        void leaving('inventory.empty', () => runCommand(registry, db, user, emptyContainer, { line: ref, to: 'drop' }), `Emptied ${line.name}: ${things} dropped`, inside[0]?.id ?? line.id);
                       }}
                     >
                       Drop all

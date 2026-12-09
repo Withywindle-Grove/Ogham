@@ -135,13 +135,20 @@ export function isJoin(type: string, event: { before: unknown; after: unknown })
   return (type === 'inventory.add' || type === UNDOABLE_SPLIT) && was !== null && now !== null && now > was;
 }
 
+/** The one row a change is on: its table and id, as the log keeps them (`events.target_table`, `target_id`). */
+export interface ChangeTarget {
+  table: string;
+  id: string;
+}
+
 /**
  * The newest change of a kind this person made in the campaign ("inventory.remove"): what a toast's Undo undoes
- * (B23, ruled 2026-10-25; the same Undo as the log, with the same rules). Null when there's none to find.
+ * (B23, ruled 2026-10-25; the same Undo as the log, with the same rules). Null when there's none to find. `on`: only a
+ * change to that one row (#711), so Undo on Wren's row never reaches Ash's. Required: a caller that means any row
+ * passes `null` and says why at the call.
  */
-export async function latestChange(db: Db, campaignId: string, type: string, userId: string): Promise<string | null> {
-  // Any target: the newest of the kind is what this asks for.
-  const found = await findLatestChange(db, campaignId, type, userId, null);
+export async function latestChange(db: Db, campaignId: string, type: string, userId: string, on: ChangeTarget | null): Promise<string | null> {
+  const found = await findLatestChange(db, campaignId, type, userId, on);
   return found.kind === 'found' ? found.eventId : null;
 }
 
@@ -151,7 +158,7 @@ export async function latestChange(db: Db, campaignId: string, type: string, use
  */
 export type LatestChange = { kind: 'found'; eventId: string } | { kind: 'nothing' } | { kind: 'couldNotCheck'; message: string };
 
-export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string, on: { table: string; id: string } | null): Promise<LatestChange> {
+export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string, on: ChangeTarget | null): Promise<LatestChange> {
   // `on`: only a change to that one row (a character's HP box undoes its own character's change, not the newest of
   // the kind this person made to anyone; review of #651, finding 4). Required, so each caller says which row its change
   // is on, or `null` with its reason where any row is meant (retro of #651, item 3).
@@ -175,39 +182,16 @@ export type UndoLatest =
 /**
  * A toast's Undo (arch1-4): finds this person's newest change of a kind in the campaign and undoes it through
  * `runCommand` and `undoChange`, as the log's Undo does. It shows nothing and refreshes nothing: the screen does both.
- * The registry and the database come from the caller, as for `runCommand` (hard rule 6).
+ * The registry and the database come from the caller, as for `runCommand` (hard rule 6). `on` (#711): the row the
+ * toast's change was on, so Undo on one row leaves another row's change of the same kind (the encounter run's Back,
+ * review of #647 F4, is one such row). Required: `null` (the newest of the kind on any row) only with its reason at the call.
  */
-export async function undoLatest(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string): Promise<UndoLatest> {
+export async function undoLatest(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, on: ChangeTarget | null): Promise<UndoLatest> {
   // A tap shown at once may still wait for its answer (perf P7b): the newest change is looked for once the queue is empty.
   await whenQueueEmpty(db, campaignId);
-  // Any target: a toast's Undo of "the newest change of this kind" (arch1-4); a row's own change is undoChangeOn's.
-  const found = await findLatestChange(db, campaignId, type, user.id, null);
+  const found = await findLatestChange(db, campaignId, type, user.id, on);
   if (found.kind !== 'found') return found;
   const result = await runCommand(registry, db, user, undoChange, { campaignId, eventId: found.eventId, authorUserId: user.id });
-  return { kind: 'undone', result };
-}
-
-/**
- * Undo one row's own change (the encounter run's Back and its closing toast, review of #647 F4): the event of kind
- * `type` this person made on that row, undone as the log's Undo does. Not "the newest of that kind", which may be
- * another row's. It too looks once the queue is empty (perf P7b).
- */
-export async function undoChangeOn(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, targetTable: string, targetId: string): Promise<UndoLatest> {
-  await whenQueueEmpty(db, campaignId);
-  const { data, error } = await db
-    .from('events')
-    .select('id')
-    .eq('campaign_id', campaignId)
-    .eq('type', type)
-    .eq('actor_user_id', user.id)
-    .eq('target_table', targetTable)
-    .eq('target_id', targetId)
-    .order('seq', { ascending: false })
-    .limit(1);
-  if (error) return { kind: 'couldNotCheck', message: error.message };
-  const found = data?.[0];
-  if (!found) return { kind: 'nothing' };
-  const result = await runCommand(registry, db, user, undoChange, { campaignId, eventId: found.id, authorUserId: user.id });
   return { kind: 'undone', result };
 }
 

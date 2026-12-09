@@ -13,7 +13,7 @@ import { speedMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
-import { alignmentAbout, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
+import { alignmentAbout, conModifierDice, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CampaignHeading } from './CampaignHeading.tsx';
 import { PartyList } from './PartyList.tsx';
@@ -606,19 +606,24 @@ function CreateCharacterSteps({
     if (!fill || !explainDraft || !setting) return null;
     return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses, classAc) : explainDraft(fill) };
   };
-  // The HP prompt says what to roll and what to add (A6; words batch 1, §2).
+  // The HP prompt says what to roll and what to add (A6; words batch 1, §2). From a level whose class row stops the
+  // modifier (#562), only the dice earned before the stop keep it (Francis, sitting C, 9 December): the hint names no
+  // modifier, and the sum under the roll counts it on those dice only.
+  const earlierDice = chosen ? conModifierDice(chosen.klass.data, level) : null;
+  const hpScoreModifier = chosen && (earlierDice === null || earlierDice.count > 0) ? hpModifierOf(guidedFills) : null;
   const hpAsk = rules && hpRequiredOf(rules.settings)
-    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: hpModifierOf(guidedFills) }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
+    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: earlierDice === null ? hpScoreModifier : null }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
     : null;
   // Who they are (cr-12): the roll typed, the class's dice and the HP modifier shown, the pack's minimum applied.
   // The modifier's ability by its full name ("for your Grit", after-test A7/A9).
-  const hpModifier = hitDice ? hpModifierOf(guidedFills) : null;
+  const hpModifier = hitDice ? hpScoreModifier : null;
   const hpRule: HpRoll | null =
     chosen && setting && hpAsk
       ? {
           dice: hitDice ?? '',
           modifier: hpModifier && { ...hpModifier, ability: abilityNames(setting.rulesSets, fieldDefs)(hpModifier.ability).long, ...(typeof chosen.scores[hpModifier.ability] === 'number' ? { score: chosen.scores[hpModifier.ability] } : {}) },
           minimum: hitDice ? hpMinimum(setting.rulesSets) : null,
+          ...(earlierDice && earlierDice.count > 0 ? { modifierDice: earlierDice } : {}),
         }
       : null;
   // The die's average, prefilled in the stepper until touched (final drafts A5, C); null without dice.
@@ -1367,6 +1372,7 @@ function CreateCharacterSteps({
         <FirstSpellsStep
           key="spells"
           plan={spellPlan}
+          tables={setting.all}
           picks={cleanPicks(spellPlan, spellPicks)}
           onPicks={setSpellPicks}
           title={spellsTitle(setting.rulesSets, spellPlan)}
@@ -1616,6 +1622,7 @@ function CreateCharacterSteps({
         <TraitListStep
           key={step}
           list={trait.list}
+          tables={setting.all}
           chosen={pickNow}
           rollPlan={(entry) => entryRollPlan(entry.spellRoll, setting.all)}
           powerSpell={(spellId) => powerSpell(spellId, setting.all)}
@@ -1879,7 +1886,7 @@ function CreateCharacterSteps({
       text: `${what} changed: ${done.value.classChanged ? CLASS_CLEARED_WORDS : CLEARED_WORDS}.`,
       onUndo: () => {
         void (async () => {
-          const undone = await undoLatest(registry, db, user, campaign.id, 'creation.redo');
+          const undone = await undoLatest(registry, db, user, campaign.id, 'creation.redo', { table: 'actors', id: c.id });
           if (undone.kind !== 'undone') return toast({ text: "Couldn't undo that. Check your connection and try again." });
           if (!undone.result.ok) return toast({ text: undone.result.message });
           // Back to the draft as it was: the old choice, the review read again.
@@ -2057,6 +2064,13 @@ function CreateCharacterSteps({
     const check = whoCheck;
     // A table row's entry (cw-5): the house's name, its alignment and source, its note; Pick at its foot. A sheet on a
     // phone, beside the step from 700 px (final drafts C).
+    // What a table row's entry holds (its row's ⓘ reads the same, cef-9): its note or words, and its alignment's line.
+    const tableRowContent = (row: (typeof fromTables)[number]['table']['rows'][number]) => ({
+      lead: row.note ?? (row.name && row.name !== row.text ? row.text : undefined),
+      headings: row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : [],
+    });
+    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9).
+    const alignmentEntryOf = (name: string) => (alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null);
     const rowEntry = (asSheet: boolean) => {
       const field = tableRowOpen ? fromTables.find((f) => f.key === tableRowOpen.key) : undefined;
       const row = field && tableRowOpen ? field.table.rows[tableRowOpen.at] : undefined;
@@ -2068,8 +2082,7 @@ function CreateCharacterSteps({
           meta={field.table.source || undefined}
           // The book format (dec-10 S3): the book alone is the last line; the alignment its own line, in the pack's word.
           source={field.table.source ?? ''}
-          lead={row.note ?? (row.name && row.name !== row.text ? row.text : undefined)}
-          headings={row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : []}
+          {...tableRowContent(row)}
           picked={picked}
           onPick={() => {
             pickFromTable(field.key, picked ? null : row.text);
@@ -2236,6 +2249,7 @@ function CreateCharacterSteps({
                       picked={at === pickedAt}
                       onPick={() => pickFromTable(field.key, at === pickedAt ? null : row.text)}
                       onOpen={() => setTableRowOpen({ key: field.key, at })}
+                      entry={tableRowContent(row)}
                     />
                   ))}
                 </TableFold>
@@ -2290,6 +2304,7 @@ function CreateCharacterSteps({
                     onPick={() => setField(alignmentKey, picked ? '' : row.name)}
                     // A closed row (cw-8) has no Pick: the row's text explains why in a sheet, which offers Ask the GM to allow it.
                     onOpen={() => (row.closed && !asked ? setAlignmentClosed(row.name) : setAlignmentOpen(row.name))}
+                    entry={alignmentEntryOf(row.name) ?? undefined}
                   />
                 );
               };
@@ -2325,7 +2340,7 @@ function CreateCharacterSteps({
           />
         )}
         {(() => {
-          const opened = alignmentOpen && alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, alignmentOpen) : null;
+          const opened = alignmentOpen ? alignmentEntryOf(alignmentOpen) : null;
           return opened ? (
             <EntryPanel
               name={opened.name}
@@ -2778,7 +2793,10 @@ export function PlayerCampaign({
         // On a landscape tablet the two columns (dec-13 C1): the full sheet's parts sit in them, read once.
         wide={wide}
         sheetRefresh={sheetRefresh}
-        onSheetSaved={() => reload()}
+        // The full sheet's saves on the Player screen read the store's slices there (the hosted sheet, the sheet beside
+        // Magic), so here only what stays outside the store is read again (off the store, the list too), never the store
+        // (#810).
+        onSheetSaved={() => reload(undefined, { read: false })}
         companyOpen={companyOpen}
         onCompanyDone={() => setCompanyOpen(false)}
         onBack={onBack}

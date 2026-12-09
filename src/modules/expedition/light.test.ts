@@ -14,6 +14,13 @@ describe('light types', () => {
     expect(readLightType({ id: 'everglow', duration: 'permanent', unit: 'turn' }, units)).toMatchObject({ seconds: null, warnSeconds: null });
     expect(readLightType({ id: 'odd', duration: { formula: 'level d6' }, unit: 'turn' }, units)).toBeNull();
   });
+
+  // #573: a light type's unit and its warning's unit are read without regard to case.
+  it('reads the unit without regard to case', () => {
+    for (const unit of ['Turns', 'TURNS', 'turns']) {
+      expect(readLightType({ id: 'rushlight', duration: 6, unit, warnAt: { value: 2, unit } }, units)).toMatchObject({ seconds: 6 * TURN, warnSeconds: 2 * TURN });
+    }
+  });
 });
 
 describe('a lit light', () => {

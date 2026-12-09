@@ -13,6 +13,7 @@ import { keepOnSave } from './keptEntries.ts';
 import { packWords, requiredIds } from './libraryList.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
+import { packWasUpdated } from './packUpdated.ts';
 import { withStoredLists } from './storedLists.ts';
 
 export interface LibraryPack {
@@ -350,6 +351,7 @@ export const updatePack = defineCommand({
     if (!keep || uses.error || !places) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
     const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
     if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't update the setting rules. Nothing was changed; try again.");
+    packWasUpdated();
     return ok({ packId: data, updateId: requestIdOf(meta), otherCampaigns: uses.data.filter((use) => !isGm(user, use.campaign_id)).length });
   },
 });

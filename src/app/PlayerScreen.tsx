@@ -270,11 +270,20 @@ export function PlayerScreen({
   const play = onStore ? storePlay : ownPlay;
   const [playVersion, setPlayVersion] = useState(0);
   // A change of the portrait or the maximum hit points: the host reads its list again, and on the store the Scene's slice
-  // (which holds the character) is read again here, as every change made on this screen reads its own slices (#736).
+  // (which holds the character) is read again here, as every change made on this screen reads its own slices (#736);
+  // on the Player tab its own slice too (it holds the sheet). The hosted sheet reads neither itself (#810).
   const sheetChanged = useCallback(() => {
     onDataChange?.();
     if (onStore) storeRetry();
-  }, [onDataChange, onStore, storeRetry]);
+    if (onTab) tabRetry();
+  }, [onDataChange, onStore, storeRetry, onTab, tabRetry]);
+  // A save on a full sheet off the store (beside Magic, or the hosted sheet when `storedSheet` is undefined), which reads
+  // none of the store's slices itself: the host reads its list, and on the store the Scene's slice is read here, once
+  // (the host does not read it, #810).
+  const asideSaved = useCallback(() => {
+    onSheetSaved?.();
+    if (onStore) storeRetry();
+  }, [onSheetSaved, onStore, storeRetry]);
   // After a change of the play row here: read it again (on the store, the store reads again at once).
   const playChanged = useCallback(() => {
     setPlayVersion((v) => v + 1);
@@ -570,6 +579,16 @@ export function PlayerScreen({
   const lineAlone = noAnswer && current !== 'player' && current !== 'magic' && noContent;
   const lineOnTop = noAnswer && !lineAlone && !(current === 'player' && !opened);
   const noAnswerLine = <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: retryReads }} />;
+  // The tab's Error line: the store's (pst-4), or the Player tab's own first-open error with Try again (dec-13 C11). The
+  // store's read got no answer, online: page 71's words (pst-4); so does the setting rules' read that failed online (P8
+  // #731 ⚑3). Offline, or another read outside the store, as built ("Check your connection"). On a landscape tablet
+  // the line stands across the content's full width, over both columns, on every tab that shows it (#807; frames 71-D1
+  // to D3 draw the Player tab). In one column each stays where it was: the store's above the Retired banner, the Player
+  // tab's own under it and the GM's flag.
+  const readLine = (lineOnTop || lineAlone) && noAnswerLine;
+  const openLine = current === 'player' && failed && (
+    <PlayerStateLine state={{ kind: (settingRead === 'failed' ? online : noAnswer) ? 'no-answer' : 'failed', onTryAgain: tryAgain }} />
+  );
 
   // The right column's list, Abilities and traits (row P3; page 28): the pinned ones first, in the player's order, then
   // the unpinned traits with uses. Nothing pinned joins At hand any more (euf-3).
@@ -646,6 +665,12 @@ export function PlayerScreen({
       <SheetScope.Provider value={tab !== 'scene'}>
       {/* In the tab's own form: a Sheet on Player and Pack, the Scene's pop-up on Scene. */}
       {spendSheet.sheet}
+      {wide && (readLine || openLine) && (
+        <div className="player__error-top">
+          {readLine}
+          {openLine}
+        </div>
+      )}
       <div
         ref={wide && current === 'player' ? setPlayColumn : undefined}
         className={
@@ -656,7 +681,7 @@ export function PlayerScreen({
       >
         {/* The pill's sentence on a phone, the page's first line (pst-12); on a tablet it opens under the pill. */}
         {phone && sayShown && <CatchingUpSay />}
-        {(lineOnTop || lineAlone) && noAnswerLine}
+        {!wide && readLine}
         <RetiredBanner db={db} user={user} campaign={campaign} />
         {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair). */}
         {current === 'player' && view?.flag}
@@ -665,11 +690,10 @@ export function PlayerScreen({
           // hand first), the level block, Details. In one column (a phone, a portrait tablet) the saves sit directly
           // under hit points and armour class (ps-2a), and the right column follows. No party list here (ps-4).
           <>
-          {/* The screen's one loading state, or its one error with Try again (dec-13 C11). */}
+          {/* The screen's one loading state, or its one error with Try again (dec-13 C11; on a landscape tablet the
+              error tops the tab, above). */}
           {opening && <PlayerStateLine state={{ kind: 'opening' }} />}
-          {/* The store's read got no answer, online: page 71's words (pst-4); so does the setting rules' read that failed
-              online (P8 #731 ⚑3). Offline, or another read outside the store, as built ("Check your connection"). */}
-          {failed && <PlayerStateLine state={{ kind: (settingRead === 'failed' ? online : noAnswer) ? 'no-answer' : 'failed', onTryAgain: tryAgain }} />}
+          {!wide && openLine}
           {/* Every part stays mounted, so its read runs, and hidden until the first open. */}
           <div className="player__opened" hidden={!opened}>
           {/* In one column the find card stands above the head, even with a long name (l4-4, 51-1 A). */}
@@ -741,7 +765,9 @@ export function PlayerScreen({
               campaignId={character.campaignId}
               notices={noLight ? [noLightNotice(noLight)] : []}
               refreshKey={sheetRefresh}
-              onSaved={onSheetSaved}
+              // Off the store (`storedSheet` undefined: off the store, or Magic left open for a character with no spells)
+              // the sheet reads none of the store's slices, so its save asks for them as the sheet beside Magic does.
+              onSaved={storedSheet === undefined ? asideSaved : onSheetSaved}
               beside={wide}
               onPhase={setSheetPhase}
               slots={{ saves: savesSlot, level: levelSlot, details: detailsSlot, top: topSlot, traits: traitsSlot, more: moreSlot, notices: noticesSlot }}
@@ -821,7 +847,7 @@ export function PlayerScreen({
           <div className="player__aside">
             {/* The find card heads the right column (p45-2, FD1b). */}
             {tabCard}
-            <CharacterSheet db={db} user={user} characterId={character.id} refreshKey={sheetRefresh} {...(onSheetSaved ? { onSaved: onSheetSaved } : {})} />
+            <CharacterSheet db={db} user={user} characterId={character.id} refreshKey={sheetRefresh} onSaved={asideSaved} />
           </div>
         </SheetScope.Provider>
       )}

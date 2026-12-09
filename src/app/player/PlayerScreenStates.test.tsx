@@ -248,6 +248,23 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
   });
 
+  // Purpose (review of PR 820, nit 2): in one column the Player tab's own "couldn't open" line stands under the Retired
+  // banner, as before #807 moved the line to the top on a landscape tablet.
+  it('in one column says it couldn’t open under the Retired banner', async () => {
+    rules.failing = true;
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    await addP1Character(world, { gm, sam, fenPack, head: 'four' });
+    for (const campaign of world.tables.campaigns) campaign.retired_at = '2026-12-01T12:00:00Z';
+    world.signInAs(sam);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    const line = (await screen.findByText('The server didn’t answer.')).closest('[role="alert"]')!;
+    const banner = screen.getByRole('note', { name: 'Retired campaign' });
+    expect(banner.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   // Purpose (C11's review): after the first open, a read again (here, the way back from the Pack tab, which mounts the
   // sheet and At hand afresh) never blanks the screen.
   it('never blanks the screen on a later read', async () => {

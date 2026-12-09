@@ -40,7 +40,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page);
         const atHand = page.getByRole('region', { name: 'At hand' });
-        const names = ['Quiver of Heron bow', 'Wield Heron bow', 'Grip of Hand axe of the Seven Cairns, twice reforged', 'Wield Hand axe of the Seven Cairns, twice reforged', 'Wield Eel knife', 'Use a charge of Heron wand'];
+        const names = ['Quiver of Heron bow', 'Wield Heron bow', 'Grip of Hand axe of the Seven Cairns, twice reforged in barrow-bronze', 'Wield Hand axe of the Seven Cairns, twice reforged in barrow-bronze', 'Wield Eel knife', 'Use a charge of Heron wand'];
         for (const name of names) await expect(atHand.getByRole('button', { name, exact: true })).toBeVisible();
 
         const facts = await atHand.evaluate((section) => {

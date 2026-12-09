@@ -145,7 +145,7 @@ export function MoveOnWiring({
     show({
       text: WAY_WORDS.opened(to),
       onUndo: () =>
-        void undoLatest(registry, db, user, campaignId, openWay.name).then((undone) => {
+        void undoLatest(registry, db, user, campaignId, openWay.name, { table: 'way_states', id: result.value.id }).then((undone) => {
           setOpened((n) => n + 1);
           logChanged();
           const notUndone = whyNotUndone(undone);

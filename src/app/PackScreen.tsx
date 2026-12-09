@@ -503,6 +503,7 @@ function PackTab({
   /** The GM flips Carrying treasure for this character (eq-3): one tap, a toast with Undo. */
   async function flipTreasure() {
     if (!main?.actorId || carried.mode !== 'armour') return;
+    const actorId = main.actorId;
     const on = nextTreasureSwitch(treasureSuggested, treasureSwitch);
     const done = await runCommand(registry, db, user, setCarryingTreasure, { carrier: main, on });
     if (!done.ok) return show({ text: done.message, error: true });
@@ -511,21 +512,22 @@ function PackTab({
     onChanged?.();
     show({
       text: `${main.name}: ${(on ?? treasureSuggested) ? 'Carrying treasure' : 'Not carrying treasure'}`,
-      onUndo: () => void undoTreasure(),
+      onUndo: () => void undoTreasure(actorId),
     });
   }
 
-  async function undoTreasure() {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, setCarryingTreasure.name));
+  /** The treasure switch's Undo, on that character's own row (#711). */
+  async function undoTreasure(actorId: string) {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, setCarryingTreasure.name, { table: 'actors', id: actorId }));
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
     if (notUndone) show({ text: notUndone, error: true });
   }
 
-  /** Undo from the toast after Add item (K7): the generic Undo of the newest add, as the log's (a joined add today). */
-  async function undoAdd() {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, 'inventory.add'));
+  /** Undo from the toast after Add item (K7): the generic Undo of the add on that line (#711), as the log's (a joined add today). */
+  async function undoAdd(lineId: string) {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, 'inventory.add', { table: 'inventory_lines', id: lineId }));
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
@@ -739,7 +741,7 @@ function PackTab({
                       onChanged?.();
                     },
                   }),
-                onUndo: made.stopped?.undo ?? (made.joined ? () => void undoAdd() : undefined),
+                onUndo: made.stopped?.undo ?? (made.joined ? () => void undoAdd(added.id) : undefined),
                 stopped: made.stopped?.short,
               }),
             );
@@ -866,10 +868,10 @@ function PackTab({
      * Take (K12; pk-2, pk-3, PK4b): this many of the line goes loose to the taker (inventory.move, logged), then the toast
      * says it in the log line's words with the taker's load after it, and Undo; past the limit it warns, never blocks.
      */
-    /** Take's Undo: the log's Undo of the newest move, then the stash and the pack read again. */
-    const undoTake = () =>
+    /** Take's Undo: the log's Undo of the move of that stash line (#711), then the stash and the pack read again. */
+    const undoTake = (lineId: string) => () =>
       void (async () => {
-        const undone = await undoLatest(registry, db, user, campaign.id, moveItem.name);
+        const undone = await undoLatest(registry, db, user, campaign.id, moveItem.name, { table: 'inventory_lines', id: lineId });
         const back = await load();
         if (back) setLoaded(back);
         setStashVersion((v) => v + 1);
@@ -891,7 +893,7 @@ function PackTab({
       onChanged?.();
       const said = takeToast(taker.name, line, qty, loadOf(taker, fresh ?? loaded));
       // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
-      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake });
+      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake(line.id) });
     };
     /**
      * Take on the store, shown at once (perf P7b; pa-4; frame 71-A3): the stash's line drops at once and the toast says
@@ -905,7 +907,7 @@ function PackTab({
       const said = takeToast(taker.name, line, qty, loadOf(taker, after));
       const tap = runCommand(registry, db, user, moveItem, { line: { id: line.id, carrier: stash, version: line.version }, to: taker, qty, of: line.qty });
       const keys = [lineKey(line.id), ...(stash.locationId ? [carrierKey(stash.locationId)] : [])];
-      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake }, { db, campaignId: campaign.id, keys }).then((done) => {
+      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake(line.id) }, { db, campaignId: campaign.id, keys }).then((done) => {
         setStashVersion((v) => v + 1);
         if (done.ok) onChanged?.();
       });

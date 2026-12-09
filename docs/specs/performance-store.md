@@ -141,7 +141,7 @@ The screens move in this order: the players' Scene, the Player tab, the Pack tab
 ### What counts (pa-6; advisor D10c to e)
 - A request is a database REST call or rpc. Storage, auth and the Realtime socket do not count.
 - Targets (pa-6's aims): 2 or fewer per tap per device on a moved screen; about 10 for a player's Scene's first open; under 30 in all for seven devices once the four screens of pa-6 are moved; each read function under 200 ms as the slowest of seven callers at once on a local database; every device quiet within 1 s locally.
-  In this loop the gate holds each moved screen to its count per tap measured after the main merge (`MEASURED_PER_TAP`, `scripts/perf-count.mjs`): the players' Scene 9 on a turn and 9 on a move, the Player tab 6 and 6, the Pack tab 6 and 11; any other screen keeps 2. A rise fails the gate. Reaching 2 per tap (the pa-9 redraw) moves to the later loop with the GM's Scene (Francis, 8 Dec 2026, ruling C).
+  In this loop the gate holds each moved screen to its count per tap measured after the main merge (`MEASURED_PER_TAP`, `scripts/perf-count.mjs`): the players' Scene 9 on a turn and 9 on a move, the Player tab 6 and 6, the Pack tab 6 and 9 (11 until #809 read the finds once a tap); any other screen keeps 2. A rise fails the gate. Reaching 2 per tap (the pa-9 redraw) moves to the later loop with the GM's Scene (Francis, 8 Dec 2026, ruling C).
 - Each answer's size is reported by P0's counter (a note at 200 KB), not gated; Francis sets the limit after P3 (⚑ 11, ruled 6 Dec).
 
 ## Testing Decisions

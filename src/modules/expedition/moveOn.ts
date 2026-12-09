@@ -5,7 +5,7 @@
 
 import type { Barrier, RouteWay } from '../library/routes.ts';
 import type { Chance } from './modes.ts';
-import { chainOf, checkChanceWords, placeCheckOf, rollsItsTable, type ChainEntry, type PlaceCheck, type RuleSwitch } from './placeRules.ts';
+import { chainOf, checkChanceWords, oldIdsOf, placeCheckOf, rollsItsTable, type ChainEntry, type PlaceCheck, type RuleSwitch } from './placeRules.ts';
 
 /** "1 turn", "3 turns", "0 turns": a whole amount and its unit, in words. */
 export function timeWords(value: number, unit: string): string {
@@ -93,14 +93,18 @@ export function moveCheckOf(here: PlaceCheck | null, setting: MoveCheck | null, 
 
 /**
  * The place an obstacle's crossing passes (`barrier.through`), when it has a check of its own: its name and its chance
- * ("with the breakwater’s chance", frame 13), read by piece 3's `placeCheckOf`. Null when the place isn't in the
- * entries, or the check `placeCheckOf` finds is a place's it sits in rather than its own (that one is the move's
- * check already).
+ * ("with the breakwater’s chance", frame 13), read by piece 3's `placeCheckOf`. A `through` stored before an Update
+ * renamed the place finds the place that lists it in `replaces` now (#555), by the one rename reader (`oldIdsOf`), as
+ * ways and `opensAfter` do. Null when the place isn't in the entries, or the check `placeCheckOf` finds is a place's it
+ * sits in rather than its own (that one is the move's check already).
  */
 export function throughCheckOf(entries: readonly ChainEntry[], packId: string, throughId: string | null, switches: readonly RuleSwitch[]): { placeName: string; chance: Chance | null } | null {
   if (!throughId) return null;
-  const found = placeCheckOf(chainOf(entries, packId, throughId), switches);
-  return found && !found.none && found.owner.entryId === throughId ? { placeName: found.owner.name, chance: found.check.chance } : null;
+  const inPack = entries.filter((e) => e.packId === packId);
+  const place = inPack.find((e) => e.entryId === throughId) ?? inPack.find((e) => oldIdsOf(inPack, e).includes(throughId));
+  if (!place) return null;
+  const found = placeCheckOf(chainOf(entries, packId, place.entryId), switches);
+  return found && !found.none && found.owner.entryId === place.entryId ? { placeName: found.owner.name, chance: found.check.chance } : null;
 }
 
 /**

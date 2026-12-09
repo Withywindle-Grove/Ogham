@@ -3,7 +3,7 @@
 // and takes the words from here, so they are written once. A read that failed says what "nothing to undo" says until
 // its own words are ruled (arch1-2; the ⚑ in docs/10-open-questions.md).
 import type { CommandResult } from '../core/commands.ts';
-import type { CameBack, UndoLatest } from '../core/undo.ts';
+import type { CameBack, ChangeTarget, UndoLatest } from '../core/undo.ts';
 
 /**
  * Why a toast's Undo undid nothing, as its error toast says it: "Nothing to undo." when no change was found or the read
@@ -20,4 +20,14 @@ export function whyNotUndone(undone: UndoLatest): string | null {
  */
 export function undoRunResult(undone: UndoLatest): CommandResult<CameBack | null> | { ok: false; message: string } {
   return undone.kind === 'undone' ? undone.result : { ok: false, message: 'There was nothing to undo.' };
+}
+
+/**
+ * The row a command's answer names, as a toast's Undo target (#711): the row (or the first of the rows) it gives back,
+ * by its `id`, in `table`. An answer with no id names no row: its id is empty and the Undo finds nothing to undo.
+ */
+export function rowOf(table: string, value: unknown): ChangeTarget {
+  const row: unknown = Array.isArray(value) ? value[0] : value;
+  const id = row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string' ? (row as { id: string }).id : '';
+  return { table, id };
 }

@@ -65,7 +65,7 @@ export function WhatPlayersSee({
         text: words,
         onUndo: () =>
           void run(async () => {
-            return undoRunResult(await undoLatest(registry, db, user, campaign.id, 'inventory.editLook'));
+            return undoRunResult(await undoLatest(registry, db, user, campaign.id, 'inventory.editLook', { table: 'inventory_lines', id: line.id }));
           }),
       });
     });

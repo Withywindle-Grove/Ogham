@@ -31,7 +31,10 @@
 //      members and the purse are never asked for.
 //  18. Finding 3: the Pack starts its read of what is new beside its own reads, not after the inventory has come; on
 //      a player's own Pack, on the campaign store (perf P5), it reads none of its own: the Player screen's, already in.
-import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+// The local review of #819 (nit 2):
+//  19. "Got it" empties the card even when a new read landed while the mark was being written: the emptying applies
+//      to the read in hand when it runs, not the one shown at the tap.
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -45,6 +48,8 @@ import { addCoin } from '../modules/inventory/purse.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
+import { CampaignLog } from './campaignLog.tsx';
+import { ownWriteDone } from '../core/ownWrites.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -517,5 +522,30 @@ describe('The local review of #158', () => {
     expect(await screen.findByRole('heading', { name: 'New in your pack' })).toBeTruthy();
     expect(asked).not.toContain('finds_seen');
     release();
+  });
+});
+
+describe('The local review of #819', () => {
+  // Purpose 19 (nit 2): "Got it" empties the card even when a new read landed while the mark was being written.
+  it('"Got it" empties the read that landed during the write, not only the one shown at the tap', async () => {
+    await findsWorld();
+    await send('Bronze ring');
+    const asSam = { id: sam, roles: { [campaign]: 'player' as const } };
+    const { result } = renderHook(() => usePackFinds(world.db, asSam, campaign, { id: wren, ownerUserId: sam }), {
+      wrapper: ({ children }) => (
+        <CampaignLog db={world.db} user={asSam} campaignId={campaign}>
+          {children}
+        </CampaignLog>
+      ),
+    });
+    await waitFor(() => expect(result.current[0]?.entries).toHaveLength(1));
+    const atTap = result.current[0];
+    const seenAtTap = result.current[1];
+    // The write answers and the log reads again before "Got it" settles: the same find arrives in a new read.
+    act(() => ownWriteDone());
+    await waitFor(() => expect(result.current[0]).not.toBe(atTap));
+    expect(result.current[0]?.entries).toHaveLength(1);
+    act(() => seenAtTap());
+    expect(result.current[0]?.entries).toEqual([]);
   });
 });

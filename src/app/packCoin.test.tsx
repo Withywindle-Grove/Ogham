@@ -363,6 +363,27 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await waitFor(async () => expect((await coinRow()).textContent).toBe('30 herons'));
   });
 
+  // Purpose (#711): the toast's Undo reverses the give on Wren's purse, not the GM's later give of the same kind to Moss.
+  it('Undo on Wren’s give leaves a later give of the same kind to Moss', async () => {
+    await coinWorld({ wren: { heron: 30 }, moss: { heron: 5 } });
+    const user = await openAsGm();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Give coin…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '40');
+    await user.click(within(sheet()).getByRole('button', { name: 'Give Wren 40 herons' }));
+    expect(await screen.findByText('You gave Wren 40 herons')).toBeTruthy();
+    // Meanwhile the GM gives Moss coin too (another screen, the same kind of change), after Wren's.
+    const { runCommand } = await import('../core/commands.ts');
+    const { createAppRegistry } = await import('./commandRegistry.ts');
+    const { addCoin } = await import('../modules/inventory/purse.ts');
+    const toMoss = { campaignId: campaign, actorId: moss, locationId: null, ownerUserId: tess, archived: false };
+    expect(await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' } }, addCoin, { to: toMoss, coins: { heron: 7 } })).toMatchObject({ ok: true });
+    expect(purseOf(moss)).toEqual({ heron: 12 });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
+    expect(purseOf(moss)).toEqual({ heron: 12 });
+  });
+
   it('takes: "Take 10 herons", the toast "You took 10 herons from Wren" (⚑ 11), a log line, and Undo puts it back', async () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openAsGm();

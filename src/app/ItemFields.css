@@ -11,6 +11,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Labelled lines 8 px apart, as every book reader's (cef-10, finding 2; 72-B4 draws the same): the column's 4 px gap
+   and 4 px more between two lines, so a sub-heading keeps 4 px under it and 12 above it, as the frame draws. */
+.item-fields > .item-fields__line + :is(.item-fields__line, .item-fields__figures) {
+  margin-block-start: var(--space-1);
+}
+
 .item-fields .item-fields__subhead {
   margin: var(--space-2) 0 0;
 }
@@ -18,7 +24,7 @@
 .item-fields__figures {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
+  gap: var(--space-2) var(--space-5);
 }
 
 /* The item's own description (the mockup's `.desc`): set in italic, its notes after it upright. */

@@ -6,6 +6,7 @@ import { isJoin, UNDOABLE_DELETIONS, UNDOABLE_MAKINGS, UNDOABLE_SPLIT } from '..
 import { isRumoursTable as rumoursTable } from '../modules/library/rumours.ts';
 import { joinsAtOnce, partyLowest, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
+import { splitPackPicturePath } from '../core/files.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { Choices } from '../modules/library/options.ts';
 import { PATRON_GM_FIELDS, PLAYER_FACING, playerFacingEntry, type EntryKind, type PatchTargets } from '../modules/library/packFile.ts';
@@ -5840,8 +5841,9 @@ export function createFakeDb(): FakeWorld {
           return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name, updated_at: stampOf(prefix + name) })), error: null };
         },
         async download(path: string, options?: { cacheNonce?: string }) {
-          const listed = await this.list(path.split('/')[0] ?? '');
-          const blob = listed.data.some((file) => file.name === path.split('/')[1]) ? files.get(`pack-files/${path}`) : undefined;
+          const { folder, name } = splitPackPicturePath(path);
+          const listed = await this.list(folder);
+          const blob = listed.data.some((file) => file.name === name) ? files.get(`pack-files/${path}`) : undefined;
           if (!blob) return { data: null, error: { message: 'Object not found' } };
           const address = `${path}?cacheNonce=${options?.cacheNonce ?? ''}`;
           const served = packReads.get(address) ?? blob;
