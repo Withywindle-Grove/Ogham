@@ -109,6 +109,19 @@ describe('the pull request text scan', () => {
     ]);
   });
 
+  // Retro of the kindred abilities line, finding 4: a picture renamed by hand as built, with no layout-screens name
+  // on its line, is refused; the same picture named beside its layout-screens name, or in a quoted line, passes.
+  it('finds a built picture renamed by hand with no layout-screens name beside it', () => {
+    const text = [
+      '- 73-A1 (tablet, light) beside `781-built-A1-tablet-light.png`: the five rows say the line as drawn.',
+      '- 73-A2 beside `layout-screens/73-A2-tablet-dark.png` (posted as `781-built-A2-tablet-dark.png`).',
+      '- 73-P1 beside `layout-screens/73-P1-375-dark.png`.',
+      '> 781-built-P2-phone-light.png, quoted from the ticket.',
+      '- The built screen matches the frame.',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([{ line: 1, kind: 'built picture name' }]);
+  });
+
   // A clean status text, with one announcing line and pictures named in ordinary words, has no paperwork error.
   it('passes a clean text', () => {
     const text = ['## 6. Manual checks', '1. Open the Update preview; the picture is in layout-screens/.', '', 'Gallery pictures expected to change: phone-light-atoms.png'].join('\n');

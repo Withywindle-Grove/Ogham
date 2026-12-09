@@ -70,6 +70,61 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(repo, 'hook-ran'))).toBe(true);
   });
 
+  /**
+   * A repository with the real .githooks/pre-merge-commit beside a pre-commit that passes or fails, hooks on, and a
+   * branch `side` one commit apart from main, so `git merge --no-ff side` makes a merge commit.
+   */
+  function withMergeHook(preCommit) {
+    const ctx = setUp();
+    const { repo, env } = ctx;
+    const hooks = join(repo, 'hooks');
+    mkdirSync(hooks);
+    writeFileSync(join(hooks, 'pre-commit'), preCommit);
+    chmodSync(join(hooks, 'pre-commit'), 0o755);
+    const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+    git('checkout', '-q', '-b', 'main');
+    git('commit', '-q', '--allow-empty', '-m', 'start');
+    git('checkout', '-q', '-b', 'side');
+    writeFileSync(join(repo, 'b.txt'), 'b');
+    git('add', 'b.txt');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    writeFileSync(join(hooks, 'pre-merge-commit'), readFileSync(fileURLToPath(new URL('../.githooks/pre-merge-commit', import.meta.url)), 'utf8'));
+    chmodSync(join(hooks, 'pre-merge-commit'), 0o755);
+    git('config', 'core.hooksPath', hooks);
+    return { ...ctx, git };
+  }
+
+  // A merge through the slot runs the check by itself (retro of the kindred line, finding 1): when the check fails, the
+  // merge makes no commit; when it passes, the merge commit is made.
+  it('makes no merge commit when the check fails, and makes it when the check passes', () => {
+    const failing = withMergeHook('#!/bin/sh\necho "check: FAILED"\nexit 1\n');
+    const start = failing.git('rev-parse', 'HEAD');
+    const refused = failing.run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    expect(refused.status).not.toBe(0);
+    expect(refused.stdout + refused.stderr).toContain('check: FAILED');
+    expect(failing.git('rev-parse', 'HEAD')).toBe(start);
+    rmSync(root, { recursive: true, force: true });
+
+    const passing = withMergeHook('#!/bin/sh\ntouch "$PWD/check-ran"\n');
+    const before = passing.git('rev-parse', 'HEAD');
+    expect(passing.run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side').status).toBe(0);
+    expect(passing.git('rev-parse', 'HEAD^1')).toBe(before);
+    expect(existsSync(join(passing.repo, 'check-ran'))).toBe(true);
+  });
+
+  // A merge through the slot with no pre-merge-commit on the hooks path is refused: it would run no check.
+  it('refuses a merge when the hooks path has no pre-merge-commit', () => {
+    const { repo, env, run } = setUp();
+    mkdirSync(join(repo, 'hooks'));
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), '#!/bin/sh\n');
+    chmodSync(join(repo, 'hooks', 'pre-commit'), 0o755);
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    const result = run('git', 'merge', 'side');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('this merge would run no check');
+  });
+
   /** Hooks on, with a pre-commit that writes "free" or "held": whether the slot's lock was held while it ran. */
   function withLockProbe() {
     const ctx = setUp();
