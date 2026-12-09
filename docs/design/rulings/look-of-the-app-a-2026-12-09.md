@@ -9,6 +9,11 @@ supersedes: tr-1 (the toast's dress D: ink back, sheet corner) by la-6; tr-6's b
 
 Intent: `docs/intents/look-of-the-app-2026-12-09.md`. Mockup: `docs/design/mockups/december/79-look-of-the-app-sitting-a.html` (part 1: the button fill and button groups; part 2, the toast and a bento trial, follows). Read with: 06 Buttons (2026-10-25, fl-1), tf-4 (the Selected wash), p2p-16 (one height in a row), B19 (Button row), tr-1 to tr-22 (the toast, page 43, not built), fx3-4 and fx3-7 (fixes loop 3), es-4 and es-5 (encounter steps).
 
+## Approvals so far
+
+- 79-9 B and 79-10 C, the GM's place page (la-8): tablet light and dark APPROVED by Francis, 9 Dec 2026 ("Approved" on 79-9 B; "approve" on 79-10 C dark, 17:51 UTC). Phone 79-10 phone frame approved by Claude after the audit.
+- Still to approve: the Player tab (79-11) and the players' Scene (79-12), then the page as a whole.
+
 ## Ruled
 
 | # | Ruling | Francis | Frame |
