@@ -1,7 +1,7 @@
 ---
 status: written 2026-12-09 from the `/to-spec` step (Francis typed it, 17:20 UTC: "/to-spec for the speed batch"). No interview: the scope is the intent `docs/intents/speed-batch-2026-12-09.md` (accepted, Francis: "both at once, start them now"). Nothing a person can see changes, so every decision below is technical (CLAUDE.md, Technical ownership) and is logged in `docs/09-new/claude-project-thread-tqcbeu.md`. The test seams are four, all existing ones (Testing Decisions); seam 3 gets one new count, the chain depth. Sitting B: not held yet.
 loop: the speed batch (one of the two speed loops of 9 Dec; the other is the device copy, `docs/intents/speed-device-copy-2026-12-09.md`)
-parent: (filed with this spec)
+parent: #874
 intents: docs/intents/speed-batch-2026-12-09.md
 measurements: grimoire-notes `scratch/performance-2026-12-09/notes.md` (branch `claude/project-thread-5cpfxd`): seven devices, the test project, WebKit, Francis's PC, 9 Dec
 mockups: none: data and logic only (every row). A row that finds it would change what a person sees stops and writes a scope check.
