@@ -3,8 +3,9 @@
 // Francis, sitting B, 2026-12-08). Seam 2: creation rendered over the invented fixture pack
 // scripts/fixtures/m5b-creation.fixture.json, the campaign starting characters at level 3 and asking hit points.
 // Every name and number is invented (hard rule 2). Purposes, in plain words:
-//   1. When the Lantern Warden's level 3 row says `conModifierApplies: false`, the prompt names no modifier (Grit −1
-//      from a low score is left out), and the roll typed is the hit points saved.
+//   1. When the Lantern Warden's level 3 row says `conModifierApplies: false`, the prompt names no modifier, and the
+//      modifier counts on the dice from before level 3 only (Francis, sitting C, 9 December, "CON on the earlier dice"):
+//      the level 1 row's one die, so Grit −1 once.
 //   2. The same row without the flag names the modifier (counted for each of the three dice), as before.
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -95,13 +96,12 @@ async function toWho(): Promise<User> {
 
 describe('the hit point prompt where a class row stops the modifier (#562)', () => {
   // Purpose 1.
-  it('names no modifier at a level whose row has the flag, and the roll typed is the hit points', async () => {
+  it('at a level whose row has the flag, counts the modifier on the dice from before that level only', async () => {
     fenWorld({ stops: true });
     const user = await toWho();
     expect(screen.getByText('Roll 3d8 for hit points and enter it.')).toBeTruthy();
     await typeIn(user, 'Hit points', '10');
-    expect(screen.getByText('10 rolled: 10 hit points')).toBeTruthy();
-    expect(screen.queryByText(/for Grit/)).toBeNull();
+    expect(screen.getByText('10 rolled, −1 for Grit 5 (1 a die, on the die from before level 3): 9 hit points')).toBeTruthy();
   });
 
   // Purpose 2.
