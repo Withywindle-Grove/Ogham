@@ -8,8 +8,10 @@
   }
 }
 
-/* Tablet and PC (fx2-21): a 44 px chevron at each side of the words, outside them, twice its width in height; none past
-   either end, its place kept empty so the words do not move. */
+/* Tablet and PC (fx2-21): a chevron at each side of the words, outside them; none past either end, its place kept empty
+   so the words do not move. Every chevron, at the sides or in the phone's foot, is a round 44 px button (es-5, mockup
+   december/78, frames 78-3 and 78-P3, approved 2026-12-09): the pill's corners, the control's outline, the chevron
+   centred. */
 .spread-pages {
   display: block;
 }
@@ -25,15 +27,13 @@
   inline-size: var(--tap);
   min-inline-size: var(--tap);
   block-size: var(--tap);
+  min-block-size: var(--tap);
   padding: 0;
+  border-radius: var(--radius-pill);
   align-self: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.spread-pages--sides > .spread-pages__side {
-  block-size: calc(var(--tap) * 2);
 }
 
 .spread-pages__side--none {
