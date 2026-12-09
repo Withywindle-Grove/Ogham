@@ -314,6 +314,15 @@ export const heldTakenBackWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: s
   `Taken back from ${whom(to, nameOf)}: ${heldThingWords(thing)}.`;
 
 /**
+ * Coin a send can't carry: every key in it is one the setting doesn't list ("7 zz"), so its sheet offers no send and
+ * says why instead (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026); a send of it would carry nothing.
+ */
+export const cannotSendCoin = (thing: Pick<HeldThing, 'treasure' | 'coins'>): boolean => thing.treasure === 'coin' && Object.keys(thing.coins ?? {}).length === 0;
+
+/** That sheet's line, in place of where it goes: "The setting has no such coin, so it can’t be sent.". */
+export const CANNOT_SEND_COIN_WORDS = 'The setting has no such coin, so it can’t be sent.';
+
+/**
  * Her piece's line when the GM's log can't be read and nothing was read before (#197's review S1): no send is offered.
  * It names her (dgc-14, #228): "Couldn't read what Mother Sedge carries. Check your connection and try again.".
  */

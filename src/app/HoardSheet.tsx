@@ -505,11 +505,14 @@ export function FoundThingSheet({
   onTakeBack,
   onEdit,
   onClose,
+  cannotSend,
   side = false,
   preview = false,
 }: {
   hoard: Hoard;
   over?: string;
+  /** Why it can't be sent, said in place of where it goes (coin a send can't carry; #805 round 2, ruled (a)). */
+  cannotSend?: string;
   /** Where it went, in words, once sent; null while it waits to be sent. */
   went: string | null;
   onCharacter: () => void;
@@ -520,14 +523,18 @@ export function FoundThingSheet({
   side?: boolean;
   preview?: boolean;
 }) {
+  const blocked = went === null && cannotSend !== undefined;
   return (
     <Dialog label={hoard.name ?? 'Treasure'} over={over} side={side} onClose={onClose} preview={preview}>
       <div className="hoard-sheet" data-toast-above>
         {hoard.words && <p className="hoard-sheet__words">{hoard.words}</p>}
         {/* Plain, not bold, on the thing's own sheet (page 50, 50-1; page 44, TR2; sitting C of loop 4, C9). */}
         {went !== null && <SentLine text={went} tick plain />}
+        {/* Nothing it could be sent as: the reason in place of the two rows, and no list left empty (ruled (a), 9 Dec). */}
+        {blocked && <p className="hoard-sheet__words">{cannotSend}</p>}
+        {(!blocked || onEdit) && (
         <RowList label={went === null ? 'Where it goes' : 'Where it went'} dotted>
-          {went === null ? (
+          {blocked ? null : went === null ? (
             <>
               <ListRow lead={<Icon name="open-palm" size={24} />} title="To a character" onOpen={onCharacter} />
               <ListRow lead={<Icon name="swap-bag" size={24} />} title="To the party stash" onOpen={onStash} />
@@ -537,6 +544,7 @@ export function FoundThingSheet({
           )}
           {onEdit && <EditWordsRow onEdit={onEdit} />}
         </RowList>
+        )}
       </div>
     </Dialog>
   );
