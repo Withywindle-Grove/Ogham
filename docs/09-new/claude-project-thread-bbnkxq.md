@@ -6,3 +6,6 @@
 - 2026-12-09 — [expedition] sl-9: Move on has no second step; the GM's tap on a way moves at once with Undo; "Then a roll on …" and the crossing line go on the place's row; a locked way still asks (elb-6) — Francis (F-013), card A: undo over confirm
 - 2026-12-09 — [ui] sl-11: players always see Knowledge on the place tile (replaces "What everyone knows"); with nothing shared it says so — Francis (F-001), card A: players looked for it at the table
 - 2026-12-09 — [words] sl-12: on the players' Scene the place tile's button reads "Area Rules" and the second tile's "Campaign Rules" — Francis: the two Rules buttons must be told apart
+- 2026-12-09 — [expedition] sb-1 (scene loop sitting B, ⚑ 1): with no caller set, a player's Move on tap says "The GM chooses a caller" and sends nothing — Francis, card A: one voice for the party (sl-1)
+- 2026-12-09 — [packs] sb-2 (⚑ 2): a place shows its Area's own activities too, after its own; the activities field goes on an Area as well as a place (extends sl-8) — Francis, card B
+- 2026-12-09 — [ui] sb-3 (⚑ 3): Campaign Rules opens the whole campaign's read-only rules browser, as built — Francis, card A

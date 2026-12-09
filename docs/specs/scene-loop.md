@@ -6,7 +6,8 @@ rulings: docs/design/rulings/scene-loop-a-2026-12-09.md (sl-1 to sl-12); 09 line
 intents: docs/intents/scene-loop-2026-12-09.md (F-001 players' half, F-002, F-003, F-013)
 mockups: december/81-scene-loop-sitting-a.html, approved 2026-12-09 (Francis the tablet; Claude the phone, after the audit). Where a frame and a ruling differ, the ruling wins (sl-12 renamed the two Rules buttons after the approval, at Francis's word)
 order: builds start after encounter loop B, fixes loop 3 and the look of the app are on `main` (they change the same files: Move on's parts, the players' Scene, its tiles)
-migrations: one (the caller's ask, a new request kind), on Home One
+migrations: one (the caller's ask, a new request kind; #909), on Home One
+tickets: #909, #910, #911, #912, #913, #914, #915 (sitting B answered 2026-12-09: sb-1 to sb-3)
 ---
 
 # Spec: the scene loop (the players' Move on, Activities, Knowledge, Move on in one tap)
@@ -115,7 +116,7 @@ At the table on 8 Dec (F-001, F-002, F-003, F-013) the players' Scene showed a "
 **SC2. The players' Move on** (sl-1, sl-3; 81-1, 81-2, 81-3 B, 81-P1, 81-P2)
 - The players' place tile carries the place's rule icon buttons and Move on (the accent, the footprints) beside the name, as the GM's head does; on a phone Move on goes full width under the name.
 - Move on opens the players' sheet: the built `MoveOnSheet` fed with the players' destinations (`playersDestinationsOf`), without "Somewhere else…" and "End expedition"; the arrival place stays out once left (fx3-1).
-- The caller's tap sends SC1's ask. Another player's tap opens a pop-up naming the caller; with no caller, the pop-up says the GM chooses one (sitting B ⚑ 1). A tap from the GM's "view as a player" (⚑ 17 of the GM's view) sends nothing.
+- The caller's tap sends SC1's ask. Another player's tap opens a pop-up naming the caller; with no caller, the pop-up says "The GM chooses a caller" and sends nothing (sb-1). A tap from the GM's "view as a player" (⚑ 17 of the GM's view) sends nothing.
 - `PlayersWhereTo` and its list leave the players' Scene; its tap pop-up (`TravelPopUp`) is replaced by the caller pop-up.
 - Before anything of the place is shown (mc-50), Move on still opens, with the ways the player may read (none: "No way on from here that you know of.").
 
@@ -125,19 +126,19 @@ At the table on 8 Dec (F-001, F-002, F-003, F-013) the players' Scene showed a "
 - The move's toast (la-6): "Moved to <place>" / "<way>, <time> · then <what follows>", Undo as built for a move.
 
 **SC4. A place's own activities** (sl-8; 81-1)
-- 07 gains a field on a place (a `locations` entry): a list of activities in the shape of `exploration.playerActions` entries (`id`, `name`, `group`, `text`, `source`). The field's name is chosen by the ticket and written into 07 and `docs/pack-checker.md`. Player-readable: the importer keeps it as written; the players' read of a shown place carries it.
-- A reader returns a place's own activities (the place itself, not its Area's; sitting B ⚑ 2) for the players' Scene.
+- 07 gains a field on a place (a `locations` entry) and on an Area (sb-2): a list of activities in the shape of `exploration.playerActions` entries (`id`, `name`, `group`, `text`, `source`). The field's name is chosen by the ticket and written into 07 and `docs/pack-checker.md`. Player-readable: the importer keeps it as written; the players' read of a shown place carries it.
+- A reader returns a shown place's own activities, then its Area's own activities (sb-2), for the players' Scene. A hidden place's activities never reach a player.
 - `npm run pack:check` notes an activity with no `name`, no `text` or a duplicate `id` within its place.
 - `11` gets the gap closed or opened as the ticket finds (F-003).
 
 **SC5. The Activities tile** (sl-5, sl-6, sl-7; 81-1, 81-5)
-- `PlayersActivities` becomes the Activities tile: the heading "Activities" and a bare open-book icon button beside it (44 px target, no fill, no edge; its label "Common activities"); under them the place's own activities (SC4) as buttons in the pack's order, each opening its words in the built rule sheet.
+- `PlayersActivities` becomes the Activities tile: the heading "Activities" and a bare open-book icon button beside it (44 px target, no fill, no edge; its label "Common activities"); under them the place's own activities (SC4) as buttons in the pack's order, each opening its words in the built rule sheet, then the Area's own (sb-2), with no extra header.
 - The book opens one pop-up of the setting's common activities, grouped by `group` as `groupActions` groups them, each a row that opens its words.
 - No common activities and no own activities: no tile. Own activities only: no book. Common only: the heading and the book.
 
 **SC6. Knowledge, the two Rules, Rest** (sl-2, sl-4, sl-10, sl-11, sl-12; 81-1, 81-1 R, 81-6)
 - The players' place tile's buttons are Knowledge and Area Rules, one group (la-4). Knowledge always shows; with nothing shared its pop-up says "Nothing shared with you here yet. The GM shares what you learn." The words "What everyone knows" are replaced by "Knowledge" everywhere players see them (the button, the list's title, a section's fallback heading).
-- The right column: the caller tile beside a tile holding only "Campaign Rules" (the scales icon), which opens the players' read-only rules browser for the campaign (05 "Browsing setting rules"); the marching order across, as la-13. The Marching tile (Rest, Saved orders) is not drawn on the players' Scene.
+- The right column: the caller tile beside a tile holding only "Campaign Rules" (the scales icon), which opens the players' read-only rules browser for the whole campaign, as built (05 "Browsing setting rules"; sb-3); the marching order across, as la-13. The Marching tile (Rest, Saved orders) is not drawn on the players' Scene.
 - The turn tile shows "▲ Rest due now" and Rest (the tent icon, no "…") only while the rules say rest is due; Rest opens the built rest prompt. Otherwise the tile is as la-7 draws it.
 
 **Docs** (each ticket for its part): 03 (Requests: the caller's ask), 04 (the `moveOn` request kind), 05 (Move on, "Where to?", the players' Scene, Activities, Knowledge, Rest), 06 (the players' Scene, Move on's sheet, the Activities tile, Components: Proposal sheet now used), 07 and `docs/pack-checker.md` (SC4's field), 11 (F-003's gap).
@@ -164,10 +165,12 @@ At the table on 8 Dec (F-001, F-002, F-003, F-013) the players' Scene showed a "
 
 **Seams** (agreed by Francis on 2026-12-09, 18:58 UTC: "Yes, the four seams"): four existing seams, no new one: 1 the pack reader, 2 the commands and the database, 3 the drawn screens, 4 the real-browser layout suite.
 
-**⚑ for sitting B**
-- ⚑ 1: with no caller set, does Move on's tap say "The GM chooses a caller" (recommended), or does any player's tap ask the GM?
-- ⚑ 2: does a place show its Area's own activities too, as Knowledge reads its Area's (recommended: no, the place's only)?
-- ⚑ 3: Campaign Rules opens the whole campaign's rules browser (recommended, as built) or the adventure pack's rules only?
+**Sitting B** (answered by Francis on 2026-12-09, by card)
+- sb-1 (⚑ 1, 19:09 UTC): with no caller set, a player's Move on tap opens a pop-up "The GM chooses a caller" and sends nothing.
+- sb-2 (⚑ 2, 19:10 UTC, against the recommendation): a place shows its Area's own activities too, after the place's own. The field goes on an Area as well as a place.
+- sb-3 (⚑ 3, 19:15 UTC): Campaign Rules opens the whole campaign's read-only rules browser, as built.
+
+**Tickets** (filed 2026-12-09 after Francis approved the breakdown at 19:08 UTC; sub-issues of #907, native blocked-by links): SL1 #909 the caller's ask, data and rules; SL2 #910 the GM's Move on in one tap; SL3 #912 a place's own activities in the pack; SL4 #913 Knowledge, Area Rules, Campaign Rules, Rest; SL5 #914 the players' Move on and the caller's ask (blocked by #909, #913); SL6 #911 the GM gets the caller's ask (blocked by #909, #910); SL7 #915 the Activities tile (blocked by #912, #914). #913, #914 and #915 share the players' Scene and go in that order; #910 and #911 share Move on's wiring.
 
 **Order.** SC4 (pack field, reader, checker) and SC1's migration (Home One) go first and share no file. SC1's commands and the GM's queue follow the migration. SC3 (the GM's one tap) touches only Move on's parts and can go beside them. SC2 needs SC1 and SC3 (the same sheet). SC5 needs SC4. SC6 is independent of the rest but shares the players' Scene with SC2 and SC5: it goes after look of the app's LA-T6 and before or after them, never at once.
 
