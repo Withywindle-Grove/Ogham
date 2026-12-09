@@ -37,4 +37,4 @@ On page 80, "Findings": 1 and 3 go to the spec (a tap on the copy carries the va
 
 ## Left open
 
-- Nothing waits for a ruling. Page 80's tablet frames wait for Francis's approval; the phone frames are Claude's (audited on the page, no blocking issue).
+- Nothing. Page 80 approved 2026-12-09: the tablet by Francis ("Approve as drawn"), the phone by Claude (audited on the page, no blocking issue). Next: Francis types `/to-spec`.
