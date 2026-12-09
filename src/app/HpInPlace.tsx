@@ -240,7 +240,10 @@ export function HpInPlace({
     mine.toastId = swap.show({ text: words.text, ...(words.split ? { detail: words.split } : {}), ...(moves ? { onUndo: undo } : {}) });
   }
 
-  /** An Undo's answer: saved, the character is read again; refused, the error toast in the refusals' words (pst-1). */
+  /**
+   * An Undo's answer: saved, the host is told (`onSaved`: off the store it reads the character again; on the store the
+   * campaign's tick brings it); refused, the error toast in the refusals' words (pst-1).
+   */
   function undone(result: { ok: true } | { ok: false; reason?: string; message: string }) {
     if (result.ok) onSaved?.();
     else toast({ text: wentBackWords(result), error: true });

@@ -17,10 +17,16 @@ const CAMPAIGN = 'camp-eel';
 const stash: CarrierRef = { campaignId: CAMPAIGN, actorId: null, locationId: 'stash-1', ownerUserId: null, archived: false };
 const wren: CarrierRef = { campaignId: CAMPAIGN, actorId: 'wren', locationId: null, ownerUserId: 'sam', archived: false };
 
+/** The Scene answer's `finds` reader: a prediction keeps it, so the log's half of a find card is not read again (#809). */
+const finds = () => null;
+
 /** A Scene slice holding the host's own characters' rows and the lines, as the store would. */
 function scene(lines: Partial<InventoryLine>[], characters: Record<string, unknown>[] = []): PlayersScene {
-  return { shared: { inventory: { lines: lines as InventoryLine[], stashId: 'stash-1' }, host: { characters } } } as unknown as PlayersScene;
+  return { shared: { inventory: { lines: lines as InventoryLine[], stashId: 'stash-1' }, host: { characters }, finds } } as unknown as PlayersScene;
 }
+
+/** Purpose (#809; the local review of #819, nit 4): every Scene prediction keeps the answer's `finds` reader. */
+const keepsFinds = (shown: Record<string, unknown>) => expect((shown[SCENE_SLICE] as PlayersScene).shared!.finds).toBe(finds);
 
 /** Makes each of a change's slice predictions on the value given for that slice. */
 function made(change: Parameters<typeof storeMapping.slices>[0], values: Record<string, unknown>) {
@@ -36,6 +42,7 @@ describe('hit points shown at once', () => {
     const tab = { sheets: new Map([['wren', sheet]]) } as PlayerTab;
     const shown = made(change, { [SCENE_SLICE]: scene([], [{ id: 'wren', hp_current: 11, bonus_hp: 4 }, { id: 'tam', hp_current: 9 }]), [PLAYER_TAB_SLICE]: tab });
     expect((shown[SCENE_SLICE] as PlayersScene).shared!.host.characters).toEqual([{ id: 'wren', hp_current: 7, bonus_hp: 2 }, { id: 'tam', hp_current: 9 }]);
+    keepsFinds(shown);
     expect((shown[PLAYER_TAB_SLICE] as PlayerTab).sheets.get('wren')).toMatchObject({ hpCurrent: 7, bonusHp: { bonus_hp: 2, bonus_hp_source: { name: 'Reed charm' }, bonus_hp_until_rest: true } });
     expect(sheet.hpCurrent).toBe(11);
   });
@@ -45,6 +52,7 @@ describe('hit points shown at once', () => {
     const change = setHp.change!({ character: { id: 'wren', campaignId: CAMPAIGN } as never, hpCurrent: 5, bonusLeft: 0 })!;
     const shown = made(change, { [SCENE_SLICE]: scene([], [{ id: 'wren', hp_current: 9, bonus_hp: 3, bonus_hp_until_rest: true }]), [PLAYER_TAB_SLICE]: { sheets: new Map() } });
     expect((shown[SCENE_SLICE] as PlayersScene).shared!.host.characters[0]).toEqual({ id: 'wren', hp_current: 5, bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
+    keepsFinds(shown);
     expect(setHp.change!({ character: { id: 'wren', campaignId: CAMPAIGN } as never, hpCurrent: 2.5 })).toBeNull();
   });
 });
@@ -59,6 +67,7 @@ describe('a move shown at once', () => {
     expect(change).toMatchObject({ campaignId: CAMPAIGN, values: [lineKey('lamps'), carrierKey('stash-1'), carrierKey('wren')], versioned: 'lamps' });
     const shown = made(change, { [SCENE_SLICE]: scene([lamps]) });
     expect((shown[SCENE_SLICE] as PlayersScene).shared!.inventory!.lines).toEqual([{ ...lamps, qty: 3 }]);
+    keepsFinds(shown);
   });
 
   it('moves a whole line to its new carrier, and reads a line version from the Scene', () => {
@@ -66,6 +75,7 @@ describe('a move shown at once', () => {
     const change = moveItem.change!({ line: { id: 'lamps', carrier: stash, version: 3 }, to: wren, qty: 5, of: 5 })!;
     const shown = made(change, { [SCENE_SLICE]: scene([lamps]) });
     expect((shown[SCENE_SLICE] as PlayersScene).shared!.inventory!.lines).toEqual([{ ...lamps, actorId: 'wren', locationId: null }]);
+    keepsFinds(shown);
     const where = storeMapping.version(change)!;
     expect(where.screen).toBe(SCENE_SLICE);
     expect(where.read(scene([{ ...lamps, version: 4 }]))).toBe(4);

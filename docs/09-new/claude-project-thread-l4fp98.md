@@ -1,0 +1,1 @@
+- 2026-12-09 — [process] The request counter's gate holds the Pack tab's move to 9, not 11 (`MEASURED_PER_TAP`, `scripts/perf-count.mjs`): measured on CI after #809 read the pack's finds once a tap (the turn stays 6) — ruling C on the stop rule holds each moved screen to its measured count, so a target follows a fall, and a rise of 2 on a Pack move would otherwise pass the gate

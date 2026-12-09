@@ -20,12 +20,13 @@ export const TARGETS = { perTap: 2, sceneFirstOpen: 10, allSeven: 30 };
  * The per-tap targets this loop holds on its moved screens: the counts measured on CI after main was merged in and the
  * Pack move's double read was fixed (#736, 8 Dec 2026). Francis's ruling C on the stop rule: record the measured counts
  * as the targets; reaching pa-6's 2 per tap (the pa-9 redraw) goes to the later loop with the GM's Scene. A screen not
- * named here is held to `TARGETS.perTap`.
+ * named here is held to `TARGETS.perTap`. The Pack move fell from 11 to 9 once #809 read the finds once a tap (CI, 9 Dec
+ 2026); a target follows the count down, never up.
  */
 export const MEASURED_PER_TAP = {
   'players-scene': { turn: 9, move: 9 },
   'player-tab': { turn: 6, move: 6 },
-  'pack-tab': { turn: 6, move: 11 },
+  'pack-tab': { turn: 6, move: 9 },
 };
 
 /** The per-tap target of a screen on one tap ('turn' or 'move'). */

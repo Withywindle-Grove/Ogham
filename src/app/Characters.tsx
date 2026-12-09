@@ -2778,7 +2778,10 @@ export function PlayerCampaign({
         // On a landscape tablet the two columns (dec-13 C1): the full sheet's parts sit in them, read once.
         wide={wide}
         sheetRefresh={sheetRefresh}
-        onSheetSaved={() => reload()}
+        // The full sheet's saves on the Player screen read the store's slices there (the hosted sheet, the sheet beside
+        // Magic), so here only what stays outside the store is read again (off the store, the list too), never the store
+        // (#810).
+        onSheetSaved={() => reload(undefined, { read: false })}
         companyOpen={companyOpen}
         onCompanyDone={() => setCompanyOpen(false)}
         onBack={onBack}

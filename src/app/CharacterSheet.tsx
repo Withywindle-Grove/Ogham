@@ -612,8 +612,9 @@ export function CharacterSheet({
     };
   }, [db, characterId, version, refreshKey, logVersion, acVersion, stored]);
 
-  // On the store, a change made here reads it again at once (its tick would bring the same read a moment later).
-  const changedHere = `${version}:${acVersion}:${changesVersion}:${refreshKey}`;
+  // On the store, a change made here reads it again at once (its tick would bring the same read a moment later). Not
+  // `refreshKey`: a change made outside the sheet is read by whoever made it, so each slice is read once (#810).
+  const changedHere = `${version}:${acVersion}:${changesVersion}`;
   const lastChange = useRef(changedHere);
   useEffect(() => {
     if (lastChange.current === changedHere) return;
