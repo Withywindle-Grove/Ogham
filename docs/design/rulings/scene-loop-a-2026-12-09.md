@@ -31,12 +31,13 @@ Intent: `docs/intents/scene-loop-2026-12-09.md`. Mockup: `docs/design/mockups/de
 | sl-4 | **Amends sl-2: the second tile returns beside the caller as "The adventure"**, its name and one Rules button that opens the adventure's rules loaded into the campaign (the adventure pack's rules, read in play as every pack's own, setting-in-play). | "return the second box - but a "rules" button which brings up the adventure rules loaded into the campaign." (9 Dec, 18:39 UTC, pinned on 81-1) | 81-1 |
 | sl-5 | **Common sits at the head of the Activities tile**, not on the place tile: it opens the setting's common activities as one pop-up, grouped as the pack groups them (81-5). The place tile keeps Knowledge and Rules. | "still looking for the "common activities" pop up sheet linked from "activities"" (9 Dec, 18:40 UTC, pinned on 81-1) | 81-1, 81-5 |
 | sl-6 | **Amends sl-5: no Common button.** An open book icon button stands beside the "Activities" heading; a tap opens the common activities' pop-up (81-5, its look kept). | "Common pop up is good but there shouldn't be a "common" button - but an open book icon next to "activities" tapping it opens the common sheet" (9 Dec, 18:46 UTC) | 81-1, 81-5 |
+| sl-7 | **Amends sl-6 and, for this one icon, la-3: the open book beside "Activities" is a bare icon**, no fill, no edge; its tap target stays 44 px. | "Just the book icon, no box around it. The box crowds the tile." (9 Dec, 18:48 UTC) | 81-1, 81-P1 |
+| sl-8 | **A place lists its own activities** under the Activities heading (81-1): a new pack field on a place, in the shape of the common activities' entries (07, `exploration.playerActions`: id, name, group, text, source), each opening its words as the common ones do. With none, the tile shows only the heading and the book. The Pack Creator fills it in each adventure pack (a pack-format change: 07, `docs/pack-checker.md`, 11). The field's name is the spec's. | "A place should list its own activities yes" (9 Dec, 18:48 UTC, on ⚑ 2; card option B) | 81-1 |
 
 ## ⚑ To rule, one at a time
 
 | # | Question | Recommended |
 |---|---|---|
-| ⚑ 2 | F-003: what goes under "Activities" when the setting's common ones move to Common? | to ask after ⚑ 1 |
 | ⚑ 3 | F-013: where the second step's words go (Takes, Then, the crossing line); the lock keeps its question | as drawn on 81-4 |
 | ⚑ 4 | Players' Knowledge: always on the place tile, named "Knowledge", saying so when nothing is shared | as drawn on 81-6 |
 | ⚑ 5 | The critique's findings 1 to 6 (page 81) | leans on the page |
