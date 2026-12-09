@@ -3,7 +3,7 @@
 // names (here `lore` and `weather`), and an optional rule's override (`byOption`) carrying each. Through the real
 // import and attach commands on the fake database (which mirrors the database's split, private.overrides_for_players and
 // private.hidden_keys), a player of the campaign reads the campaign's entries, and the rules browser's list is built from
-// that read as the Rules screen builds it (campaignEntriesInPlay). The database's own proof is
+// that read as the Rules screen builds it (the setting in play's bookView). The database's own proof is
 // supabase/tests/m5b-gm-reference.test.ts. Invented content only (hard rule 2).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runCommand, type Command, type CurrentUser } from '../core/commands.ts';
@@ -11,7 +11,8 @@ import { attachPack } from '../modules/library/campaignPacks.ts';
 import { importPack } from '../modules/library/library.ts';
 import { readPackJson } from '../modules/library/packFile.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { campaignEntriesInPlay, loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import { bookView } from '../modules/library/settingInPlay.ts';
+import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 
 const PANEL = 'The heron feast hides the smugglers';
@@ -82,7 +83,7 @@ describe('a player’s Reference (G3)', () => {
     world.signInAs(player);
     const read = await loadCampaignPacksAndEntries(world.db, null, campaignId);
     if (!read) throw new Error('the campaign did not load');
-    const listed = campaignEntriesInPlay(read.entries, read.packs);
+    const listed = bookView(read.packs, read.entries);
     expect(listed.map((e) => e.kind)).not.toContain('gmReferencePanel');
     const rules = listed.find((e) => e.kind === 'rulesSet');
     expect(rules?.data).toMatchObject({ initiative: { note: 'Each side rolls.' } });
@@ -94,7 +95,7 @@ describe('a player’s Reference (G3)', () => {
   // Purpose: the GM still reads every part whole, so the fix hides from players only.
   it('gives the GM every part whole', async () => {
     const read = await loadCampaignPacksAndEntries(world.db, null, campaignId);
-    const seen = JSON.stringify(campaignEntriesInPlay(read!.entries, read!.packs));
+    const seen = JSON.stringify(bookView(read!.packs, read!.entries));
     for (const secret of SECRETS) expect(seen).toContain(secret);
   });
 });

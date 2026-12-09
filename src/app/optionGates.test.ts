@@ -9,7 +9,8 @@ import { equipBlocks } from '../modules/inventory/equipWarnings.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { entriesInPlay, fieldsAddedBy, fieldsInPlay, withFieldsAdded } from '../modules/library/optionGate.ts';
 import { readPackJson } from '../modules/library/packFile.ts';
-import { campaignEntriesInPlay, choicesInPlay, settingFrom, type CampaignSetting } from './campaignSetting.ts';
+import { bookView } from '../modules/library/settingInPlay.ts';
+import { choicesInPlay, settingFrom, type CampaignSetting } from './campaignSetting.ts';
 
 const read = readPackJson(fixture);
 if (!read.ok) throw new Error(read.message);
@@ -73,7 +74,7 @@ describe('classes and kits behind an option (creation, the rules browser)', () =
   // with the pack's own words (byOption kept: they show the book).
   it('the rules browser and the GM reference keep only the entries in play', () => {
     const link = { ...campaign().packs[0]!, optionChoices: { 'fen-powder': 'flint' } };
-    const listed = campaignEntriesInPlay(entries, [link]);
+    const listed = bookView([link], entries);
     expect(listed.some((e) => e.packEntryId === 'flint-gun')).toBe(true);
     expect(listed.some((e) => e.packEntryId === 'wheel-gun')).toBe(false);
     expect(listed.some((e) => e.packEntryId === 'powder-bailiff')).toBe(true);
@@ -86,7 +87,7 @@ describe('classes and kits behind an option (creation, the rules browser)', () =
   it('the rules browser and the GM reference leave out a kept, removed entry', () => {
     const link = campaign().packs[0]!;
     const mudStep = { packId: 'fixture-fen-options', kind: 'spell' as const, packEntryId: 'mud-step', name: 'Mud step', data: { id: 'mud-step', name: 'Mud step' }, removed: true as const };
-    const listed = campaignEntriesInPlay([...entries, mudStep], [link]);
+    const listed = bookView([link], [...entries, mudStep]);
     expect(listed.some((e) => e.packEntryId === 'mud-step')).toBe(false);
     expect(listed.some((e) => e.packEntryId === 'lantern-warden')).toBe(true);
   });
@@ -220,16 +221,16 @@ describe('gates on several choices (of-12)', () => {
 
 // G6 (fixes loop 2, FX2-2): an invented supplement whose patch removes one of the base pack's entries (of-13,
 // `option: null`) under its own option's choice. The rules browser and the GM reference read the campaign's entries
-// through campaignEntriesInPlay, so the removed entry must be gone from that list while the choice is made.
+// through bookView, so the removed entry must be gone from that list while the choice is made.
 describe('an entry a supplement patch removes (G6)', () => {
   const supplement: CampaignPack = { ...campaign().packs[0]!, id: 'link-2', packId: 'fixture-salt-supplement', name: 'Salt zine', shortName: 'Salt zine', kind: 'homebrew', priority: 2 };
   const supplementEntries = [
     { packId: 'fixture-salt-supplement', kind: 'option' as const, packEntryId: 'salt-marsh', name: 'Salt marsh', data: { id: 'salt-marsh', name: 'Salt marsh', default: 'on', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] } },
     { packId: 'fixture-salt-supplement', kind: 'patch' as const, packEntryId: 'no-reed-staff', name: 'No reed staff', data: { id: 'no-reed-staff', byOption: 'salt-marsh=on', match: { kind: 'item', ids: ['reed-staff'] }, option: null } },
   ];
-  const listed = (choice: 'on' | 'off') => campaignEntriesInPlay([...entries, ...supplementEntries], [campaign().packs[0]!, { ...supplement, optionChoices: { 'salt-marsh': choice } }]);
+  const listed = (choice: 'on' | 'off') => bookView([campaign().packs[0]!, { ...supplement, optionChoices: { 'salt-marsh': choice } }], [...entries, ...supplementEntries]);
 
-  // Purpose: the rules browser (RulesBrowser.tsx builds its list with campaignEntriesInPlay) leaves out an entry an
+  // Purpose: the rules browser (RulesBrowser.tsx builds its list with bookView) leaves out an entry an
   // attached supplement's patch removes, and lists it again once the supplement's choice that removes it is off.
   it("the rules browser's list leaves out the removed entry", () => {
     expect(listed('on').some((e) => e.packEntryId === 'reed-staff')).toBe(false);
