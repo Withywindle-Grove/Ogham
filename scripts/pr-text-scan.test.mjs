@@ -133,6 +133,23 @@ describe('the pull request text scan', () => {
     expect(findPaperworkErrors(text)).toEqual([{ line: 1, kind: 'built picture name' }]);
   });
 
+  // Retro of encounter loop B, finding 2: a shared part reached screens nobody took a picture of. Each line under
+  // "Screens affected" names a picture or says "no visible change"; a "?" left from screens:affected is refused, and
+  // a line outside the section is not read.
+  it('finds a Screens affected line with no picture and no "no visible change"', () => {
+    const text = [
+      '### Screens affected',
+      '',
+      '- TravelCard (through PlacePicker): layout-screens/69-3A-where-tablet-light.png',
+      '- GmPlacePage (through PlacePicker): no visible change (the list is the same rows)',
+      '- PlaceCard (through PlacePicker): ?',
+      '',
+      '### 5. ⚑ for Francis',
+      '- Lantern Warden row: ?',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([{ line: 5, kind: 'screen without picture' }]);
+  });
+
   // A clean status text, with one announcing line and pictures named in ordinary words, has no paperwork error.
   it('passes a clean text', () => {
     const text = ['## 6. Manual checks', '1. Open the Update preview; the picture is in layout-screens/.', '', 'Gallery pictures expected to change: phone-light-atoms.png'].join('\n');

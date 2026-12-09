@@ -215,6 +215,8 @@ When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, a
 
 On a branch named `fix-…`, the first commit adds the failing test marked `it.fails` / `test.fails` (the check passes because it fails); the fix commit removes `.fails` and changes nothing else in that test, which must now pass. The history proves the test failed first; nothing is bypassed. The test guard hook (`scripts/guard-tests.mjs`, `docs/testing.md`) allows only those two edits to test files on a fix branch and says how when it blocks one. The commit hook (`scripts/guard-fix-commit.mjs`) refuses, on a fix branch, a commit that adds a test without `.fails` and also changes a file under `src/` outside the tests: the test and its fix in one commit (retro of the reader faults loop, finding 3). A ticket that fixes a fault is built on a `fix-<n>-…` branch, which its brief names (`.claude/agents/driver.md`, Brief every worker).
 
+**Test files change only through the Edit or Write tool** (the tools the test guard watches), never by a shell command (`sed`, a heredoc, a script). Write makes a new test file; that is not a breach (retro of encounter loop B, finding 7: #801 and #802 logged a breach for it).
+
 A test-only correction, where the test is wrong and the app is right, goes on a branch NOT named `fix-` (e.g. `tests-chrome-borders`): its pull request states the cause in one sentence, and the local review confirms no file under `src/` changed (Francis, "A", 2026-11-28; `docs/09-decisions-log.md`).
 
 ## Measuring

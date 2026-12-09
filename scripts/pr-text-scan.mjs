@@ -8,7 +8,9 @@
 // with [note], [ticket], [⚑] or [fix] (.claude/agents/builder.md, Status report), so the driver sorts them without an
 // extra worker (retro of the player-pack loop, finding 9). And a built picture renamed by hand (`781-built-A1-….png`)
 // on a line that names no `layout-screens/` picture: a built picture keeps its test's name, so the review can find the
-// test that drew it (retro of the kindred abilities line, finding 4).
+// test that drew it (retro of the kindred abilities line, finding 4). And a line under a "Screens affected" heading
+// (printed by `npm run screens:affected`) that names no picture and does not say "no visible change": a shared part
+// reached screens nobody took a picture of (retro of encounter loop B, finding 2).
 //
 // Usage: npm run pr-text:scan -- <file>
 // The list is the private-names scan's own (scripts/check-names.mjs): GRIMOIRE_NAMES, else the denylist file.
@@ -48,7 +50,11 @@ export const ADVICE = {
   'second footer': 'keep one "Generated with" footer, at the end; a pasted text brings its own',
   'untagged Not done': 'start the bullet with [note], [ticket], [⚑] or [fix] (.claude/agents/builder.md, Status report)',
   'built picture name': 'post the picture under its layout-screens name (layout-screens/<the name the test gave it>.png)',
+  'screen without picture': 'name the picture (layout-screens/<name>.png) or write "no visible change" (npm run screens:affected)',
 };
+
+/** A line under "Screens affected" is answered by a picture's name or by the words "no visible change". */
+const SCREEN_ANSWERED = /\.(?:png|jpe?g|webp)\b|\bno visible change\b/i;
 
 /** A heading line: a Markdown heading, a numbered item that opens in bold ("4. **Not done**"), or a bold line alone. */
 const HEADING = /^(?:#{1,6}\s|\d+\.\s+\*\*|\*\*[^*]+\*\*:?\s*$)/;
@@ -72,16 +78,20 @@ export const isFooterLine = (line) => FOOTER.test(line);
 
 /**
  * Finds the paperwork errors of a text. Returns { line, kind } entries, kind "no picture", "second gallery line",
- * "second footer", "untagged Not done" or "built picture name".
+ * "second footer", "untagged Not done", "built picture name" or "screen without picture".
  */
 export function findPaperworkErrors(text) {
   const hits = [];
   let galleryLines = 0;
   let footers = 0;
   let notDone = false;
+  let screens = false;
   text.split(/\r?\n/).forEach((line, index) => {
     if (/^\s*>/.test(line)) return;
-    if (HEADING.test(line)) notDone = /\bnot done\b/i.test(line);
+    if (HEADING.test(line)) {
+      notDone = /\bnot done\b/i.test(line);
+      screens = /\bscreens affected\b/i.test(line);
+    } else if (screens && BULLET.test(line) && !SCREEN_ANSWERED.test(line)) hits.push({ line: index + 1, kind: 'screen without picture' });
     else if (notDone && BULLET.test(line) && !TAGGED.test(BULLET.exec(line)[1])) hits.push({ line: index + 1, kind: 'untagged Not done' });
     if (NO_PICTURE.test(line)) hits.push({ line: index + 1, kind: 'no picture' });
     if (line.toLowerCase().includes(ANNOUNCE_LINE.toLowerCase()) && ++galleryLines > 1) {
@@ -95,7 +105,8 @@ export function findPaperworkErrors(text) {
 
 /**
  * Scans a text. Returns the problems as { line, kind } entries in line order: "local path", "private name", "no
- * picture", "second gallery line", "second footer", "untagged Not done" or "built picture name".
+ * picture", "second gallery line", "second footer", "untagged Not done", "built picture name" or "screen without
+ * picture".
  */
 export function scanText(text, names) {
   const problems = [

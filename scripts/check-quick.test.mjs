@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, defaultBase, directTests, notRun, pickFiles, testBudget, verdict } from './check-quick.mjs';
+import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, defaultBase, directTests, notRun, pickFiles, testBudget, verdict, widelyImported } from './check-quick.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 describe('the quick check keeps its tests within a budget', () => {
@@ -154,6 +154,22 @@ describe('the quick check runs the tests that import a changed file first', () =
   it('leaves out a changed test file that is no longer on disk', () => {
     const onDisk = (path) => path !== 'scripts/gone.test.mjs';
     expect(directTests(['scripts/gone.test.mjs', 'scripts/kept.test.mjs'], [], onDisk)).toEqual(['scripts/kept.test.mjs']);
+  });
+
+  // A changed file that many tests import (fakeDb.ts, about 400) made this unbudgeted step run 28 minutes (retro of
+  // encounter loop B, finding 5): above the limit, only the changed test files run here, and the importers go to the
+  // budgeted step, which the verdict counts.
+  it('leaves the importers of a widely imported file to the budgeted step, keeping the changed test files', () => {
+    const tests = [
+      { path: 'src/a.test.ts', text: "import { db } from './testing/fakeLantern';\n" },
+      { path: 'src/b.test.ts', text: "import { db } from './testing/fakeLantern';\nimport { w } from './warden';\n" },
+      { path: 'src/c.test.ts', text: "import { db } from './testing/fakeLantern';\n" },
+    ];
+    const changed = ['src/testing/fakeLantern.ts', 'src/warden.ts', 'src/c.test.ts'];
+    expect(directTests(changed, tests, () => true, 2)).toEqual(['src/b.test.ts', 'src/c.test.ts']);
+    expect(widelyImported(changed, tests, 2)).toEqual({ wide: ['src/testing/fakeLantern.ts'], deferred: 3 });
+    expect(directTests(changed, tests, () => true, 3)).toEqual(['src/a.test.ts', 'src/b.test.ts', 'src/c.test.ts']);
+    expect(widelyImported(changed, tests, 3)).toEqual({ wide: [], deferred: 0 });
   });
 });
 

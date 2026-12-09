@@ -133,6 +133,32 @@ describe('posting a pull request text', () => {
     expect(result.code).toBe(1);
     expect(result.err).toMatch(/404/);
   });
+
+  // A plain post over a spec's text that holds each ticket's appended status wiped it at sitting C (retro of
+  // encounter loop B, finding 7): it is refused, and only --replace replaces such a body.
+  it('refuses to replace a body with appended sections unless --replace is given', () => {
+    const body = '# Spec: bog loop\n\n## Open flags\n\n- #7: a flag\n\n## #7\n\nThe Lantern Warden row.\n';
+    const file = textFile('## Spec: bog loop\nThe new top.\n');
+    const refused = fakeGh(body);
+    const result = runWith(['42', file], { gh: refused.gh });
+    expect(result.code).toBe(1);
+    expect(result.err).toMatch(/appended sections \(## Open flags, ## #7\)/);
+    expect(result.err).toMatch(/--replace/);
+    expect(patches(refused.calls)).toEqual([]);
+
+    const replaced = fakeGh(body);
+    expect(runWith(['42', file, '--replace'], { gh: replaced.gh }).code).toBe(0);
+    expect(JSON.parse(patches(replaced.calls)[0].input)).toEqual({ body: '## Spec: bog loop\nThe new top.\n' });
+  });
+
+  // A body with no appended section is replaced as before: a heading such as "## Spec" or "## 1." is not one.
+  it('replaces a body with no appended section, and refuses --replace with more words after it', () => {
+    const { gh, calls } = fakeGh('## Spec\n\n## 1. What is built\nOld.\n');
+    const file = textFile('New.\n');
+    expect(runWith(['42', file], { gh }).code).toBe(0);
+    expect(JSON.parse(patches(calls)[0].input)).toEqual({ body: 'New.\n' });
+    expect(runWith(['42', file, '--replace', 'extra'], { gh }).code).toBe(2);
+  });
 });
 
 describe('appending a section', () => {
