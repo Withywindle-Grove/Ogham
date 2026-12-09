@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (dc-1 to dc-5) or is technical (Claude's). Test seams: Further Notes, "Seams" (put to Francis on a card the same day).
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (dc-1 to dc-5) or is technical (Claude's). Test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams").
 loop: device copy and every tap at once (the speed loop of 9 Dec 2026; one spec)
 parent: #875
 rulings: docs/design/rulings/device-copy-a-2026-12-09.md (dc-1 to dc-5); 09 lines in docs/09-new/claude-project-thread-z454sg.md. Earlier rulings read with them: pa-1 to pa-4 and pa-9 (docs/design/rulings/performance-architecture-2026-12-06.md); pst-1 to pst-14 (docs/design/rulings/perf-states-a-2026-12-06.md)
@@ -168,7 +168,7 @@ Each screen ticket adds its line to `scripts/perf-count.mjs` and its timed step 
 
 ## Further Notes
 
-- **Seams.** Three, all existing: the campaign store with its copy port (unit), each prediction (unit), the layout and speed kit (real browser). Put to Francis on a card, 9 Dec.
+- **Seams.** Three, all existing: the campaign store with its copy port (unit), each prediction (unit), the layout and speed kit (real browser). Agreed by Francis, 9 Dec ("Yes, the three seams").
 - **Hard rule 5's new exception** (dc-1) goes into `docs/09-decisions-log.md`, Standing rulings, at the docs-sync fold: "the device copy shows what this person was last sent, until the first refresh".
 - **Critique findings** of page 80: 1 is "A tap before the first refresh" above; 3 is the rule that only values the tap sets are predicted (light and rations wait for the database).
 - **Order (for `/to-tickets`).** The copy port and its Dexie store first; then straight into the last campaign, and the GM clock slice with Next day, at once; then the tap groups, as many at once as share no file. Builds start after fixes loop 2 is on `main` (project instructions).
