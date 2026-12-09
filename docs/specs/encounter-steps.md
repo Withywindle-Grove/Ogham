@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, 16:02 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #854 to #858 made 2026-12-09 (Francis, "File them"). Sitting B, 2026-12-09: the check's card also loses Message… (Francis, "Yes, same as the other card"; user story 34, ES3).
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, 16:02 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #854 to #858 made 2026-12-09 (Francis, "File them"). Sitting B, 2026-12-09: the check's card also loses Message… (Francis, "Yes, same as the other card"; user story 34, ES3). Sitting B approved, 2026-12-09 16:33 UTC ("Approve and merge").
 loop: encounter steps (loop 6 of Francis's order, 8 Dec; one spec)
 parent: #853
 rulings: docs/design/rulings/encounter-steps-a-2026-12-09.md (es-1 to es-5); 09 lines in docs/09-new/claude-project-thread-wmp66n.md. Earlier rulings read with them: enc-13, enc-14, enc-17, enc-23, SB-1, SB-3, SB-6 (encounter loop A); elb-5 (encounter loop B); fx2-18 to fx2-22 (Spread pages); cef-1 to cef-11 (the book format)
