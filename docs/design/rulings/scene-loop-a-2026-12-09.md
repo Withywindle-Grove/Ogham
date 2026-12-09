@@ -11,6 +11,7 @@ Intent: `docs/intents/scene-loop-2026-12-09.md`. Mockup: `docs/design/mockups/de
 
 ## Approvals
 
+- **Page 81 APPROVED 9 Dec 2026**: tablet by Francis (card "Approve", 18:54 UTC); phone (81-P1 to 81-P3) approved by Claude after the audit (on the page). Sitting A is closed; next, Francis types /to-spec.
 - 81-5, the common activities' pop-up: "good" (Francis, 9 Dec 18:46 UTC).
 - 81-2, the players' Move on sheet (tablet): APPROVED by Francis, 9 Dec 2026 18:37 UTC ("approved", pinned on 81-2).
 
@@ -41,6 +42,6 @@ Intent: `docs/intents/scene-loop-2026-12-09.md`. Mockup: `docs/design/mockups/de
 
 | # | Question | Recommended |
 |---|---|---|
-| ⚑ 5 | The critique's findings 1 to 6 (page 81) | leans on the page |
+| — | All ruled. The critique's findings 1 to 6: 1 settled by sl-1, 2 moot (sl-6), 3 the GM's toast "Wenna asks to move on" (drawn in words, no Undo on the GM's), 4 ruled by sl-9, 5 and 6 as built | — |
 
 Docs to update (after the rulings): 03 (who may move the party), 05 (Move on, "Where to?", the players' Scene, Activities, Knowledge), 06 (the players' Scene, Move on's sheet, Components), 07 (if ⚑ 2 adds a field), 09 (lines in `docs/09-new/claude-project-thread-bbnkxq.md`).
