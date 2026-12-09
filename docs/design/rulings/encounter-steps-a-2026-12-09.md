@@ -35,7 +35,7 @@ A design sitting in a project thread, Francis with Claude (Opus, as the loop's s
 
 ## es-2: the card
 
-- **Message… leaves the encounter cards**: the card made at a place (`MetEncounterCard`, `src/app/EncounterMetCard.tsx`) and the check's card (`src/app/EncounterWaiting.tsx`), since both are the one "An encounter" card. To tell the players something, the GM uses the page's own Message. Reading of the ruling, for Francis to correct: on the check's card Reveal… stays, and the row reads Reveal…, Again, Done (not drawn).
+- **Message… leaves the encounter cards**: the card made at a place (`MetEncounterCard`, `src/app/EncounterMetCard.tsx`) and the check's card (`src/app/EncounterWaiting.tsx`), since both are the one "An encounter" card. To tell the players something, the GM uses the page's own Message. Confirmed by Francis at sitting B (card, 16:32 UTC, "Yes, same as the other card"): on the check's card Reveal… stays, and the row reads Reveal…, Again, Done (not drawn).
 - **Again** moves from the end of the results line to the buttons' row, beside Done (F-012). Done keeps the accent once the run has an answer, as built.
 - **The results** (F-011): one result a line, in the steps' order, the app's plain name of the step at the left (Surprise, Distance, Initiative, Reaction; critique finding 3: the same on every setting) and the result at the right, in the built words. The distance reads its unit in full ("30 yards"): the list has room. A step skipped in the run is left out (78-5 D). A long result wraps under its own column (78-5 C). Picture: 78-4, 78-P4.
 
