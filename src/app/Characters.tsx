@@ -13,7 +13,7 @@ import { speedMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
-import { alignmentAbout, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
+import { alignmentAbout, conModifierDice, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CampaignHeading } from './CampaignHeading.tsx';
 import { PartyList } from './PartyList.tsx';
@@ -606,19 +606,24 @@ function CreateCharacterSteps({
     if (!fill || !explainDraft || !setting) return null;
     return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses, classAc) : explainDraft(fill) };
   };
-  // The HP prompt says what to roll and what to add (A6; words batch 1, §2).
+  // The HP prompt says what to roll and what to add (A6; words batch 1, §2). From a level whose class row stops the
+  // modifier (#562), only the dice earned before the stop keep it (Francis, sitting C, 9 December): the hint names no
+  // modifier, and the sum under the roll counts it on those dice only.
+  const earlierDice = chosen ? conModifierDice(chosen.klass.data, level) : null;
+  const hpScoreModifier = chosen && (earlierDice === null || earlierDice.count > 0) ? hpModifierOf(guidedFills) : null;
   const hpAsk = rules && hpRequiredOf(rules.settings)
-    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: hpModifierOf(guidedFills) }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
+    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: earlierDice === null ? hpScoreModifier : null }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
     : null;
   // Who they are (cr-12): the roll typed, the class's dice and the HP modifier shown, the pack's minimum applied.
   // The modifier's ability by its full name ("for your Grit", after-test A7/A9).
-  const hpModifier = hitDice ? hpModifierOf(guidedFills) : null;
+  const hpModifier = hitDice ? hpScoreModifier : null;
   const hpRule: HpRoll | null =
     chosen && setting && hpAsk
       ? {
           dice: hitDice ?? '',
           modifier: hpModifier && { ...hpModifier, ability: abilityNames(setting.rulesSets, fieldDefs)(hpModifier.ability).long, ...(typeof chosen.scores[hpModifier.ability] === 'number' ? { score: chosen.scores[hpModifier.ability] } : {}) },
           minimum: hitDice ? hpMinimum(setting.rulesSets) : null,
+          ...(earlierDice && earlierDice.count > 0 ? { modifierDice: earlierDice } : {}),
         }
       : null;
   // The die's average, prefilled in the stepper until touched (final drafts A5, C); null without dice.
@@ -1879,7 +1884,7 @@ function CreateCharacterSteps({
       text: `${what} changed: ${done.value.classChanged ? CLASS_CLEARED_WORDS : CLEARED_WORDS}.`,
       onUndo: () => {
         void (async () => {
-          const undone = await undoLatest(registry, db, user, campaign.id, 'creation.redo');
+          const undone = await undoLatest(registry, db, user, campaign.id, 'creation.redo', { table: 'actors', id: c.id });
           if (undone.kind !== 'undone') return toast({ text: "Couldn't undo that. Check your connection and try again." });
           if (!undone.result.ok) return toast({ text: undone.result.message });
           // Back to the draft as it was: the old choice, the review read again.

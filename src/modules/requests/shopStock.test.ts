@@ -242,7 +242,8 @@ describe('the record in the stand-in database', () => {
     const w = await setup();
     w.fake.signInAs(w.gmId);
     const undoLast = async (type: string) => {
-      const eventId = await latestChange(w.db, base.campaignId, type, w.gmId);
+      // Any row: each call undoes the newest change of its kind, as the test steps them one at a time.
+      const eventId = await latestChange(w.db, base.campaignId, type, w.gmId, null);
       return runCommand(registry, w.db, w.gm, undoChange, { campaignId: base.campaignId, eventId: eventId!, authorUserId: w.gmId });
     };
     await runCommand(registry, w.db, w.gm, setStock, { ...base, itemId: 'lantern', answer: 'in' });

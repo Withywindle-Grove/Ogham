@@ -201,8 +201,9 @@ export function useKnowledgeSharing({
   // An Area's section names the Area as its reach (sf-21), however deep the place sits in it (fxl-3).
   const reachOf = (from: KnowledgeFrom) => (from === 'area' && area ? area.name : reach);
   const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: holderOf(from).entryId, sectionAt: section.at ?? -1 });
-  const undoNewest = async () => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name));
+  /** Undo of one section's eye (#711): the change on its own share row, not another section's. */
+  const undoShare = async (rowId: string | null) => {
+    const notUndone = whyNotUndone(rowId ? await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name, { table: 'knowledge_shares', id: rowId }) : { kind: 'nothing' });
     setVersion((v) => v + 1);
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -224,7 +225,7 @@ export function useKnowledgeSharing({
         if (!result.ok) return show({ text: result.message, error: true });
         const what = section.heading || 'A section';
         const whom = groupLabel ?? 'the party';
-        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoNewest() });
+        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoShare(result.value) });
       });
     },
   };

@@ -1,6 +1,46 @@
 // Guided creation's words (A5; words batch 1, ruled 2026-10-26). Invented setting.
 import { describe, expect, it } from 'vitest';
-import { alignmentAbout, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from './guidance.ts';
+import { alignmentAbout, conModifierApplies, conModifierDice, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from './guidance.ts';
+
+// #562 (M1): one function answers whether the score's hit point modifier counts at a level. Invented class.
+describe('whether the hit point modifier counts at a level (#562)', () => {
+  const fenKeeper = { progression: [{ level: 1, hitDice: '1d6' }, { level: 4, hitDice: '4d6' }, { level: 5, hitDice: '4d6+1', conModifierApplies: false }, { level: 6, hitDice: '4d6+2', conModifierApplies: false }] };
+
+  it('counts at level 4 (no flag) and not at level 5 or later (flag false), the row in force read as the fills read it', () => {
+    // Purpose: the row at or below the level decides; a level between rows reads the row below it.
+    expect(conModifierApplies(fenKeeper, 4)).toBe(true);
+    expect(conModifierApplies(fenKeeper, 5)).toBe(false);
+    expect(conModifierApplies(fenKeeper, 7)).toBe(false);
+    expect(conModifierApplies(fenKeeper, 3)).toBe(true);
+  });
+
+  it('counts with no class, no progression, no row at the level, or a pack with no flag at all', () => {
+    // Purpose: a pack that never says the modifier stops reads as today.
+    expect(conModifierApplies(null, 10)).toBe(true);
+    expect(conModifierApplies({}, 10)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 5, conModifierApplies: false }] }, 4)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 5, hitDice: '4d6+1' }] }, 5)).toBe(true);
+    expect(conModifierApplies({ progression: [{ level: 5, conModifierApplies: true }] }, 5)).toBe(true);
+  });
+});
+
+// Francis, sitting C, 9 December ("CON on the earlier dice"): at creation, from a level whose row stops the modifier,
+// the dice earned before the stop keep it. Invented class.
+describe('the dice the hit point modifier counts for at creation (#562)', () => {
+  const fenKeeper = { progression: [{ level: 1, hitDice: '1d6' }, { level: 4, hitDice: '4d6' }, { level: 5, hitDice: '4d6+1', conModifierApplies: false }, { level: 6, hitDice: '4d6+2', conModifierApplies: false }] };
+
+  it('every die where the modifier counts; from the stop, the dice of the last row before it, named with the stop', () => {
+    // Purpose: a character made at or after the stop keeps the modifier on the dice earned before it.
+    expect(conModifierDice(fenKeeper, 4)).toBeNull();
+    expect(conModifierDice(fenKeeper, 5)).toEqual({ count: 4, before: 5 });
+    expect(conModifierDice(fenKeeper, 7)).toEqual({ count: 4, before: 5 });
+  });
+
+  it('no earlier dice when the first row already stops it', () => {
+    // Purpose: with nothing before the stop, the modifier counts on no die.
+    expect(conModifierDice({ progression: [{ level: 1, hitDice: '1d6', conModifierApplies: false }] }, 2)).toEqual({ count: 0, before: 1 });
+  });
+});
 
 describe('the HP prompt (words batch 1, §2)', () => {
   it('the roll first, then what to add; per die and "(at least 1)" only when the pack says; zero is left out', () => {

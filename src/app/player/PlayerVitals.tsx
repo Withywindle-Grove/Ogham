@@ -147,7 +147,7 @@ export function PlayerVitals({
     toast({
       text: result.value.cameOff ?? `${choosingFor.name}: ${figures.baseArmour(id)?.name ?? id}`,
       onUndo: async () => {
-        await undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour');
+        await undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour', { table: 'inventory_lines', id: now.id });
         onAcSaved?.();
       },
     });

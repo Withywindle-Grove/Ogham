@@ -23,6 +23,15 @@ export interface TownPartInput {
   pieceId: string;
 }
 
+/**
+ * A town part's show row on a visit (#711): what its eye's toast Undo is on, so Undo on one part leaves another's. Its
+ * id is empty when there is none, or it couldn't be read: that Undo then finds nothing.
+ */
+export async function townPieceShowOf(db: Db, visitId: string, pieceId: string): Promise<{ table: 'town_piece_shows'; id: string }> {
+  const found = await db.from('town_piece_shows').select('id').eq('group_place_id', visitId).eq('piece_id', pieceId).eq('undone', false).limit(1);
+  return { table: 'town_piece_shows', id: (found.error ? null : (found.data as { id: string }[])[0]?.id) ?? '' };
+}
+
 const partShowing = (name: string, show: boolean) =>
   defineCommand({
     name,

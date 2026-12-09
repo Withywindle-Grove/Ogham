@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { townRow } from '../modules/expedition/townPartShow.ts';
 import { whyNotUndone } from './undoWords.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { loadPackPlaces, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
@@ -89,8 +90,9 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
   const townShown = visit === null || visit.pieces.some((p) => p.shown) || visit.picture?.shown === true;
   const description = visit?.pieces.find((p) => p.kind === 'description') ?? null;
 
+  /** Undoes this person's newest change of a kind to this town's list (#711: its own row; another town's stands). */
   const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, townRow(place.id)));
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };

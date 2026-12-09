@@ -4,7 +4,7 @@
 // rows, so later work (patches, of-14) can add its own rows ("Damage −1 · bone, <pack>").
 import type { Filled } from '../library/fills.ts';
 import { AC_KEY, signed } from './explain.ts';
-import { hpModifierOf } from './guidance.ts';
+import { conModifierApplies, hpModifierOf } from './guidance.ts';
 import { acNumber, unarmouredAc, type AcDirection, type WornGear } from './play.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -29,10 +29,13 @@ function scoreModifiers(filled: Filled, kind: string): { ability: string; value:
   );
 }
 
-/** Hit points' caption (sr-1): the class's hit dice at this level and the score's modifier ("1d8 · CON +0"). */
-export function hpCaption(filled: Filled, klass: Record<string, unknown> | null, shortName: (ability: string) => string): string {
+/**
+ * Hit points' caption (sr-1): the class's hit dice at this level and the score's modifier ("1d8 · CON +0"); the dice
+ * alone from a level whose class row stops the modifier (#562).
+ */
+export function hpCaption(filled: Filled, klass: Record<string, unknown> | null, level: number, shortName: (ability: string) => string): string {
   const dice = typeof filled.hitDice === 'string' ? filled.hitDice : typeof klass?.hitDie === 'string' ? klass.hitDie : '';
-  const mod = hpModifierOf(filled);
+  const mod = conModifierApplies(klass, level) ? hpModifierOf(filled) : null;
   return [dice, mod ? `${shortName(mod.ability)} ${signed(mod.value)}` : ''].filter(Boolean).join(', ');
 }
 

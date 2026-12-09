@@ -6,7 +6,7 @@ import { CantRun, evaluate, ExpressionError, parseExpression } from '../library/
 import { showFilled, wasRoundedDown, type Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
 import { classSkillScale, plainSides } from '../library/skillChance.ts';
-import { hpModifierOf } from './guidance.ts';
+import { conModifierApplies, hpModifierOf } from './guidance.ts';
 import { skillOdds } from './skillOdds.ts';
 import { columnKinds, modifierCells, signedNumber, type ColumnKind } from './modifierColumns.ts';
 import { possessive } from '../../core/nameWords.ts';
@@ -114,14 +114,15 @@ function flipAc(filled: Filled): Filled {
 
 /**
  * Hit points: the class's hit dice at this level and the score's modifier, in the creation prompt's words. With no hit
- * dice it says nothing about them, and no line on the GM (tfw-2, 2026-11-19; voice rule 16).
+ * dice it says nothing about them, and no line on the GM (tfw-2, 2026-11-19; voice rule 16). No modifier line from a
+ * level whose class row stops it (#562).
  */
 export function explainHp(input: Explaining, hp: { current: number | null; max: number | null }): string[] {
   const label = input.abilityLabel ?? ((k: string) => k);
   const lines: string[] = [];
   if (hp.max !== null) lines.push(hp.current !== null && hp.current !== hp.max ? `${hp.current} now, of ${hp.max} at most.` : `${hp.max} at most.`);
   const hitDice = typeof input.filled.hitDice === 'string' ? input.filled.hitDice : text(input.klass?.hitDie);
-  const mod = hpModifierOf(input.filled);
+  const mod = conModifierApplies(input.klass, input.level) ? hpModifierOf(input.filled) : null;
   if (hitDice) lines.push(`Hit dice: ${hitDice}${input.klassName ? ` for a ${input.klassName} at level ${input.level}` : ` at level ${input.level}`}.`);
   if (mod && mod.value !== 0) lines.push(`${signed(mod.value)} from ${label(mod.ability)}.`);
   lines.push('Damage and healing change the current number; the most rises when you go up a level.');

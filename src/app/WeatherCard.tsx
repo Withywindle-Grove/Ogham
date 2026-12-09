@@ -155,7 +155,8 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
   const busy = useRef(false);
 
   async function undo(campaignId: string, type: string) {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type));
+    // Any row (#711): the day's weather is one thing for the whole campaign, so the newest change of it is this one.
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type, null));
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   }

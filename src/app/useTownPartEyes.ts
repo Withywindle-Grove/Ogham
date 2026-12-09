@@ -10,7 +10,7 @@ import { undoLatest } from '../core/undo.ts';
 import type { GroupPlace, Place } from '../modules/expedition/placePlay.ts';
 import { townPlaceName, type TownPlace } from '../modules/expedition/town.ts';
 import { showTownPart, undoTownPart } from '../modules/expedition/townPartShow.ts';
-import { hideTownPiece } from '../modules/expedition/townParts.ts';
+import { hideTownPiece, townPieceShowOf } from '../modules/expedition/townParts.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import { useOneAtATime } from './useOneAtATime.ts';
@@ -52,10 +52,12 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
         const done = await runCommand(registry, db, user, hideTownPiece, { campaignId, visitId, pieceId: part.id });
         changed();
         if (!done.ok) return show({ text: done.message, error: true });
+        // This part's own show row (#711): Undo shows this part again, not another part hidden after it.
+        const showRow = await townPieceShowOf(db, visitId, part.id);
         return show({
           text: `Hidden from players: ${what}`,
           onUndo: () =>
-            void undoLatest(registry, db, user, campaignId, hideTownPiece.name).then((undone) => {
+            void undoLatest(registry, db, user, campaignId, hideTownPiece.name, showRow).then((undone) => {
               changed();
               const notUndone = whyNotUndone(undone);
               if (notUndone) show({ text: notUndone, error: true });
@@ -69,7 +71,7 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
       show({
         text: done.withTown ? `Shown: ${town.name}, ${name} and ${partOfPlace(part)}` : done.rowOpened ? `Shown: ${name} and ${partOfPlace(part)}` : `Shown to players: ${what}`,
         onUndo: () =>
-          void undoTownPart(registry, db, user, campaignId, done.rowOpened).then((notUndone) => {
+          void undoTownPart(registry, db, user, { campaignId, townId: town.id, visitId, pieceId: done.pieceId }, done.rowOpened).then((notUndone) => {
             changed();
             if (notUndone) show({ text: notUndone, error: true });
           }),

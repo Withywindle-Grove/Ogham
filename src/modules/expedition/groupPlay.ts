@@ -38,6 +38,15 @@ async function done(call: PromiseLike<{ data: unknown; error: { code?: string; m
   return ok(typeof row?.[key] === 'number' ? row[key] : 1);
 }
 
+/**
+ * A character's group row (#711): what a group change's toast Undo is on, so Undo on one character's move leaves
+ * another's. Its id is empty when there is none, or it couldn't be read: that Undo then finds nothing.
+ */
+export async function memberRowOf(db: Db, actorId: string): Promise<{ table: 'party_group_members'; id: string }> {
+  const found = await db.from('party_group_members').select('id').eq('actor_id', actorId).maybeSingle();
+  return { table: 'party_group_members', id: (found.error ? null : found.data?.id) ?? '' };
+}
+
 /** A character goes to a group (by number), or with null to a new one. */
 export const chooseGroup = defineCommand({
   name: 'party.chooseGroup',

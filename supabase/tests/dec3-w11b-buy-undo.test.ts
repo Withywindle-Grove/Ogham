@@ -109,7 +109,7 @@ describe('Undo on Buy it (W11b; bu-1, bu-2, hr4)', () => {
 
   it("the GM's general Undo goes on refusing a purchase; the GM and another player can't use the buyer's Undo", async () => {
     const { campaignId, request, lines } = await boughtLantern();
-    const eventId = (await latestChange(asDb(world.playerA), campaignId, 'request.reply', world.playerA.id))!;
+    const eventId = (await latestChange(asDb(world.playerA), campaignId, 'request.reply', world.playerA.id, null))!;
     expect((await as(world.gm, undoChange, { campaignId, eventId, authorUserId: world.playerA.id })).ok).toBe(false);
     expect((await as(world.gm, undoBuy, { request })).ok).toBe(false);
     expect((await as(world.playerB, undoBuy, { request })).ok).toBe(false);

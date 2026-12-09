@@ -13,11 +13,12 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { setStock } from '../modules/requests/shopStock.ts';
+import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import type { StockShop } from '../modules/requests/stockTable.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
+import { LogView } from './LogView.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { StockTable } from './StockTable.tsx';
@@ -117,6 +118,20 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today: not decided'));
   });
 
+  // Purpose (seam 2, #711): the GM flips the rope, then another thing's stock changes before the toast goes; Undo on the
+  // rope's toast puts the rope back on "?" and leaves the other thing's answer alone.
+  it('Undo on one flip undoes that thing, not a later flip of another', async () => {
+    seed(SHORT);
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    await user.click(within(rowOf('A coil of rope')).getByRole('radio', { name: 'In stock' }));
+    await screen.findByText('A coil of rope: in stock today');
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'spyglass', day: 1, answer: 'out' });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone).map((r) => [r.item_id, r.answer])).toEqual([['spyglass', 'out']]));
+  });
+
   // Purpose (review bug 2): with the table open, the day turns; the next flip writes the new day, never the day the table first read.
   it('writes the new day after the day turns with the table open', async () => {
     seed(SHORT);
@@ -155,6 +170,45 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today'));
     expect(within(rowOf(SHORT[4]!.name)).getByRole('radio', { name: 'Not in stock' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  // Purpose (review of #784, finding 1): Reset's Undo takes back this Reset, even when the first row it could name is
+  // already on "?" from an earlier Reset (the database writes no event on a row the Reset leaves as it is).
+  it('Undo on a Reset puts back what this Reset changed, with a row already on "?" first', async () => {
+    seed(SHORT);
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'rope', day: 1, answer: 'in' });
+    await runCommand(registry, world.db, gm(), resetStock, { campaignId: campaign, serviceId: 'stall', day: 1, itemIds: ['rope'] });
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'spyglass', day: 1, answer: 'in' });
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: "Reset today's stock" }));
+    await screen.findByText(/^Stock reset:/);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'spyglass').map((r) => r.answer)).toEqual(['in']));
+    expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'rope').map((r) => r.answer)).toEqual(['undecided']);
+  });
+
+  // Purpose (seam 2 by the log's door, story 41; review of #784, finding 4): the log's Undo on the rope's flip puts the
+  // rope back on "?" and leaves a later flip of another thing as it is.
+  it('the log’s Undo on one flip leaves a later flip of another thing', async () => {
+    seed(SHORT);
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'rope', day: 1, answer: 'in' });
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'spyglass', day: 1, answer: 'out' });
+    const user = userEvent.setup();
+    render(
+      <ToastHost>
+        <LogView db={world.db} user={gm()} campaignId={campaign} />
+      </ToastHost>,
+    );
+    await user.click(await screen.findByRole('checkbox', { name: /Verbose/ }));
+    // Newest first: the rope's flip is the second line.
+    const flips = await screen.findAllByRole('button', { name: /^You changed something/ });
+    expect(flips).toHaveLength(2);
+    await user.click(flips[1]!);
+    await user.click(await screen.findByRole('button', { name: /^Undo: / }));
+    const live = () => world.tables.shop_stock.filter((r) => !r.undone && r.answer !== 'undecided').map((r) => [r.item_id, r.answer]);
+    await waitFor(() => expect(live()).toEqual([['spyglass', 'out']]));
   });
 
   // Purpose (seam 1): the table and the ask card show the same answer: what the ask card's flip writes (stock.set for the

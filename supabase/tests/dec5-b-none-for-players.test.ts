@@ -107,7 +107,7 @@ describe('a place with no encounters, as a player reads its check (G-27 piece B,
     // The GM's switch off: no place check for the player (the setting's holds); Undo puts the mark back.
     await ok(as(world.gm, setCheckInForce, { campaignId, packId, entryId: 'the-quay', on: false }));
     expect(await loadPlayersCheck(asDb(world.playerA), campaignId)).toEqual([]);
-    const eventId = await latestChange(asDb(world.gm), campaignId, 'placeRule.inForce', world.gm.id);
+    const eventId = await latestChange(asDb(world.gm), campaignId, 'placeRule.inForce', world.gm.id, null);
     if (!eventId) throw new Error('no placeRule.inForce line');
     await ok(as(world.gm, undoChange, { campaignId, eventId, authorUserId: world.gm.id }));
     expect((await loadPlayersCheck(asDb(world.playerA), campaignId))?.map((c) => [c.placeName, c.none])).toEqual([['2 The quay steps', true]]);

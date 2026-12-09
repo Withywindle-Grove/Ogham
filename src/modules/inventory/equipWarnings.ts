@@ -35,14 +35,19 @@ function throughBase(item: Record<string, unknown>): { ids: string[]; tags: stri
 }
 
 /**
+ * Whether an item's category, read through its base (pp-6), is a weapon category (pp-22). The one test of "is this
+ * item in a weapon category" for the class's list (isListedWeapon) and the rule die (ruleDieFor, S4-F1, #561).
+ */
+export const inWeaponCategory = (item: unknown): boolean => isRecord(item) && isWeaponCategory(throughBase(item).category);
+
+/**
  * Whether the class's list reads an item as a weapon (pp-5): its category, through its base (pp-6), is a weapon category
  * and it carries a `weapon` block or weapon tags. Gear (a torch, oil, holy water) is not, whatever block or tags it
  * carries; ammunition carries a `weapon` block only for its magic bonus (mw-3): it isn't a weapon the class must allow.
  */
 export function isListedWeapon(item: Value): boolean {
   if (!isRecord(item)) return false;
-  const { category } = throughBase(item);
-  if (isAmmunition(category) || !isWeaponCategory(category)) return false;
+  if (!inWeaponCategory(item) || isAmmunition(throughBase(item).category)) return false;
   return isRecord(item.weapon) || strings(item.weaponTags).length > 0;
 }
 

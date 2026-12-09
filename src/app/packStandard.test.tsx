@@ -249,6 +249,26 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     await waitFor(() => expect(line('Coil of rope')).toMatchObject({ actor_id: wren }));
   });
 
+  // Purpose (#711): the drop toast's Undo brings back the rope it dropped, not a lamp dropped after it.
+  it('Undo on the rope’s drop leaves a later drop of another thing as it is', async () => {
+    fenWorld([{ name: 'Coil of rope' }, { name: 'Hooded lamp' }]);
+    const user = await openPack();
+    await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
+    await user.click(screen.getByRole('button', { name: 'Drop' }));
+    expect(await screen.findByText('Dropped Coil of rope')).toBeTruthy();
+    // Meanwhile the same player drops the lamp (another row, the same kind of change), after the rope.
+    const { runCommand } = await import('../core/commands.ts');
+    const { createAppRegistry } = await import('./commandRegistry.ts');
+    const { removeItem } = await import('../modules/inventory/inventory.ts');
+    const sam = String(world.tables.actors.find((a) => a.id === wren)!.owner_user_id);
+    const carrier = { campaignId: campaign, actorId: wren, locationId: null, ownerUserId: sam, archived: false };
+    const lamp = line('Hooded lamp')!;
+    expect(await runCommand(createAppRegistry(), world.db, { id: sam, roles: { [campaign]: 'player' } }, removeItem, { line: { id: String(lamp.id), carrier, version: Number(lamp.version) }, qty: 1, of: 1 })).toMatchObject({ ok: true });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(line('Coil of rope')).toMatchObject({ actor_id: wren }));
+    expect(line('Hooded lamp')).toBeUndefined();
+  });
+
   it('Add item is the only accent button on the Pack, in the foot with the count', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Torch', extra: { qty: 6, stack: 6 } }]);
     await openPack();
@@ -321,6 +341,28 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(await screen.findByText('Fired Reed arrows, 17 left')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(line('Reed arrows')).toMatchObject({ qty: 18 }));
+  });
+
+  // Purpose (#711): Fire's toast Undo puts back the arrow it used, not a dart used after it from another row.
+  it('Undo on the arrows’ use leaves a later use of the darts as it is', async () => {
+    fenWorld([
+      { name: 'Reed arrows', extra: { pinned: true, category: 'ammunition', qty: 18, stack: 20 } },
+      { name: 'Bog darts', extra: { pinned: true, category: 'ammunition', qty: 9, stack: 20 } },
+    ]);
+    const user = await openPack();
+    await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Fire Reed arrows' }));
+    expect(await screen.findByText('Fired Reed arrows, 17 left')).toBeTruthy();
+    // Meanwhile the same player uses a dart (another row, the same kind of change), after the arrow.
+    const { runCommand } = await import('../core/commands.ts');
+    const { createAppRegistry } = await import('./commandRegistry.ts');
+    const { useItem } = await import('../modules/inventory/inventory.ts');
+    const sam = String(world.tables.actors.find((a) => a.id === wren)!.owner_user_id);
+    const carrier = { campaignId: campaign, actorId: wren, locationId: null, ownerUserId: sam, archived: false };
+    const darts = line('Bog darts')!;
+    expect(await runCommand(createAppRegistry(), world.db, { id: sam, roles: { [campaign]: 'player' } }, useItem, { line: { id: String(darts.id), carrier, version: Number(darts.version) }, of: 9, verb: 'Fire' })).toMatchObject({ ok: true });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(line('Reed arrows')).toMatchObject({ qty: 18 }));
+    expect(line('Bog darts')).toMatchObject({ qty: 8 });
   });
 
   it('use one up: drinking the last draught takes it out of play, the log keeps a copy, and Undo brings it back', async () => {

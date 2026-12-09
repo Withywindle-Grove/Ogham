@@ -5,9 +5,9 @@
 import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { loadPackPlaceEntry } from '../modules/expedition/placePlay.ts';
+import { loadPackPlaceEntry, pieceShowOf } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { PLACE_NAME_MAX, shownAgainWords } from '../modules/expedition/play.ts';
 import {
@@ -64,8 +64,9 @@ export function usePlaceActions({
   const pieces = row?.pieces ?? [];
   const who = groupLabel ?? 'the party';
 
-  const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
+  /** Undoes this person's newest change of a kind on one row (#711: a piece, a piece's show, or the group's visit). */
+  const undoNewest = async (type: string, on: ChangeTarget) => {
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on));
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -78,7 +79,8 @@ export function usePlaceActions({
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${piece.shown ? `Hidden from ${who}` : `Shown to ${who}`}: ${short(piece.text)}`, onUndo: () => void undoNewest(command.name) });
+    const on = await pieceShowOf(db, row.id, piece.id);
+    show({ text: `${piece.shown ? `Hidden from ${who}` : `Shown to ${who}`}: ${short(piece.text)}`, onUndo: () => void undoNewest(command.name, on) });
   }
 
   async function hideAll() {
@@ -86,12 +88,15 @@ export function usePlaceActions({
     // The picture counts too (it's hidden by Hide all like a piece). Hide all is offered only while something is shown
     // (hx-2), so nothing shown is no tap of anyone's: nothing to say.
     if (shownCount(pieces) === 0 && !row.picture?.shown) return;
+    // One piece Hide all hides (#711): Undo takes back this visit's Hide all, not another group's.
+    const hidden = pieces.find((p) => p.shown)?.id ?? row.picture?.id ?? '';
     setBusy(true);
     const result = await runCommand(registry, db, user, hideAllPieces, { campaignId: campaign.id, row });
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `Hidden from ${who}: ${result.value === 1 ? '1 piece' : `${result.value} pieces`}`, onUndo: () => void undoNewest(hideAllPieces.name) });
+    const on = await pieceShowOf(db, row.id, hidden);
+    show({ text: `Hidden from ${who}: ${result.value === 1 ? '1 piece' : `${result.value} pieces`}`, onUndo: () => void undoNewest(hideAllPieces.name, on) });
   }
 
   async function add(kind: PieceKind, text: string): Promise<boolean> {
@@ -108,7 +113,7 @@ export function usePlaceActions({
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Piece added (hidden): ${short(text)}`, onUndo: () => void undoNewest(addPiece.name) });
+    show({ text: `Piece added (hidden): ${short(text)}`, onUndo: () => void undoNewest(addPiece.name, { table: 'place_pieces', id: result.value }) });
     return true;
   }
 
@@ -131,7 +136,7 @@ export function usePlaceActions({
       return false;
     }
     setEditing(null);
-    show({ text: `Piece changed: ${short(text)}`, onUndo: () => void undoNewest(editPiece.name) });
+    show({ text: `Piece changed: ${short(text)}`, onUndo: () => void undoNewest(editPiece.name, { table: 'place_pieces', id: result.value }) });
     return true;
   }
 
@@ -143,7 +148,7 @@ export function usePlaceActions({
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
     setEditing(null);
-    show({ text: `Piece removed: ${short(piece.text)}`, onUndo: () => void undoNewest(removePiece.name) });
+    show({ text: `Piece removed: ${short(piece.text)}`, onUndo: () => void undoNewest(removePiece.name, { table: 'place_pieces', id: result.value }) });
   }
 
   /**
@@ -173,7 +178,7 @@ export function usePlaceActions({
     if (!result.ok) return show({ text: result.message, error: true });
     const where = picked.kind === 'other' ? picked.name.trim() : picked.kind === 'place' ? placeWords(picked.place, packPlaces) : picked.kind === 'pack' ? wordsFor(packPlaces ?? [picked.place], picked.place) : 'somewhere unnamed';
     const again = shownAgainWords(result.value.backShown);
-    show({ text: `${groupLabel ? `${groupLabel} is at ${where}` : `The party is at ${where}`}${again}`, onUndo: () => void undoNewest('place.set') });
+    show({ text: `${groupLabel ? `${groupLabel} is at ${where}` : `The party is at ${where}`}${again}`, onUndo: () => void undoNewest('place.set', { table: 'group_places', id: result.value.id }) });
   }
 
   async function save(changes: { description?: string; playersName?: string; notes?: Partial<Record<NoteHeading, string>> }) {

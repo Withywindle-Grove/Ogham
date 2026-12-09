@@ -86,6 +86,13 @@ rounds: 1 round
     expect(entry(text, 'condition', 'stunned')).toMatchObject({ defaultRounds: 1 });
   });
 
+  // #573: "Duration: 6 Turns" reads as "duration: 6 turns" does.
+  it("reads a light's duration unit without regard to case", () => {
+    for (const unit of ['Turns', 'TURNS', 'turns']) {
+      expect(entry(`# Pack: Fen Rules\n## light: Fen glow\nDuration: 6 ${unit}\n`, 'lightType', 'fen-glow')).toMatchObject({ duration: 6, unit: 'turn' });
+    }
+  });
+
   it("is strict on meaning: it doesn't guess, and lists what it didn't understand instead of dropping it", () => {
     const text = `# Pack: Loose notes
 ## item: Lantern

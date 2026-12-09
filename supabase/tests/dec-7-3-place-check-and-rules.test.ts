@@ -52,7 +52,7 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
   return done.value;
 }
 const undoLatest = async (type: string) => {
-  const eventId = await latestChange(asDb(world.gm), campaignId, type, world.gm.id);
+  const eventId = await latestChange(asDb(world.gm), campaignId, type, world.gm.id, null);
   if (!eventId) throw new Error(`no ${type} line`);
   await ok(as(world.gm, undoChange, { campaignId, eventId, authorUserId: world.gm.id }));
 };

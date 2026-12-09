@@ -2,7 +2,7 @@
 // same words as each screen wrote out before (arch1-2). Every name and number is invented.
 import { describe, expect, it } from 'vitest';
 import type { UndoLatest } from '../core/undo.ts';
-import { undoRunResult, whyNotUndone } from './undoWords.ts';
+import { rowOf, undoRunResult, whyNotUndone } from './undoWords.ts';
 
 const done: UndoLatest = { kind: 'undone', result: { ok: true, value: null } };
 const someCameBack: UndoLatest = { kind: 'undone', result: { ok: true, value: { left: 3, of: 5, name: 'Coil of rope', by: 'Wren' } } };
@@ -40,5 +40,16 @@ describe('undoRunResult: what an item’s shared undo runner is handed', () => {
   it('nothing to undo, and could not check: "There was nothing to undo."', () => {
     expect(undoRunResult(nothing)).toEqual({ ok: false, message: 'There was nothing to undo.' });
     expect(undoRunResult(couldNotCheck)).toEqual({ ok: false, message: 'There was nothing to undo.' });
+  });
+});
+
+describe('rowOf: the row a command answered, as an Undo target (#711)', () => {
+  // Purpose: a row's id names it; of several rows, the first; an answer with no id names no row (an empty id).
+  it('the row by its id, the first of several, and none for an answer with no id', () => {
+    expect(rowOf('reminders', { id: 'reminder-1', label: 'Torches' })).toEqual({ table: 'reminders', id: 'reminder-1' });
+    expect(rowOf('character_statuses', [{ id: 'status-2' }, { id: 'status-3' }])).toEqual({ table: 'character_statuses', id: 'status-2' });
+    expect(rowOf('table_pins', null)).toEqual({ table: 'table_pins', id: '' });
+    expect(rowOf('table_pins', [])).toEqual({ table: 'table_pins', id: '' });
+    expect(rowOf('table_pins', { id: 7 })).toEqual({ table: 'table_pins', id: '' });
   });
 });
