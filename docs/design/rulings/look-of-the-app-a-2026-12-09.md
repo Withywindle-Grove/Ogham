@@ -23,4 +23,4 @@ Intent: `docs/intents/look-of-the-app-2026-12-09.md`. Mockup: `docs/design/mocku
 
 | # | Question | Recommended |
 |---|---|---|
-| ⚑ 4 | The toast: a new look from Francis's reference (waits for the full link) | — |
+| ⚑ 4 | The toast: T0 as ruled 25 Nov, T1 the reference's light card in the app's colours, or T2 with a ✕ (79-8) | T1 |
