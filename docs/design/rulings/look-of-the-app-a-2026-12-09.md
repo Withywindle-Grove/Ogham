@@ -23,4 +23,4 @@ Intent: `docs/intents/look-of-the-app-2026-12-09.md`. Mockup: `docs/design/mocku
 | # | Question | Recommended |
 |---|---|---|
 | ⚑ 4 | The toast: a new look from Francis's reference (waits for the full link) | — |
-| ⚑ 5 | Bento: which screen tries it first | — |
+| ⚑ 5 | Bento on the Player tab head (Francis's pick, card 9 Dec 17:29 UTC): B1 in the left column, or B2 across the top (79-7) | B1 |
