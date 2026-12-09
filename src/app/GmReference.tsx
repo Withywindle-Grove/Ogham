@@ -23,7 +23,8 @@ import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import { useWide } from './useWide.ts';
 import './GmReference.css';
-import { asOfWords, campaignEntriesInPlay, loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import { asOfWords, loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import { bookView } from '../modules/library/settingInPlay.ts';
 
 const Context = createContext<{ db: Db; campaign: OpenCampaign } | null>(null);
 
@@ -108,8 +109,8 @@ export function GmReference({ db, campaign }: { db: Db; campaign: OpenCampaign }
     let current = true;
     // The kept copy of the setting rules when there is one (perf fix 2a), through the device's store (2b).
     loadCampaignPacksAndEntries(db, userId, campaign.id).then(
-      // Only the entries that exist under the campaign's options (the options audit's X7).
-      (rows) => current && setLoaded(rows ? { entries: campaignEntriesInPlay(rows.entries, rows.packs), packs: rows.packs, asOf: rows.asOf } : 'error'),
+      // Only the entries in play, as the setting in play gates them, with the book's own fields (ap4-1, X3; the options audit's X7).
+      (rows) => current && setLoaded(rows ? { entries: bookView(rows.packs, rows.entries), packs: rows.packs, asOf: rows.asOf } : 'error'),
       () => current && setLoaded('error'),
     );
     return () => {

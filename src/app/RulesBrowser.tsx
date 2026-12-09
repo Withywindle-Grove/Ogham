@@ -21,7 +21,8 @@ import { TopRow } from './TopRow.tsx';
 import { useWide } from './useWide.ts';
 import './RulesBrowser.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
-import { asOfWords, campaignEntriesInPlay, loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import { asOfWords, loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import { bookView } from '../modules/library/settingInPlay.ts';
 import { useLogUserId } from './campaignLog.tsx';
 import { withThe, withTheStart } from '../core/nameWords.ts';
 
@@ -516,7 +517,9 @@ export function CampaignRules({
     loadCampaignPacksAndEntries(db, userId, campaign.id).then(
       (rows) => {
         if (!current) return;
-        setLoaded(rows ?? 'error');
+        // Only the entries in play, as the setting in play gates them, with the book's own fields (ap4-1, X3): worked
+        // out once here, not on each render.
+        setLoaded(rows ? { ...rows, entries: bookView(rows.packs, rows.entries) } : 'error');
       },
       () => current && setLoaded('error'),
     );
@@ -542,7 +545,7 @@ export function CampaignRules({
           {asOfWords(loaded.asOf)}
         </p>
       )}
-      {loaded && loaded !== 'error' && <RulesBrowser entries={campaignEntriesInPlay(loaded.entries, loaded.packs)} stack={loaded.packs} gm={campaign.role === 'gm'} startLevel={level} />}
+      {loaded && loaded !== 'error' && <RulesBrowser entries={loaded.entries} stack={loaded.packs} gm={campaign.role === 'gm'} startLevel={level} />}
     </section>
   );
 }

@@ -6,11 +6,13 @@
 //   * the settled choices hold every option's choice, and a pack's own option under its pack's keys (cl-1);
 //   * the attached packs find a pack by its row id, its meta id and the id other packs name it by;
 //   * a pack's gate reads its required packs' groups; a pack with neither parts, groups nor requirements has none;
-//   * the rule sources carry a supplement in chapters, an extending option on its base, and the joined picks.
+//   * the rule sources carry a supplement in chapters, an extending option on its base, and the joined picks;
+//   * the book view lists the entries the in-play view does (a switched-off part, an unpicked member, a cross-pack
+//     patch's removal), each with the pack's own fields (ap4-1, X3).
 import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { entriesInPlay } from './optionGate.ts';
-import { settingInPlay } from './settingInPlay.ts';
+import { bookView, settingInPlay } from './settingInPlay.ts';
 
 // As the app loads them: a link's and an entry's packId is the library row's id; other packs name a pack by its link's
 // metaId and refId.
@@ -70,6 +72,58 @@ function campaign(choices: { fen?: Record<string, string>; zine?: Record<string,
   ];
   return settingInPlay(packs, entries, null);
 }
+
+/**
+ * The rows the book view reads (ap4-1): Fen Rules, The Reed Zine and Moss Notes as above, and three things the campaign
+ * keeps out. Moss Notes has a toolkit part, "Bog tales", that it never switched on (a homebrew pack's parts start off,
+ * sp-3), holding an item. The zine's calling is a pick-many member the zine's link never picked. Moss Notes has a patch
+ * that removes Fen's lantern hook while the zine's mire walk is on, named by the cross-pack key (of-13, cl-1).
+ */
+function bookRows(choices: { zine?: Record<string, string> } = {}) {
+  const packs = [
+    link('fen-rules', 'Fen Rules', 1, { kind: 'setting', parts, groups }),
+    link('reed-zine', 'The Reed Zine', 2, { requires: ['fen-rules'], prefers: 'fen-rules', optionChoices: choices.zine ?? {} }),
+    link('moss-notes', 'Moss Notes', 1, { parts: [{ id: 'bog-tales', name: 'Bog tales', kind: 'toolkit' }] }),
+  ];
+  const entries = [
+    entry('fen-rules', 'class', 'lantern-warden', 'Lantern Warden', { part: 'callings-part', group: 'callings-allowed' }),
+    // Its price as the pack wrote it, and another under the zine's mire walk: the book view keeps the pack's own.
+    entry('fen-rules', 'item', 'lantern-hook', 'Lantern hook', { value: { gp: 2 }, byOption: { 'reed-zine:mire-walk=on': { value: { gp: 9 } } } }),
+    entry('fen-rules', 'item', 'reed-pole', 'Reed pole', { value: { gp: 1 } }),
+    entry('reed-zine', 'option', 'mire-walk', 'Mire walk', onOff('off')),
+    entry('reed-zine', 'class', 'reed-cutter', 'Reed Cutter', { group: 'callings-allowed' }),
+    entry('moss-notes', 'item', 'mud-lamp', 'Mud lamp', { part: 'bog-tales' }),
+    entry('moss-notes', 'patch', 'no-lantern-hook', 'No lantern hook', { byOption: 'reed-zine:mire-walk=on', match: { kind: 'item', ids: ['lantern-hook'] }, option: null }),
+  ];
+  return { packs, entries };
+}
+
+const keysOf = (list: readonly { kind: string; packEntryId: string }[]) => [...new Set(list.map((e) => `${e.kind} ${e.packEntryId}`))].sort();
+
+describe('the setting in play: the book view (ap4-1)', () => {
+  // Purpose: the GM reference and the rules browser list the same entries the campaign plays: an entry in a part the
+  // campaign never switched on, a pick-many member not picked and an entry a cross-pack patch removes are left out.
+  it('lists the same entries as the in-play view', () => {
+    for (const zine of [{}, { 'mire-walk': 'on' }] as Record<string, string>[]) {
+      const { packs, entries } = bookRows({ zine });
+      const inPlay = keysOf(entriesInPlay(settingInPlay(packs, entries, null).all));
+      expect(keysOf(bookView(packs, entries))).toEqual(inPlay);
+    }
+    const off = keysOf(bookView(bookRows().packs, bookRows().entries));
+    expect(off).not.toContain('item mud-lamp');
+    expect(off).not.toContain('class reed-cutter');
+    expect(off).toContain('item lantern-hook');
+    const on = bookRows({ zine: { 'mire-walk': 'on' } });
+    expect(keysOf(bookView(on.packs, on.entries))).not.toContain('item lantern-hook');
+  });
+
+  // Purpose: the book view shows each entry as the pack wrote it (X3): no option's byOption is applied.
+  it('keeps the pack’s own fields', () => {
+    const { packs, entries } = bookRows();
+    const hook = bookView(packs, entries).find((e) => e.packEntryId === 'lantern-hook');
+    expect(hook?.data).toBe(entries.find((e) => e.packEntryId === 'lantern-hook')?.data);
+  });
+});
 
 describe('the setting in play: the settled choices', () => {
   // Purpose: a choice made under another pack's key reads the same through the settled choices as through the setting:

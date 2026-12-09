@@ -9,11 +9,9 @@ import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { cameFromEntry, withEntryBlocks } from '../modules/inventory/lineItem.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, needsCalendarRows, withCalendarRows, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
-import { optionSpecOn, entryOptionSpec } from '../modules/library/optionGate.ts';
 import { onPackUpdated } from '../modules/library/packUpdated.ts';
-import { applyPatches, deltaAt, patchesInPlay, patchMatches, readPatches } from '../modules/library/patches.ts';
-import { stackOrder } from '../modules/library/stack.ts';
-import { choicesInPlay, choiceWords, settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { applyPatches, deltaAt } from '../modules/library/patches.ts';
+import { choiceWords, settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
 
 // Pass-throughs to the setting in play: the names every caller imports from here today.
@@ -21,22 +19,6 @@ export type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 export { choiceInPlay, choicesInPlay, choicesWithPackKeys, choiceWords, groupChoice, ownEntriesOf, ruleChoiceKeys, withPackChoices } from '../modules/library/settingInPlay.ts';
 /** The setting in play, by its old name (`settingInPlay`). */
 export const settingFrom = settingInPlay;
-
-/**
- * The campaign's entries that exist under its options, for screens that read the entries themselves (the rules
- * browser in a campaign, the GM reference; the options audit's X7), less any kept, removed entry. Their fields are left as the pack has them:
- * those screens show the book (X3).
- */
-export function campaignEntriesInPlay<T extends CampaignEntry>(entries: readonly T[], packs: readonly CampaignPack[]): T[] {
-  // An entry kept, marked removed (#316), is no longer the pack's: offered nowhere (review of supplement-import, finding 4).
-  const current = entries.filter((e) => !e.removed);
-  const choices = choicesInPlay({ all: current, packs });
-  // An entry an attached pack's patch removes under the choices made (of-13, `option: null`) isn't in play either (G6).
-  const removing = patchesInPlay(readPatches(current, stackOrder([...packs])), choices).filter((p) => p.removes);
-  return current.filter(
-    (e) => e.kind === 'option' || (optionSpecOn(entryOptionSpec(e.data), choices) && (e.kind === 'patch' || !removing.some((p) => patchMatches(p, e)))),
-  );
-}
 
 
 /** What a carried line's item is now (bq3-17): its details with the patches in play applied, and why it's off. */

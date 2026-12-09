@@ -124,6 +124,21 @@ export const ownEntriesOf = (setting: Pick<CampaignSetting, 'all' | 'ownEntries'
 
 
 /**
+ * The book view (ap4-1, X3): the campaign's entries that exist in play, each with its fields as the pack wrote them, for
+ * the screens that show the book (the GM reference, the rules browser in a campaign). Every attached pack's copy is
+ * kept, so a screen can show each pack's own; which entries exist comes from the setting in play itself: the same part
+ * and pick-many gate, the same settled choices (cross-pack keys included) and the same patches as every other screen.
+ * An entry kept, marked removed (#316), is no longer the pack's: listed nowhere.
+ */
+export function bookView<T extends CampaignEntry>(packs: CampaignPack[], entries: readonly T[]): T[] {
+  const current = entries.filter((e) => !e.removed);
+  const ownKey = (e: { packId: string; kind: string; packEntryId: string }) => `${e.packId}|${entryKey(e)}`;
+  // Each pack's own copy as the campaign plays it (#560): off when its gate, an option or a patch keeps it out.
+  const off = new Set(settingInPlay(packs, current, null).ownEntries!.filter((e) => e.optionOff).map(ownKey));
+  return current.filter((e) => !off.has(ownKey(e)));
+}
+
+/**
  * The setting in play: a campaign's setting rules from its packs and entries (the calendars already added) and its
  * settings, all held in memory (the app's loadCampaignSetting hands them in), so every screen, test and the options
  * audit against the real packs read a stack the same way. With the setting, the settled choices, the attached packs
