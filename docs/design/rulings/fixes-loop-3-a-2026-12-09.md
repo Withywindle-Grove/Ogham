@@ -30,6 +30,7 @@ supersedes: ar-1 to ar-1g's "going back to the arrival place is free" (`adventur
 | fx3-6 | The GM's map pop-up has a Key: the Area's numbered places, number and name, at the right (under the map on a phone); the players' map has none (F-004) | 77-C |
 | fx3-8 | The Party stash's back arrow becomes the worded back link, "‹ <character>’s pack" (#814) | 77-F |
 | fx3-9 | An item's row says "Bonus +1" before Damage and Range, the item sheet's own word (F-014) | 77-G |
+| fx3-12 | A person who carries something gets Give… on her piece; her sheet gets Send all (the one accent), into the built Send step; replaces page 50's finding 1, "no Send all" (Francis, 9 Dec: "gm should be able to give all carried items to players") | 77-I |
 | fx3-10 | On a place with pieces, the book fold keeps only the rows no piece names, not the book's words; its folded line names those rows; with none, no fold (F-016) | 77-H |
 
 ## Questions for Francis (⚑), one at a time
