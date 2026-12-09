@@ -451,4 +451,40 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await user.click(screen.getByRole('button', { name: /Undo/ }));
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
   });
+
+  // Purpose (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026): coin a send can't carry ("7 zz", a key the setting
+  // doesn't list) opens a sheet that offers no send and says why, both after a send left it and in a purse of it alone;
+  // a purse the setting's coins are in still offers the send.
+  it('offers no send for coin the setting has no word for, and says why', async () => {
+    const user = userEvent.setup();
+    carrying([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('2 herons, 7 zz'));
+    const whole = await screen.findByRole('dialog', { name: 'Mother Sedge: 2 herons, 7 zz' });
+    expect(within(whole).queryByText(/so it can’t be sent/)).toBeNull();
+    await user.click(within(whole).getByText('To a character'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(await screen.findByText('Sent to Wren: 2 herons.')).toBeTruthy();
+    await user.click(within(await shedSheet()).getByText('7 zz'));
+    const left = await screen.findByRole('dialog', { name: 'Mother Sedge: 7 zz' });
+    expect(within(left).getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
+    expect(within(left).queryByText(/To a character|To the party stash|Take it back/)).toBeNull();
+  });
+
+  // Purpose (the same ruling): a purse of nothing but a coin the setting doesn't list offers no send from the start.
+  it('offers no send for a purse of coin the setting has no word for alone', async () => {
+    const user = userEvent.setup();
+    carrying([{ text: 'A pouch of rings', coins: { zz: 7 } }]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 7 zz.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('7 zz'));
+    const sheet = await screen.findByRole('dialog', { name: 'Mother Sedge: 7 zz' });
+    expect(within(sheet).getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
+    expect(within(sheet).queryByText(/To a character|To the party stash/)).toBeNull();
+  });
 });

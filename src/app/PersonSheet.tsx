@@ -18,6 +18,8 @@ import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
 import { giveFind, loadClockChanges, loadSentPlaces, sentHeld, undoFind } from '../modules/expedition/findSend.ts';
 import {
+  CANNOT_SEND_COIN_WORDS,
+  cannotSendCoin,
   carriesAnything,
   carriesUnreadWords,
   carriesWords,
@@ -301,6 +303,7 @@ export function usePersonThings({
           over={personName}
           side={!phone}
           went={thing.sent ? wentWords(thing.sent) : null}
+          cannotSend={cannotSendCoin(thing) ? CANNOT_SEND_COIN_WORDS : undefined}
           onCharacter={() => setOpen({ ...open, step: 'who' })}
           onStash={() => void send(null, thing)}
           onTakeBack={() => void takeBack(thing)}
