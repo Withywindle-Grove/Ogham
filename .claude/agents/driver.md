@@ -71,6 +71,8 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - The guard line: "If a guard, a hook or a permission check blocks you, stop and report to the driver. Do not reach the same end another way: not with another tool, another branch, another session or another command."
 - A later worker's brief (a later ticket, a round of review fixes) names the integration branch, the files and the findings. A ticket's brief names the integration branch's tip to branch from. For a round of fixes, name each review by its comment ID and give no count: the worker counts the findings.
 - Builders get `.claude/briefs/builder-brief.md`, filled in.
+- **A ticket that moves a screen onto a gate** (a measured limit: `MOVED_SCREENS` or `MEASURED_PER_TAP` in `scripts/perf-count.mjs`, or a check like them) adds that screen to the gate in its own commit, in that ticket, never at the loop's end (retro of the performance loop, finding 1b: the list stayed empty until the end, about 10 hours).
+- **A loop that moves screens** gets one full layout run after its first screen moves, not only at the end (retro of the performance loop, finding 5b; Francis approved the spend, 2026-12-09). Start it by hand on the integration branch, `gh workflow run check.yml --ref <branch>` (a run by hand checks everything, pictures included), and read it; the `ready` label still waits for the review and its fixes, so the paid review runs once.
 - **A ticket that fixes a fault** (it says what goes wrong and what is expected, whatever its label) gets the branch `fix-<n>-<a few words>`, named in its brief and in a comment on the ticket: only a `fix-` branch turns on the test-first guards (`.claude/README.md`, Fix branches). A test-only correction gets a branch not named `fix-` (retro of the reader faults loop, finding 3: 9 of 10 fixes ran on `fx-`, `rf-` or `claude/` branches, with the guards off).
 - Workers return short summaries.
 
@@ -91,6 +93,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
   - Fetch the index artifacts first (`gh run download <run> --pattern 'layout-screens-index-*'`: each lists the pictures its shard drew, one per line), then only the shards holding the pictures needed (retro of the magic loop, change 5).
   - Quote a frame's words from the page, never from memory.
 - Add `ready` after the review and its fixes (`.claude/README.md`, Saving CI minutes). Plan batches: one review and one `ready` per batch.
+- **Sitting C and the main database push wait for every review**: the local review, the automatic review at `ready`, and each CI triage comment are read, and each Important finding in them is ruled or fixed (retro of fixes loop 2, finding 3: sitting C and the main push ran while the automatic review's finding on travel speed was unread).
 - **Merge on green** (the spec's pull request, after sitting C) under Francis's standing yes (`CLAUDE.md`, Branches and pull requests), and list the merges for him afterwards. Wait for him on: a pull request with a migration he has not pushed to the main project; a screen he has not seen; a draft.
 - Run `gh pr merge <n> --merge --repo Withywindle-Grove/Ogham` as a lone command.
 - **Auto mode refuses** a push relayed to another session and a merge under the standing yes. Francis does those: give him the one command (retro of the player-pack loop, finding 10).
@@ -104,7 +107,8 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 The migration rules are in `CLAUDE.md`, Database changes. Claude may run `npm run db:push` only in manual mode, with Francis approving the prompt, after `npm run db:backup` in the last 30 minutes (`docs/testing.md`, Backups); in any other mode it is blocked, so Francis runs the main push himself:
 - **Where:** the standing push folder on his PC, a worktree of `origin/main` linked to the main project. Before each push: `git fetch origin`, then `git checkout --detach origin/main`; then `npm run db:push`.
 - **Before:** Home One takes the backup (`npm run db:backup`) and the dry run (`npm run db:dry-run`). The dry run lists only the files you announced.
-- **After:** Home One runs `npm run db:types` and the advisors (`npx supabase db advisors --linked`).
+- **After:** Home One runs `npm run db:types` and the advisors (`npx supabase db advisors --linked`). The push is done only when both results are in your handover line (retro of the performance loop, finding 4b).
+- **A push with `--include-all`** (a migration stamped older than `main`'s newest): first `npm run migrations:pending`; its overlap report must be empty, and the pending files' statements it does not read (indexes, types, DO blocks) are read by eye; it compares with `main` only. A name it lists (a function, table, view, trigger, policy or grant that a later-stamped migration on `main` also touches) goes to Francis before the push (retro of the performance loop, finding 4a).
 - The dry run fails while the main project holds migrations `main` does not have yet (an integration branch's migrations pushed before its merge). That is expected: leave it, and keep the CLI's `migration repair` and `db pull` unused.
 - Stop and say so if the backup fails, the dry run or the advisors show something you did not announce, or a builder is part-way to the test project.
 
