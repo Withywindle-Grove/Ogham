@@ -13,7 +13,8 @@ import { isPartOfDay, type Amount } from './clock.ts';
 import { POINT_TO_POINT_ID, type Chance, type Mode } from './modes.ts';
 import { isSettlement, type Place } from './placePlay.ts';
 import { checkChanceWords, checkWhenWords, ruleBlocks, type ChainEntry, type RuleBlock } from './placeRules.ts';
-import { ancestorsOf, byMapNumber, childrenOf, isArea, isLocation, packsWithPlaces, rootsOf, type PackPlace } from './placeTree.ts';
+import { areaOf as areaAbove, methodOfArea } from './areas.ts';
+import { ancestorsOf, byMapNumber, childrenOf, isArea, isLocation, packsWithPlaces, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
 
 /** The session's state (S9): never played, played before with none running (paused), or running. */
 export type SessionState = 'none' | 'paused' | 'running';
@@ -484,12 +485,61 @@ export function departMethodOf<M extends { id: string; step: { unit: string } }>
   return departSheetModeOf(methods, input) ?? null;
 }
 
+/**
+ * An Area's arrival place (EB2, elb-1; page 69, 69-3 A): the Location its `arrivalId` names in its own pack; null for a
+ * place that is not an Area, an Area that names none, or one that names no Location of its pack (no "Arrive" then).
+ */
+export function arrivalOf(places: readonly PackPlace[], area: PackPlace): PackPlace | null {
+  if (!isArea(area) || !area.arrivalId) return null;
+  const at = places.find((p) => p.packId === area.packId && p.entryId === area.arrivalId);
+  return at && isLocation(at) ? at : null;
+}
+
+/** An Area found by a search of Where?, with the arrival place its row picks (EB2; 69-3 B: "Arrive at 0. Arrival"). */
+export interface ArrivalFound {
+  area: PackPlace;
+  arrival: PackPlace;
+}
+
+/**
+ * The Areas a search of Where? finds by their own name (EB2, elb-1; 69-3 B), each with its arrival place: only an
+ * Area that names one (`arrivalOf`). In the search's own order (`searchPlaces`: a name that starts with the words first).
+ */
+export function arrivalAreasFound(places: readonly PackPlace[], query: string): ArrivalFound[] {
+  const arrivals = new Map<PackPlace, PackPlace>();
+  for (const area of places) {
+    const arrival = arrivalOf(places, area);
+    if (arrival) arrivals.set(area, arrival);
+  }
+  return searchPlaces([...arrivals.keys()], query, Infinity).map((area) => ({ area, arrival: arrivals.get(area)! }));
+}
+
+/**
+ * The method the Area of a picked Location gives the Depart sheet (EB2, elb-2, elb-10, elb-11; 69-16): the Area's
+ * `mode` read by EB1's one function (`methodOfArea`, a mode id of `modes` or point to point's), with that Area for its
+ * line. Null where the place is no Location, sits in no Area, or its Area has no `mode`: the sheet then fills in as
+ * built (`placeMethodOf`, with `departSourceLine`).
+ */
+export function departAreaMethod(places: readonly PackPlace[], place: PackPlace, modes: readonly Mode[]): { method: string; area: PackPlace } | null {
+  if (!isLocation(place)) return null;
+  const area = areaAbove(place, places);
+  if (!area?.areaMode) return null;
+  return { method: methodOfArea(area.areaMode, modes), area };
+}
+
+/** The quiet line under the Depart sheet's method when the Area filled it in (EB2, finding 1; 69-16): "Set by The Sunken Mill." */
+export function departSetByLine(area: Pick<PackPlace, 'name'>): string {
+  return `Set by ${area.name}.`;
+}
+
 /** One group of the Depart sheet's Where? (page 24, DP1): its Area's name over its Locations. */
 export interface LocationGroup {
   /** "<packId>:<entryId>" of the Area, or "pack:<packId>" where a Location has no place above it. */
   key: string;
   /** The Area's name (the heading), else the nearest place above, else the pack's name. */
   name: string;
+  /** The Area that heads the group (its Arrive, EB2); null where the nearest place above is no Area, or none is. */
+  area: PackPlace | null;
   locations: PackPlace[];
 }
 
@@ -522,7 +572,7 @@ export function departLocationGroups(places: readonly PackPlace[]): LocationGrou
       if (isLocation(place)) {
         const area = areaOf(places, place);
         const key = groupKeyOf(place, area);
-        const group = groups.get(key) ?? { key, name: area?.name ?? place.packName, locations: [] };
+        const group = groups.get(key) ?? { key, name: area?.name ?? place.packName, area: area && isArea(area) ? area : null, locations: [] };
         group.locations.push(place);
         groups.set(key, group);
       }

@@ -278,3 +278,97 @@ describe('8. a piece that is only the thing\'s name (fxl-6)', () => {
     expect(onlyTheName('', '')).toBe(false);
   });
 });
+
+// EB5 (#802; spec encounter-loop-b; 69-14 B and D): an entry of the setting named from a place (`statBlockRef`,
+// `itemRef`, read through EB1's settingEntries.ts) reads as its same-pack twin; a contents line's own `hp` stands in the
+// stat line's hit points; a ref to a pack not attached shows no row. Invented: the Sunken Mill, Saltwick, Bog lurker.
+describe('9. an entry of the setting named from a place (EB5)', () => {
+  const MILL = 'pack-mill';
+  const ISLE = 'pack-isle';
+  const at = (packId: string, kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId, kind, packEntryId: id, name, data: { id, name, ...data } });
+  const lurker = at(ISLE, 'statBlock', 'bog-lurker', 'Bog lurker', { fields: { Level: '2' }, hp: '2d8', hpAverage: 9 });
+  const flask = at(ISLE, 'item', 'oil-flask', 'Flask of lamp oil', { description: 'Burns for a watch.', weight: 1 });
+  const sedge = at(MILL, 'npc', 'mother-sedge', 'Mother Sedge', { role: 'a ferrywoman', locationId: 'the-shed', statBlockRef: 'saltwick:bog-lurker' });
+  const stranger = at(MILL, 'npc', 'the-stranger', 'The stranger', { locationId: 'the-shed', statBlockRef: 'farshore:rag-nester' });
+  const ferry = at(MILL, 'statBlock', 'mill-ferryman', 'Ferryman', { fields: { Level: '1' }, hp: '1d8' });
+  const millRead: AtHandRead = {
+    packs: [
+      { packId: MILL, shortName: 'Mill', refId: 'sunken-mill', statBlockLayout: null },
+      { packId: ISLE, shortName: 'Saltwick', refId: 'saltwick', statBlockLayout: null },
+    ],
+    entries: [lurker, flask, sedge, stranger, ferry],
+  };
+  const shed = (contents: unknown[], treasure: unknown[] = []) => ({ packId: MILL, entryId: 'the-shed', data: { contents, treasure } });
+  const hold = (statLine: string) => piece('person', 'Black water to the knee.', { statLine });
+  const hpOf = (row: { form: string; detail?: unknown } | undefined) => {
+    const detail = row && row.form !== 'missing' ? (row.detail as { shown: { line: { label: string; value: string }[] } }) : null;
+    return detail?.shown.line.find((f) => f.label === 'Hit points')?.value ?? null;
+  };
+
+  // Purpose: a contents line that names the setting's creature carries its Detail row on its piece, with its count, and
+  // the line's own hit points in the block's place.
+  it("gives a setting creature's row on its piece, with the line's own hit points", () => {
+    const place = shed([{ statBlockRef: 'saltwick:bog-lurker', count: 3, hp: 9, appearance: 'Black water to the knee.' }]);
+    const rows = cardLinesAtHand([hold('a creature ×3')], place, millRead).pieces[0]!;
+    expect(rows.map((r) => [r.form, r.form === 'missing' ? r.words : r.name, r.count])).toEqual([['full', 'Bog lurker', '3']]);
+    expect(hpOf(rows[0])).toBe('9');
+  });
+
+  // Purpose: a contents line's hit points of 0 and of 999 read whole; two lines with their own numbers are two full rows.
+  it('reads hit points of 0 and 999, each its own line', () => {
+    const place = shed([
+      { statBlockRef: 'saltwick:bog-lurker', count: 999, hp: 0 },
+      { statBlockRef: 'saltwick:bog-lurker', hp: 999 },
+    ]);
+    const fold = cardLinesAtHand([], place, millRead).fold.statLines;
+    expect(fold.filter((r) => r.kind === 'statBlock').map((r) => [r.form, hpOf(r)])).toEqual([
+      ['full', '0'],
+      ['full', '999'],
+    ]);
+  });
+
+  // Purpose: with no `hp` of its own, the setting's block keeps its own hit points.
+  it("keeps the block's own hit points where the line gives none", () => {
+    const fold = cardLinesAtHand([], shed([{ statBlockRef: 'saltwick:bog-lurker' }]), millRead).fold.statLines;
+    expect(hpOf(fold[0])).toBe('2d8 (9)');
+  });
+
+  // Purpose: a same-pack creature's line with its own `hp` shows that number too.
+  it("gives a same-pack creature's line its own hit points", () => {
+    const place = shed([{ statBlockId: 'mill-ferryman', count: 2, hp: 5, appearance: 'Black water to the knee.' }]);
+    const rows = cardLinesAtHand([hold('mill-ferryman ×2')], place, millRead).pieces[0]!;
+    expect(rows.map((r) => [r.form === 'missing' ? r.words : r.name, r.count, hpOf(r)])).toEqual([['Ferryman', '2', '5']]);
+  });
+
+  // Purpose: a person named from the setting shows her stat line, the setting's block, as an adventure's own person does.
+  it("gives a person the setting's stat line", () => {
+    const fold = cardLinesAtHand([], shed([]), millRead).fold.statLines;
+    const her = fold.find((r) => r.form !== 'missing' && r.name === 'Mother Sedge');
+    expect(her && her.form !== 'missing' ? her.detail.uses?.name : null).toBe('Bog lurker');
+  });
+
+  // Purpose: a find named from the setting shows the setting's item line on its piece, with its count.
+  it("gives a find the setting's item line", () => {
+    const place = shed([], [{ text: 'Eight flasks of lamp oil, dry.', itemRef: 'saltwick:oil-flask', qty: 8 }]);
+    const rows = cardLinesAtHand([piece('treasure', 'Eight flasks of lamp oil, dry.')], place, millRead).pieces[0]!;
+    expect(rows.map((r) => [r.form, r.form === 'missing' ? r.words : r.name, r.count])).toEqual([['full', 'Flask of lamp oil', '8']]);
+  });
+
+  // Purpose: an entry of a pack not attached shows no row, on its piece, in the fold and as a person's block (69-14 D).
+  it('shows no row for an entry of a pack not attached', () => {
+    const place = shed([{ statBlockRef: 'farshore:rag-nester', appearance: 'A nest of rags.' }], [{ text: 'A rag doll.', itemRef: 'farshore:rag-doll' }]);
+    const atHand = cardLinesAtHand([piece('person', 'A nest of rags.', { statLine: 'a creature' }), piece('treasure', 'A rag doll.')], place, millRead);
+    expect(atHand.pieces).toEqual([[], []]);
+    expect(atHand.fold.items).toEqual([]);
+    const them = atHand.fold.statLines.find((r) => r.form !== 'missing' && r.name === 'The stranger');
+    expect(them && them.form !== 'missing' ? them.detail.uses : 'no row').toBeNull();
+  });
+
+  // Purpose: the setting's creature named by a contents line and by a person is one line: printed once, then the short row.
+  it('prints the same setting block once', () => {
+    const place = shed([{ statBlockRef: 'saltwick:bog-lurker', appearance: 'Black water to the knee.' }]);
+    const atHand = cardLinesAtHand([hold('a creature')], place, millRead);
+    expect(atHand.pieces[0]!.map((r) => r.form)).toEqual(['full']);
+    expect(atHand.fold.statLines.find((r) => r.form !== 'missing' && r.name === 'Mother Sedge')?.form).toBe('short');
+  });
+});

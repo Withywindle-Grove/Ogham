@@ -9,6 +9,7 @@
 import { defineCommand, fromError, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { mayChangeStatus, restStoreChange, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
+import { dueStep } from './clock.ts';
 
 /** What a character answered for the rest under way. */
 export type RestAnswer = 'resting' | 'pushing' | 'waiting';
@@ -125,6 +126,23 @@ export interface NextDue {
   at: number;
   unit: string;
   number: number;
+}
+
+/** A step count: where it starts on the clock, its step's seconds and its word ("turn"). */
+export interface StepCount {
+  from: number;
+  seconds: number;
+  unit: string;
+}
+
+/**
+ * The next rest's due time and its step as the band will count it ("next rest due turn 20"): `count` is the band's
+ * count now (`stepsFromOf`); `crossing` (EB7) the count a move that changes the method starts, where the party arrives,
+ * in the new method's step. Pure.
+ */
+export function nextRestDue(due: StepCount & { at: number; crossing: StepCount | null }): NextDue {
+  const count = due.crossing ?? due;
+  return { at: due.at, unit: count.unit, number: dueStep(due.at, count.from, count.seconds) };
 }
 
 export function restToApply(flows: readonly RestFlow[], condition: Condition | null, nextDue: NextDue | null = null): RestApply | null {

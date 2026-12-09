@@ -153,6 +153,7 @@ function merge(a: unknown, b: unknown): unknown {
   return out;
 }
 
+// twin: private.load_tiers (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 function readTiers(value: unknown, maxKey: 'max' | 'maxSlots'): Tier[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -166,6 +167,7 @@ function readTiers(value: unknown, maxKey: 'max' | 'maxSlots'): Tier[] {
     .sort((a, b) => a.max - b.max);
 }
 
+// twin: private.campaign_encumbrance (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 /**
  * The encumbrance sections of the campaign's rules sets (already resolved for the optional rules chosen),
  * lowest priority first: each one higher in the stack fills in only what it says.

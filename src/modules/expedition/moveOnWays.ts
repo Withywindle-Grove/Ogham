@@ -9,12 +9,13 @@
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import { withHiddenFields } from '../library/library.ts';
-import { readBarrier, readRoute, routeOpen, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
+import { obstacleOf, readBarrier, readRoute, routeOpen, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
+import { loadKeysHeld, loadWayStates, type KeyHeld } from './wayStates.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
 export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
@@ -26,6 +27,10 @@ export interface WayFromHere {
   farEnd: string;
   /** The link's obstacle, the GM's (readBarrier); null when it has none. */
   barrier: Barrier | null;
+  /** Its lock is shut (EB8, elb-6 A): `locked`, and no party let through it yet in this campaign. */
+  locked?: boolean;
+  /** It waits for the GM to open it (`onlyAfter`, EB8, elb-7 A), not opened yet: Open the way in place of its ways. */
+  closed?: boolean;
 }
 
 /**
@@ -50,17 +55,25 @@ export function waysFrom(routes: readonly { route: Route; barrier: Barrier | nul
 
 /**
  * The routes of a pack that are open in this campaign (F5, G-229): a route with `opensAfter` only once a group of the
- * campaign has been at that place, on a visit not undone, in an expedition not undone. Reads nothing more when no route
- * waits for a visit. Null when it can't be read. The GM's readers use it (Move on, the way out); the players' own read,
- * `campaign_ways_on`, gates by the same rule (20261203235500_renamed_route_ends_465.sql): the id a route waits for and the
- * id a place was made with are each read through the pack's renames (`loadRenames`).
+ * campaign has been at that place, on a visit not undone, in an expedition not undone; a route with `onlyAfter` only
+ * once the GM has opened it (EB8, `opened`; read here when not given). Reads nothing more when no route waits. Null when
+ * it can't be read. The GM's readers use it (Move on, the way out); the players' own read, `campaign_ways_on`, gates by
+ * the same rules (20261209180000_elb_805_reveal_on_open.sql): the id a route waits for and the id a place was made with are
+ * each read through the pack's renames (`loadRenames`).
  */
-export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[], renames: ReadonlyMap<string, string>): Promise<T[] | null> {
+export async function openRoutes<T extends { route: Route }>(db: Db, campaignId: string, packId: string, routes: readonly T[], renames: ReadonlyMap<string, string>, opened?: ReadonlySet<string>): Promise<T[] | null> {
+  // The ways the GM opened (EB8): read only when a route waits for that and the caller has not read them.
+  let openedNow = opened ?? new Set<string>();
+  if (!opened && routes.some(({ route }) => route.onlyAfter)) {
+    const states = await loadWayStates(db, campaignId, packId);
+    if (!states) return null;
+    openedNow = states.opened;
+  }
   // Turned round (review R3 of spec A): from the few places routes wait for, to their visits, never every visit of the
   // campaign; each read goes a page at a time (allRows), so a campaign of more than 1000 visits reads them all.
   const now = (id: string) => renames.get(id) ?? id;
   const waitedFor = new Set(routes.flatMap(({ route }) => (route.opensAfter ? [now(route.opensAfter)] : [])));
-  if (waitedFor.size === 0) return [...routes];
+  if (waitedFor.size === 0) return routes.filter(({ route }) => routeOpen(route, new Set(), openedNow));
   // A place made before its entry was renamed keeps the old id (#315 part c): the ids those entries had count too.
   const madeAs = [...waitedFor, ...[...renames].flatMap(([old, id]) => (waitedFor.has(id) ? [old] : []))];
   const places = await allRows((from, to) =>
@@ -80,7 +93,7 @@ export async function openRoutes<T extends { route: Route }>(db: Db, campaignId:
   if (!live) return null;
   const liveIds = new Set(live.map((e) => String(e.id)));
   const visited = new Set(visits.filter((v) => liveIds.has(String(v.expedition_id))).map((v) => entryOf.get(String(v.place_id)) ?? '').filter(Boolean));
-  return routes.filter(({ route }) => routeOpen(route.opensAfter ? { opensAfter: now(route.opensAfter) } : route, visited));
+  return routes.filter(({ route }) => routeOpen(route.opensAfter ? { ...route, opensAfter: now(route.opensAfter) } : route, visited, openedNow));
 }
 
 /**
@@ -96,9 +109,9 @@ export function stepUnitOfWays(ways: readonly Pick<RouteWay, 'unit'>[]): string 
   return units.size === 1 && only ? only : POINT_TO_POINT_UNIT;
 }
 
-/** The same, from the GM's read of the ways leaving the place the party is in (`loadMoveOn`). */
+/** The same, from the GM's read of the ways leaving the place the party is in (`loadMoveOn`); a way not open yet (EB8) has no say. */
 export function stepUnitHere(read: Pick<MoveOnRead, 'ways'>): string {
-  return stepUnitOfWays(read.ways.flatMap((link) => link.route.ways));
+  return stepUnitOfWays(read.ways.filter((link) => !link.closed).flatMap((link) => link.route.ways));
 }
 
 /**
@@ -187,6 +200,11 @@ export interface MoveOnRead {
    * asks for no check (`intoNoneOf`).
    */
   farChains: Map<string, ChainEntry[]>;
+  /**
+   * The chain of the place the party is at (the place, then the places it sits in): its Area, for whether a move crosses
+   * into another (EB7, `crossingOf`).
+   */
+  hereChain: ChainEntry[];
   /** The GM's switches on places' rules (a place's own check in force or not). */
   switches: RuleSwitch[];
   /** The pack marks the place the party is at a way out (`wayOutHere`): Move on's list ends with "End expedition" (B10). */
@@ -201,6 +219,11 @@ export interface MoveOnRead {
   players: Map<string, PlayersRead>;
   /** The players' own read failed (cs-22): their lines fall back to the far end's number, and Move on says so. */
   playersUnread: boolean;
+  /**
+   * The keys of the locks still shut on the ways from here (EB8, elb-6 A), by the item's pack id (`locked.keyItemId`):
+   * the item's name and who in the party carries it (`loadKeysHeld`). A key no pack has is missing here.
+   */
+  keys: Map<string, KeyHeld>;
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -260,13 +283,14 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const oldIdsReads: PackLocationReads = new Map();
   const hereLocation = (id: string) => db.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
 
-  const [routeRows, firstHere, renames] = await Promise.all([
+  const [routeRows, firstHere, renames, states] = await Promise.all([
     db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'),
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
+    loadWayStates(db, campaignId, packId),
   ]);
   let hereRow = firstHere;
-  if (routeRows.error || hereRow.error || !renames) return null;
+  if (routeRows.error || hereRow.error || !renames || !states) return null;
   const renamed = renames.get(madeAs);
   if (!hereRow.data && renamed) {
     hereEntry = renamed;
@@ -282,18 +306,21 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     (routeRows.data ?? []).map((r) => ({ id: String(r.id), entryId: String(r.pack_entry_id), data: (r.data ?? {}) as Record<string, unknown> })),
   );
   if (!whole) return null;
-  const routes = await openRoutes(
-    db,
-    campaignId,
-    packId,
-    whole.flatMap((r) => {
-      const route = readRoute(r.entryId, r.data);
-      return route ? [{ route, barrier: readBarrier(r.data.barrier, 'gm') }] : [];
-    }),
-    renames,
-  );
-  if (!routes) return null;
-  const ways = waysFrom(routes, hereEntry, madeAs, renames);
+  // EB8: a lock the GM let a party through stays open (its barrier as the pack wrote it, never forced to a question); a
+  // way that waits for the GM to open it stands on the list, closed, with Open the way in place of its ways.
+  const shut = (route: Route) => !!route.locked && !states.open.has(route.id);
+  const closed = (route: Route) => !!route.onlyAfter && !states.opened.has(route.id);
+  const read = whole.flatMap((r) => {
+    const route = readRoute(r.entryId, r.data);
+    const barrier = readBarrier(r.data.barrier, 'gm');
+    return route ? [{ route, barrier: shut(route) ? obstacleOf(route, barrier) : barrier }] : [];
+  });
+  const offered = await openRoutes(db, campaignId, packId, read, renames, states.opened);
+  if (!offered) return null;
+  const listed = new Set(offered.map(({ route }) => route.id));
+  const routes = read.filter(({ route }) => listed.has(route.id) || closed(route));
+  const ways = waysFrom(routes, hereEntry, madeAs, renames).map((way) => ({ ...way, ...(shut(way.route) ? { locked: true } : {}), ...(closed(way.route) ? { closed: true } : {}) }));
+  const keyIds = ways.flatMap((w) => (w.locked && w.route.locked?.keyItemId ? [w.route.locked.keyItemId] : []));
   const farIds = [...new Set(ways.map((w) => w.farEnd))];
 
   const farEnds = new Map<string, FarEnd>();
@@ -361,10 +388,10 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   }
   const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
   const chainIds = [...throughIds, ...farIds];
-  const [switches, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
-  if (!switches || chains.some((c) => c === null)) return null;
+  const [switches, hereChain, keys, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, hereEntry, oldIdsReads), loadKeysHeld(db, campaignId, packId, keyIds, groupsHere.size > 0 ? groupsHere : undefined), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
+  if (!switches || !hereChain || !keys || chains.some((c) => c === null)) return null;
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));
   const throughs = chainOfId(throughIds, 0);
   const farChains = chainOfId(farIds, throughIds.length);
-  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways, farEnds, groups: Math.max(1, groups.size), throughs, farChains, switches, wayOut, hereArea, players, playersUnread };
+  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways, farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys };
 }

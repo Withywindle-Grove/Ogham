@@ -20,7 +20,8 @@ import { pieceShowOf, type GroupPlace, type Piece } from '../modules/expedition/
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { secondsAt } from '../modules/inventory/stashHistory.ts';
-import { loadCampaignEntries, type CampaignEntry } from '../modules/library/campaignPacks.ts';
+import { loadCampaignEntries, loadCampaignPacks, type CampaignEntry } from '../modules/library/campaignPacks.ts';
+import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList, StackedButton } from '../ui/parts.tsx';
@@ -104,15 +105,19 @@ interface Setting {
 
 /**
  * The setting's coins and items a hoard reads. An entry kept only because something still uses it (marked removed,
- * #316) is no longer the pack's, so a find is never matched to it (review of spec supplement-import, finding 4).
+ * #316) is no longer the pack's, so a find is never matched to it (review of spec supplement-import, finding 4). An
+ * item is found by its bare id, and by "<meta.id>:<id>" for a find's `itemRef` naming the setting's item (EB5), so
+ * that find is given as the setting's own library entry, with its weight. A pack not attached: no such key, so its
+ * find goes as a one-off by its words, as built.
  */
-export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: NamedCarrier[]): Setting {
+export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: NamedCarrier[], packs: readonly SettingPack[] = []): Setting {
   const all = entries.filter((e) => !e.removed);
   const items = all.filter((e) => e.kind === 'item');
+  const keyed: [string, CampaignEntry][] = [...items.map((e) => [e.packEntryId, e] as [string, CampaignEntry]), ...settingKeysOf(packs, items, 'item')];
   return {
     coins: denominationsOf(all.filter((e) => e.kind === 'rulesSet').map((e) => e.data)),
-    items: new Set(items.map((e) => e.packEntryId)),
-    libraryIds: new Map(items.flatMap((e) => (e.entryId ? [[e.packEntryId, e.entryId] as const] : []))),
+    items: new Set(keyed.map(([key]) => key)),
+    libraryIds: new Map(keyed.flatMap(([key, e]) => (e.entryId ? [[key, e.entryId] as const] : []))),
     carriers,
   };
 }
@@ -168,9 +173,9 @@ export function useHoards({
   useEffect(() => {
     if (!hasTreasure) return;
     let live = true;
-    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id)]).then(([entries, carriers]) => {
+    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id), loadCampaignPacks(db, campaign.id).catch(() => null)]).then(([entries, carriers, packs]) => {
       if (!live) return;
-      setSetting(hoardSettingOf(entries ?? [], carriers ?? []));
+      setSetting(hoardSettingOf(entries ?? [], carriers ?? [], packs ?? []));
     });
     return () => {
       live = false;
@@ -502,11 +507,14 @@ export function FoundThingSheet({
   onTakeBack,
   onEdit,
   onClose,
+  cannotSend,
   side = false,
   preview = false,
 }: {
   hoard: Hoard;
   over?: string;
+  /** Why it can't be sent, said in place of where it goes (coin a send can't carry; #805 round 2, ruled (a)). */
+  cannotSend?: string;
   /** Where it went, in words, once sent; null while it waits to be sent. */
   went: string | null;
   onCharacter: () => void;
@@ -517,14 +525,18 @@ export function FoundThingSheet({
   side?: boolean;
   preview?: boolean;
 }) {
+  const blocked = went === null && cannotSend !== undefined;
   return (
     <Dialog label={hoard.name ?? 'Treasure'} over={over} side={side} onClose={onClose} preview={preview}>
       <div className="hoard-sheet" data-toast-above>
         {hoard.words && <p className="hoard-sheet__words">{hoard.words}</p>}
         {/* Plain, not bold, on the thing's own sheet (page 50, 50-1; page 44, TR2; sitting C of loop 4, C9). */}
         {went !== null && <SentLine text={went} tick plain />}
+        {/* Nothing it could be sent as: the reason in place of the two rows, and no list left empty (ruled (a), 9 Dec). */}
+        {blocked && <p className="hoard-sheet__words">{cannotSend}</p>}
+        {(!blocked || onEdit) && (
         <RowList label={went === null ? 'Where it goes' : 'Where it went'} dotted>
-          {went === null ? (
+          {blocked ? null : went === null ? (
             <>
               <ListRow lead={<Icon name="open-palm" size={24} />} title="To a character" onOpen={onCharacter} />
               <ListRow lead={<Icon name="swap-bag" size={24} />} title="To the party stash" onOpen={onStash} />
@@ -534,6 +546,7 @@ export function FoundThingSheet({
           )}
           {onEdit && <EditWordsRow onEdit={onEdit} />}
         </RowList>
+        )}
       </div>
     </Dialog>
   );

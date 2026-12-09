@@ -9,6 +9,8 @@
 // Piece Q (#228; dgc-5, dgc-6, dgc-14, sb4-11 to sb4-13): each "Sent before" line is a row that opens that thing's sheet,
 // "Sent to Wren at 4. The Customs Shed, turn 3.", with Take it back wherever she is now; Take it back's toast has Undo
 // (the built send again); the names keep the pack's capitals; her words name her, not "she".
+// EB4 (#801; sdq-1, sitting B): her coin is a row sent as coin by the built send, and leaves her list once sent; a
+// priced lump is a thing by its words and stays as sent. The drawn sheet and line are in `PersonSheetView.tsx`.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { capitalised } from '../core/chargeUnit.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -16,8 +18,12 @@ import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
 import { giveFind, loadClockChanges, loadSentPlaces, sentHeld, undoFind } from '../modules/expedition/findSend.ts';
 import {
+  CANNOT_SEND_COIN_WORDS,
+  cannotSendCoin,
+  carriesAnything,
   carriesUnreadWords,
   carriesWords,
+  heldCoinSentWords,
   heldSentWords,
   heldStates,
   heldTakenBackWords,
@@ -26,7 +32,6 @@ import {
   personHolds,
   personOf,
   sentBeforeWords,
-  sentHereWords,
   sentThereWords,
   type HeldSend,
   type HeldState,
@@ -36,18 +41,20 @@ import { idsInFacts } from '../modules/expedition/pieceNames.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
+import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { secondsAt } from '../modules/inventory/stashHistory.ts';
-import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { Icon } from '../ui/icons.tsx';
-import { ListRow, RowList } from '../ui/parts.tsx';
+import { SheetScope } from '../ui/Dialog.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { EditWordsRow, FoundThingSheet, SentLine, sentPieceWords, WhichCharacter } from './HoardSheet.tsx';
+import { FoundThingSheet, sentPieceWords, WhichCharacter } from './HoardSheet.tsx';
 import { registry } from './services.ts';
+import { CarriesLine, PersonSheetView } from './PersonSheetView.tsx';
 import './PersonSheet.css';
+
+export { CarriesLine, PersonSheetView };
 
 /** The person a piece names ("NPC: <id>"), or null for any other piece. */
 const personIdOf = (piece: Piece): string | null => (piece.kind === 'person' ? (idsInFacts(piece.gm).find((w) => w.kind === 'npc')?.id ?? null) : null);
@@ -55,16 +62,11 @@ const personIdOf = (piece: Piece): string | null => (piece.kind === 'person' ? (
 /** A note as the one-thing sheet's line (page 50: "A lantern on a pole."). */
 const sentence = (note: string | null): string | null => (note ? `${capitalised(note)}${/[.!?]$/.test(note) ? '' : '.'}` : null);
 
-/** The Carries line on her piece (page 50): "Carries:" in bold, then what she holds and what went. */
-export function CarriesLine({ lead, rest }: { lead: string; rest: string }) {
-  return (
-    <span className="person-carries">
-      <strong>{lead}</strong> {rest}
-    </span>
-  );
-}
-
-type Open = { piece: Piece; step: 'person' | 'thing' | 'who'; key: string | null } | null;
+/**
+ * Her sheet open at a step; `focus`, as her sheet opens again after coin's row left her list (page 74, finding 11): the
+ * row that followed it, or 'edit' for "Edit the piece's words".
+ */
+type Open = { piece: Piece; step: 'person' | 'thing' | 'who'; key: string | null; focus?: string | null } | null;
 
 /**
  * Her things on the GM's place page (page 50). `placePack`: the place's own pack, searched first for her; `keyOf` the
@@ -101,7 +103,7 @@ export function usePersonThings({
   const show = useToast();
   const userId = useLogUserId();
   const version = useLogVersion();
-  const [setting, setSetting] = useState<{ holds: Map<string, { name: string; holds: PersonHolds }>; carriers: NamedCarrier[] } | null>(null);
+  const [setting, setSetting] = useState<{ holds: Map<string, { name: string; holds: PersonHolds }>; carriers: NamedCarrier[]; coins: Denomination[] } | null>(null);
   // The GM's sends; 'unread' when the log couldn't be read and nothing was read before. A failed read keeps the last good
   // one, as HoardSheet does, so a blip never reads as "nothing was sent" and offers a thing twice (#197's review S1).
   const [events, setEvents] = useState<LogEvent[] | 'unread' | null>(null);
@@ -129,9 +131,12 @@ export function usePersonThings({
       for (const id of people.split(' ')) {
         const person = personOf(entries, id, order, placePack);
         const found = person ? personHolds(person, entries, order) : null;
-        if (person && found && found.things.length > 0) holds.set(id, { name: person.name.trim() || 'Someone', holds: found });
+        // Her coin and priced lumps count as carried (EB4): a person who carries only coin opens her sheet too.
+        if (person && found && carriesAnything(found)) holds.set(id, { name: person.name.trim() || 'Someone', holds: found });
       }
-      setSetting((was) => ({ holds, carriers: carriers ?? was?.carriers ?? [] }));
+      // The setting's coins, for coin's words and what a send may hand out (the hoard's own reading, `hoardSettingOf`).
+      const coins = denominationsOf(entries.filter((e) => e.kind === 'rulesSet' && !e.removed).map((e) => e.data as Record<string, unknown>));
+      setSetting((was) => ({ holds, carriers: carriers ?? was?.carriers ?? [], coins }));
     };
     void Promise.all([loadCampaignPacksAndEntries(db, userId, campaign.id), loadCarriers(db, campaign.id)]).then(
       ([rows, carriers]) => settle(rows, carriers),
@@ -186,7 +191,7 @@ export function usePersonThings({
   const statesOf = (piece: Piece): HeldState[] | null => {
     const id = personIdOf(piece);
     const held = id && setting ? setting.holds.get(id) : undefined;
-    return held && read ? heldStates(held.holds, sent) : null;
+    return held && read ? heldStates(held.holds, sent, setting?.coins ?? []) : null;
   };
   /** Her log couldn't be read and nothing was read before: her piece says so in plain words, and offers no send. */
   const unreadOf = (piece: Piece): boolean => {
@@ -205,12 +210,17 @@ export function usePersonThings({
     const result = await sendOne(to, placeId, thing);
     setBusy(false);
     if (!result.ok) return show({ text: result.message, error: true });
-    // Back to her sheet, which says where it went (page 50).
-    setOpen({ piece: open.piece, step: 'person', key: null });
+    // Back to her sheet, which says where it went (page 50); coin's row leaves her list, so focus goes to the row that
+    // followed it, else to "Edit the piece's words" (sdq-1; page 74, finding 11). Coin the send couldn't carry ("7 zz")
+    // stays as its row, so focus stays on it (#805 review finding 4's ⚑, ruled (a)).
+    const coin = thing.treasure === 'coin';
+    const rows = statesOf(open.piece)?.filter((s) => s.sent === null || s.sent.placeId === placeId) ?? [];
+    const next = thing.left ? thing.key : (rows[rows.findIndex((s) => s.key === thing.key) + 1]?.key ?? 'edit');
+    setOpen({ piece: open.piece, step: 'person', key: null, focus: coin ? next : null });
     refresh();
     const eventId = result.value.eventId;
     show({
-      text: heldSentWords(thing, to, nameOf),
+      text: coin ? heldCoinSentWords(thing, to, nameOf) : heldSentWords(thing, to, nameOf),
       onUndo: () =>
         void runCommand(registry, db, user, undoFind, { campaignId: campaign.id, eventId }).then((undone) => {
           refresh();
@@ -219,14 +229,17 @@ export function usePersonThings({
     });
   }
 
-  /** One thing a send, no coin; its row is her held key alone (piece E), never a hoard row. */
+  /**
+   * One thing a send, no coin; its row is her held key alone (piece E), never a hoard row. Her coin (EB4) is the same send
+   * with its coins and no thing; a priced lump is a thing by its words, its worth never sent (sitting B).
+   */
   const sendOne = (to: string | null, at: string, thing: HeldState) =>
     runCommand(registry, db, user, giveFind, {
       campaignId: campaign.id,
       to,
       placeId: at,
-      things: [thing.libraryEntryId ? { libraryEntryId: thing.libraryEntryId, qty: thing.qty } : { name: thing.name, qty: thing.qty }],
-      coins: {},
+      things: thing.treasure === 'coin' ? [] : [thing.libraryEntryId ? { libraryEntryId: thing.libraryEntryId, qty: thing.qty } : { name: thing.name, qty: thing.qty }],
+      coins: thing.treasure === 'coin' ? { ...thing.coins } : {},
       rows: [thing.key],
     });
 
@@ -274,6 +287,8 @@ export function usePersonThings({
           before={before.map(({ thing: s, went }) => ({ thing: s, line: sentBeforeWords(s, went.to, nameOf, placeNameOf(went.placeId)) }))}
           missing={missingWords(held?.holds.missing ?? 0, personName)}
           nameOf={nameOf}
+          coins={setting?.coins ?? []}
+          focus={open.focus ?? null}
           side={!phone}
           onThing={(s) => setOpen({ ...open, step: 'thing', key: s.key })}
           onEdit={() => {
@@ -288,6 +303,7 @@ export function usePersonThings({
           over={personName}
           side={!phone}
           went={thing.sent ? wentWords(thing.sent) : null}
+          cannotSend={cannotSendCoin(thing) ? CANNOT_SEND_COIN_WORDS : undefined}
           onCharacter={() => setOpen({ ...open, step: 'who' })}
           onStash={() => void send(null, thing)}
           onTakeBack={() => void takeBack(thing)}
@@ -312,74 +328,4 @@ export function usePersonThings({
     isOpen: sheets !== null,
     sheets: sheets && <SheetScope.Provider value>{sheets}</SheetScope.Provider>,
   };
-}
-
-/**
- * Her sheet (page 50, "the person's dress" of the find sheet, TR1): over the title the place, the title her name, the
- * piece's words, "Carries" and a row a thing (its note under it, or where it went), the quiet line for things not in the
- * packs, "Sent before" for things sent at another place, each a row that opens that thing (dgc-5, #228: a 44 px target,
- * its quiet words and tick as page 50 draws them, the row's arrow), and "Edit the piece's words" last. No "Send all", no
- * accent.
- */
-export function PersonSheetView({
-  name,
-  over,
-  words,
-  rows,
-  before,
-  missing,
-  nameOf,
-  onThing,
-  onEdit,
-  onClose,
-  side = false,
-  preview = false,
-}: {
-  name: string;
-  over?: string;
-  words: string;
-  rows: readonly HeldState[];
-  /** "Sent before: Warden’s lantern, to Wren, at 4. The Customs Shed.", one a thing sent at another place, and that thing. */
-  before: readonly { thing: HeldState; line: string }[];
-  missing: string | null;
-  nameOf: (id: string) => string;
-  onThing: (thing: HeldState) => void;
-  onEdit: () => void;
-  onClose: () => void;
-  side?: boolean;
-  preview?: boolean;
-}) {
-  return (
-    <Dialog label={name} over={over} side={side} onClose={onClose} preview={preview}>
-      <div className="hoard-sheet person-sheet" data-toast-above>
-        {words.trim() && <p className="hoard-sheet__words">{words}</p>}
-        <p className="label person-sheet__label">Carries</p>
-        <RowList label="Carries" dotted>
-          {rows.map((s) => (
-            <ListRow
-              key={s.key}
-              title={<span className="hoard-sheet__name">{heldThingWords(s)}</span>}
-              sub={s.sent ? <SentLine text={sentHereWords(s.sent.to, nameOf)} tick /> : (s.note ?? undefined)}
-              onOpen={() => onThing(s)}
-            />
-          ))}
-          {missing && <p className="person-sheet__quiet">{missing}</p>}
-          {before.map(({ thing, line }) => (
-            <ListRow
-              key={thing.key}
-              title={
-                <span className="person-sheet__before">
-                  <Icon name="tick" size={16} />
-                  <span>{line}</span>
-                </span>
-              }
-              openLabel={line}
-              onOpen={() => onThing(thing)}
-            />
-          ))}
-          <EditWordsRow onEdit={onEdit} />
-        </RowList>
-      </div>
-    </Dialog>
-  );
 }

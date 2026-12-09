@@ -343,3 +343,45 @@ describe("7. an item's row and pop-up, from the pack's entry (fxl-5; FX1 ⚑ 1)"
     expect(dialog.querySelector('.book-detail__rule')).toBeNull();
   });
 });
+
+// EB5 (#802; 69-14 B and D): an entry of the setting named from a place, drawn on the card as its same-pack twin is.
+describe('8. an entry of the setting named from a place (EB5)', () => {
+  const isle = (kind: string, id: string, name: string, data: Record<string, unknown>) => ({ packId: 'pack-isle', kind, packEntryId: id, name, data: { id, name, ...data } });
+  const lurker = isle('statBlock', 'bog-lurker', 'Bog lurker of the Outer Bar and the Drowned Bell', { fields: { Level: '2' }, hp: '2d8', hpAverage: 9 });
+  const setting: AtHandRead = {
+    packs: [
+      { packId: 'pack-mill', shortName: 'Mill', refId: 'sunken-mill', statBlockLayout: null },
+      { packId: 'pack-isle', shortName: 'Saltwick', refId: 'saltwick', statBlockLayout: null },
+    ],
+    entries: [lurker],
+  };
+  const hold = piece('person', 'Black water to the knee.', { statLine: 'a creature ×999' }, false);
+  const loft = piece('person', 'A nest of rags.', { statLine: 'a creature' }, false);
+  const shed = (hp: number) => ({
+    packId: 'pack-mill',
+    entryId: 'the-shed',
+    data: { contents: [{ statBlockRef: 'saltwick:bog-lurker', count: 999, hp, appearance: 'Black water to the knee.' }, { statBlockRef: 'farshore:rag-nester', appearance: 'A nest of rags.' }] },
+  });
+
+  // Purpose: the piece's Detail row names the setting's creature (a long name), ×999, with the line's own hit points
+  // where the block's stand: 999 and 0 alike.
+  it("draws the setting creature's row with the line's own hit points", () => {
+    for (const hp of [999, 0]) {
+      draw(hold, cardLinesAtHand([hold], shed(hp), setting).pieces[0]!);
+      const row = screen.getByRole('button', { name: /^Bog lurker of the Outer Bar and the Drowned Bell/ });
+      expect(row.textContent).toContain('×999');
+      expect(row.textContent).toContain(`Hit points ${hp}`);
+      expect(row.textContent).not.toContain('2d8');
+      cleanup();
+    }
+  });
+
+  // Purpose: a piece made from a line of a pack not attached draws no row and no "Not in your packs" (69-14 D, the Loft).
+  it('draws no row for an entry of a pack not attached', () => {
+    const rows = cardLinesAtHand([loft], shed(9), setting).pieces[0]!;
+    expect(rows).toEqual([]);
+    draw(loft, rows);
+    expect(screen.queryByText(/Not in your packs/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /read it/ })).toBeNull();
+  });
+});

@@ -43,7 +43,9 @@ for (const size of WIDTHS) {
         // One picture per section too, readable for review.
         for (const section of await page.locator('.gallery__section').all()) {
           const id = await section.getAttribute('id');
-          await section.screenshot({ path: `test-results/gallery/${size.name}-${theme}-${id}.png` });
+          // Animations stopped, as toHaveScreenshot stops them, so two runs of the same code draw the same picture
+          // (scripts/gallery-changed.mjs compares these; retro of the creation entry format loop, finding 4).
+          await section.screenshot({ path: `test-results/gallery/${size.name}-${theme}-${id}.png`, animations: 'disabled' });
         }
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
