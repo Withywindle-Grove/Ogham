@@ -399,6 +399,8 @@
   .dist .grow { margin-left:auto; }
   .quiet { color:var(--muted); font-size:var(--text-14); margin:var(--space-1) 0 0; }
   .pop .foot { display:flex; justify-content:space-between; align-items:center; gap:var(--space-2); margin-top:var(--space-3); padding-top:var(--space-2); border-top:var(--line-hair) solid var(--rule); }
+  .pager .side { height:var(--tap) !important; border-radius:var(--radius-pill) !important; }
+  .pfoot .btn.sq { border-radius:var(--radius-pill); }
   .pop2 { z-index:8; }
   .scrim2 { position:absolute; inset:0; background:var(--scrim); z-index:8; }
   /* the card */
@@ -526,13 +528,13 @@ document.getElementById('out').innerHTML = `
 </div>
 ${frame('78-1', '<b>Tablet: the first step.</b> The counter reads “Encounter, stage 1 of 4” (F-007), alone at the head’s left (es-4: ‹ Back leaves the head for the foot; the first step has no Back); the word <b>Encounter</b> is a link to the setting’s encounter rules (78-3). Under the heading, the pack’s words for the step in the book format (cef-1 to cef-11) and their source line in cef-6’s words; then the question and the answers, as built.', pair(T1))}
 ${frame('78-2', '<b>Tablet: Distance, after “Party surprised”.</b> ‹ Back sits at the foot’s left, Next at its right (es-4). The field opens at the average of the surprised roll (es-1), here 1d6 × 10 = 30, and − and + move by 10. Its quiet line says which roll it is. With nobody surprised, the method’s own roll and the built line (78-5b).', pair(T2))}
-${frame('78-3', '<b>Tablet: “Encounter” tapped.</b> The setting’s encounter rules in pages, over the step, in the book format (cef-1 to cef-11: the red name, Bitter words, sub-headings in ink, bullets with bold lead-ins closed by a full stop, the Link in text, “From your setting’s rules: …”, Got it alone at the foot’s right) and the built Spread pages (“Page 1 of 2”, a chevron at each side; on page 1 the left chevron’s place is kept empty, so the words start 52 px in, as on page 72). Got it, ✕ or Escape returns to the same step, its answer untouched. The pages read the sections the GM reference’s Combat panel shows as “Encounters”.', pair(T3over))}
+${frame('78-3', '<b>Tablet: “Encounter” tapped.</b> The setting’s encounter rules in pages, over the step, in the book format (cef-1 to cef-11: the red name, Bitter words, sub-headings in ink, bullets with bold lead-ins closed by a full stop, the Link in text, “From your setting’s rules: …”, Got it alone at the foot’s right) and the built Spread pages (“Page 1 of 2”, a chevron at each side, drawn as Francis’s round 44 px button (es-5) in place of the built 44 by 88 box; on page 1 the left chevron’s place is kept empty, so the words start 52 px in, as on page 72). Got it, ✕ or Escape returns to the same step, its answer untouched. The pages read the sections the GM reference’s Combat panel shows as “Encounters”.', pair(T3over))}
 ${frame('78-4', '<b>Tablet: the card after the run</b> (F-011, F-012). The Detail row keeps its stat line under the name (built: it shows when the pack gives the person a stat block). The one run-on line becomes a short list, one result a line, its step’s plain name at the left. Message… is gone (es-2); <b>Again</b> joins <b>Done</b> on one row, Done the accent.', pair(T4))}
 ${frame('78-5', '<b>States, tablet width.</b> A: a setting with no encounter section: “Encounter” is plain words, not a link; a step with no words; a 45-letter name, which does not fit the row, so the answers stand as the built vertical list. B: Distance with no roll for this method: an empty field, steps of 1 (as built); here 999. C: messy card: a long name and descriptor, 0 yards, a long result wraps under its label. D: a partial run, the skipped steps left out of the list.', `<div class="pair">${['light', 'dark'].map((m) => `<div><p>${m === 'light' ? 'Light' : 'Dark'}</p>${T5a(m)}<br>${T5b(m)}<br>${T5c(m)}<br>${T5d(m)}</div>`).join('')}</div>`)}
 <h1>Phone (375 px; Claude’s to approve)</h1>
 ${frame('78-P1', 'The first step as a sheet from the foot; the answers two by two; the counter and its link as on the tablet.', pair(P1))}
 ${frame('78-P2', 'Distance after “Party surprised”: the field, − and +, the unit and Next on one row (Next wraps under them below 360 px); the quiet line under them.', pair(P2))}
-${frame('78-P3', 'The encounter rules on a phone, page 2 of 2: the chevrons in the foot beside the count (page 72’s phone variant).', pair(P3))}
+${frame('78-P3', 'The encounter rules on a phone, page 2 of 2: the round chevrons (es-5) in the foot beside the count (page 72’s phone variant).', pair(P3))}
 ${frame('78-P4', 'The card: the stat line wraps; the results list keeps its two columns; Again and Done share the row.', pair(P4))}
 
 <h1>Impeccable critique (tablet) and audit (phone), the drawer’s, 9 Dec</h1>

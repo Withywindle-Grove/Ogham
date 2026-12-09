@@ -2,7 +2,7 @@
 status: pending
 milestone: encounter steps loop (loop 6 of Francis's order, 8 Dec), sitting A, 2026-12-09: the encounter run's counter and its rules link, the distance when someone is surprised, the card's results and buttons (feedback F-007, F-009, F-010, F-011, F-012)
 absorbed-into: `docs/09-new/claude-project-thread-wmp66n.md` (the 09 lines); `docs/design/mockups/index.md` (page 78, `december/78-encounter-steps-sitting-a.html`, and its pictures). Not yet in 05, 06, 07 or a spec: `/to-spec` writes the spec from this file
-supersedes: the head's "‹ Back" on the encounter run's sheets (65-12, Close's step back variant); the counter words "An encounter, 1 of 4" (EN3a's ⚑ 1, 2026-12-05; `src/app/EncounterRun.tsx`, `counterWords`); the run-on results line (enc-8, 65-7; `src/modules/expedition/encounterResults.ts`, `resultsLine`) as the card shows it; Message… on the encounter cards (65-2, 65-7, sf-6a)
+supersedes: the Spread pages' 44 by 88 chevron box (fx2-21, page 72); the head's "‹ Back" on the encounter run's sheets (65-12, Close's step back variant); the counter words "An encounter, 1 of 4" (EN3a's ⚑ 1, 2026-12-05; `src/app/EncounterRun.tsx`, `counterWords`); the run-on results line (enc-8, 65-7; `src/modules/expedition/encounterResults.ts`, `resultsLine`) as the card shows it; Message… on the encounter cards (65-2, 65-7, sf-6a)
 ---
 
 # Encounter steps, sitting A, 9 December 2026
@@ -24,6 +24,7 @@ A design sitting in a project thread, Francis with Claude (Opus, as the loop's s
 | es-2 | Encounter card: drop the Message… button? | "Drop it" (card, 15:50 UTC) | Message… leaves the encounter card. Again joins Done on one row |
 | es-3 | (ruled 12:03 UTC in the feedback thread, option A) | "A" | The word "Encounter" in the step's counter opens the setting's encounter rules |
 | es-4 | (a comment on picture 78-2, 15:57 UTC) | "move back to somewhere else"; the counter "should be left justified" | ‹ Back leaves the head of the run's sheets for the foot's left; the counter starts the head |
+| es-5 | (a comment on picture 78-3, 15:59 UTC, with a picture of a round button) | "i dont want the rectangular outline pagination using something like what i have attached" | The Spread pages' chevrons are round 44 px buttons, everywhere the pages show |
 
 ## es-1: the distance when someone is surprised
 
@@ -49,6 +50,11 @@ A design sitting in a project thread, Francis with Claude (Opus, as the loop's s
 
 - On the encounter run's sheets, ‹ Back is a plain button at the foot's left (Next, where there is one, at the right); the head holds the counter alone at its left, the heading and ✕ under it. The first sheet has no Back. It does what the built Back does (undoes that step's answer, as built). Only the encounter run changes: Close's step back variant stays where 06 has it on other pop-ups.
 - Picture: 78-2, 78-P2.
+
+## es-5: round page chevrons
+
+- The Spread pages' chevrons (06, Spread pages; `src/ui/SpreadPages.tsx`) are a round 44 px button (`--radius-pill`, the control's outline, the chevron centred), in place of the 44 by 88 box, at the sides on a tablet and the PC and in the foot on a phone. Francis's words are about the pagination itself, so this reads as every Spread pages pop-up (the Player tab's class and kindred, creation's panels), not only the encounter rules. Their place past either end stays empty, as built.
+- Picture: 78-3, 78-P3.
 
 ## F-013 against encounter B's step words (checked for the scene loop, not ruled here)
 
