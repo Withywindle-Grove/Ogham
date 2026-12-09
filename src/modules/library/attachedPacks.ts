@@ -2,13 +2,15 @@
 // this id name" has one answer, each pack's gate reads its required packs' groups (cl-2), and every rule source carries
 // its supplement and the joined picks. Pure: the setting in play (settingInPlay.ts) builds both from the packs and
 // entries held in memory.
-import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
+import type { CampaignPack } from './campaignPacks.ts';
 import { gateOf, groupsWithRequired, pickAllowed, type AllowedSource } from './campaignAllowed.ts';
 import { joinedEntries, type JoiningPack } from './joinedPicks.ts';
 import { readOptions, readPresets } from './options.ts';
+import type { PackEntry } from './packFile.ts';
 import { withExtends, type RuleSource } from './ruleGroups.ts';
+import { titledData } from './sourceTitles.ts';
 import { stackOrder } from './stack.ts';
-import { writtenForWords } from './supplementList.ts';
+import { writtenForWords, type ListEntry, type NamedPack } from './supplementList.ts';
 
 /**
  * The attached packs as one value (ap4-3): "which pack does this id name" has one answer, and each pack's gate reads
@@ -48,20 +50,31 @@ export function attachedPacksOf(packs: readonly CampaignPack[]): AttachedPacks {
 }
 
 /**
+ * What the builder reads of a pack: its link's fields that a rule source carries. An attached pack (`CampaignPack`)
+ * has them all; the new-campaign steps make one from a library pack, and the attach command's read from its row.
+ */
+export type RuleSourcePack = Pick<CampaignPack, 'packId' | 'name' | 'shortName' | 'kind' | 'optionChoices' | 'priority'> &
+  Partial<Pick<CampaignPack, 'metaId' | 'refId' | 'sourceTitles' | 'parts' | 'groups' | 'prefers' | 'requires' | 'formatVersion'>>;
+
+/**
  * Every rule source, from one builder (spec setting-in-play, "One builder of rule sources"): top of the stack first,
- * each attached pack's optional rules and presets read from `rulesOf` (its entries as written), its stored choices,
- * and for a pack with parts its supplement (sp-8, sp-10): its parts and groups, its own entries from `ownOf` (#560),
- * "Written for" (sp-9), what it requires, its format version, and the other packs' classes and kindreds joining its
- * pick lists (cl-2). An option extending another pack's (of-1) joins its base's choices (`withExtends`).
+ * each pack's optional rules and presets read from `rulesOf` (its own entries as written, each pack's never the
+ * stack's: options never compete, and a rules set's presets are its own pack's), their sources named by the book's
+ * title (G-212), its stored choices, and for a pack with parts its supplement (sp-8, sp-10): its parts and groups, its
+ * own entries from `ownOf` (#560), "Written for" (sp-9; `known` names a pack not among these, as the new-campaign
+ * steps name the library's), what it requires, its format version, and the other packs' classes and kindreds joining
+ * its pick lists (cl-2). An option extending another pack's (of-1) joins its base's choices (`withExtends`).
+ * Every screen's sources come from here, so `ruleClashes` and `changesWith` give one answer for the same packs.
  */
 export function ruleSourcesOf(
-  packs: readonly CampaignPack[],
-  rulesOf: (packId: string) => readonly CampaignEntry[],
-  ownOf: (packId: string) => readonly CampaignEntry[] = rulesOf,
+  packs: readonly RuleSourcePack[],
+  rulesOf: (packId: string) => readonly PackEntry[],
+  ownOf: (packId: string) => readonly ListEntry[] = rulesOf,
+  known: readonly NamedPack[] = [],
 ): RuleSource[] {
   const links = stackOrder([...packs]);
   // Each link as a pack whose members may join another's pick list (cl-2).
-  const joiningOf = (link: CampaignPack): JoiningPack => ({
+  const joiningOf = (link: RuleSourcePack): JoiningPack => ({
     packId: link.packId,
     refIds: [link.metaId, link.refId].filter((id): id is string => !!id),
     shortName: link.shortName,
@@ -77,7 +90,13 @@ export function ruleSourcesOf(
   const named = links.map((l) => ({ refId: l.refId ?? null, name: l.name }));
   return withExtends(
     links.map((link, at): RuleSource => {
-      const own = rulesOf(link.packId);
+      const titles = link.sourceTitles ?? {};
+      const own = rulesOf(link.packId)
+        .filter((e) => e.kind === 'option' || e.kind === 'rulesSet')
+        .map((e) => {
+          const data = titledData(e.data, titles);
+          return data === e.data ? e : { ...e, data };
+        });
       const presets = readPresets(own.filter((e) => e.kind === 'rulesSet'));
       return {
         packId: link.packId,
@@ -93,7 +112,7 @@ export function ruleSourcesOf(
                 parts: link.parts,
                 ...(link.groups ? { groups: link.groups } : {}),
                 entries: ownOf(link.packId),
-                writtenFor: writtenForWords(link.prefers, named),
+                writtenFor: writtenForWords(link.prefers, named, known),
                 ...(link.requires ? { requires: link.requires } : {}),
                 ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),
                 joined: joinedEntries(joining[at]!, joining),

@@ -28,7 +28,7 @@ import { pickOff } from './supplementGroups.ts';
 import { titledData } from './sourceTitles.ts';
 
 // The module's whole interface in one place: the readers it settles the choices with, and the attached packs' value.
-export { attachedPacksOf, ruleSourcesOf, type AttachedPacks } from './attachedPacks.ts';
+export { attachedPacksOf, ruleSourcesOf, type AttachedPacks, type RuleSourcePack } from './attachedPacks.ts';
 export { choiceInPlay, choicesInPlay, choicesWithPackKeys, choiceWords, groupChoice, ruleChoiceKeys, withPackChoices } from './settingChoices.ts';
 
 export interface CampaignSetting {

@@ -16,7 +16,8 @@ import { withHiddenFields } from './library.ts';
 import { encumbranceModeOf, ruleGroupPicksOf, withRuleGroupPick, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import { defaultChoices, readOptions, type Choices } from './options.ts';
 import type { EntryKind, PackEntry, PackKind } from './packFile.ts';
-import { ruleGroupsOf, withExtends, type RuleSource } from './ruleGroups.ts';
+import { ruleGroupsOf, type RuleSource } from './ruleGroups.ts';
+import { ruleSourcesOf, type RuleSourcePack } from './attachedPacks.ts';
 import { moveInStack, placeNewPack, stackOrder, type PriorityChange, type StackPack } from './stack.ts';
 import { packRefId } from './packMeta.ts';
 
@@ -343,27 +344,40 @@ async function writePriorities(db: Db, changes: PriorityChange[]): Promise<Comma
 
 /**
  * The campaign's optional rules by pack, top of the stack first, with each pack's own choices: what the `ruleKey`
- * groups are worked out from (07: one choice per group). Null when they couldn't be read.
+ * groups are worked out from (07: one choice per group). Null when they couldn't be read. Its read is an adapter: the
+ * links with their packs' meta and the options feed the one builder (`ruleSourcesOf`, spec setting-in-play), so a pack
+ * in chapters reads as one here too. A supplement's lists are built from the options read (what a clash reads).
  */
 async function loadRuleSources(db: Db, campaignId: string): Promise<RuleSource[] | null> {
-  const links = await db.from('campaign_packs').select('id, pack_id, priority, pack_name, option_choices, packs(kind, extra_meta)').eq('campaign_id', campaignId);
+  const links = await db.from('campaign_packs').select('id, pack_id, priority, pack_name, option_choices, packs(kind, extra_meta, format_version)').eq('campaign_id', campaignId);
   if (links.error) return null;
   const ids = links.data.map((row) => row.pack_id);
   const options = ids.length > 0 ? await db.from('library_entries').select('pack_id, kind, pack_entry_id, name, data').in('pack_id', ids).eq('kind', 'option') : { data: [], error: null };
   if (options.error) return null;
-  const ordered = stackOrder(links.data.map((row) => ({ row, packId: row.pack_id, priority: row.priority, kind: (row.packs?.kind ?? 'setting') as PackKind })));
-  return withExtends(ordered.map(({ row, kind }) => ({
-    packId: row.pack_id,
-    name: row.pack_name,
-    shortName: shortNameOf(row.packs?.extra_meta) ?? row.pack_name,
-    kind,
-    rules: readOptions(
-      options.data
-        .filter((o) => o.pack_id === row.pack_id)
-        .map((o) => ({ kind: 'option' as const, packEntryId: o.pack_entry_id, name: o.name, data: (o.data ?? {}) as Record<string, unknown> })),
-    ),
-    choices: asChoices(row.option_choices),
-  })));
+  const packs = links.data.map((row): RuleSourcePack => {
+    const meta = row.packs?.extra_meta;
+    const prefers = storedPrefers(meta);
+    return {
+      packId: row.pack_id,
+      name: row.pack_name,
+      shortName: shortNameOf(meta) ?? row.pack_name,
+      kind: (row.packs?.kind ?? 'setting') as PackKind,
+      optionChoices: asChoices(row.option_choices),
+      priority: row.priority,
+      ...metaIdOf(meta),
+      refId: packRefId(meta, row.pack_name),
+      sourceTitles: readSourceTitles(meta),
+      ...listsOf(meta),
+      ...(prefers ? { prefers } : {}),
+      ...requiresOf(meta),
+      ...(typeof row.packs?.format_version === 'number' ? { formatVersion: row.packs.format_version } : {}),
+    };
+  });
+  return ruleSourcesOf(packs, (packId) =>
+    options.data
+      .filter((o) => o.pack_id === packId)
+      .map((o) => ({ kind: 'option' as const, packEntryId: o.pack_entry_id, name: o.name, data: (o.data ?? {}) as Record<string, unknown> })),
+  );
 }
 
 /** The campaign's settings as stored (an object), or null when they couldn't be read. */
