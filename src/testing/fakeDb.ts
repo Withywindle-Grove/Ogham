@@ -87,6 +87,7 @@ export interface FakeWorld {
     | 'table_reads'
     | 'waiting_encounters'
     | 'check_dismissals'
+    | 'way_states'
     | 'encounter_answers'
     | 'character_lights'
     | 'weather_rolls'
@@ -206,6 +207,8 @@ export function createFakeDb(): FakeWorld {
     waiting_encounters: [],
     // Due encounter checks the GM dismissed (G-225, EN2's check_dismissals), the GM's alone.
     check_dismissals: [],
+    // A way's state for the campaign (EB8, …_eb8_805_way_states.sql): a lock left open, a way opened; the GM's alone.
+    way_states: [],
     // An encounter's answers (the encounter loop, EN2): one record a step answered in a run, the GM's alone.
     encounter_answers: [],
     // Lights (M5 step 7): one row per character, made by the database with it (here, when first read).
@@ -426,6 +429,8 @@ export function createFakeDb(): FakeWorld {
             table === 'waiting_encounters' ||
             // Like the database (G-225, EN2): a dismissed check's line is the GM's alone.
             table === 'check_dismissals' ||
+            // Like the database (EB8): a way's state, its line included, is the GM's alone.
+            table === 'way_states' ||
             // Like the database (EN2, enc-21): the reaction's line is the GM's alone; surprise, distance and initiative are everyone's.
             (table === 'encounter_answers' && row.kind === 'reaction') ||
             // Like the database (M5b step 1): Lost lines are the GM's (players read the state itself). So is a change
@@ -764,7 +769,7 @@ export function createFakeDb(): FakeWorld {
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it.
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1113,6 +1118,7 @@ export function createFakeDb(): FakeWorld {
       | 'table_pins'
       | 'waiting_encounters'
       | 'check_dismissals'
+    | 'way_states'
       | 'character_lights'
       | 'inventory_lines'
       | 'marching_orders'
@@ -1747,6 +1753,20 @@ export function createFakeDb(): FakeWorld {
       else return plain('Found the way, or still lost?');
       return copy(row);
     },
+  };
+  // EB8 (…_eb8_805_way_states.sql): a route's whole entry, its GM-only part included (private.route_whole), and a way's
+  // state row made as the database's functions make it.
+  const isPlainObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
+  const routeWholeOf = (pack: string, route: string): Row | null => {
+    const entry = tables.library_entries.find((e) => e.pack_id === pack && e.kind === 'route' && e.pack_entry_id === route);
+    return entry ? { ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === entry.id)?.data ?? {}) as Row) } : null;
+  };
+  const addWayState = (campaign: unknown, pack: string, route: string, state: 'open' | 'opened', label: unknown, tag: Tag): Row => {
+    const words = typeof label === 'string' ? label.trim().slice(0, 200) : '';
+    const row: Row = { id: newId('way-state'), campaign_id: campaign, pack_id: pack, route_entry_id: route, state, label: words || null, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    tables.way_states.push(row);
+    log('way_states', null, structuredClone(row), tag);
+    return row;
   };
   const groupRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     choose_party_group: (args, tag) => {
@@ -3851,6 +3871,20 @@ export function createFakeDb(): FakeWorld {
       log('waiting_encounters', null, structuredClone(row), tag);
       return copy(row);
     },
+    // Like public.open_way (EB8, …_eb8_805_way_states.sql): the GM opens a way that waits for an event (`onlyAfter`);
+    // refused for another route, or one open already.
+    open_way: ({ campaign, pack, route, label }, tag) => {
+      const made = madeBy('way_states', tag);
+      if (made) return copy(tables.way_states.find((w) => w.id === made.target_id));
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      if (!tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === pack)) return plain("That adventure isn't in this campaign.");
+      const said = typeof route === 'string' ? route.trim() : '';
+      const whole = said && said.length <= 200 ? routeWholeOf(String(pack), said) : null;
+      if (!whole) return plain("That isn't a way of this adventure.");
+      if (!isPlainObject(whole.onlyAfter)) return plain("That way doesn't wait to be opened.");
+      if (tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && w.state === 'opened' && !w.undone)) return plain('That way is open already.');
+      return copy(addWayState(campaign, String(pack), said, 'opened', label, tag));
+    },
     // Like the database (G-225, EN2's public.dismiss_check): a due check dismissed, by its shown name, the GM's alone.
     dismiss_check: ({ campaign, check_key, name }, tag) => {
       const made = madeBy('check_dismissals', tag);
@@ -3943,7 +3977,7 @@ export function createFakeDb(): FakeWorld {
     // Move on (December step 4, piece c), like …_dec_4c_move_between_places.sql: the party (group 1) goes to the place
     // and the clock moves on, under one request: Where now?'s move, the move's record, Advance by…'s clock (lights,
     // rest answers, status timers) and the shows a return visit brings back. A repeat gives back what the first made.
-    move_between_places: ({ campaign, place, turns, by_seconds, way_by, way_name, seen_version, rest, mode_id }, tag) => {
+    move_between_places: ({ campaign, place, turns, by_seconds, way_by, way_name, seen_version, rest, mode_id, open_route, open_label }, tag) => {
       const clockRow = () => tables.campaign_clocks.find((c) => c.campaign_id === campaign);
       const answer = (visit: Row | undefined, back: number): Result => ({ data: { visit: visit ? { ...visit } : null, clock: clockRow() ? { ...clockRow() } : null, back_shown: back }, error: null });
       const made = madeBy('group_places', tag);
@@ -3983,6 +4017,17 @@ export function createFakeDb(): FakeWorld {
       if (typeof mode_id === 'string' && mode_id.trim()) {
         const changed = expeditionRpcsRest.change_expedition_method!({ expedition: expedition.id, mode_id }, tag);
         if (changed.error) return changed;
+      }
+      // A lock's Yes (EB8, …_eb8_805_way_states.sql, private.open_locked_way): the way stays open, in the same request.
+      const lockRoute = typeof open_route === 'string' ? open_route.trim() : '';
+      if (lockRoute) {
+        const pack = String(found.pack_id ?? '');
+        const whole = routeWholeOf(pack, lockRoute);
+        if (!pack || !whole) return plain("That isn't a way of this adventure.");
+        if (!isPlainObject(whole.locked)) return plain('That way has no lock.');
+        if (!tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === lockRoute && w.state === 'open' && !w.undone)) {
+          addWayState(campaign, pack, lockRoute, 'open', open_label, tag);
+        }
       }
       return answer(visit, Number(back.data ?? 0));
     },
@@ -4648,6 +4693,9 @@ export function createFakeDb(): FakeWorld {
             )
           )
             continue;
+          // EB8 (…_eb8_805_way_states.sql; elb-7 A): a route with `onlyAfter` (an object) is sent only once the GM has
+          // opened it in this campaign; a `hidden` one stays unsent either way (above).
+          if (isPlainObject(whole.onlyAfter) && !tables.way_states.some((ws) => ws.campaign_id === campaign && ws.pack_id === here.pack_id && ws.route_entry_id === r.pack_entry_id && ws.state === 'opened' && !ws.undone)) continue;
           const farEntry = String(entryNow(here.pack_id, leaves ? end(whole.to) : end(whole.from)));
           const madeFrom = (entryId: string) => tables.places.filter((p) => p.campaign_id === campaign && p.pack_id === here.pack_id && p.pack_entry_id && entryNow(p.pack_id, p.pack_entry_id) === entryId && !p.undone);
           const far = byOwnId(madeFrom(farEntry).filter((p) => shownToGroup(p.id)), farEntry);
@@ -6625,7 +6673,7 @@ class Query implements PromiseLike<Result> {
         return this.tables.group_places.some((g) => g.place_id === row.id && g.shown === true && !g.undone && !g.moved_on && groups.includes(Number(g.group_number)));
       });
     }
-    if (this.table === 'status_secrets' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'encounter_answers' || this.table === 'place_moves') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'status_secrets' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b step 1): the GM reads all travel and Lost rows; a player their own group's travel, and
     // its Lost only while the campaign's Getting lost is Open.
     if (this.table === 'travel_groups' || this.table === 'group_lost') {
@@ -6983,7 +7031,7 @@ const LOGGED = [
   'campaigns', 'members', 'invites', 'companies', 'field_definitions', 'assets', 'actors', 'notes', 'campaign_packs', 'library_entries', 'campaign_pack_secrets',
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'character_rests',
-  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'encounter_answers',
+  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock',
 ] as const;

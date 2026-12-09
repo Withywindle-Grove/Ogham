@@ -84,4 +84,5 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `undoable_makings` | everyone signed in reads | — | — | — |
 | `undoable_tables` | everyone signed in reads | — | — | — |
 | `waiting_encounters` | the GM reads | the GM queues one | the GM starts or dismisses one | — |
+| `way_states` | the GM reads | — | an undo by the GM | — |
 | `weather_rolls` | members read | a member enters one | the GM changes one, the entrant undoes it | — |

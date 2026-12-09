@@ -37,6 +37,7 @@ import { ListRow, RowList } from '../ui/parts.tsx';
 import { EndExpeditionRow, RefreshFailedRow, WhereToLine } from '../ui/WhereToParts.tsx';
 import { playersDestinationsOf, WHERE_TO_WORDS, wayTapWords, type PlayersDestination } from '../modules/expedition/playersWays.ts';
 import { changesWords, PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
+import { LOCK_STATES, MoveOnLockPage } from './MoveOnLockSpecimens.tsx';
 import type { WayOn } from '../modules/library/waysOn.ts';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -363,6 +364,8 @@ function QueuePage() {
  */
 export function MoveOnLayoutPage({ state }: { state: string }) {
   if (state === 'queue') return <QueuePage />;
+  // EB8: locks and ways that open (`locks`, `locked`, `locked-none`, `locked-messy`).
+  if (LOCK_STATES.includes(state)) return <MoveOnLockPage state={state} />;
   if (state === 'players' || state === 'players-other') {
     const by = state === 'players' ? 'you' : 'Wren';
     return (

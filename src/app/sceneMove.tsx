@@ -32,6 +32,11 @@ export interface MoveRequest {
   intoNone?: boolean;
   /** A crossing into an Area played another way (EB7): the method the move changes to, in the same request. */
   method?: MethodChange | null;
+  /**
+   * A shut lock the GM let them through (EB8, elb-6 A): the route's id and the lock's name, recorded open in the same
+   * request (one Undo locks it again), and the toast's sentence ("The strongroom door is open.").
+   */
+  opens?: { route: string; label: string | null; words: string } | null;
 }
 
 /** What the strip offers Move on. */

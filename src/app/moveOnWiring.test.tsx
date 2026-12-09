@@ -108,7 +108,7 @@ function Page({ t, strip = true }: { t: Table; strip?: boolean }) {
     <ToastHost>
       <SceneMoveProvider>
         {strip && <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />}
-        {open && <MoveOnWiring db={world.db as unknown as Db} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => setOpen(false)} onElsewhere={() => undefined} onBlocked={setBlocked} onMoved={() => setOpen(false)} />}
+        {open && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => setOpen(false)} onElsewhere={() => undefined} onBlocked={setBlocked} onMoved={() => setOpen(false)} />}
         {blocked && <p data-testid="blocked">{blocked}</p>}
       </SceneMoveProvider>
     </ToastHost>
@@ -356,7 +356,7 @@ describe('Move on, wired to the time strip', () => {
         <ToastHost>
           <SceneMoveProvider>
             <button onClick={() => setVersion((v) => v + 1)}>Re-read</button>
-            <MoveOnWiring db={world.db as unknown as Db} campaignId={t.campaign} expeditionId={t.expedition} version={version} onClose={() => undefined} onElsewhere={() => undefined} onBlocked={() => undefined} />
+            <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} version={version} onClose={() => undefined} onElsewhere={() => undefined} onBlocked={() => undefined} />
           </SceneMoveProvider>
         </ToastHost>
       );

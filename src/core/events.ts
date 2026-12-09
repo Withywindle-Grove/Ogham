@@ -6,7 +6,7 @@ import type { LogLevel } from './eventTags.ts';
 import { readsChanged } from './readFetch.ts';
 import { moveWords, readRows } from './marchingRows.ts';
 import { groupName, groupWords } from './partyGroups.ts';
-import { METHOD_WORDS, MOVE_ON_WORDS } from './moveWords.ts';
+import { METHOD_WORDS, MOVE_ON_WORDS, WAY_LOG_WORDS } from './moveWords.ts';
 import { timeWords } from './timeWords.ts';
 import { TRAVEL_PLACE_WORDS } from './travelWords.ts';
 import { isJoin } from './undo.ts';
@@ -917,6 +917,8 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
         const kind = UNDONE_KIND[names.eventTypes?.get(main.revertsEventId ?? '') ?? ''] ?? 'that';
         return by(`undid ${kind}: ${back === 1 ? `${counted(item(), after.qty)} is` : `${back} items are`} ${backWith(after)}`);
       }
+      // Open the way undone (EB8): the way is closed again; the GM's line alone.
+      if (main.targetTable === 'way_states' && after.undone === true) return by(WAY_LOG_WORDS.gmClosed(typeof after.label === 'string' ? after.label : null));
       // Starting a session or an expedition undone (M5 step 5): the record is marked undone, never removed.
       if ((main.targetTable === 'sessions' || main.targetTable === 'expeditions') && after.undone === true) {
         return by(`undid starting ${main.targetTable === 'sessions' ? 'a session' : 'an expedition'}`);
@@ -1432,7 +1434,10 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       const passed = timeWords(Number(clock?.after?.seconds ?? 0) - Number(clock?.before?.seconds ?? 0));
       const way = typeof record.way_name === 'string' ? record.way_name.trim() : '';
       const now = typeof crossed === 'string' ? ` ${methodName ? METHOD_WORDS.now(methodName) : 'The exploration method changed.'}` : '';
-      return `${by(MOVE_ON_WORDS.gmMoved(placeFromEntry(), way || null, typeof record.turns === 'number' ? record.turns : null, passed))}${now}${ranOutWords()}`;
+      // A lock's Yes (EB8; 69-11 D): the way left open in the same request; the GM's line alone says so (the row is the GM's).
+      const lock = entry.events.find((e) => e.targetTable === 'way_states' && e.before === null)?.after;
+      const opened = lock ? ` ${WAY_LOG_WORDS.isOpen(typeof lock.label === 'string' ? lock.label : null)}` : '';
+      return `${by(MOVE_ON_WORDS.gmMoved(placeFromEntry(), way || null, typeof record.turns === 'number' ? record.turns : null, passed))}${opened}${now}${ranOutWords()}`;
     }
     // A place picked from a pack (M8b slice 0): the GM's line alone; its pieces come unshown with it.
     case 'place.fromPack': {
@@ -1780,6 +1785,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     case 'encounter.initiative':
     case 'encounter.reaction':
       return encounterAnswerLine(main.type, after) ?? main.type;
+    // Open the way (EB8, elb-7 A; 69-12 C): the GM's line alone, by where the way leads.
+    case 'way.open':
+      return by(WAY_LOG_WORDS.gmOpened(typeof after.label === 'string' ? after.label : null));
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);

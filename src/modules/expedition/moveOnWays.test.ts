@@ -61,6 +61,13 @@ describe('the unit of a step in point to point (p2p-6)', () => {
     expect(stepUnitHere({ ways: [] })).toBe('turn');
   });
 
+  // Purpose (EB8): a way not open yet stands on the GM's list but can't be taken, so its unit has no say in the step's,
+  // as the players' own read, which never has it, reads the step.
+  it('leaves out a way not open yet', () => {
+    const [open, shut] = waysFrom([plain(route('a', 'jetty', 'islet', { ways: [way('sail', 1, 'day')] })), plain(route('b', 'jetty', 'crypt', { ways: [way('climb', 2, 'turn')] }))], 'jetty');
+    expect(stepUnitHere({ ways: [open!, { ...shut!, closed: true }] })).toBe('day');
+  });
+
   // Purpose: a way whose unit is blank says nothing about the unit: the other ways decide, and where every way's unit
   // is blank the step is a turn, as with no way at all.
   it('passes over a way with a blank unit', () => {
@@ -281,6 +288,23 @@ describe('the GM’s read', () => {
     const db = t.world.db as unknown as Db;
     expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: plain }, { route: waits }], new Map()))?.map((r) => r.route.id)).toEqual(['jetty-loft']);
     expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: waits }, { route: visit }], new Map()))?.map((r) => r.route.id)).not.toContain('jetty-crypt');
+  });
+
+  // Purpose (EB8, elb-7 A): once the GM has opened that way in this campaign it is open for every reader of the GM's,
+  // the way out's included (which reads the opened ways itself); an opening undone, or one in another campaign or pack,
+  // keeps it closed.
+  it('opens a way that waits for the GM once the GM opened it in this campaign', async () => {
+    const t = await mere();
+    const waits: Route = { id: 'jetty-crypt', from: 'jetty', to: 'crypt', hidden: false, oneWay: false, ways: [{ by: '', name: '', value: 1, unit: 'turn' }], onlyAfter: { note: 'Once the bell is rung.' } };
+    const db = t.world.db as unknown as Db;
+    const state = (id: string, extra: Record<string, unknown>) => t.world.tables.way_states.push({ id, campaign_id: t.campaign, pack_id: 'pack-mere', route_entry_id: 'jetty-crypt', state: 'opened', label: null, undone: false, ...extra });
+    state('ws-undone', { undone: true });
+    state('ws-other-pack', { pack_id: 'pack-other' });
+    state('ws-other-campaign', { campaign_id: 'campaign-other' });
+    state('ws-lock', { state: 'open' });
+    expect(await openRoutes(db, t.campaign, 'pack-mere', [{ route: waits }], new Map())).toEqual([]);
+    state('ws-opened', {});
+    expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: waits }], new Map()))?.map((r) => r.route.id)).toEqual(['jetty-crypt']);
   });
 
   // Purpose (Q1, F1 a): the GM's "Where to?" rows are in the Locations' order: a far end with no map number first, in

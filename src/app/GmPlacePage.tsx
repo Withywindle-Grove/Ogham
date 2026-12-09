@@ -890,6 +890,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         (place?.pack && expeditionId ? (
           <MoveOnWiring
             db={db}
+            user={user}
             campaignId={campaign.id}
             expeditionId={expeditionId}
             onClose={() => setMoveOpen(false)}
