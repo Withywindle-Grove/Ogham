@@ -17,6 +17,7 @@ import { AreaRows, DestinationRow, TravelPopUp, WayLine, WhereTo } from '../ui/M
 import { SkeletonRows } from '../ui/parts.tsx';
 import { EndExpeditionRow, RefreshFailedRow, WhereToLine } from '../ui/WhereToParts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 
 /** The players' ways as last read well, and how the newest read went. */
 export interface WaysRead {
@@ -28,12 +29,24 @@ export interface WaysRead {
   retry: () => void;
 }
 
+/** Ways read for a screen emptied by a refusal: none. */
+const NO_WAYS: readonly WayOn[] = Object.freeze([]);
+
 /**
- * The reader's ways on, read when the Scene opens and again whenever the log moves (a piece shown, a move made), so the
- * list follows the GM. A failed read keeps the last good list (PL9: nothing is emptied and nothing is guessed). Reads
- * nothing when `enabled` is false (the GM, who has Move on).
+ * The reader's ways on, so the list follows the GM. A failed read keeps the last good list (PL9: nothing is emptied and
+ * nothing is guessed). Reads nothing when `enabled` is false (the GM, who has Move on). With `storeUser` (a player's
+ * own Scene, perf P2) they come from the campaign store, read again on the campaign's tick; a refused read empties
+ * them. Without it (the GM's view as a player, ⚑ 17) they are read here, again whenever the log moves.
  */
-export function usePlayersWaysOn(db: Db, campaignId: string, enabled: boolean): WaysRead {
+export function usePlayersWaysOn(db: Db, campaignId: string, enabled: boolean, storeUser: string | null = null): WaysRead {
+  const scene = usePlayersScene(db, enabled ? storeUser : null, campaignId);
+  const own = useWaysRead(db, campaignId, enabled && storeUser === null);
+  if (storeUser === null) return own;
+  return { ways: scene.status === 'refused' ? NO_WAYS : (scene.value?.ways ?? null), failed: scene.failed, retry: scene.retry };
+}
+
+/** The ways on read on their own, when the Scene opens and again whenever the log moves (a piece shown, a move made). */
+function useWaysRead(db: Db, campaignId: string, enabled: boolean): WaysRead {
   const logVersion = useLogVersion();
   const [version, setVersion] = useState(0);
   const [read, setRead] = useState<{ ways: readonly WayOn[] | null; failed: boolean }>({ ways: null, failed: false });
@@ -70,15 +83,19 @@ type Open = { destination: PlayersDestination; way: PlayersWay } | 'end' | null;
  * than one Area, each Area's name, or "Elsewhere", over its rows (sf-9; page 44, WT1 B and C, PS1, PS3 C). At a Location marked a way out (`wayOut`), "End expedition" is the last row (d5-2). With no way to show
  * and no such row, nothing at all: "Where to?" is left out (d5-1). While the first read is out, still bars under the
  * heading; a failed read keeps the last list, with a row that says so and Try again (PL9). `step` is the mode's count
- * now ("turn 14"), remembered with each good list for that row's words.
+ * now ("turn 14"), remembered with each good list for that row's words. `lineAbove`: the screen's Error line shows over
+ * the Scene ("The server didn't answer"), so the failed row is left out and the line stands alone (P8 #731 ⚑2).
  */
-export function PlayersWhereTo({ read, group, step, wayOut = false }: { read: WaysRead; group: number; step: string | null; wayOut?: boolean }) {
+export function PlayersWhereTo({ read, group, step, wayOut = false, lineAbove = false }: { read: WaysRead; group: number; step: string | null; wayOut?: boolean; lineAbove?: boolean }) {
   const [open, setOpen] = useState<Open>(null);
   // The step a good list was read at (PL9: "These are as they were at turn 13."): kept with that list.
   const [readAt, setReadAt] = useState<{ ways: readonly WayOn[] | null; step: string | null }>({ ways: null, step: null });
   if (read.ways !== readAt.ways) setReadAt({ ways: read.ways, step });
 
+  // Under the screen's Error line a failed read says nothing of its own (P8 #731 ⚑2): one message, not the same one twice.
+  const failed = read.failed && !lineAbove;
   if (read.ways === null) {
+    if (read.failed && lineAbove) return null;
     return (
       <WhereTo empty={false}>
         {read.failed ? <RefreshFailedRow words={WHERE_TO_WORDS.failed} onRetry={read.retry} /> : <SkeletonRows rows={2} label="Loading the ways" />}
@@ -86,12 +103,12 @@ export function PlayersWhereTo({ read, group, step, wayOut = false }: { read: Wa
     );
   }
   const destinations = playersDestinationsOf(read.ways, group);
-  if (destinations.length === 0 && !wayOut && !read.failed) return null;
+  if (destinations.length === 0 && !wayOut && !failed) return null;
   const tapped = open && open !== 'end' ? wayTapWords(open.destination, open.way) : null;
   return (
     <>
       <WhereTo empty={false}>
-        {read.failed && <RefreshFailedRow words={WHERE_TO_WORDS.stale(readAt.step)} onRetry={read.retry} />}
+        {failed && <RefreshFailedRow words={WHERE_TO_WORDS.stale(readAt.step)} onRetry={read.retry} />}
         <AreaRows rows={destinations} level={4}>
           {(d) => (
             <DestinationRow

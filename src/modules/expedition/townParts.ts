@@ -69,18 +69,36 @@ export interface SceneTownPicture {
 export async function loadSceneTownParts(db: Db, campaignId: string, asPlayer?: string): Promise<{ pieces: SceneTownPiece[]; pictures: SceneTownPicture[] } | null> {
   const [pieces, pictures] = await Promise.all([db.rpc('scene_town_pieces', readsAs(campaignId, asPlayer)), db.rpc('scene_town_pictures', readsAs(campaignId, asPlayer))]);
   if (pieces.error || pictures.error) return null;
-  const rows = (pieces.data ?? []) as Record<string, unknown>[];
   const pics = (pictures.data ?? []) as Record<string, unknown>[];
   return {
-    pieces: rows.map((r) => ({
-      group: Number(r.group_number),
-      placeName: String(r.place_name ?? ''),
-      entryKey: String(r.entry_key ?? ''),
-      pieceId: String(r.piece_id ?? ''),
-      kind: String(r.kind ?? ''),
-      body: String(r.body ?? ''),
-      lead: String(r.lead ?? ''),
-    })),
-    pictures: pics.map((r) => ({ group: Number(r.group_number), entryKey: String(r.entry_key ?? ''), assetId: String(r.asset_id ?? '') })),
+    pieces: readSceneTownPieces((pieces.data ?? []) as Record<string, unknown>[]),
+    pictures: readSceneTownPictures(pics),
   };
+}
+
+/** The rows of public.scene_town_pieces (its own read, or the part of the players' Scene read, perf P3c). Pure. */
+export function readSceneTownPieces(rows: readonly Record<string, unknown>[]): SceneTownPiece[] {
+  return rows.map((r) => ({
+    group: Number(r.group_number),
+    placeName: String(r.place_name ?? ''),
+    entryKey: String(r.entry_key ?? ''),
+    pieceId: String(r.piece_id ?? ''),
+    kind: String(r.kind ?? ''),
+    body: String(r.body ?? ''),
+    lead: String(r.lead ?? ''),
+  }));
+}
+
+/** The rows of public.scene_town_pictures (read outside the store: pictures, ⚑ 14). Pure. */
+const readSceneTownPictures = (rows: readonly Record<string, unknown>[]): SceneTownPicture[] =>
+  rows.map((r) => ({ group: Number(r.group_number), entryKey: String(r.entry_key ?? ''), assetId: String(r.asset_id ?? '') }));
+
+/**
+ * The town's pictures alone (perf P3c: a player's own Scene reads the pieces from the campaign store, the pictures
+ * outside it, ⚑ 14); null if they couldn't be loaded.
+ */
+export async function loadSceneTownPictures(db: Db, campaignId: string): Promise<SceneTownPicture[] | null> {
+  const { data, error } = await db.rpc('scene_town_pictures', readsAs(campaignId));
+  if (error) return null;
+  return readSceneTownPictures((data ?? []) as Record<string, unknown>[]);
 }

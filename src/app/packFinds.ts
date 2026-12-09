@@ -13,6 +13,7 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { coinLine, denominationsOf } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { secondsAt, whenWords } from '../modules/inventory/stashHistory.ts';
+import type { PlayersShared } from '../modules/expedition/sceneForPlayers.ts';
 import { useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 
@@ -40,10 +41,10 @@ export interface PackFindsRead {
  * character's own player only (the GM, his own character and his view as the player too: ⚑ F5's lean); null for anyone
  * else, before the log is read, or when it can't be read.
  */
-export async function readPackFinds(db: Db, user: CurrentUser, campaignId: string, characterId: string): Promise<PackFindsRead | null> {
+export async function readPackFinds(db: Db, user: CurrentUser, campaignId: string, characterId: string, stored?: StoredFinds): Promise<PackFindsRead | null> {
   const [read, clock, settings] = await Promise.all([
-    loadFindsRead(db, campaignId, characterId, (character) => markFindsSeen.allowed(user, character)),
-    loadClockNow(db, campaignId),
+    loadFindsRead(db, campaignId, characterId, (character) => markFindsSeen.allowed(user, character), stored?.shared.finds(characterId)),
+    stored ? stored.now : loadClockNow(db, campaignId),
     loadCampaignSettings(db, campaignId),
   ]);
   return read ? { read, clock, settings } : null;
@@ -85,6 +86,16 @@ export async function loadPackFinds(
   return read && packFindsOf(read, lines, rulesSets);
 }
 
+/**
+ * The store half of what is new (perf P3b, #727; a player's own screen): the campaign store's shared readers and its
+ * clock. With it only the log's lines (outside the store, pa-9), the campaign's settings and the setting rules (outside)
+ * are read; the character, its mark, the people, its purse, the lines and the carriers come from the store.
+ */
+export interface StoredFinds {
+  shared: PlayersShared;
+  now: number;
+}
+
 /** What the Player screen's card needs beside K20a's entries (K18c): the givers' names and the coin's words. */
 export interface PlayerFinds extends PackFinds {
   /** A carrier's actor id to its name, for "From Moss" (the card's `words.names`). */
@@ -99,11 +110,11 @@ export interface PlayerFinds extends PackFinds {
  * Everything a find card off the Pack needs, read together (the Player screen's, K18c; the Scene's, K18d): null for
  * anyone but the character's own player, or when a read fails.
  */
-export async function loadPlayerFinds(db: Db, user: CurrentUser, campaignId: string, characterId: string): Promise<PlayerFinds | null> {
+export async function loadPlayerFinds(db: Db, user: CurrentUser, campaignId: string, characterId: string, stored?: StoredFinds): Promise<PlayerFinds | null> {
   const [found, inventory, carriers, setting] = await Promise.all([
-    readPackFinds(db, user, campaignId, characterId),
-    loadInventory(db, campaignId),
-    loadCarriers(db, campaignId),
+    readPackFinds(db, user, campaignId, characterId, stored),
+    stored ? stored.shared.inventory : loadInventory(db, campaignId),
+    stored ? stored.shared.carriers : loadCarriers(db, campaignId),
     loadCampaignSetting(db, user.id, campaignId),
   ]);
   if (!found || !inventory || !carriers || !setting) return null;
@@ -122,21 +133,27 @@ export async function loadPlayerFinds(db: Db, user: CurrentUser, campaignId: str
  * open and "Got it" on any tab both reach it. `character` null reads nothing (the GM's view as the player, #158 ⚑ 4),
  * nor does anyone's but the character's own player's (piece D: no read, no count). Null until read, for
  * anyone else, and on a failed read (no count, never a failed screen). The second value empties the entries at once,
- * after "Got it" is written and before the log's reload brings the same.
+ * after "Got it" is written and before the log's reload brings the same. `stored` (a player's own screen, perf P3b): the
+ * store half from the campaign store (null until its first read), read again with each of its answers, not the log's
+ * versions: every change ticks the store, so the log's half stays as fresh.
  */
 export function usePackFinds(
   db: Db,
   user: CurrentUser,
   campaignId: string,
   character: { id: string; ownerUserId: string | null } | null,
+  stored?: StoredFinds | null,
 ): [PlayerFinds | null, () => void] {
   // Only the character's own player reads (piece D): for anyone else there is no read and no count.
   const characterId = character && character.ownerUserId === user.id ? character.id : null;
   const logVersion = useLogVersion();
+  const onStore = stored !== undefined;
+  const readKey = onStore ? 0 : logVersion;
   const [finds, setFinds] = useState<PlayerFinds | null>(null);
   useEffect(() => {
+    if (stored === null) return;
     let current = true;
-    const read = async () => (characterId ? loadPlayerFinds(db, user, campaignId, characterId) : null);
+    const read = async () => (characterId ? loadPlayerFinds(db, user, campaignId, characterId, stored) : null);
     read().then(
       (next) => current && setFinds(next),
       () => current && setFinds(null),
@@ -144,7 +161,7 @@ export function usePackFinds(
     return () => {
       current = false;
     };
-  }, [db, user, campaignId, characterId, logVersion]);
+  }, [db, user, campaignId, characterId, readKey, stored]);
   const seen = useCallback(() => setFinds((was) => was && { ...was, entries: [] }), []);
   return [characterId ? finds : null, seen];
 }

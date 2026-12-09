@@ -1,0 +1,268 @@
+// The players' Scene on the campaign store (perf P2, #725; docs/specs/performance-store.md, The store and Moving the
+// screens): public.scene_for_players read once for the Scene's parts, its rows turned into what the screen parts use
+// by the same pure readers their own reads use (one copy of each), once per answer, so a part sees the same object
+// until the next answer. The screens read it through `usePlayersScene` (src/app/useCampaignStore.ts).
+//
+// On the store: a player's own Scene. Not on it in this loop (⚑ 17): the GM's Scene and the GM's view as a player.
+// Outside the store, each on its own path (pa-9, ⚑ 14): the scene's pictures (scene_pictures), the shared map's file and
+// signed link, the setting rules and the campaign's setting columns (its settings).
+//
+// Perf P3a (#726) adds the time part's player path (`time`): the parts public.scene_for_players sends only to someone
+// reading as themselves (its table reads are the reader's own rows; the GM reading as a player gets none of them).
+//
+// Perf P3b (#727) adds the readers every tab of a player mounts (`shared`, sent as the time part is) and the top row's
+// heading (`heading`: the campaign's name and its sigil's id; the sigil's file stays outside, ⚑ 14). The stash toast
+// reads only the log and stays outside (pa-9).
+//
+// Perf P3c (#733) adds the other readers on a player's tabs: the requests and the marching orders (in `shared`), the
+// town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14) and What we know's places (`shown`, from the
+// known places already in the answer; the revealed maps' files stay outside).
+//
+// Perf P3d (#738) adds the Player screen's host (`host`, in `shared`: the reader's own characters as their rows, their
+// alignments, the active character, the campaign's character fields and companies; src/app turns the rows into
+// characters, as the core readers a module may not import do) and the status book's casters (`party` and `names`, in
+// `time`). The "From your GM" line's hand-overs are the log and stay outside (pa-9).
+import type { GroupOf } from '../../core/partyGroups.ts';
+import type { Db } from '../../core/supabase.ts';
+import { fieldDefinitionsOf, type FieldDefinition } from '../characters/fields.ts';
+import { findsStoredOf, type FindsStored } from '../characters/findsSeen.ts';
+import { readPlay, type CharacterPlay } from '../characters/playState.ts';
+import { carriersOf, inventoryOf, type InventoryLine, type NamedCarrier } from '../inventory/inventory.ts';
+import { toRequest, type Request } from '../requests/requests.ts';
+import { charactersInPlayOf, toMessage, type Character, type Message } from '../messages/messages.ts';
+import { readPlayerCalls, type CallSend } from '../library/callCards.ts';
+import { readWaysOn, type WayOn } from '../library/waysOn.ts';
+import type { CampEntry } from './camp.ts';
+import { readCamps, type CampRow } from './campPlay.ts';
+import type { Lit } from './light.ts';
+import { readPartyLights, toCharacterLight, type CharacterLight } from './lightPlay.ts';
+import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
+import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
+import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
+import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
+import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
+import { readTownsHere } from './playersTown.ts';
+import { toReminder, type Reminder, type RevealedWords } from './reminderPlay.ts';
+import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterStatus } from './statusPlay.ts';
+import { readSceneTownPieces, type SceneTownPiece } from './townParts.ts';
+import { readSceneTowns, type SceneTown } from './townPlaces.ts';
+import type { TownSwitches } from './townSwitches.ts';
+import { toGroupLost, toTravelGroup, type GroupLost, type TravelGroup } from './travelPlay.ts';
+import { toWeatherRoll, type WeatherRoll } from './weatherPlay.ts';
+
+/** The players' Scene as the store holds it: each part as its own read gives it. */
+export interface PlayersScene {
+  /** The reader's role in the campaign as the database read it (roles are otherwise read only at sign-in). */
+  role: string;
+  /** groups_meeting: each group with someone in it, and the lowest group sharing its place. */
+  meeting: Map<number, number>;
+  /** scene_pieces with known_places_campaign: each group's place and its shown pieces. No picture: see `withPictures`. */
+  places: Map<number, ScenePlace>;
+  /** scene_town: each group's town and its places shown. */
+  towns: Map<number, SceneTown>;
+  /** scene_town_here: the groups in a town shown to them. */
+  townsHere: Set<number>;
+  /** scene_town_pieces: the pieces shown of the places in town (perf P3c; their pictures are read outside, ⚑ 14). */
+  townPieces: SceneTownPiece[];
+  /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
+  shown: ShownPlaces;
+  /** place_rules_for_players. */
+  rules: PlayersRule[];
+  /** place_card_for_players. */
+  cards: Map<number, PlayersPlaceCard>;
+  /** knowledge_for_players. */
+  knowledge: SharedKnowledge[];
+  /** map_for_players: the shared map's copy and title, by group (its file and link are read outside). */
+  maps: Map<number, PlayersMap>;
+  /** campaign_ways_on. */
+  ways: WayOn[];
+  /** The time part's player path (perf P3a); null when the answer has none (someone named: the GM's view as a player). */
+  time: PlayersTime | null;
+  /** The readers every tab of a player mounts (perf P3b); null when the answer has none (as `time`). */
+  shared: PlayersShared | null;
+  /** The top row's heading (perf P3b): the campaign's name and its sigil's id. */
+  heading: { name: string; sigilAssetId: string | null };
+}
+
+/** The readers every tab of a player mounts (perf P3b, #727): each as its own read gives it (named for that read). */
+export interface PlayersShared {
+  /** loadMessages. */
+  messages: Message[];
+  /** loadCharactersInPlay. */
+  characters: Character[];
+  /** loadCharacterPlay, by character (a character with no row reads as `readPlay(null)`). */
+  play: Map<string, CharacterPlay>;
+  /** loadInventory; null as it is when its stash read refuses. */
+  inventory: { lines: InventoryLine[]; stashId: string | null } | null;
+  /** loadCarriers. */
+  carriers: NamedCarrier[];
+  /** loadLights: the campaign's lights (the time part's own read of them, unnamed: a character's light and the dark). */
+  lights: CharacterLight[];
+  /** loadFindsRead's reads besides the log, for one character. */
+  finds: (characterId: string) => FindsStored;
+  /** loadRequests (perf P3c): the newest 200, newest first; each reader picks its own as its read filtered them. */
+  requests: Request[];
+  /** loadMarchingOrders (perf P3c): each group's marching order, by group. */
+  marchingOrders: MarchingOrder[];
+  /** The Player screen's host (perf P3d): loadMyCharacters', loadFieldDefinitions' and loadCompanies' reads. */
+  host: PlayersHost;
+}
+
+/**
+ * The Player screen's host's reads (perf P3d, #738), as rows where the reader that turns them is a core file a module
+ * may not import (hard rule 6): src/app turns them, by the same pure readers the reads use.
+ */
+export interface PlayersHost {
+  /** loadMyCharacters' actors: the reader's own characters, every status, as read (myCharactersOf turns them). */
+  characters: Record<string, unknown>[];
+  /** loadMyCharacters' member row: the reader's active character, or null. */
+  activeId: string | null;
+  /** loadMyCharacters' alignments: those of the reader's own characters they may see, by character. */
+  alignments: Map<string, string>;
+  /** loadFieldDefinitions. */
+  fields: FieldDefinition[];
+  /** loadCompanies' rows (companiesOf turns them). */
+  companies: { id: string; name: string }[];
+}
+
+/** The time part's player path (perf P3a): each as its own read gives it (named for that read). */
+export interface PlayersTime {
+  /** loadScene: the clock, the running session, the expedition under way, the campaign's mode. */
+  scene: SceneState;
+  /** loadTownSwitches: the campaign's two town switches. */
+  switches: TownSwitches;
+  /** loadReminders. */
+  reminders: Reminder[];
+  /** loadPartyLights: the lit lights, named. */
+  lights: (Lit & { name: string; typeId: string | null })[];
+  /** loadGroupMembers. */
+  members: GroupOf;
+  /** loadMarchers. */
+  marchers: Marcher[];
+  /** loadRests. */
+  rests: CharacterRest[];
+  /** The expedition's camps, each with its entries (`openCamps` and `campsOn` pick from them). */
+  camps: { camp: CampRow; entries: CampEntry[] }[];
+  /** loadTravelGroups: the expedition's travel rows by group (a player's device gets no secret part). */
+  travel: Map<number, TravelGroup>;
+  /** loadLost: the groups lost and not yet found, by group. */
+  lost: Map<number, GroupLost>;
+  /** The expedition's weather, each step's (loadWeather picks one step's). */
+  weather: WeatherRoll[];
+  /** loadLoadTiers: each character's load tier, by actor id. */
+  loads: Map<string, string>;
+  /** loadStatuses: the statuses on now, oldest first. */
+  statuses: CharacterStatus[];
+  /** loadPlayersCheck. */
+  checks: PlayersCheck[];
+  /** loadLastShownPlaces: the last place shown to each group, from known_places_campaign. */
+  lastShown: Map<number, string>;
+  /** loadRevealedWords. */
+  revealed: RevealedWords[];
+  /** loadPlayerCalls. */
+  calls: { sends: CallSend[]; seen: Map<string, string> };
+  /** loadParty, as the status book's casters read it (perf P3d): the approved, active characters, oldest first. */
+  party: WentCharacter[];
+  /** loadActorNames, as the status book's casters read it (perf P3d): every actor the reader sees, by id. */
+  names: Map<string, string>;
+}
+
+type Rows = Record<string, unknown>[];
+const rowsOf = (parts: Record<string, unknown>, name: string): Rows => (Array.isArray(parts[name]) ? (parts[name] as Rows) : []);
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const byGroup = <T>(rows: Rows, read: (row: Record<string, unknown>) => T) => new Map(rows.map((row) => [Number(row.group_number ?? 1), read(row)]));
+
+/** The time part's player path from the answer's parts, or null when it has none (perf P3a). Pure. */
+function playersTimeOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): PlayersTime | null {
+  const time = parts.scene_time;
+  if (!isObject(time)) return null;
+  const rows = (name: string) => rowsOf(parts, name);
+  return {
+    scene: readScene({ clock: time.clock, session: time.session, expedition: time.expedition, campaign, latest: time.latest_session, lastTrip: time.last_expedition }),
+    switches: { outDay: campaign.out_day === true, activeNight: campaign.active_night === true },
+    reminders: rows('reminders').map(toReminder),
+    lights: readPartyLights(rows('character_lights').map(toCharacterLight), rows('actor_names') as { id: string; name: string }[]),
+    members: new Map(rows('party_group_members').map((m) => [String(m.actor_id), Number(m.group_number)])),
+    marchers: readMarchers(rows('marchers')),
+    rests: rows('character_rests').map(toCharacterRest),
+    camps: readCamps(rows('camps'), rows('camp_entries')),
+    travel: byGroup(rows('travel_groups'), (row) => toTravelGroup(row)),
+    lost: byGroup(rows('group_lost'), toGroupLost),
+    weather: rows('weather_rolls').map(toWeatherRoll),
+    loads: new Map(rows('carrier_loads').map((l) => [String(l.actor_id), String(l.tier)])),
+    statuses: rows('character_statuses').map(toCharacterStatus),
+    checks: readPlayersCheck(rows('encounter_check_for_players')),
+    lastShown: readLastShownPlaces(rows('known_places_campaign')),
+    revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
+    calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
+    party: rows('party').map(wentCharacterOf),
+    names: new Map(rows('actor_names').map((r) => [String(r.id), String(r.name ?? '')])),
+  };
+}
+
+/** The shared readers' parts from the answer, or null when it has none (perf P3b). Pure. */
+function playersSharedOf(parts: Record<string, unknown>, campaignId: string): PlayersShared | null {
+  if (!Array.isArray(parts.messages)) return null;
+  const rows = (name: string) => rowsOf(parts, name);
+  const actors = rows('actors');
+  return {
+    messages: rows('messages').map(toMessage),
+    characters: charactersInPlayOf(actors),
+    play: new Map(rows('character_play').map((row) => [String(row.actor_id), readPlay(row)])),
+    inventory: inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]),
+    lights: rows('character_lights').map(toCharacterLight),
+    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[], rows('stashes') as { id: string; name: string }[]),
+    finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
+    requests: rows('requests').map(toRequest),
+    marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),
+    host: {
+      characters: rows('my_characters'),
+      activeId: typeof rows('my_member')[0]?.active_actor_id === 'string' ? String(rows('my_member')[0]!.active_actor_id) : null,
+      alignments: new Map(rows('my_alignments').map((row) => [String(row.actor_id), String(row.alignment)])),
+      fields: fieldDefinitionsOf(rows('field_definitions') as unknown as Parameters<typeof fieldDefinitionsOf>[0]),
+      companies: rows('companies') as { id: string; name: string }[],
+    },
+  };
+}
+
+/** The answer of public.scene_for_players turned into the Scene's parts. Pure. */
+export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campaign?: unknown }, campaignId = ''): PlayersScene {
+  const parts = (answer.parts && typeof answer.parts === 'object' ? answer.parts : {}) as Record<string, unknown>;
+  const rows = (name: string) => rowsOf(parts, name);
+  const campaign = isObject(answer.campaign) ? answer.campaign : {};
+  return {
+    time: playersTimeOf(parts, campaign),
+    shared: playersSharedOf(parts, campaignId),
+    heading: { name: String(campaign.name ?? ''), sigilAssetId: typeof campaign.sigil_asset_id === 'string' ? campaign.sigil_asset_id : null },
+    role: String(answer.role ?? ''),
+    meeting: readMeeting(rows('groups_meeting') as { group_number: unknown; meets: unknown }[]),
+    places: readScenePlaces(rows('scene_pieces'), new Map(), rows('known_places_campaign') as { piece_id: unknown; place_id: unknown }[]),
+    towns: readSceneTowns(rows('scene_town')),
+    townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
+    townPieces: readSceneTownPieces(rows('scene_town_pieces')),
+    shown: readShownPlaces(rows('known_places_campaign')),
+    rules: readPlayersRules(rows('place_rules_for_players')),
+    cards: readPlaceCards(rows('place_card_for_players')),
+    knowledge: readSharedKnowledge(rows('knowledge_for_players')),
+    maps: readPlayersMaps(rows('map_for_players') as { group_number: unknown; asset_id: unknown; title?: unknown }[]),
+    ways: readWaysOn(rows('campaign_ways_on') as unknown as Parameters<typeof readWaysOn>[0]),
+  };
+}
+
+/**
+ * The store's read function for the players' Scene (a StoreReader of src/core/campaignStore.ts, which a module may not
+ * import, hard rule 6): as the reader, nobody named. Its refusal (⚑ 6) is 'refused'; an error is no answer (null).
+ */
+export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{ value: PlayersScene; tick: number } | 'refused' | null> {
+  const { data, error } = await db.rpc('scene_for_players', { campaign: campaignId });
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const answer = data as Record<string, unknown>;
+  if (answer.refused === true) return 'refused';
+  return { value: playersSceneOf(answer, campaignId), tick: Number(answer.tick ?? 0) };
+}
+
+/** The scene's places with their pictures, read outside the store (pa-9). Pure. */
+export function withPictures(places: ReadonlyMap<number, ScenePlace>, pictures: ReadonlyMap<number, string>): Map<number, ScenePlace> {
+  return new Map([...places].map(([group, place]) => [group, { ...place, pictureAssetId: pictures.get(group) ?? null }]));
+}

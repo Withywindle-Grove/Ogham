@@ -1587,7 +1587,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
@@ -1681,7 +1681,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
@@ -1738,7 +1738,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
@@ -1783,7 +1783,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
@@ -1826,7 +1826,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText('Choose in Prepare. What you choose is ready at once.')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Prepare, Ready at once. 2 slots empty' }));
 
@@ -1896,7 +1896,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText('Nothing ready')).toBeTruthy();
     expect(screen.queryByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
@@ -1937,7 +1937,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is Prepare's screen (piece C).
     expect((await screen.findByRole('region', { name: 'Spells' })).closest('.book-type')).not.toBeNull();
@@ -2007,7 +2007,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     const zero = within(await screen.findByRole('region', { name: 'Level 0' }));
     await user.click(zero.getByRole('button', { name: 'Tinder spark, Touch' }));
@@ -2057,7 +2057,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     const glimmers = within(await screen.findByRole('region', { name: 'Glimmers' }));
     expect(screen.queryByRole('region', { name: 'Level 0' })).toBeNull();
@@ -5456,6 +5456,25 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Chalk')).toMatchObject({ container_line_id: 'line-sack' }));
   });
 
+  // Purpose (P7b ⚑4, Francis: A): a move into a container or back to carried that the database refuses (here, the line
+  // changed since the screen read it) says ruling 1's sentence once the answer is in, and the line stays where it was.
+  it.each([
+    ['into a container', null, /^Sack/, 'Put in Sack'],
+    ['back to carried', 'line-sack', /^Carried/, 'Carry it'],
+  ])('a refused move %s says ruling 1’s sentence', async (_name, inside, where, verb) => {
+    const { wren, line } = packWorld('coin');
+    line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
+    line(wren, 'Chalk', { id: 'line-chalk', container_line_id: inside });
+    const user = openApp();
+    await openPack(user);
+    // Someone changes the chalk after the screen read it.
+    world.tables.inventory_lines.find((l) => l.id === 'line-chalk')!.version = 7;
+    await user.click(screen.getByRole('button', { name: /^Chalk/ }));
+    await moveTo(user, 'Chalk', where, verb);
+    expect(await screen.findByText('Someone changed this first.')).toBeTruthy();
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-chalk')).toMatchObject({ container_line_id: inside });
+  });
+
   it("a container's explanation is one tap away, behind an ⓘ", async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
@@ -5820,31 +5839,24 @@ describe('the Pack tab (M4 step 4)', () => {
   // Purpose: when the pack can't be read again while the stash's screen is open (a reload that fails), the screen goes
   // back to the pack, so the bar never reads "Party stash" over something that isn't the stash (automatic review of #66,
   // nit 2, picked by Francis 2026-11-26).
-  it('a failed read while the stash is open goes back to the pack: the bar no longer reads "Party stash" (K11)', async () => {
+  it('a refused read while the stash is open empties the screen: the bar no longer reads "Party stash" (K11, pst-5)', async () => {
     const { line } = packWorld('coin');
     line(null, 'Silver ewer', { weight_coin: 30 });
     const user = openApp();
     await openPack(user);
     await openStash(user);
     expect(document.querySelector('.top-row__title')!.textContent).toBe('Party stash');
-    const from = world.db.from.bind(world.db);
-    // The stash's place can't be read: the pack's read fails as a whole.
-    const failed = () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
-    const failing = () => {
-      const query: Record<string, unknown> = { then: (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => failed().then(ok, bad), maybeSingle: failed, single: failed };
-      for (const step of ['eq', 'neq', 'in', 'order']) query[step] = () => query;
-      return query;
-    };
-    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
-      const query = from(table as never) as unknown as { select: (c: string) => unknown };
-      if (table === 'locations') query.select = failing;
-      return query;
-    }) as typeof world.db.from);
+    // The pack's read fails as a whole: on a player's own Pack, on the campaign store (perf P5, #729), its read is
+    // refused (a read with no answer keeps the last content, pst-4; a refused one empties it, pst-5).
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
+      name === 'pack_for_players' ? Promise.resolve({ data: { refused: true }, error: null }) : rpc(name, args)) as never);
     try {
       // Coming back to the app reads everything again.
       window.dispatchEvent(new Event('focus'));
-      expect(await screen.findByText('Couldn’t open the pack. Check your connection and try again.')).toBeTruthy();
-      await waitFor(() => expect(document.querySelector('.top-row__title')?.textContent).toBe('Wren’s pack'));
+      // A refused read empties the screen (pst-5, P8): its bar names nothing.
+      expect(await screen.findByText('You can no longer see this.')).toBeTruthy();
+      expect(document.querySelector('.top-row__title')).toBeNull();
       expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
     } finally {
       vi.restoreAllMocks();

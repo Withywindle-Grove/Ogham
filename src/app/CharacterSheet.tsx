@@ -1,11 +1,11 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   loadCharacterSheet,
   type SheetCharacter,
 } from "../core/characterSheet.ts";
 import { isGm, runCommand, type CurrentUser } from "../core/commands.ts";
-import { loadCompanies } from "../core/companies.ts";
+import { loadCompanies, type Company } from "../core/companies.ts";
 import type { Db } from "../core/supabase.ts";
 import { gmRuling } from "../modules/characters/commands.ts";
 import {
@@ -59,6 +59,9 @@ import { registry } from "./services.ts";
 import { TopRow } from "./TopRow.tsx";
 import "./CharacterSheet.css";
 import { useLogVersion } from "./campaignLog.tsx";
+import type { CharacterPlay } from "../modules/characters/playState.ts";
+import type { InventoryLine } from "../modules/inventory/inventory.ts";
+import type { TreasureSwitch } from "../modules/inventory/treasureSwitch.ts";
 import {
   loadCampaignSetting,
   type CampaignSetting,
@@ -435,6 +438,26 @@ function dismissRefusal(id: string): ReadonlySet<string> {
   return new Set(all);
 }
 
+/**
+ * What the sheet hosted on a player's own Player tab reads from the campaign store (perf P4, #728): its own parts
+ * (public.player_tab_for_players) and the Scene's (the play row and the lines, public.scene_for_players). The setting
+ * rules and the campaign's settings stay outside (pa-9) and are read here as before.
+ */
+export interface StoredSheet {
+  /** The character's sheet; null when the read has none for it (it can't be seen). */
+  sheet: SheetCharacter | null;
+  fields: FieldDefinition[];
+  companies: Company[];
+  /** The character's sheet changes, newest first. */
+  changes: SheetChange[];
+  play: CharacterPlay;
+  /** The campaign's lines. */
+  lines: readonly InventoryLine[];
+  treasureSwitch: TreasureSwitch;
+  /** Reads the store again (after a change made here). */
+  retry: () => void;
+}
+
 // The full character sheet, for its owner (from the Player screen, or beside it on a landscape tablet) or the GM
 // (View sheet). Both can edit it;
 // once a character is approved only the GM changes its level. Sections from packs (abilities, saves, languages…)
@@ -451,7 +474,13 @@ export function CharacterSheet({
   onEdited,
   pins,
   flag,
+  stored,
 }: {
+  /**
+   * From the campaign store (perf P4): on a player's own Player tab, null until its reads are in; left out everywhere
+   * else, where the sheet reads its own.
+   */
+  stored?: StoredSheet | null;
   /** Only the GM's View sheet passes it (#450; frame 60-8): the switched-off pieces' Warning lines, over the sheet. */
   flag?: ReactNode;
   /** On the Player tab (hosted): the pins, for the foot's rows and a pinned one's pop-up (row P3). */
@@ -518,12 +547,24 @@ export function CharacterSheet({
   // The armour and shields worn: AC is worked out from them (ruled 2026-10-29, B9).
   const campaignId =
     character && character !== "error" ? character.campaignId : "";
+  const onStore = stored !== undefined;
+  // One object per answer of the store, so the load is worked out again only when it answers.
+  const storedCarried = useMemo(
+    () =>
+      stored === undefined
+        ? undefined
+        : stored
+          ? { lines: stored.lines, treasureSwitch: stored.treasureSwitch }
+          : null,
+    [stored],
+  );
   const worn = useWornGear(
     db,
     campaignId,
     characterId,
     `${version}:${refreshKey}:${logVersion}`,
     setting,
+    onStore ? (stored?.lines ?? null) : undefined,
   );
   // What they carry, for Movement: the same speed as travel (bq-5, sr-1).
   // The same read fills the Pack load section (sr-9).
@@ -532,7 +573,9 @@ export function CharacterSheet({
     campaignId,
     characterId,
     setting?.encumbrance ?? null,
-    `${version}:${refreshKey}:${logVersion}`,
+    // On the store, its answers bring the read again (its settings, outside, with them), not the log as well.
+    onStore ? `${version}:${refreshKey}` : `${version}:${refreshKey}:${logVersion}`,
+    storedCarried,
   );
   const load = carried && carried !== "error" ? carried.load : null;
   // The AC set by hand (Set AC, ruled 2026-10-29), kept with the character's play state.
@@ -549,20 +592,57 @@ export function CharacterSheet({
   const inView = usePlayerView() !== null;
   const playerOnly = usePlayerOnly();
   useEffect(() => {
-    let live = true;
-    void loadCharacterPlay(db, characterId).then((found) => {
-      if (!live) return;
+    const took = (found: CharacterPlay | null) => {
       setAcOverride(found?.acOverride ?? null);
       setUsesSpent(found?.usesSpent ?? {});
       setPrepared(found?.prepared ?? []);
       setFormId(found?.formId ?? null);
+    };
+    // On the store: its play row, read again with each of its answers.
+    if (stored !== undefined) {
+      if (stored) took(stored.play);
+      return;
+    }
+    let live = true;
+    void loadCharacterPlay(db, characterId).then((found) => {
+      if (live) took(found);
     });
     return () => {
       live = false;
     };
-  }, [db, characterId, version, refreshKey, logVersion, acVersion]);
+  }, [db, characterId, version, refreshKey, logVersion, acVersion, stored]);
+
+  // On the store, a change made here reads it again at once (its tick would bring the same read a moment later).
+  const changedHere = `${version}:${acVersion}:${changesVersion}:${refreshKey}`;
+  const lastChange = useRef(changedHere);
+  useEffect(() => {
+    if (lastChange.current === changedHere) return;
+    lastChange.current = changedHere;
+    stored?.retry();
+  }, [changedHere, stored]);
 
   useEffect(() => {
+    // On the store: the sheet, its fields and companies from it; the setting rules on their own path (pa-9).
+    if (stored !== undefined) {
+      if (!stored) return;
+      const found = stored.sheet;
+      let current = true;
+      // No sheet for it (it can't be seen, or the read was refused): the sheet's error, with Try again.
+      Promise.resolve(found && loadCampaignSetting(db, user.id, found.campaignId)).then(
+        (rules) => {
+          if (!current) return;
+          if (!found) return setCharacter("error");
+          setFieldDefs(stored.fields);
+          setSetting(rules);
+          setCompanyName(stored.companies.find((c) => c.id === found.companyId)?.name ?? null);
+          setCharacter(found);
+        },
+        () => current && setCharacter("error"),
+      );
+      return () => {
+        current = false;
+      };
+    }
     let current = true;
     loadCharacterSheet(db, characterId).then(
       async (found) => {
@@ -595,29 +675,37 @@ export function CharacterSheet({
     return () => {
       current = false;
     };
-  }, [db, user.id, characterId, version, refreshKey, logVersion]);
+  }, [db, user.id, characterId, version, refreshKey, logVersion, stored]);
 
   // The character's sheet changes, read again with every log line (an answer from the GM arrives as one); a change
   // that waited and is answered now says so in a toast (plan B6: "Approved or refused: a toast for the player").
   const seenChanges = useRef<SheetChange[] | null>(null);
   useEffect(() => {
+    const took = (found: SheetChange[]) => {
+      const before = seenChanges.current;
+      seenChanges.current = found;
+      setChanges(found);
+      const answered = before ? newlyAnswered(before, found) : null;
+      if (answered && answered.requesterId === user.id)
+        toast({ text: answerWords(answered) });
+    };
+    // On the store: its changes, with each of its answers.
+    if (stored !== undefined) {
+      if (stored) took(stored.changes);
+      return;
+    }
     if (!campaignId) return;
     let live = true;
     void loadSheetChanges(db, campaignId, { actorId: characterId }).then(
       (found) => {
-        if (!live || !found) return;
-        const before = seenChanges.current;
-        seenChanges.current = found;
-        setChanges(found);
-        const answered = before ? newlyAnswered(before, found) : null;
-        if (answered && answered.requesterId === user.id)
-          toast({ text: answerWords(answered) });
+        if (live && found) took(found);
       },
     );
     return () => {
       live = false;
     };
   }, [
+    stored,
     db,
     campaignId,
     characterId,

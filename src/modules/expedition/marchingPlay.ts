@@ -9,7 +9,7 @@
 // the database (…_p2p_b11_marching_no_lock.sql) looks at a stored lock any more. Old locks stay stored and do nothing.
 export { playersReorderOf, playersSeeHpOf } from '../../core/campaignSettings.ts';
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import type { Json } from '../../core/database.types.ts';
+import type { Json, Tables } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readRows, type Rows } from '../../core/marchingRows.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
@@ -92,7 +92,21 @@ export async function loadMarchers(db: Db, campaignId: string): Promise<Marcher[
     .in('kind', ['pc', 'hireling'])
     .eq('approval', 'approved');
   if (error) return null;
-  return (data ?? [])
+  return readMarchers(data ?? []);
+}
+
+/** An approved character's or hireling's row, as `loadMarchers` selects it. */
+type MarcherRow = Pick<
+  Tables<'actors'>,
+  'id' | 'campaign_id' | 'name' | 'kind' | 'owner_user_id' | 'status' | 'level' | 'hp_current' | 'hp_max' | 'classes' | 'portrait_asset_id' | 'bonus_hp' | 'bonus_hp_source' | 'bonus_hp_until_rest' | 'bonus_hp_ends_at'
+>;
+
+/**
+ * Who marches, from their rows: the active ones, by name. Pure: `loadMarchers` and the players' Scene on the campaign
+ * store (perf P3a, public.scene_for_players) share it.
+ */
+export function readMarchers(rows: readonly unknown[]): Marcher[] {
+  return (rows as MarcherRow[])
     .filter((a) => a.status === 'active')
     .map((a) => ({
       id: a.id,

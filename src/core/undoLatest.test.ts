@@ -6,7 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { createRegistry, defineCommand, isMember, ok, failed, runCommand, type CurrentUser } from './commands.ts';
-import { findLatestChange, undoChange, undoLatest } from './undo.ts';
+import { registerStoreMapping } from './commandQueue.ts';
+import { findLatestChange, undoChange, undoChangeOn, undoLatest } from './undo.ts';
 
 const setCount = (name: string) =>
   defineCommand({
@@ -180,6 +181,68 @@ describe('findLatestChange: the look-up alone (ub-4)', () => {
       expect(await findAs(sam, 'inventory.add')).toEqual({ kind: 'couldNotCheck', message: 'Failed to fetch' });
     } finally {
       spy.mockRestore();
+    }
+  });
+});
+
+describe('an Undo behind a tap shown at once (perf P7b, #730)', () => {
+  /** A raise of the count shown at once (a declared change), whose write waits until the test opens its gate. */
+  function heldTap() {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (open = done));
+    const addShown = defineCommand({
+      name: 'inventory.add',
+      target: (input: { campaignId: string; lineId: string; qty: number }) => ({ campaignId: input.campaignId }),
+      allowed: (user, target) => isMember(user, target.campaignId),
+      change: (input) => ({ campaignId: input.campaignId, kind: 'test.add', values: [`line:${input.lineId}`], payload: null }),
+      run: async (db, user, input, meta) => {
+        await gate;
+        return addSome.run(db, user, input, meta);
+      },
+    });
+    const shown = createRegistry();
+    for (const command of [addShown, undoChange]) shown.register(command as never);
+    return { shown, addShown, open };
+  }
+
+  // Purpose: an Undo tapped while a tap shown at once still waits looks up the newest change only once the queue is
+  // empty, so it undoes that tap and not the change before it (Undo stays tappable; spec, Taps shown at once).
+  it('undoLatest waits for the queue before it looks for the newest change', async () => {
+    const stop = registerStoreMapping({ slices: () => [], version: () => null });
+    try {
+      await as(sam, addSome, 5);
+      const { shown, addShown, open } = heldTap();
+      world.signInAs(sam.id);
+      const tap = runCommand(shown, world.db, sam, addShown, { campaignId: campaign, lineId: ROPE, qty: 9 });
+      const undone = undoLatest(shown, world.db, sam, campaign, 'inventory.add');
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      expect(reverts()).toHaveLength(0);
+      open();
+      expect(await tap).toMatchObject({ ok: true });
+      expect(await undone).toMatchObject({ kind: 'undone', result: { ok: true } });
+      expect(rope().qty).toBe(5);
+    } finally {
+      stop();
+    }
+  });
+
+  // Purpose: the same for one row's own change (undoChangeOn): it looks only once the tap before it has answered.
+  it('undoChangeOn waits for the queue before it looks for the row’s change', async () => {
+    const stop = registerStoreMapping({ slices: () => [], version: () => null });
+    try {
+      await as(sam, addSome, 5);
+      const { shown, addShown, open } = heldTap();
+      world.signInAs(sam.id);
+      const tap = runCommand(shown, world.db, sam, addShown, { campaignId: campaign, lineId: ROPE, qty: 9 });
+      const undone = undoChangeOn(shown, world.db, sam, campaign, 'inventory.add', 'inventory_lines', ROPE);
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      expect(reverts()).toHaveLength(0);
+      open();
+      expect(await tap).toMatchObject({ ok: true });
+      expect(await undone).toMatchObject({ kind: 'undone', result: { ok: true } });
+      expect(rope().qty).toBe(5);
+    } finally {
+      stop();
     }
   });
 });

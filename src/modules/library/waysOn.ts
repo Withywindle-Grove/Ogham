@@ -59,7 +59,12 @@ function readWays(raw: unknown): RouteWay[] {
 export async function loadWaysOn(db: Db, campaignId: string): Promise<WayOn[] | null> {
   const { data, error } = await db.rpc('campaign_ways_on', { campaign: campaignId });
   if (error || !data) return null;
-  return data.map((row) => {
+  return readWaysOn(data);
+}
+
+/** The rows of public.campaign_ways_on (its own read, or the part of the players' Scene read, perf P2). Pure. */
+export function readWaysOn(rows: readonly { group_number: number; route_id: string; to_place_id: unknown; to_name: unknown; ways: unknown }[]): WayOn[] {
+  return rows.map((row) => {
     // The generated types can't say so, but both are null for a place not yet shown.
     const placeId = row.to_place_id as string | null;
     const name = row.to_name as string | null;

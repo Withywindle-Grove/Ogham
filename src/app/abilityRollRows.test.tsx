@@ -100,7 +100,7 @@ function rollWorld(pins: string[] = []) {
   if (pins.length > 0) {
     const play = world.tables.character_play.find((p) => p.actor_id === wren);
     if (play) play.pins = pins.map((key) => ({ kind: 'trait', key }));
-    else world.tables.character_play.push({ actor_id: wren, pins: pins.map((key) => ({ kind: 'trait', key })), prepared: [], uses_spent: { 'Lantern oath': 1 } } as never);
+    else world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, pins: pins.map((key) => ({ kind: 'trait', key })), prepared: [], uses_spent: { 'Lantern oath': 1 } } as never);
   }
   return { me };
 }

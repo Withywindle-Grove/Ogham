@@ -29,17 +29,19 @@ type Show = (toast: ToastRequest) => void;
  * For a waiting word ("Checking for a new version…", AppUpdate.tsx) and its answer, acting only on that toast by its
  * id: `show` shows it and gives back its id; `take` takes it down if it is still showing; `replace` puts the answer in
  * its place, or shows the answer if no toast is showing, and drops it if another toast has taken over (never knocking
- * out another toast's Undo).
+ * out another toast's Undo). `turn` is a tap's refusal (pst-1, perf P7b): in its toast's place while that toast shows,
+ * else a fresh toast, whatever shows (the toast that said the tap has gone; the refusal is not dropped).
  */
 interface Swap {
   show: (toast: ToastRequest) => number;
   take: (id: number) => void;
   replace: (id: number, toast: ToastRequest) => void;
+  turn: (id: number, toast: ToastRequest) => void;
 }
 
 const ToastContext = createContext<Show>(() => undefined);
 const ToastShowing = createContext(false);
-const ToastSwap = createContext<Swap>({ show: () => 0, take: () => undefined, replace: () => undefined });
+const ToastSwap = createContext<Swap>({ show: () => 0, take: () => undefined, replace: () => undefined, turn: () => undefined });
 
 /** Shows a toast: past tense, what moved ("Dropped 3 torches"), and Undo where it can be undone. */
 export function useToast(): Show {
@@ -52,8 +54,23 @@ export function useToast(): Show {
  */
 export function BookToasts({ children }: { children: ReactNode }) {
   const show = useContext(ToastContext);
+  const swap = useContext(ToastSwap);
   const inBook = useCallback<Show>((toast) => show({ ...toast, book: true }), [show]);
-  return <ToastContext.Provider value={inBook}>{children}</ToastContext.Provider>;
+  // A tap's toast and its turn (useToastSwap) in the book's faces too.
+  const swapInBook = useMemo<Swap>(
+    () => ({
+      show: (toast) => swap.show({ ...toast, book: true }),
+      take: swap.take,
+      replace: (id, toast) => swap.replace(id, { ...toast, book: true }),
+      turn: (id, toast) => swap.turn(id, { ...toast, book: true }),
+    }),
+    [swap],
+  );
+  return (
+    <ToastContext.Provider value={inBook}>
+      <ToastSwap.Provider value={swapInBook}>{children}</ToastSwap.Provider>
+    </ToastContext.Provider>
+  );
 }
 
 /** Whether a toast is on screen now: a notice that waits its turn (the new version's, AppUpdate.tsx) never covers one. */
@@ -176,6 +193,11 @@ export function ToastHost({ children }: { children: ReactNode }) {
         lastId.current += 1;
         const next = { ...toast, id: lastId.current };
         setCurrent((showing) => (showing === null || showing.id === id ? next : showing));
+      },
+      // One place for a toast: in place and fresh are the same here (a new id, so the error toast keeps its whole time).
+      turn: (_id, toast) => {
+        lastId.current += 1;
+        setCurrent({ ...toast, id: lastId.current });
       },
     }),
     [show],

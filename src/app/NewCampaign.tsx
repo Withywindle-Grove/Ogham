@@ -17,7 +17,8 @@ import { attachPack } from '../modules/library/campaignPacks.ts';
 import { importPack, loadLibrary, loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { campaignPresets, defaultChoices, readOptions, readPresets, resolveRules, type Choices } from '../modules/library/options.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
-import { missingBases, missingWords, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
+import { missingBases, missingWords, setupOrder, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
+import { setupKindredReading } from '../modules/library/kindredLines.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { kindsAllowed, type PackAllowing } from '../modules/library/settingChapters.ts';
@@ -427,6 +428,7 @@ export function NewCampaign({
         <SetupRulesStep
           sources={sources}
           kindsAllowed={kindsAllowed(chosen.map((p) => allowingOf(p.id, p.entries)))}
+          kindreds={setupKindredReading(setupOrder(chosen.map((p) => ({ id: p.id, kind: packs.find((l) => l.id === p.id)?.kind ?? 'setting', entries: p.entries }))).map((p) => ({ ...allowingOf(p.id, p.entries), packId: p.id })))}
           noPacks={picked.length === 0}
           encumbrance={
             packCarries

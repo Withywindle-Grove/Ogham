@@ -228,3 +228,81 @@ describe('the avatar', () => {
     expect(sheet.queryByLabelText('Add a portrait (optional)')).toBeNull();
   });
 });
+
+describe('a burst the database refuses (perf P7b, #730; page 71, A2, P1)', () => {
+  /**
+   * The next write of hit points waits until the test opens the gate, then matches no row (the access rules refusing
+   * it); every write after it goes through.
+   */
+  function refuseNextHpWrite() {
+    const from = world.db.from.bind(world.db);
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (open = done));
+    let updates = 0;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table as never) as unknown as { update: (patch: unknown) => unknown; then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => unknown };
+      if (table !== 'actors') return query;
+      const update = query.update.bind(query);
+      query.update = (patch: unknown) => {
+        updates += 1;
+        if (updates === 1) query.then = (done, fail) => gate.then(() => ({ data: [], error: null })).then(done, fail);
+        return update(patch);
+      };
+      return query;
+    }) as never);
+    return { open, updates: () => updates };
+  }
+
+  // Purpose (pst-1, pst-8; ⚑ 1 of P7b, C): refused, the figure goes back with the fade, and the burst's toast turns
+  // into the error toast in its place, "You can't change this now.", with no Undo and no Try again.
+  it('turns the toast into the error toast and brings the figure back with the fade', async () => {
+    const { wren } = table();
+    const user = await openPlayer();
+    const write = refuseNextHpWrite();
+    await damage(user);
+    expect(screen.getByText('Took 1 damage, 8 of 9')).toBeTruthy();
+    write.open();
+    const refusal = await screen.findByRole('alert', {}, { timeout: 4000 });
+    expect(refusal.textContent).toBe("You can't change this now.");
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    const figure = await screen.findByRole('button', { name: 'Hit points 9 of 9. Type a value' });
+    expect(figure.querySelector('.value-return')).toBeTruthy();
+    expect(hpOf(wren)).toBe(9);
+    expect(hpChanges()).toHaveLength(0);
+  });
+
+  // Purpose (P7b ⚑4, Francis: A): a value typed in the pop-up and refused says ruling 1's sentence, once the answer is in.
+  it('says the refusal in its sentence when a typed value is refused', async () => {
+    const { wren } = table({ current: 7, max: 9 });
+    const user = await openPlayer();
+    const write = refuseNextHpWrite();
+    write.open();
+    await user.click(screen.getByRole('button', { name: 'Hit points 7 of 9. Type a value' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Hit points' }));
+    const box = sheet.getByLabelText('Current HP (max 9)');
+    await user.clear(box);
+    await user.type(box, '4');
+    await user.click(sheet.getByRole('button', { name: 'Set' }));
+    expect(await sheet.findByText("You can't change this now.")).toBeTruthy();
+    expect(hpOf(wren)).toBe(7);
+  });
+
+  // Purpose: an Undo tapped while the burst is out waits for its answer; the burst refused, the Undo sends nothing, so
+  // it never reaches an earlier change or writes the figure again.
+  it('lets an Undo tapped while the burst is out do nothing when the burst is refused', async () => {
+    const { wren } = table();
+    const user = await openPlayer();
+    const write = refuseNextHpWrite();
+    await damage(user);
+    // The burst goes after two seconds; its answer waits at the gate.
+    await new Promise((done) => setTimeout(done, 2300));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    write.open();
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toBeTruthy();
+    await new Promise((done) => setTimeout(done, 300));
+    expect(write.updates()).toBe(1);
+    expect(hpChanges()).toHaveLength(0);
+    expect(hpOf(wren)).toBe(9);
+  });
+});

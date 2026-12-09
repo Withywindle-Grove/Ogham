@@ -226,6 +226,21 @@ describe("a player's Where to?, its read's states (P13; PL9)", () => {
     expect(screen.getByRole('button', { name: 'Rowing, 1 turn, to The wreck' })).toBeTruthy();
   });
 
+  // Purpose (P8 #731 ⚑2): under the screen's Error line the failed refresh says nothing of its own; the list stays.
+  it("leaves out the failed refresh's row under the screen's Error line, keeping the list", () => {
+    const { rerender } = render(<PlayersWhereTo read={readOf({})} group={1} step="turn 13" lineAbove />);
+    rerender(<PlayersWhereTo read={readOf({ failed: true })} group={1} step="turn 14" lineAbove />);
+    expect(screen.queryByText(/didn’t refresh/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rowing, 1 turn, to The wreck' })).toBeTruthy();
+  });
+
+  // Purpose (P8 #731 ⚑2): under the screen's Error line a failed first read shows nothing: the line stands alone.
+  it("shows nothing for a failed first read under the screen's Error line", () => {
+    const { container } = render(<PlayersWhereTo read={readOf({ ways: null, failed: true })} group={1} step="turn 13" lineAbove />);
+    expect(container.textContent).toBe('');
+  });
+
   // Purpose (d5-2, p2p-flag4): at a way out the last row is "End expedition"; a tap ends nothing and says the GM ends
   // the expedition; with no ways the heading and that row still show.
   it('ends with End expedition at a way out, whose tap only says the GM ends it', () => {
@@ -236,6 +251,35 @@ describe("a player's Where to?, its read's states (P13; PL9)", () => {
     fireEvent.click(screen.getByRole('button', { name: /End expedition/ }));
     const popup = screen.getByRole('dialog', { name: 'End expedition' });
     expect(within(popup).getByText('Your GM ends the expedition.')).toBeTruthy();
+  });
+
+  // Purpose (P8 #731 ⚑2): on a player's own Scene, whose ways come from the campaign store, a store read with no answer
+  // puts the failed row up on its own, and none while the host's Error line shows over the Scene.
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])("with the host's Error line %s, shows %i failed row after a store read with no answer", async (errorLine, rows) => {
+    const t = await harbour();
+    await t.showFirst();
+    world.signInAs(t.sam);
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    let fail = false;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
+      fail && name === 'scene_for_players' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args)) as never);
+    const campaign = { id: t.campaign, name: 'The Ash Barrows', role: 'player' as const, line: null };
+    render(
+      <ToastHost>
+        <PartyGroups db={world.db} user={t.users.sam} campaign={campaign} errorLine={errorLine} />
+      </ToastHost>,
+    );
+    expect(await screen.findByRole('button', { name: /^Rowing, 1 turn/ })).toBeTruthy();
+    fail = true;
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    if (rows === 1) expect(await screen.findByText(/didn’t refresh/)).toBeTruthy();
+    else expect(screen.queryByText(/didn’t refresh/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Rowing, 1 turn/ })).toBeTruthy();
+    vi.restoreAllMocks();
   });
 
   // Purpose (PL9): the read keeps its last good list when a later read fails, and reads again on Try again.

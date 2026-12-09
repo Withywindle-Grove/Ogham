@@ -194,6 +194,39 @@ world.tables.library_entries.push(
 );
 // River Rules is attached to the campaign, with one optional rule changed.
 world.tables.campaign_packs.push({ id: 'campaign-pack-river', campaign_id: campaign, pack_id: 'pack-river', option_choices: { 'lantern-oil': 'off', 'ac-style': 'desc' }, priority: 1 });
+// Page 73's rules (the kindred abilities line, ticket #781; mockup december/73), only with ?kindreds=1: a switch on, a
+// switch off, three choices, a long line with a 52-letter kindred (cut, "and 4 more ›"), and a rule that gives nothing,
+// with the kindreds they give to, in River Rules. Open lineages and the long rule ask first, for the "Change <rule>?"
+// pop-up's paragraph (ticket #782, frame 73-A3).
+if (new URLSearchParams(window.location.search).get('kindreds') === '1') {
+  const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
+  const words: Record<string, string> = {
+    'Bog sight': "Sees through mist and murky water as far as a thrown stone.",
+    'Reed step': 'Moves through reeds and shallows without slowing.',
+    'Lantern eye': "A faint glow in the eyes lights a hand's breadth ahead.",
+    'Mire walk': 'Never sinks in mud or bog.',
+    'Eel grip': 'Cannot be made to drop a held thing by a slippery surface.',
+    'Still breath': 'Holds breath twice as long.',
+    'Frog call': 'Mimics marsh creatures well enough to fool a listener.',
+  };
+  const ability = (name: string) => (words[name] ? { name, note: words[name] } : { name });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) => ({ id: `entry-${id}`, pack_id: 'pack-river', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  world.tables.library_entries.push(
+    entry('option', 'open-lineages', 'Open lineages', { default: 'off', changeLater: 'warn', source: 'p. 12', choices: onOff }),
+    entry('option', 'hill-blood', 'Hill blood', { default: 'off', changeLater: 'allow', source: 'p. 13', choices: onOff }),
+    entry('option', 'old-pacts', 'Old pacts', { default: 'closed', changeLater: 'allow', source: 'p. 14', choices: [{ id: 'closed', name: 'Closed' }, { id: 'some', name: 'Some' }, { id: 'open', name: 'Open' }] }),
+    entry('option', 'drowned-compact', 'The drowned compact', { default: 'off', changeLater: 'warn', source: 'p. 15', choices: onOff }),
+    entry('option', 'torch-smoke', 'Torch smoke', { default: 'off', changeLater: 'allow', source: 'p. 16', choices: onOff }),
+    entry('race', 'drowned-kin', 'Children of the Drowned Lantern Marshes and Their Kin', { optionalAbilities: { whenOption: 'drowned-compact=on', abilities: ['Bog sight', 'Reed step', 'Lantern eye'].map(ability) } }),
+    entry('race', 'fenfolk', 'Fenfolk', {
+      optionalAbilities: { whenOption: 'open-lineages=on', abilities: ['Bog sight', 'Reed step'].map(ability) },
+      byOption: { 'drowned-compact=on': { abilities: ['Mire walk', 'Eel grip', 'Still breath', 'Frog call', 'Reed weave', 'Mist step'].map(ability) } },
+    }),
+    entry('race', 'hillfolk', 'Hillfolk', { byOption: { 'hill-blood=on': { abilities: [ability('Stone sense')] } } }),
+    entry('race', 'marsh-kin', 'Marsh-kin', { byOption: { 'old-pacts=open': { abilities: ['Reed step', 'Lantern eye'].map(ability) } } }),
+  );
+  Object.assign(world.tables.campaign_packs.at(-1)!.option_choices as Record<string, string>, { 'open-lineages': 'on', 'old-pacts': 'some', 'drowned-compact': 'on' });
+}
 // A spell with formulas, for the level picker.
 world.tables.library_entries.push({ id: 'entry-glimmer', pack_id: 'pack-river', kind: 'spell', pack_entry_id: 'glimmer', name: 'Glimmer', data: { id: 'glimmer', name: 'Glimmer', range: '30 ft', duration: { formula: '2 + level', unit: 'turn' }, damage: { formula: '1d6 + level / 2' } } });
 // A second pack above it with its own Lantern Warden, so the browser has another version to show.
@@ -2828,9 +2861,10 @@ if (playersTownFlag !== null) {
   const fail = query.get('fail');
   if (fail === 'list' || fail === 'sheet') {
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
-    // `sheet`: only the reads made while a sheet is open fail.
+    // `sheet`: only the reads made while a sheet is open fail. The read that fails is the town's own on a player's
+    // Scene since perf P3c (#733): its pictures (the pieces come in the campaign store's one read).
     (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-      name === 'scene_town_pieces' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+      name === 'scene_town_pictures' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
   }
 }
 
@@ -3054,11 +3088,72 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &send=offline  the send fails as it does when the connection drops: the device reads offline, the send errors.
 //                  The device stays offline for the page's life, so Try again never succeeds in this world.
 //   &slow=1        every answer from the database waits 600 ms, past the 300 ms before creation's loading state shows
+//   &reads=…       the campaign store's read functions (scene_for_players, player_tab_for_players, pack_for_players;
+//                  page 71, perf P8) from the first: `none` gets no answer, `offline` too with the device offline (for
+//                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
+//                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
+//                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
+//   &taps=…        the three taps shown at once (page 71, perf P7b): their writes (hit points' update of `actors`, the
+//                  rpcs `move_into_stack` and `purse_spend`) `hold` (never answer: waiting, then no answer at 10 s),
+//                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
+//                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
 // With none of them, the database itself, untouched.
+const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
+const TAP_RPCS = new Set(['move_into_stack', 'purse_spend']);
+/** `&taps=…` (above): the three taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
+function tapsAnswered(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessTaps?: string };
+  w.harnessTaps = first === 'live' ? undefined : first;
+  const refusal = (mode: string, args: unknown) =>
+    mode === 'refuse'
+      ? { code: '42501', message: "You don't have permission to do that." }
+      : mode === 'stale'
+        ? { code: 'GR409', message: 'Saved from an old copy.' }
+        : { code: 'GR422', message: 'Short.', details: JSON.stringify({ name: world.tables.actors.find((a) => a.id === (args as { actor?: string }).actor)?.name ?? 'Wren', coin: 'heron', has: 8 }) };
+  // A request's stand-in: its headers and signal taken and dropped, its answer the mode's (`hold`: none ever).
+  const answered = (mode: string, args: unknown) => {
+    const answer = mode === 'hold' ? new Promise<never>(() => undefined) : Promise.resolve({ data: null, error: refusal(mode, args) });
+    const request = { setHeader: () => request, abortSignal: () => request, then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => answer.then(done, fail) };
+    return request;
+  };
+  const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+  (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => (TAP_RPCS.has(name) && w.harnessTaps ? answered(w.harnessTaps, args) : rpc(name, args));
+  // Hit points: the update of `actors` (setHp's one write) is answered in its place.
+  const from = db.from.bind(db) as (table: string) => { update: (patch: unknown) => unknown };
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    if (table !== 'actors') return query;
+    const update = query.update.bind(query);
+    query.update = (patch: unknown) => {
+      const mode = w.harnessTaps;
+      if (!mode) return update(patch);
+      const stand = answered(mode === 'short' ? 'refuse' : mode, null);
+      const chain: Record<string, unknown> = { then: stand.then, eq: () => chain, select: () => chain, setHeader: () => chain, abortSignal: () => chain };
+      return chain;
+    };
+    return query;
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
   const slow = params.get('slow') === '1';
+  const reads = params.get('reads');
+  if (reads) {
+    const w = window as unknown as { harnessReads?: string };
+    w.harnessReads = reads === 'live' ? undefined : reads;
+    if (reads === 'offline') Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => {
+      const mode = STORE_READS.has(name) ? w.harnessReads : undefined;
+      if (mode === 'hold') return new Promise(() => undefined);
+      if (mode === 'none' || mode === 'offline') return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
+      if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
+      return rpc(name, args);
+    };
+  }
+  if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);

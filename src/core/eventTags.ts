@@ -41,11 +41,21 @@ export function encodeEventTag(tag: EventTag): string {
 
 type Headed = { headers?: { set?: (name: string, value: string) => void }; setHeader?: (name: string, value: string) => unknown };
 
+/** The query builder's calls that make the request itself (the builder they give back is what is sent). */
+const REQUESTS = new Set<PropertyKey>(['select', 'insert', 'update', 'upsert', 'delete']);
+
+/** A request that is cancelled when `signal` is (postgrest's `.abortSignal`); with no signal, the request as it is. */
+function withSignal(request: unknown, signal: AbortSignal | undefined): unknown {
+  const cancellable = request as { abortSignal?: (signal: AbortSignal) => unknown } | null;
+  return signal && typeof cancellable?.abortSignal === 'function' ? cancellable.abortSignal(signal) : request;
+}
+
 /**
  * The same database connection, but every request made through it carries this tag, numbered in the order the
- * command makes them (run the same command again with the same request id and the numbers match).
+ * command makes them (run the same command again with the same request id and the numbers match). With `signal`
+ * (a tap shown at once, perf P7a), every request is cancelled when it is: one not yet sent is never sent.
  */
-export function taggedDb(db: Db, tag: EventTag): Db {
+export function taggedDb(db: Db, tag: EventTag, signal?: AbortSignal): Db {
   const fixed = { ...tag, requestId: tag.requestId ?? crypto.randomUUID() };
   let part = 0;
   const next = () => encodeEventTag({ ...fixed, part: part++ });
@@ -56,13 +66,22 @@ export function taggedDb(db: Db, tag: EventTag): Db {
           const query = target.from(relation as never) as unknown as Headed;
           // Each query copies the client's headers, so this tags only this request.
           query.headers?.set?.(EVENT_HEADER, next());
-          return query;
+          if (!signal) return query;
+          // `from` gives a builder whose own signal nothing passes on: the signal goes on the request each call makes.
+          return new Proxy(query, {
+            get(builder, name, outer) {
+              const found = Reflect.get(builder, name, outer) as unknown;
+              if (typeof found !== 'function') return found;
+              const call = found as (...a: unknown[]) => unknown;
+              return REQUESTS.has(name) ? (...a: unknown[]) => withSignal(call.apply(builder, a), signal) : call.bind(builder);
+            },
+          });
         };
       }
       if (property === 'rpc') {
         return (...args: unknown[]) => {
           const call = (target.rpc as (...a: unknown[]) => unknown)(...args) as Headed;
-          return typeof call.setHeader === 'function' ? call.setHeader(EVENT_HEADER, next()) : call;
+          return withSignal(typeof call.setHeader === 'function' ? call.setHeader(EVENT_HEADER, next()) : call, signal);
         };
       }
       const found = Reflect.get(target, property, receiver) as unknown;

@@ -13,8 +13,10 @@
 //   stays until opened.
 //   Offline, a send waits on this device ("Sends when back online") and goes when the connection is back; M9's queue
 //   will take this over.
+//   A player's messages and the characters in play come from the campaign store (perf P3b, #727; one read serves every
+//   tab); the GM's are read here, at each log version, as before (⚑ 17: the GM's path does not move in this loop).
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { fileLinks, UNREADABLE_PICTURE } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoChange, type UndoLatest } from '../core/undo.ts';
@@ -47,6 +49,7 @@ import { LogPanel, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { MAX_INPUT_BYTES, messagePicture, PhotoError, SHOWN_AS_IS } from './image.ts';
 import { registry } from './services.ts';
+import { usePlayersScene } from './useCampaignStore.ts';
 import './Messages.css';
 
 /** Where the screen opens: the list, a character's thread (the GM) or the one thread (a player), or a new message. */
@@ -80,14 +83,23 @@ const online = () => (typeof navigator === 'undefined' ? true : navigator.onLine
 export function Messaging({ db, user, campaign, children }: { db: Db; user: CurrentUser; campaign: OpenCampaign; children: ReactNode }) {
   const show = useToast();
   const logVersion = useLogVersion();
-  const [messages, setMessages] = useState<Message[] | null>(null);
-  const [characters, setCharacters] = useState<Character[] | null>(null);
+  // A player's messages are in the campaign store (perf P3b); the GM's are read here (⚑ 17).
+  const onStore = !isGm(user, campaign.id);
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  const stored = onStore ? (fromStore.value?.shared ?? null) : null;
+  const [ownMessages, setMessages] = useState<Message[] | null>(null);
+  const [ownCharacters, setCharacters] = useState<Character[] | null>(null);
+  const messages = onStore ? (stored?.messages ?? null) : ownMessages;
+  const characters = onStore ? (stored?.characters ?? null) : ownCharacters;
   const [version, setVersion] = useState(0);
   const [view, setView] = useState<MessagesView | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // After this person's own send, Undo or read: the store reads again at once (its tick would follow), or the GM's reads.
+  const storeRetry = fromStore.retry;
+  const reload = useCallback(() => (onStore ? storeRetry() : setVersion((v) => v + 1)), [onStore, storeRetry]);
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void Promise.all([loadMessages(db, campaign.id), loadCharactersInPlay(db, campaign.id)]).then(([found, people]) => {
       if (!current) return;
@@ -97,7 +109,7 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion, version]);
+  }, [db, campaign.id, logVersion, version, onStore]);
 
   const sendNow = useCallback(
     async (to: Character[], draft: Draft): Promise<boolean> => {

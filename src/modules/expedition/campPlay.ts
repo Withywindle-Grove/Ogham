@@ -100,9 +100,29 @@ async function loadCampsWhere(db: Db, campaignId: string, expeditionId: string, 
   if (rows.length === 0) return [];
   const entries = await db.from('camp_entries').select('*').in('camp_id', rows.map((r) => r.id)).eq('undone', false).order('created_at');
   if (entries.error) return null;
-  const all = (entries.data ?? []).map((e) => toCampEntry(e as Record<string, unknown>));
-  return rows.map((camp) => ({ camp, entries: all.filter((e) => e.campId === camp.id) }));
+  return withEntries(rows, (entries.data ?? []) as Record<string, unknown>[]);
 }
+
+/** Each camp with its entries (rows of camp_entries, in their order). Pure. */
+function withEntries(camps: readonly CampRow[], entryRows: readonly Record<string, unknown>[]): { camp: CampRow; entries: CampEntry[] }[] {
+  const all = entryRows.map(toCampEntry);
+  return camps.map((camp) => ({ camp, entries: all.filter((e) => e.campId === camp.id) }));
+}
+
+/**
+ * The expedition's camps from their rows (each camp not undone, and its entries not undone, oldest first), each with its
+ * entries. Pure: the players' Scene on the campaign store (perf P3a, public.scene_for_players) reads them through it;
+ * `openCamps` and `campsOn` pick from them as `loadOpenCamps` and `loadCamps` do.
+ */
+export function readCamps(campRows: readonly Record<string, unknown>[], entryRows: readonly Record<string, unknown>[]): { camp: CampRow; entries: CampEntry[] }[] {
+  return withEntries(campRows.map(toCampRow), entryRows);
+}
+
+/** Of these camps, the ones Next day hasn't applied yet (as `loadOpenCamps`). Pure. */
+export const openCamps = <T extends { camp: CampRow }>(camps: readonly T[]): T[] => camps.filter((c) => c.camp.appliedAt === null);
+
+/** Of these camps, one evening's, by group (as `loadCamps`). Pure. */
+export const campsOn = <T extends { camp: CampRow }>(camps: readonly T[], day: number): Map<number, T> => new Map(camps.filter((c) => c.camp.day === day).map((c) => [c.camp.group, c]));
 
 /** Which of these characters cast (D18's warning): their class (actors.classes[].classRef) is one of `casterClasses`. */
 export async function loadCasters(db: Db, ids: readonly string[], casterClasses: ReadonlySet<string>): Promise<Set<string>> {

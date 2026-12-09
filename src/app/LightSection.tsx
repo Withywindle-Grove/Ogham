@@ -62,6 +62,18 @@ export interface LightCarrier {
   level: number;
 }
 
+/**
+ * The light's reads as the campaign store holds them (a player's own screen, perf P3b, #727): the campaign's lights,
+ * the clock and its lines; `retry` reads the store again at once (after this person's own light command). The
+ * campaign's settings stay outside the store (pa-9) and are read again with each answer.
+ */
+export interface StoredLight {
+  lights: readonly CharacterLight[];
+  now: number;
+  lines: readonly InventoryLine[];
+  retry: () => void;
+}
+
 export interface CharacterLightView {
   /** Null while loading; 'error' when it couldn't be loaded. */
   light: CharacterLight | null | 'error' | undefined;
@@ -95,6 +107,7 @@ export function useCharacterLight({
   setting,
   refresh,
   quiet = false,
+  stored,
 }: {
   db: Db;
   user: CurrentUser;
@@ -104,16 +117,34 @@ export function useCharacterLight({
   refresh: number;
   /** No burnout toast (the character overview: the Player screen already shows it to whoever carries the light). */
   quiet?: boolean;
+  /** From the campaign store (perf P3b): its reads are not made here; null until the store's first read. */
+  stored?: StoredLight | null;
 }): CharacterLightView {
   const show = useToast();
-  const [light, setLight] = useState<CharacterLight | null | 'error' | undefined>(undefined);
-  const [now, setNow] = useState(0);
-  const [lines, setLines] = useState<InventoryLine[]>([]);
+  const [ownLight, setLight] = useState<CharacterLight | null | 'error' | undefined>(undefined);
+  const [ownNow, setNow] = useState(0);
+  const [ownLines, setLines] = useState<InventoryLine[]>([]);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [version, setVersion] = useState(0);
   const busy = useRef(false);
+  const onStore = stored !== undefined;
+  const light = onStore ? (stored ? (stored.lights.find((l) => l.actorId === carrier.id) ?? null) : undefined) : ownLight;
+  const now = onStore ? (stored?.now ?? 0) : ownNow;
+  const storedLines = stored?.lines;
+  const lines = useMemo(() => (onStore ? (storedLines ?? []).filter((l) => l.actorId === carrier.id) : ownLines), [onStore, storedLines, ownLines, carrier.id]);
+
+  // On the store, only the campaign's settings are read here, again with each answer (they are outside it, pa-9).
+  useEffect(() => {
+    if (!onStore || !stored) return;
+    let current = true;
+    void loadCampaignSettings(db, carrier.campaignId).then((found) => current && setSettings(found));
+    return () => {
+      current = false;
+    };
+  }, [db, carrier.campaignId, onStore, stored, version]);
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void Promise.all([loadLight(db, carrier.id), loadClockNow(db, carrier.campaignId), loadInventory(db, carrier.campaignId), loadCampaignSettings(db, carrier.campaignId)]).then(
       ([found, clock, inventory, campaignSettings]) => {
@@ -127,7 +158,7 @@ export function useCharacterLight({
     return () => {
       current = false;
     };
-  }, [db, carrier.id, carrier.campaignId, refresh, version]);
+  }, [db, carrier.id, carrier.campaignId, refresh, version, onStore]);
 
   const units = useMemo(() => campaignUnits(settings, setting?.rulesSets ?? []), [settings, setting]);
   const lightTypes = useMemo(() => new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data])), [setting]);
@@ -144,6 +175,7 @@ export function useCharacterLight({
     const result = await runCommand(registry, db, user, command, input);
     busy.current = false;
     setVersion((v) => v + 1);
+    stored?.retry();
     if (!result.ok) {
       show({ text: result.message, error: true });
       return null;
@@ -155,6 +187,7 @@ export function useCharacterLight({
   const undoNewest = (type: string) => async () => {
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, carrier.campaignId, type));
     setVersion((v) => v + 1);
+    stored?.retry();
     if (notUndone) show({ text: notUndone, error: true });
   };
 
@@ -234,7 +267,10 @@ export function useCharacterLight({
       // Ruled 2026-10-30: "Rushlight will be kept lit".
       if (done) show({ text: `${done.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit')() });
     },
-    reload: () => setVersion((v) => v + 1),
+    reload: () => {
+      setVersion((v) => v + 1);
+      stored?.retry();
+    },
   };
 }
 
