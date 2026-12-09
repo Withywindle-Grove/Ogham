@@ -9,11 +9,12 @@ supersedes: tr-1 (the toast's dress D: ink back, sheet corner) by la-6; tr-6's b
 
 Intent: `docs/intents/look-of-the-app-2026-12-09.md`. Mockup: `docs/design/mockups/december/79-look-of-the-app-sitting-a.html` (part 1: the button fill and button groups; part 2, the toast and a bento trial, follows). Read with: 06 Buttons (2026-10-25, fl-1), tf-4 (the Selected wash), p2p-16 (one height in a row), B19 (Button row), tr-1 to tr-22 (the toast, page 43, not built), fx3-4 and fx3-7 (fixes loop 3), es-4 and es-5 (encounter steps).
 
-## Approvals so far
+## Approvals
 
 - 79-9 B and 79-10 C, the GM's place page (la-8): tablet light and dark APPROVED by Francis, 9 Dec 2026 ("Approved" on 79-9 B; "approve" on 79-10 C dark, 17:51 UTC). Phone 79-10 phone frame approved by Claude after the audit.
 - 79-12, the players' Scene (la-7, la-13, la-14): tablet APPROVED by Francis, 9 Dec 2026 17:54 UTC ("Front to rear can be on the same row as marching order. approved"; applied). Phone approved by Claude after the audit (names under the circles at 375 px).
-- Still to approve: the Player tab (79-11), then the page as a whole.
+- 79-11, the Player tab (la-5, la-11, la-12): tablet APPROVED by Francis, 9 Dec 2026 17:56 UTC ("approved"). Phone approved by Claude after the audit.
+- Page 79 as a whole: APPROVED 9 Dec 2026 (tablet by Francis, phone by Claude). Sitting A is closed; next, Francis types /to-spec.
 
 ## Ruled
 
