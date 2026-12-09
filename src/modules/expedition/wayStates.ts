@@ -1,0 +1,119 @@
+// A way's state for the campaign (EB8; spec encounter-loop-b, "A locked way" and "A way that opens after an event";
+// elb-6 A, elb-7 A; supabase/migrations/20261209150000_eb8_805_way_states.sql): which locked ways the GM let the party
+// through (they stay open), which ways that wait for an event the GM opened, and, for a lock still shut, the key the pack
+// names and who in the party carries it. The GM's reads alone: a player's device reads no way's state, no lock and no
+// key (their ways on gain an opened way, and nothing else). No screen here: Move on (moveOnWays.ts, moveOnRows.ts) uses it.
+
+import { groupOf, type GroupOf } from '../../core/partyGroups.ts';
+import type { Db } from '../../core/supabase.ts';
+import { inSentence } from './moveOn.ts';
+
+/** The ways of one adventure pack opened in a campaign, by the route's pack id. */
+export interface WayStates {
+  /** Locked ways the GM let them through ("open"): no lock line, no question. */
+  open: ReadonlySet<string>;
+  /** Ways with `onlyAfter` the GM opened ("opened"): a way as any other. */
+  opened: ReadonlySet<string>;
+}
+
+/** No way opened yet. */
+export const NO_WAY_STATES: WayStates = { open: new Set(), opened: new Set() };
+
+/** The ways of `packId` opened in the campaign, its rows not undone. Null when it can't be read. */
+export async function loadWayStates(db: Db, campaignId: string, packId: string): Promise<WayStates | null> {
+  const { data, error } = await db.from('way_states').select('route_entry_id, state').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false);
+  if (error) return null;
+  const open = new Set<string>();
+  const opened = new Set<string>();
+  for (const row of data ?? []) (row.state === 'open' ? open : opened).add(String(row.route_entry_id));
+  return { open, opened };
+}
+
+/** A lock's key as the GM's step names it: the item's name in the packs, and who in the party carries it. */
+export interface KeyHeld {
+  /** The item's name; null when no attached pack has an item by that id (the step then names no key). */
+  name: string | null;
+  /** The names of those in the party who carry it, sorted; empty when no one does. */
+  carriers: string[];
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * The keys `keyIds` (items' pack ids, as a route's `locked.keyItemId` names them), each with its name and who carries it
+ * (elb-6 A: "names the key and who in the party carries it"): an item of `packId` by that id, else one of another pack
+ * the campaign uses; a carrier is anyone in play in the party (a character, a hireling, an animal or a vehicle,
+ * approved and active) with a line of that item, approved, at least one. With `groupsHere`, only those in one of those
+ * groups count: the party at the door, not someone left in town or in a group split off elsewhere (review of PR 797,
+ * finding 3; anyone with no group row is with the party). The GM's read. Null when it can't be read.
+ */
+export async function loadKeysHeld(db: Db, campaignId: string, packId: string, keyIds: readonly string[], groupsHere?: ReadonlySet<number>): Promise<Map<string, KeyHeld> | null> {
+  const out = new Map<string, KeyHeld>();
+  const ids = [...new Set(keyIds.filter(Boolean))];
+  if (ids.length === 0) return out;
+  const packs = await db.from('campaign_packs').select('pack_id').eq('campaign_id', campaignId);
+  if (packs.error) return null;
+  const packIds = [...new Set([packId, ...(packs.data ?? []).map((p) => String(p.pack_id))])];
+  const items = await db.from('library_entries').select('pack_id, pack_entry_id, name').eq('kind', 'item').in('pack_id', packIds).in('pack_entry_id', ids);
+  if (items.error) return null;
+  // The adventure's own item first, else the first pack that has one.
+  const itemOf = new Map<string, { packId: string; name: string }>();
+  for (const row of [...(items.data ?? [])].sort((a, b) => Number(String(b.pack_id) === packId) - Number(String(a.pack_id) === packId))) {
+    const id = String(row.pack_entry_id);
+    if (!itemOf.has(id)) itemOf.set(id, { packId: String(row.pack_id), name: text(row.name) || id });
+  }
+  const found = [...itemOf.keys()];
+  const lines = found.length === 0 ? { data: [], error: null } : await db.from('inventory_lines').select('actor_id, source_pack_id, source_entry_id, qty').eq('campaign_id', campaignId).eq('approval', 'approved').in('source_entry_id', found).gt('qty', 0);
+  if (lines.error) return null;
+  const held = (lines.data ?? []).filter((l) => l.actor_id && itemOf.get(String(l.source_entry_id))?.packId === String(l.source_pack_id));
+  const actorIds = [...new Set(held.map((l) => String(l.actor_id)))];
+  const actors =
+    actorIds.length === 0
+      ? { data: [], error: null }
+      : await db.from('actors').select('id, name').eq('campaign_id', campaignId).in('id', actorIds).in('kind', ['pc', 'hireling', 'animal', 'vehicle']).eq('approval', 'approved').eq('status', 'active');
+  if (actors.error) return null;
+  let members: GroupOf = new Map();
+  if (groupsHere && actorIds.length > 0) {
+    const found = await db.from('party_group_members').select('actor_id, group_number').eq('campaign_id', campaignId).in('actor_id', actorIds);
+    if (found.error) return null;
+    members = new Map((found.data ?? []).map((m) => [String(m.actor_id), Number(m.group_number)]));
+  }
+  const inParty = (id: string) => !groupsHere || groupsHere.has(groupOf(members, id));
+  const nameOf = new Map((actors.data ?? []).filter((a) => inParty(String(a.id))).map((a) => [String(a.id), text(a.name)]));
+  for (const id of ids) {
+    const item = itemOf.get(id);
+    const carriers = item ? [...new Set(held.filter((l) => String(l.source_entry_id) === id).flatMap((l) => nameOf.get(String(l.actor_id)) || []))] : [];
+    out.set(id, { name: item?.name ?? null, carriers: carriers.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })) });
+  }
+  return out;
+}
+
+/** The pack's words as a sentence: a full stop added where they end in none. */
+const sentence = (words: string) => (/[.!?…]$/.test(words) ? words : `${words}.`);
+
+/**
+ * Move on's words for a way's state (EB8; frames 69-10 to 69-12, 69-15 A and B; the words table of page 69). The lock's
+ * and the key's names, the far end and the pack's note are the packs'; the rest the app's. What the log says too is
+ * core's (`WAY_LOG_WORDS`, src/core/moveWords.ts).
+ */
+export const WAY_WORDS = {
+  /** A shut lock's row (69-11 D): "Locked: the strongroom door." (no name: "Locked."). */
+  lockedRow: (name: string | null) => (name ? `Locked: ${inSentence(name)}.` : 'Locked.'),
+  /** The step's block heading (69-10): "Locked: the strongroom door" (no name: "Locked"). */
+  lockedHead: (name: string | null) => (name ? `Locked: ${inSentence(name)}` : 'Locked'),
+  /** The key, before its name in bold (69-10): "Opens with the **Iron key**." */
+  opensWith: 'Opens with the',
+  /** Who carries the key (69-10, 69-11 C): "Wren carries it.", "Ash and Wren carry it.", "No one in the party carries it." */
+  carriers: (names: readonly string[]) => {
+    if (names.length === 0) return 'No one in the party carries it.';
+    if (names.length === 1) return `${names[0]} carries it.`;
+    return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} carry it.`;
+  },
+  /** A way not open yet, on its row (69-12 B, F): "Not open: when three lamps are lit." (no words: "Not open."). */
+  notOpen: (note: string) => (note.trim() ? `Not open: ${sentence(note.trim())}` : 'Not open.'),
+  /** Its button (69-12 B), and the button's spoken name: "Open the way to 5. The Reed Gate". */
+  openButton: 'Open the way',
+  openLabel: (to: string) => `Open the way to ${to}`,
+  /** The toast after Open the way (69-12 C): "Opened the way to 5. The Reed Gate." */
+  opened: (to: string | null) => (to ? `Opened the way to ${to}.` : 'Opened the way.'),
+};

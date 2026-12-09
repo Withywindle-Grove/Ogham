@@ -65,6 +65,33 @@ describe('a link the Pack Creator added', () => {
     ]);
   });
 
+  // Purpose (EB1, #798): a lock's and a waiting way's faults are each named: a lock that isn't an object, a key that
+  // isn't words, a key naming no item of the pack (unless the pack requires another, whose items the stack check reads),
+  // an onlyAfter that isn't an object, and onlyAfter beside opensAfter; a pack whose routes are well formed, or carry
+  // none of the fields, earns none.
+  it('notes a lock and a waiting way written wrong', () => {
+    const items = [{ id: 'iron-key', name: 'Iron key' }];
+    const routes = [
+      { id: 'sm-ok', from: 'sm-wheel', to: 'sm-sluice', travel: turn, locked: { keyItemId: 'iron-key', note: 'The strongroom door.' }, onlyAfter: undefined },
+      { id: 'sm-bell', from: 'sm-sluice', to: 'sm-wheel', travel: turn, onlyAfter: { note: 'Once the bell is rung.' } },
+      { id: 'sm-bar', from: 'sm-wheel', to: 'sm-sluice', travel: turn, locked: true },
+      { id: 'sm-num', from: 'sm-wheel', to: 'sm-sluice', travel: turn, locked: { keyItemId: 7 } },
+      { id: 'sm-moon', from: 'sm-wheel', to: 'sm-sluice', travel: turn, locked: { keyItemId: 'moon-key' } },
+      { id: 'sm-word', from: 'sm-wheel', to: 'sm-sluice', travel: turn, onlyAfter: 'bell' },
+      { id: 'sm-both', from: 'sm-wheel', to: 'sm-sluice', travel: turn, onlyAfter: {}, opensAfter: 'sm-sluice' },
+    ];
+    expect(adventureMarkNotes(pack({ items, routes }))).toEqual([
+      'routes: "sm-bar": locked should be { "keyItemId", "note" } (either may be left out); it is read as not locked.',
+      'routes: "sm-num": locked.keyItemId should be an item\'s id; the lock is read with no key.',
+      'routes: "sm-moon": locked.keyItemId "moon-key" isn\'t an item in this pack; the lock names a key no one can carry.',
+      'routes: "sm-word": onlyAfter should be { "note" } (the words for what opens it); it is read as a way that is always there.',
+      'routes: "sm-both": has both onlyAfter (the GM opens it) and opensAfter (a visit opens it); keep one.',
+    ]);
+    const required = pack({ items, routes: [routes[4]] });
+    expect(adventureMarkNotes({ ...required, meta: { ...required.meta, requires: [{ packId: 'fen-rules' }] } })).toEqual([]);
+    expect(adventureMarkNotes(pack({ items, routes: routes.slice(0, 2) }))).toEqual([]);
+  });
+
   // Purpose: the added links are counted and listed under the Area of each route's `from` (by areaOf, a room two
   // levels down included), each named from and to, in the pack's order, one word for one link; a link from a place in
   // no Area is counted last, under "Outside any Area"; the book's own links are not listed, and a pack with none

@@ -5,7 +5,7 @@ import { BRAND } from '../../brand.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { packFile } from './exportPack.ts';
 import { comparePacks, PLAYER_FACING, readPackJson } from './packFile.ts';
-import { readBarrier, readRoute, ROUTE_UNITS, routeOpen, routeWays } from './routes.ts';
+import { obstacleOf, readBarrier, readRoute, ROUTE_UNITS, routeOpen, routeWays } from './routes.ts';
 
 const jettyIslet = {
   id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', type: 'river', hidden: false, oneWay: false,
@@ -183,6 +183,42 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
     expect(routeOpen(closed, new Set(['mt-jetty']))).toBe(false);
     expect(routeOpen(closed, new Set(['mt-sluice']))).toBe(true);
     expect(routeOpen(plain, new Set())).toBe(true);
+  });
+
+  // Purpose (EB1, #798): a `locked` route is read with its key and its note, or with neither; a `locked` that isn't an
+  // object, and a route without one, read as not locked; a key that isn't words reads as no key.
+  it('reads a lock with and without a key', () => {
+    const at = { from: 'mt-jetty', to: 'mt-strongroom', travel: { value: 1, unit: 'turn' } };
+    expect(readRoute('mt-a', { ...at, locked: { keyItemId: ' iron-key ', note: ' The strongroom door. ' } })?.locked).toEqual({ keyItemId: 'iron-key', note: 'The strongroom door.' });
+    expect(readRoute('mt-a', { ...at, locked: {} })?.locked).toEqual({ keyItemId: null, note: '' });
+    expect(readRoute('mt-a', { ...at, locked: { keyItemId: 7, note: 'Barred.' } })?.locked).toEqual({ keyItemId: null, note: 'Barred.' });
+    for (const locked of [undefined, true, 'iron-key', ['iron-key']]) expect(readRoute('mt-a', { ...at, ...(locked === undefined ? {} : { locked }) })).not.toHaveProperty('locked');
+  });
+
+  // Purpose (EB1): a route with both an obstacle and a lock reads as one the GM decides, whatever the obstacle's own
+  // needsApproval says; an unlocked route's obstacle is as read, and a lock alone adds no obstacle (its block is EB8's).
+  it('makes a locked route’s obstacle one the GM decides', () => {
+    const at = { from: 'mt-jetty', to: 'mt-strongroom', travel: { value: 1, unit: 'turn' } };
+    const barrier = readBarrier({ name: 'Rubble', extraTurns: 2, needsApproval: false, note: 'Fallen stone.' }, 'gm');
+    const locked = readRoute('mt-a', { ...at, locked: { keyItemId: 'iron-key' } })!;
+    const plain = readRoute('mt-b', at)!;
+    expect(obstacleOf(locked, barrier)).toEqual({ ...barrier, needsApproval: true });
+    expect(obstacleOf(plain, barrier)).toEqual(barrier);
+    expect(obstacleOf(locked, null)).toBeNull();
+  });
+
+  // Purpose (EB1): `onlyAfter` is read with and without its words; such a route is closed on the GM's read until the
+  // GM opens it (its id among the opened ones, EB8), and a visit opens it no more; one with no `onlyAfter` is as built.
+  it('reads onlyAfter, and keeps the route closed until opened', () => {
+    const at = { from: 'mt-jetty', to: 'mt-crypt', travel: { value: 1, unit: 'turn' } };
+    const worded = readRoute('mt-a', { ...at, onlyAfter: { note: ' Once the bell is rung. ' } })!;
+    const bare = readRoute('mt-b', { ...at, onlyAfter: {} })!;
+    expect(worded.onlyAfter).toEqual({ note: 'Once the bell is rung.' });
+    expect(bare.onlyAfter).toEqual({ note: '' });
+    expect(readRoute('mt-c', { ...at, onlyAfter: 'bell' })).not.toHaveProperty('onlyAfter');
+    expect(routeOpen(worded, new Set(['mt-crypt', 'mt-jetty']))).toBe(false);
+    expect(routeOpen(worded, new Set(), new Set(['mt-a']))).toBe(true);
+    expect(routeOpen(bare, new Set(), new Set(['mt-a']))).toBe(false);
   });
 
   // Purpose: a `fly` way is read like any other way, and a way's `requires` is kept as its word; one that isn't words

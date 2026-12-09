@@ -1884,6 +1884,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -1901,6 +1902,7 @@ export type Database = {
           session_id?: string | null
           started_at?: number
           started_by?: string | null
+          steps_from?: number | null
           summary?: Json | null
           undone?: boolean
           updated_at?: string
@@ -1918,6 +1920,7 @@ export type Database = {
           session_id?: string | null
           started_at?: number
           started_by?: string | null
+          steps_from?: number | null
           summary?: Json | null
           undone?: boolean
           updated_at?: string
@@ -4994,6 +4997,63 @@ export type Database = {
           },
         ]
       }
+      way_states: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string | null
+          pack_id: string
+          route_entry_id: string
+          state: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string | null
+          pack_id: string
+          route_entry_id: string
+          state: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string | null
+          pack_id?: string
+          route_entry_id?: string
+          state?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "way_states_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "way_states_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       weather_rolls: {
         Row: {
           campaign_id: string
@@ -5384,6 +5444,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -5803,6 +5864,33 @@ export type Database = {
         }
         Returns: Json
       }
+      change_expedition_method: {
+        Args: { expedition: string; mode_id: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          ended_at: number | null
+          ended_safe: boolean | null
+          id: string
+          mode: string
+          safe_paths: boolean
+          session_id: string | null
+          started_at: number
+          started_by: string | null
+          steps_from: number | null
+          summary: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+          who_went: string[]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       choose_party_group: {
         Args: { actor: string; to_group?: number }
         Returns: {
@@ -6144,6 +6232,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -6329,6 +6418,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -6702,6 +6792,9 @@ export type Database = {
         Args: {
           by_seconds: number
           campaign: string
+          mode_id?: string
+          open_label?: string
+          open_route?: string
           place: string
           rest?: Json
           seen_version?: number
@@ -6760,6 +6853,28 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "camps"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      open_way: {
+        Args: { campaign: string; label?: string; pack: string; route: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string | null
+          pack_id: string
+          route_entry_id: string
+          state: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "way_states"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -8156,6 +8271,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -8182,6 +8298,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -8549,6 +8666,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string

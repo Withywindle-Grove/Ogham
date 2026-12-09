@@ -49,6 +49,24 @@ export interface Route {
    * route field beyond its ways. Nothing in the app reads it yet ("Added, not in the book" waits for its page).
    */
   added?: true;
+  /**
+   * A lock (07 `locked`, G-173, EB1; Francis kept the name at sitting B, 8 Dec 2026): the item that opens it (its bare
+   * id, null when the pack names none) and the pack's note ('' when none). Absent: not locked. A locked route's
+   * obstacle is always one the GM decides (`obstacleOf`). The GM's alone: the players' ways on send no route field beyond
+   * its ways.
+   */
+  locked?: RouteLock;
+  /**
+   * A way that waits for the GM to open it (07 `onlyAfter`, G-177, EB1): the pack's words for what opens it ('' when
+   * none). Absent: as built (`hidden`, `opensAfter`). Closed until opened (`routeOpen`); the opening is EB8's.
+   */
+  onlyAfter?: { note: string };
+}
+
+/** A route's lock as the app reads it (07 `locked`, G-173's shape `{ keyItemId?, note? }`). */
+export interface RouteLock {
+  keyItemId: string | null;
+  note: string;
 }
 
 /** The time units a route's `travel` may use: the clock's units, as reminders use them (07 Adventure packs §3). */
@@ -92,16 +110,34 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
   const to = words(data.to);
   if (!id || !from || !to) return null;
   const opensAfter = words(data.opensAfter);
-  return { id, from, to, hidden: data.hidden === true, oneWay: data.oneWay === true, ways: routeWays(data.travel), ...(opensAfter ? { opensAfter } : {}), ...(data.added === true ? { added: true as const } : {}) };
+  const locked = isRecord(data.locked) ? { keyItemId: words(data.locked.keyItemId) || null, note: words(data.locked.note) } : null;
+  const onlyAfter = isRecord(data.onlyAfter) ? { note: words(data.onlyAfter.note) } : null;
+  return {
+    id,
+    from,
+    to,
+    hidden: data.hidden === true,
+    oneWay: data.oneWay === true,
+    ways: routeWays(data.travel),
+    ...(opensAfter ? { opensAfter } : {}),
+    ...(data.added === true ? { added: true as const } : {}),
+    ...(locked ? { locked } : {}),
+    ...(onlyAfter ? { onlyAfter } : {}),
+  };
 }
 
 /**
  * Whether a route is offered yet (F5, G-229): a route with `opensAfter` is closed until the place it names (its pack
- * id) is among `visited`, the pack ids of the places the campaign's party has been at; any other route is open.
+ * id) is among `visited`, the pack ids of the places the campaign's party has been at; a route with `onlyAfter` (EB1,
+ * G-177) is closed until the GM opens it, its id among `opened` (EB8 records it; until then, none is); any other route
+ * is open.
  */
-export function routeOpen(route: Pick<Route, 'opensAfter'>, visited: ReadonlySet<string>): boolean {
+export function routeOpen(route: Pick<Route, 'id' | 'opensAfter' | 'onlyAfter'>, visited: ReadonlySet<string>, opened: ReadonlySet<string> = NONE_OPENED): boolean {
+  if (route.onlyAfter && !opened.has(route.id)) return false;
   return !route.opensAfter || visited.has(route.opensAfter);
 }
+
+const NONE_OPENED: ReadonlySet<string> = new Set();
 
 /**
  * A link's obstacle (pf-12: `barrier: { name?, extraTurns, needsApproval, through?, note }`, `name` added by pf-12f;
@@ -136,4 +172,13 @@ export function readBarrier(raw: unknown, viewer: 'gm' | 'player'): Barrier | nu
   const through = words(raw.through);
   const name = words(raw.name);
   return { name: name || null, extraTurns: extra as number, needsApproval: raw.needsApproval === true, through: through || null, note: words(raw.note) };
+}
+
+/**
+ * A route's obstacle as the GM's readers take it (EB1): a locked route's barrier is always one the GM decides ("Do they
+ * get through?"), whatever its `needsApproval` says. A lock with no barrier stays no barrier here: its own block on Move
+ * on (the lock line, its key and carrier, the question) is EB8's. Any other route's barrier is as read.
+ */
+export function obstacleOf(route: Pick<Route, 'locked'>, barrier: Barrier | null): Barrier | null {
+  return route.locked && barrier ? { ...barrier, needsApproval: true } : barrier;
 }
