@@ -5,7 +5,7 @@
 // squares always draw for a character the viewer can't change: their tap says who may (never a greyed button).
 // Bonus hit points held (pp-33; page 66, 66-C1): the bar's bonus band under it; the figure never counts them.
 import { BONUS_PIPS_MOST, bonusWords } from '../modules/characters/hp.ts';
-import { HpBar, HpBonusBand } from './parts.tsx';
+import { HpBar, HpBonusBand, ValueReturn } from './parts.tsx';
 import './HpBox.css';
 
 export function HpBox({
@@ -16,7 +16,10 @@ export function HpBox({
   onFigure,
   onStep,
   bonus,
+  returnedAt = 0,
 }: {
+  /** When a tap's hit points went back after a refusal or no answer (pst-8, perf P7b): the figure's fade. 0: none. */
+  returnedAt?: number;
   /** Bonus hit points held: how many, and the band's muted words ("Bark hide, until you rest"). None: no band. */
   bonus?: { amount: number; source: string } | null;
   /** The hit points shown (null: none set yet). */
@@ -35,7 +38,9 @@ export function HpBox({
       <span className="stat-tile__label">hit points</span>
       <div className="hp-box__row">
         <button type="button" className="hp-box__figure" aria-label={figureLabel} onClick={onFigure}>
-          <span className="hp__number">{hp === null ? '—' : hp}</span>
+          <ValueReturn at={returnedAt} className="hp__number">
+            {hp === null ? '—' : hp}
+          </ValueReturn>
           {hp !== null && max !== null && <span className="hp__of">of {max}</span>}
           {hp === null && <span className="hp__of">tap to set</span>}
         </button>

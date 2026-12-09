@@ -836,6 +836,23 @@
   background: none;
 }
 
+/* The fade on a value a refused or unanswered tap sent back (pst-8, `ValueReturn`): the press flash's tint behind it, to
+   none, once; no movement, no layout change. None under reduced motion, below. */
+.value-return {
+  border-radius: var(--radius);
+  animation: value-return var(--value-return) ease-out;
+}
+
+@keyframes value-return {
+  from {
+    background-color: var(--tint);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
 .sync-tag {
   white-space: nowrap;
   margin-inline-start: var(--space-1);
@@ -865,6 +882,8 @@
    own line under it, at the right (the lead's toast ruling, 2026-11-13). A short toast stays one line. */
 .toast__text {
   flex: 1 1 auto;
+  /* Balanced lines, so a last word such as "20." is never left alone (pst-13, corrected to balance: ⚑ 9, sitting B). */
+  text-wrap: balance;
 }
 
 /* The warning variant (K12, PK4b): its own line under the words; on the ink toast the sign and words take the toast's
@@ -1678,7 +1697,8 @@ details[open] > summary > .disclosure::before {
 /* Reduced motion: rings, bars and skeletons step or hold still. */
 @media (prefers-reduced-motion: reduce) {
   .skeleton__row,
-  .toast__bar {
+  .toast__bar,
+  .value-return {
     animation: none;
   }
 

@@ -96,7 +96,15 @@ export function lightOfWords(who: string, light: string, spell = false): string 
 export async function loadPartyLights(db: Db, campaignId: string): Promise<(Lit & { name: string; typeId: string | null })[] | null> {
   const [lights, actors] = await Promise.all([loadLights(db, campaignId), db.from('actors').select('id, name').eq('campaign_id', campaignId)]);
   if (!lights || actors.error) return null;
-  const names = new Map(((actors.data ?? []) as { id: string; name: string }[]).map((a) => [a.id, a.name]));
+  return readPartyLights(lights, (actors.data ?? []) as { id: string; name: string }[]);
+}
+
+/**
+ * The lit lights among these, each named with its character from `actors` (the actors the reader sees), with its
+ * light type's id. Pure: `loadPartyLights` and the players' Scene on the campaign store (perf P3a) share it.
+ */
+export function readPartyLights(lights: readonly CharacterLight[], actors: readonly { id: string; name: string }[]): (Lit & { name: string; typeId: string | null })[] {
+  const names = new Map(actors.map((a) => [a.id, a.name]));
   return lights.flatMap((l) => {
     const lit = asLit(l);
     return lit ? [{ ...lit, name: lightOfWords(names.get(l.actorId) ?? '', l.name, isCastLight(l)), typeId: l.typeId }] : [];

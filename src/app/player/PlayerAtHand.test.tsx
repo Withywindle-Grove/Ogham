@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { addP1Character, P1_CAMPAIGN } from '../../testing/layoutP1Character.ts';
+import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../../testing/layoutP1Character.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
 
@@ -69,6 +69,17 @@ function lightReadsFail(failing: () => boolean) {
 }
 
 const fenPack = JSON.parse(fixture) as Record<string, Record<string, unknown>[]>;
+
+/** The GM's view of Brannoch's Player tab, from the Players row's View sheet (as gmViewAsPlayer.test.tsx opens it). */
+async function inGmView(gm: string) {
+  world.signInAs(gm);
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
+  return user;
+}
 
 /** Brannoch, as the layout page's ?p1=1 makes him; `change` adjusts his pack lines before the screen opens. */
 async function brannoch(change: (lines: FakeWorld['tables']['inventory_lines']) => void = () => undefined) {
@@ -175,16 +186,15 @@ describe('the light in At hand (dec-13 C9)', () => {
     await user.click(within(section).getByRole('button', { name: 'Storm lantern' }));
     expect(within(await screen.findByRole('dialog', { name: 'Storm lantern' })).getByRole('button', { name: 'Unpin' })).toBeTruthy();
   });
-  // Purpose: a light that can't be read says so in its place in At hand, after the items, with no "Light" heading.
+  // Purpose: a light that can't be read says so in its place in At hand, after the items, with no "Light" heading. On a
+  // player's own screen the light comes in the campaign store's one read and cannot fail alone (perf P3b; no answer
+  // keeps the last content, pst-4): the light's own read is the GM's view of the player's, as here.
   it("says the light couldn't be read in its place in At hand, with no heading", async () => {
     lightReadsFail(() => true);
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     await addP1Character(world, { gm, sam, fenPack });
-    world.signInAs(sam);
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    await inGmView(gm);
     const atHand = await screen.findByRole('region', { name: 'At hand' });
     const alert = await within(atHand).findByRole('alert');
     expect(alert.textContent).toBe("Couldn't load the light. Check your connection and try again.");
@@ -195,16 +205,14 @@ describe('the light in At hand (dec-13 C9)', () => {
     expect(screen.queryByRole('heading', { name: 'Light' })).toBeNull();
   });
 
-  // Purpose: with nothing else at hand, the light that can't be read alone makes At hand.
+  // Purpose: with nothing else at hand, the light that can't be read alone makes At hand (in the GM's view of the
+  // player, where the light has its own read; above).
   it("makes At hand by itself with the light's error when nothing else is at hand", async () => {
     lightReadsFail(() => true);
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     await addP1Character(world, { gm, sam, fenPack, head: 'bare' });
-    world.signInAs(sam);
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    await inGmView(gm);
     const atHand = await screen.findByRole('region', { name: 'At hand' });
     expect(within(atHand).getByRole('heading', { name: 'At hand' })).toBeTruthy();
     expect(await within(atHand).findByRole('button', { name: 'Try again' })).toBeTruthy();

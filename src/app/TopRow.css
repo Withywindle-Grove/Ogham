@@ -153,3 +153,35 @@ body:has(.creation-step__bar--app) .top-row__back {
 .top-row__arrow {
   color: var(--ink);
 }
+
+/* The campaign store's "Catching up…" pill (pst-3; page 71, C1, C2): before the icons on a tablet, its sentence a
+   pop-up under it while open (the pop-up's colours, Dialog.css's; finding 7 leaves dark mode's edge as built). On a
+   phone it takes the title's place (pst-12, P3), so nothing under the bar moves when it comes or goes. */
+.top-row__pill {
+  position: relative;
+  display: inline-flex;
+}
+
+.top-row__pill .offline-pill,
+.top-row__pill-title .offline-pill {
+  white-space: nowrap;
+}
+
+.top-row__pill-title {
+  justify-self: center;
+  min-width: 0;
+}
+
+.top-row__pill > .catching-up-say {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 6;
+  width: max-content;
+  max-width: calc(var(--space-8) * 5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--popup);
+  color: var(--ink);
+  box-shadow: var(--shadow-popup);
+}

@@ -37,6 +37,7 @@
 //   RulePresetPreview: what a preset would change ("Creation method: Basic → Advanced"), the load method it moves,
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
+import { abilityWords, type RowKindredLine } from '../modules/library/kindredLines.ts';
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
 import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
@@ -159,6 +160,7 @@ export function RuleRow({
   manual = false,
   chapter,
   pageAndWhen,
+  gives = [],
 }: {
   name: string;
   /** What it does, in the pack's words (its `notes`). */
@@ -183,9 +185,17 @@ export function RuleRow({
   chapter?: 'tablet' | 'phone';
   /** In a setting's chapter: its page and when it can change, said in its ⓘ, not on the row (sitting C of #459). */
   pageAndWhen?: string;
+  /**
+   * The kindred abilities the rule gives (ka-1 to ka-7; 73-A1): one line each under the source line, as the reader
+   * gives them (kindredLines.ts `KindredReading`). None: no line.
+   */
+  gives?: readonly RowKindredLine[];
 }) {
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
+  // The line whose "and N more ›" pop-up is open (ka-7; 73-A2), by its place among `gives`.
+  const [more, setMore] = useState<number | null>(null);
+  const moreLine = more === null ? undefined : gives[more];
   const choose = (choiceId: string) => {
     if (blocked) return onBlocked?.(blocked);
     if (choiceId !== current) onChoose(choiceId);
@@ -243,6 +253,29 @@ export function RuleRow({
             )}
           </span>
         )}
+        {gives.map((line, index) => (
+          // The kindreds' names bold, a colon after each (ka-9, C1); a cut line ends in the quiet link (ka-3, fl-1).
+          <span key={index} className="rule-row__gives">
+            {`${line.words.opening} `}
+            {line.words.kindreds.map((k, at) => (
+              <Fragment key={at}>
+                {at > 0 && '; '}
+                <b>{k.name}</b>
+                {`: ${k.abilities}`}
+              </Fragment>
+            ))}
+            {line.words.more > 0 ? (
+              <>
+                {', '}
+                <button type="button" className="button-quiet button-quiet--inline rule-row__more" aria-haspopup="dialog" onClick={() => setMore(index)}>
+                  {`and ${line.words.more} more ›`}
+                </button>
+              </>
+            ) : (
+              '.'
+            )}
+          </span>
+        ))}
         {manual && (
           // Only "Run by hand ›" is a link (fl-1: underlined text goes somewhere); the rest is plain quiet text.
           <span className="rule-row__manual-line">
@@ -277,6 +310,29 @@ export function RuleRow({
             ))}
           </ul>
         </Dialog>
+      )}
+      {moreLine && (
+        // The whole list (ka-7; 73-A2, 73-P2): each kindred, then each ability with the pack's words (C5: the name alone
+        // when it has none). It writes nothing. A sheet from the foot on a phone on every screen that draws the row, a
+        // centred card from 700 px (pw-1).
+        <SheetScope.Provider value>
+          <Dialog label={moreLine.title} onClose={() => setMore(null)}>
+            {moreLine.gifts.map((gift) => (
+              <section key={gift.id} className="rule-gives" aria-label={gift.name}>
+                <h3 className="rule-gives__kindred">{gift.name}</h3>
+                {gift.abilities.map((ability) => {
+                  const words = abilityWords(ability.data);
+                  return (
+                    <p key={ability.name} className="rule-gives__ability">
+                      <b>{`${ability.name}.`}</b>
+                      {words && ` ${words}`}
+                    </p>
+                  );
+                })}
+              </section>
+            ))}
+          </Dialog>
+        </SheetScope.Provider>
       )}
     </div>
   );

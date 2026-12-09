@@ -16,8 +16,8 @@
 //   Something else…; each goes to the GM, who narrates.
 //   The overnight card (ST9): each morning in town, last night's lodging and its cost, and the statuses that changed
 //   overnight, until Got it. Costs are text until purses (M7b).
-import { useEffect, useId, useState } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -40,6 +40,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { registry } from './services.ts';
+import { usePlayersScene } from './useCampaignStore.ts';
 import './TownScreen.css';
 
 export interface TownActionsProps {
@@ -109,18 +110,28 @@ export function TownActions(props: TownActionsProps) {
   const show = useToast();
   const logVersion = useLogVersion();
   const [open, setOpen] = useState<Open>(props.stayOpen ? 'stay' : null);
-  const [requests, setRequests] = useState<Request[]>([]);
+  const [ownRequests, setRequests] = useState<Request[]>([]);
   const [version, setVersion] = useState(0);
+  // A player's own Scene reads the requests from the campaign store (perf P3c, #733), its newest 200 as the read below;
+  // the GM's view as the player keeps its own read (⚑ 17). After this device's own change it reads again at once.
+  const onStore = !isGm(user, campaign.id);
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  const stored = fromStore.value?.shared?.requests;
+  const storedMine = useMemo(() => (stored ? stored.filter((r) => r.actorId === character.id) : null), [stored, character.id]);
+  const requests = onStore ? (storedMine ?? ownRequests) : ownRequests;
+  const storeRetry = fromStore.retry;
+  const reread = () => (onStore ? storeRetry() : setVersion((v) => v + 1));
   // In the GM's view as the player, sending a request and choosing a lodging are the player's: a pop-up says so (pg32-6).
   const playerOnly = usePlayerOnly();
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void loadRequests(db, campaign.id, { limit: 200 }).then((found) => current && setRequests((found ?? []).filter((r) => r.actorId === character.id)));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, character.id, logVersion, version]);
+  }, [db, campaign.id, character.id, logVersion, version, onStore]);
 
   const buyers = shownServices(town, rules, 'sell');
   const shops = askShops(town, rules);
@@ -132,7 +143,7 @@ export function TownActions(props: TownActionsProps) {
   async function send(kind: 'sell' | 'lodging' | 'askGm', text: string, prompt: Record<string, unknown>, costText = '') {
     if (playerOnly.blocked('sendRequest')) return false;
     const done = await runCommand(registry, db, user, sendRequest, { character: asking, kind, text, costText, prompt });
-    setVersion((v) => v + 1);
+    reread();
     if (!done.ok) {
       show({ text: done.message, error: true });
       return false;
@@ -146,7 +157,7 @@ export function TownActions(props: TownActionsProps) {
   async function undoNewest(command: string) {
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, command));
     if (notUndone) show({ text: notUndone, error: true });
-    setVersion((v) => v + 1);
+    reread();
   }
 
   /**
@@ -163,7 +174,7 @@ export function TownActions(props: TownActionsProps) {
       return false;
     }
     const done = await runCommand(registry, db, user, askFor, { character: asking, text, day: readClock(props.now, props.units).day, prompt });
-    setVersion((v) => v + 1);
+    reread();
     if (!done.ok) {
       show({ text: done.message, error: true });
       return false;
@@ -174,7 +185,7 @@ export function TownActions(props: TownActionsProps) {
     const withdraw = async () => {
       const gone = await runCommand(registry, db, user, withdrawRequest, { request });
       if (!gone.ok) show({ text: gone.message, error: true });
-      setVersion((v) => v + 1);
+      reread();
     };
     show({ text: 'Sent to the GM', onUndo: () => void withdraw() });
     return true;
@@ -183,7 +194,7 @@ export function TownActions(props: TownActionsProps) {
   async function stayAt(key: string, name: string, rate: string) {
     if (playerOnly.blocked('stayHere')) return;
     const done = await runCommand(registry, db, user, chooseStay, { character: asking, stay: { listed: true, key, name, rate, at: props.now, town: town.name } });
-    setVersion((v) => v + 1);
+    reread();
     if (!done.ok) return show({ text: done.message, error: true });
     setOpen(null);
     show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoNewest(chooseStay.name) });
@@ -191,7 +202,7 @@ export function TownActions(props: TownActionsProps) {
 
   return (
     <section className="town-actions" aria-label={`In ${town.name}: ${character.name}`}>
-      <Overnight {...props} requests={requests} />
+      <Overnight {...props} requests={requests} storeAnswer={onStore ? (fromStore.value ?? null) : undefined} />
       {/* "In town" as three tiles (l5b-4, 54-7). "Where you stay" and the stay line are off the screen until lodging is
           drawn (finding 10): its pop-up and the command stay as built, opened only by `stayOpen`. */}
       <div className="town-actions__tiles">
@@ -529,8 +540,14 @@ function useSeen(): [string[], (key: string) => void] {
 }
 
 /** The overnight card (ST9): the morning's short card, until Got it (kept on this device, one per morning). */
-function Overnight({ db, user, campaign, town, character, now, units, requests }: TownActionsProps & { requests: Request[] }) {
+/**
+ * `storeAnswer` (a player's own Scene on the campaign store, perf P3c): the store's newest answer. The night's status
+ * changes are a history the store does not hold (it holds the statuses on now), so they keep their own read, made
+ * again with each answer of the store instead of each log version (every change ticks it); null: no answer yet.
+ */
+function Overnight({ db, user, campaign, town, character, now, units, requests, storeAnswer }: TownActionsProps & { requests: Request[]; storeAnswer?: object | null }) {
   const logVersion = useLogVersion();
+  const readKey = storeAnswer === undefined ? logVersion : storeAnswer;
   const morning = units ? morningOf(now, units) : null;
   const [seen, markSeen] = useSeen();
   const [changes, setChanges] = useState<StatusChange[] | null>(null);
@@ -543,7 +560,7 @@ function Overnight({ db, user, campaign, town, character, now, units, requests }
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, campaign.id, character.id, key, logVersion]);
+  }, [db, campaign.id, character.id, key, readKey]);
   if (!morning || !morning.showing || seen.includes(key) || changes === null) return null;
   const lines = overnightLines(stayFor(requests, character.id, town.name, morning.start), changes);
   if (lines.length === 0) return null;

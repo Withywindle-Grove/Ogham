@@ -13,15 +13,16 @@ import type { KeptBonusHp } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange } from '../core/undo.ts';
 import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
-import { bandSourceWords, bonusWords, burstWordsWithBonus, HP_BURST_MS, hpLine, readHpInput, setHp, shownHp, stepWithBonus } from '../modules/characters/hp.ts';
+import { bandSourceWords, bonusWords, burstWordsWithBonus, HP_BURST_MS, hpKey, hpLine, readHpInput, setHp, shownHp, stepWithBonus } from '../modules/characters/hp.ts';
 import { useBonusHpHeld } from './bonusHpHeld.ts';
 import { hpSegments } from '../modules/characters/play.ts';
 import { HP_MAX_FIELD, requestSheetChange } from '../modules/characters/sheetChanges.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { HpBox } from '../ui/HpBox.tsx';
-import { useToast } from '../ui/ToastHost.tsx';
+import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
+import { useTapState, wentBackSilently, wentBackWords } from './tapShown.tsx';
 import { whoMayChange } from './whoMayChange.ts';
 import { possessive } from '../core/nameWords.ts';
 
@@ -68,6 +69,9 @@ export function HpInPlace({
   onMaxSaved?: () => void;
 }) {
   const toast = useToast();
+  const swap = useToastSwap();
+  // A burst refused or unanswered (perf P7b): the figure fades as it goes back (pst-8); no waiting tag here (P7b ⚑ 2).
+  const hpTap = useTapState(db, character.campaignId, [hpKey(character.id)]);
   const own = useShownHp(character);
   const [hp, setHpShown] = shown ?? own;
   const [open, setOpen] = useState<'type' | 'max' | null>(null);
@@ -95,7 +99,8 @@ export function HpInPlace({
     if (!result.ok) {
       shownRef.current = before;
       setHpShown(before);
-      setError(result.message);
+      // Ruling 1's sentences, once the answer is in (P7b ⚑ 4): the pop-up still waits for it.
+      setError(wentBackWords(result));
       return false;
     }
     onSaved?.();
@@ -111,7 +116,8 @@ export function HpInPlace({
   // A burst: where it started (hit points and bonus), what its − taps took from each (the split, pp-33), its timer, and
   // once sent with the bonus, its write and that write's event (its Undo is the log's).
   // A burst begun while the bonus's end was unread leaves the band alone throughout (`unread`).
-  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; eventId?: string | null };
+  // Its toast's id, so a refusal turns that toast (pst-1).
+  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; eventId?: string | null; toastId?: number };
   const burstRef = useRef<Burst | null>(null);
   // Writes on their way (fix-hp-remount-race): while one is, the figure shown is newer than the character passed in.
   const outRef = useRef(0);
@@ -137,9 +143,16 @@ export function HpInPlace({
   async function send(burst: Burst, now: number): Promise<boolean> {
     const tookBonus = burst.fromBonus > 0;
     if (now === burst.start && !tookBonus) return true;
+    const sentAt = Date.now();
     const result = await sending(runCommand(registry, db, user, setHp, { character, hpCurrent: now, ...(tookBonus ? { bonusLeft: bonusRef.current } : {}) }));
     if (!result.ok) {
-      toast({ text: result.message, error: true });
+      // Refused or no answer (pst-1, pst-9): the burst's toast turns into the error toast in its place (a fresh one if
+      // it has gone), with no Undo; on something taken away, silently (pst-5).
+      if (!wentBackSilently(db, character.campaignId, [hpKey(character.id)], sentAt)) {
+        const refused = { text: wentBackWords(result), error: true };
+        if (burst.toastId === undefined) swap.show(refused);
+        else swap.turn(burst.toastId, refused);
+      }
       return false;
     }
     // The write's own event, kept for its Undo (as the caller's toast in MarchingOrder keeps its own).
@@ -204,21 +217,33 @@ export function HpInPlace({
       shownRef.current = start;
       setHpShown(start);
       restoreBonus(mine);
+      // A burst that went back (refused or no answer) changed nothing: its Undo does nothing, so it never reaches an
+      // earlier change (perf P7b).
       if (mine.fromBonus === 0) {
-        void sending(runCommand(registry, db, user, setHp, { character, hpCurrent: start })).then((result) => (result.ok ? onSaved?.() : toast({ text: result.message, error: true })));
+        void sending((async () => ((await mine.sent) === false ? null : runCommand(registry, db, user, setHp, { character, hpCurrent: start })))()).then((result) => {
+          if (result) undone(result);
+        });
         return;
       }
       void sending(
         (async () => {
-          await mine.sent;
+          if (!(await mine.sent)) return null;
           const eventId = mine.eventId ?? (await findLatestChange(db, character.campaignId, setHp.name, user.id, { table: 'actors', id: character.id }).then((f) => (f.kind === 'found' ? f.eventId : null)));
           if (!eventId) return { ok: false as const, message: "Couldn't undo that. Check your connection and try again." };
           return runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id });
         })(),
-      ).then((result) => (result.ok ? onSaved?.() : toast({ text: result.message, error: true })));
+      ).then((result) => {
+        if (result) undone(result);
+      });
     };
     const moves = next.hp !== start || next.bonus !== startBonus;
-    toast({ text: words.text, ...(words.split ? { detail: words.split } : {}), ...(moves ? { onUndo: undo } : {}) });
+    mine.toastId = swap.show({ text: words.text, ...(words.split ? { detail: words.split } : {}), ...(moves ? { onUndo: undo } : {}) });
+  }
+
+  /** An Undo's answer: saved, the character is read again; refused, the error toast in the refusals' words (pst-1). */
+  function undone(result: { ok: true } | { ok: false; reason?: string; message: string }) {
+    if (result.ok) onSaved?.();
+    else toast({ text: wentBackWords(result), error: true });
   }
 
   async function submit(event: FormEvent) {
@@ -296,6 +321,7 @@ export function HpInPlace({
         figureLabel={hp === null ? 'Hit points not set yet. Type them' : `Hit points ${hpLine(hp, max)}${bonus > 0 ? `, and ${bonus} bonus` : ''}. Type a value`}
         onFigure={() => void openType()}
         onStep={step}
+        returnedAt={hpTap.returnedAt}
         bonus={bonus > 0 ? { amount: bonus, source: held ? bandSourceWords(held, held.left ?? null, units) : '' } : null}
       />
       {/* No most recorded (N24): the number alone, no bar, and a quiet way to set it. */}

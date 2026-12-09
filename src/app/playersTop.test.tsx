@@ -295,6 +295,17 @@ async function openScene(who: string) {
   return user;
 }
 
+/** The GM's view of Wren's Scene, from the Players row's Scene door. */
+async function openGmViewScene(gm: string) {
+  world.signInAs(gm);
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await user.click(await screen.findByRole('button', { name: 'Open Wren’s scene' }));
+  return user;
+}
+
 const time = () => within(screen.getByRole('region', { name: 'Time' }));
 const facts = async () => within(await screen.findByRole('group', { name: 'Scene facts' }));
 const factNamed = async (label: string) => (await facts()).findByRole('button', { name: new RegExp(`^${label}:`) });
@@ -503,21 +514,16 @@ describe('a place with no encounters, for a player (G-27 piece B, dg-3; page 48,
 });
 
 describe('a new expedition (#883’s review)', () => {
-  // Purpose: what was shown on one expedition never names the next one's place or check, even when the reads fail on
-  // the new expedition (the last good read is kept only for the expedition it was read on).
+  // Purpose: what was shown on one expedition never names the next one's place or check. Since P3a a player's own
+  // Scene reads them in the same answer as the expedition (the campaign store), so the two can no longer fail apart: a
+  // read with no answer keeps the whole last answer (pst-4), and the next answer names the new expedition alone.
   it('forgets the last shown place and its check when the expedition changes', async () => {
     const { gm, sam, campaign, trip, moveTo, tag } = await table();
     await moveTo(JETTY, true);
     await openScene(sam);
     expect(await screen.findByRole('heading', { name: 'A jetty, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
-    // From now on the player's two reads fail.
     const real = world.db.rpc.bind(world.db);
-    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) => {
-      if (name !== 'known_places_campaign' && name !== 'encounter_check_for_players') return real(name as never, args as never);
-      const failed = Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
-      return Object.assign(failed, { setHeader: () => failed });
-    }) as never);
     // The GM ends that expedition and starts another.
     world.signInAs(gm);
     const row = world.tables.expeditions.find((x) => x.id === trip)!;
@@ -745,11 +751,21 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     expect(pop.queryByText('The rule.')).toBeNull();
   });
 
-  // Purpose (PL8, the local review): while the player's light can't be read, the Light pop-up has no Light button.
+  // Purpose (PL8, the local review): while the player's light can't be read, the Light pop-up has no Light button. On a
+  // player's own Scene the light comes in the campaign store's one read and cannot fail alone (perf P3b; no answer keeps
+  // the last content, pst-4): the light's own read is the GM's view of the player's Scene, as here. First, that the
+  // button is there through that door while the light reads (so its absence below is the failure's).
+  it('has the Light button in the GM’s view of the player’s Scene while the light reads', async () => {
+    const { gm } = await table({ rules: true, rushlights: true });
+    const user = await openGmViewScene(gm);
+    await user.click(await factNamed('Light'));
+    const pop = await sheet('Light');
+    expect(pop.getByRole('button', { name: 'Light' })).toBeTruthy();
+  });
   it('has no Light button while the light can’t be read', async () => {
-    const { sam } = await table({ rules: true, rushlights: true });
+    const { gm } = await table({ rules: true, rushlights: true });
     lightReadsFail();
-    const user = await openScene(sam);
+    const user = await openGmViewScene(gm);
     await user.click(await factNamed('Light'));
     const pop = await sheet('Light');
     expect(pop.queryByRole('button', { name: 'Light' })).toBeNull();

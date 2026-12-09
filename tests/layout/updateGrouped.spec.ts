@@ -9,11 +9,15 @@
 //   * Places in your campaigns: "1 takes the book’s new words", "2 keep your words", the mill "Book’s words changed."
 //     and the shed "2 parts players saw kept.", each with Compare; Reed Hollow named as Ada's;
 //   * Why it changed: three notes by date, then "4 more" folded;
-//   * a kind opened: the renames say who uses them; Items, over 50, has a find field that narrows the list;
+//   * a kind opened: the renames say who uses them; Items, over 50, has a find field that narrows the list, and a find
+//     that matches nothing reads "No item matches “quill”." with no list (sdq-3, frame 74-B1 of december/74), a list
+//     the find leaves empty is not drawn (74-B3), and a long find wraps (74-B2);
 //   * Compare: the GM's words beside the book's, the book's changed words underlined;
 //   * at 1180 × 820 and 375, light and dark; every target 44 px and 8 px apart, nothing sideways, no serious axe problem.
 //     Saves `test-results/layout-screens/update-grouped-*.png` (58-4), `update-places-*.png` (58-5),
-//     `update-kind-*.png` and `update-renamed-*.png` (58-4, a kind opened) and `update-compare-*.png` (58-6).
+//     `update-kind-*.png` and `update-renamed-*.png` (58-4, a kind opened), `update-find-one-list-*.png` (74-B3),
+//     `update-find-nothing-*.png` (74-B1) and
+//     `update-compare-*.png` (58-6).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -110,8 +114,9 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (58-4, critique 3): a kind opened lists its names; Items, over 50, has a find field that narrows it;
-      // the renames say who uses them.
+      // Purpose (58-4, critique 3; sdq-3): a kind opened lists its names; Items, over 50, has a find field that narrows
+      // it, a list it leaves empty not drawn (74-B3) and a find that matches nothing one line, "No item matches
+      // “quill”." (74-B1), a long one wrapping (74-B2); the renames say who uses them.
       test('a kind opens its list, with a find field over 50', async ({ page }) => {
         await openUpdate(page);
         await page.getByRole('button', { name: /^Items, (\d+ removed, )?9,999 new$/ }).click();
@@ -120,8 +125,24 @@ for (const size of [
         await expect(find).toBeVisible();
         await find.fill('token 9999');
         await expect(dialog.getByRole('listitem')).toHaveCount(1);
+        // sdq-3 (frame 74-B3): the Removed list matches nothing, so it is not drawn, its head included.
+        await expect(dialog.getByText('Removed', { exact: true })).toHaveCount(0);
+        await expect(dialog.getByRole('status')).toHaveText('');
+        await page.screenshot({ path: `test-results/layout-screens/update-find-one-list-${size.width}-${scheme}.png` });
         // Axe reads the pop-up narrowed to one row: 9,999 rows outlast its time, and every row is alike.
         expect(await accessibilityProblems(page)).toEqual([]);
+        // sdq-3 (frame 74-B1): a find that matches nothing shows one quiet line, no list and no head.
+        await find.fill('quill');
+        await expect(dialog.getByRole('status')).toHaveText('No item matches “quill”.');
+        await expect(dialog.getByRole('listitem')).toHaveCount(0);
+        await expect(dialog.getByText('New', { exact: true })).toHaveCount(0);
+        await page.screenshot({ path: `test-results/layout-screens/update-find-nothing-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        // sdq-3 (frame 74-B2): a long find with no space wraps inside the pop-up, nothing sideways at 375.
+        await find.fill('lanternwardenofthelongcinderroadsbeyondthereedmouthmarshes');
+        await expect(dialog.getByRole('status')).toContainText('No item matches');
+        expect(await layoutProblems(page)).toEqual([]);
         await find.fill('');
         await page.screenshot({ path: `test-results/layout-screens/update-kind-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

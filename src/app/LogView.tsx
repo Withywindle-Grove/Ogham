@@ -78,7 +78,9 @@ export function LogView({
         loadLog(db, campaignId, { verbose }),
         loadLogNames(db, campaignId, user.id),
         loadNotes(db, campaignId),
-        loadParty(db, campaignId),
+        // The party, for the note form's About chips: the full log's only. The Scene's "Recently" lines never show it,
+        // so they read none (perf P3f, #759).
+        recent === undefined ? loadParty(db, campaignId) : null,
         // The setting's coin names for the purse lines (December step 6b); without them a coin shows by its key.
         loadCampaignSetting(db, user.id, campaignId).catch(() => null),
       ]).then(
@@ -107,7 +109,7 @@ export function LogView({
       stop();
       if (pending.current) clearTimeout(pending.current);
     };
-  }, [db, campaignId, user.id, verbose, version]);
+  }, [db, campaignId, user.id, verbose, version, recent]);
 
   async function older() {
     if (!Array.isArray(events) || events.length === 0) return;
