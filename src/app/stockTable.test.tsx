@@ -246,4 +246,16 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     expect(within(entry).getByText('Uncommon')).toBeTruthy();
     expect(within(entry).getByText('12 heron')).toBeTruthy();
   });
+
+  // Purpose (cef-9; review of PR 713, nit 2): a thing with no price, no availability and nothing else opens to "Your
+  // setting says nothing more", not to its name alone.
+  it.fails('says nothing more for a thing with nothing to say', async () => {
+    seed([...SHORT, { id: 'reed-whistle', name: 'Reed whistle' }]);
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: 'Reed whistle' }));
+    const entry = await screen.findByRole('dialog');
+    expect(within(entry).getByText(/Your setting says nothing more/)).toBeTruthy();
+  });
 });
