@@ -12,7 +12,7 @@ import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modu
 import { groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { categoryWord } from '../modules/library/categoryWord.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
+import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { lineInPlay, offReasonOf, type CampaignSetting } from './campaignSetting.ts';
 import { asItem, equippedProblems, loadEquipContext, type EquipContext, type EquipSheet } from './EquipWarning.tsx';
@@ -390,7 +390,8 @@ export function CarrierItems({
                   // stack is looked for in everything the character carries.
                   // Its base rides along (pp-6, #561), so the rule die reads the category through it, as the class's list does.
                   const baseId = (line.details as Record<string, unknown>).baseId;
-                  const base = typeof baseId === 'string' && baseId ? (items.find((e) => e.packEntryId === baseId)?.data ?? null) : null;
+                  // Found as the equip check finds it (asItem's lookup): through a rename, else none.
+                  const base = entryByRef(setting?.all, 'item', baseId)?.data ?? null;
                   const item = { ...(entry?.data ?? {}), ...line.details, category: line.category, ...(base ? { base } : {}) };
                   const modes = atHand ? weaponModesOf(item) : null;
                   // The chosen mode is the line's own (Design on #569: shared and logged).
