@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 79, the look of the app, sitting A (part 1: the button fill and button groups). Drawn 2026-12-09, not approved.</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). New on this page, not ruled:
+     --button-fill (one value per option, A, B, C) and --button-press. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), the drawing's frame. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --gutter:var(--space-4);
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-phone-w:375px; --crop-popup-w:720px; --crop-col-w:520px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --danger:#9B1C1C; --tint:#EDEAE3; --button-fill:#FFFFFF; --button-press:var(--tint); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --danger:#F08A7E; --tint:#4A3A22; --button-fill:#1E1A16; --button-press:var(--tint); }
+  /* the three options */
+  .light.oA { --button-fill:#E9E5DC; --button-press:#DCD6CA; }
+  .dark.oA  { --button-fill:#3A342B; --button-press:#4A4237; }
+  .light.oB { --button-fill:#F3E6C9; --button-press:#E8D6AE; }
+  .dark.oB  { --button-fill:#3F3423; --button-press:#504129; }
+  .light.oC { --button-fill:#F4E4DF; --button-press:#E9D3CC; }
+  .dark.oC  { --button-fill:#42302A; --button-press:#523B33; }
+  .grey { filter:grayscale(1); }
+
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:var(--on-accent); }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:1180px; background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:var(--on-accent); margin:0 0 var(--space-1); }
+  .row { display:flex; gap:var(--space-5); flex-wrap:wrap; align-items:flex-start; margin-bottom:var(--space-5); }
+  table.sc { border-collapse:collapse; background:var(--sheet); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+
+  /* a crop at real size */
+  .crop { box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); padding:var(--space-5); }
+  .popup { box-sizing:border-box; width:var(--crop-popup-w); background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4) var(--space-5) var(--space-5); }
+  .counter { font-size:var(--text-14); color:var(--muted); letter-spacing:0.04em; text-transform:uppercase; }
+  .ptitle { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); margin:0 0 var(--space-3); }
+  .q { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-2); }
+  .x { float:right; width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-24); margin:calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; }
+
+  /* buttons */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--button-fill); color:var(--ink); box-shadow:var(--shadow-button); box-sizing:border-box; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); line-height:var(--line-heading); white-space:nowrap; }
+  .btn.small { font-family:var(--font-body); font-weight:var(--weight-bold); font-size:var(--text-16); }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:var(--on-accent); min-height:var(--tap-hp); padding:0 var(--space-5); }
+  .btn.press { background:var(--button-press); box-shadow:none; transform:translateY(1px); }
+  .btn.on { background:var(--selected); border-color:var(--selected-edge); box-shadow:inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge); }
+  .btn.warn { color:var(--danger); border-color:var(--danger); }
+  .btn.busy { opacity:0.75; }
+  .btn.sq { padding:0; width:var(--tap); }
+  .btn.round { padding:0; width:var(--tap); border-radius:var(--radius-pill); }
+  .btn.stack { flex-direction:column; gap:0; font-family:var(--font-body); font-weight:var(--weight-bold); font-size:var(--text-14); padding:var(--space-1) var(--space-2); }
+  .ans { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-2); }
+  .ans .btn { min-height:var(--tap-hp); }
+  .ic { width:var(--space-5); height:var(--space-5); display:inline-block; }
+  .ic svg { width:100%; height:100%; stroke:currentColor; fill:none; stroke-width:1.6; }
+
+  /* the place page column */
+  .col { box-sizing:border-box; width:var(--crop-col-w); background:var(--sheet); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-4); }
+  .crumbs { font-size:var(--text-14); color:var(--muted); }
+  .head { display:flex; align-items:center; gap:var(--space-2); margin:var(--space-2) 0 var(--space-3); }
+  .head .nm { flex:1; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .one { display:grid; margin-bottom:var(--space-3); }
+  .foot { display:flex; align-items:center; gap:var(--space-2); border-top:var(--line-hair) dotted var(--rule); padding-top:var(--space-3); }
+  .foot .sp { flex:1; text-align:right; font-size:var(--text-14); color:var(--muted); }
+  .eq3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--space-2); flex:1; }
+  .lines { font-size:var(--text-16); border-top:var(--line-hair) dotted var(--rule); padding:var(--space-2) 0; margin:0; }
+
+  /* states strip */
+  .states { display:flex; gap:var(--space-3); flex-wrap:wrap; align-items:flex-end; }
+  .states figure { margin:0; display:flex; flex-direction:column; gap:var(--space-1); align-items:flex-start; }
+  .states figcaption { font-size:var(--text-14); color:var(--muted); }
+
+  /* phone */
+  .ph { box-sizing:border-box; width:var(--device-phone-w); height:520px; background:var(--page); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); position:relative; overflow:hidden; }
+  .ph .dim { position:absolute; inset:0; background:rgb(0 0 0 / 35%); }
+  .ph .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--popup); border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-4) var(--gutter) var(--space-5); }
+  .ph .ans { grid-template-columns:1fr 1fr; }
+</style>
+</head>
+<body>
+
+<h1>Page 79 · The look of the app, sitting A · part 1: the button fill and button groups</h1>
+<div class="note">
+  <p><b>For Francis.</b> Today an ordinary button is filled with the sheet's own colour: white on a white card, and in dark mode a fill darker than the pop-up under it (F-007 part 4, F-008). This page draws three fills taken from the app's own colours, beside today's, on the two screens you named: the Surprise answers and the place page's buttons. Everything else stays as it is: the 1.5 px edge, the soft shadow, the Garamond label, the one accent button.</p>
+  <ul>
+    <li><b>A · Stone:</b> a warm grey, one step darker than the Surface.</li>
+    <li><b>B · Vellum:</b> a pale parchment gold, from the lantern-glow family (recommended).</li>
+    <li><b>C · Rose:</b> a pale tint of the accent red. It sits almost on top of the "chosen" colour (the Selected wash), so a chosen answer would be told apart by its red edge only.</li>
+  </ul>
+  <p>Part 2 (the toast and a bento trial) follows on this page after you pick a fill. Invented names only: "Mother Sedge", "3. The Sunken Mill".</p>
+</div>
+
+<!-- ============ 79-1 the Surprise answers ============ -->
+<h2>79-1 · The Surprise answers, tablet, light</h2>
+<div class="row">
+  <div><p class="cap">Today (white on white)</p>
+    <div class="crop light"><div class="popup"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+      <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+  <div><p class="cap">A · Stone</p>
+    <div class="crop light oA"><div class="popup"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+      <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+  <div><p class="cap">B · Vellum (recommended)</p>
+    <div class="crop light oB"><div class="popup"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+      <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+  <div><p class="cap">C · Rose</p>
+    <div class="crop light oC"><div class="popup"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+      <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+</div>
+
+<h2>79-1 D · The same, dark</h2>
+<div class="row">
+  <div><p class="cap">Today (darker than the pop-up)</p>
+    <div class="crop dark"><div class="popup"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+      <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+  <div><p class="cap">A · Stone</p>
+    <div class="crop dark oA"><div class="popup"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+      <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+  <div><p class="cap">B · Vellum (recommended)</p>
+    <div class="crop dark oB"><div class="popup"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+      <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+  <div><p class="cap">C · Rose</p>
+    <div class="crop dark oC"><div class="popup"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+      <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+</div>
+
+<!-- ============ 79-2 the place page ============ -->
+<h2>79-2 · The GM's place page, buttons in a card (fx3-4's rows), light and dark</h2>
+<template id="place">
+  <div class="col">
+    <div class="crumbs">The Fen Almanac › The Sunken Mill</div>
+    <div class="head"><span class="nm">3. The Sunken Mill</span><span class="btn sq" aria-label="Rest"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 18h16M6 18c0-5 3-9 6-9s6 4 6 9M12 9V5"/></svg></span></span><span class="btn pri">Move on</span></div>
+    <div class="two"><span class="btn"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H3zM21 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7z"/></svg></span>Knowledge</span><span class="btn"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v16M5 8h14M5 8l-3 6h6zM19 8l-3 6h6z"/></svg></span>Rules</span></div>
+    <div class="one"><span class="btn"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 19l7-14 7 14zM9 14h6"/></svg></span>Start encounter</span></div>
+    <p class="lines"><b>Millrace.</b> A narrow channel of black water runs under the wheel.</p>
+    <div class="foot"><span class="btn small">+ Piece</span><span class="btn small">+ Picture</span><span class="sp">4 of 4 shown</span><span class="btn small">Hide all</span></div>
+  </div>
+</template>
+<div class="row" id="r792"></div>
+<p class="cap">Top row light: today, B · Vellum. Bottom row dark: today, B · Vellum. Start encounter's own row is fx3-4 (fixes loop 3); this page changes only the fill.</p>
+
+<!-- ============ 79-3 states ============ -->
+<h2>79-3 · Every state of the button in B · Vellum, light and dark, and in grey</h2>
+<template id="states">
+  <div class="crop">
+    <div class="states">
+      <figure><span class="btn">Party</span><figcaption>Rest</figcaption></figure>
+      <figure><span class="btn press">Party</span><figcaption>Pressed</figcaption></figure>
+      <figure><span class="btn on">✓ Both</span><figcaption>Chosen</figcaption></figure>
+      <figure><span class="btn small">+ Piece</span><figcaption>Small</figcaption></figure>
+      <figure><span class="btn small warn">Remove</span><figcaption>Danger word</figcaption></figure>
+      <figure><span class="btn busy">Party</span><figcaption>Busy</figcaption></figure>
+      <figure><span class="btn sq">✎</span><figcaption>Icon</figcaption></figure>
+      <figure><span class="btn round">‹</span><figcaption>Round (es-5)</figcaption></figure>
+      <figure><span class="btn pri">Next</span><figcaption>The accent</figcaption></figure>
+    </div>
+  </div>
+</template>
+<div class="row" id="r793"></div>
+
+<!-- ============ 79-4 groups ============ -->
+<h2>79-4 · Button groups: one rule for a row of buttons (light, B · Vellum)</h2>
+<div class="row">
+  <div><p class="cap">G1 · Today: each button its own width and shape (icon over word beside icon beside word)</p>
+    <div class="crop light oB"><div class="col">
+      <div class="foot" style="border-top:none;padding-top:0"><span class="btn stack"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>+ Piece</span><span class="btn small">+ Picture</span><span class="btn stack"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 19l7-14 7 14zM9 14h6"/></svg></span>Start encounter</span></div>
+    </div></div></div>
+  <div><p class="cap">G2 · One rule: a group shares one height, one shape (icon beside word) and fills its row in equal widths</p>
+    <div class="crop light oB"><div class="col">
+      <div class="foot" style="border-top:none;padding-top:0"><div class="eq3"><span class="btn small">+ Piece</span><span class="btn small">+ Picture</span><span class="btn small">Hide all</span></div></div>
+    </div></div></div>
+</div>
+<div class="note"><p>Not drawn, on purpose: buttons joined into one bar with no gap. That is how the app draws a <i>choice</i> (the segmented control); a row of actions drawn the same way would read as "pick one".</p></div>
+
+<!-- ============ 79-P phone ============ -->
+<h2>79-P · Phone, 375 px: the Surprise sheet from the foot, B · Vellum (Claude approves the phone)</h2>
+<div class="row">
+  <div><p class="cap">Light</p><div class="ph light oB"><div class="dim"></div><div class="sheet"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+    <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+  <div><p class="cap">Dark</p><div class="ph dark oB"><div class="dim"></div><div class="sheet"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+    <div class="ans"><span class="btn">Party</span><span class="btn">Mother Sedge</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+  <div><p class="cap">Messy: a 40-letter name, light</p><div class="ph light oB"><div class="dim"></div><div class="sheet"><span class="x">✕</span><div class="counter">Encounter, stage 1 of 4</div><div class="ptitle">Surprise</div><div class="q">Who is surprised?</div>
+    <div style="display:grid;gap:var(--space-2)"><span class="btn" style="white-space:normal;text-align:center">Party</span><span class="btn" style="white-space:normal;text-align:center">The Drowned Miller's Three Grey Daughters</span><span class="btn">Both</span><span class="btn">Neither</span></div></div></div></div>
+</div>
+
+<!-- ============ measures ============ -->
+<h2>Measured contrast (WCAG ratio)</h2>
+<table class="sc">
+  <tr><th>Fill</th><th>Light value</th><th>Ink on it</th><th>Fill vs sheet / page / surface</th><th>Dark value</th><th>Ink on it</th><th>Fill vs pop-up / sheet</th></tr>
+  <tr><td>Today</td><td>#FFFFFF</td><td>17.9</td><td>1.00 / 1.05 / 1.13</td><td>#1E1A16</td><td>14.4</td><td>1.11 darker / 1.00</td></tr>
+  <tr><td>A · Stone</td><td>#E9E5DC</td><td>14.2</td><td>1.26 / 1.20 / 1.11</td><td>#3A342B</td><td>10.3</td><td>1.27 / 1.40</td></tr>
+  <tr><td>B · Vellum</td><td>#F3E6C9</td><td>14.5</td><td>1.24 / 1.18 / 1.09</td><td>#3F3423</td><td>10.2</td><td>1.28 / 1.42</td></tr>
+  <tr><td>C · Rose</td><td>#F4E4DF</td><td>14.5</td><td>1.23 / 1.18 / 1.09</td><td>#42302A</td><td>10.4</td><td>1.25 / 1.39</td></tr>
+</table>
+<div class="note">
+  <p><b>What the numbers say.</b> Text on every fill is far above 4.5:1. The edge (the control border) stays at its ruled 3:1 or more against every ground, so the button's outline is unchanged. In dark mode every new fill is <i>lighter</i> than the pop-up, as 06 asks ("depth comes from lighter surfaces"); today's is darker, which is the "black on black". In grey (79-3, third row) all three fills sit close to the Selected wash: a chosen button is told apart by its 2 px accent edge and its ✓, not by its fill. C makes that worst, because it is also the same hue.</p>
+  <p><b>Critique</b> (impeccable critique, condensed port, run by Claude on the rendered page before showing; Operate mode; heuristics 31/40: status 3, language 4, control 3, consistency 3, error prevention 3, recognition 3, efficiency 3, minimalism 3, recovery 3, help 3). Findings by number:</p>
+  <ol>
+    <li><b>High.</b> Today's button has no affordance on a white card (1.00:1 fill to ground) and goes darker than its pop-up in dark mode: it reads as a field or a hole. Any of A, B or C fixes it. Fix: one fill token, <code>--button-fill</code>, in light and dark (colorize, at token scale).</li>
+    <li><b>High.</b> C · Rose is the Selected wash's own hue and luminance (1.02:1). A row with one chosen answer reads as "all chosen" at a glance. Fix: do not pick C unless the Selected wash changes with it.</li>
+    <li><b>Medium.</b> B · Vellum borrows the gold of the lit-light glow, which on a GM tab means "something waits". The fill is far paler than the glow and never glows, so the risk is small, but a reader may link them. Fix: keep the glow the only saturated gold; the fill stays pale.</li>
+    <li><b>Medium.</b> A · Stone fixes the affordance but stays grey: it answers F-008 and not F-007 part 4 ("livened up"). On a Surface ground (a fold row, the rail) it is close to the ground (1.11).</li>
+    <li><b>Low.</b> On a Surface ground every fill is close (1.09 to 1.11); the 1.5 px edge carries the shape there, as today.</li>
+    <li><b>Low.</b> The danger word stays readable on B (6.6:1 light, 5.0:1 dark), and muted text on B too (5.8:1, 5.3:1).</li>
+    <li><b>Low.</b> G1's mixed shapes (icon over word beside icon beside word) make one card look assembled. G2 (one height, one shape, equal widths) is calmer; four or more buttons turn into a list by B19.</li>
+  </ol>
+  <p>Glyph icons (✎, ‹, ✓) and the rest icon are drawing stand-ins: the app's icon set (<code>src/ui/iconSet.ts</code>) draws the real ones.</p>
+  <p><b>Phone audit</b> (impeccable audit, 375 px): two answers a row; a name that does not fit turns the answers into a list (06, B19), drawn as "Messy"; every target 44 px or more with 8 px between; no change to the sheet from the foot. Approved by Claude when Francis picks the fill.</p>
+  <p><b>Not checked:</b> the real app's every screen (the sweep's scout lists them); Windows high-contrast mode.</p>
+</div>
+
+<script>
+  // Fill the paired frames from their templates (one drawing, four themes); the drawing only.
+  function put(rowId, tplId, classes) {
+    const row = document.getElementById(rowId), tpl = document.getElementById(tplId);
+    for (const [label, cls] of classes) {
+      const d = document.createElement('div');
+      d.innerHTML = '<p class="cap">' + label + '</p>';
+      const wrap = document.createElement('div'); wrap.className = 'crop ' + cls;
+      wrap.appendChild(tpl.content.cloneNode(true));
+      if (tplId === 'states') { wrap.className = cls; }
+      d.appendChild(wrap); row.appendChild(d);
+    }
+  }
+  put('r792', 'place', [['Today, light', 'light'], ['B · Vellum, light', 'light oB'], ['Today, dark', 'dark'], ['B · Vellum, dark', 'dark oB']]);
+  put('r793', 'states', [['Light', 'light oB'], ['Dark', 'dark oB'], ['Light, in grey', 'light oB grey'], ['Dark, in grey', 'dark oB grey']]);
+</script>
+</body>
+</html>
