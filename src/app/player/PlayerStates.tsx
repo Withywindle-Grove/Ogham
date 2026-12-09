@@ -37,15 +37,16 @@ export function PlayerStateLine({ state }: { state: PlayerState }) {
       </div>
     );
   }
+  // The offline words as built; Try again beside the line as for no-answer (#807, frame 71-D3).
   return (
-    <>
+    <div className="player-state-line">
       <p className="form-error" role="alert">
         Couldn’t open this character. Check your connection and try again.
       </p>
       <button type="button" className="button-secondary" onClick={state.onTryAgain}>
         Try again
       </button>
-    </>
+    </div>
   );
 }
 

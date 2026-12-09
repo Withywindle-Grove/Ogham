@@ -13,6 +13,7 @@
 //      focus on the line.
 //   5. Each at 1,180 × 820 and 375, light and dark: nothing runs past the screen, no target under 44 px (the back link's
 //      too, finding 10), nothing too small (layoutProblems), and no serious accessibility problem.
+//   6. On a tablet the Error line runs across both columns, Try again beside it at the right (D1 to D3; #807).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -40,6 +41,24 @@ async function readsFromNow(page: Page, mode: 'hold' | 'none' | 'refuse') {
     (window as unknown as { harnessReads?: string }).harnessReads = m;
     window.dispatchEvent(new Event('focus'));
   }, mode);
+}
+
+/**
+ * Purpose 6 (#807): on a tablet the Error line stands across the content's full width, over both columns, with Try again
+ * beside it at the right (frames D1 to D3), not under it in the first column.
+ */
+async function lineAcross(page: Page, words: string) {
+  const line = await page.getByRole('alert').filter({ hasText: words }).boundingBox();
+  const again = await page.getByRole('button', { name: 'Try again' }).boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(line && again).toBeTruthy();
+  if (!line || !again) return;
+  // Beside: Try again starts after the line ends, at the content's right edge, and shares the line's row.
+  expect(again.x).toBeGreaterThanOrEqual(line.x + line.width);
+  expect(again.y).toBeLessThan(line.y + line.height);
+  expect(again.x + again.width).toBeGreaterThan(width * 0.9);
+  // Across: the line runs past the middle of the screen, into the right column's room.
+  expect(line.x + line.width).toBeGreaterThan(width * 0.75);
 }
 
 async function checked(page: Page, shot: string) {
@@ -94,6 +113,7 @@ for (const size of SIZES) {
         await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
         await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
         await expect(page.getByText(/Check your connection/)).toHaveCount(0);
+        if (tablet) await lineAcross(page, 'The server didn’t answer.');
         await checked(page, `71-${tablet ? 'D1-no-answer-with-content-tablet' : 'P4-no-answer-375'}-${scheme}`);
       });
 
@@ -102,6 +122,7 @@ for (const size of SIZES) {
         await expect(page.getByRole('alert').filter({ hasText: 'The server didn’t answer.' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
         await expect(page.getByRole('region', { name: 'Vitals' })).toBeHidden();
+        if (tablet) await lineAcross(page, 'The server didn’t answer.');
         await checked(page, `71-D2-no-answer-nothing-yet-${tablet ? 'tablet' : '375'}-${scheme}`);
       });
 
@@ -109,6 +130,7 @@ for (const size of SIZES) {
         await open(page, size.width, size.height, scheme, 'offline');
         await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t open this character. Check your connection and try again.' })).toBeVisible();
         await expect(page.getByText('The server didn’t answer.')).toHaveCount(0);
+        if (tablet) await lineAcross(page, 'Couldn’t open this character.');
         await checked(page, `71-D3-offline-words-kept-${tablet ? 'tablet' : '375'}-${scheme}`);
       });
 

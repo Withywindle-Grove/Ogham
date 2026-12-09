@@ -6,7 +6,7 @@
 //   * + Map's two commands: the GM uploads the copy (an asset of kind map, the GM's alone) and ties it to the place, in
 //     the log; Undo unties it and the place asks for the map again; a player reads nothing of the copy;
 //   * the tie takes only a map of the place's own campaign.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, STALE, STALE_CODE, type CurrentUser } from '../../core/commands.ts';
 import { packPicturePath, splitPackPicturePath } from '../../core/files.ts';
@@ -176,6 +176,29 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
     expect(asked[0]).toBeDefined();
     expect(asked[1]).toBe(asked[0]);
     expect(asked[2]).not.toBe(asked[1]);
+  });
+
+  // Purpose (#808): when the storage can't list the pack's pictures, the read has no stamp to go by, so it skips the
+  // cache with a fresh address each time and still answers with the picture.
+  it('a failed list still reads the picture, at a fresh address each time', async () => {
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: world.addPerson('wren@lantern.example', 'Wren'), campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    const asked: (string | undefined)[] = [];
+    const from = world.db.storage.from.bind(world.db.storage);
+    (world.db.storage as { from: unknown }).from = (bucket: string) => {
+      const real = from(bucket);
+      return {
+        ...real,
+        list: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }),
+        download: (path: string, options?: { cacheNonce?: string }) => (asked.push(options?.cacheNonce), real.download(path, options)),
+      };
+    };
+    const now = vi.spyOn(Date, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(2000);
+    const chartFile = new Blob(['the chart'], { type: 'image/png' });
+    world.files.set('pack-files/pack-marsh/harbour-chart', chartFile);
+    expect(await loadPackPicture(world.db, 'pack-marsh/harbour-chart')).toBe(chartFile);
+    expect(await loadPackPicture(world.db, 'pack-marsh/harbour-chart')).toBe(chartFile);
+    now.mockRestore();
+    expect(asked).toEqual(['1000', '2000']);
   });
 
   // Purpose: + Map stores the copy as the campaign's map, the GM's alone, ties it to the place and logs the tie;

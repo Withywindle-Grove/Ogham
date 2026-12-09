@@ -597,6 +597,16 @@
   margin: 0;
 }
 
+/* Landscape tablet: the Error line stands over the content's full width, above both columns (#807; D1 to D3), and the
+   sections column spans its row too, so the line's row is only as tall as the line. */
+.player--wide > .player__error-top {
+  grid-column: 2 / -1;
+}
+
+.player--wide:has(> .player__error-top) > .player__side {
+  grid-row: span 2;
+}
+
 /* The pill's sentence on a phone (pst-12, P3t): the page's first line, in its flow, so it covers no row. */
 .catching-up-say--flow {
   margin: 0;
