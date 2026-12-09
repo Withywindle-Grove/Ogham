@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, 16:02 UTC). No interview: everything below was ruled at sitting A. Seams: proposed on a card, see Further Notes, "Seams".
+status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, 16:02 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams").
 loop: encounter steps (loop 6 of Francis's order, 8 Dec; one spec)
 parent: #853
 rulings: docs/design/rulings/encounter-steps-a-2026-12-09.md (es-1 to es-5); 09 lines in docs/09-new/claude-project-thread-wmp66n.md. Earlier rulings read with them: enc-13, enc-14, enc-17, enc-23, SB-1, SB-3, SB-6 (encounter loop A); elb-5 (encounter loop B); fx2-18 to fx2-22 (Spread pages); cef-1 to cef-11 (the book format)
@@ -136,7 +136,7 @@ Part of this is pack data, not the app: the sheets already show a step's rule wo
 
 ## Further Notes
 
-**Seams** (proposed to Francis on a card, 9 Dec): three, the same as encounter loops A and B less the database one: seam 1 the readers, seam 3 the drawn screens, seam 4 the real-browser layout suite. No new seam.
+**Seams** (agreed by Francis on 2026-12-09: "Yes, the three seams"): three, the same as encounter loops A and B less the database one: seam 1 the readers, seam 3 the drawn screens, seam 4 the real-browser layout suite. No new seam.
 
 **Order.** ES1 first. ES2 and ES3 share no file with each other; ES4 shares `SpreadPages` with ES2's pop-up, so ES4 goes before ES2 or with it. Builds start after encounter loop B merges (it changes `distanceOf`'s mode, EB3) and after fixes loop 2 is on `main`.
 
