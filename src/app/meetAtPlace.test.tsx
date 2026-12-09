@@ -163,6 +163,23 @@ describe('Start encounter on the place card', () => {
     expect(world.tables.place_pieces.length).toBe(pieces);
   });
 
+  // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, "Who do they meet?" opens as the centred card, never the Side
+  // panel at the right.
+  it.fails('opens Who do they meet? as the centred card on a tablet', async () => {
+    const t = await table({
+      playerView: { text: SHED_WORDS },
+      contents: [
+        { statBlockId: 'bog-lurker', count: 2, appearance: 'Grey shapes under the duckweed.' },
+        { statBlockId: 'mud-crab', count: 4, appearance: 'Crabs scuttle in the mud.' },
+      ],
+    });
+    const tap = scene(t);
+    await tap.click(await within(foot()).findByRole('button', { name: 'Start encounter' }));
+    const pick = await screen.findByRole('dialog', { name: /Who do they meet\?/ });
+    expect(pick.className).toContain('dialog--centred');
+    expect(pick.className).not.toContain('dialog--side');
+  });
+
   // Purpose (sitting C, C2 "A"): a dice count is kept as the book writes it: a place's "Bog lurker ×1d4" is met with
   // its count, and the card's Detail row reads "Bog lurker, 1d4" for the GM to roll.
   it('keeps a dice count on the card, as the book writes it', async () => {

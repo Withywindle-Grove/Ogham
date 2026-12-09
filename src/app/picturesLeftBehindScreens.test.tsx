@@ -291,6 +291,18 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
 
   // Purpose (⚑ C-3): an Update from a .zip with a picture missing opens IM1b, "Updated", with the same Undo at its
   // foot's start, "Add it…" kept as the accent; tapped, the Update is undone and the toast says so.
+  // Purpose (FX3-3, #813; fx3-7): an imported pack's card opens as the centred card on a tablet and the PC, never the
+  // Side panel at the right; it is the Sheet, so on a phone it rises from the foot and its foot asks for the toast above
+  // it, as every sheet's does.
+  it.fails('IM1b opens as the centred card, the sheet from the foot on a phone', async () => {
+    await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
+    const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
+    expect(panel.className).toContain('dialog--centred');
+    expect(panel.className).toContain('dialog--sheet');
+    expect(panel.className).not.toContain('dialog--side');
+    expect(within(panel).getByRole('button', { name: 'Undo' }).parentElement!.getAttribute('data-toast-above')).toBe('');
+  });
+
   it('IM1b after an Update has the same Undo', async () => {
     const user = await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
     const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });

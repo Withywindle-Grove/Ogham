@@ -283,6 +283,20 @@ describe("the players' town: a place's sheet (K1)", () => {
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
+  // Purpose (FX3-3, #813; fx3-7): the players' place in town opens as the centred card on a tablet and the PC, never
+  // the Side panel beside the rail; it is the Sheet, so on a phone it rises from the foot.
+  it.fails('opens as the centred card, the sheet from the foot on a phone', async () => {
+    const t = await table();
+    t.list({ 'place:chapel': { name: 'The Lantern Chapel' } });
+    await t.eye(CHAPEL, 'description');
+    open(t);
+    await userEvent.click(await within(await known()).findByRole('button', { name: 'Open 1. The Lantern Chapel' }));
+    const card = await sheetOf('1. The Lantern Chapel');
+    expect(card.className).toContain('dialog--centred');
+    expect(card.className).toContain('dialog--sheet');
+    expect(card.className).not.toContain('dialog--side');
+  });
+
   // Purpose (54-5 D, 54-3c; finding 1): a closed place says "Closed today." on its row and under its sheet's heading.
   it('says Closed today on a closed place’s row and in its sheet', async () => {
     const t = await table();
