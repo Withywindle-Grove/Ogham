@@ -225,7 +225,7 @@ describe('the Update preview (frame 56-5, #318)', () => {
     name: 'The Sunken Mill',
     campaignName: 'The Marsh Road',
     shownKept: 0,
-    compare: [{ label: 'What the players see', mine: 'A tall mill, its wheel still.', book: [{ text: 'A tall mill ', changed: false }, { text: 'on stilts.', changed: true }] }],
+    compare: () => [{ label: 'What the players see', mine: 'A tall mill, its wheel still.', book: [{ text: 'A tall mill ', changed: false }, { text: 'on stilts.', changed: true }] }],
     ...over,
   });
 

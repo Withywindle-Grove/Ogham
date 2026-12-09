@@ -320,7 +320,7 @@ export const deletePack = defineCommand({
 export interface PackUpdated {
   packId: string;
   updateId: string;
-  /** Campaigns using the pack whose GM is someone else: their places stay as they are. A count, never a name (2a). */
+  /** Campaigns using the pack whose GM is someone else: their places stay as they are. A count, never a name (2a). Kept on purpose: the ruling of 2026-12-03 in the decisions log, and #382. */
   otherCampaigns: number;
 }
 

@@ -29,7 +29,8 @@ export interface KeptPlaceLine {
   campaignName: string;
   /** Parts players saw that keep their words (p58-10); 0 for a place the GM edited. */
   shownKept: number;
-  compare: ComparePart[];
+  /** Compare's parts, worked out when Compare opens: the preview lists every kept place, and few are opened (#568, 5). */
+  compare: () => ComparePart[];
 }
 
 /** The preview's places: none of the three lists drawn means no Places section (58's Empty state). */
@@ -55,7 +56,7 @@ export function updatePlaces(places: readonly CampaignPackPlace[], before: reado
   const keptPlaces = new Map(places.filter((p) => keptOf.has(p.id)).map((p) => [p.id, p]));
   const kept = summary.kept.flatMap((k) => {
     const place = keptPlaces.get(k.placeId);
-    return place ? [{ placeId: k.placeId, name: k.name, campaignName: place.campaignName, shownKept: k.shownKept, compare: comparePlace(place, k.entry) }] : [];
+    return place ? [{ placeId: k.placeId, name: k.name, campaignName: place.campaignName, shownKept: k.shownKept, compare: () => comparePlace(place, k.entry) }] : [];
   });
   return { refreshed, refreshedIn: [...new Set(refreshed.map((r) => r.campaignName))], kept, others: [...others] };
 }

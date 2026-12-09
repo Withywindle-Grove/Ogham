@@ -79,6 +79,18 @@ describe('loadMadePlaces: the places an Update reaches', () => {
     expect(place?.pictures).toEqual([{ position: 1, after: 1 }]);
   });
 
+  // Purpose (#568, item 4): a stored piece of a kind the app doesn't know reads as 'other', as the place's own card
+  // reads it, rather than passing on a kind no list holds. The real table's check refuses such a row today; the test
+  // adds it by hand, as an older app might meet a kind a later migration adds.
+  it('reads a piece of an unknown kind as other', async () => {
+    world.tables.place_pieces.push({ id: 'odd-1', campaign_id: marsh, place_id: 'place-mill', kind: 'riddle', body: 'A reed whistles.', lead: '', position: 1, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, version: 1, created_at: '2026-12-02T10:00:00Z' });
+    const place = (await loadMadePlaces(world.db, 'pack-fen', priya))?.places[0];
+    expect(place?.pieces.map((p) => [p.kind, p.text])).toEqual([
+      ['description', 'A tall mill.'],
+      ['other', 'A reed whistles.'],
+    ]);
+  });
+
   // Purpose: a read that fails gives null, so the preview says it couldn't load and the Update writes nothing.
   it('gives null when a read fails', async () => {
     const dropped = { data: null, error: { message: 'offline' } };

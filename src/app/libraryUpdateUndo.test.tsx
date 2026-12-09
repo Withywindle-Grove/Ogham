@@ -39,6 +39,25 @@ const almanac = (version: string, items: Record<string, unknown>[]) =>
     { type: 'application/json' },
   );
 
+// Passes every rpc through, and notes each import_pack call's arguments and the request id its event tag carried (the
+// id the command's events share: an Update's is the id its Undo must name).
+const watchImports = () => {
+  const real = world.db.rpc.bind(world.db) as unknown as (...args: unknown[]) => Record<string, unknown>;
+  const sent: { args: unknown; requestId: string }[] = [];
+  vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+    const call = real(name, args) as { setHeader?: (header: string, value: string) => unknown };
+    const set = call.setHeader?.bind(call);
+    if (name === 'import_pack' && set) {
+      call.setHeader = (header, value) => {
+        sent.push({ args, requestId: (JSON.parse(atob(value)) as { requestId: string }).requestId });
+        return set(header, value);
+      };
+    }
+    return call;
+  }) as unknown as typeof world.db.rpc);
+  return sent;
+};
+
 const entries = () =>
   world.tables.library_entries
     .filter((e) => e.removed !== true)
@@ -62,6 +81,7 @@ describe("an Update's Undo (#317)", () => {
     await screen.findByRole('heading', { name: 'Sedge Almanac is in your library.' });
     const asImported = entries();
 
+    const sent = watchImports();
     await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac('2', [{ id: 'rope', name: 'Rope, tarred', slots: 2 }, { id: 'eel-trap', name: 'Eel trap' }]));
     // No "?" since #318 (frame 56-5).
     await screen.findByRole('heading', { name: 'Update Sedge Almanac' });
@@ -69,10 +89,12 @@ describe("an Update's Undo (#317)", () => {
     expect(await screen.findByText('Sedge Almanac was updated.')).toBeTruthy();
     expect(entries()).toEqual(['eel-trap: Eel trap', 'marsh-folk: Marsh folk', 'rope: Rope, tarred']);
 
-    const sent = vi.spyOn(world.db, 'rpc');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe('1'));
-    expect(sent.mock.calls.find(([name]) => name === 'import_pack')?.[1]).toMatchObject({ meta: { undo_places_of: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
+    // The Undo names the Update's own id (the one its import_pack call carried), not just any id.
+    expect(sent).toHaveLength(2);
+    expect(sent[0]!.requestId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sent[1]!.args).toMatchObject({ meta: { undo_places_of: sent[0]!.requestId } });
     expect(entries()).toEqual(asImported);
     expect(asImported).toEqual(['bog-bell: Bog bell', 'marsh-folk: Marsh folk', 'rope: Rope']);
     // The removed entry's hidden note came back with it, kept apart as before.

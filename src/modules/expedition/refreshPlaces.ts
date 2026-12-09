@@ -7,7 +7,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import type { PackEntry } from '../library/packFile.ts';
-import type { PackPieceKind } from './placeFromPack.ts';
+import { PIECE_KINDS, type PieceKind } from './placePlay.ts';
 import { placesRefreshed, type StoredPackPiece, type StoredPackPlace } from './placeRefresh.ts';
 
 /** A place made from a pack as stored, with its campaign and the versions its refresh is written over (one changed since is refused). */
@@ -29,6 +29,12 @@ export interface PackPlaces {
 }
 
 /**
+ * A stored kind the app knows; any other reads as 'other', as the place's own card reads it (placePlay). Safe only while
+ * the table's check and `PIECE_KINDS` hold the same list: the "did the GM edit this place?" test compares the kind.
+ */
+const pieceKind = (kind: string): PieceKind => PIECE_KINDS.find((known) => known === kind) ?? 'other';
+
+/**
  * The one read of the places an Update reaches, for its preview and for the Update itself (review of #476): the places
  * made from the pack in the campaigns using it where this person is the GM and that are not retired, as
  * `private.refresh_places` reaches them; and the pack's places as stored. A piece counts as shown once any group has
@@ -41,6 +47,7 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
     allRows((from, to) => db.from('library_entries').select('id, pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').order('id').range(from, to)),
   ]);
   if (links.error || gmOf.error || !stored) return null;
+  // True: the table's check keeps an entry's data an object (`jsonb_typeof(data) = 'object'`, m3_library).
   const before = stored.map((e): PackEntry => ({ kind: 'location', packEntryId: e.pack_entry_id, name: e.name, data: (e.data ?? {}) as Record<string, unknown> }));
   const mine = new Set(gmOf.data.map((m) => m.campaign_id));
   const reached = links.data.filter((l) => mine.has(l.campaign_id) && !l.campaigns?.retired_at);
@@ -81,7 +88,7 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
     }
     of.pieces.push({
       id: p.id,
-      kind: p.kind as PackPieceKind,
+      kind: pieceKind(p.kind),
       text: p.body,
       ...(p.lead ? { lead: p.lead } : {}),
       gm: { value: p.gm_value, trigger: p.gm_trigger, statLine: p.gm_stat_line },

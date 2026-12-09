@@ -37,6 +37,26 @@ const mireRules = (version: string, items: Record<string, unknown>[], name = 'Mi
     type: 'application/json',
   });
 
+// Passes every rpc through, and notes each import_pack call's arguments and the request id its event tag carried (the
+// id the command's events share: an Update's is the id its Undo must name).
+const watchImports = (world: { db: { rpc: unknown } }) => {
+  const fake = world.db as unknown as { rpc: (...args: unknown[]) => Record<string, unknown> };
+  const real = fake.rpc.bind(fake);
+  const sent: { args: unknown; requestId: string }[] = [];
+  vi.spyOn(fake, 'rpc').mockImplementation(((name: string, args: unknown) => {
+    const call = real(name, args) as { setHeader?: (header: string, value: string) => unknown };
+    const set = call.setHeader?.bind(call);
+    if (name === 'import_pack' && set) {
+      call.setHeader = (header, value) => {
+        sent.push({ args, requestId: (JSON.parse(atob(value)) as { requestId: string }).requestId });
+        return set(header, value);
+      };
+    }
+    return call;
+  }) as never);
+  return sent;
+};
+
 // Purpose: an Update run from a campaign's Setting rules shows the toast "<pack> was updated." with Undo, and a tap on
 // Undo puts the pack back as it was: its version, the entry it changed, the entry it dropped (a character's, so kept,
 // marked removed, its hidden note kept apart) back as before, and the entry it added gone. (That both are logged is the
@@ -47,19 +67,22 @@ it("an Update from Setting rules offers Undo, and Undo puts the pack and its kep
   const before = entries();
   const tap = userEvent.setup();
 
+  const sent = watchImports(world);
   await update(tap, 'Mire Rules', mireRules('2', NEWER));
   await waitFor(() => expect(world.tables.packs[0]?.version).toBe('2'));
   expect(entries()).toEqual(['bog-bell: Bog bell (kept)', 'eel-trap: Eel trap', 'rope: Rope, tarred']);
   const toast = await screen.findByText('Mire Rules was updated.');
   expect(toast).toBeTruthy();
 
-  const sent = vi.spyOn(world.db, 'rpc');
   await tap.click(screen.getByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(world.tables.packs[0]?.version).toBe('1'));
   expect(entries()).toEqual(before);
   // The Undo names the Update it undoes (#382, review of #476): the places' old words come back from its events, not
   // from a refresh run backwards.
-  expect(sent.mock.calls.find(([name]) => name === 'import_pack')?.[1]).toMatchObject({ meta: { undo_places_of: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
+  // It is the Update's own id (the one its import_pack call carried), not just any id.
+  expect(sent).toHaveLength(2);
+  expect(sent[0]!.requestId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(sent[1]!.args).toMatchObject({ meta: { undo_places_of: sent[0]!.requestId } });
   // The dropped entry's hidden note came back with it, kept apart as before.
   const bell = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-bell');
   expect(JSON.stringify(bell?.data)).not.toContain(SECRET);

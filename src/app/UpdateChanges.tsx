@@ -127,7 +127,7 @@ function ComparePlace({ place }: { place: KeptPlaceLine }) {
       <div className="library__compare">
         <p className="library__compare-head library__compare-head--top">Your words</p>
         <p className="library__compare-head library__compare-head--top">The book’s new words</p>
-        {place.compare.map((part) => (
+        {place.compare().map((part) => (
           <section key={part.label} className="library__compare-part" aria-label={part.label}>
             <p className="label library__compare-label">{part.label}</p>
             <div>
