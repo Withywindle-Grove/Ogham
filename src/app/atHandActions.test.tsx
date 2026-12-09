@@ -261,6 +261,19 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     for (const text of gripRows) expect(text).toMatch(/1d4−1/);
   });
 
+  // Purpose (review of #784, finding 5; #561): in play the rule's every-weapon die reads the item's category through its
+  // base, as the class's list does: an heirloom on a weapon base takes the rule's die.
+  it.fails('an item on a weapon base, its own category not a weapon one, takes the rule’s die in play', async () => {
+    fenWorld([{ name: 'Fen heirloom', extra: { category: 'heirloom', equipped: true, item_data: { baseId: 'fen-spear', weapon: { damage: '1d8' } } } }]);
+    world.tables.library_entries.push(
+      { id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen', name: 'Fen', data: { id: 'fen', name: 'Fen', attack: { weaponDamage: '1d4' } } },
+      { id: 'entry-fen-spear', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'fen-spear', name: 'Fen spear', data: { id: 'fen-spear', name: 'Fen spear', category: 'weapon', weapon: { damage: '1d6' } } },
+    );
+    await openPack();
+    expect(row(/^Fen heirloom/).textContent).toContain('1d4');
+    expect(row(/^Fen heirloom/).textContent).not.toContain('1d8');
+  });
+
   it('Attack opens the Attack sheet; Fire one spends one through item.use, logged, Undo in the toast', async () => {
     fenWorld([bow(), arrows('Reed arrows', 'reed-arrows', 18)]);
     const user = await openPack();

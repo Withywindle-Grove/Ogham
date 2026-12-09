@@ -14,6 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { setStock } from '../modules/requests/shopStock.ts';
+import { resetStock } from '../modules/requests/shopStock.ts';
 import type { StockShop } from '../modules/requests/stockTable.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -169,6 +170,23 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(stateOf('A coil of rope')).toBe('A coil of rope, stocked today'));
     expect(within(rowOf(SHORT[4]!.name)).getByRole('radio', { name: 'Not in stock' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  // Purpose (review of #784, finding 1): Reset's Undo takes back this Reset, even when the first row it could name is
+  // already on "?" from an earlier Reset (the database writes no event on a row the Reset leaves as it is).
+  it.fails('Undo on a Reset puts back what this Reset changed, with a row already on "?" first', async () => {
+    seed(SHORT);
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'rope', day: 1, answer: 'in' });
+    await runCommand(registry, world.db, gm(), resetStock, { campaignId: campaign, serviceId: 'stall', day: 1, itemIds: ['rope'] });
+    await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'spyglass', day: 1, answer: 'in' });
+    show();
+    const user = userEvent.setup();
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: "Reset today's stock" }));
+    await screen.findByText(/^Stock reset:/);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'spyglass').map((r) => r.answer)).toEqual(['in']));
+    expect(world.tables.shop_stock.filter((r) => !r.undone && r.item_id === 'rope').map((r) => r.answer)).toEqual(['undecided']);
   });
 
   // Purpose (seam 1): the table and the ask card show the same answer: what the ask card's flip writes (stock.set for the
