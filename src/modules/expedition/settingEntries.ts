@@ -83,3 +83,34 @@ export function contentsHpOf(line: unknown): number | null {
   const hp = line.hp;
   return typeof hp === 'number' && Number.isInteger(hp) && hp >= 0 ? hp : null;
 }
+
+/** A ref as a line writes it: "<meta.id>:<id>", or the bare id (EB5: the GM's screens carry it in a line's key). */
+export const refWords = (ref: SettingRef): string => (ref.pack !== null ? `${ref.pack}:${ref.id}` : ref.id);
+
+/** A ref read back from its words (`refWords`): "<meta.id>:<id>" or a bare id. Null for none. */
+export const refFromWords = (kind: SettingKind, written: string): SettingRef | null => settingRefOf({ [FIELDS[kind].ref]: written }, kind);
+
+/**
+ * Whether a ref's pack is attached (EB5): a bare id always is (its own pack, or any); a ref naming a pack by its
+ * `meta.id` only when an attached pack has that id. An entry of a pack not attached shows no row (69-14 D).
+ */
+export const isAttached = (ref: SettingRef, packs: readonly SettingPack[]): boolean => ref.pack === null || packs.some((p) => words(p.refId) === ref.pack);
+
+/**
+ * Each entry of `kind` by the words a ref names it with across packs, "<meta.id>:<id>" (EB5), for a pack that has a
+ * `meta.id`: the key a find's `itemRef` is looked up by beside the bare ids. An old id another entry `replaces` is
+ * found by `settingEntryOf`, not here.
+ */
+export function settingKeysOf<E extends SettingEntry>(packs: readonly SettingPack[], entries: readonly E[], kind: SettingKind): [string, E][] {
+  const refIds = new Map(packs.flatMap((p) => (words(p.refId) ? [[p.packId, words(p.refId)] as const] : [])));
+  return entries.flatMap((e) => (e.kind === kind && refIds.has(e.packId) ? [[`${refIds.get(e.packId)}:${e.packEntryId}`, e] as [string, E]] : []));
+}
+
+/** A stat block's data with a contents line's own hit points in place of its own (EB5, 69-14 B): the number alone. */
+export function withOwnHp(data: Record<string, unknown>, hp: number | null): Record<string, unknown> {
+  if (hp === null) return data;
+  // In the block's own place: its `hp`, else its `hpAverage` (the order of figures is the pack's), else at the end.
+  const at = 'hp' in data ? 'hp' : 'hpAverage' in data ? 'hpAverage' : null;
+  const out = Object.fromEntries(Object.entries(data).flatMap(([key, value]): [string, unknown][] => (key === at ? [['hp', String(hp)]] : key === 'hp' || key === 'hpAverage' ? [] : [[key, value]])));
+  return at ? out : { ...out, hp: String(hp) };
+}

@@ -122,7 +122,8 @@ function coinRow(entry: Record<string, unknown>, index: number, text: string, se
 }
 
 function thingRow(entry: Record<string, unknown>, index: number, text: string, items: ReadonlySet<string>): ThingRow {
-  const id = words(entry.itemId);
+  // An `itemRef` names the setting's item (EB5): "<meta.id>:<id>", found in `items` by those words.
+  const id = words(entry.itemId) || words(entry.itemRef);
   const qty = whole(entry.qty) && entry.qty >= 1 ? entry.qty : 1;
   const magic = magicItemOf(entry);
   const row: ThingRow = { kind: 'thing', entry: index, text, itemId: id && items.has(id) ? id : null, worth: worthOf(entry.value), valuedAs: treasureValueOf(entry), qty, magic: magic?.name ?? null, noticed: magic?.noticed || null };
@@ -134,7 +135,7 @@ function thingRow(entry: Record<string, unknown>, index: number, text: string, i
 function rowsOf(entry: Record<string, unknown>, index: number, setting: readonly Denomination[], items: ReadonlySet<string>): HoardRow[] {
   const text = plainLinks(words(entry.text));
   const hasCoins = isObject(entry.coins);
-  const isThing = !!words(entry.itemId) || !hasCoins || entry.value !== undefined;
+  const isThing = !!words(entry.itemId) || !!words(entry.itemRef) || !hasCoins || entry.value !== undefined;
   return [...(isThing ? [thingRow(entry, index, text, items)] : []), ...(hasCoins ? [coinRow(entry, index, text, setting)] : [])];
 }
 
