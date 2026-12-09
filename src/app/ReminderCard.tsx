@@ -132,7 +132,7 @@ export function ReminderCard({
   /** What brought it: "Next turn", "3 turns", "1 week"; null after a reload. */
   title: string | null;
   card: CardLine[];
-  /** For "next at turn 16" (an expedition under way). */
+  /** For "next at turn 16" (an expedition under way); `startedAt` is where the step count starts (`stepsFromOf`, EB7). */
   stepSeconds: number | null;
   startedAt: number | null;
   stepWord: string;

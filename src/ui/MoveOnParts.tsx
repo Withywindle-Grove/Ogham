@@ -235,6 +235,8 @@ export interface WayMove {
   takes: string;
   /** "Encounter check, 1 in 6.", "a roll on Encounters in the harbour." (`thenWords`); none when no check is asked. */
   then?: string | null;
+  /** A crossing's change of method, "to Wilderness, as The Shingle Beach is played." (EB7; 69-18 A); none without one. */
+  changes?: string | null;
   obstacle?: ObstacleView | null;
 }
 
@@ -257,6 +259,7 @@ function MoveSummary({ move, askedBy }: { move: WayMove; askedBy?: string }) {
       {askedBy && line('players', 'Asked by', `${askedBy}.`)}
       {line('clock', 'Takes', move.takes)}
       {move.then && line('encounter-check', 'Then', <DiceWords>{move.then}</DiceWords>)}
+      {move.changes && line('journey', 'Changes', move.changes)}
     </dl>
   );
 }

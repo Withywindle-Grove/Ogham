@@ -1884,6 +1884,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -1901,6 +1902,7 @@ export type Database = {
           session_id?: string | null
           started_at?: number
           started_by?: string | null
+          steps_from?: number | null
           summary?: Json | null
           undone?: boolean
           updated_at?: string
@@ -1918,6 +1920,7 @@ export type Database = {
           session_id?: string | null
           started_at?: number
           started_by?: string | null
+          steps_from?: number | null
           summary?: Json | null
           undone?: boolean
           updated_at?: string
@@ -5384,6 +5387,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -5803,6 +5807,33 @@ export type Database = {
         }
         Returns: Json
       }
+      change_expedition_method: {
+        Args: { expedition: string; mode_id: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          ended_at: number | null
+          ended_safe: boolean | null
+          id: string
+          mode: string
+          safe_paths: boolean
+          session_id: string | null
+          started_at: number
+          started_by: string | null
+          steps_from: number | null
+          summary: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+          who_went: string[]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       choose_party_group: {
         Args: { actor: string; to_group?: number }
         Returns: {
@@ -6144,6 +6175,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -6329,6 +6361,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -6702,6 +6735,7 @@ export type Database = {
         Args: {
           by_seconds: number
           campaign: string
+          mode_id?: string
           place: string
           rest?: Json
           seen_version?: number
@@ -8156,6 +8190,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -8182,6 +8217,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string
@@ -8549,6 +8585,7 @@ export type Database = {
           session_id: string | null
           started_at: number
           started_by: string | null
+          steps_from: number | null
           summary: Json | null
           undone: boolean
           updated_at: string

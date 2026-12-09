@@ -188,6 +188,11 @@ export interface MoveOnRead {
    * asks for no check (`intoNoneOf`).
    */
   farChains: Map<string, ChainEntry[]>;
+  /**
+   * The chain of the place the party is at (the place, then the places it sits in): its Area, for whether a move crosses
+   * into another (EB7, `crossingOf`).
+   */
+  hereChain: ChainEntry[];
   /** The GM's switches on places' rules (a place's own check in force or not). */
   switches: RuleSwitch[];
   /** The pack marks the place the party is at a way out (`wayOutHere`): Move on's list ends with "End expedition" (B10). */
@@ -362,10 +367,10 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   }
   const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
   const chainIds = [...throughIds, ...farIds];
-  const [switches, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
-  if (!switches || chains.some((c) => c === null)) return null;
+  const [switches, hereChain, ...chains] = await Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, hereEntry, oldIdsReads), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
+  if (!switches || !hereChain || chains.some((c) => c === null)) return null;
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));
   const throughs = chainOfId(throughIds, 0);
   const farChains = chainOfId(farIds, throughIds.length);
-  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways, farEnds, groups: Math.max(1, groups.size), throughs, farChains, switches, wayOut, hereArea, players, playersUnread };
+  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways, farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread };
 }

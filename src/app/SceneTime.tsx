@@ -39,6 +39,9 @@ import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type 
 import { askRequests, escapePromptOf, loadRequests } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
+import { METHOD_WORDS } from '../core/moveWords.ts';
+import { chainAreaOf } from '../modules/expedition/areas.ts';
+import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { moveOn as placeMoveOn } from '../modules/expedition/placeMove.ts';
 import { useSticky } from './stickyState.ts';
 import { groupName, groupsOf, type GroupOf } from '../core/partyGroups.ts';
@@ -115,6 +118,8 @@ import {
   setSessionNumber,
   shownAgainWords,
   stepUnit,
+  stepsFromOf,
+  changeMethod,
   timeWords,
   type Expedition,
   type ProcedureSummary,
@@ -280,7 +285,7 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
@@ -1103,7 +1108,7 @@ export function SceneTime({
     // SC-g6-3 (ruled B, 2026-11-03): the countdown restarts where the move starts, so the next rest falls due a rest
     // period on; the log line names it as the strip counts it ("next rest due turn 20").
     const nextDueAt = rest ? result.from + rest.every : null;
-    const nextDue = nextDueAt !== null && perStep ? { at: nextDueAt, unit: stepWord, number: elapsedSteps(nextDueAt, expedition.startedAt, perStep) } : null;
+    const nextDue = nextDueAt !== null && perStep ? { at: nextDueAt, unit: stepWord, number: elapsedSteps(nextDueAt, stepsFromOf(expedition), perStep) } : null;
     // Camp (D20): a move into a new day applies the evening's camps in the same request (one Undo), and the card gets
     // the morning's camp line: the fire out and the bundles used, who didn't eat, how the night went.
     const dayOf = (at: number) => (perStep && mode?.pace === 'day' ? Math.max(0, elapsedSteps(at, expedition.startedAt, perStep) - 1) : -1);
@@ -1150,7 +1155,7 @@ export function SceneTime({
         : null;
     const days = morning ? travelDayStarts(morning) : [];
     const moved = moving
-      ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: result.to - result.from, clock, way: moving.way, rest: applying ? restArg(applying) : null })
+      ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: result.to - result.from, clock, way: moving.way, rest: applying ? restArg(applying) : null, method: moving.method?.id ?? null })
       : await act(command as ClockCommand, {
           campaignId: campaign.id,
           clock,
@@ -1212,7 +1217,8 @@ export function SceneTime({
       // Next turn's Undo is in the toast (mc-57; the band has no Undo button, st-1): on the last day's toast, else on
       // one that names the step reached; a Move on's names where the party moved ("Moved to The jetty.").
       dayWords.forEach((text, i) => show(i === dayWords.length - 1 ? { text: said(quiet(text)), onUndo: undo } : { text }));
-      if (dayWords.length === 0 && moving) show({ text: said(quiet(`${title}.`)), onUndo: undo });
+      // A crossing (EB7; 69-17, 69-18 B): "Moved to 0. Arrival. Now exploring by Wilderness."; the move's one Undo puts the method back too.
+      if (dayWords.length === 0 && moving) show({ text: said(`${quiet(`${title}.`)}${moving.method ? ` ${METHOD_WORDS.now(moving.method.name)}` : ''}`), onUndo: undo });
       else if (dayWords.length === 0 && mode) {
         const reached = stepOfLine(expeditionLine(mode, expedition, result.to, units), mode.name);
         show({ text: said(quiet(`${reached.charAt(0).toUpperCase()}${reached.slice(1)}.`)), onUndo: undo });
@@ -1278,7 +1284,7 @@ export function SceneTime({
 
   const stepWord = mode ? stepUnit(mode, units) : 'turn';
   const nextWords = (line: CardLine) =>
-    line.nextAt !== null && perStep && expedition ? `next at ${stepWord} ${elapsedSteps(line.nextAt, expedition.startedAt, perStep)}` : null;
+    line.nextAt !== null && perStep && expedition ? `next at ${stepWord} ${elapsedSteps(line.nextAt, stepsFromOf(expedition), perStep)}` : null;
 
   async function record(line: CardLine, outcome: 'hit' | 'miss') {
     if (!line.check) return;
@@ -1609,7 +1615,7 @@ export function SceneTime({
         if (!made) return false;
         placeId = made.id;
       }
-      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true };
+      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null };
       return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn });
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
@@ -1996,6 +2002,12 @@ export function SceneTime({
         {(expedition || inTown) && (switches?.activeNight || usesSwitch('activeNight')) && (
           <MenuItem icon="darkness" onClick={() => void flipSwitch('activeNight', !switches?.activeNight)}>
             {switches?.activeNight ? `${ACTIVE_NIGHT}: On` : `${ACTIVE_NIGHT}: Off`}
+          </MenuItem>
+        )}
+        {/* The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): its own pop-up, a pick acts at once with Undo. */}
+        {expedition && (
+          <MenuItem icon="journey" onClick={() => setAsking('method')}>
+            Exploration method…
           </MenuItem>
         )}
         {/* Set time… folded into Advance by… (B12): forward by an amount, or a chosen time as a correction. */}
@@ -2479,7 +2491,7 @@ export function SceneTime({
                 title={cardTitle}
                 card={[line]}
                 stepSeconds={perStep}
-                startedAt={expedition?.startedAt ?? null}
+                startedAt={expedition ? stepsFromOf(expedition) : null}
                 stepWord={stepWord}
                 pace={mode?.pace ?? 'turn'}
                 single={{ accent: accentOn(id), clearable: cardClearable }}
@@ -2627,6 +2639,25 @@ export function SceneTime({
     setWherePicked(null);
     show({ text: `Started an expedition: ${departMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.backShown)}`, onUndo: () => void undoNewest('expedition.start') });
   }
+  // The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): "Exploration method…" in the band's ⋯ opens Depart's own
+  // switch (the grid, fx2-24) in a pop-up, a sheet from the foot on a phone, over the name of the Area the party is in
+  // (else the band's heading). A pick acts at once: one line, a toast "Now exploring by Dungeon." with Undo; the step
+  // count starts again at 1. The method in force again closes it and changes nothing. It holds until the next crossing.
+  const methodNow = mode ? (methods.find((m) => m.id === mode.id) ?? null) : null;
+  async function changeMethodTo(id: string) {
+    setAsking(null);
+    const picked = methods.find((m) => m.id === id);
+    if (!expedition || !picked || picked.id === methodNow?.id) return;
+    const done = await act(changeMethod, { campaignId: campaign.id, expedition, mode: picked.id });
+    if (done) show({ text: METHOD_WORDS.now(picked.name), onUndo: () => void undoNewest('expedition.method') });
+  }
+  const methodDialog = asking === 'method' && gm && expedition && (
+    <SheetScope.Provider value>
+      <Dialog label="Exploration method" over={chainAreaOf(placeChain)?.name ?? bandHeadingNow} onClose={() => setAsking(null)}>
+        <ButtonRow label="Exploration method" grid options={methods.map((m) => ({ value: m.id, label: m.name }))} value={methodNow?.id ?? null} onChange={(id) => void changeMethodTo(id)} />
+      </Dialog>
+    </SheetScope.Provider>
+  );
   // The picked place on the sheet (DP1): its name, a Location's with its key ("1. The Jetty") and its Area under it.
   const whereShown = !wherePicked ? null : wherePicked.kind === 'pack' ? { name: keyedName(wherePicked.place.key, wherePicked.place.name), area: packPlaces ? departAreaName(packPlaces, wherePicked.place) : null } : { name: placeText, area: null };
   const departDialog = asking === 'depart' && gm && !expedition && (
@@ -2802,6 +2833,7 @@ export function SceneTime({
       {whyDialog}
       {remindersDialog}
       {departDialog}
+      {methodDialog}
       {weatherSheet}
       {dateSheet}
       {numberSheet}
@@ -2860,7 +2892,7 @@ export function SceneTime({
 
   return (
     <section className="time-strip" aria-label="Time">
-      {gm && !compact && <OfferMover mover={mover} check={moveCheck} />}
+      {gm && !compact && <OfferMover mover={mover} check={moveCheck} method={expedition ? { current: expedition.mode, modes: exploration.modes, methods } : null} />}
       {gm && gmBand}
       {!gm && playersBand}
       {/* The town switches' line stays until the sun and moon tile replaces it (plan S6). */}
@@ -2927,7 +2959,7 @@ export function SceneTime({
               // Once today's weather is in (from anyone's device), its line leaves the card (A8).
               card={cardItemsShown}
               stepSeconds={perStep}
-              startedAt={expedition?.startedAt ?? null}
+              startedAt={expedition ? stepsFromOf(expedition) : null}
               stepWord={stepWord}
               pace={mode?.pace ?? 'turn'}
               roll={cardRoll}
@@ -3070,7 +3102,7 @@ export function SceneTime({
             <EncounterTables
               key={tablesOpen === 'hit' && hit ? hit.result.id : 'explore'}
               title={tablesOpen === 'hit' && hit ? `${hit.line.name}, Hit` : 'Encounter tables'}
-              meta={expedition && perStep ? `${stepWord.charAt(0).toUpperCase()}${stepWord.slice(1)} ${elapsedSteps(now, expedition.startedAt, perStep)}` : undefined}
+              meta={expedition && perStep ? `${stepWord.charAt(0).toUpperCase()}${stepWord.slice(1)} ${elapsedSteps(now, stepsFromOf(expedition), perStep)}` : undefined}
               context={tablesOpen === 'hit' && hit ? `${hit.line.name}, Hit` : 'Rolled by hand'}
               list={(tablesOpen === 'hit' ? hitList : exploreList).rows}
               missing={(tablesOpen === 'hit' ? hitList : exploreList).missing}
@@ -3644,9 +3676,12 @@ function FullRestPanel({
   );
 }
 
-/** Offers the GM's full strip's mover and the move's check to Move on (sceneMove.tsx), anew each render; draws nothing. */
-function OfferMover({ mover, check }: { mover: SceneMover; check: MoveCheck | null }) {
-  useSceneMoverListener(mover, check);
+/**
+ * Offers the GM's full strip's mover, the move's check and the expedition's method (EB7) to Move on (sceneMove.tsx),
+ * anew each render; draws nothing.
+ */
+function OfferMover({ mover, check, method }: { mover: SceneMover; check: MoveCheck | null; method: MethodNow | null }) {
+  useSceneMoverListener(mover, check, method);
   return null;
 }
 
@@ -3654,4 +3689,4 @@ function OfferMover({ mover, check }: { mover: SceneMover; check: MoveCheck | nu
 type ClockCommand = typeof advanceTime | typeof advanceTimeBy | typeof nextPartOfDay;
 
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
-type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean } };
+type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null } };
