@@ -6,7 +6,7 @@ rulings: docs/design/rulings/device-copy-a-2026-12-09.md (dc-1 to dc-5); 09 line
 intents: docs/intents/speed-device-copy-2026-12-09.md (PR 872); measurements in grimoire-notes scratch/performance-2026-12-09/notes.md
 mockups: december/80-device-copy-sitting-a.html, approved 2026-12-09 (Francis the tablet, "Approve as drawn"; Claude the phone); december/71-perf-states-sitting-a.html, approved 2026-12-06 (every slow, refused, waiting and emptied state)
 depends on: the speed batch (`docs/intents/speed-batch-2026-12-09.md`, PR 872), item 8 (the signed-in person read from the device), for start-up under 1 s only; everything else stands alone
-order: DC1 #884 now; DC2 #886 after the speed batch's SB-4 and SB-5 (same store file); DC4 #887, DC5 #889, DC6 #891, DC7 #892, DC8 #894 at once after #884; DC3 #895 after #886 (its 1 s target after SB-7). Builds start after fixes loop 2 is on `main`
+order: DC1 #884 now; DC2 #886 after the speed batch's SB-4 #882 and SB-5 #883 (same store file); DC4 #887, DC5 #889, DC6 #891, DC7 #892, DC8 #894 at once after #884; DC3 #895 after #886 (its 1 s target after SB-7 #890). Builds start after fixes loop 2 is on `main`
 migrations: none intended. A ticket that finds it needs one stops and reports (no migration in a cloud thread; Home One runs any)
 ---
 
