@@ -2,9 +2,10 @@
 // of scan-then-post, so a text that fails the scan never reaches GitHub. Ogham is public (scripts/pr-text-scan.mjs).
 //
 // Usage: npm run pr-text:post -- <number> <file> [--append <heading> | --replace]
-// - Plain: the file becomes the body, unless the body on GitHub holds appended sections (a "## #<n>" heading, as
-//   `--append "#<n>"` writes, or "## Open flags"): then it refuses and posts nothing, since the plain post would wipe
-//   every ticket's status (retro of encounter loop B, finding 7: a spec's text was blank for a minute at sitting C).
+// - Plain: the file becomes the body, unless the body on GitHub holds an appended section (a "## #<n>" heading, as
+//   `--append "#<n>"` writes, or "## Open flags") that the file does not: then it refuses and posts nothing, since the
+//   post would wipe a ticket's status (retro of encounter loop B, finding 7: a spec's text was blank for a minute at
+//   sitting C). A file that keeps every such heading (the whole body, edited) posts as before.
 // - --replace: the file becomes the body, whatever the body holds.
 // - --append <heading>: the current body is fetched, "## <heading>" and the file are added at its end, and every
 //   "Gallery pictures expected to change:" line is joined into one on the first one's place (the CI reads one;
@@ -171,7 +172,7 @@ export function appendSection(body, heading, text) {
 
 /**
  * The headings of a body's appended sections: "## #<n>…" (as `--append "#<n>"` writes them) and "## Open flags".
- * A plain post refuses to replace a body that holds one (retro of encounter loop B, finding 7).
+ * A plain post refuses to drop one (retro of encounter loop B, finding 7).
  */
 export function appendedSections(body) {
   return String(body ?? '')
@@ -238,9 +239,10 @@ export function run(argv, deps = {}) {
       return 1;
     }
     if (args.heading === undefined && !args.replace) {
-      const sections = appendedSections(gh(['api', endpoint, '--jq', '.body // ""']));
+      const kept = new Set(appendedSections(text));
+      const sections = appendedSections(gh(['api', endpoint, '--jq', '.body // ""'])).filter((heading) => !kept.has(heading));
       if (sections.length > 0) {
-        error(`pr-text:post: the body of #${args.number} holds appended sections (${sections.join(', ')}); a plain post would wipe them.`);
+        error(`pr-text:post: the body of #${args.number} holds appended sections the file drops (${sections.join(', ')}); a plain post would wipe them.`);
         error('Add a section with --append <heading>, or give --replace to replace the whole body; nothing was posted.');
         return 1;
       }

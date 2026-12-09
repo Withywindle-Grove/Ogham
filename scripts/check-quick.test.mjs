@@ -167,9 +167,12 @@ describe('the quick check runs the tests that import a changed file first', () =
     ];
     const changed = ['src/testing/fakeLantern.ts', 'src/warden.ts', 'src/c.test.ts'];
     expect(directTests(changed, tests, () => true, 2)).toEqual(['src/b.test.ts', 'src/c.test.ts']);
-    expect(widelyImported(changed, tests, 2)).toEqual({ wide: ['src/testing/fakeLantern.ts'], deferred: 3 });
+    expect(widelyImported(changed, tests, 2)).toEqual({
+      wide: ['src/testing/fakeLantern.ts'],
+      importers: ['src/a.test.ts', 'src/b.test.ts', 'src/c.test.ts'],
+    });
     expect(directTests(changed, tests, () => true, 3)).toEqual(['src/a.test.ts', 'src/b.test.ts', 'src/c.test.ts']);
-    expect(widelyImported(changed, tests, 3)).toEqual({ wide: [], deferred: 0 });
+    expect(widelyImported(changed, tests, 3)).toEqual({ wide: [], importers: [] });
   });
 });
 

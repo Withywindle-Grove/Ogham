@@ -142,21 +142,21 @@ export function coveringDbTests(changed, tests) {
 export const WIDE_IMPORTERS = 40;
 
 /**
- * The changed code files that more than `limit` files in `tests` ({ path, text }) import directly, and how many test
- * files those importers come to: { wide: string[] (sorted), deferred: number }. A changed file such as fakeDb.ts,
+ * The changed code files that more than `limit` files in `tests` ({ path, text }) import directly, and those
+ * importers: { wide: string[], importers: string[] }, both sorted. A changed file such as fakeDb.ts,
  * imported by about 400 test files, made the unbudgeted step run for 28 minutes (retro of encounter loop B, finding 5).
  */
 export function widelyImported(changed, tests, limit = WIDE_IMPORTERS) {
   const wide = [];
-  const deferred = new Set();
+  const all = new Set();
   for (const path of changed.filter((p) => CODE_EXT.test(p)).sort()) {
     const importers = coveringDbTests([path], tests);
     if (importers.length > limit) {
       wide.push(path);
-      for (const importer of importers) deferred.add(importer);
+      for (const importer of importers) all.add(importer);
     }
   }
-  return { wide, deferred: deferred.size };
+  return { wide, importers: [...all].sort() };
 }
 
 /**
@@ -279,7 +279,9 @@ async function main() {
   }
   const unitTests = [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)];
   const direct = directTests(paths, unitTests);
-  const { wide, deferred } = widelyImported(paths, unitTests);
+  const { wide, importers } = widelyImported(paths, unitTests);
+  // Only those not already run above are left to the budgeted step (review of #922: the count took them all).
+  const deferred = importers.filter((path) => !direct.includes(path)).length;
   for (const path of wide) console.log(`\ncheck:quick: ${path} has more than ${WIDE_IMPORTERS} direct test importers: they go to the budgeted step`);
   const directArgs = ['vitest', 'run', '--maxWorkers=1'];
   const directName = `tests that import a changed file, or changed (${direct.length} files, no time limit)`;
@@ -327,7 +329,8 @@ async function main() {
     console.log('\nDatabase tests that cover your change (CI runs them; read their assertions):');
     for (const path of covering) console.log(`  ${path}`);
   }
-  const wideWords = deferred > 0 ? `, ${deferred} test files of ${wide.length} widely imported files left to the budgeted step` : '';
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  const wideWords = deferred > 0 ? `, ${plural(deferred, 'test file')} of ${plural(wide.length, 'widely imported file')} left to the budgeted step` : '';
   const done = `types, lint on ${lint.length} files, ${direct.length} test files that import a changed file${wideWords}, tests related to ${related.length} files`;
   console.log(`\n${verdict({ tests, secs: secs(), done, missed, budget, unstarted })}`);
 }

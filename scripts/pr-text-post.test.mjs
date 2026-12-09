@@ -142,13 +142,23 @@ describe('posting a pull request text', () => {
     const refused = fakeGh(body);
     const result = runWith(['42', file], { gh: refused.gh });
     expect(result.code).toBe(1);
-    expect(result.err).toMatch(/appended sections \(## Open flags, ## #7\)/);
+    expect(result.err).toMatch(/appended sections the file drops \(## Open flags, ## #7\)/);
     expect(result.err).toMatch(/--replace/);
     expect(patches(refused.calls)).toEqual([]);
 
     const replaced = fakeGh(body);
     expect(runWith(['42', file, '--replace'], { gh: replaced.gh }).code).toBe(0);
     expect(JSON.parse(patches(replaced.calls)[0].input)).toEqual({ body: '## Spec: bog loop\nThe new top.\n' });
+  });
+
+  // Review of #922: the driver edits the whole body (a struck "Seen, not fixed" line); a file that keeps every
+  // appended heading posts without --replace, so --replace does not become a habit.
+  it('posts a whole-body edit that keeps every appended section', () => {
+    const body = '# Spec: bog loop\n\n## Open flags\n\n- #7: a flag\n\n## #7\n\nThe Lantern Warden row.\n';
+    const { gh, calls } = fakeGh(body);
+    const file = textFile(body.replace('The Lantern Warden row.', '~~The Lantern Warden row.~~ Filed as #9.'));
+    expect(runWith(['42', file], { gh }).code).toBe(0);
+    expect(JSON.parse(patches(calls)[0].input).body).toMatch(/Filed as #9/);
   });
 
   // A body with no appended section is replaced as before: a heading such as "## Spec" or "## 1." is not one.

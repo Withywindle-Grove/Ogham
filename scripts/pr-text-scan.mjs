@@ -21,6 +21,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findDenylist, findNames, parseDenylist } from './check-names.mjs';
 import { ANNOUNCE_LINE } from './ci-redraws.mjs';
+import { SECTION as SCREENS_SECTION } from './screens-affected.mjs';
 
 /** What counts as a local path: a Linux home or temp folder, a Windows drive path, a Windows user folder. */
 const LOCAL_PATH = /\/home\/|\/tmp\/|[A-Za-z]:\\|\\Users\\/;
@@ -53,8 +54,15 @@ export const ADVICE = {
   'screen without picture': 'name the picture (layout-screens/<name>.png) or write "no visible change" (npm run screens:affected)',
 };
 
-/** A line under "Screens affected" is answered by a picture's name or by the words "no visible change". */
+/**
+ * A line under "Screens affected" (a bullet or a numbered item, indented or not) is answered by a picture's name or by
+ * the words "no visible change"; one still ending in "?" as screens:affected printed it is not.
+ */
+const SCREEN_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const SCREEN_ANSWERED = /\.(?:png|jpe?g|webp)\b|\bno visible change\b/i;
+const SCREEN_OPEN = /[\s:]\?\s*$/;
+const SCREENS_HEADING = new RegExp(`\\b${SCREENS_SECTION}\\b`, 'i');
+const unansweredScreen = (line) => SCREEN_ITEM.test(line) && (!SCREEN_ANSWERED.test(line) || SCREEN_OPEN.test(line));
 
 /** A heading line: a Markdown heading, a numbered item that opens in bold ("4. **Not done**"), or a bold line alone. */
 const HEADING = /^(?:#{1,6}\s|\d+\.\s+\*\*|\*\*[^*]+\*\*:?\s*$)/;
@@ -90,8 +98,8 @@ export function findPaperworkErrors(text) {
     if (/^\s*>/.test(line)) return;
     if (HEADING.test(line)) {
       notDone = /\bnot done\b/i.test(line);
-      screens = /\bscreens affected\b/i.test(line);
-    } else if (screens && BULLET.test(line) && !SCREEN_ANSWERED.test(line)) hits.push({ line: index + 1, kind: 'screen without picture' });
+      screens = SCREENS_HEADING.test(line);
+    } else if (screens && unansweredScreen(line)) hits.push({ line: index + 1, kind: 'screen without picture' });
     else if (notDone && BULLET.test(line) && !TAGGED.test(BULLET.exec(line)[1])) hits.push({ line: index + 1, kind: 'untagged Not done' });
     if (NO_PICTURE.test(line)) hits.push({ line: index + 1, kind: 'no picture' });
     if (line.toLowerCase().includes(ANNOUNCE_LINE.toLowerCase()) && ++galleryLines > 1) {
