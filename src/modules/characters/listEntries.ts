@@ -206,7 +206,7 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
         meta: join(list ? ctx.packName(list.packId) : '', entry.source || step.list.source),
         lead: entry.blurb,
         headings: withCounts(
-          [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => h.label !== 'In short' && !h.powers), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
+          [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => !h.bullets), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
           ctx.level !== undefined ? countsHeading(entry, countsContext(ctx.rulesSets, ctx.level)) : [],
         ),
         ...(rolledWords ? { rolled: rolledWords } : {}),

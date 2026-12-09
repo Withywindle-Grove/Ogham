@@ -74,6 +74,7 @@ function levelsPack(sources: readonly BurdenSource[], mode: 'coin' | 'slot'): st
 /** A level with its new word; its label as the pack wrote it stays in `rawLabel`, the database's word (#764). */
 const renamed = (tier: Tier, word: string): Tier => (word === tier.label ? tier : { ...tier, label: word, rawLabel: tier.rawLabel ?? tier.label });
 
+// twin: private.load_tier_words (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 /** The campaign's combined rules with the burden's heading and each level's word (fx2-15, fx2-17). `sources` lowest first. */
 export function nameLevels(rules: EncumbranceRules, sources: readonly BurdenSource[]): EncumbranceRules {
   const named = <T extends { tiers: Tier[] }>(part: T | null, mode: 'coin' | 'slot'): (T & { namesFrom: string | null }) | null => {

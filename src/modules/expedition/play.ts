@@ -15,10 +15,11 @@ import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
 import { limitedAbilities } from '../characters/playState.ts';
-import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type TimeUnits } from './clock.ts';
+import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
+import type { TurnClock } from './placeKnowledge.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -49,6 +50,11 @@ export interface Expedition {
   mode: string;
   /** On the campaign clock. */
   startedAt: number;
+  /**
+   * Where the step count starts (EB7; Francis, sitting B, 8 Dec 2026): the campaign clock at the last change of
+   * method, so the band reads "turn 1" after a crossing. Absent: no change yet, the count reads from `startedAt`.
+   */
+  stepsFrom?: number;
   endedAt: number | null;
   /** The approved, active characters when it started (a snapshot, E36). */
   whoWent: string[];
@@ -119,6 +125,7 @@ export function toExpedition(row: Record<string, unknown>): Expedition {
     campaignId: String(row.campaign_id),
     mode: String(row.mode ?? ''),
     startedAt: num(row.started_at),
+    ...(typeof row.steps_from === 'number' ? { stepsFrom: row.steps_from } : {}),
     endedAt: typeof row.ended_at === 'number' ? row.ended_at : null,
     whoWent: Array.isArray(row.who_went) ? row.who_went.map(String) : [],
     summary: summary ? { seconds: typeof summary.seconds === 'number' ? summary.seconds : null, fullRest: summary.fullRest === true } : null,
@@ -580,6 +587,19 @@ export const leaveBySafePaths = defineCommand({
 });
 
 /**
+ * The exploration method by hand (EB7, elb-13 A; frames 69-18 E, 69-19 D): "Exploration method…" in the band's ⋯ picks
+ * another method for the expedition under way, at once. One Simple line, the GM's, with Undo (the generic undo puts the
+ * method and where its count starts back). The same method again changes nothing. No time passes; the step count starts
+ * again at 1 (`stepsFrom`). A crossing changes it in Move on's own request instead (`moveOn`'s `method`).
+ */
+export const changeMethod = defineCommand({
+  name: 'expedition.method',
+  target: (input: { campaignId: string; expedition: Pick<Expedition, 'id'>; mode: string }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: (db, _user, input) => rpcRow(db.rpc('change_expedition_method', { expedition: input.expedition.id, mode_id: input.mode }), toExpedition),
+});
+
+/**
  * In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the GM's Yes or No on End expedition's summary, kept with the
  * expedition's end. One Verbose line (the Simple log folds a Yes into End's own line); the other button changes it;
  * the same answer again changes nothing. Undo of End forgets it (the database clears it with the end).
@@ -776,7 +796,7 @@ export const setStartTime = defineCommand({
   },
 });
 
-export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
+export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
 
 // Reading the time ---------------------------------------------------------------------------------------------------
 
@@ -841,11 +861,29 @@ export function betweenLine(mode: Mode, now: number, units: TimeUnits): string {
   return isPartOfDay(mode.step.unit) ? `${mode.name}, ${partOfDay(now, units)}` : mode.name;
 }
 
-/** "Delve · turn 3": the mode's name and the expedition's step count, from 1. */
-export function expeditionLine(mode: Mode, expedition: Pick<Expedition, 'startedAt'>, now: number, units: TimeUnits): string {
+/**
+ * Where an expedition's step count starts (EB7): the last change of method, else its start. Every reader that prints a
+ * step number ("turn 3") counts from here; what keys stored rows or a schedule (a travel day, a camp, a check's or the
+ * weather's cadence, the rest count, elb-12 A) stays on `startedAt`. Pure.
+ */
+export function stepsFromOf(expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>): number {
+  return expedition.stepsFrom ?? expedition.startedAt;
+}
+
+/**
+ * What a shared section's "turn 9" (and a send's) is counted with: the expedition's step on the clock, from the last
+ * change of method (`stepsFromOf`, EB7), as the band counts it; a share from before the change has no step to name.
+ * Pure.
+ */
+export function turnClockOf(expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>, step: Amount, units: TimeUnits): TurnClock {
+  return { startedAt: stepsFromOf(expedition), step, units };
+}
+
+/** "Delve · turn 3": the mode's name and the expedition's step count, from 1 (from the last change of method, EB7). */
+export function expeditionLine(mode: Mode, expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>, now: number, units: TimeUnits): string {
   // A town mode's step is a part of the day (ST1): the strip shows the part, "Settlement · afternoon".
   if (isPartOfDay(mode.step.unit)) return `${mode.name}, ${partOfDay(now, units)}`;
-  const shown = clockShown(now, units, { expedition: { startedAt: expedition.startedAt, step: mode.step } });
+  const shown = clockShown(now, units, { expedition: { startedAt: stepsFromOf(expedition), step: mode.step } });
   return shown.step ? `${mode.name}, ${shown.step.unit} ${shown.step.number}` : mode.name;
 }
 

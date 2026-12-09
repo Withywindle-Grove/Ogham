@@ -242,6 +242,7 @@ export function FinishCreation({
         <Dialog label={openTrait.list.name} onClose={() => setOpen(null)}>
           <TraitListStep
             list={openTrait.list}
+            tables={setting.all}
             chosen={openPick}
             {...traitLines(openTrait.list)}
             help={traitHelp(openTrait.list)}

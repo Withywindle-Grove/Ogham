@@ -3,7 +3,10 @@
 # 1. The real-names scan: stops the commit if a staged file contains a name from the private denylist. Always runs.
 # 2. A docs-only commit (scripts/docs-only.mjs says which paths count) runs only the docs check; any other commit
 #    runs the full check (types, lint, tests, docs check, build). Either failing stops the commit.
+# Between them, on a fix- branch: a commit that adds a test without .fails and changes src/ is refused
+# (scripts/guard-fix-commit.mjs; the failing test lands first, bq-6).
 node scripts/check-names.mjs || exit 1
+node scripts/guard-fix-commit.mjs || { echo "Nothing was committed: see the fix-branch rule above."; exit 1; }
 if [ "$(node scripts/docs-only.mjs --staged)" = "docs" ]; then
   echo "Docs-only commit: running the docs check only (scripts/docs-only.mjs)."
   npm run docs:check || { echo "Nothing was committed: npm run docs:check failed. Fix what it names above, then commit again."; exit 1; }

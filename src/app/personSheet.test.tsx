@@ -347,4 +347,144 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(await screen.findByText("That's changed since. Undo the later change first.")).toBeTruthy();
     expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.');
   });
+
+  /** EB4 (#801): the setting's herons, and Mother Sedge's holds as given (her coin, a priced lump, a thing). */
+  function carrying(holds: unknown[]) {
+    entry('rulesSet', 'reed-rules', 'Reed rules', { currency: [{ key: 'heron', label: 'herons', valueInBase: 1 }] });
+    (world.tables.library_entries.find((e) => e.id === 'entry-mother-sedge')!.data as { holds: unknown[] }).holds = holds;
+  }
+  const COIN = { text: '240 herons', coins: { heron: 240 }, note: 'In a purse at her belt' };
+  const RINGS = { text: 'A string of rings', value: { heron: 160 } };
+  const shedSheet = () => screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
+  const stashCoins = () => world.tables.purses.find((p) => p.location_id === `location-stash-${campaign}`)?.coins as Record<string, number> | undefined;
+
+  // Purpose (EB4; sdq-1, 74-C1, 74-C3, page 74 finding 11): her coin is a row; sent to the party stash, the built toast
+  // says where with Undo, its row leaves her list with focus on the row after it, her Carries line stops naming it, and
+  // no "Take it back" is offered for it; Undo puts it back on her list.
+  it('sends her coin to the party stash, and its row leaves her list', async () => {
+    const user = userEvent.setup();
+    carrying([{ itemId: 'wardens-lantern', note: 'A lantern on a pole' }, COIN, RINGS]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, 240 herons, a string of rings.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const sheet = await shedSheet();
+    expect(within(sheet).getByText('In a purse at her belt')).toBeTruthy();
+    expect(within(sheet).getByText('Worth about 160 herons')).toBeTruthy();
+    await user.click(within(sheet).getByText('240 herons'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 240 herons' })).getByText('To the party stash'));
+    expect(await screen.findByText('Put in the party stash: 240 herons.')).toBeTruthy();
+    const back = await shedSheet();
+    await waitFor(() => expect(within(back).queryByText('240 herons')).toBeNull());
+    expect(document.activeElement?.textContent).toContain('A string of rings');
+    expect(within(back).queryByText(/Sent to the party stash|Take it back/)).toBeNull();
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, a string of rings.'));
+    expect(stashCoins()?.heron).toBe(240);
+    // Undo from the toast puts the coin back on her list and in her line.
+    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, 240 herons, a string of rings.'));
+    expect(stashCoins()?.heron ?? 0).toBe(0);
+  });
+
+  // Purpose (EB4, sitting B): a priced lump goes as a thing by its words, never as coin; it stays on her list as "Sent to
+  // Wren." and its own sheet offers "Take it back", which returns it.
+  it('sends a priced lump to Wren as a thing, and it stays as sent', async () => {
+    const user = userEvent.setup();
+    carrying([COIN, RINGS]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')).not.toBeNull());
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('A string of rings'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A string of rings' })).getByText('To a character'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(await screen.findByText('A string of rings sent to Wren.')).toBeTruthy();
+    const back = await shedSheet();
+    expect(await within(back).findByText('Sent to Wren.')).toBeTruthy();
+    expect(world.tables.inventory_lines.some((l) => l.name === 'A string of rings')).toBe(true);
+    expect(Object.values((world.tables.purses.find((p) => p.actor_id !== null && p.actor_id !== undefined)?.coins ?? {}) as Record<string, number>).every((n) => n === 0)).toBe(true);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons. A string of rings sent to Wren.'));
+    await user.click(within(back).getByText('A string of rings'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A string of rings' })).getByText('Take it back'));
+    expect(await screen.findByText('Taken back from Wren: A string of rings.')).toBeTruthy();
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons, a string of rings.'));
+  });
+
+  // Purpose (sdq-4, 74-P7, page 74 finding 11): coin that was all she carried, once sent to Wren, leaves "Nothing now."
+  // under "Carries" with focus on "Edit the piece's words", her line "Carries nothing now."; the toast names Wren.
+  it('says Nothing now when her coin was all she carried', async () => {
+    const user = userEvent.setup();
+    carrying([COIN]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('240 herons'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 240 herons' })).getByText('To a character'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(await screen.findByText('Sent to Wren: 240 herons.')).toBeTruthy();
+    const back = await shedSheet();
+    expect(await within(back).findByText('Nothing now.')).toBeTruthy();
+    expect(document.activeElement?.textContent).toContain("Edit the piece's words");
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
+  });
+
+  // Purpose (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026): her purse holds 2 herons and 7 of a coin the setting
+  // doesn't list; sent to Wren, the toast names the 2 herons, her row stays and reads "7 zz" with no "Sent to" line,
+  // focus stays on it, and her Carries line names it; Undo puts the whole purse back.
+  it('keeps the coin a send could not carry on her list, reading what is left', async () => {
+    const user = userEvent.setup();
+    carrying([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('2 herons, 7 zz'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 2 herons, 7 zz' })).getByText('To a character'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(await screen.findByText('Sent to Wren: 2 herons.')).toBeTruthy();
+    const back = await shedSheet();
+    expect(await within(back).findByText('7 zz')).toBeTruthy();
+    expect(within(back).queryByText(/Sent to Wren|Nothing now/)).toBeNull();
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('7 zz'));
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 7 zz.'));
+    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
+  });
+
+  // Purpose (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026): coin a send can't carry ("7 zz", a key the setting
+  // doesn't list) opens a sheet that offers no send and says why, both after a send left it and in a purse of it alone;
+  // a purse the setting's coins are in still offers the send.
+  it('offers no send for coin the setting has no word for, and says why', async () => {
+    const user = userEvent.setup();
+    carrying([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('2 herons, 7 zz'));
+    const whole = await screen.findByRole('dialog', { name: 'Mother Sedge: 2 herons, 7 zz' });
+    expect(within(whole).queryByText(/so it can’t be sent/)).toBeNull();
+    await user.click(within(whole).getByText('To a character'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(await screen.findByText('Sent to Wren: 2 herons.')).toBeTruthy();
+    await user.click(within(await shedSheet()).getByText('7 zz'));
+    const left = await screen.findByRole('dialog', { name: 'Mother Sedge: 7 zz' });
+    expect(within(left).getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
+    expect(within(left).queryByText(/To a character|To the party stash|Take it back/)).toBeNull();
+  });
+
+  // Purpose (the same ruling): a purse of nothing but a coin the setting doesn't list offers no send from the start.
+  it('offers no send for a purse of coin the setting has no word for alone', async () => {
+    const user = userEvent.setup();
+    carrying([{ text: 'A pouch of rings', coins: { zz: 7 } }]);
+    const { trip, row } = await atShed();
+    const view = page(trip, row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 7 zz.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('7 zz'));
+    const sheet = await screen.findByRole('dialog', { name: 'Mother Sedge: 7 zz' });
+    expect(within(sheet).getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
+    expect(within(sheet).queryByText(/To a character|To the party stash/)).toBeNull();
+  });
 });

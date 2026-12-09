@@ -14,7 +14,7 @@ import type { DamageRule } from '../modules/characters/weaponDamage.ts';
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { picksUsed, weaponLine, type Proficiency, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { CreationStep, FoldedGroup, OtherRow, PickGroup, PickRow } from '../ui/creation.tsx';
-import { ItemEntry } from './ItemEntry.tsx';
+import { ItemEntry, itemEntryContent } from './ItemEntry.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { idsOfEntry, ofKindByRef } from '../modules/library/stack.ts';
 
@@ -224,6 +224,7 @@ export function WeaponSkillsStep({
                 pickedLabel={pickedWords(pick)}
                 onPick={() => tap(weapon.packEntryId, weapon.name)}
                 onOpen={() => setOpened(opened === weapon.packEntryId ? null : weapon.packEntryId)}
+                entry={itemEntryContent(weapon, { damageRule, rulesSets })}
               />
             );
           })}
@@ -259,6 +260,7 @@ export function WeaponSkillsStep({
                 pickedLabel={pickedWords(pick)}
                 onPick={() => tap(weapon.packEntryId, weapon.name)}
                 onOpen={() => setOpened(opened === weapon.packEntryId ? null : weapon.packEntryId)}
+                entry={itemEntryContent(weapon, { damageRule, rulesSets })}
               />
             );
           })}

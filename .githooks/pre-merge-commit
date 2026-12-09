@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs before git makes a merge commit (installed with: npm run hooks:install). See docs/testing.md, "Git hooks".
+# Git calls it for a merge that needs no hand fix (a merge with conflicts commits through pre-commit instead), and
+# a fast-forward makes no commit, so runs neither. It runs the same steps as pre-commit: the real-names scan, then the
+# docs check or the full check. Either failing stops the merge before its commit; `git merge --abort` undoes it.
+# Why: a merge ran no check, so each ticket merge and each merge of main was checked only by hand (retro of the
+# kindred abilities line, finding 1).
+exec "$(dirname "$0")/pre-commit"

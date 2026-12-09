@@ -28,6 +28,8 @@
     "perf:count": "node scripts/perf-run.mjs",
     "db:types": "supabase gen types typescript --linked --schema public > src/core/database.types.ts",
     "test:layout": "playwright test",
+    "layout:affected": "node scripts/layout-affected.mjs",
+    "gallery:changed": "node scripts/gallery-changed.mjs",
     "db:backup": "node scripts/db-backup.mjs",
     "db:dry-run": "node scripts/db-dry-run.mjs",
     "pack:check": "node scripts/check-pack.mjs",

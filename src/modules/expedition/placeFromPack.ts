@@ -68,6 +68,12 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const words = (value: unknown): string => (typeof value === 'number' && Number.isFinite(value) ? String(value) : text(value));
 
+/**
+ * A creature's stat line as a piece stores it from a `contents` line: "<stat block id> ×<count> (<note>)", "a creature"
+ * for a line that names no same-pack block. The GM's screens find the piece a contents line made by these words (EB5).
+ */
+export const creatureWordsOf = (c: Record<string, unknown>): string => [text(c.statBlockId) || 'a creature', words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
+
 /** A treasure's value as words ("40 gp, 7 cp"; coin keys as written, whole numbers; 07, ruled 2026-10-24). */
 export function valueWords(value: unknown): string {
   if (!isObject(value)) return '';
@@ -247,13 +253,12 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
     piece('treasure', text(treasure.text), { gm_value: [valueWords(treasure.value), text(treasure.itemId) ? `Item: ${text(treasure.itemId)}` : ''].filter(Boolean).join(', ') });
     truthPiece(treasure);
   });
-  const creatureWords = (c: Record<string, unknown>) => [text(c.statBlockId) || 'a creature', words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
   const hazardWords = (h: Record<string, unknown>) => [text(h.name), [text(h.trigger), text(h.effect)].filter(Boolean).join(' → ')].filter(Boolean).join(' — ');
   const creaturesUnshown: string[] = [];
   for (const creature of list(data.contents)) {
     if (!isObject(creature)) continue;
-    if (text(creature.appearance)) piece('person', text(creature.appearance), { gm_stat_line: creatureWords(creature) });
-    else creaturesUnshown.push(creatureWords(creature));
+    if (text(creature.appearance)) piece('person', text(creature.appearance), { gm_stat_line: creatureWordsOf(creature) });
+    else creaturesUnshown.push(creatureWordsOf(creature));
   }
   const hazardsUnshown: string[] = [];
   for (const hazard of list(data.hazards)) {

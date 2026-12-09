@@ -1,9 +1,16 @@
 # Automatic review of code pull requests against REVIEW.md (plan process-sdlc-1, P3; ruled 2026-11-01).
 # - Runs only when a pull request touches src/ or supabase/ (docs-only pull requests have docs:check), never on
-#   Dependabot's or on drafts. It also runs when this file changes, so a change to it is tried at once.
+#   Dependabot's, and on a draft only through a label. It also runs when this file changes, so a change to it is tried at once.
 #   Once per pull request (ruled 2026-11-02, to save money; with a monthly cap): when it opens, leaves draft or is
-#   reopened, not on every push. To review again after fixes, add the "review" label (remove it first if it's on).
-#   Any other label leaves a running review alone (fixed 2026-11-10, see concurrency below).
+#   reopened, not on every push. To review again after fixes, add the "review" label, drafts included (remove it first if it's on).
+#   Any label other than "review" and "ready" leaves a running review alone (fixed 2026-11-10, see concurrency below).
+#   Once more when the "ready" label is added, drafts included (retro of fixes loop 2, finding 2, choice B; Francis
+#   approved the spend, 2026-12-09): the driver adds it after the local review and its fixes, so this review reads
+#   the pull request as it goes to sitting C. It caught a fault the local review missed on #764. Never at the undraft
+#   or the open of a pull request that already carries "ready" (retro of the kindred abilities line, finding 3: a
+#   spec PR that leaves draft at its merge paid for a review after the merge). Leave "ready" on: taking it off and
+#   putting it back pays for a second review and a second layout run. The "review" label still asks for one.
+#   A "ready" added while the opening review still runs cancels it and reviews once, at "ready": one review, not two.
 # - Claude reads only: Read, Grep, Glob, git diff/log and gh pr view/diff. It returns the review as text, and a
 #   separate job (which Claude never runs in) posts it as one comment, updated on each run. When there is no review
 #   (the credit is used up, Claude didn't start), that comment says so and why (2026-11-10).
@@ -21,11 +28,11 @@ on:
       - 'supabase/**'
       - '.github/workflows/review.yml'
 
-# A label other than "review" (ready, preview) also starts this workflow, and its run skips. It gets a group of its
+# A label other than "review" and "ready" (preview, for one) also starts this workflow, and its run skips. It gets a group of its
 # own (-skip): in the review's group it cancelled the review in progress. Adding ready seconds after a pull request
 # opened did that on most pull requests (found 2026-11-10: 16 of the last 40 runs cancelled, 4 finished).
 concurrency:
-  group: review-${{ github.event.pull_request.number }}-${{ (github.event.action != 'labeled' || github.event.label.name == 'review') && 'run' || 'skip' }}
+  group: review-${{ github.event.pull_request.number }}-${{ (github.event.action != 'labeled' || github.event.label.name == 'review' || github.event.label.name == 'ready') && 'run' || 'skip' }}
   cancel-in-progress: true
 
 jobs:
@@ -33,8 +40,11 @@ jobs:
   # retired for good (2026-12-02). Every other job reads its answer.
   pick:
     if: >-
-      github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.actor != 'dependabot[bot]' && (github.event.action != 'labeled' || github.event.label.name == 'review')
+      github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]' && (
+        (github.event.action == 'labeled' && github.event.label.name == 'ready') ||
+        (github.event.action == 'labeled' && github.event.label.name == 'review') ||
+        (github.event.pull_request.draft == false && github.event.action != 'labeled' &&
+          !contains(github.event.pull_request.labels.*.name, 'ready')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -57,8 +67,11 @@ jobs:
   review:
     needs: pick
     if: >-
-      github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.actor != 'dependabot[bot]' && (github.event.action != 'labeled' || github.event.label.name == 'review')
+      github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]' && (
+        (github.event.action == 'labeled' && github.event.label.name == 'ready') ||
+        (github.event.action == 'labeled' && github.event.label.name == 'review') ||
+        (github.event.pull_request.draft == false && github.event.action != 'labeled' &&
+          !contains(github.event.pull_request.labels.*.name, 'ready')))
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     timeout-minutes: 20
     continue-on-error: true

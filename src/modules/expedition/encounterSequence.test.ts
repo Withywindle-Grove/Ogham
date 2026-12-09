@@ -2,7 +2,7 @@
 // Every setting, creature, person, table and number here is invented.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { distanceOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
+import { distanceModeOf, distanceOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
 import { pointToPoint, readMode, FALLBACK_MODES, type Mode } from './modes.ts';
 
 const fenSteps = [
@@ -191,6 +191,46 @@ describe("the distance's unit and numbers", () => {
     expect(readDistanceRoll('1d6')).toEqual({ count: 1, sides: 6, multiplier: 1, average: 3 });
     expect(readDistanceRoll('3d4*5')!.average).toBe(37);
     expect(readDistanceRoll('1d6 * 3')).toEqual({ count: 1, sides: 6, multiplier: 3, average: 10 });
+  });
+});
+
+describe("the distance's unit from the Area, at Point to point (EB3)", () => {
+  const trudging = readMode({ id: 'trudge', name: 'Trudging', step: { value: 1, unit: 'day' }, distanceUnit: 'yards', distanceRoll: '2d6 * 10' })!;
+  const townDay = readMode({ id: 'town', name: 'About town', step: { value: 1, unit: 'partOfDay' }, distanceUnit: 'paces' })!;
+  const modes = [creeping, trudging];
+  const p2p = pointToPoint(modes);
+  const unitAt = (area: Parameters<typeof distanceModeOf>[1], from: readonly Mode[] = modes, mode: Mode = p2p) => distanceOf(distanceModeOf(mode, area, from));
+
+  // Purpose: a cellar (a `dungeon` Area) played point to point reads the setting's turn-by-turn way: its unit and roll.
+  it("reads a dungeon Area by the setting's turn-by-turn way", () => {
+    expect(unitAt({ mode: 'dungeon' })).toEqual({ unit: 'feet', average: 45, step: 10 });
+  });
+
+  // Purpose: a moor (any other Area) played point to point reads the setting's longer way, yards and its roll.
+  it("reads any other Area by the setting's longer way", () => {
+    expect(unitAt({ mode: 'pointToPoint' })).toEqual({ unit: 'yards', average: 70, step: 10 });
+    expect(unitAt({ mode: 'settlement' })).toEqual({ unit: 'yards', average: 70, step: 10 });
+    expect(unitAt({ mode: null })).toEqual({ unit: 'yards', average: 70, step: 10 });
+  });
+
+  // Purpose: the mode the pack marks for an Area's kind wins (EB1's function), and a town's part of the day is never the longer way.
+  it("follows the pack's mark, and passes over a town's way", () => {
+    const marked = readMode({ id: 'wade', name: 'Wading', step: { value: 1, unit: 'hour' }, distanceUnit: 'paces', forArea: 'pointToPoint' })!;
+    expect(unitAt({ mode: 'pointToPoint' }, [creeping, trudging, marked]).unit).toBe('paces');
+    expect(unitAt({ mode: 'pointToPoint' }, [creeping, townDay, trudging]).unit).toBe('yards');
+  });
+
+  // Purpose: with no such way in the setting, or no Area, point to point reads as built (feet, the field empty).
+  it('keeps point to point as built with no such way or no Area', () => {
+    expect(unitAt({ mode: 'dungeon' }, [roaming], pointToPoint([roaming]))).toEqual({ unit: 'feet', average: null, step: 1 });
+    expect(unitAt({ mode: 'pointToPoint' }, [creeping], pointToPoint([creeping]))).toEqual({ unit: 'feet', average: null, step: 1 });
+    expect(unitAt(null)).toEqual({ unit: 'feet', average: null, step: 1 });
+  });
+
+  // Purpose: where the expedition plays a setting's own mode, the Area changes nothing.
+  it("leaves a setting's own mode as built", () => {
+    expect(unitAt({ mode: 'pointToPoint' }, modes, creeping)).toEqual({ unit: 'feet', average: 45, step: 10 });
+    expect(unitAt({ mode: 'dungeon' }, modes, trudging)).toEqual({ unit: 'yards', average: 70, step: 10 });
   });
 });
 

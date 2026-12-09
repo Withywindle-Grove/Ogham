@@ -19,6 +19,8 @@
 //               joined with no character: guided creation reaches every step (Method, Patron, the hit points row,
 //               Roll for a name, First spells, Gear's pick and trinket sheets, Languages, Weapon skills, backgrounds,
 //               Details); walked in tests/layout/creationWorld.spec.ts
+//               (&marked=1: the Marsh Chaplain offered only by Kindred, then calling, and a third method, Point buy,
+//               that hides it; FX7, #708, tests/layout/markedClass.spec.ts)
 //   &send=refuse   the send command (Send to the GM) comes back refused while online
 //   &send=offline  the send fails as offline: the device reads offline and the request errors, for the page's life (Try again never succeeds)
 //   &slow=1     every answer from the stand-in database waits 600 ms, so creation's loading state (300 ms) shows
@@ -1318,6 +1320,24 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     // The party stood at the isle's Wreck before: Recently visited, and the Area last played (⚑ 10).
     world.tables.places.push({ id: 'place-quay-wreck', campaign_id: quay, name: 'The Wreck', description: '', pack_id: 'pack-isle', pack_entry_id: 'i05-wreck', pack_type: 'location', pack_parent_id: 'i02-harbour', pack_key: '2', version: 1, undone: false, created_by: gm, created_at: '2026-11-25T12:00:00Z', updated_at: '2026-11-25T12:00:00Z' });
   }
+  // Depart at an Area (EB2, #799; page 69, 69-1, 69-3, 69-9, 69-16), only with ?places=mill: an adventure of three
+  // Areas. The Sunken Mill (`dungeon`) names its arrival place "0. Arrival"; Fenwick Hole names none; a 44-letter Area
+  // of 999 places names one. Names are invented.
+  if (placesFlag === 'mill') {
+    world.tables.packs.push({ id: 'pack-mill', owner_user_id: gm, campaign_id: null, name: 'The Sunken Mill', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-08T12:00:00Z' });
+    world.tables.campaign_packs.push({ id: 'link-mill', campaign_id: quay, pack_id: 'pack-mill', pack_name: 'The Sunken Mill', option_choices: {}, overrides: {}, priority: 2 });
+    const millNames = ['Arrival', 'The Sluice Gate', 'The Wheel Pit', 'The Miller’s Rooms', 'The Grain Loft', 'The Mill Race'];
+    const mill = [
+      { id: 'm01-isle', name: 'Saltwick Island', type: 'region', parentId: null },
+      { id: 'm02-mill', name: 'The Sunken Mill', type: 'area', parentId: 'm01-isle', mode: 'dungeon', arrivalId: 'm-0' },
+      ...millNames.map((name, n) => ({ id: `m-${n}`, name, type: 'location', parentId: 'm02-mill', key: String(n) })),
+      { id: 'm03-fen', name: 'Fenwick Hole', type: 'area', parentId: 'm01-isle' },
+      ...['The Ford', 'The Drowned Jetty', 'The Reeve’s Post', 'The Hole'].map((name, n) => ({ id: `f-${n}`, name, type: 'location', parentId: 'm03-fen', key: String(n + 1) })),
+      { id: 'm04-bar', name: 'The Drowned Harbour and the Wreck of the Bar', type: 'area', parentId: 'm01-isle', arrivalId: 'b-0' },
+      ...Array.from({ length: 999 }, (_, n) => ({ id: `b-${n}`, name: n === 0 ? 'Arrival' : `Berth ${n}`, type: 'location', parentId: 'm04-bar', key: String(n) })),
+    ];
+    for (const data of mill) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-mill', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+  }
 }
 
 // Set the date (the whole Scene's S10; page 16, T6), only with ?date=1: a new campaign whose calendar start isn't set
@@ -1549,12 +1569,38 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
           },
     ),
   });
+  // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
+  // its row and the Languages step draws its row with no ⓘ. Only with the flag.
+  const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
+  const withBareTongue = (rules: Record<string, unknown>): Record<string, unknown> => {
+    const languages = rules.languages as { list?: Record<string, unknown>[] } | undefined;
+    if (!bareTongue || !languages?.list) return rules;
+    return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
+  };
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? { ...found, ...addRules } : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
+  // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only
+  // (`creationMethodsOnly`, offered by "Kindred, then calling" alone), and a third method the players choose among,
+  // "Point buy", leaves it out, so it is hidden there and a pick of Point buy over it clears it with Undo. New objects
+  // in the stand-in database only: the fixture files and the scene without the flag stay as they were.
+  if (new URLSearchParams(window.location.search).get('marked') === '1') {
+    const entry = (kind: string, id: string) => world.tables.library_entries.find((e) => e.id === `entry-full-${kind}-${id}`)!;
+    const path = entry('option', 'creation-path');
+    const pathData = path.data as { choices: Record<string, unknown>[] };
+    path.data = {
+      ...pathData,
+      choices: [
+        ...pathData.choices.map((c) => (c.id === 'players-choose' ? { ...c, methods: [...(c.methods as string[]), 'point-buy'] } : c)),
+        { id: 'point-buy', name: 'Point buy', short: 'Point buy', races: 'required' },
+      ],
+    };
+    const chaplain = entry('class', 'marsh-chaplain');
+    chaplain.data = { ...(chaplain.data as Record<string, unknown>), creationMethods: ['kindred-first'], creationMethodsOnly: true };
+  }
   world.tables.campaign_packs.push({
     id: 'campaign-pack-full', campaign_id: census, pack_id: 'pack-fen-full', pack_name: 'Fen sample', overrides: {}, priority: 1,
     option_choices: { 'creation-path': 'players-choose', 'fen-weapon-drill': 'on', 'fen-kin-limits': 'lifted', 'fen-patrons': 'on' },
@@ -2137,6 +2183,10 @@ if (p1Page && p1Head) {
 //                lantern sent to Wren at the jetty, before the party came here (50-3 A); `messy`: a long-named lantern,
 //                oil flask ×999, the iron key and one thing no attached pack has (50-4 A, C); `before-messy` (#228):
 //                `messy`'s things, the long-named lantern and the oil flask ×999 sent to Wren at the jetty.
+//   &carries=coin|coin-only|coin-unlisted|coin-messy  with wreck (EB4, #801; 69-13 B, 74-C1 to 74-C3, 74-P7): her lantern,
+//                key, 240 herons and a string of rings worth 160 (`coin`); her 240 herons alone (`coin-only`); 2 herons and
+//                7 zz, a coin the setting doesn't list (`coin-unlisted`, #805 round 2, ruled (a)); 999,999 herons with a
+//                long note, 0 herons, the rings and a long name (`coin-messy`).
 //   &details=1|own|messy  with wreck (spec scene-pack, piece B, #205; page 44, DT1, DT2): the Ferryman ×3 and the Mud
 //                crab ×4 on their pieces, the lamp oil's crate, an Eel no piece shows and Old Harl, who lives here on the
 //                Ferryman's block (the fold's short row); `own`: Old Harl with a block of his own; `messy`: a long name,
@@ -2146,6 +2196,9 @@ if (p1Page && p1Head) {
 //                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row drops the name,
 //                fxl-6), and a Crate of six flasks of marsh-fire, a weapon with Damage and Range and its words in
 //                `notes` (fxl-7); both shown. `&fx1=messy`: the lamp oil ×999, and the flask a long name and long notes.
+//   &eb5=1|messy with details=1 (EB5, #802; 69-14 B and D): the hold's creature, a coil of rope and Old Harl's block
+//                named from the setting ("river-rules:…"); the hold's line with its own hit points (9; `messy`: a long
+//                name, ×999 and 999); a Loft whose creature is of a pack not attached, which draws no row.
 const placePageFlag = new URLSearchParams(window.location.search).get('placePage');
 // The jetty's own book text for the GM (gt-1, page 15 BT1; the whole Scene's S14): paragraphs, a list, a boxed aside.
 const JETTY_BOOK_TEXT = {
@@ -2318,14 +2371,31 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const wreckView = (spots[1] as unknown as { playerView: Record<string, unknown> }).playerView;
       wreckView.people = [{ npcId: 'reed-mother-sedge', description: 'A tall woman in a salt-stiff coat, a lantern on a pole at her side.' }];
       const messy = carries === 'messy' || carries === 'before-messy';
-      const holds = [
+      // EB4 (#801; 69-13 B, 74-C1 to 74-C3, 74-P7): her coin and a priced lump; `coin-only` her coin alone; `coin-messy`
+      // 999,999 herons with a long note, 0 herons and a long name.
+      const purse = { text: '240 herons', coins: { heron: 240 }, note: 'In a purse at her belt' };
+      const rings = { text: 'A string of rings', value: { heron: 160 } };
+      const coinHolds: Record<string, unknown[]> = {
+        coin: [{ itemId: 'reed-wardens-lantern', note: 'A lantern on a pole' }, { itemId: 'reed-iron-key', note: 'On a cord at her neck' }, purse, rings],
+        'coin-only': [purse],
+        // #805 round 2's ⚑, ruled (a): 2 herons and 7 of a coin the setting doesn't list; once the herons are sent, the
+        // "7 zz" row's sheet offers no send and says why.
+        'coin-unlisted': [{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }],
+        'coin-messy': [
+          { text: '999,999 herons', coins: { heron: 999_999 }, note: 'In nine iron-bound chests on the cart, each sealed with the Reeve’s own wax and the mark of the Outer Bar' },
+          { text: '0 herons', coins: { heron: 0 }, note: 'An empty purse' },
+          rings,
+        ],
+      };
+      const holds = coinHolds[carries] ?? [
         { itemId: 'reed-wardens-lantern', note: messy ? 'Carried on a pole; it never goes out' : 'A lantern on a pole' },
         ...(messy ? [{ itemId: 'reed-oil-flask', qty: 999, note: 'In a crate under the desk' }] : []),
         { itemId: 'reed-iron-key', note: 'On a cord at her neck' },
         ...(messy ? [{ itemId: 'reed-moon-bell' }] : []),
       ];
+      const sedgeName = carries === 'coin-messy' ? 'Mother Sedge of the Customs Shed, Keeper of the Outer Bar’s Tally' : 'Mother Sedge';
       for (const [kind, id, name, data] of [
-        ['npc', 'reed-mother-sedge', 'Mother Sedge', { id: 'reed-mother-sedge', name: 'Mother Sedge', holds }],
+        ['npc', 'reed-mother-sedge', sedgeName, { id: 'reed-mother-sedge', name: sedgeName, holds }],
         ['item', 'reed-wardens-lantern', messy ? 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay' : 'Warden’s lantern', {}],
         ['item', 'reed-iron-key', 'Iron key', {}],
         ['item', 'reed-oil-flask', 'Oil flask', {}],
@@ -2398,6 +2468,25 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ['npc', 'reed-old-harl', 'Old Harl', { role: 'a ferryman', locationId: 'the-wreck', statBlockId: details === 'own' ? 'reed-old-harl-stats' : 'reed-ferryman', playerView: { description: 'Works the ferry at the jetty.' } }],
       ] as const)
         world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+      // &eb5=1|messy (EB5, #802; 69-14 B and D): the hold's creature, a find and Old Harl's block named from the setting
+      // (River Rules, "river-rules:…"), the hold's line with its own hit points (9; messy: a long name, ×999 and 999),
+      // and a Loft whose creature is of a pack not attached (no row). Invented.
+      const eb5 = new URLSearchParams(window.location.search).get('eb5');
+      if (eb5 === '1' || eb5 === 'messy') {
+        const eb5Messy = eb5 === 'messy';
+        const wreckData = spots[1] as unknown as { contents: Record<string, unknown>[]; treasure: Record<string, unknown>[] };
+        wreckData.contents[1] = { statBlockRef: 'river-rules:bar-lurker', count: eb5Messy ? 999 : 1, hp: eb5Messy ? 999 : 9, appearance: 'Black water to the knee. Something moves in it.' };
+        wreckData.contents.push({ statBlockRef: 'farshore:rag-nester', appearance: 'The loft: a nest of rags. Its maker is out.' });
+        wreckData.treasure.push({ text: 'A coil of tarred rope, dry.', itemRef: 'river-rules:river-rope' });
+        world.tables.library_entries.push(
+          { id: 'entry-river-bar-lurker', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'bar-lurker', name: eb5Messy ? 'Bar lurker of the Outer Sands and the Drowned Bell' : 'Bar lurker', data: { id: 'bar-lurker', name: 'Bar lurker', ...level('2', '7', '2d8', 'Bite (+1, 1d6)', '60 swimming', '8') } },
+          { id: 'entry-river-rope', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'river-rope', name: 'Tarred rope', data: { id: 'river-rope', name: 'Tarred rope', weight: 2, description: 'Fifty feet, tarred against the wet.' } },
+        );
+        const harl = world.tables.library_entries.find((e) => e.id === 'entry-reed-old-harl')!;
+        const { statBlockId: _own, ...harlData } = harl.data as Record<string, unknown>;
+        void _own;
+        harl.data = { ...harlData, statBlockRef: 'river-rules:bar-lurker' };
+      }
     }
   }
   for (const data of [island, harbour, ...spots]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });

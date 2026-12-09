@@ -496,6 +496,8 @@ export function GuidedCreation({
         },
       });
     };
+    // A method's entry (its row's ⓘ reads the same, cef-9): what it means, always one line.
+    const methodHeadings = (m: CreationMethod) => [{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }];
     return (
       <CreationStep
         onLeave={leaveHere}
@@ -524,12 +526,13 @@ export function GuidedCreation({
                   picked={method?.id === m.id}
                   onPick={() => pickMethod(m)}
                   onOpen={() => setOpened(isOpen ? null : m.id)}
+                  entry={{ headings: methodHeadings(m) }}
                 />
                 {isOpen && (
                   <EntryPanel
                     name={m.name}
                     meta={option ? sourceOf(option) : undefined}
-                    headings={[{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }]}
+                    headings={methodHeadings(m)}
                     picked={method?.id === m.id}
                     onPick={() => {
                       pickMethod(m);
@@ -744,6 +747,7 @@ export function GuidedCreation({
           setChipClass(null);
           setOpened(opened === r.packEntryId ? null : r.packEntryId);
         }}
+        entry={{ lead: blurbOf(r.data), description: descriptionOf(r.data), headings: raceHeadings(r, rolled, fullName, classNameOf, classOffered, setting.rulesSets) }}
       />
     );
     return (
@@ -838,6 +842,8 @@ export function GuidedCreation({
       } else if (cleared) say();
     };
     // With no row there is no entry to open (fxb-1).
+    // One reading of a class's headings for its row and its pop-up, so the two never disagree (the row's ⓘ, cef-9).
+    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists);
     const openEntry = classes.find((c) => c.packEntryId === opened && !hiddenHere(c)) ?? null;
     const openPicked = !!openEntry && klass?.packEntryId === openEntry.packEntryId;
     // Closed and not yet asked for: the sign and why, the rule in words, and Ask the GM to allow it (final drafts C).
@@ -849,7 +855,7 @@ export function GuidedCreation({
         meta={sourceOf(openEntry)}
         lead={blurbOf(openEntry.data)}
         description={descriptionOf(openEntry.data)}
-        headings={classHeadings(openEntry, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
+        headings={headingsOf(openEntry)}
         extra={levelTableOf(openEntry)}
         pages={pagesOf(openEntry)}
         picked={openPicked}
@@ -886,6 +892,7 @@ export function GuidedCreation({
           closed={!!fit.blocked && !picked}
           onPick={() => pickClass(c)}
           onOpen={() => setOpened(opened === c.packEntryId ? null : c.packEntryId)}
+          entry={{ lead: blurbOf(c.data), description: descriptionOf(c.data), headings: headingsOf(c), part: levelTableOf(c) }}
         />
       );
     };
@@ -989,6 +996,7 @@ export function GuidedCreation({
           picked={p.id === picked?.id}
           onPick={() => pickPatron(p.id)}
           onOpen={() => setPatronOpen(p.id)}
+          entry={entryOf(p) ?? undefined}
         />
       );
     };
@@ -998,7 +1006,8 @@ export function GuidedCreation({
       klass: (classId: string) => entryByRef(everyClass, 'class', classId)?.name,
     };
     // The ⓘ entry as #636 built it (picture 15; Francis, 2026-11-12: it stays as built).
-    const entry = open ? patronEntry(open.patron, names, setting.packs.find((pk) => pk.packId === open.patron.packId)?.name ?? '') : null;
+    const entryOf = (p: (typeof offered)[number]['patron']) => patronEntry(p, names, setting.packs.find((pk) => pk.packId === p.packId)?.name ?? '');
+    const entry = open ? entryOf(open.patron) : null;
     return (
       <CreationStep
         onLeave={leaveHere}

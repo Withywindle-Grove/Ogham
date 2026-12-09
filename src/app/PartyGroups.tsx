@@ -19,7 +19,7 @@ import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.t
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
-import { loadScene, type Expedition } from '../modules/expedition/play.ts';
+import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { PlaceLine } from './PlaceCard.tsx';
@@ -352,9 +352,9 @@ export function PartyGroups({
   // Join up (B1): only for groups in the same place (both with none counts as the same).
   const pairs = meetingPairs(groups.map((g) => g.number), meeting);
   const exploration = readExploration(setting?.rulesSets ?? []);
-  // The expedition's step on the clock (P4): a shared section's "turn 9" counts in it, as the strip does.
+  // The expedition's step on the clock (P4): a shared section's "turn 9" counts in it from the last change of method, as the strip does (EB7).
   const tripMode = expedition ? modeById(exploration.modes, expedition.mode) : null;
-  const turns: TurnClock | null = expedition && units && tripMode && !isPartOfDay(tripMode.step.unit) ? { startedAt: expedition.startedAt, step: tripMode.step, units } : null;
+  const turns: TurnClock | null = expedition && units && tripMode && !isPartOfDay(tripMode.step.unit) ? turnClockOf(expedition, tripMode.step, units) : null;
   const choices = setting ? settledChoices(setting) : {};
   const checks = expedition ? (modeById(exploration.modes, expedition.mode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
   // The town screen (M5b step 6c): the setting's towns, and the checks of the mode the party is in (or was last in).

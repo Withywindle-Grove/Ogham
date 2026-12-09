@@ -150,6 +150,16 @@ for (const size of SIZES) {
       await page.screenshot({ path: `test-results/layout-screens/72-B3-fitted-pop-${size.name}-${scheme}.png` });
     });
   }
+
+  // Purpose: a long pop-up you only read has the thin line over its Got it, because its words scroll under it (Francis,
+  // 9 Dec, the decision card on cef-7 against FX2-7 / 72-B3). A short one keeps cef-7's foot with no line: checked on the
+  // Player tab's save pop-up in bookLook.spec.ts.
+  test(`a long Got it pop-up has the line over its foot (${size.name})`, async ({ page }) => {
+    await openPage(page, size);
+    const long = await open(page, 'Open the long pop-up', 'Holding your breath');
+    const foot = await long.locator('.dialog__got-it').evaluate((f) => ({ style: getComputedStyle(f).borderTopStyle, width: parseFloat(getComputedStyle(f).borderTopWidth) }));
+    expect(foot).toEqual({ style: 'solid', width: 1 });
+  });
 }
 
 for (const size of [SIZES[0], SIZES[2]]) {

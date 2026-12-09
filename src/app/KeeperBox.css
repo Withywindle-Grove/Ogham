@@ -5,7 +5,7 @@
   margin: 0;
   font-family: var(--font-book-text);
   font-size: var(--text-16);
-  font-weight: var(--weight-book-subhead);
+  font-weight: var(--weight-book-name);
   line-height: var(--line-heading);
   color: var(--book-subhead);
   overflow-wrap: anywhere;

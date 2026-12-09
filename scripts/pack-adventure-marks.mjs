@@ -1,5 +1,5 @@
 // Three marks of an adventure in the pack checker (spec adventure-format, B2, #373; 07 Adventure packs §3, §5, §7,
-// §7a): a person's `canJoin`, a route's `added`, and the `givenAt` of a rumour row or an adventure hook. Each is read by
+// §7a): a person's `canJoin`, a route's `added` (and its `locked` and `onlyAfter`, EB1, #798), and the `givenAt` of a rumour row or an adventure hook. Each is read by
 // the app's own reader (packPeople.ts, routes.ts, rumours.ts, adventureHooks.ts) and kept as the GM's; none reaches a
 // player. Notes only: nothing blocks an import, and the exit code stays. The list of added links per Area is
 // `areaAddedLinks` (scripts/pack-areas.mjs), which reads Areas through `areaOf`.
@@ -31,8 +31,22 @@ export function adventureMarkNotes(file) {
   }
 
   // A link the Pack Creator drew where the book draws none (07 §3, lb-21): only a plain true is the mark.
+  // A lock and a way the GM opens (07 §3, `locked` and `onlyAfter`; G-173, G-177; EB1, #798): their shapes, a key that
+  // names no item, and `onlyAfter` beside `opensAfter`. A key a required pack may hold is the stack's check (the one
+  // walk, packReferences, names it when no pack of the stack has it).
+  const items = new Set(listOf(file, 'items').filter((i) => isText(i.id)).map((i) => i.id.trim()));
+  const requires = Array.isArray(file.meta?.requires) && file.meta.requires.length > 0;
   for (const route of listOf(file, 'routes')) {
-    if (route.added !== undefined && route.added !== true) notes.push(`routes: "${label(route)}": added should be true (a link the book doesn't draw) or left out; ${JSON.stringify(route.added)} is read as the book's own link.`);
+    const where = `routes: "${label(route)}"`;
+    if (route.added !== undefined && route.added !== true) notes.push(`${where}: added should be true (a link the book doesn't draw) or left out; ${JSON.stringify(route.added)} is read as the book's own link.`);
+    if (route.locked !== undefined) {
+      if (!isObject(route.locked)) notes.push(`${where}: locked should be { "keyItemId", "note" } (either may be left out); it is read as not locked.`);
+      else if (route.locked.keyItemId !== undefined && !isText(route.locked.keyItemId)) notes.push(`${where}: locked.keyItemId should be an item's id; the lock is read with no key.`);
+      else if (isText(route.locked.keyItemId) && !items.has(route.locked.keyItemId.trim()) && !requires)
+        notes.push(`${where}: locked.keyItemId "${route.locked.keyItemId.trim()}" isn't an item in this pack; the lock names a key no one can carry.`);
+    }
+    if (route.onlyAfter !== undefined && !isObject(route.onlyAfter)) notes.push(`${where}: onlyAfter should be { "note" } (the words for what opens it); it is read as a way that is always there.`);
+    if (route.onlyAfter !== undefined && route.opensAfter !== undefined) notes.push(`${where}: has both onlyAfter (the GM opens it) and opensAfter (a visit opens it); keep one.`);
   }
 
   // Where a rumour is heard or a hook given (07 §7, §7a): one place of the pack, or none (anywhere).

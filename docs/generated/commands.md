@@ -82,6 +82,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `event.undo` | simple | Player A: a player can undo their own change<br>GM: the GM can undo a player's change<br>Player A: a player can undo their own forced march<br>GM: the GM can undo a player's forced march | Player B: a player can't undo another player's change<br>Outsider: an outsider can't undo anything<br>Player B: a player can't undo another player's forced march |
 | `expedition.end` | simple | GM: the GM can end the expedition | Player B: a player can't end the expedition |
 | `expedition.fullRest` | simple | GM: the GM can give the party a full rest | Player A: a player can't give the party a full rest |
+| `expedition.method` | simple | GM: the GM can change the exploration method | Player A: a player can't change the exploration method<br>Outsider: an outsider can't change the exploration method |
 | `expedition.safePaths` | simple | GM: the GM can lead the party out by safe paths | Player A: a player can't lead the party out by safe paths |
 | `expedition.safePlace` | verbose | GM: the GM can say whether the party ended somewhere safe | Player A: a player can't say whether the party ended somewhere safe |
 | `expedition.start` | simple | GM: the GM can start an expedition<br>GM: the GM can start an expedition at a place<br>GM: the GM can start an expedition at a place picked by id | Player A: a player can't start an expedition |
@@ -233,5 +234,6 @@ Every change goes through one of these commands, which checks `can(user, command
 | `travel.move` | simple | GM: the GM can move the party (Move…) | Player B: a player can't move the party |
 | `travel.setBudget` | verbose | GM: the GM can set the budget by hand | Player A: a player can't set the budget |
 | `travel.spendDay` | simple | GM: the GM can spend the day looking | Player A: a player can't spend the day looking |
+| `way.open` | simple | GM: the GM can open a way that waits for an event | Player A: a player can't open a way<br>Outsider: an outsider can't open a way |
 | `weather.correct` | simple | GM: the GM can change today's weather | Player A: a player can't change today's weather |
 | `weather.enter` | simple | Player A: a player can enter the weather roll while players roll it<br>GM: the GM can enter the weather roll instead | Player A: a player can't enter the weather roll when the GM rolls it<br>Outsider: an outsider can't enter the weather roll |

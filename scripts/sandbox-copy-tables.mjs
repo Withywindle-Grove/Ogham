@@ -59,6 +59,7 @@ export const COPY_TABLES = [
   'waiting_encounters',
   'encounter_answers',
   'check_dismissals',
+  'way_states',
   'knowledge_shares',
   'reminders',
   'table_pins',

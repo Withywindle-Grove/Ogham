@@ -20,6 +20,7 @@ import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResu
 import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readArea } from './areas.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { placeTypeOf, type PackPlace } from './placeTree.ts';
@@ -218,13 +219,15 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
   const versions = await loadFormatVersions(db, packs.map((p) => p.id));
   if (!versions) return null;
   const rows = rowsOf(
-    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces'] , order: 'id' }),
+    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id' }),
   );
   if (!rows) return null;
   const out: PackPlace[] = [];
   for (const { packId, packEntryId, name, data: r } of rows) {
     const pack = packs.find((p) => p.id === packId);
     if (!pack) continue;
+    // An Area's own fields (lb-19; EB2: Arrive and the method from the Area), read by the pack's format version.
+    const area = readArea({ type: rawType(r.type), mode: r.mode, arrivalId: r.arrivalId }, versions.get(pack.id) ?? 1);
     out.push({
       packId: pack.id,
       packName: pack.name,
@@ -238,6 +241,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
       settlement: !!r.settlement && typeof r.settlement === 'object',
       terrain: text(r.terrain) || null,
       ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
+      ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
     });
   }
   packPlacesCache.set(key, out);

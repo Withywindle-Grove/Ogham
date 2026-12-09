@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs a command (a full check, or a commit whose hook runs it) in a check slot, so a cloud container runs at most
 # OGHAM_CHECK_SLOTS of them at once (default 1). Logs each run's slot, start, end and seconds to /tmp/ogham-check-times.log.
-# Usage: scripts/check-slot.sh git commit -m "..."   or   scripts/check-slot.sh npm run check
+# Usage: scripts/check-slot.sh git commit -m "..."   or   scripts/check-slot.sh git merge --no-ff <branch>
+#        or   scripts/check-slot.sh npm run check
 # A docs-only commit skips the slot (the docs fast lane, below).
 # Why one: four at once on four cores made tests time out; two at once (Francis's trial, 24 Nov) still timed out the
 # Scene UI tests, so back to one (docs/09-decisions-log.md, [process], 24 Nov). OGHAM_CHECK_SLOTS=2 allows a second.
@@ -47,11 +48,14 @@ if [ -n "$free_kb" ] && [ "$free_kb" -eq "$free_kb" ] 2>/dev/null; then
   fi
 fi
 
-# A commit runs the check only through the pre-commit hook: with the hooks off it would run none, so refuse it.
-if [ "$1" = "git" ] && [ "$2" = "commit" ]; then
+# A commit runs the check only through the pre-commit hook, and a merge through pre-merge-commit (retro of the kindred
+# abilities line, finding 1): with the hooks off either would run none, so refuse it.
+if [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; }; then
   hooks=$(git rev-parse --git-path hooks 2>/dev/null)
-  if [ -z "$(git config core.hooksPath)" ] || [ ! -f "$hooks/pre-commit" ]; then
-    echo "check-slot: the git hooks are off in this worktree, so this commit would run no check."
+  hook=pre-commit
+  [ "$2" = "merge" ] && hook=pre-merge-commit
+  if [ -z "$(git config core.hooksPath)" ] || [ ! -f "$hooks/$hook" ]; then
+    echo "check-slot: the git hooks are off in this worktree, so this $2 would run no check."
     echo "The rule: npm run check passes before every commit (CLAUDE.md, Testing; docs/testing.md, Git hooks)."
     echo "Turn them on with: npm run hooks:install"
     exit 1
