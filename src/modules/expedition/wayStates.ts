@@ -4,6 +4,7 @@
 // names and who in the party carries it. The GM's reads alone: a player's device reads no way's state, no lock and no
 // key (their ways on gain an opened way, and nothing else). No screen here: Move on (moveOnWays.ts, moveOnRows.ts) uses it.
 
+import { groupOf, type GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { inSentence } from './moveOn.ts';
 
@@ -42,9 +43,11 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
  * The keys `keyIds` (items' pack ids, as a route's `locked.keyItemId` names them), each with its name and who carries it
  * (elb-6 A: "names the key and who in the party carries it"): an item of `packId` by that id, else one of another pack
  * the campaign uses; a carrier is anyone in play in the party (a character, a hireling, an animal or a vehicle,
- * approved and active) with a line of that item, approved, at least one. The GM's read. Null when it can't be read.
+ * approved and active) with a line of that item, approved, at least one. With `groupsHere`, only those in one of those
+ * groups count: the party at the door, not someone left in town or in a group split off elsewhere (review of PR 797,
+ * finding 3; anyone with no group row is with the party). The GM's read. Null when it can't be read.
  */
-export async function loadKeysHeld(db: Db, campaignId: string, packId: string, keyIds: readonly string[]): Promise<Map<string, KeyHeld> | null> {
+export async function loadKeysHeld(db: Db, campaignId: string, packId: string, keyIds: readonly string[], groupsHere?: ReadonlySet<number>): Promise<Map<string, KeyHeld> | null> {
   const out = new Map<string, KeyHeld>();
   const ids = [...new Set(keyIds.filter(Boolean))];
   if (ids.length === 0) return out;
@@ -69,7 +72,14 @@ export async function loadKeysHeld(db: Db, campaignId: string, packId: string, k
       ? { data: [], error: null }
       : await db.from('actors').select('id, name').eq('campaign_id', campaignId).in('id', actorIds).in('kind', ['pc', 'hireling', 'animal', 'vehicle']).eq('approval', 'approved').eq('status', 'active');
   if (actors.error) return null;
-  const nameOf = new Map((actors.data ?? []).map((a) => [String(a.id), text(a.name)]));
+  let members: GroupOf = new Map();
+  if (groupsHere && actorIds.length > 0) {
+    const found = await db.from('party_group_members').select('actor_id, group_number').eq('campaign_id', campaignId).in('actor_id', actorIds);
+    if (found.error) return null;
+    members = new Map((found.data ?? []).map((m) => [String(m.actor_id), Number(m.group_number)]));
+  }
+  const inParty = (id: string) => !groupsHere || groupsHere.has(groupOf(members, id));
+  const nameOf = new Map((actors.data ?? []).filter((a) => inParty(String(a.id))).map((a) => [String(a.id), text(a.name)]));
   for (const id of ids) {
     const item = itemOf.get(id);
     const carriers = item ? [...new Set(held.filter((l) => String(l.source_entry_id) === id).flatMap((l) => nameOf.get(String(l.actor_id)) || []))] : [];
