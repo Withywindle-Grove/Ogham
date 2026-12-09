@@ -10,9 +10,10 @@ import { campaignUnits, loadScene } from '../modules/expedition/play.ts';
 import { readTable, type ReadTable } from '../modules/expedition/tables.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
 import { readSecretActivityPrompt, type Request, type SecretActivityPrompt } from '../modules/requests/requests.ts';
-import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { terrainOf } from './travelView.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 export interface SecretView {
   prompt: SecretActivityPrompt;
@@ -46,7 +47,7 @@ export async function loadSecretViews(db: Db, campaignId: string, setting: Campa
   const mode = modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode);
   if (!mode) return none;
   const rows = await loadTravelGroups(db, campaignId, expedition.id);
-  const choices = choicesInPlay(setting);
+  const choices = settledChoices(setting);
   const units = campaignUnits(settings ?? null, setting.rulesSets);
   for (const request of secret) {
     const prompt = readSecretActivityPrompt(request.prompt);
@@ -57,11 +58,11 @@ export async function loadSecretViews(db: Db, campaignId: string, setting: Campa
     const tableId = usable?.tableId ?? activity.tableId;
     let table: ReadTable | 'missing' | null = null;
     if (tableId) {
-      const entry = setting.all.find((e) => e.kind === 'table' && e.packEntryId === tableId);
+      const entry = entryByRef(setting.all, 'table', tableId);
       table = (entry && readTable(entry.packEntryId, entry.name, entry.data)) || 'missing';
     }
     const yields = usable?.yields ?? activity.yields;
-    const itemEntry = yields ? setting.items.find((e) => e.packEntryId === yields.item) : undefined;
+    const itemEntry = entryByRef(setting.items, 'item', yields?.item);
     const unitName = typeof itemEntry?.data.unitName === 'string' ? itemEntry.data.unitName : null;
     const itemName = yields ? yieldCounted(yields, itemEntry?.name ?? yields.item, unitName) : null;
     out.set(request.id, {

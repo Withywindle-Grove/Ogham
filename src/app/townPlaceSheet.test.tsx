@@ -199,8 +199,24 @@ describe('A place in town opened in the wide sheet (piece G, TC3)', () => {
     const user = userEvent.setup();
     const row = await rowOf('1. The Lantern Chapel');
     const from = world.db.from.bind(world.db) as unknown as (table: string) => unknown;
-    const failing = { select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) }) }) }) }) };
-    const spy = vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'library_entries' ? failing : from(table))) as unknown as typeof world.db.from);
+    // The shared read of library entries (entryRead.ts) names the kind with `in`: only the place's own read fails.
+    const chain: Record<string, unknown> = {};
+    Object.assign(chain, { in: () => chain, eq: () => chain, order: () => chain, range: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) });
+    const failing = (query: { select: (columns: string) => unknown }) => {
+      const select = query.select.bind(query);
+      return Object.assign(query, {
+        select: (columns: string) => {
+          const read = select(columns) as { in: (column: string, values: unknown[]) => unknown };
+          const within = read.in.bind(read);
+          read.in = (column, values) => (column === 'kind' && values.includes('location') ? chain : within(column, values));
+          return read;
+        },
+      });
+    };
+    const spy = vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { select: (columns: string) => unknown };
+      return table === 'library_entries' ? failing(query) : query;
+    }) as unknown as typeof world.db.from);
     await user.click(row);
     const sheet = within(await sheetOf('1. The Lantern Chapel'));
     await sheet.findByText("Couldn't read the words of 1. The Lantern Chapel. Check your connection and try again.");

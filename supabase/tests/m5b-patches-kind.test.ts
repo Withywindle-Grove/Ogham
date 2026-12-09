@@ -326,7 +326,7 @@ describe('patches players may not read (look-back review of #437, 2026-11-10; ha
   });
 
   // Purpose (F of the look-back brief, the Pack Creator's suspicion): with an option chosen whose patch puts items on
-  // sale, a player reads those items, as the app's settingFrom reads them (the access rule decides "for sale" on the
+  // sale, a player reads those items, as the app's settingInPlay reads them (the access rule decides "for sale" on the
   // item as the campaign has it, patches applied). Real, and NOT fixed here (a larger change, see
   // docs/status/2026-11-11-m5b-hidden-data-cache-and-patches.md): this stays marked `.fails` until it is.
   it.fails('with the option chosen, a player reads an item a patch puts on sale', async () => {

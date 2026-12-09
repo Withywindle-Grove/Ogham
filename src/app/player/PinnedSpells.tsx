@@ -8,7 +8,7 @@ import type { CharacterPlay } from '../../modules/characters/playState.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { PinnedName, StackedButton } from '../../ui/parts.tsx';
-import type { CampaignSetting } from '../campaignSetting.ts';
+import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
 import { prepareSource } from '../PrepareScreen.tsx';

@@ -9,7 +9,7 @@ import { carriedLoad, combineEncumbrance, toLoadLine, wornArmour, type Encumbran
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { isTiny, loadGroups } from '../modules/inventory/packView.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
-import { settingFrom } from './campaignSetting.ts';
+import { settingInPlay } from '../modules/library/settingInPlay.ts';
 import { PackLoad, type PackLoadState } from './PackLoad.tsx';
 
 afterEach(cleanup);
@@ -230,7 +230,7 @@ describe("the campaign's tiny categories", () => {
       { id: 'gear', name: 'Gear' },
     ]);
     const overlay = rulesSet('reed-zine', [{ id: 'charm', name: 'Charms' }]);
-    expect([...(settingFrom([link('fen-base', 1)], [base], {}).tinyCategories ?? [])].sort()).toEqual(['charm', 'herb']);
-    expect([...(settingFrom([link('fen-base', 1), link('reed-zine', 2)], [base, overlay], {}).tinyCategories ?? [])]).toEqual(['herb']);
+    expect([...(settingInPlay([link('fen-base', 1)], [base], {}).tinyCategories ?? [])].sort()).toEqual(['charm', 'herb']);
+    expect([...(settingInPlay([link('fen-base', 1), link('reed-zine', 2)], [base, overlay], {}).tinyCategories ?? [])]).toEqual(['herb']);
   });
 });

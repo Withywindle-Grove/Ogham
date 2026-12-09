@@ -20,7 +20,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { setPackOptions, type CampaignPack } from '../modules/library/campaignPacks.ts';
-import { readOptions, readPresets, type Choices, type OptionalRule } from '../modules/library/options.ts';
+import type { Choices, OptionalRule } from '../modules/library/options.ts';
 import {
   changedFirst,
   changesWith,
@@ -32,7 +32,6 @@ import {
   presetChanges,
   ruleClashes,
   WHEN_WORDS,
-  withExtends,
   type ChoicesChange,
   type PresetPlan,
   type RuleMove,
@@ -41,8 +40,8 @@ import {
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
-import { joinedEntries, picksBackByPack, picksByPack, type JoiningPack } from '../modules/library/joinedPicks.ts';
-import { pickMembers, supplementLayout, supplementRow, writtenForWords, type PickMember } from '../modules/library/supplementList.ts';
+import { picksBackByPack, picksByPack } from '../modules/library/joinedPicks.ts';
+import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
 import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
 import { partToastWords } from '../modules/library/partRows.ts';
 import { charactersUsing, loadUsesWorld, partKeys, type UsesWorld } from '../modules/library/pieceUsers.ts';
@@ -53,7 +52,8 @@ import { SettingGroup } from '../ui/settingGroup.tsx';
 import { loadMethodOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useSavedToast, useToast } from '../ui/ToastHost.tsx';
-import { choiceInPlay, choicesWithPackKeys, forgetCampaignSetting, loadCampaignSetting, ownEntriesOf, ruleChoiceKeys, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { choicesIfStored, ownEntriesOf, packChoiceOf, ruleChoiceKeys, ruleSourcesOf, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '../modules/library/kindredLines.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -225,7 +225,7 @@ export function RulesForCampaign({
     [setting],
   );
   const kindreds = useMemo(
-    () => (setting ? kindredReading(allowedKindreds, choicesWithPackKeys(setting), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
+    () => (setting ? kindredReading(allowedKindreds, settledChoices(setting), (packId, optionId) => ruleChoiceKeys(setting, optionId, packId)) : null),
     [setting, allowedKindreds],
   );
   // What a change does to the allowed kindreds' abilities (ka-8), for the "Change <rule>?" pop-up: each kindred's
@@ -233,7 +233,7 @@ export function RulesForCampaign({
   // '' when nothing is gained or lost.
   const kindredChangeText = (plan: OptionsPlan): string => {
     if (!setting || allowedKindreds.length === 0) return '';
-    const read = (packs: readonly CampaignPack[]) => choicesWithPackKeys({ ...setting, packs });
+    const read = (packs: readonly CampaignPack[]) => choicesIfStored(setting, packs);
     const after = setting.packs.map((pack) => {
       const change = plan.changes.find((c) => c.linkId === pack.id);
       return change ? { ...pack, optionChoices: withMoved(pack.optionChoices, change.previous, change.next) } : pack;
@@ -426,45 +426,16 @@ export function RulesForCampaign({
   // The attached packs' optional rules, one folded group per source after the topic groups (lr-7), top of the stack
   // first; the rows are set-up step 3's. A pack without optional rules says "none" and opens nothing.
   const links: CampaignPack[] = setting ? stackOrder(setting.packs) : [];
-  // Each link as a pack whose members may join another's pick list (cl-2).
-  const joiningOf = (link: CampaignPack): JoiningPack => ({
-    packId: link.packId,
-    refIds: [link.metaId, link.refId].filter((id): id is string => !!id),
-    shortName: link.shortName,
-    ...(link.sourceTitles ? { sourceTitles: link.sourceTitles } : {}),
-    kind: link.kind,
-    choices: link.optionChoices,
-    ...(link.groups ? { groups: link.groups } : {}),
-    ...(link.prefers ? { prefers: link.prefers } : {}),
-    ...(link.requires ? { requires: link.requires } : {}),
-    entries: ownEntriesOf(setting, link.packId),
+  // The rule sources from the setting's one builder (spec setting-in-play): each pack's own rules, a supplement drawn
+  // as its group (C2; 56-3) with "Written for" (sp-9) and the classes and kindreds joining its pick lists (cl-2); an
+  // option extending another pack's (of-1) on its base's row, its choices labelled by pack. A setting made by hand
+  // (tests) has none: the same builder reads its entries.
+  const built = !setting ? [] : (setting.ruleSources ?? ruleSourcesOf(setting.packs, (packId) => setting.all.filter((e) => e.packId === packId), (packId) => ownEntriesOf(setting, packId)));
+  const linkByPack = new Map(links.map((link) => [link.packId, link]));
+  const sources: (RuleSource & { link: CampaignPack })[] = built.flatMap((source) => {
+    const link = linkByPack.get(source.packId);
+    return link ? [{ ...source, link }] : [];
   });
-  // An option extending another pack's (of-1) shows on its base's row, its choices labelled by pack.
-  const sources: (RuleSource & { link: CampaignPack })[] = withExtends(links.map((link) => ({
-    link,
-    packId: link.packId,
-    name: link.name,
-    shortName: link.shortName,
-    kind: link.kind,
-    rules: readOptions(setting!.all.filter((e) => e.kind === 'option' && e.packId === link.packId)),
-    choices: link.optionChoices,
-    presets: readPresets(setting!.all.filter((e) => e.kind === 'rulesSet' && e.packId === link.packId)),
-    // A supplement (a pack with parts) draws as its group (C2; 56-3), "Written for" naming the pack it prefers (sp-9).
-    ...(link.parts
-      ? {
-          supplement: {
-            parts: link.parts,
-            ...(link.groups ? { groups: link.groups } : {}),
-            entries: ownEntriesOf(setting, link.packId),
-            writtenFor: writtenForWords(link.prefers, links.map((l) => ({ refId: l.refId ?? null, name: l.name }))),
-            ...(link.requires ? { requires: link.requires } : {}),
-            ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),
-            // Another pack's classes and kindreds joining its pick lists (cl-2).
-            joined: joinedEntries(joiningOf(link), links.map(joiningOf)),
-          },
-        }
-      : {}),
-  })));
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs is hidden, at its default.
   const shown = offeredSources(sources);
   // The classes and kindreds any attached pack allows, as the campaign reads them: a list's "nobody can make a
@@ -474,9 +445,9 @@ export function RulesForCampaign({
   // (`settings.ruleGroups`), else the pack on top (one choice per group, 07; built in #283).
   const clashes = ruleClashes(shown, ruleGroupPicksOf(settings));
   // The choice a row's kindred line reads as current (ka-5): the row's own; on a row "Decided above", that pack's own
-  // choice in force (`choiceInPlay` with its pack id; Francis 2026-12-08), so the line says what is in play now.
+  // choice in force (`packChoiceOf`, from the settled choices; Francis 2026-12-08), so the line says what is in play now.
   const lineCurrent = (source: RuleSource, option: OptionalRule): string =>
-    (setting && decidedAbove(clashes, source.packId, option) ? choiceInPlay(setting, option.id, source.packId) : undefined) ?? choiceOf(option, source.choices);
+    (setting && decidedAbove(clashes, source.packId, option) ? packChoiceOf(setting, option.id, source.packId) : undefined) ?? choiceOf(option, source.choices);
   const whyBlocked = (option: OptionalRule) => (retired ? RETIRED_WORDS : option.changeLater === 'lock' ? `${option.name} can't change once the campaign has started.` : undefined);
 
   // A change of choices as it would be saved: each pack's (an add-on it hides back to its default, A1), the rules it

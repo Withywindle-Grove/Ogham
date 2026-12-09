@@ -18,7 +18,7 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampCard } from './CampCard.tsx';
 import { WatchesStep } from './CampNight.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { campInfo, type CampInfo } from './campView.ts';
 
 vi.mock('./services.ts', async () => {

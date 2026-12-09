@@ -179,7 +179,7 @@ export function readStoredMap(entry: { packEntryId: string; name: string; data: 
 
 /**
  * A stored map's keys, in the pack's order, read quietly (the checker said what was off at import). The GM's read must
- * lay the entry's hidden part over it first (library.ts, withHiddenFields): a key kept from players is filed there.
+ * lay the entry's hidden part over it first (entryRead.ts, the shared read of library entries): a key kept from players is filed there.
  */
 export function readStoredMapKeys(data: unknown): MapKey[] {
   return isObject(data) ? readKeys(data.keys, '').keys : [];

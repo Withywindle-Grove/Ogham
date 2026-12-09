@@ -16,7 +16,8 @@ import type { CharacterRef } from '../modules/characters/commands.ts';
 import { addItem, type CarrierRef } from '../modules/inventory/inventory.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { copyOf } from './itemCopy.ts';
-import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { swapPatronGarb } from './patronGarbSwap.ts';
 import { registry } from './services.ts';
 

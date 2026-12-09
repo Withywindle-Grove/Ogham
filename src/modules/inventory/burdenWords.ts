@@ -2,7 +2,7 @@
 // no words of its own for a level (fx2-17): a level reads its own label when named; else the name at its place in a
 // pack's `levelNames` (the setting's own first, then the highest pack in the campaign that gives a list as long as the
 // levels), and the pop-up says which pack gave them; else as built. The heading is the highest pack's `heading`, else
-// "Encumbrance". Pure functions; `nameLevels` applies them to the campaign's combined rules (campaignSetting.ts).
+// "Encumbrance". Pure functions; `nameLevels` applies them to the campaign's combined rules (settingInPlay.ts).
 import type { EncumbranceRules, Tier } from './encumbrance.ts';
 
 /** The heading where no pack gives one (fx2-15). */

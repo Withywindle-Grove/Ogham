@@ -10,6 +10,7 @@
 // trigger, a stat line, a page) goes into the piece's gm_* columns or the notes, never into a body.
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readablePart } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
 import { PLACE_TYPES } from './placeTree.ts';
@@ -185,7 +186,10 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
  * into the notes, in the pack's order, split across the headings when long (⚑ 11), never cut.
  */
 export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>): { ok: true; parts: PackPlaceParts } | { ok: false; message: string } {
-  const data = entry.data;
+  // A place is made from the part players may read (review of #848, I1): the GM's read lays the hidden part over, but
+  // the place's details reach players (its number, its parent), and the read-ahead and the Update's refresh must agree
+  // with what was made.
+  const data = readablePart(entry.data);
   const view = isObject(data.playerView) ? data.playerView : {};
   const gm = isObject(data.gm) ? data.gm : {};
   const pieces: PackPiece[] = [];

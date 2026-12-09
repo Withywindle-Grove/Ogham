@@ -4,7 +4,8 @@
 // Invented content only (hard rule 2).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
-import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from '../../app/campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from '../../app/campaignSetting.ts';
+import type { CampaignSetting } from './settingInPlay.ts';
 import { runCommand, type Command, type CurrentUser } from '../../core/commands.ts';
 import { loadCommandLog } from '../../core/events.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';

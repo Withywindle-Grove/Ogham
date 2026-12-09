@@ -17,9 +17,9 @@ import { addItem, equipItem, type HowGot, type InventoryLine, type ItemCopy, typ
 import { baseArmourChoices } from '../modules/characters/play.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import { findHomebrewItem, saveHomebrewEntry } from '../modules/library/homebrew.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
+import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { homebrewItem } from './PackScreen.tsx';
 import { registry } from './services.ts';
@@ -141,7 +141,7 @@ export function AddItem({
   const howWords = `How ${carrier.actorId ? `does ${carrier.name} get it` : 'is it got'}?`;
   const bundle = picked ? bundleOf(picked) : 1;
   const bases = picked ? baseArmourChoices(picked.data.armour) : null;
-  const itemName = (id: string) => setting.items.find((e) => e.packEntryId === id)?.name ?? id;
+  const itemName = (id: string) => entryByRef(setting.items, 'item', id)?.name ?? id;
   // A sub-form opens scrolled to its first field (ruled 2026-10-24).
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {

@@ -11,7 +11,7 @@ import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts'
 import { FALLBACK_MODES, pointToPoint, readExploration, type Mode } from '../modules/expedition/modes.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import { RunAskProvider, useAskRun } from './runAsk.tsx';
 

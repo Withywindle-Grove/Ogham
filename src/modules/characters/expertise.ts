@@ -1,7 +1,7 @@
 // Expertise points (G-208, ex-1, ex-2, ex-8; design/rulings/g208-expertise-points-2026-11-20.md; docs/07 "Point-buy
 // skills", 04 PC extras `expertise`). A class's `skills.points: { atStart, perLevel, base, best, name? }`, in force
 // when the campaign's option puts it on the class (the class's `byOption`, or a `patches[]` entry on another pack's
-// class; both already merged into the class the setting reads, campaignSetting.ts). Every class skill starts at
+// class; both already merged into the class the setting reads, settingInPlay.ts). Every class skill starts at
 // `base`; each point moves one skill one step toward `best` and never past it: up for an x-in-6 skill, down for an
 // equal-or-over one (the skill's own `rollMode`, else the class's). The character has `atStart + perLevel × (level − 1)`
 // points; what it spent is saved on `actors.expertise`, `{ "<skill code>": <points ≥ 1> }` (a skill with no points

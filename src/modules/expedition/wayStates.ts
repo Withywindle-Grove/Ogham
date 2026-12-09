@@ -6,6 +6,7 @@
 
 import { groupOf, type GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { inSentence } from './moveOn.ts';
 
 /** The ways of one adventure pack opened in a campaign, by the route's pack id. */
@@ -54,13 +55,14 @@ export async function loadKeysHeld(db: Db, campaignId: string, packId: string, k
   const packs = await db.from('campaign_packs').select('pack_id').eq('campaign_id', campaignId);
   if (packs.error) return null;
   const packIds = [...new Set([packId, ...(packs.data ?? []).map((p) => String(p.pack_id))])];
-  const items = await db.from('library_entries').select('pack_id, pack_entry_id, name').eq('kind', 'item').in('pack_id', packIds).in('pack_entry_id', ids);
-  if (items.error) return null;
+  // The items' names alone, through the one shared read of library entries (spec setting-in-play): no data, so no hidden part.
+  const items = rowsOf(await readEntries(db, { packIds, kinds: ['item'], entryIds: ids, fields: [] }));
+  if (!items) return null;
   // The adventure's own item first, else the first pack that has one.
   const itemOf = new Map<string, { packId: string; name: string }>();
-  for (const row of [...(items.data ?? [])].sort((a, b) => Number(String(b.pack_id) === packId) - Number(String(a.pack_id) === packId))) {
-    const id = String(row.pack_entry_id);
-    if (!itemOf.has(id)) itemOf.set(id, { packId: String(row.pack_id), name: text(row.name) || id });
+  for (const row of [...items].sort((a, b) => Number(b.packId === packId) - Number(a.packId === packId))) {
+    const id = row.packEntryId;
+    if (!itemOf.has(id)) itemOf.set(id, { packId: row.packId, name: text(row.name) || id });
   }
   const found = [...itemOf.keys()];
   const lines = found.length === 0 ? { data: [], error: null } : await db.from('inventory_lines').select('actor_id, source_pack_id, source_entry_id, qty').eq('campaign_id', campaignId).eq('approval', 'approved').in('source_entry_id', found).gt('qty', 0);

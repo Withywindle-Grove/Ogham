@@ -25,7 +25,8 @@ function modeWords(line: InventoryLine, lines: readonly InventoryLine[], setting
 }
 import { Dialog } from '../ui/Dialog.tsx';
 import { LightSymbol } from '../ui/parts.tsx';
-import { lineInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { lineInPlay } from './lineInPlay.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { KeepLit, useCharacterLight } from './LightSection.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { CharacterStatuses, useStatusBook } from './Statuses.tsx';

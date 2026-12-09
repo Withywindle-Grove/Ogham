@@ -2,7 +2,7 @@
 // bq3-17, "of-14"; docs/07 "Patches in detail"): a pack's `patches[]`, one library entry each (kind `patch`),
 //   { byOption: "<option>=<choice>[,…]", match: { kind, category?, ids? }, change: { "<path>": value | { delta } | { times } } }
 //   or `option: null` in place of `change` (the matched entries don't exist under those choices).
-// The shared option reader applies them where the campaign's setting is read (campaignSetting.ts), after each entry's
+// The shared option reader applies them where the campaign's setting is read (settingInPlay.ts), after each entry's
 // own `byOption`, to every attached pack's entries (the winning copy included); and the Pack applies the same patches
 // to a carried line's own copy of its item (its details), so AC and damage follow the choice in play.
 //   `change` names a dotted path ("armour.ac"); `{ delta }` adds (on dice, to the modifier: "1d8" −1 → "1d8−1"),

@@ -33,6 +33,7 @@ import { useOneAtATime } from './useOneAtATime.ts';
 import { StockChance } from './TownRequestCards.tsx';
 import { whyNotUndone } from './undoWords.ts';
 import './StockTable.css';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** An item as the table opens its entry. */
 interface Entry {
@@ -74,7 +75,7 @@ async function readStock(db: Db, user: CurrentUser, campaignId: string, shop: St
   const items = entriesInPlay(setting.items);
   const things = packShop
     ? packShop.lines.map((line) => {
-        const entry = items.find((e) => e.packEntryId === line.itemId) ?? null;
+        const entry = entryByRef(items, 'item', line.itemId) ?? null;
         return { itemId: line.itemId, name: entry?.name ?? line.itemId, price: priceText(line.price) || priceText(entry?.data.value), availability: line.availability ?? entry?.data.availability, entry };
       })
     : items.filter(forSale).map((entry) => ({ itemId: entry.packEntryId, name: entry.name, price: priceText(entry.data.value), availability: entry.data.availability, entry }));

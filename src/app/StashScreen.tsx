@@ -33,7 +33,7 @@ import { itemCount } from './packHelpers.ts';
 import { PackDress } from './PackParts.tsx';
 import { factWords, putInWords, recentWhen, recentWords, thingCount, thingWords } from './stashWords.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
 import './PackScreen.css';
 import './PurseSheet.css';

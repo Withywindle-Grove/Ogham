@@ -178,7 +178,8 @@ import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
-import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
@@ -736,7 +737,7 @@ export function SceneTime({
   // Start's stat block references (read-only): the stat block's name and one-line description, and the whole block
   // laid out as its pack says (pf-13), with its source line (December 5c; the GM's alone: this console is the GM's).
   const statBlockRef = (id: string) => {
-    const entry = (setting?.all ?? []).find((e) => e.kind === 'statBlock' && e.packEntryId === id);
+    const entry = entryByRef(setting?.all, 'statBlock', id);
     if (!entry) return null;
     const entryName = (ref: string) => (setting?.all ?? []).find((e) => e.packEntryId === ref)?.name;
     const pack = setting?.packs.find((p) => p.packId === entry.packId);
@@ -863,7 +864,7 @@ export function SceneTime({
   const rulesSets = setting?.rulesSets ?? [];
   const units = campaignUnits(settings, rulesSets);
   const exploration = readExploration(rulesSets);
-  const choices = setting ? choicesInPlay(setting) : {};
+  const choices = setting ? settledChoices(setting) : {};
   const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
   // Between expeditions (dt-2, M5b step 6a): in Adventure ("in town": End expedition leaves the party there, and End
   // downtime comes back to it), or in Downtime (Start downtime).
@@ -2887,7 +2888,7 @@ export function SceneTime({
           lines={lightSheetLines(lightGroups, stepWord)}
           // pp-15: "The rule." a lit light type with `notes`, its link marks read over this person's setting.
           rules={lightRuleLines(lightGroups, (id) => {
-            const entry = (setting?.all ?? []).find((e) => e.kind === 'lightType' && e.packEntryId === id);
+            const entry = entryByRef(setting?.all, 'lightType', id);
             return entry ? { name: entry.name, notes: entry.data.notes, packId: entry.packId } : undefined;
           })}
           links={settingLinks}
