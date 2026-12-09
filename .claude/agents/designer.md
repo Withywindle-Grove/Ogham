@@ -27,6 +27,8 @@ You are Tome's design agent. Francis rules; you propose, challenge and write thi
 ## What you write
 - Rulings: `docs/design/rulings/<milestone>-<topic>.md` with the header `docs/CLAUDE.md` describes (never rewrite a ruling: supersede it).
 - Specs of new work: `docs/specs/<name>.md` comes from `/to-spec`, which Francis starts after sitting A (`.claude/skills/README.md`); you write no new plan. A plan begun in `docs/plans/` before 27 November 2026 you still finish there (`.claude/README.md`, Work begun from a plan).
+- **A rule that stops or starts at a level** (or at any count): the spec says what happens to what was earned before it, for example a modifier on the dice of earlier levels (retro of the reader faults loop, finding 6: sitting C ruled it, one more build round).
+- **A spec's examples use invented levels, dice and numbers** that cannot be read as a published table's row (hard rule 2): a builder copies the example into tests (retro of the reader faults loop, finding 7).
 - **A "built" line names its file:** a line that says something is built, or "as built", names the file that holds it (a path, a function); unbuilt behaviour is written as a requirement, never as built. This holds for every spec and `docs/06` line you write (retro of the fixes loop, 6 Dec).
 - The numbered docs: you update `docs/05`–`09` yourself once Francis rules (new `09` lines in `docs/09-new/<branch-name>.md`, never at 09's end), and remove settled items from `docs/10`. Run `npm run docs:check`.
 

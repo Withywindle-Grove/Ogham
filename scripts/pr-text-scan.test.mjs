@@ -46,6 +46,17 @@ describe('the pull request text scan', () => {
     ]);
   });
 
+  // "No picture" after a verb of change says nothing moved on screen, not that a picture is missing, so it passes
+  // (retro of the reader faults loop, finding 7: a review's text was refused); a missing picture still fails.
+  it('lets "changes no picture." through and still finds a missing picture', () => {
+    const text = [
+      'The diff adds no element and changes no picture.',
+      'It redraws no picture, so the gallery line says none.',
+      'Undo: no picture.',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([{ line: 3, kind: 'no picture' }]);
+  });
+
   // The CI reads one announcing line, so a second one fails the scan (retro of loop 7, specs B and C: #393 and #400
   // each had two from a fix worker, two red runs).
   it('finds a second "Gallery pictures expected to change:" line, in any case', () => {

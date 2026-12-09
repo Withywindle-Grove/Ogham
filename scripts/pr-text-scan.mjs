@@ -34,9 +34,12 @@ export function findLocalPaths(text) {
 
 /**
  * "No picture" said of a piece: the words as a whole, singular, then of, was, is, taken, yet, punctuation or the
- * line's end. So "no pictures to set" (a piece with no screen) and "no picture limit" (a database rule) pass.
+ * line's end. So "no pictures to set" (a piece with no screen) and "no picture limit" (a database rule) pass. After a
+ * verb of change ("it changes no picture.", "redraws no picture"), the words say nothing moved on screen, not that a
+ * picture is missing, so they pass too (retro of the reader faults loop, finding 7: a review's text was refused).
  */
-const NO_PICTURE = /\bno picture(?=\s+(?:of|was|is|taken|yet)\b|\s*[.,;:)]|\s*$)/i;
+const NO_PICTURE =
+  /(?<!\b(?:changes?|changed|adds?|added|draws?|drew|redraws?|redrew|moves?|moved|alters?|altered|touch(?:es)?|touched)\s+)\bno picture(?=\s+(?:of|was|is|taken|yet)\b|\s*[.,;:)]|\s*$)/i;
 
 /** The advice each paperwork error prints after its line. */
 export const ADVICE = {

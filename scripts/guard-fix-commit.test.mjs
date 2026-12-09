@@ -1,0 +1,109 @@
+// Tests for the fix-branch commit check (scripts/guard-fix-commit.mjs): on a fix- branch the failing test lands in a
+// commit before its fix (retro of the reader faults loop, finding 3).
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { addsPlainTest, decide, isSourceFile } from './guard-fix-commit.mjs';
+import { withoutGitVariables } from './git-test-env.mjs';
+
+const script = fileURLToPath(new URL('./guard-fix-commit.mjs', import.meta.url));
+
+const FAILING = "it.fails('counts the lantern', () => { expect(1).toBe(2); });\n";
+const PASSING = "it('counts the lantern', () => { expect(1).toBe(1); });\n";
+const OTHER = "it('counts the rope', () => { expect(2).toBe(2); });\n";
+
+describe('does a test file gain a plain test?', () => {
+  // A new plain test is what the check looks for; a new .fails test is the ruled first step.
+  it('says yes for a new plain test and no for a new .fails test', () => {
+    expect(addsPlainTest('', PASSING)).toBe(true);
+    expect(addsPlainTest('', FAILING)).toBe(false);
+    expect(addsPlainTest(OTHER, OTHER + FAILING)).toBe(false);
+  });
+
+  // Removing .fails from a committed test is the ruled second step, not a new test.
+  it('says no when a committed .fails test loses its mark', () => {
+    expect(addsPlainTest(OTHER + FAILING, OTHER + PASSING)).toBe(false);
+  });
+
+  // A file it can't read for sure (an unclosed bracket) counts as adding one.
+  it('says yes when the text cannot be read', () => {
+    expect(addsPlainTest('', "it('x', () => {\n")).toBe(true);
+  });
+});
+
+describe('the fix-branch commit check', () => {
+  const texts = (map) => (path) => map[path] ?? { before: '', after: '' };
+
+  // The fault the retro found: the new test and the fix in one commit on a fix- branch.
+  it('refuses a plain new test with a change under src/ on a fix- branch', () => {
+    const message = decide({
+      branch: 'fix-560-rules-count',
+      merging: false,
+      staged: ['src/a.ts', 'src/a.test.ts'],
+      textsOf: texts({ 'src/a.test.ts': { before: OTHER, after: OTHER + PASSING } }),
+    });
+    expect(message).toContain('src/a.test.ts');
+    expect(message).toContain('bq-6');
+  });
+
+  // The ruled second step, tests alone, a test-only correction on another branch, and a merge all go through.
+  it('lets through the ruled steps, tests alone, other branches and merges', () => {
+    const fix = { 'src/a.test.ts': { before: OTHER + FAILING, after: OTHER + PASSING } };
+    const plain = { 'src/a.test.ts': { before: OTHER, after: OTHER + PASSING } };
+    const both = ['src/a.ts', 'src/a.test.ts'];
+    expect(decide({ branch: 'fix-1', merging: false, staged: both, textsOf: texts(fix) })).toBeNull();
+    expect(decide({ branch: 'fix-1', merging: false, staged: ['src/a.test.ts'], textsOf: texts(plain) })).toBeNull();
+    expect(decide({ branch: 'tests-chrome-borders', merging: false, staged: both, textsOf: texts(plain) })).toBeNull();
+    expect(decide({ branch: 'fx-573-case', merging: false, staged: both, textsOf: texts(plain) })).toBeNull();
+    expect(decide({ branch: 'fix-1', merging: true, staged: both, textsOf: texts(plain) })).toBeNull();
+  });
+
+  // Only code under src/ counts as the fix: a script or a doc beside the test does not.
+  it('counts only non-test files under src/ as a fix', () => {
+    expect(isSourceFile('src/core/undo.ts')).toBe(true);
+    expect(isSourceFile('src/core/undo.test.ts')).toBe(false);
+    expect(isSourceFile('scripts/x.mjs')).toBe(false);
+    expect(isSourceFile('README.md')).toBe(false);
+  });
+});
+
+describe('the check in a real repository', () => {
+  let dir;
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  const env = withoutGitVariables(process.env, {
+    GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid',
+  });
+  const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const write = (path, text) => {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  const run = (extra = {}) => spawnSync(process.execPath, [script], { cwd: dir, env: { ...env, ...extra }, encoding: 'utf8' });
+
+  // The staged files and the last commit are read from git itself; a merge (a clean one: git merge's hook has
+  // GIT_REFLOG_ACTION "merge …" and no MERGE_HEAD yet; one after a conflict: MERGE_HEAD) is let through.
+  it('refuses the folded commit and lets the same change through during a merge', () => {
+    dir = mkdtempSync(join(tmpdir(), 'guard-fix-commit-'));
+    git('init', '-q', '-b', 'main');
+    write('src/a.ts', 'export const a = 1;\n');
+    write('src/a.test.ts', OTHER);
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    git('checkout', '-q', '-b', 'fix-9-lantern');
+    write('src/a.ts', 'export const a = 2;\n');
+    write('src/a.test.ts', OTHER + PASSING);
+    git('add', '.');
+    const refused = run();
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('src/a.test.ts');
+    expect(run({ GIT_REFLOG_ACTION: 'merge fix-9-other' }).status).toBe(0);
+    writeFileSync(join(dir, '.git', 'MERGE_HEAD'), `${git('rev-parse', 'HEAD').trim()}\n`);
+    expect(run().status).toBe(0);
+  });
+});

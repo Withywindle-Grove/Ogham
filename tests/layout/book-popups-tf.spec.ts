@@ -2,7 +2,7 @@
 // M2, approved 2026-11-19 with fixes), on the shared P1-like character (layout.html?as=player&p1=1; Brannoch Fenward,
 // src/testing/layoutP1Character.ts), in a real browser on a phone (375 px) and a tablet held sideways (1180 px), in
 // light and dark. Purposes, in plain words:
-//   1. A pop-up you only read (a save's) has the book's red heading, in capitals, in the book label's colour at 4.5 to 1
+//   1. A pop-up you only read (a save's) has the book's red heading, in its own case (cef-2), in the book label's colour at 4.5 to 1
 //      or more on the pop-up's ground, and ends with a plain "Got it" at the right, which closes it; its ✕ stays.
 //   2. A pop-up you act in (Hit points) has the same red heading and keeps Set and Cancel, with no "Got it".
 //   3. A status's pop-up sets "Source" as the book's labelled line and has no "Only the GM changes the time left.".
@@ -71,7 +71,8 @@ for (const size of [
       await expect(dialog).toBeVisible();
       const look = await heading(dialog);
       expect(look.book).toBe(true);
-      expect(look.upper).toBe('uppercase');
+      // In its own case since cef-2 (page 70), no longer capitals.
+      expect(look.upper).toBe('none');
       expect(look.size).toBeGreaterThanOrEqual(20);
       expect(look.contrast).toBeGreaterThanOrEqual(4.5);
       await gotItAtFoot(dialog);

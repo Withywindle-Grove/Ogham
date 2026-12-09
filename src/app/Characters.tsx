@@ -1372,6 +1372,7 @@ function CreateCharacterSteps({
         <FirstSpellsStep
           key="spells"
           plan={spellPlan}
+          tables={setting.all}
           picks={cleanPicks(spellPlan, spellPicks)}
           onPicks={setSpellPicks}
           title={spellsTitle(setting.rulesSets, spellPlan)}
@@ -1621,6 +1622,7 @@ function CreateCharacterSteps({
         <TraitListStep
           key={step}
           list={trait.list}
+          tables={setting.all}
           chosen={pickNow}
           rollPlan={(entry) => entryRollPlan(entry.spellRoll, setting.all)}
           powerSpell={(spellId) => powerSpell(spellId, setting.all)}
@@ -2062,6 +2064,13 @@ function CreateCharacterSteps({
     const check = whoCheck;
     // A table row's entry (cw-5): the house's name, its alignment and source, its note; Pick at its foot. A sheet on a
     // phone, beside the step from 700 px (final drafts C).
+    // What a table row's entry holds (its row's ⓘ reads the same, cef-9): its note or words, and its alignment's line.
+    const tableRowContent = (row: (typeof fromTables)[number]['table']['rows'][number]) => ({
+      lead: row.note ?? (row.name && row.name !== row.text ? row.text : undefined),
+      headings: row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : [],
+    });
+    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9).
+    const alignmentEntryOf = (name: string) => (alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null);
     const rowEntry = (asSheet: boolean) => {
       const field = tableRowOpen ? fromTables.find((f) => f.key === tableRowOpen.key) : undefined;
       const row = field && tableRowOpen ? field.table.rows[tableRowOpen.at] : undefined;
@@ -2073,8 +2082,7 @@ function CreateCharacterSteps({
           meta={field.table.source || undefined}
           // The book format (dec-10 S3): the book alone is the last line; the alignment its own line, in the pack's word.
           source={field.table.source ?? ''}
-          lead={row.note ?? (row.name && row.name !== row.text ? row.text : undefined)}
-          headings={row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : []}
+          {...tableRowContent(row)}
           picked={picked}
           onPick={() => {
             pickFromTable(field.key, picked ? null : row.text);
@@ -2241,6 +2249,7 @@ function CreateCharacterSteps({
                       picked={at === pickedAt}
                       onPick={() => pickFromTable(field.key, at === pickedAt ? null : row.text)}
                       onOpen={() => setTableRowOpen({ key: field.key, at })}
+                      entry={tableRowContent(row)}
                     />
                   ))}
                 </TableFold>
@@ -2295,6 +2304,7 @@ function CreateCharacterSteps({
                     onPick={() => setField(alignmentKey, picked ? '' : row.name)}
                     // A closed row (cw-8) has no Pick: the row's text explains why in a sheet, which offers Ask the GM to allow it.
                     onOpen={() => (row.closed && !asked ? setAlignmentClosed(row.name) : setAlignmentOpen(row.name))}
+                    entry={alignmentEntryOf(row.name) ?? undefined}
                   />
                 );
               };
@@ -2330,7 +2340,7 @@ function CreateCharacterSteps({
           />
         )}
         {(() => {
-          const opened = alignmentOpen && alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, alignmentOpen) : null;
+          const opened = alignmentOpen ? alignmentEntryOf(alignmentOpen) : null;
           return opened ? (
             <EntryPanel
               name={opened.name}

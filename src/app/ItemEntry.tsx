@@ -4,8 +4,9 @@
 // the foot (the EntryPanel's). A part the pack doesn't give is left out.
 import type { ReactNode } from 'react';
 import type { DamageRule } from '../modules/characters/weaponDamage.ts';
-import { itemFields } from '../modules/library/itemFields.ts';
+import { itemFields, type ItemFields } from '../modules/library/itemFields.ts';
 import { EntryPanel } from '../ui/creation.tsx';
+import type { EntryContent } from '../ui/entryHasMore.ts';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
 
@@ -15,6 +16,18 @@ interface ItemLike {
   data: Record<string, unknown>;
   /** The pack it is from: a link in its notes naming no pack is looked for there first (pp-10). */
   packId?: string;
+}
+
+/** Whether the entry draws anything after its paragraphs: a line of the item's fields, or its source. */
+const hasPart = (f: ItemFields) => f.lines.length + f.qualities.length + f.figures.length > 0 || !!f.ammunition || !!f.source;
+
+/** What the item's entry holds, for its row's ⓘ (cef-9): its paragraphs, and its fields and source as the part after. */
+export function itemEntryContent(
+  item: ItemLike,
+  { damageRule = null, cost, rulesSets = [] }: { damageRule?: DamageRule | null; cost?: string; rulesSets?: readonly Record<string, unknown>[] } = {},
+): EntryContent {
+  const f = itemFields(item, { damageRule, rulesSets, ...(cost !== undefined ? { cost } : {}) });
+  return { headings: [], description: f.paragraphs, part: hasPart(f) };
 }
 
 /** The item's entry as a sheet (or beside the list), Pick at its foot (the EntryPanel's); `extra` after the source. */
@@ -61,12 +74,15 @@ export function ItemEntry({
         </span>
       ))}
       headings={[]}
+      // Only when there is something to draw: the entry says "nothing more" exactly when its row shows no ⓘ (cef-9).
       extra={
-        <>
-          <ItemFieldLines fields={parts} />
-          {parts.source && <p className="auth__meta item-entry__source">{parts.source}</p>}
-          {extra}
-        </>
+        hasPart(parts) || extra ? (
+          <>
+            <ItemFieldLines fields={parts} />
+            {parts.source && <p className="auth__meta item-entry__source">{parts.source}</p>}
+            {extra}
+          </>
+        ) : undefined
       }
       picked={picked}
       pickedLabel={pickedLabel}
