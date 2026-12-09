@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { campaignStore, type ScreenState, type StoreReader } from '../core/campaignStore.ts';
 import type { Db } from '../core/supabase.ts';
+import { useHeldWhileHidden, useTabShown } from '../ui/tabShown.ts';
 import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
@@ -41,17 +42,21 @@ const noRetry = () => undefined;
  */
 export function useCampaignStore<T>(db: Db, userId: string | null, campaignId: string, screen: string, reader: StoreReader<T>, ahead: ReadAhead = NONE_AHEAD): StoreRead<T> {
   const store = userId === null ? null : campaignStore(db, userId, campaignId);
+  // In a tab kept drawn while another shows (SB-5), the part does not show its slice: it keeps its last content, the
+  // slice is marked stale on a tick, and it reads when the tab shows again.
+  const shown = useTabShown();
   const subscribe = useCallback(
     (told: () => void) => {
-      if (!store) return () => undefined;
+      if (!store || !shown) return () => undefined;
       const stop = store.subscribe(screen, reader, told);
       for (const [other, read] of ahead) store.readAhead(other, read);
       return stop;
     },
-    [store, screen, reader, ahead],
+    [store, shown, screen, reader, ahead],
   );
   const snapshot = useCallback(() => (store ? store.snapshot<T>(screen) : NOT_READ), [store, screen]);
-  const state = useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : notRead, store ? snapshot : notRead);
+  // Hidden, the last content it showed, though the part draws again (a context it reads changed).
+  const state = useHeldWhileHidden(useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : notRead, store ? snapshot : notRead));
   const retry = useCallback(() => store?.refresh(screen), [store, screen]);
   return { ...state, retry: store ? retry : noRetry };
 }

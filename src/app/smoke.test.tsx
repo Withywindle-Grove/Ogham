@@ -5363,7 +5363,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     expect(screen.getByRole('button', { name: /^Encumbrance: Unhurried,/ })).toBeTruthy();
-    expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
+    expect(screen.getByText('0 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Add item' }));
@@ -5378,7 +5378,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(screen.queryByText(/purses arrive later/)).toBeNull();
     const carried = within(await screen.findByRole('region', { name: 'Carried' }));
     expect(carried.getByRole('button', { name: /Coil of rope.*50 coins/ })).toBeTruthy();
-    expect(screen.getByText('50 of 1,000 coins')).toBeTruthy();
+    expect(screen.getByText('50 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     expect(world.tables.inventory_lines).toMatchObject([{ name: 'Coil of rope', weight_coin: 50, how_got: 'bought', cost: '1 gp', library_entry_id: 'entry-rope', source_entry_id: 'rope' }]);
     expect(world.tables.events.filter((e) => e.type === 'inventory.add')).toHaveLength(1);
   });
@@ -5554,7 +5554,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     expect(screen.getByRole('heading', { name: /Other/ })).toBeTruthy();
-    expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
+    expect(screen.getByText('0 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
   });
 
   it('giving part of a stack to someone in the party: the toast has Undo, which merges the part back (ruled 2026-10-26)', async () => {
@@ -5685,7 +5685,7 @@ describe('the Pack tab (M4 step 4)', () => {
     line(wren, 'Candles', { slots: 1, stack: 10, qty: 10 });
     const user = openApp();
     await openPack(user);
-    expect(screen.getByText('8 of 14 slots')).toBeTruthy();
+    expect(screen.getByText('8 of 14 slots', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /^Encumbrance: Laden,/ }));
     const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getByRole('row', { name: /^Straining/ }).textContent).toBe('Straining14 slots');
@@ -6135,7 +6135,7 @@ describe('the Pack tab (M4 step 4)', () => {
     // It isn't in the pack and counts for nothing until approved; the player is told, and sees it waiting.
     expect(await screen.findByText('Sent to the GM for approval.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Carried' })).toBeNull();
-    expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
+    expect(screen.getByText('0 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /1 item waiting for the GM/ })).toBeTruthy();
 
     cleanup();
@@ -6196,7 +6196,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'No cost' }));
     await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'approved' }]));
-    expect(await screen.findByText('15 of 1,000 coins')).toBeTruthy();
+    expect(await screen.findByText('15 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
   });
 
   it('players see only items for sale, grouped by category; the GM sees everything and gives, with a note', async () => {

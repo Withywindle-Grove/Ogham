@@ -197,7 +197,8 @@
   white-space: normal;
 }
 
-.player:has(.player__opened:not([hidden]) .player-head__name) .top-row__title--cut {
+/* The shown tab's head only: the Player tab stays drawn, hidden, on the other tabs (SB-5). */
+.player:has(.player__tab:not([hidden]) > .player__opened:not([hidden]) .player-head__name) .top-row__title--cut {
   visibility: hidden;
 }
 
@@ -632,4 +633,15 @@
 
 .player-gone__line:focus {
   outline: none;
+}
+
+/* A player's tab kept drawn (SB-5, player/KeptTab.tsx): no box of its own, so its parts keep the pane's spacing; hidden
+   while another tab shows. A column beside (the right column, the sheet beside Magic, the Pack's side) hides too. */
+.player__tab {
+  display: contents;
+}
+
+.player__tab[hidden],
+.player__aside[hidden] {
+  display: none;
 }

@@ -23,6 +23,7 @@ import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { registry } from './services.ts';
 import { GmMark } from '../ui/GmLine.tsx';
+import { useTabShown } from '../ui/tabShown.ts';
 import './LogView.css';
 
 // The lines only the GM reads that carry the "Only you" mark (the GM's line part's Mark variant; page 65, 65-9: a
@@ -70,7 +71,11 @@ export function LogView({
   const [writing, setWriting] = useState(() => drafts.has(campaignId));
   const [open, setOpen] = useState<string | null>(null);
 
+  // The Scene's lines in a tab kept drawn while another shows (SB-5): no reads while hidden; read once when shown.
+  const shown = useTabShown();
+
   useEffect(() => {
+    if (!shown) return;
     let current = true;
     // The newest page, the notes, and fresh names (a new entry may mention a new character or company).
     const load = () =>
@@ -109,7 +114,7 @@ export function LogView({
       stop();
       if (pending.current) clearTimeout(pending.current);
     };
-  }, [db, campaignId, user.id, verbose, version, recent]);
+  }, [db, campaignId, user.id, verbose, version, recent, shown]);
 
   async function older() {
     if (!Array.isArray(events) || events.length === 0) return;
