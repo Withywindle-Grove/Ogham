@@ -8,6 +8,7 @@ import type { Db } from '../../core/supabase.ts';
 import { placeTypeIn, placeTypeOf } from '../expedition/placeTree.ts';
 import { startHomebrew } from './campaignPacks.ts';
 import { checkEntry } from './editor.ts';
+import { readEntry } from './entryRead.ts';
 import type { EntryKind } from './packFile.ts';
 
 /**
@@ -38,10 +39,10 @@ export const saveHomebrewEntry = defineCommand({
     const named = typeof placed.name === 'string' && placed.name.trim() !== '' ? placed.name.trim() : null;
     const name = named ?? String(placed.letter ?? id);
     const data = (named ? { ...placed, name: named } : placed) as Json;
-    const existing = await db.from('library_entries').select('id').eq('pack_id', home.value).eq('kind', input.kind).eq('pack_entry_id', id).maybeSingle();
-    if (existing.error) return failed("Couldn't read the campaign's homebrew. Try again.");
-    const saved = existing.data
-      ? fromWrite(await db.from('library_entries').update({ name, data }).eq('id', existing.data.id).select('id'))
+    const existing = await readEntry(db, { packId: home.value, kind: input.kind, entryId: id, fields: [] });
+    if (existing.kind === 'couldNotRead') return failed("Couldn't read the campaign's homebrew. Try again.");
+    const saved = existing.kind === 'found'
+      ? fromWrite(await db.from('library_entries').update({ name, data }).eq('id', existing.row.id).select('id'))
       : fromWrite(await db.from('library_entries').insert({ pack_id: home.value, kind: input.kind, pack_entry_id: id, name, data }).select('id'));
     return saved.ok ? ok(id) : saved;
   },
@@ -66,6 +67,6 @@ export const deleteHomebrewEntry = defineCommand({
 export async function findHomebrewItem(db: Db, campaignId: string, packEntryId: string): Promise<string | null> {
   const home = await db.from('packs').select('id').eq('campaign_id', campaignId).maybeSingle();
   if (!home.data) return null;
-  const entry = await db.from('library_entries').select('id').eq('pack_id', home.data.id).eq('kind', 'item').eq('pack_entry_id', packEntryId).maybeSingle();
-  return entry.data?.id ?? null;
+  const entry = await readEntry(db, { packId: home.data.id, kind: 'item', entryId: packEntryId, fields: [] });
+  return entry.kind === 'found' ? entry.row.id : null;
 }

@@ -8,6 +8,7 @@
 import { defineCommand, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { loadGroupPlaces, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
 import { withEntry, type TownPlaceRef, type TownState } from './town.ts';
 
@@ -91,11 +92,10 @@ export const TOWN_PLACE_COMMANDS = [showTownPlace, openTownPlace] as const;
  * with kind `'shop'` (piece F), the kind Ask for… reads (piece C). Null if it couldn't be read.
  */
 export async function loadShopPlaces(db: Db, packId: string): Promise<Set<string> | null> {
-  const { data, error } = await db.from('library_entries').select('pack_entry_id, location:data->locationId').eq('pack_id', packId).eq('kind', 'shop');
-  if (error) return null;
-  return new Set((data ?? []).flatMap((row) => {
-    // The aliased JSON path (`location:data->locationId`) is not in the generated row type.
-    const at = (row as Record<string, unknown>).location;
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['shop'], fields: ['locationId'] }));
+  if (!rows) return null;
+  return new Set(rows.flatMap((row) => {
+    const at = row.data.locationId;
     return typeof at === 'string' && at.trim() ? [at.trim()] : [];
   }));
 }

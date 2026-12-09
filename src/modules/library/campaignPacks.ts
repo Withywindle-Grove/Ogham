@@ -12,7 +12,7 @@ import type { SupplementPart } from './supplementParts.ts';
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
-import { withHiddenFields } from './library.ts';
+import { readEntries, rowsOf, withHiddenParts } from './entryRead.ts';
 import { encumbranceModeOf, ruleGroupPicksOf, withRuleGroupPick, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import { defaultChoices, readOptions, type Choices } from './options.ts';
 import type { EntryKind, PackEntry, PackKind } from './packFile.ts';
@@ -242,7 +242,7 @@ export async function loadCampaignEntries(
   // The GM gets items' hidden fields back; players never receive them. Which entries are kept, marked removed (#316),
   // comes with each row (spec review, finding 9): a plain read of the entries hides an item that starts unidentified
   // from a player, whose face campaign_library sends, so its mark came from there or not at all.
-  const whole = await withHiddenFields(db, wanted, data.map((row) => ({ ...row, data: (row.data ?? {}) as Record<string, unknown> })));
+  const whole = await withHiddenParts(db, data.map((row) => ({ ...row, packId: row.pack_id, data: (row.data ?? {}) as Record<string, unknown> })));
   if (!whole) return null;
   return whole.map((row) => ({
     entryId: row.id,
@@ -352,8 +352,8 @@ async function loadRuleSources(db: Db, campaignId: string): Promise<RuleSource[]
   const links = await db.from('campaign_packs').select('id, pack_id, priority, pack_name, option_choices, packs(kind, extra_meta, format_version)').eq('campaign_id', campaignId);
   if (links.error) return null;
   const ids = links.data.map((row) => row.pack_id);
-  const options = ids.length > 0 ? await db.from('library_entries').select('pack_id, kind, pack_entry_id, name, data').in('pack_id', ids).eq('kind', 'option') : { data: [], error: null };
-  if (options.error) return null;
+  const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'] }));
+  if (!options) return null;
   const packs = links.data.map((row): RuleSourcePack => {
     const meta = row.packs?.extra_meta;
     const prefers = storedPrefers(meta);
@@ -374,9 +374,7 @@ async function loadRuleSources(db: Db, campaignId: string): Promise<RuleSource[]
     };
   });
   return ruleSourcesOf(packs, (packId) =>
-    options.data
-      .filter((o) => o.pack_id === packId)
-      .map((o) => ({ kind: 'option' as const, packEntryId: o.pack_entry_id, name: o.name, data: (o.data ?? {}) as Record<string, unknown> })),
+    options.filter((o) => o.packId === packId).map((o) => ({ kind: 'option' as const, packEntryId: o.packEntryId, name: o.name, data: o.data })),
   );
 }
 
@@ -423,12 +421,10 @@ export const attachPack = defineCommand({
   run: async (db, _user, input): Promise<CommandResult<{ id: string; newChoices: NewChoice[] }>> => {
     let choices = input.optionChoices;
     if (!choices) {
-      const options = await db.from('library_entries').select('kind, pack_entry_id, name, data, removed').eq('pack_id', input.packId).eq('kind', 'option');
-      if (options.error) return failed("Couldn't read the optional rules. Try again.");
       // An option kept, marked removed (#316), is no longer the pack's: a campaign attaching it now never gets its choice.
-      choices = defaultChoices(
-        readOptions(options.data.filter((o) => o.removed !== true).map((o) => ({ kind: 'option' as const, packEntryId: o.pack_entry_id, name: o.name, data: (o.data ?? {}) as Record<string, unknown> }))),
-      );
+      const options = rowsOf(await readEntries(db, { packIds: [input.packId], kinds: ['option'], removed: false }));
+      if (!options) return failed("Couldn't read the optional rules. Try again.");
+      choices = defaultChoices(readOptions(options.map((o) => ({ kind: 'option' as const, packEntryId: o.packEntryId, name: o.name, data: o.data }))));
     }
     const [stack, pack] = await Promise.all([loadStack(db, input.campaignId), db.from('packs').select('kind').eq('id', input.packId).maybeSingle()]);
     if (typeof stack === 'string') return failed(stack);
