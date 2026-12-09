@@ -1,2 +1,3 @@
 - 2026-12-09 — [adventure] Once the party has left an Area's arrival place, "Where to?" and Move on no longer offer it; the GM's "Somewhere else…" still reaches it (fx3-1, #812, replaces ar-1's free trip back) — Francis, 8 Dec: a landing is where the party starts once
 - 2026-12-09 — [process] Fixes loop 3's sitting A opened: intent `docs/intents/fixes-loop-3-2026-12-09.md`, page 77, rulings `fixes-loop-3-a-2026-12-09.md` (fx3-4 to fx3-10 pending Francis's yes) — his order of 8 Dec, item 5
+- 2026-12-09 — [ui] Every Side panel in the app opens as the centred pop-up on a tablet and the PC; the phone keeps the sheet from the foot (fx3-7, #813) — Francis: one look for sheets everywhere
