@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 80, the device copy and every tap at once, sitting A (open from the device, a slow refresh, something hidden since, the last campaign at start-up, the GM’s Next day at once). Drawn 2026-12-09</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are not
+     tokens are the drawn devices' own screens (--device-*), the drawing's frame. --toast-bar-ink is ruled (tr-6) and not built. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-48:48px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --tab-bar:62px; --gutter:var(--space-4);
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-phone-w:375px; --device-phone-h:812px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --danger:#9B1C1C; --info:#2F5D7C; --info-1:#E2E7E8; --tint:#EDEAE3; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --danger:#F08A7E; --info:#8DB4D0; --info-1:#212424; --tint:#4A3A22; --scrim:rgb(0 0 0 / 55%); }
+  .light, .dark { --toast-bar-ink:color-mix(in srgb, var(--page) 65%, transparent); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+
+  /* the device */
+  .dev { position:relative; overflow:hidden; box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); height:var(--device-tablet-h); display:grid; grid-template-columns:calc(var(--tap) + var(--space-3) * 2) minmax(0,1fr); }
+  .tab.norail { grid-template-columns:minmax(0,1fr); }
+  .ph { width:var(--device-phone-w); height:var(--device-phone-h); display:flex; flex-direction:column; }
+  /* the landscape column, folded to its icons (SectionNav, collapsed) */
+  .rail { background:var(--surface); border-right:var(--line-hair) solid var(--rule); display:flex; flex-direction:column; align-items:center; gap:var(--space-2); padding-top:var(--space-2); }
+  .rail .ri { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; border-radius:var(--radius); }
+  .rail .ri.on { background:var(--selected); box-shadow:inset var(--line-selected) 0 0 var(--selected-edge); }
+  .main { position:relative; display:flex; flex-direction:column; min-width:0; }
+  .toprow { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:var(--space-2); min-height:calc(var(--tap) + var(--space-2)); padding:0 var(--space-2) 0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); }
+  .toprow .back { color:var(--accent); text-decoration:underline; white-space:nowrap; }
+  .toprow .t { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .toprow .r { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-2); }
+  .ico { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .page { flex:1; padding:var(--space-4) var(--space-5); overflow:hidden; }
+  /* the phone's bars */
+  .pbar { display:grid; grid-template-columns:var(--tap) minmax(0,1fr) var(--tap); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-2); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .pbar .t { text-align:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ph .page { padding:var(--space-3) var(--gutter); position:relative; }
+  .tabbar { display:grid; grid-template-columns:repeat(4,1fr); min-height:var(--tab-bar); border-top:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .tabbar span { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; font-size:var(--text-14); color:var(--muted); }
+  .tabbar span.on { color:var(--ink); font-weight:var(--weight-bold); box-shadow:inset 0 calc(var(--line-hair) * 3) 0 var(--accent); }
+  .tabbar.none span { visibility:hidden; }
+
+  /* buttons as plain blocks */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .btn.hp { width:var(--tap-hp); height:var(--tap-hp); font-size:var(--text-24); padding:0; }
+
+  /* the Player tab, as built (page 64's left column) */
+  .pl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-5); }
+  .ph .pl { grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
+  .who { display:flex; gap:var(--space-3); align-items:center; }
+  .av { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-hair) solid var(--rule); flex:none; display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-30); }
+  .nm { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); overflow-wrap:anywhere; }
+  .sub { font-size:var(--text-14); color:var(--muted); }
+  .hprow { display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-4); }
+  .hprow .k { white-space:nowrap; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .hprow .v { font-weight:var(--weight-bold); font-size:var(--text-48); line-height:var(--line-heading); flex:1; white-space:nowrap; }
+  .ph .hprow .v { font-size:var(--text-30); }
+  .bar { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); margin:var(--space-3) 0 var(--space-4); overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ink); border-radius:var(--radius-pill); }
+  h3.sec { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); margin:var(--space-2) 0 var(--space-1); }
+  .row { display:flex; align-items:center; gap:var(--space-2); min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-1) 0; }
+  .row .w { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .row .w b { font-weight:var(--weight-bold); }
+  .row .w small { display:block; font-size:var(--text-14); color:var(--muted); }
+  .chev { color:var(--muted); flex:none; }
+  .boxes { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); }
+  .box { border:var(--line-hair) solid var(--control); border-radius:var(--radius); text-align:center; padding:var(--space-2); }
+  .box .v { font-size:var(--text-30); font-weight:var(--weight-bold); line-height:var(--line-heading); }
+  .over { font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; display:flex; justify-content:space-between; margin-top:var(--space-3); }
+  .foot { display:flex; align-items:center; justify-content:space-between; border-top:var(--line-hair) solid var(--rule); padding-top:var(--space-2); margin-top:var(--space-2); }
+
+  /* the waiting tag (SyncTag, dashed; 06 Offline and sync states), shown after 1 s */
+  .wt { display:inline-block; white-space:nowrap; margin-left:var(--space-1); padding:0 var(--space-1); border:var(--line-hair) dashed var(--muted); border-radius:var(--radius); color:var(--muted); font-size:var(--text-14); font-weight:400; line-height:var(--line-body); vertical-align:middle; }
+  /* the info pill (OfflinePill, catching-up), shown after 1 s */
+  .pill { display:inline-flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--info); border-radius:var(--radius); background:var(--info-1); color:var(--ink); font-size:var(--text-14); white-space:nowrap; box-sizing:border-box; }
+  .pill .ii { color:var(--info); font-weight:var(--weight-bold); }
+  /* the phone: the pill takes the top bar's title place while it shows (pst-12); the list never moves for it */
+  .pbar .pill { justify-self:center; }
+  /* the phone: the pill's sentence, tapped, opens in the page's flow under the bar (pst-12): it covers no row */
+  .saybox { margin:0 0 var(--space-3); padding:var(--space-2) var(--space-3); border-left:var(--space-1) solid var(--info); background:var(--info-1); color:var(--ink); font-size:var(--text-14); }
+  /* the fade (pst-8): a value that went back, a still of its first moment. The tint of the press flash, behind the value,
+     drawn out by a spread shadow so nothing moves; it fades to nothing; with reduced motion it is not drawn */
+  .fade { background:var(--tint); border-radius:var(--radius); box-shadow:0 0 0 var(--space-1) var(--tint); }
+  /* the Error line (PlayerStateLine's, as built in .form-error): no sign (pst-7) */
+  .errline { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); margin:0 0 var(--space-4); }
+  .errline p { margin:0; flex:1 1 auto; padding:var(--space-2) var(--space-3); border-left:var(--space-1) solid var(--warning); background:var(--surface); color:var(--warning); font-weight:var(--weight-bold); display:flex; gap:var(--space-2); align-items:center; }
+  .ph .errline { flex-direction:column; align-items:stretch; }
+  .ph .errline .btn { align-self:flex-start; }
+  .pillsay { position:absolute; top:calc(var(--tap) + var(--space-3)); right:var(--space-8); z-index:6; max-width:calc(var(--space-8) * 5); padding:var(--space-3) var(--space-4); background:var(--popup); color:var(--ink); border-radius:var(--radius-card); box-shadow:var(--shadow-popup); }
+  /* access taken away: one line, one secondary button, under a nameless header */
+  .gone { max-width:calc(var(--space-8) * 7); margin:var(--space-8) auto 0; text-align:center; }
+  .gone p { margin:0 0 var(--space-4); font-size:var(--text-20); }
+
+  /* the toast (dress D, tr-1; not built, plan dec-17): ink back, page words, the sheet's corner, the draining bar */
+  .toasthost { position:absolute; left:var(--gutter); right:var(--gutter); bottom:var(--space-3); display:flex; justify-content:center; z-index:5; }
+  .ph .toasthost { bottom:calc(var(--tab-bar) + var(--space-3)); }
+  .toast { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); min-height:calc(var(--tap) + var(--space-4)); min-width:calc(var(--tap) * 5); max-width:calc(var(--space-8) * 9); padding:var(--space-2) var(--space-2) var(--space-3) var(--space-4); border-radius:var(--radius-sheet); background:var(--ink); color:var(--page); box-shadow:var(--shadow-popup); box-sizing:border-box; }
+  .ph .toast { width:100%; max-width:none; }
+  .toast .w > span { text-wrap:pretty; }
+  .toast .w { flex:1 1 0; min-width:0; display:flex; gap:var(--space-2); align-items:flex-start; }
+  .toast .undo { display:inline-flex; align-items:center; justify-content:center; min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--page); border-radius:var(--radius); font-weight:var(--weight-bold); }
+  .toast .tb { position:absolute; left:var(--space-4); bottom:var(--space-1); height:var(--space-1); border-radius:var(--radius-pill); background:var(--toast-bar-ink); }
+  .toast .disc { flex:none; width:var(--space-5); height:var(--space-5); border-radius:var(--radius-pill); background:var(--page); color:var(--ink); display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); font-weight:var(--weight-bold); margin-top:calc((var(--text-16) * var(--line-body) - var(--space-5)) / 2); }
+  .band { position:absolute; left:0; right:0; bottom:var(--tab-bar); height:calc(var(--space-3) + var(--radius-sheet)); background:var(--page); z-index:4; }
+  .grey { filter:grayscale(1); }
+  .sr { position:absolute; width:var(--line-hair); height:var(--line-hair); overflow:hidden; clip-path:inset(50%); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script src="../creation/final/final.js"></script>
+<script src="../scene/scene.js"></script>
+<script>
+// Invented names, words and numbers only (hard rule 2). Wren is a Lantern Warden of the Bog folk; the coin is herons.
+// The player is "they" in every caption (Francis, 6 Dec).
+const LONG = 'Oilskin satchel of the Drowned Lantern-keepers'; // 46 letters
+const chev = `<span class="chev">${svg('<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>', 20)}</span>`;
+const btn = (w, o = {}) => `<span class="btn${o.pri ? ' pri' : ''}${o.hp ? ' hp' : ''}" role="button"${o.label ? ` aria-label="${o.label}"` : ''}>${w}</span>`;
+const wt = '<span class="wt">waiting</span>';
+// dc-? (⚑ 2): pst-6's sentence, reworded: with the device copy the values can be from an earlier session
+const SAY = 'Showing what this device saw last time. Fresh values are on the way.';
+const pill = '<span class="pill" role="button" aria-label="Catching up: read why"><span class="ii" aria-hidden="true">ⓘ</span><span>Catching up…</span></span>';
+
+// ---- shells ----
+const RAIL_P = [['crown', 'Player'], ['fire', 'Scene'], ['sack', 'Pack']];
+const RAIL_GM = [['fire', 'Scene'], ['crown', 'Players'], ['sack', 'Rules']];
+const rail = (on, items = RAIL_P) => `<div class="rail">${items.map(([k, l]) => `<span class="ri${l === on ? ' on' : ''}" role="button" aria-label="${l}">${sym(k, 24)}</span>`).join('')}</div>`;
+const topRowOf = (title, o = {}) => `<div class="toprow">${o.noBack ? '<span></span>' : `<span><span class="back" role="link">‹ ${o.back || 'The Reed Marches'}</span></span>`}<span class="t">${title}</span><span class="r">${o.pill ? pill : ''}${o.noIcons ? '' : `${ico('mail', 'Messages')}${ico('book', 'Log')}`}<span class="ico" role="button" aria-label="More">${I.more}</span></span></div>`;
+const tabDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev tab ${m}${o.noRail ? ' norail' : ''}" data-shot="${shot}-${m}">${o.noRail ? '' : rail(on, o.rail)}<div class="main">${topRowOf(title, o)}<div class="page">${inner}</div>${o.toast || ''}${o.say ? `<div class="pillsay" role="status">${SAY}</div>` : ''}</div></div>`;
+const phoneDev = (shot, on, title, inner, o = {}) => (m) => `<div class="dev ph ${m}" data-shot="${shot}-${m}"><div class="pbar"><span class="ico" role="button" aria-label="Menu">${sym('menu', 24)}</span>${o.pill ? pill : `<span class="t">${title}</span>`}<span class="ico" role="button" aria-label="More">${I.more}</span></div><div class="page">${o.say ? `<div class="saybox" role="status">${SAY}</div>` : ''}${inner}</div>${o.toast ? `<div class="band"></div>${o.toast}` : ''}<div class="tabbar${o.noTabs ? ' none' : ''}">${['Player', 'Scene', 'Pack', 'Log'].map((t) => `<span${t === on ? ' class="on"' : ''}>${t}</span>`).join('')}</div></div>`;
+// the toast: words, then Undo (no middle dot, voice rule 11); the error toast: the ✕ on a disc, no Undo, no action (Q1, Q4)
+const toast = (words, o = {}) => `<div class="toasthost"><div class="toast" role="${o.err ? 'alert' : 'status'}"><span class="w">${o.err ? '<span class="disc" aria-hidden="true">✕</span>' : ''}<span>${o.err ? '<span class="sr">Problem: </span>' : ''}${words}</span></span>${o.undo ? '<span class="undo" role="button">Undo</span>' : ''}<span class="tb" style="width:${o.bar || 70}%"></span></div></div>`;
+
+// ---- the Player tab (page 64's layout, trimmed) ----
+const player = (hp, o = {}) => `${o.line || ''}<div class="pl"><div>
+  <div class="who"><span class="av" aria-hidden="true">W</span><div><div class="nm">Wren</div><div class="sub">Bog folk Lantern Warden, level 3</div></div></div>
+  <div class="hprow"><span class="k">Hit points</span><span class="v">${o.fade ? `<span class="fade">${hp} of 22</span>` : `${hp} of 22`}${o.hpTag || ''}</span>${btn('−', { hp: true, label: 'Lose hit points' })}${btn('+', { hp: true, label: 'Gain hit points' })}</div>
+  <div class="bar"><i style="width:${Math.round(hp / 22 * 100)}%"></i></div>
+  <h3 class="sec">At hand</h3>
+  <div class="row"><span class="w">Reed spear <small>1d6</small></span></div>
+  <div class="row"><span class="w">Storm lantern <small>Lit, 4 turns left</small></span></div>
+  </div><div>
+  <div class="boxes"><div class="box"><div class="sub">Armour class</div><div class="v">13</div></div><div class="box"><div class="sub">Attack</div><div class="v">+1</div></div></div>
+  <h3 class="sec">Traits</h3><div class="sub">Kindred: Bog folk. Wader, Reed-speech.</div>
+  </div></div>`;
+
+// ---- the Pack tab (page 32's list, trimmed) ----
+const pack = (o = {}) => `${o.line || ''}<div class="pl"><div>
+  <div class="row" role="button"><span class="w"><b>Coin</b><small>${o.coinFade ? `<span class="fade">${o.coin ?? 32} herons</span>` : `${o.coin ?? 32} herons`}${o.coinTag || ''}</small></span>${chev}</div>
+  <div class="over"><span>At hand</span><span>2 items</span></div>
+  <div class="row" role="button"><span class="w"><b>Reed spear</b><small>1d6</small></span>${chev}</div>
+  ${o.lantern ? '<div class="row" role="button"><span class="w"><b>Storm lantern</b><small>Unlit, 3 refills left</small></span>' + chev + '</div>' : ''}
+  <div class="over"><span>Carried</span><span>${o.rope === false ? 2 : 3} items</span></div>
+  <div class="row" role="button"><span class="w"><b>Rations</b><small>×3</small></span>${chev}</div>
+  ${o.rope === false ? '' : `<div class="row" role="button"><span class="w"><b>${o.long ? LONG : 'Rope, 50 feet'}</b><small>${o.long ? 'Holds 6 things' : 'Coiled'}</small></span>${chev}</div>`}
+  <div class="row" role="button"><span class="w"><b>Tallow candles</b><small>×4</small></span>${chev}</div>
+  ${o.map ? `<div class="row" role="button"><span class="w"><b>Map of the Drowned Steps</b><small>Shown by the GM</small></span>${chev}</div>` : ''}
+  <div class="row" role="button"><span class="w"><b>Party stash</b><small>${o.stashFade ? `<span class="fade">${o.stash ?? 11} things</span>` : `${o.stash ?? 11} things`}${o.stashTag || ''}</small></span>${chev}</div>
+  <div class="foot"><span class="sub">${o.count ?? 7} items</span>${btn('Add item', { pri: true })}</div>
+  </div><div class="tabside"></div></div>`;
+
+// ---- the GM's Scene, trimmed to what Next day touches (the clock, the light, tonight's camp) ----
+const gmScene = (o = {}) => `<div style="display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap">
+  <span style="font-family:var(--font-heading);font-weight:var(--weight-heading);font-size:var(--text-30);line-height:var(--line-heading)">${o.fade ? `<span class="fade">${o.day}</span>` : o.day}</span>
+  <span style="flex:1"></span>${btn('Next turn')}${btn('Next day', { pri: true })}</div>
+  <div class="sub" style="margin-top:var(--space-1)">${o.sub}</div>
+  <h3 class="sec" style="margin-top:var(--space-4)">The Reed Steps group</h3>
+  <div class="row"><span class="w"><b>Wren, Tam Siltwater, ${o.long ? LONGNAME : 'Ash'}</b><small>3 characters</small></span>${chev}</div>
+  <div class="row"><span class="w"><b>Light</b><small>${o.light}${o.lightTag || ''}</small></span>${chev}</div>
+  <div class="row"><span class="w"><b>Camp at the Reed Steps</b><small>${o.camp}${o.campTag || ''}</small></span>${chev}</div>
+  <div class="row"><span class="w"><b>Rations</b><small>${o.food}${o.foodTag || ''}</small></span>${chev}</div>`;
+const EVE = { day: 'Day 14 of Thaw, evening', sub: 'Session 4. Out on the Drowned Steps.', light: 'Storm lantern, 2 hours left', camp: 'Tonight: watches set', food: '9 days left' };
+const MORN = { day: 'Day 15 of Thaw, morning', sub: 'Session 4. Out on the Drowned Steps.', light: 'Storm lantern, 2 hours left', camp: 'Tonight: watches set', food: '9 days left' };
+const LONGNAME = 'Ashwyn Thistlewaite of the Lower Reed Banks'; // 43 letters
+const opening = '<p role="status" style="margin:var(--space-6) 0 0;text-align:center;color:var(--muted)">Opening…</p>';
+
+// ---- frames ----
+const A1 = tabDev('80-A1-open-from-device-tablet', 'Player', 'Wren', player(22));
+const A2 = tabDev('80-A2-slow-refresh-tablet', 'Player', 'Wren', player(22), { pill: true });
+const A2t = tabDev('80-A2t-slow-refresh-tapped-tablet', 'Player', 'Wren', player(22), { pill: true, say: true });
+const A3a = tabDev('80-A3a-hidden-since-copy-tablet', 'Pack', 'Wren’s pack', pack({ map: true, count: 8 }));
+const A3b = tabDev('80-A3b-hidden-since-refreshed-tablet', 'Pack', 'Wren’s pack', pack({ count: 7 }));
+const A4 = tabDev('80-A4-first-open-tablet', 'Player', '', opening);
+const B1 = tabDev('80-B1-start-in-last-campaign-tablet', 'Player', 'Wren', player(22));
+const C1 = tabDev('80-C1-next-day-at-once-tablet', 'Scene', '', gmScene(MORN), { rail: RAIL_GM, back: 'Your campaigns', toast: toast('Day 15 of Thaw, morning.', { undo: true, bar: 95 }) });
+const C2 = tabDev('80-C2-next-day-follows-tablet', 'Scene', '', gmScene({ ...MORN, lightTag: wt, campTag: wt, foodTag: wt }), { rail: RAIL_GM, back: 'Your campaigns', toast: toast('Day 15 of Thaw, morning.', { undo: true, bar: 75 }) });
+const C3 = tabDev('80-C3-next-day-settled-tablet', 'Scene', '', gmScene({ ...MORN, light: 'Storm lantern, burnt out. 3 refills left', camp: 'Packed up. Everyone rested', food: '8 days left' }), { rail: RAIL_GM, back: 'Your campaigns', toast: toast('Day 15 of Thaw, morning.', { undo: true, bar: 55 }) });
+const C4 = tabDev('80-C4-next-day-no-answer-tablet', 'Scene', '', gmScene({ ...EVE, fade: true }), { rail: RAIL_GM, back: 'Your campaigns', toast: toast('Not saved: the server didn’t answer.', { err: true, bar: 95 }) });
+// phone
+const P1 = phoneDev('80-P1-slow-refresh-375', 'Player', 'Wren', player(0), { pill: true });
+const P1t = phoneDev('80-P1t-slow-refresh-tapped-375', 'Player', 'Wren', player(0), { pill: true, say: true });
+const P2 = phoneDev('80-P2-hidden-since-refreshed-375', 'Pack', 'Wren’s pack', pack({ coin: 999, long: true, count: 7 }));
+const P3 = phoneDev('80-P3-next-day-follows-375', 'Scene', 'The Reed Marches', gmScene({ ...MORN, long: true, lightTag: wt, campTag: wt, foodTag: wt }), { toast: toast('Day 15 of Thaw, morning.', { undo: true, bar: 75 }) });
+
+const pair = (fn) => `<div class="pair"><div><p>Light</p>${fn('light')}</div><div><p>Dark</p>${fn('dark')}</div></div>`;
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+const pair4 = (a, b, la, lb) => `<div class="pair"><div><p>${la} light</p>${a('light')}</div><div><p>${la} dark</p>${a('dark')}</div><div><p>${lb} light</p>${b('light')}</div><div><p>${lb} dark</p>${b('dark')}</div></div>`;
+
+document.getElementById('out').innerHTML = `
+<h1>Page 80: the device copy and every tap at once, sitting A</h1>
+<div class="note">
+<p><b>Drawn 2026-12-09, not approved.</b> For the intent <code>../../intents/speed-device-copy-2026-12-09.md</code> (Francis: “When I say fast I want 10x speed. I want as close to immediate as we can get”). Rulings of this page: <code>../../rulings/device-copy-a-2026-12-09.md</code>. Each ${F} is a question put to Francis; the frames draw Claude’s recommended answer until he rules. Francis approves the tablet landscape (A to C); the phone (P) is Claude’s, after <code>impeccable audit</code>. The PC does not differ from the tablet here, so it is not drawn.</p>
+<p><b>What this page adds to page 71.</b> Page 71 (pst-1 to pst-14) already draws a refused tap, a tap that waits, last content while fresh data arrives, no answer, and access taken away. This page re-uses all of them. New here: the campaign opens from what this device saw last time (A), start-up goes straight into the last campaign (B), and the GM’s Next day shows at once with its consequences following (C). Nothing on this page is a new part: the info pill, the waiting tag, the toast, the fade and the error toast are page 71’s.</p>
+<p><b>Speed (measured 9 Dec on the PC, WebKit, test project; grimoire-notes <code>scratch/performance-2026-12-09/notes.md</code>).</b> A player’s campaign opens in 4.3 to 4.6 s the first time and 1.3 to 1.7 s after; the GM’s Next day shows in 1.4 to 1.9 s; a tap shown at once (give an item) shows in 0.05 s. The targets of this page: any open after the first under 0.3 s; every tap under 0.1 s.</p>
+<p><b>Invented data.</b> Wren, a Bog folk Lantern Warden; Tam Siltwater; Ash; the coin is herons; the Reed Marches and the Drowned Steps. Hard rule 10: no confirm, no disabled button, toast and Undo.</p>
+</div>
+
+<h1>A. Open from the device (tablet landscape)</h1>
+${frame('80-A1', '<b>Opened from the device.</b> Wren’s player taps the Reed Marches on Your campaigns. The Player tab shows at once, from what this device saw last time, at full strength and tappable. It is the built screen: the point is that nothing else shows. Behind it the store reads again; values that changed change in place, with no mark (page 71, pst-3). Target: under 0.3 s.', pair(A1))}
+${frame('80-A2, A2t', '<b>The refresh is slow.</b> Under 1 s nothing shows. After 1 s the ⓘ “Catching up…” pill stands in the header (pst-3), until the fresh values are in. <b>Tapped</b> (A2t), its sentence, reworded ' + F + ': “' + SAY + '” pst-6 said the values were from this session; with a copy on the device they can be from last week, so the words say “last time”. No date and no age are shown: the pill goes when the fresh values come.', pair4(A2, A2t, 'A2', 'A2t'))}
+${frame('80-A3a, A3b', '<b>Something hidden since</b> ' + F + ' (hard rule 5). Between two sessions the GM took back the Map of the Drowned Steps. A3a: the copy shows it for a moment, as this device saw it. A3b: the refresh answers and the row goes, silently: no fade, no toast, no word (pst-5, pst-8: a mark would hint at what was hidden). Usually under 1 s. Drawn as Claude recommends: a named exception to hard rule 5, “the device copy shows what this person was last sent, until the first refresh”. If Francis rules “check first”, A3a is never seen and A1 waits about 0.5 to 1 s.', pair4(A3a, A3b, 'A3a', 'A3b'))}
+${frame('80-A4', '<b>The first open on this device</b> (no copy yet, or after sign-out). As built: one “Opening…” until the store’s first read. A3 of the speed batch (the setting rules in one read) brings this from 4.3 s to about 1.5 s; it does not reach 0.3 s, and nothing here pretends it does.', pair(A4))}
+
+<h1>B. Start-up opens the last campaign (tablet)</h1>
+${frame('80-B1', '<b>Straight into the last campaign</b> ' + F + '. Wren’s player opens the app: it goes straight to the campaign and tab they were on last, from the device (A1), with no stop on Your campaigns. The screen is the built Player tab; the way to the list is where it is today, the campaign’s name at the top left (“‹ The Reed Marches”). Today’s reload into a new version already does this (<code>keptPlace</code>, <code>SignedIn.tsx</code>); here it holds for every start. A campaign gone since opens its copy, then empties as page 71 draws it (pst-5, frame 71-E2: “You can no longer see this.” and “See your campaigns”). Signed out, or another person signed in: Your campaigns, as today.', pair(B1))}
+
+<h1>C. The GM’s Next day at once (tablet)</h1>
+${frame('80-C1', '<b>At the tap</b> ' + F + '. The GM taps Next day. The new day shows at once in the Scene’s heading, with the toast and Undo (the toast’s words are the new day). Target: under 0.1 s; today 1.4 to 1.9 s.', pair(C1))}
+${frame('80-C2', '<b>The consequences follow.</b> The light, the camp and the rations are worked out by the database. Under 1 s nothing shows; after 1 s each line still waiting gets the dashed “waiting” tag (pst-2), and it goes when the line has its new value.', pair(C2))}
+${frame('80-C3', '<b>Settled.</b> The lantern burnt out in the night, the camp packed up and everyone rested, one day of rations eaten. Values change in place. The toast and its Undo are the one Next day (Undo takes back the day and all of this, as today).', pair(C3))}
+${frame('80-C4', '<b>No answer.</b> The day goes back to the evening with the fade (pst-8), and the error toast says the tap did not count (pst-9). Tapping Next day again is the retry. A refusal reads the same way with its own reason.', pair(C4))}
+
+<h1>P. Phone, 375 by 812 (Claude’s to approve)</h1>
+${frame('80-P1, P1t', '<b>P1</b> the slow refresh on the phone: the pill takes the bar’s title place, so the page does not move (pst-12). <b>P1t</b> tapped: the new sentence opens in the page’s flow under the bar. 0 hit points.', pair4(P1, P1t, 'P1', 'P1t'))}
+${frame('80-P2, P3', '<b>P2</b> after the refresh, the hidden map gone (A3b): 999 herons, the 46-letter name. <b>P3</b> the GM’s Next day on a phone, waiting tags after 1 s, a 43-letter name in the group.', pair4(P2, P3, 'P2', 'P3'))}
+
+<h1>Speed check: can each target be reached? (the performance retro’s rule, before sitting B)</h1>
+<table class="sc">
+<tr><th>Target</th><th>The path, with numbers</th><th>Reachable?</th></tr>
+<tr><td>Any open after the first, under 0.3 s (A1)</td><td>Read the slices from IndexedDB (the setting rules’ own copy is about 600 kB and reads in tens of ms on the PC) and draw the tab (a tab drawn from nothing: about 0.25 s, measured). No network on the path.</td><td>Yes on the PC; a tablet is not measured yet. The ticket times it in the kit.</td></tr>
+<tr><td>Start-up to the last campaign (B1), under 1 s</td><td>Load the app from cache 0.46 s (measured), then today <code>auth/v1/user</code> 0.54 to 0.59 s before anything. With the signed-in person read from the device (speed batch, item 8): about 0.46 s plus A1.</td><td>Yes, only after the speed batch’s item 8. Without it about 1.3 s.</td></tr>
+<tr><td>Every tap under 0.1 s</td><td>A tap with a prediction shows in 0.05 s (give, measured). 229 commands exist; 3 have a prediction today. Each one needs its own, written by hand.</td><td>Yes per tap; the number of taps is the size of the loop ${F}.</td></tr>
+<tr><td>The GM’s Next day under 0.1 s (C1)</td><td>The GM’s Scene is not on the store (80 to 94 requests a tap). The prediction needs the GM’s clock and the lines it touches in a store slice of their own.</td><td>Yes with a small GM clock slice; the rest of the GM’s Scene stays for its own loop.</td></tr>
+<tr><td>The first open on a device (A4)</td><td>4.3 to 4.6 s today; the setting rules in one read: about 1.5 s.</td><td>Not 0.3 s. Not a target of this loop.</td></tr>
+<tr><td>Someone else’s change on my screen</td><td>2.6 to 5 s today; out of this loop (the push needs a spike).</td><td>Not in this loop.</td></tr>
+</table>
+
+<h1>Self-review (the drawer’s; not the critique)</h1>
+<table class="sc">
+<tr><th>Check</th><th>What I found</th></tr>
+<tr><td>New parts</td><td>None. Every state re-uses page 71’s parts and words, except the pill’s sentence (A2t).</td></tr>
+<tr><td>44 px targets</td><td>Next turn, Next day, the rows, the pill and Undo are 44 px or more.</td></tr>
+<tr><td>375 px</td><td>P1 to P3: the 46-letter name wraps; the waiting tags wrap with their words; the pill takes the title place.</td></tr>
+<tr><td>Messy data</td><td>0 hit points (P1), 999 herons and a 46-letter name (P2, P3).</td></tr>
+<tr><td>Every state</td><td>First open with nothing (A4), from the copy (A1), slow (A2), hidden since (A3), partial (C2), settled (C3), no answer (C4). Offline and access taken away: page 71 (D3, E1, E2).</td></tr>
+<tr><td>One accent button</td><td>Next day on the GM’s Scene; none on the Player tab; Add item on the Pack.</td></tr>
+<tr><td>Hard rule 5</td><td>A3 is the one place a hidden thing can show; it is a question (${F}).</td></tr>
+<tr><td>Not drawn</td><td>Motion. Undo of Next day shown at once (it is the same: the day goes back at once, the rest follows).</td></tr>
+</table>
+
+<h1>Findings (impeccable critique)</h1>
+<div class="note" id="findings"><p>To be run before the page goes to Francis.</p></div>
+
+<h1>Left open</h1>
+<p class="note" id="open">The ${F} questions, put to Francis one at a time: 1, a copy shown before the server’s check (A3); 2, which taps this loop shows at once; 3, Next day at once (C); 4, the pill’s words while refreshing (A2t); 5, straight into the last campaign (B1).</p>
+`;
+</script>
+</body>
+</html>
