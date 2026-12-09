@@ -17,6 +17,10 @@
 //      Player tab, still after the Scene and the Pack; never on the Scene; and with a class the coat does not stop, none.
 //   7. With the screen's character (as the store's host gives it) as its sheet, the casting status is the same as with
 //      the sheet read on its own, and reads no `actors` or `character_alignments`.
+// #810 (a change on the Player tab reads each slice once, not the change's read and the hosted sheet's again):
+//   8. Wield on At hand reads the Scene's slice once, and the knife is in hand.
+//   9. Bonus hit points taken in the hosted sheet read the Scene's slice and the Player tab's once each, and Vitals
+//      shows the band.
 import { useMemo } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -29,6 +33,7 @@ import { loadInventory } from '../modules/inventory/inventory.ts';
 import { useCastingStatus, type CastingNow, type EquipSheet } from './EquipWarning.tsx';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN } from '../testing/layoutP1Character.ts';
+import { numberedTicks } from '../testing/numberedTicks.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -158,6 +163,55 @@ describe('the Player tab on the campaign store (P4)', () => {
     window.dispatchEvent(new Event('focus'));
     expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByText(said)).toBeNull());
+  });
+});
+
+describe('a change on the Player tab reads each slice once (#810)', () => {
+  /** The campaign's id, for its numbered ticks. */
+  const campaignOf = () => String(world.tables.actors.find((a) => a.id === brannoch)!.campaign_id);
+  const settle = () => act(async () => new Promise((done) => setTimeout(done, 400)));
+
+  // Purpose 8.
+  it('reads the Scene’s slice once after Wield on At hand', async () => {
+    numberedTicks(world, campaignOf());
+    const user = await open(sam);
+    await opened();
+    const reads = countReads();
+    await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Wield Eel knife' }));
+    await waitFor(() => expect(world.tables.events.some((e) => e.type === 'inventory.equip')).toBe(true));
+    await settle();
+    await settle();
+    expect(reads.rpc('scene_for_players')).toBe(1);
+    expect(reads.rpc('player_tab_for_players')).toBeLessThanOrEqual(1);
+    // The change itself is made: the knife is in hand.
+    expect(world.tables.inventory_lines.find((l) => l.name === 'Eel knife')!.equipped).toBe(true);
+  });
+
+  // Purpose 9.
+  it('reads each slice once after the hosted sheet saves (bonus hit points taken)', async () => {
+    world = createFakeDb();
+    gm = world.addPerson('priya@lantern.example', 'Priya');
+    sam = world.addPerson('sam@lantern.example', 'Sam');
+    brannoch = await addP1Character(world, { gm, sam, fenPack, head: 'bonushp' });
+    numberedTicks(world, campaignOf());
+    const user = await open(sam);
+    await opened();
+    const details = await screen.findByRole('region', { name: 'Details' });
+    const fold = within(details).getByRole('button', { name: 'Details' });
+    if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
+    await user.click(await within(details).findByRole('button', { name: /: Bark hide.*\. Open$/ }));
+    const entry = within(await screen.findByRole('dialog', { name: 'Bark hide' }));
+    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    const reads = countReads();
+    await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));
+    await waitFor(() => expect(world.tables.actors.find((a) => a.id === brannoch)!.bonus_hp).toBe(5));
+    await settle();
+    await settle();
+    expect(reads.rpc('scene_for_players')).toBe(1);
+    expect(reads.rpc('player_tab_for_players')).toBe(1);
+    // What the player sees is kept: the band in Vitals.
+    expect(await within(screen.getByRole('region', { name: 'Vitals' })).findByRole('img', { name: '5 bonus hit points from Bark hide, until you rest' })).toBeTruthy();
   });
 });
 
