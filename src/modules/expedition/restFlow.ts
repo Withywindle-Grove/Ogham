@@ -141,7 +141,8 @@ export interface StepCount {
  * in the new method's step. Pure.
  */
 export function nextRestDue(due: StepCount & { at: number; crossing: StepCount | null }): NextDue {
-  return { at: due.at, unit: due.unit, number: dueStep(due.at, due.from, due.seconds) };
+  const count = due.crossing ?? due;
+  return { at: due.at, unit: count.unit, number: dueStep(due.at, count.from, count.seconds) };
 }
 
 export function restToApply(flows: readonly RestFlow[], condition: Condition | null, nextDue: NextDue | null = null): RestApply | null {

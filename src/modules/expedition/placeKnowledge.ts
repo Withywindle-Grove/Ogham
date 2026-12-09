@@ -70,8 +70,9 @@ export const setKnowledgeShare = defineCommand({
 
 export const PLACE_KNOWLEDGE_COMMANDS = [setKnowledgeShare] as const;
 
-/** What the "turn N" words need: the expedition's start and step on the clock, and the campaign's units. */
+/** What the "turn N" words need: where the step count starts and the step on the clock, and the campaign's units. */
 export interface TurnClock {
+  /** Where the count starts: the last change of method, else the expedition's start (`turnClockOf`, EB7). */
   startedAt: number;
   step: Amount;
   units: TimeUnits;

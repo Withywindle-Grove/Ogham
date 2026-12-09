@@ -1423,8 +1423,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     case 'place.moveOn': {
       const clock = entry.events.find((e) => e.targetTable === 'campaign_clocks' && e.type === 'place.moveOn');
       const record = entry.events.find((e) => e.targetTable === 'place_moves' && e.before === null)?.after;
-      // A crossing (EB7; 69-18 D): the move changed the expedition's method in the same request; the line says which.
-      const crossed = entry.events.find((e) => e.targetTable === 'expeditions' && typeof e.after?.mode === 'string')?.after?.mode;
+      // A crossing (EB7; 69-18 D): the move changed the expedition's method in the same request; the line says which. An
+      // expeditions row that kept its method (the row is whole before and after) is no crossing.
+      const crossed = entry.events.find((e) => e.targetTable === 'expeditions' && typeof e.after?.mode === 'string' && e.before?.mode !== e.after.mode)?.after?.mode;
       const methodName = typeof crossed === 'string' ? (names.modeNames?.get(crossed) ?? null) : null;
       if (!record) {
         const move = names.partyMoves?.get(clock?.id ?? '');

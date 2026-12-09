@@ -871,11 +871,12 @@ export function stepsFromOf(expedition: Pick<Expedition, 'startedAt' | 'stepsFro
 }
 
 /**
- * What a shared section's "turn 9" (and a send's) is counted with: the expedition's step on the clock, as the band
- * counts it. Pure.
+ * What a shared section's "turn 9" (and a send's) is counted with: the expedition's step on the clock, from the last
+ * change of method (`stepsFromOf`, EB7), as the band counts it; a share from before the change has no step to name.
+ * Pure.
  */
 export function turnClockOf(expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>, step: Amount, units: TimeUnits): TurnClock {
-  return { startedAt: expedition.startedAt, step, units };
+  return { startedAt: stepsFromOf(expedition), step, units };
 }
 
 /** "Delve · turn 3": the mode's name and the expedition's step count, from 1 (from the last change of method, EB7). */

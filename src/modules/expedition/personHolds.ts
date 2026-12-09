@@ -44,6 +44,8 @@ export interface HeldThing {
   treasure?: 'coin' | 'lump';
   /** Coin: what is sent, by the setting's coin keys (hard rule 8). */
   coins?: Record<string, number>;
+  /** Coin: the words of what a send carries ("2 herons"), the setting's coins alone; its toast names them. */
+  sends?: string;
   /** A lump: what it is worth, the GM's alone (pg-1). */
   worth?: Record<string, number> | null;
 }
@@ -229,7 +231,7 @@ function treasureThing(t: HeldTreasure, denominations: readonly Denomination[]):
   const name = said || t.text || 'No coin';
   // The line's own words under the amount when they say more (07 AS-T4: "A strongbox of herons and some rings").
   const note = t.note ?? (t.text && t.text !== name ? t.text : null);
-  return { key: t.key, itemId: t.lineId, name, qty: 1, note, libraryEntryId: null, treasure: 'coin', coins };
+  return { key: t.key, itemId: t.lineId, name, qty: 1, note, libraryEntryId: null, treasure: 'coin', coins, sends: heldCoinWords(coins, denominations) || name };
 }
 
 /**
@@ -292,9 +294,12 @@ export const sentThereWords = (to: string | null, nameOf: (id: string) => string
 export const heldSentWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: string | null, nameOf: (id: string) => string): string =>
   `${capitalised(heldThingWords(thing))} sent to ${whom(to, nameOf)}.`;
 
-/** Coin's send toast, as a find's (74-C1, 74-C2): "Sent to Wren: 240 herons." or "Put in the party stash: 240 herons.". */
-export const heldCoinSentWords = (coin: Pick<HeldThing, 'name'>, to: string | null, nameOf: (id: string) => string): string =>
-  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${coin.name}.`;
+/**
+ * Coin's send toast, as a find's (74-C1, 74-C2): "Sent to Wren: 240 herons." or "Put in the party stash: 240 herons.";
+ * it names what the send carries (`sends`), never a coin the setting doesn't list, which stays unsent.
+ */
+export const heldCoinSentWords = (coin: Pick<HeldThing, 'name' | 'sends'>, to: string | null, nameOf: (id: string) => string): string =>
+  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${coin.sends ?? coin.name}.`;
 
 /** Take it back's toast, as TR1's, the name as the pack writes it (sb4-12, #228): "Taken back from Wren: Warden’s lantern.". */
 export const heldTakenBackWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: string | null, nameOf: (id: string) => string): string =>

@@ -419,7 +419,7 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
 
   // Purpose (review of encounter-loop-b, finding 4): coin's toast names only what the send carries, the setting's coins:
   // a purse of 2 herons and 7 of a coin the setting doesn't list toasts "2 herons", never "7 zz" it did not send.
-  it.fails('names in coin’s toast only the coin that is sent', () => {
+  it('names in coin’s toast only the coin that is sent', () => {
     const odd = personHolds(sedge([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }]), ENTRIES, ORDER)!;
     const [purse] = heldStates(odd, new Map(), HERONS);
     expect(purse!.coins).toEqual({ heron: 2 });

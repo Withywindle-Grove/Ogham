@@ -51,7 +51,7 @@ const actions = () => ({
 describe('"next at" after a change of method (review finding 1)', () => {
   // Purpose: the method changed 70 minutes into the expedition, so the band's watch 1 runs from 70 to 310 minutes; a
   // check due at 240 minutes fires on reaching watch 2 (at 310), so the card says "next at watch 2", not "watch 1".
-  it.fails('names the watch the check fires on', () => {
+  it('names the watch the check fires on', () => {
     render(<ReminderCard title="Next watch" card={[wandering(240 * MINUTE)]} stepSeconds={WATCH} startedAt={70 * MINUTE} stepWord="watch" pace="day" {...actions()} />);
     expect(screen.getByText('next at watch 2')).toBeTruthy();
   });
