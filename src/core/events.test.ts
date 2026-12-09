@@ -760,6 +760,14 @@ describe('places and messages in plain words (M5 step 11)', () => {
       // Any other change to the clock undone reads as before.
       expect(say(moves(null, null), event('event.undo', { ...undo, targetTable: 'campaign_clocks', targetId: 'clock-1', before: { seconds: 2400 }, after: { seconds: 600 }, revertsEventId: 'event-other' }))).not.toContain('party');
     });
+
+    // Purpose (review of encounter-loop-b, finding 3): an expeditions row in the move's entry whose method is the same
+    // before and after is no crossing: neither the GM's line nor a player's says the method changed.
+    it.fails('an expeditions row that kept its method is no crossing', () => {
+      const kept = event('place.moveOn', { ...request, targetTable: 'expeditions', targetId: 'expedition-1', before: { mode: 'delve', steps_from: null }, after: { mode: 'delve', steps_from: 2400 } });
+      expect(sayP(left, arrived, record({ way_name: 'Rowing', turns: 3 }), clock, kept)).toBe('Priya moved the party to The Moth Gallery: Rowing, 3 turns.');
+      expect(say(moves(null, null), clock, kept)).toBe('The party moved on: 3 turns.');
+    });
   });
 
   it('pieces after they are added (M5b g2b): an edit says the new words, a removal names the piece, a return visit counts', () => {
