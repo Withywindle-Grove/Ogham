@@ -185,6 +185,44 @@ export function ToastHost({ children }: { children: ReactNode }) {
       window.removeEventListener('resize', place);
     };
   }, [current]);
+  // A screen's one accent button that asks for it (`data-toast-clear`: the Pack's Add item, #807; frame 71-A4) is never
+  // covered: where the toast in its own place would stand over that button, it stands just above it instead. Read at
+  // the toast's own place each time (the rise taken off first), on a scroll, a resize or a change of the page. With a
+  // pop-up open, only a button inside the top one counts: the page behind it keeps its boxes, and the toast over a
+  // pop-up stays at the screen's foot (docs/06, Toast).
+  const [clearTop, setClearTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!current) return;
+    const place = () => {
+      const toast = host.current?.firstElementChild;
+      if (!host.current || !toast || host.current.classList.contains('toast-host--lifted')) return setClearTop(null);
+      host.current.classList.remove('toast-host--clear');
+      host.current.style.removeProperty('--toast-clear-top');
+      const at = toast.getBoundingClientRect();
+      const open = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      const top = open[open.length - 1];
+      const under = [...document.querySelectorAll<HTMLElement>('[data-toast-clear]')]
+        .filter((button) => !top || top.contains(button))
+        .map((button) => button.getBoundingClientRect())
+        .filter((b) => b.height > 0 && b.top < at.bottom && b.bottom > at.top && b.left < at.right && b.right > at.left);
+      const next = under.length > 0 ? Math.floor(Math.min(...under.map((b) => b.top))) : null;
+      if (next !== null) {
+        host.current.style.setProperty('--toast-clear-top', `${next}px`);
+        host.current.classList.add('toast-host--clear');
+      }
+      setClearTop(next);
+    };
+    place();
+    const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(place) : null;
+    watch?.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      watch?.disconnect();
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [current, lift]);
   const swap = useMemo<Swap>(
     () => ({
       show,
@@ -210,8 +248,14 @@ export function ToastHost({ children }: { children: ReactNode }) {
       {current && (
         <div
           ref={host}
-          className={`toast-host${lift ? ' toast-host--lifted' : ''}${current.book ? ' book-faces' : ''}`}
-          style={lift ? ({ '--toast-lift-top': `${lift.top}px`, '--toast-height': `${lift.height}px` } as CSSProperties) : undefined}
+          className={`toast-host${lift ? ' toast-host--lifted' : ''}${!lift && clearTop !== null ? ' toast-host--clear' : ''}${current.book ? ' book-faces' : ''}`}
+          style={
+            lift
+              ? ({ '--toast-lift-top': `${lift.top}px`, '--toast-height': `${lift.height}px` } as CSSProperties)
+              : clearTop !== null
+                ? ({ '--toast-clear-top': `${clearTop}px` } as CSSProperties)
+                : undefined
+          }
         >
           <Toast
             key={current.id}

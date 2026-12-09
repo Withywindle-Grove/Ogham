@@ -1738,6 +1738,12 @@ details[open] > summary > .disclosure::before {
   inset-block-end: min(calc(100dvh - var(--toast-lift-top) + var(--space-2)), calc(100dvh - var(--toast-height) - var(--gutter)));
 }
 
+/* Over a screen's accent button that asks for it (`data-toast-clear`, #807; ToastHost.tsx): just above the button, the
+   gap between two taps from it, where its own place would cover it. */
+.toast-host.toast-host--clear {
+  inset-block-end: calc(100dvh - var(--toast-clear-top) + var(--space-2));
+}
+
 /* That sheet leaves the toast's room at its top (ToastHost sets `--toast-above-height` once a toast shows over it), so a
    sheet at full height never pushes the toast over its title or ✕ (Home Two's audit of #50, finding 1). */
 @media (max-width: 699px) {

@@ -124,7 +124,8 @@ export function PackFoot({ count, onAdd }: { count: number; onAdd: (() => void) 
     <div className="pack__foot">
       <span className="auth__meta">{itemCount(count)}</span>
       {onAdd && (
-        <button type="button" className="button-primary pack__add" onClick={onAdd}>
+        // The toast never covers it (#807, frame 71-A4): it stands just above Add item instead.
+        <button type="button" className="button-primary pack__add" data-toast-clear onClick={onAdd}>
           Add item
         </button>
       )}
