@@ -16,11 +16,11 @@ Intent: `docs/intents/look-of-the-app-2026-12-09.md`. Mockup: `docs/design/mocku
 | la-1 | **In dark mode an ordinary button's fill is B · Vellum, #3F3423** (a new token, `--button-fill`; pressed #504129, `--button-press`), lighter than the pop-up (1.28:1) and the sheet (1.42:1), as 06 asks for depth. The light fill is ⚑ 1b. Edge, shadow, label, the chosen state and the one accent stay as they are. | "vellum is good for the dark scheme give me new alternatives for light" (9 Dec, 17:18 UTC) | 79-1 D, 79-2, 79-5 |
 | la-2 | **In light mode an ordinary button's fill is L2 · Linen, #EEE8DC** (`--button-fill`; pressed #E1D9C9, `--button-press`): a warm off-white, 1.22:1 against the sheet, ink on it 14.7:1. With la-1, a button is Linen in light and Vellum in dark. | "go with linen" (9 Dec, 17:19 UTC, on 79-6) | 79-6 L2 |
 | la-3 | **The fill goes on buttons and on button-like controls:** every primary-less button (secondary, small, danger word), icon buttons, the stepper's − and +, and the round page chevrons (es-5). Rows, chips, segments, fold rows and the bare ✕ keep their own look. The chosen state (tf-4) keeps the Selected wash with its 2 px accent edge and ✓. | Card, 9 Dec 17:28 UTC: "Buttons and button-like" | 79-3 |
+| la-4 | **A row of buttons is one group:** buttons side by side share one height (p2p-16), one shape (the icon beside the word, never over it) and equal widths across the row. A count or a note in the row (the place page's "4 of 4 shown") sits outside the group. Four or more that do not fit one row still become a list (B19). Joined buttons with no gap stay the choice's look (the segmented control), never a row of actions. Fits fx3-4 (Start encounter's own row, icon and word on one line). | Card, 9 Dec 17:28 UTC: "G2: one rule" | 79-4 G2 |
 
 ## ⚑ To rule, one at a time
 
 | # | Question | Recommended |
 |---|---|---|
-| ⚑ 3 | Button groups: one rule, one height, one shape (icon beside word), equal widths in a row (79-4, G2) | G2 |
 | ⚑ 4 | The toast: a new look from Francis's reference (waits for the full link) | — |
 | ⚑ 5 | Bento: which screen tries it first | — |
