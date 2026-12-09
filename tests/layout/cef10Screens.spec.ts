@@ -123,6 +123,27 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    // G2 of page 70: a kindred opened from the Player tab, ending with Got it alone at the right, no rule over it.
+    id: 'player-kindred-entry',
+    open: async (page, size, scheme) => {
+      await open(page, '/layout.html?as=player&p1=details', size, scheme);
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await expect(page.locator('.player-level')).toBeVisible();
+      const fold = page.getByRole('region', { name: 'Details' }).getByRole('button', { name: 'Details' });
+      await fold.scrollIntoViewIfNeeded();
+      await fold.click();
+      await page.getByRole('button', { name: 'Kindred: Bog folk. Open' }).click();
+      const entry = page.getByRole('dialog').last();
+      await settle(page, entry);
+      const foot = await entry.locator('.entry-panel__foot, .dialog__got-it').last().evaluate((f) => ({
+        rule: getComputedStyle(f).borderTopStyle,
+        buttons: [...f.querySelectorAll('button')].map((b) => b.textContent),
+      }));
+      expect(foot).toEqual({ rule: 'none', buttons: ['Got it'] });
+      return entry;
+    },
+  },
+  {
     // The Details lines on the Player tab (labelled lines).
     id: 'player-details',
     labels: 3,
