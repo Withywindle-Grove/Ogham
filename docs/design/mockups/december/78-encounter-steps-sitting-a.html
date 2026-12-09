@@ -398,6 +398,7 @@
   .dist .fx { min-width:calc(var(--space-8) * 1.5); min-height:var(--tap); box-sizing:border-box; border:var(--line-control) solid var(--control); border-radius:var(--radius); display:inline-flex; align-items:center; padding:0 var(--space-3); font-size:var(--text-20); background:var(--sheet); }
   .dist .grow { margin-left:auto; }
   .quiet { color:var(--muted); font-size:var(--text-14); margin:var(--space-1) 0 0; }
+  .pop .foot { display:flex; justify-content:space-between; align-items:center; gap:var(--space-2); margin-top:var(--space-3); padding-top:var(--space-2); border-top:var(--line-hair) solid var(--rule); }
   .pop2 { z-index:8; }
   .scrim2 { position:absolute; inset:0; background:var(--scrim); z-index:8; }
   /* the card */
@@ -472,7 +473,8 @@ const gmPh = (shot, pop, o = {}) => phoneDev(shot, 'Scene', 'The Sunken Mill', o
 // The head of a step: ‹ Back (from the second), the counter with "Encounter" as a link (or plain words with no
 // section), the step's heading as the pack names it, ✕.
 const counter = (n, of, link = true) => `<span class="ctr">${link ? '<span class="lk" role="button" aria-haspopup="dialog" aria-label="Encounter: read the encounter rules">Encounter</span>' : 'Encounter'}, stage ${n} of ${of}</span>`;
-const stepHead = (n, of, heading, o = {}) => `<div class="ovr">${n > 1 ? '<span class="bkb" role="button">‹ Back</span>' : ''}${counter(n, of, o.link !== false)}</div><div class="hd"><h2>${heading}</h2>${X}</div>`;
+const BACK = btn('‹ Back');
+const stepHead = (n, of, heading, o = {}) => `<div class="ovr">${counter(n, of, o.link !== false)}</div><div class="hd"><h2>${heading}</h2>${X}</div>`;
 const src = (p) => `<p class="src">From your setting: Fen Almanac, ${p}</p>`;
 
 const SURPRISE_RT = `<div class="rt"><p>When a party meets others, each side rolls a die. On a 1 or 2 that side is caught unawares and loses its first round.</p><p>A side that carries no light, or moves in silence, adds 1 to the other side’s chance.</p></div>${src('p. 41')}`;
@@ -480,8 +482,8 @@ const DIST_RT = `<div class="rt"><p>How far apart the two sides are when they fi
 const INIT_RT = `<div class="rt"><p>Each side rolls a die. The higher roll acts first. On a tie, both act at once.</p></div>${src('p. 42')}`;
 
 const surpriseStep = (name = 'Mother Sedge', o = {}) => `${stepHead(1, 4, 'Caught unawares', o)}${o.noWords ? '' : SURPRISE_RT}<p class="q">Who is surprised?</p><div class="ans${o.list ? ' list' : ''}">${['Party', name, 'Both', 'Neither'].map((w) => btn(w)).join('')}</div>`;
-const distanceStep = (value, line, o = {}) => `${stepHead(2, 4, 'How far apart', o)}${DIST_RT}<p class="q">How far apart?</p><div class="dist">${btn('−', { sq: true, label: 'Less by 10' })}<span class="fx" role="textbox" aria-label="Distance in yards">${value}</span>${btn('+', { sq: true, label: 'More by 10' })}<span>yards</span><span class="grow">${btn('Next', { pri: true })}</span></div>${line ? `<p class="quiet">${line}</p>` : ''}`;
-const initiativeStep = (name = 'Mother Sedge') => `${stepHead(3, 4, 'Who goes first', {})}${INIT_RT}<p class="q">Who won?</p><div class="ans three">${['Party', name, 'Tie'].map((w) => btn(w)).join('')}</div>`;
+const distanceStep = (value, line, o = {}) => `${stepHead(2, 4, 'How far apart', o)}${DIST_RT}<p class="q">How far apart?</p><div class="dist">${btn('−', { sq: true, label: 'Less by 10' })}<span class="fx" role="textbox" aria-label="Distance in yards">${value}</span>${btn('+', { sq: true, label: 'More by 10' })}<span>yards</span></div>${line ? `<p class="quiet">${line}</p>` : ''}<div class="foot">${BACK}${btn('Next', { pri: true })}</div>`;
+const initiativeStep = (name = 'Mother Sedge') => `${stepHead(3, 4, 'Who goes first', {})}${INIT_RT}<p class="q">Who won?</p><div class="ans three">${['Party', name, 'Tie'].map((w) => btn(w)).join('')}</div><div class="foot">${BACK}</div>`;
 
 const SURPRISED_LINE = 'The average of the roll when someone is surprised. Set it to what was rolled.';
 const PLAIN_LINE = 'The average of the roll. Set it to what was rolled.';
@@ -522,8 +524,8 @@ document.getElementById('out').innerHTML = `
 <p><b>Ruled before drawing</b> (Francis, 9 Dec): es-1, the distance opens at the method’s roll’s average and steps by its multiplier (built, enc-23; encounter B picks the method by Area), and a new roll is used when anyone is surprised; es-2, Message… leaves the card. Ruled 12:03: “Encounter” opens the setting’s encounter rules.</p>
 <p><b>What is pack work, not drawn as new:</b> the rule words on each step (the packs’ <code>encounterSequence</code> is empty in all of them) and the stat line on the Detail row (built; the person in the feedback picture has no stat block in the pack). <b>Not in this loop:</b> livelier answer buttons (F-007 part 4) go to the button-look sitting (F-008).</p>
 </div>
-${frame('78-1', '<b>Tablet: the first step.</b> The counter reads “Encounter, stage 1 of 4” (F-007); the word <b>Encounter</b> is a link to the setting’s encounter rules (78-3). Under the heading, the pack’s words for the step and their source, as built; then the question and the answers, as built.', pair(T1))}
-${frame('78-2', '<b>Tablet: Distance, after “Party surprised”.</b> The field opens at the average of the surprised roll (es-1), here 1d6 × 10 = 30, and − and + move by 10. Its quiet line says which roll it is. With nobody surprised, the method’s own roll and the built line (78-5b).', pair(T2))}
+${frame('78-1', '<b>Tablet: the first step.</b> The counter reads “Encounter, stage 1 of 4” (F-007), alone at the head’s left (es-4: ‹ Back leaves the head for the foot; the first step has no Back); the word <b>Encounter</b> is a link to the setting’s encounter rules (78-3). Under the heading, the pack’s words for the step and their source, as built; then the question and the answers, as built.', pair(T1))}
+${frame('78-2', '<b>Tablet: Distance, after “Party surprised”.</b> ‹ Back sits at the foot’s left, Next at its right (es-4). The field opens at the average of the surprised roll (es-1), here 1d6 × 10 = 30, and − and + move by 10. Its quiet line says which roll it is. With nobody surprised, the method’s own roll and the built line (78-5b).', pair(T2))}
 ${frame('78-3', '<b>Tablet: “Encounter” tapped.</b> The setting’s encounter rules in pages, over the step (the built Spread pages: “Page 1 of 2”, a chevron at each side, the source line). ✕ or Escape returns to the same step, its answer untouched. The pages read the sections the GM reference’s Combat panel shows as “Encounters”.', pair(T3over))}
 ${frame('78-4', '<b>Tablet: the card after the run</b> (F-011, F-012). The Detail row keeps its stat line under the name (built: it shows when the pack gives the person a stat block). The one run-on line becomes a short list, one result a line, its step’s plain name at the left. Message… is gone (es-2); <b>Again</b> joins <b>Done</b> on one row, Done the accent.', pair(T4))}
 ${frame('78-5', '<b>States, tablet width.</b> A: a setting with no encounter section: “Encounter” is plain words, not a link; a step with no words; a 45-letter name, which does not fit the row, so the answers stand as the built vertical list. B: Distance with no roll for this method: an empty field, steps of 1 (as built); here 999. C: messy card: a long name and descriptor, 0 yards, a long result wraps under its label. D: a partial run, the skipped steps left out of the list.', `<div class="pair">${['light', 'dark'].map((m) => `<div><p>${m === 'light' ? 'Light' : 'Dark'}</p>${T5a(m)}<br>${T5b(m)}<br>${T5c(m)}<br>${T5d(m)}</div>`).join('')}</div>`)}
@@ -550,7 +552,7 @@ ${frame('78-P4', 'The card: the stat line wraps; the results list keeps its two 
 <table class="sc">
 <tr><th>Check</th><th>What I found</th></tr>
 <tr><td>Contrast (from the tokens)</td><td id="contrast">computed below</td></tr>
-<tr><td>44 px targets, 8 px apart</td><td>The “Encounter” link’s box is 44 px tall inside the counter line; ‹ Back sits 12 px before it. Answers, − and +, Next, the chevrons, Again and Done 44 px or more (Again and Done 56 px, as the stacked buttons).</td></tr>
+<tr><td>44 px targets, 8 px apart</td><td>The “Encounter” link’s box is 44 px tall inside the counter line; ‹ Back is a 44 px button at the foot’s left, 8 px or more from Next. Answers, − and +, Next, the chevrons, Again and Done 44 px or more (Again and Done 56 px, as the stacked buttons).</td></tr>
 <tr><td>375 px</td><td>Answers two by two; the distance row wraps Next to its own line; the results list keeps max-content labels (“Initiative”, 61 px) and wraps the value.</td></tr>
 <tr><td>Messy data</td><td>A 45-letter name in an answer, on the Detail row and in a result (78-5); 0 and 999.</td></tr>
 <tr><td>Every state</td><td>No section (no link); no words on a step; no roll (empty field); a partial run; nobody surprised (the built line). Offline and a refused answer stay as built (the sheet stays open with the reason). Not drawn: loading (the run opens on data already read).</td></tr>
