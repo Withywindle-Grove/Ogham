@@ -775,6 +775,13 @@
   margin: 0;
 }
 
+/* Labelled lines 8 px apart, as every book reader's (cef-10, finding 2): the column's 12 px gap less 4 px between two
+   lines one under the other ("Light" and "Refills"; "Qualities" and each "Inflicts"). */
+.at-hand-sheet > .book-line + :is(.book-line, .at-hand-sheet__inflicts),
+.at-hand-sheet > .at-hand-sheet__inflicts + .at-hand-sheet__inflicts {
+  margin-block-start: calc(var(--space-2) - var(--space-3));
+}
+
 .at-hand-sheet__wide {
   width: 100%;
 }
@@ -952,7 +959,7 @@
   margin: 0 0 var(--space-2);
   color: var(--book-subhead);
   font-size: var(--text-20);
-  font-weight: var(--weight-book-subhead);
+  font-weight: var(--weight-book-name);
   line-height: var(--line-heading);
 }
 

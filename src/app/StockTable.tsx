@@ -196,6 +196,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   }
 
   const opened = reading?.entry ?? null;
+  const sold = reading ? availabilityLines(reading.availability) : [];
   return (
     <div className="stock-table__wrap">
       {form.long && (
@@ -224,16 +225,18 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       {opened && reading && (
         // The entry opened from the sheet keeps its own form (a pop-up, not placed in the sheet).
         <SheetScope.Provider value={false}>
-          <ItemEntry item={opened} rulesSets={read.rulesSets} cost={reading.price || undefined} extra={<AvailabilityLines availability={reading.availability} />} links={links} onClose={() => setReading(null)} />
+          <ItemEntry item={opened} rulesSets={read.rulesSets} cost={reading.price || undefined} extra={sold.length > 0 ? <Lines lines={sold} kv /> : undefined} links={links} onClose={() => setReading(null)} />
         </SheetScope.Provider>
       )}
     </div>
   );
 }
 
-/** Where the thing is sold and its rarity, in its entry (TW8b): the lines the row never shows. */
-function AvailabilityLines({ availability }: { availability: unknown }) {
+/**
+ * Where the thing is sold and its rarity, in its entry (TW8b): the lines the row never shows. None when it says
+ * nothing, so the entry passes no part and says "nothing more" (cef-9; review of PR 713, nit 2).
+ */
+function availabilityLines(availability: unknown): { label: string; value: string }[] {
   // An availability in words (tac-6) is said as it is written.
-  const lines = typeof availability === 'string' && availability.trim() ? [{ label: 'Sold in', value: availability.trim() }] : availabilityEntryLines(availability);
-  return lines.length > 0 ? <Lines lines={lines} kv /> : null;
+  return typeof availability === 'string' && availability.trim() ? [{ label: 'Sold in', value: availability.trim() }] : availabilityEntryLines(availability);
 }

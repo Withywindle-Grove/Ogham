@@ -47,6 +47,25 @@ describe('every pack-list value opens its entry (ct3-11, 2026-11-03)', () => {
     expect(fieldEntries(ctx, omen, 'Heron at dawn', [omen])[0]?.name).toBe('Heron at dawn');
   });
 
+  it('a picked trait with powers opens on the sheet with no "In short" and no Powers list', () => {
+    // Purpose: on the Player tab, the full sheet and the review the trait's entry gives its rules, not its blurb again
+    // (cef-4), and not its powers, since each power is its own Abilities row there (G-213; #706).
+    const powers: ListedEntry = {
+      kind: 'traitList',
+      packEntryId: 'fen-bloodlines',
+      name: 'Bloodline',
+      packId: 'fen',
+      data: { entries: [{ id: 'frost', name: 'Frost-touched', blurb: 'Pale skin, cold breath.', notes: 'Your breath can freeze.', abilities: [{ name: 'Frost breath', uses: { count: 1, per: 'day' } }] }] },
+    };
+    const blood = field('bloodline', { type: 'list', from: 'fen-bloodlines' });
+    const [entry] = fieldEntries({ ...ctx, all: [...all, powers] }, blood, 'frost', [blood]);
+    expect(entry!.lead).toBe('Pale skin, cold breath.');
+    expect(entry!.headings).toEqual([
+      { label: 'From', text: 'Bloodline' },
+      { label: 'Rules', text: 'Your breath can freeze.' },
+    ]);
+  });
+
   it('each language the list has opens its own entry; a language of the GM’s own has none', () => {
     // Purpose: languages are tapped one by one; a typed one stays words.
     const entries = fieldEntries(ctx, field('languages'), 'Fen common, Old lantern, Marsh whistle', []);

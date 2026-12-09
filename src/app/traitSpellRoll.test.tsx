@@ -143,6 +143,25 @@ describe('the roll on the step (bq3-18)', () => {
     expect(onSave).toHaveBeenCalledWith([{ entryId: 'reed-apprentice' }], { entryId: 'reed-apprentice', spellId: 'song-ripple', roll: 3 });
   });
 
+  // Purpose (ruling C on ⚑ #623, #706): a rolled spell's entry draws a table its notes name (`tableRef`) from the
+  // setting's tables, titled, as the Magic tab does; a table the setting doesn't hold (a GM-only one) draws nothing.
+  it("a rolled spell's notes that name a table draw it in its entry; one the setting lacks draws nothing", async () => {
+    const tuneful = all.map((e) => (e.packEntryId === 'song-glow' ? { ...e, data: { ...e.data, notes: { blocks: [{ p: 'A small light in the reeds.' }, { tableRef: 'reed-tunes' }, { tableRef: 'gm-tunes' }] } } } : e));
+    const tables = [...tuneful, { kind: 'table', packEntryId: 'reed-tunes', name: 'Reed tunes', data: { die: 'd4', rows: [{ min: 1, max: 4, result: 'A low hum' }] } }];
+    const user = userEvent.setup();
+    render(
+      <ToastHost>
+        <TraitListStep list={list!} chosen={[]} why="" help={null} rollPlan={(e) => entryRollPlan(e.spellRoll, tuneful)} tables={tables} onSave={async () => true} onBack={() => undefined} />
+      </ToastHost>,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Pick 1–3: Reed apprentice' }));
+    await user.click(screen.getByRole('button', { name: /^1: Marsh glow/ }));
+    const entry = within(await screen.findByRole('dialog', { name: 'Marsh glow' }));
+    expect(entry.getByRole('table', { name: /Reed tunes/ })).toBeTruthy();
+    expect(entry.getByText('A low hum')).toBeTruthy();
+    expect(entry.queryByText(/gm-tunes/)).toBeNull();
+  });
+
   // Purpose: the player may type the number rolled instead of tapping; the line says what it lands on.
   it('takes the number typed in What you rolled', async () => {
     const user = userEvent.setup();

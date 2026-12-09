@@ -407,31 +407,37 @@ export function genericTraitHelp(list: TraitList): string {
   return `${name}: ${how}. Tap a name to read what it gives before you choose. If you're unsure, ${unsure}, or ask your GM.`;
 }
 
-/** One line of an entry's Powers heading (mg-12): the power's name and its uses in words; the spell it casts, by id. */
+/**
+ * One power of an entry's Powers list (mg-12; finding 6 of creation-entry-format sitting A, 2026-12-06): its name, the
+ * list item's bold lead-in; its uses in words closed by a full stop (the sheet's `usesWords`, "1 use a day.", ruled
+ * 2026-12-06 on MG4), '' without uses; the spell it casts, by id, for the step's link.
+ */
 export interface TraitPowerLine {
-  /** "Frost breath, 1 use a day" (the sheet's `usesWords`); the name alone without uses. */
-  words: string;
+  name: string;
+  effect: string;
   spellId?: string;
 }
 
-/** A heading of a trait entry's pop-up; the Powers heading carries its lines in `powers` (its `text` is empty). */
+/** A heading of a trait entry's pop-up; the Powers heading is a list, its powers in `bullets` (its `text` is empty). */
 export interface TraitHeading {
   label: string;
   text: string;
-  powers?: TraitPowerLine[];
+  bullets?: TraitPowerLine[];
 }
 
-/** The powers an entry grants (07 `entries[].abilities`, G-213), one line each, in the pack's order (mg-12). */
+/** The powers an entry grants (07 `entries[].abilities`, G-213), one list item each, in the pack's order (mg-12). */
 const powerLines = (entry: TraitEntry): TraitPowerLine[] =>
   (entry.abilities ?? []).map((a) => {
     const uses = a.uses ? usesWords(a.uses.count, a.uses.per) : '';
-    return { words: uses ? `${a.name}, ${uses}` : a.name, ...(a.spellId ? { spellId: a.spellId } : {}) };
+    return { name: a.name, effect: uses ? `${uses}.` : '', ...(a.spellId ? { spellId: a.spellId } : {}) };
   });
 
 /**
- * The entry pop-up's headings: the roll range, the full notes, the powers it grants (mg-12: listed even where the notes
- * say them, for their uses and the spell they cast), the gear it grants (by the setting's item names), and the spell it
- * rolls, in `spellWord` (the roll's own word for one spell, lv-1: "glimmer"), else the fallback words.
+ * The entry pop-up's headings: the roll range, the full notes, the powers it grants as one list (mg-12: listed even
+ * where the notes say them, for their uses and the spell they cast; finding 6: in the Advantages' style), the gear it
+ * grants (by the setting's item names), and the spell it rolls, in `spellWord` (the roll's own word for one spell,
+ * lv-1: "glimmer"), else the fallback words. No "In short" (cef-4): the blurb is the row's line, and the entry gives only
+ * what the row does not.
  */
 export function traitHeadings(list: TraitList, entry: TraitEntry, itemName: (itemId: string) => string | undefined, spellWord?: string): TraitHeading[] {
   const range = list.die ? traitRange(entry) : '';
@@ -439,9 +445,8 @@ export function traitHeadings(list: TraitList, entry: TraitEntry, itemName: (ite
   const powers = powerLines(entry);
   return [
     ...(range ? [{ label: 'Roll', text: `${range} on ${list.die}` }] : []),
-    ...(entry.blurb && entry.blurb !== entry.notes ? [{ label: 'In short', text: entry.blurb }] : []),
     ...(entry.notes ? [{ label: 'Rules', text: entry.notes }] : []),
-    ...(powers.length > 0 ? [{ label: 'Powers', text: '', powers }] : []),
+    ...(powers.length > 0 ? [{ label: 'Powers', text: '', bullets: powers }] : []),
     ...(gear ? [{ label: 'Starts with', text: `${gear}, added to your pack when picked` }] : []),
     ...((entry.money ?? 0) > 0 ? [{ label: 'Money', text: `Adds ${entry.money} to your starting money` }] : entry.moneyDice ? [{ label: 'Money', text: `Roll ${entry.moneyDice} at the table: your GM adds it to your starting money` }] : []),
     ...(entry.spellRoll ? [{ label: 'Spell', text: `One ${spellWord ?? levelWord(null, entry.spellRoll.level, 'aSpell')}, rolled at the table when you pick it` }] : []),

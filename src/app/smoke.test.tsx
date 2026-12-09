@@ -776,9 +776,12 @@ describe('invites', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await pickOption(user, 'Lantern Warden');
     const alignment = within(await screen.findByRole('group', { name: 'Alignment' }));
-    // The row's text opens its entry (ct3-11); Pick at its foot picks.
+    // This setting gives its alignments no notes, so each entry has nothing beyond its row (cef-9, #705): no ⓘ, the
+    // name is text and opens nothing; Pick picks.
     await user.click(alignment.getByText('Neutral', { selector: '.pick-row__name' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Neutral' })).getByRole('button', { name: 'Pick Neutral' }));
+    expect(screen.queryByRole('dialog', { name: 'Neutral' })).toBeNull();
+    expect(alignment.queryByRole('button', { name: /Neutral/ })).toBeNull();
+    await user.click(alignment.getByRole('checkbox', { name: 'Pick Neutral' }));
     expect(alignment.getByRole('checkbox', { name: 'Pick Neutral' }).getAttribute('aria-checked')).toBe('true');
     await user.click(alignment.getByRole('checkbox', { name: 'Pick Chaotic' }));
     expect(alignment.getByRole('checkbox', { name: 'Pick Chaotic' }).getAttribute('aria-checked')).toBe('true');
