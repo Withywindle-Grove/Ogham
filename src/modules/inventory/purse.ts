@@ -186,6 +186,26 @@ export interface SpendChange {
 /** The key a character's coin is known by while a tap on it waits or goes back (perf P7a). */
 export const coinKey = (actorId: string): string => `coin:${actorId}`;
 
+/** Whose coin: a character's purse (by its actor) or a stash's (by its place). */
+export type CoinHolder = Pick<PurseRef, 'actorId' | 'locationId'>;
+
+/** A purse's coin key (DC7, #892): a character's by its actor, a stash's by its place (`coin:<id>` either way). */
+export const purseKey = (holder: CoinHolder): string => coinKey((holder.actorId ?? holder.locationId)!);
+
+/** Coin moved from one purse to another, shown at once (DC7, #892): a give or a take. */
+export interface CoinMoveChange {
+  from: CoinHolder;
+  to: CoinHolder;
+  coins: Coins;
+}
+
+/** A give's or a take's change, or null when its amount isn't one the database takes (nothing to show). */
+function coinMove(kind: string, from: CoinHolder, to: CoinHolder, campaignId: string, coins: Coins) {
+  if (!isAmount(coins) || (from.actorId ?? from.locationId) === null || (to.actorId ?? to.locationId) === null) return null;
+  const payload: CoinMoveChange = { from: { actorId: from.actorId, locationId: from.locationId }, to: { actorId: to.actorId, locationId: to.locationId }, coins };
+  return { campaignId, kind, values: [purseKey(from), purseKey(to)], payload };
+}
+
 export const spendCoin = defineCommand({
   name: 'purse.spend',
   target: (input: { from: PurseRef; coins: Coins; whatFor?: string; names?: CoinNames }) => input.from,
@@ -218,6 +238,8 @@ export const giveCoin = defineCommand({
     t.to.campaignId === t.from.campaignId &&
     approvedOrStash(t.to) &&
     (t.to.locationId !== null || (t.to.actorId !== null && t.to.actorId !== t.from.actorId && !t.to.archived)),
+  // Shown at once (DC7, #892): the coin out of the giver's purse and into the other purse or the stash.
+  change: (input) => coinMove('purse.give', input.from, input.to, input.from.campaignId, input.coins),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const { error } = await db.rpc('purse_give', {
@@ -240,6 +262,8 @@ export const takeCoin = defineCommand({
     t.from.actorId !== t.to.actorId &&
     approvedOrStash(t.to) &&
     ((isGm(user, t.to.campaignId) && !othersDraft(user, t.from)) || (owns(user, t.to) && (t.from.locationId !== null || t.from.downOrDead))),
+  // Shown at once (DC7, #892): the coin out of the stash (or a Down character's purse) and into the taker's.
+  change: (input) => coinMove('purse.take', input.from, input.to, input.to.campaignId, input.coins),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const { error } = await db.rpc('purse_take', {

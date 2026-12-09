@@ -26,7 +26,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { amountWords, coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { NamedCarrier } from '../modules/inventory/inventory.ts';
-import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseRowOf, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
+import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseKey, purseRowOf, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useOnline } from '../ui/creation.tsx';
@@ -185,7 +185,8 @@ export function PurseSheet({
 
   async function undo(type: string) {
     // A spend shown at once is undone at once (DC1, #884): the coin comes back now, before the purse's row is read.
-    const shown = carrier.actorId ? showUndo(db, user.id, carrier.campaignId, type, { value: coinKey(carrier.actorId) }) : null;
+    // A give or a take shown at once (DC7, #892) too, by this purse's coin key (the stash's by its place).
+    const shown = carrier.actorId !== null || carrier.locationId !== null ? showUndo(db, user.id, carrier.campaignId, type, { value: purseKey(carrier) }) : null;
     // This purse's own change (#711): Undo on one purse leaves another purse's change of the same kind.
     const on = await purseRowOf(db, carrier.campaignId, carrier);
     if (!on && shown) dropUndo(shown, null);
@@ -211,6 +212,8 @@ export function PurseSheet({
     }
     if (page === 'give' && !chosen) return show({ text: 'Choose who gets it.' });
     if (page === 'spend' && atOnce && carrier.actorId !== null) return spendAtOnce(carrier.actorId, wanted);
+    if (page === 'give' && atOnce && carrier.actorId !== null && chosen) return moveAtOnce(runCommand(registry, db, user, giveCoin, { from: carrier, to: chosen, coins: wanted, names: namesOf(rows) }), gaveWords(name, chosen, amount), giveCoin.name, [purseKey(carrier), purseKey(chosen)]);
+    if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)], true);
     setBusy(true);
     const names = namesOf(rows);
     const done =
@@ -248,6 +251,22 @@ export function PurseSheet({
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
     void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)] }, short).then((result) => {
+      if (result.ok) onChanged();
+    });
+  }
+
+  /**
+   * A give or a take shown at once (DC7, #892), as a spend: the coin moves as the sheet shuts, with the toast and Undo;
+   * refused or unanswered, the toast turns into the error toast and the coin comes back (pst-1, pst-9). A purse short
+   * of coin by then is "someone changed this first", with what it holds now.
+   */
+  function moveAtOnce(tap: ReturnType<typeof runCommand<unknown, unknown, null>>, text: string, type: string, keys: string[], undoIcon = false) {
+    onClose();
+    const short = (result: { reason: string; message: string }) => {
+      const now = heldNow(result.message, name);
+      return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
+    };
+    void tapToast(tap, { text, onUndo: () => void undo(type), ...(undoIcon ? { undoIcon: true } : {}) }, { db, campaignId: carrier.campaignId, keys }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }
