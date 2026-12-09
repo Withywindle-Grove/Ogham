@@ -31,4 +31,12 @@ describe("a hook's send words come from the part players may read (review of #84
     const lantern = (await loadCalls(world.db, campaign))!.adventures[0]!.hooks[0]!;
     expect({ body: lantern.text, pays: lantern.pays }).toEqual({ body: '', pays: '' });
   });
+
+  // Purpose: only what Send passes comes from the readable part; the giver, hidden the same way, still reads for the GM
+  // on the hook's row (Francis, 9 Dec: a GM screen shows a pack's GM-only facts where such facts already show).
+  it('still reads the hidden giver for the GM', async () => {
+    const { world, campaign } = setUp();
+    const lantern = (await loadCalls(world.db, campaign))!.adventures[0]!.hooks[0]!;
+    expect(lantern.giver).toEqual({ name: 'Marda', role: 'sluice-keeper', place: '3 The Sluice' });
+  });
 });
