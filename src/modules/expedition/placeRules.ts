@@ -18,6 +18,7 @@ import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUse
 import { capitalised } from '../../core/chargeUnit.ts';
 import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readEntry } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
@@ -462,22 +463,22 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string, ol
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
-  const location = (id: string) => db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
+  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id });
   let next = entryId;
   while (next && chain.length < CHAIN_MAX && !chain.some((c) => c.entryId === next)) {
     let read = await location(next);
-    if (read.error) return null;
-    if (!read.data) {
+    if (read.kind === 'couldNotRead') return null;
+    if (read.kind === 'nothing') {
       // An id the pack no longer has: the entry that replaced it, when one did (#315 part c; the stored id stays).
       const renamed = await renamedLocationId(db, packId, next, oldIdsReads);
       if (renamed === null) return null;
       if (!renamed || chain.some((c) => c.entryId === renamed)) break;
       read = await location(renamed);
-      if (read.error) return null;
+      if (read.kind === 'couldNotRead') return null;
     }
-    const data = read.data;
-    if (!data) break;
-    const entry: ChainEntry = { packId, entryId: String(data.pack_entry_id), name: typeof data.name === 'string' ? data.name : '', data: withPlaceType((data.data ?? {}) as Record<string, unknown>, version) };
+    if (read.kind !== 'found') break;
+    const { row } = read;
+    const entry: ChainEntry = { packId, entryId: row.packEntryId, name: row.name, data: withPlaceType(row.data, version) };
     chain.push(entry);
     next = typeof entry.data.parentId === 'string' ? entry.data.parentId : '';
   }

@@ -8,7 +8,8 @@ import { loadMoveOn } from './moveOnWays.ts';
 import { loadPlaceChain } from './placeRules.ts';
 import type { PackLocationReads } from './renamedPlaces.ts';
 
-const OLD_IDS = 'pack_entry_id, replaces:data->replaces';
+// The shared read of library entries (entryRead.ts) asking for the locations' `replaces` alone.
+const OLD_IDS = 'id, pack_id, kind, pack_entry_id, name, removed, f_replaces:data->replaces';
 
 /** The party at the landing of an invented pack, with links to three far places, every place renamed by an Update. */
 async function landing(renamed = false) {
@@ -44,7 +45,7 @@ async function landing(renamed = false) {
       if (table !== 'library_entries' || columns !== OLD_IDS) return select(columns);
       reads.count += 1;
       if (!reads.broken) return select(columns);
-      const failed = { eq: () => failed, order: () => failed, range: () => Promise.resolve({ data: null, error: { message: 'no connection' } }) };
+      const failed = { eq: () => failed, in: () => failed, order: () => failed, range: () => Promise.resolve({ data: null, error: { message: 'no connection' } }) };
       return failed;
     };
     return query;
