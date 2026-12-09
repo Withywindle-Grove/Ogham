@@ -2,7 +2,7 @@
 // request, the tally per device and in all, the answer sizes, the 1 s thresholds and the gate. No browser and no
 // database: the records are written here as the runner (scripts/perf-run.mjs) records them. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { countedRead, formatReport, gate, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
+import { chainDepth, countedRead, formatReport, gate, MEASURED_DEPTH, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
 
 const BASE = 'http://127.0.0.1:54321';
 const rec = (device, path, start, end, extra = {}) => ({ device, url: `${BASE}${path}`, method: 'GET', start, end, bytes: 100, ...extra });
@@ -64,6 +64,52 @@ describe('the tally of one tap', () => {
     expect(t.devices['scene-1'].count).toBe(1);
     expect(t.devices['pack-1'].count).toBe(1);
     expect(t.devices['scene-1'].quietMs).toBe(1240);
+  });
+});
+
+describe('the chain depth (#879, SB-1)', () => {
+  // Purpose: requests sent together are one round trip in a row, however many there are.
+  it('counts requests sent together as depth 1', () => {
+    expect(chainDepth([rec('a', '/rest/v1/actors', 0, 100), rec('a', '/rest/v1/events', 10, 120), rec('a', '/rest/v1/campaigns', 50, 90)])).toBe(1);
+  });
+
+  // Purpose: a request that starts only after another has answered adds one to the line; the longest line wins, and a
+  // request sent beside the line does not lengthen it.
+  it('finds the longest line of requests that each waited for the one before', () => {
+    const records = [
+      rec('a', '/rest/v1/members', 0, 100),
+      rec('a', '/rest/v1/actors', 100, 200), // starts as members answers: waited for it
+      rec('a', '/rest/v1/events', 150, 400), // beside actors
+      rec('a', '/rest/v1/campaigns', 210, 300), // after actors
+      rec('a', '/rest/v1/rpc/scene_for_players', 20, 500, { method: 'POST' }), // beside all
+    ];
+    expect(chainDepth(records)).toBe(3);
+    expect(chainDepth([...records].reverse())).toBe(3);
+  });
+
+  // Purpose: no requests is depth 0, not a made-up 1.
+  it('is 0 for no requests', () => {
+    expect(chainDepth([])).toBe(0);
+  });
+
+  // Purpose: the tally gives each device the depth of its own counted requests after the tap, and the deepest in all;
+  // a storage request or one before the tap is not in the line.
+  it('gives each device its depth in the tally, and the deepest in all', () => {
+    const t = tally(
+      [
+        rec('gm', '/rest/v1/rpc/next_turn', 1000, 1040, { method: 'POST' }),
+        rec('gm', '/rest/v1/actors', 1050, 1100),
+        rec('gm', '/rest/v1/events', 1100, 1150),
+        rec('scene-1', '/rest/v1/actors', 1000, 1100),
+        rec('scene-1', '/storage/v1/object/x.png', 1200, 1300),
+        rec('scene-1', '/rest/v1/events', 500, 900), // before the tap
+      ],
+      { at: 1000, devices: ['gm', 'scene-1', 'pack-1'] },
+    );
+    expect(t.devices.gm.depth).toBe(3);
+    expect(t.devices['scene-1'].depth).toBe(1);
+    expect(t.devices['pack-1'].depth).toBe(0);
+    expect(t.depth).toBe(3);
   });
 });
 
@@ -159,6 +205,20 @@ describe('the gate (pa-6: request counts only)', () => {
     expect(gate(big, ['players-scene', 'player-tab', 'pack-tab', 'gm-scene'])).toEqual(['all seven devices: 31 requests on the turn tap, target under 30']);
   });
 
+  // Purpose (#879): a moved screen's chain depth is held to the depth measured on main where one is written: deeper
+  // fails, naming the device, the phase and the depth; equal or shallower passes; a screen with none written is not
+  // held. MEASURED_DEPTH is empty until the first CI run on main gives the baseline.
+  it('holds a moved screen to its measured chain depth, where one is written', () => {
+    expect(MEASURED_DEPTH).toEqual({});
+    const r = result({ turn: 2, move: 2 });
+    r.phases.turn.devices['pack-1'].depth = 4;
+    r.phases.move.devices['pack-1'].depth = 3;
+    expect(gate(r, ['pack-tab'])).toEqual([]);
+    const depths = { 'pack-tab': { turn: 3, move: 3 } };
+    expect(gate(r, ['pack-tab'], depths)).toEqual(['pack-1 (pack-tab): chain depth 4 on the turn tap, target 3 or less']);
+    expect(gate(r, [], depths)).toEqual([]);
+  });
+
   // Purpose: time is reported, never gated (pa-6, ruling B7): a slow quiet alone passes.
   it('never fails on time', () => {
     expect(gate(result({ open: 2, turn: 2, move: 2, quiet: 9000 }), ['players-scene'])).toEqual([]);
@@ -190,6 +250,19 @@ describe('the report', () => {
     expect(text).toContain('| gm | gm-scene | 5 | 3 | 1 |');
     expect(text).toContain('| In all | | 15 | 9 | 3 |');
     expect(text).toContain('Gate: passes (screens moved: none).');
+  });
+
+  // Purpose (#879): the report gives each device's chain depth on the first open, Next turn and the move, so the
+  // baseline can be read off a CI run.
+  it("gives each device's chain depth per phase", () => {
+    const r = result();
+    r.phases.open.devices['scene-1'].depth = 5;
+    r.phases.turn.devices['scene-1'].depth = 2;
+    r.phases.move.devices['scene-1'].depth = 1;
+    const text = formatReport(r, []);
+    expect(text).toContain('Chain depth by device (requests in a row, each waiting for the one before; first open / Next turn / move an item):');
+    expect(text).toContain('- scene-1 (players-scene): 5 / 2 / 1');
+    expect(text).toContain('- gm (gm-scene): – / – / –');
   });
 
   // Purpose (the stop rule's second measure, pa-5, #733): the report says a player's Scene's first open per device

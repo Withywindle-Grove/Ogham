@@ -32,6 +32,30 @@ export const MEASURED_PER_TAP = {
 /** The per-tap target of a screen on one tap ('turn' or 'move'). */
 export const perTapTarget = (screen, tap) => MEASURED_PER_TAP[screen]?.[tap] ?? TARGETS.perTap;
 
+/**
+ * The chain depth each moved screen is held to, per phase ('open', 'turn', 'move'): the depth measured on main, which
+ * may go down, never up (#879, SB-1; spec speed-batch). Empty until the first CI run on main gives the baseline; a
+ * screen or phase not named here is reported, not gated.
+ */
+export const MEASURED_DEPTH = {};
+
+/**
+ * The chain depth of some requests: the longest line of them in which each starts after the one before has answered
+ * (round trips in a row, which a slower network multiplies). 0 for none. Reads only `start` and `end`.
+ */
+export function chainDepth(records) {
+  const sorted = [...records].sort((a, b) => a.start - b.start || a.end - b.end);
+  const depth = [];
+  let most = 0;
+  for (let i = 0; i < sorted.length; i += 1) {
+    let d = 1;
+    for (let j = 0; j < i; j += 1) if (sorted[j].end <= sorted[i].start) d = Math.max(d, depth[j] + 1);
+    depth.push(d);
+    most = Math.max(most, d);
+  }
+  return most;
+}
+
 /** An answer over this many bytes carries a note (⚑ 11: reported, not gated). */
 export const SIZE_NOTE_BYTES = 200 * 1024;
 
@@ -57,25 +81,35 @@ export function countedRead(url, method) {
 
 /**
  * One tap's tally: every counted request that started at or after `at`, per device (count, reads by name, slowest,
- * time to quiet: its last request's end after the tap, 0 when it sent none) and in all. `at` is one time for every
- * device, or one per device (a first open, counted from each device's own tap).
+ * time to quiet: its last request's end after the tap, 0 when it sent none; chain depth of its counted requests) and in
+ * all (the deepest device's depth). `at` is one time for every device, or one per device (a first open, counted from
+ * each device's own tap).
  */
 export function tally(records, { at, devices }) {
-  const out = { total: 0, slowest: null, quietMs: 0, devices: {} };
+  const out = { total: 0, slowest: null, quietMs: 0, depth: 0, devices: {} };
   const from = (id) => (typeof at === 'number' ? at : (at[id] ?? Infinity));
-  for (const id of devices) out.devices[id] = { count: 0, reads: {}, slowest: null, quietMs: 0 };
+  const counted = {};
+  for (const id of devices) {
+    out.devices[id] = { count: 0, reads: {}, slowest: null, quietMs: 0, depth: 0 };
+    counted[id] = [];
+  }
   for (const r of records) {
     const name = countedRead(r.url, r.method);
     const device = out.devices[r.device];
     if (!name || !device || r.start < from(r.device)) continue;
     const ms = r.end - r.start;
     device.count += 1;
+    counted[r.device].push(r);
     device.reads[name] = (device.reads[name] ?? 0) + 1;
     if (!device.slowest || ms > device.slowest.ms) device.slowest = { name, ms };
     device.quietMs = Math.max(device.quietMs, r.end - from(r.device));
     out.total += 1;
     if (!out.slowest || ms > out.slowest.ms) out.slowest = { device: r.device, name, ms };
     out.quietMs = Math.max(out.quietMs, device.quietMs);
+  }
+  for (const id of devices) {
+    out.devices[id].depth = chainDepth(counted[id]);
+    out.depth = Math.max(out.depth, out.devices[id].depth);
   }
   return out;
 }
@@ -108,12 +142,15 @@ const TAPS = [
   ['move', 'the move tap'],
 ];
 
+const PHASES = [['open', 'the first open'], ...TAPS];
+
 /**
  * What fails the gate, one line each (none: it passes). Only the moved screens' targets are held: the measured count
  * per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
+ * Each moved screen's chain depth per phase is held to `depths` (`MEASURED_DEPTH`) where it names one (#879).
  * Time is reported, never gated (pa-6, ruling B7).
  */
-export function gate(result, moved = MOVED_SCREENS) {
+export function gate(result, moved = MOVED_SCREENS, depths = MEASURED_DEPTH) {
   const fails = [];
   for (const { id, screen } of result.devices) {
     if (!moved.includes(screen)) continue;
@@ -125,6 +162,11 @@ export function gate(result, moved = MOVED_SCREENS) {
       const count = result.phases[phase].devices[id].count;
       const target = perTapTarget(screen, phase);
       if (count > target) fails.push(`${id} (${screen}): ${count} requests on ${words}, target ${target} or fewer`);
+    }
+    for (const [phase, words] of PHASES) {
+      const depth = result.phases[phase].devices[id].depth;
+      const target = depths[screen]?.[phase];
+      if (target !== undefined && depth > target) fails.push(`${id} (${screen}): chain depth ${depth} on ${words}, target ${target} or less`);
     }
   }
   if (SCREENS.every((screen) => moved.includes(screen))) {
@@ -218,6 +260,9 @@ export function formatReport(result, moved = MOVED_SCREENS) {
     for (const { id, screen } of result.devices) if (screen === 'players-scene') lines.push(`- ${id}: ${readsWords(open.devices[id].reads)}`);
     lines.push('');
   }
+  lines.push('Chain depth by device (requests in a row, each waiting for the one before; first open / Next turn / move an item):');
+  for (const { id, screen } of result.devices) lines.push(`- ${id} (${screen}): ${open.devices[id].depth ?? '–'} / ${turn.devices[id].depth ?? '–'} / ${move.devices[id].depth ?? '–'}`);
+  lines.push('');
   lines.push('Reads by device, on Next turn:');
   for (const { id } of result.devices) lines.push(`- ${id}: ${readsWords(turn.devices[id].reads)}`);
   lines.push('');
