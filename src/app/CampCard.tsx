@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { showUndo, type StoreChange } from '../core/commandQueue.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { rowOf, whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
@@ -122,14 +123,19 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     };
   }, [db, campaign.id, camp.group]);
 
-  /** Undoes this person's newest change of a kind on one row (#711: a camp entry, a status, a thing given). */
-  const undoNewest = async (type: string, on: ChangeTarget) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on));
+  /**
+   * Undoes this person's newest change of a kind on one row (#711: a camp entry, a status, a thing given). A tap shown
+   * at once (DC8, #894) is undone at once, found by its value's key (`shownKey`): a new camp entry's row is the
+   * database's, so the tap can't be found by it.
+   */
+  const undoNewest = async (type: string, on: ChangeTarget, shownKey?: string) => {
+    const shown = shownKey ? showUndo(db, user.id, campaign.id, type, { value: shownKey }) : null;
+    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on, shown ?? undefined));
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
 
-  async function write<I>(command: { name: string }, input: I, done: string, on: (value: unknown) => ChangeTarget = (value) => rowOf('camp_entries', value)): Promise<boolean> {
+  async function write<I>(command: { name: string; change?: (input: I) => StoreChange | null }, input: I, done: string, on: (value: unknown) => ChangeTarget = (value) => rowOf('camp_entries', value)): Promise<boolean> {
     if (busy) return false;
     setBusy(true);
     const result = await runCommand(registry, db, user, command as never, input as never);
@@ -140,7 +146,8 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       return false;
     }
     setSheet(null);
-    show({ text: done, onUndo: () => void undoNewest(command.name, on(result.value)) });
+    const shownKey = command.change?.(input)?.values[0];
+    show({ text: done, onUndo: () => void undoNewest(command.name, on(result.value), shownKey) });
     return true;
   }
 
