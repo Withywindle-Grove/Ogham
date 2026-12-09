@@ -174,7 +174,7 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
 
   // Purpose (review of #784, finding 1): Reset's Undo takes back this Reset, even when the first row it could name is
   // already on "?" from an earlier Reset (the database writes no event on a row the Reset leaves as it is).
-  it.fails('Undo on a Reset puts back what this Reset changed, with a row already on "?" first', async () => {
+  it('Undo on a Reset puts back what this Reset changed, with a row already on "?" first', async () => {
     seed(SHORT);
     await runCommand(registry, world.db, gm(), setStock, { campaignId: campaign, serviceId: 'stall', itemId: 'rope', day: 1, answer: 'in' });
     await runCommand(registry, world.db, gm(), resetStock, { campaignId: campaign, serviceId: 'stall', day: 1, itemIds: ['rope'] });

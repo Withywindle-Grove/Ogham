@@ -359,7 +359,7 @@ describe('the reminder card (M5 step 6)', () => {
 
   // Purpose (review of #784, finding 2): with the wand's charges hidden, Recharge's Undo takes the charges back off the
   // GM's count (the change is on the line's secret row; the database logs nothing on a line the recharge leaves as it is).
-  it.fails('with hidden charges, Recharge’s Undo takes the charges back', async () => {
+  it('with hidden charges, Recharge’s Undo takes the charges back', async () => {
     const { gm, campaign, wren } = table();
     world.tables.inventory_lines.push({
       id: 'line-wand',
