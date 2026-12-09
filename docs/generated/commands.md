@@ -234,5 +234,6 @@ Every change goes through one of these commands, which checks `can(user, command
 | `travel.move` | simple | GM: the GM can move the party (Move…) | Player B: a player can't move the party |
 | `travel.setBudget` | verbose | GM: the GM can set the budget by hand | Player A: a player can't set the budget |
 | `travel.spendDay` | simple | GM: the GM can spend the day looking | Player A: a player can't spend the day looking |
+| `way.open` | simple | GM: the GM can open a way that waits for an event | Player A: a player can't open a way<br>Outsider: an outsider can't open a way |
 | `weather.correct` | simple | GM: the GM can change today's weather | Player A: a player can't change today's weather |
 | `weather.enter` | simple | Player A: a player can enter the weather roll while players roll it<br>GM: the GM can enter the weather roll instead | Player A: a player can't enter the weather roll when the GM rolls it<br>Outsider: an outsider can't enter the weather roll |

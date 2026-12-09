@@ -100,7 +100,7 @@ function Page({ t, startOpen = true }: { t: Table; startOpen?: boolean }) {
         <button type="button" onClick={() => setOpen(true)}>
           Open Move on
         </button>
-        {open && <MoveOnWiring db={world.db as unknown as Db} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => setOpen(false)} onElsewhere={() => undefined} onBlocked={() => undefined} onMoved={() => setOpen(false)} />}
+        {open && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => setOpen(false)} onElsewhere={() => undefined} onBlocked={() => undefined} onMoved={() => setOpen(false)} />}
       </SceneMoveProvider>
     </ToastHost>
   );

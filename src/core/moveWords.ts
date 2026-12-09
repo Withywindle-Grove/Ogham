@@ -32,3 +32,21 @@ export const METHOD_WORDS = {
   /** After the GM's name, a change by hand: "changed the exploration method to Dungeon" (no name known: "changed the exploration method"). */
   gmChanged: (method: string | null) => (method ? `changed the exploration method to ${method}` : 'changed the exploration method'),
 };
+
+/** A name inside a sentence (a leading "The" lower-cased), its first letter raised to start one. */
+const inSentence = (name: string) => name.replace(/^The /, 'the ');
+const opening = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
+/**
+ * The words for a way's state that the log says too (EB8; spec encounter-loop-b, "A locked way" and "A way that opens
+ * after an event"; frames 69-11 D, 69-12 C; finding 3): here, beside the move's words, because the log (core) says
+ * them. Move on's own (the row, the step, Open the way) are the module's (`WAY_WORDS`, wayStates.ts).
+ */
+export const WAY_LOG_WORDS = {
+  /** After a lock's Yes, the toast's and the log's sentence (finding 3: open, never "unlocked"): "The strongroom door is open." */
+  isOpen: (name: string | null) => (name ? `${opening(inSentence(name))} is open.` : 'The way is open.'),
+  /** After the GM's name, the log's line: "opened the way to 5. The Reed Gate". */
+  gmOpened: (to: string | null) => (to ? `opened the way to ${to}` : 'opened a way'),
+  /** After the GM's name, its Undo: "undid opening the way to 5. The Reed Gate". */
+  gmClosed: (to: string | null) => (to ? `undid opening the way to ${to}` : 'undid opening a way'),
+};

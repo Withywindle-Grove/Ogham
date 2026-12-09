@@ -5,13 +5,21 @@
 // place page (5b), whose Move on opens it; no screen mounts it before then (po-2: each thing once, in its final place).
 // The split party's pop-up (pt-f3 point 3) is the caller's to draw (`onBlocked`): it has no approved picture yet.
 import { useEffect, useRef, useState } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { WAY_LOG_WORDS } from '../core/moveWords.ts';
 import type { Db } from '../core/supabase.ts';
-import { destinationsOf, intoNoneOf, methodChangeOf, throughOf, wayMoveOf, wayOf } from '../modules/expedition/moveOnRows.ts';
+import { undoLatest } from '../core/undo.ts';
+import { destinationsOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf } from '../modules/expedition/moveOnRows.ts';
 import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
+import { openWay } from '../modules/expedition/placeMove.ts';
+import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useLogChanged } from './campaignLog.tsx';
 import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover } from './sceneMove.tsx';
+import { registry } from './services.ts';
+import { whyNotUndone } from './undoWords.ts';
 
 /** Why Move on can't read its ways (a toast; the sheet then closes). */
 export const MOVE_ON_UNREAD = "Couldn't read the ways on from here. Check your connection and try again.";
@@ -28,9 +36,12 @@ export const MOVE_ON_NO_STRIP = 'Move on works on Scene, beside the time strip.'
  * Move, or Yes on a way whose obstacle the GM decides, makes the move; No closes the sheet and moves nothing (nothing
  * is logged in this cut: what a No records is 4b's). While the party is split, a move is not sent: `onBlocked` gets the refusal's words.
  * At a Location the pack marks a way out, the list ends with "End expedition" (B10), which ends it through the strip.
+ * A shut lock's Yes sends the move with the lock left open, in the same request (EB8, elb-6 A); Open the way on a way not
+ * open yet opens it at once, with Undo (elb-7 A), and the list reads again.
  */
 export function MoveOnWiring({
   db,
+  user,
   campaignId,
   expeditionId,
   version = 0,
@@ -40,6 +51,8 @@ export function MoveOnWiring({
   onMoved,
 }: {
   db: Db;
+  /** The GM, for Open the way's command and its Undo. */
+  user: CurrentUser;
   campaignId: string;
   expeditionId: string;
   /** The log's version: a change elsewhere reads the ways again. */
@@ -57,14 +70,18 @@ export function MoveOnWiring({
   const check = useSceneMoveCheck();
   // The expedition's method, for a crossing into an Area played another way (EB7): the step says so, the move sends it.
   const method = useSceneMoveMethod();
+  const logChanged = useLogChanged();
   const [read, setRead] = useState<MoveOnRead | null | 'unread'>(null);
+  // A way opened here, or its Undo, reads the list again (EB8).
+  const [opened, setOpened] = useState(0);
+  const opening = useRef(false);
   useEffect(() => {
     let current = true;
     void loadMoveOn(db, campaignId, expeditionId).then((found) => current && setRead(found ?? 'unread'));
     return () => {
       current = false;
     };
-  }, [db, campaignId, expeditionId, version]);
+  }, [db, campaignId, expeditionId, version, opened]);
   useEffect(() => {
     if (read !== 'unread') return;
     show({ text: MOVE_ON_UNREAD, error: true });
@@ -100,6 +117,8 @@ export function MoveOnWiring({
     const far = read.farEnds.get(destinationId);
     if (!found || !far) return;
     const { link, way } = found;
+    // A shut lock (EB8): the GM's Yes lets them through and leaves it open for the campaign, in the move's request.
+    const lockName = link.locked ? lockNameOf(read, link.barrier) : null;
     const sent = await strip.move({
       to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name },
       time: { value: way.value, unit: way.unit },
@@ -108,8 +127,31 @@ export function MoveOnWiring({
       throughCheck: throughOf(read, link.barrier?.through ?? null)?.check ?? null,
       intoNone: intoNoneOf(read, destinationId),
       method: methodChangeOf(read, destinationId, method),
+      opens: link.locked ? { route: link.route.id, label: lockName, words: WAY_LOG_WORDS.isOpen(lockName) } : null,
     });
     if (sent) onMoved?.();
+  }
+
+  /** Open the way (EB8, elb-7 A; 69-12 C): at once, the toast with Undo; the list reads again either way. */
+  async function openTheWay(destinationId: string, route: string) {
+    if (read === null || read === 'unread' || opening.current) return;
+    const to = destinationsOf(read).find((d) => d.id === destinationId)?.closed?.to ?? null;
+    opening.current = true;
+    const result = await runCommand(registry, db, user, openWay, { campaignId, packId: read.here.packId, route, label: to ?? '' });
+    opening.current = false;
+    setOpened((n) => n + 1);
+    logChanged();
+    if (!result.ok) return show({ text: result.message, error: true });
+    show({
+      text: WAY_WORDS.opened(to),
+      onUndo: () =>
+        void undoLatest(registry, db, user, campaignId, openWay.name).then((undone) => {
+          setOpened((n) => n + 1);
+          logChanged();
+          const notUndone = whyNotUndone(undone);
+          if (notUndone) show({ text: notUndone, error: true });
+        }),
+    });
   }
 
   return (
@@ -121,6 +163,7 @@ export function MoveOnWiring({
       onAnswer={(id, key, yes) => (yes ? void go(id, key) : onClose())}
       onElsewhere={onElsewhere}
       onEnd={read.wayOut ? () => void leave() : undefined}
+      onOpenWay={(id, route) => void openTheWay(id, route)}
       onClose={onClose}
     />
   );
