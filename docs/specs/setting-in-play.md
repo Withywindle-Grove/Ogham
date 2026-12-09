@@ -1,5 +1,5 @@
 ---
-status: draft for sitting B. Written from Francis's `/to-spec` of 2026-12-09 (architecture pass 4). Test seams proposed below (Testing Decisions); Francis approves them at sitting B
+status: sitting B done 2026-12-09 (Francis "yes", 12:54 UTC: the seven tickets and the three test seams as written below); tickets SP1 #839, SP2 #840, SP3 #841, SP4 #842, SP5 #843, SP6 #844, SP7 #845 (parent #837). Written from Francis's `/to-spec` of 2026-12-09 (architecture pass 4)
 loop: architecture pass 2, candidate 1 (with candidate 4 folded in), joined by architecture pass 4, candidate 1 (9 Dec 2026): one module, "the setting in play"
 rulings: docs/design/rulings/arch-pass-2-2026-12-02.md (arch2-1, arch2-2, arch2-5, arch2-7, arch2-8, arch2-10); docs/design/rulings/arch-pass-4-2026-12-09.md (ap4-1 to ap4-4)
 intents: docs/intents/2026-12-02-arch-setting-in-play.md; docs/intents/2026-12-09-arch-setting-in-play-same-everywhere.md
@@ -95,7 +95,7 @@ What a person sees: the GM reference and the rules browser in a campaign list ex
 
 A good test here asks the module a question through its interface and checks the answer: given these packs, entries and settings, this entry is in play, this choice reads so, these sources hold this. It never checks how the answer is built inside.
 
-Proposed seams (Francis approves them at sitting B):
+The seams (Francis approved them at sitting B, 2026-12-09):
 
 1. **The setting in play's interface** (the main seam). Packs, entries and settings held in memory in; the answer out. The existing `settingFrom` tests (21 files) move here and keep their cases. New cases:
    - the in-play view and the book view agree on which entries exist: a switched-off part, an unpicked pick-many member, a cross-pack patch that removes an entry, an option that switches an entry off (ap4-1). **Written first and run against today's code, to show the disagreement before it is fixed** (ap4-1);
