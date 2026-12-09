@@ -4,6 +4,7 @@
 // 999 in the wide box) and the plus / minus fold (folded, open, a long label). Invented names only.
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { ApprovalFold, BookType, CreationLeave, CreationStep, FoldedGroup, OtherRow, PickRow, ScoreTile, ScoreTiles } from '../ui/creation.tsx';
+import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { TypedStepper } from '../ui/parts.tsx';
 import { ExpertiseStep, expertiseSetup } from '../app/ExpertiseStep.tsx';
 
@@ -37,8 +38,8 @@ export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart })
       <Specimen name="Creation step shell in creation (final drafts A1): the app bar (← Back, the title centred, ⋯ with Leave), the counter under it, Help me choose full width, Back and Next in the foot">
         <CreationLeave onLeave={() => {}}>
           <CreationStep title="Class" counter={{ at: 3, of: null }} why="Pick the trade your character follows." help={HELP} onBack={() => {}} hint="Witch picked" onNext={() => {}}>
-            <PickRow name={WARDEN} blurb="Fights in the front; no spells" picked={false} onPick={() => {}} onOpen={() => {}} />
-            <PickRow name={WITCH} blurb="Spells from the marsh; frail" picked onPick={() => {}} onOpen={() => {}} />
+            <PickRow name={WARDEN} blurb="Fights in the front; no spells" picked={false} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
+            <PickRow name={WITCH} blurb="Spells from the marsh; frail" picked onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
           </CreationStep>
         </CreationLeave>
       </Specimen>
@@ -66,7 +67,7 @@ export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart })
       <Specimen name="The fold in creation (cs-9): the chevron, the approval fold folded (retest 2), open, a long label; Other… keeps its + square (+ means add)">
         <BookType>
         <ApprovalFold count={2}>
-          <PickRow name={CHAPLAIN} fit={[{ text: 'Not open to stone kin', warn: true }]} picked={false} closed onPick={() => {}} onOpen={() => {}} />
+          <PickRow name={CHAPLAIN} fit={[{ text: 'Not open to stone kin', warn: true }]} picked={false} closed onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
         </ApprovalFold>
         <FoldedGroup label="Family names" note="Stone kin, d20" open>
           <p className="auth__meta">{FAMILIES}</p>
@@ -89,13 +90,13 @@ export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart })
       </Specimen>
       <Specimen name="A pick row closed (cw-8, cw-11): the sign and why, no Pick; a row with an entry marked ⓘ">
         <BookType>
-        <PickRow name={CHAPLAIN} fit={[{ text: 'Not open to stone kin', warn: true }]} picked={false} closed onPick={() => {}} onOpen={() => {}} />
+        <PickRow name={CHAPLAIN} fit={[{ text: 'Not open to stone kin', warn: true }]} picked={false} closed onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
         </BookType>
       </Specimen>
       <Specimen name="Rows picked more than once (pf-16, as #671 has it): a short name keeps Picked ✓✓ beside it; a long one lets it drop under the name, at the right">
         <BookType>
-          <PickRow name="Heron" blurb="Long legs and patience." picked pickedLabel="Picked ✓✓" pickedSpoken="picked twice" onPick={() => {}} onOpen={() => {}} />
-          <PickRow name="Keeper of the Nine Drowned Bells below the Old Lantern" blurb="Rings the drowned to their rest." picked pickedLabel="Picked ✓✓" pickedSpoken="picked twice" onPick={() => {}} onOpen={() => {}} />
+          <PickRow name="Heron" blurb="Long legs and patience." picked pickedLabel="Picked ✓✓" pickedSpoken="picked twice" onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
+          <PickRow name="Keeper of the Nine Drowned Bells below the Old Lantern" blurb="Rings the drowned to their rest." picked pickedLabel="Picked ✓✓" pickedSpoken="picked twice" onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
         </BookType>
       </Specimen>
       <Specimen name="The foot when Next can't go on (mockup creation/13): the sign and the words in the warning colour">

@@ -4,6 +4,7 @@
 // Already rolled; a choice ending in Done) and Yours already folded. Invented names only.
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { AverageStepper, DetailRow, EntryPanel, FoldedGroup, PickGroup, PickRow, PickTableSheet, RolledPicks, RollSequence, useAverageField, type BookTapRow, type LongTable } from '../ui/creation.tsx';
+import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { RollRow } from '../ui/dice.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -36,7 +37,7 @@ export function CreationGearSpecimens({ Specimen }: { Specimen: SpecimenPart }) 
       <Specimen name="Gear (cw-11; Design on #555): Starting coin's Roll row and average stepper, To choose with a kit's line and its rolls, Yours already folded">
         <Coin />
         <PickGroup title="To choose">
-          <PickRow name="Dredger's kit" blurb="Given, not bought: roll for a coat and two tools. 3 rolls, 1 to choose" fit={[{ text: 'Free' }]} source="Fen sample, p. 33" picked={false} onPick={none} onOpen={none} />
+          <PickRow name="Dredger's kit" blurb="Given, not bought: roll for a coat and two tools. 3 rolls, 1 to choose" fit={[{ text: 'Free' }]} source="Fen sample, p. 33" picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
           <button type="button" className="button-secondary gear-shop">
             Browse the shop
           </button>
@@ -56,7 +57,7 @@ export function CreationGearSpecimens({ Specimen }: { Specimen: SpecimenPart }) 
             source="Fen sample, p. 33"
             picked
             onPick={none}
-            onOpen={none}
+            onOpen={none} entry={SPECIMEN_ENTRY}
           />
           <div className="gear-kit__actions">
             <button type="button" className="button-secondary button-secondary--small">

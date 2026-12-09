@@ -194,6 +194,23 @@ describe('First spells (cr-13)', () => {
     expect(group(/^Pick 2/).getByRole('checkbox', { name: 'Pick Mire grip' }).getAttribute('aria-checked')).toBe('true');
   });
 
+  // Ruling C on ⚑ #623 (#706): a spell's notes that name a table (`tableRef`) draw it in the entry, titled, as the Magic
+  // tab and the rules browser do (pp-9); a table the player's setting doesn't hold (the GM-only Bog omens) draws nothing.
+  it("a spell's notes that name a table draw it in its entry; a GM-only table draws nothing", async () => {
+    fenWorld();
+    const grip = world.tables.library_entries.find((e) => e.kind === 'spell' && e.pack_entry_id === 'mire-grip')!;
+    grip.data = { ...(grip.data as Record<string, unknown>), notes: { blocks: [{ p: 'The mud takes hold.' }, { tableRef: 'stone-kin-names' }, { tableRef: 'bog-omens' }] } };
+    const user = openApp();
+    await pastWho(user, 'Reed Witch');
+    await screen.findByRole('heading', { name: 'First spells' });
+    await user.click(group(/^Pick 2/).getByRole('button', { name: /^Mire grip/ }));
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText('The mud takes hold.')).toBeTruthy();
+    expect(sheet.getByRole('table', { name: /Stone kin names/ })).toBeTruthy();
+    expect(sheet.queryByText(/Bog omens/)).toBeNull();
+    expect(sheet.queryByText('A heron, still')).toBeNull();
+  });
+
   it('a class that does not cast at level 1 has no step: a non-caster, and a divine caster whose spells come at level 2', async () => {
     for (const klass of ['Lantern Warden', 'Marsh Chaplain']) {
       cleanup();
