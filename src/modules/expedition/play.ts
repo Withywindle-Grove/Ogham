@@ -15,10 +15,11 @@ import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
 import { limitedAbilities } from '../characters/playState.ts';
-import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type TimeUnits } from './clock.ts';
+import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
+import type { TurnClock } from './placeKnowledge.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -867,6 +868,15 @@ export function betweenLine(mode: Mode, now: number, units: TimeUnits): string {
  */
 export function stepsFromOf(expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>): number {
   return expedition.stepsFrom ?? expedition.startedAt;
+}
+
+/**
+ * What a shared section's "turn 9" (and a send's) is counted with: the expedition's step on the clock, from the last
+ * change of method (`stepsFromOf`, EB7), as the band counts it; a share from before the change has no step to name.
+ * Pure.
+ */
+export function turnClockOf(expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>, step: Amount, units: TimeUnits): TurnClock {
+  return { startedAt: stepsFromOf(expedition), step, units };
 }
 
 /** "Delve · turn 3": the mode's name and the expedition's step count, from 1 (from the last change of method, EB7). */

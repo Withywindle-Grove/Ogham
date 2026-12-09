@@ -48,7 +48,7 @@ import { groupName, groupsOf, type GroupOf } from '../core/partyGroups.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
 import { checkPrompt, isEncounterCheck, type TableCandidate } from '../modules/expedition/checks.ts';
-import { calendarStartOf, dateAfter, elapsedSteps, dateOnClock, isPartOfDay, morningStarts, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, unitName, type CalendarStart, type TimeUnits } from '../modules/expedition/clock.ts';
+import { calendarStartOf, dateAfter, dueStep, elapsedSteps, dateOnClock, isPartOfDay, morningStarts, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, unitName, type CalendarStart, type TimeUnits } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Icon, type Mode } from '../modules/expedition/modes.ts';
 import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/expedition/reminders.ts';
 import {
@@ -130,7 +130,7 @@ import {
 import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
 import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
-import { answerOf, answerRest, callRest, flipped, forcedRestGroups, forcedWithoutCamp, pushedOn, restArg, restFlows, restToApply, withForcedOpen, type RestFlow } from '../modules/expedition/restFlow.ts';
+import { answerOf, answerRest, callRest, flipped, forcedRestGroups, forcedWithoutCamp, pushedOn, restArg, nextRestDue, restFlows, restToApply, withForcedOpen, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { RestPanel, RestPrompt, RestRule, type RestLine } from './RestPrompt.tsx';
 import { PromptSlot } from './PromptSlot.tsx';
@@ -1106,9 +1106,13 @@ export function SceneTime({
     // unanswered get the condition, stacked) and restarts their countdown; one log line is the record, and one
     // information line on the card says so.
     // SC-g6-3 (ruled B, 2026-11-03): the countdown restarts where the move starts, so the next rest falls due a rest
-    // period on; the log line names it as the strip counts it ("next rest due turn 20").
+    // period on; the log line names it as the strip counts it ("next rest due turn 20"). A crossing (EB7) starts the
+    // band's count where the party arrives, in the new method's step.
     const nextDueAt = rest ? result.from + rest.every : null;
-    const nextDue = nextDueAt !== null && perStep ? { at: nextDueAt, unit: stepWord, number: elapsedSteps(nextDueAt, stepsFromOf(expedition), perStep) } : null;
+    const crossMode = moving?.method ? (modeById(exploration.modes, moving.method.id) ?? modeById(FALLBACK_MODES, moving.method.id)) : null;
+    const crossStep = crossMode ? stepSeconds(crossMode, units) : null;
+    const crossing = crossMode && crossStep ? { from: result.to, seconds: crossStep, unit: stepUnit(crossMode, units) } : null;
+    const nextDue = nextDueAt !== null && perStep ? nextRestDue({ at: nextDueAt, from: stepsFromOf(expedition), seconds: perStep, unit: stepWord, crossing }) : null;
     // Camp (D20): a move into a new day applies the evening's camps in the same request (one Undo), and the card gets
     // the morning's camp line: the fire out and the bundles used, who didn't eat, how the night went.
     const dayOf = (at: number) => (perStep && mode?.pace === 'day' ? Math.max(0, elapsedSteps(at, expedition.startedAt, perStep) - 1) : -1);
@@ -1285,7 +1289,7 @@ export function SceneTime({
 
   const stepWord = mode ? stepUnit(mode, units) : 'turn';
   const nextWords = (line: CardLine) =>
-    line.nextAt !== null && perStep && expedition ? `next at ${stepWord} ${elapsedSteps(line.nextAt, stepsFromOf(expedition), perStep)}` : null;
+    line.nextAt !== null && perStep && expedition ? `next at ${stepWord} ${dueStep(line.nextAt, stepsFromOf(expedition), perStep)}` : null;
 
   async function record(line: CardLine, outcome: 'hit' | 'miss') {
     if (!line.check) return;
