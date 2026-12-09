@@ -35,12 +35,12 @@ Intent: `docs/intents/scene-loop-2026-12-09.md`. Mockup: `docs/design/mockups/de
 | sl-8 | **A place lists its own activities** under the Activities heading (81-1): a new pack field on a place, in the shape of the common activities' entries (07, `exploration.playerActions`: id, name, group, text, source), each opening its words as the common ones do. With none, the tile shows only the heading and the book. The Pack Creator fills it in each adventure pack (a pack-format change: 07, `docs/pack-checker.md`, 11). The field's name is the spec's. | "A place should list its own activities yes" (9 Dec, 18:48 UTC, on ⚑ 2; card option B) | 81-1 |
 | sl-9 | **Move on has no second step (F-013): the GM's tap on a way moves at once, with Undo** (la-6's toast). The way button keeps its time; the place's row carries "Then a roll on …" where the move puts a check, and the crossing line where the step changes (elb-12), one muted line each, only when they apply; the toast repeats them. A locked way still asks "Do they get through?" in its own pop-up (elb-6). Replaces the "Takes / Then" step with Back and Move. | Card, 9 Dec 18:52 UTC: "A. On the row, as drawn" | 81-4, 81-4 L, 81-4 T, 81-P3 |
 | sl-10 | **Amends sl-4: the second tile holds only the Rules button**, no title and no adventure name; more buttons may join it later. | "just the rules button for now. we may add other buttons later. i dont need the filler headers" (9 Dec, 18:52 UTC, pinned on 81-1) | 81-1 |
+| sl-11 | **Players always see Knowledge on the place tile**, named "Knowledge" (the GM's word; replaces "What everyone knows", p4s-2, sf-10). With nothing shared it opens "Nothing shared with you here yet. The GM shares what you learn."; with sections shared it lists them as built. | Card, 9 Dec 18:53 UTC: "A. Always, as drawn" | 81-1, 81-6 A, 81-6 B |
 
 ## ⚑ To rule, one at a time
 
 | # | Question | Recommended |
 |---|---|---|
-| ⚑ 4 | Players' Knowledge: always on the place tile, named "Knowledge", saying so when nothing is shared | as drawn on 81-6 |
 | ⚑ 5 | The critique's findings 1 to 6 (page 81) | leans on the page |
 
 Docs to update (after the rulings): 03 (who may move the party), 05 (Move on, "Where to?", the players' Scene, Activities, Knowledge), 06 (the players' Scene, Move on's sheet, Components), 07 (if ⚑ 2 adds a field), 09 (lines in `docs/09-new/claude-project-thread-bbnkxq.md`).
