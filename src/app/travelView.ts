@@ -19,7 +19,7 @@ import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
-import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
 import { speedOf, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad } from '../modules/inventory/packView.ts';
@@ -150,7 +150,7 @@ export async function loadTravelView(
   const months = monthsOf(setting.calendar);
   const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
   const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
-  const now = weatherNow({ rules: exploration, mode, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: choicesInPlay(setting), season: date?.season ?? null } });
+  const now = weatherNow({ rules: exploration, mode, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
   const ids = marchers.map((m) => m.id);
   const [rows, lost, weather, loads, switches] = stored
     ? [stored.travel, stored.lost, now ? (stored.weather.find((w) => w.period === now.period) ?? null) : null, new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches]
@@ -190,7 +190,7 @@ export async function loadTravelView(
     gettingLost: gettingLostOf(settings),
     units,
     season: date?.season ?? null,
-    choices: choicesInPlay(setting),
+    choices: settledChoices(setting),
     switches: switches ?? SWITCHES_OFF,
     party,
   };

@@ -10,7 +10,7 @@ import { campaignUnits, loadScene } from '../modules/expedition/play.ts';
 import { readTable, type ReadTable } from '../modules/expedition/tables.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
 import { readSecretActivityPrompt, type Request, type SecretActivityPrompt } from '../modules/requests/requests.ts';
-import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { settledChoices, type CampaignSetting } from './campaignSetting.ts';
 import { terrainOf } from './travelView.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 
@@ -46,7 +46,7 @@ export async function loadSecretViews(db: Db, campaignId: string, setting: Campa
   const mode = modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode);
   if (!mode) return none;
   const rows = await loadTravelGroups(db, campaignId, expedition.id);
-  const choices = choicesInPlay(setting);
+  const choices = settledChoices(setting);
   const units = campaignUnits(settings ?? null, setting.rulesSets);
   for (const request of secret) {
     const prompt = readSecretActivityPrompt(request.prompt);

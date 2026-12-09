@@ -117,3 +117,11 @@ export function groupChoice(setting: { readonly ruleGroups: readonly RuleGroup[]
   if (!group) return null;
   return { optionId: group.winner.rule.id, packId: group.winner.source.packId, choiceId: group.winner.choiceId };
 }
+
+/**
+ * The settled choices a screen reads (spec setting-in-play, SP3): the setting's own `choices`, cross-pack keys included,
+ * as every entry of `all` was read; for a setting built by hand without them, the same reading from its entries. No
+ * screen settles the choices again on raw arrays.
+ */
+export const settledChoices = (setting: Parameters<typeof choicesInPlay>[0] & { readonly choices?: Readonly<Record<string, string>> }): Readonly<Record<string, string>> =>
+  setting.choices ?? choicesWithPackKeys(setting);
