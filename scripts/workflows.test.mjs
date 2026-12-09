@@ -99,4 +99,16 @@ describe('workflow files', () => {
     expect(types).toContain('labeled')
     expect(text).toContain("github.event.label.name == 'review'")
   })
+
+  // Retro of the kindred abilities line, finding 3: a pull request with the "ready" label has had the local review, so
+  // both jobs that start a paid review skip it, unless the "review" label asks again.
+  it('review.yml skips a pull request that carries the ready label', () => {
+    const text = readFileSync(join(dir, 'review.yml'), 'utf8')
+    const skip = "(!contains(github.event.pull_request.labels.*.name, 'ready') || github.event.action == 'labeled')"
+    expect(text.split(skip).length - 1).toBe(2)
+    for (const job of ['pick', 'review']) {
+      const block = new RegExp(`\\n  ${job}:\\n[\\s\\S]*?\\n    runs-on:`).exec(text)?.[0] ?? ''
+      expect(block.replace(/\s+/g, ' ')).toContain(skip)
+    }
+  })
 })

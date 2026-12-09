@@ -4,6 +4,10 @@
 #   Once per pull request (ruled 2026-11-02, to save money; with a monthly cap): when it opens, leaves draft or is
 #   reopened, not on every push. To review again after fixes, add the "review" label (remove it first if it's on).
 #   Any other label leaves a running review alone (fixed 2026-11-10, see concurrency below).
+#   Never on a pull request that carries the "ready" label (retro of the kindred abilities line, finding 3): the
+#   driver adds it after the local review (Fable, REVIEW.md) and its fixes, so that review is the one review, and a
+#   spec PR that leaves draft at its merge would pay for a second one after the merge. Only the "review" label still
+#   asks for one then.
 # - Claude reads only: Read, Grep, Glob, git diff/log and gh pr view/diff. It returns the review as text, and a
 #   separate job (which Claude never runs in) posts it as one comment, updated on each run. When there is no review
 #   (the credit is used up, Claude didn't start), that comment says so and why (2026-11-10).
@@ -34,7 +38,8 @@ jobs:
   pick:
     if: >-
       github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.actor != 'dependabot[bot]' && (github.event.action != 'labeled' || github.event.label.name == 'review')
+      github.actor != 'dependabot[bot]' && (github.event.action != 'labeled' || github.event.label.name == 'review') &&
+      (!contains(github.event.pull_request.labels.*.name, 'ready') || github.event.action == 'labeled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -58,7 +63,8 @@ jobs:
     needs: pick
     if: >-
       github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.actor != 'dependabot[bot]' && (github.event.action != 'labeled' || github.event.label.name == 'review')
+      github.actor != 'dependabot[bot]' && (github.event.action != 'labeled' || github.event.label.name == 'review') &&
+      (!contains(github.event.pull_request.labels.*.name, 'ready') || github.event.action == 'labeled')
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     timeout-minutes: 20
     continue-on-error: true

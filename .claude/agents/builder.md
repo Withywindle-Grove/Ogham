@@ -40,13 +40,13 @@ Some steps qualify for Fable: migrations touching RLS or data, the command/event
 2. **Migrations** (names; applied to test? main?)
 3. **Tests** (added, and the check result)
 4. **Not done, fragile or a workaround**: one bullet each. Each bullet starts with its tag (retro of the player-pack loop, finding 9; `npm run pr-text:scan` refuses a bullet without one):
-   - `[note]`: nothing to do; the reader should know it.
+   - `[note]`: nothing to do; the reader should know it. Never a difference from the ticket's or the spec's words: that is a departure, in point 7 (retro of the kindred abilities line, finding 2).
    - `[ticket]`: work for another ticket; the driver files it.
    - `[⚑]`: Francis decides; also a ⚑ in section 5.
    - `[fix]`: a fix line for the fix round.
 5. **⚑ for Francis**
 6. **Manual checks**, numbered: what to open, what to tap, what he should see (`.claude/README.md`, Shared files). List the gallery pictures the step expects to change, and why, with one line the CI reads, `Gallery pictures expected to change: phone-light-atoms.png, tablet-dark-atoms.png` (names as in `tests/layout/gallery-baselines/`, all on that line, or `none`), so a run that differs only there redraws them itself (`docs/testing.md`, Announced redraws). After a review fix, read that line again and add what the fix redraws.
-7. **Departures** from the ticket and its spec, or from the plan ("none" is fine): in `pr-text.md` only (plan work: the pull request's text). For a piece with something to see, also the built screen beside the approved picture.
+7. **Departures** from the ticket and its spec, or from the plan ("none" is fine only when nothing differs from their words): in `pr-text.md` only (plan work: the pull request's text). For a piece with something to see, also the built screen beside the approved picture, under the name its test gave it in `layout-screens/`.
 8. **One number**: ⚑ raised this step (count).
 
 Then the suggested commit message.
