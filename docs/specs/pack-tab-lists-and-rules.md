@@ -4,7 +4,7 @@ loop: the Pack tab, loop 10a of four (pt-2): the tab, lists and rules. Then 10b 
 parent: #1008
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1 to pt-53; the proposals pt-3 to pt-12 stand with page 85's approval, pt-53). Read with them: la-4 (a button group), la-9 (the Pack tab's bento, 79-9 C), la-1 to la-6 (button fill, groups, toast), pir-1 to pir-3 (item rows, #867), F-021 (weight column, sort), mt-10 (every item pinnable), mt-17, mt-21 (the top bar), mt-37 (the plain ✕), pin-2 (pins, 2026-11-15)
 intents: docs/intents/pack-tab-2026-12-10.md
-tickets: (filed after `/to-tickets`)
+tickets: LR-1 #1022, LR-2 #1023, LR-3 #1024, LR-4 #1025, LR-5 #1026, LR-6 #1027, LR-7 #1028, LR-8 #1029, LR-9 #1030 (filed 2026-12-10 after Francis approved the breakdown; native blocked-by links; each a sub-issue of the parent). Home One: MG-1, EN-1, IC-1.
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10: the tablet frames by Francis (85-G1 pt-22; 85-P2 pt-47; 85-B1, 85-C1 pt-52; the page pt-53), the phone frames 85-P1 and 85-P2 by Claude after the audit. This loop builds 85-A1, 85-A2, 85-B1, 85-B2, 85-C1, 85-G1, 85-G2, 85-G3, 85-N, 85-P1, 85-P2, and the picks 85-J (J2), 85-K (K1), 85-M (M1). The PC does not differ from the tablet
 when: written now; **no ticket thread starts until the Magic tab loop (9a) is merged to `main`** (Francis's order of 8 Dec: 9 the Magic tab, then 10 the Pack tab); the bento also waits for the look of the app loop (#896 to #898) on `main`
 migrations: none (item pins are built: `inventory.pin`, `pinItem` in `src/modules/inventory/inventory.ts`, the line's `pinned`)

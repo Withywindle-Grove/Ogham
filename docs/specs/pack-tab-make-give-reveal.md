@@ -4,7 +4,7 @@ loop: the Pack tab, loop 10b of four (pt-2): make, give, reveal, divide and the 
 parent: #1012
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1, pt-10, pt-25, pt-30, pt-38, pt-39, pt-46, pt-48 (⚑ 5, ⚑ 6), pt-53). Read with them: K22 (the Reveal pop-up, k22-4), pk-2, pk-3 (Take from the stash), the one-off rulings of 2026-10-23 and 2026-10-24 (a player's one-off waits for the GM; the GM may edit it first), the deletion exceptions (09, Standing rulings), ds-2 (the eye toggle), mt-37 (the plain ✕)
 intents: docs/intents/pack-tab-2026-12-10.md
-tickets: (filed after `/to-tickets`)
+tickets: MG-1 #1031, MG-2 #1032, MG-3 #1033, MG-4 #1034, MG-5 #1035, MG-6 #1036 (filed 2026-12-10 after Francis approved the breakdown; native blocked-by links; each a sub-issue of the parent). Home One: MG-1, EN-1, IC-1.
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10 (pt-53): 85-D1, 85-D2, 85-E1, 85-F1, 85-F1b, 85-F2, with the picks of 85-J (J2) and 85-K (K1). The PC does not differ from the tablet; the phone keeps the tablet's sheets one column wide (06, 375 px rules)
 when: written now; builds after spec 10a's tickets on its integration branch (this loop reads 10a's tiles and button group)
 migrations: one (Home One): Divide as one database step, and a told fact hidden again (B3)

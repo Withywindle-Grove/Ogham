@@ -4,7 +4,7 @@ loop: the Pack tab, loop 10c of four (pt-2): encumbrance in detail. Before it 10
 parent: #1013
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-2, pt-11, pt-26, pt-27, pt-34, pt-35, pt-39, pt-40, pt-41, pt-42, pt-43, pt-45, pt-49, pt-53, pt-54). Read with them: ga-1 (slot bands, 2026-11-03), of-1 (an option that extends another's choices, 2026-11-03), of-6 (the band that sets the speed), eq-5 (a bag that weighs by its fill), eq-6 (`carryBonus`), eq-3 (the GM's Carrying treasure switch), bq3-9 (what counts as treasure), tfb-4 and fb-3 (the burden pop-up as built), fx2-15 and fx2-17 (the heading and the level names)
 intents: docs/intents/pack-tab-2026-12-10.md
-tickets: (filed after `/to-tickets`)
+tickets: EN-1 #1037, EN-2 #1038, EN-3 #1039 (filed 2026-12-10 after Francis approved the breakdown; native blocked-by links; each a sub-issue of the parent). Home One: MG-1, EN-1, IC-1.
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10 (pt-53): 85-H1, 85-H2, with the picks of 85-K (K1, the leaving fill), 85-L (L5, the band row) and 85-M (M1, the load bar). The PC does not differ from the tablet; the phone keeps the pop-up one column wide (06, 375 px rules)
 when: written now; builds after spec 10a's tickets on its integration branch (this loop reads 10a's load bar, leaving fill and Load tile)
 migrations: one (Home One): the database's load twin counts the purse's coin and the strength adjustment

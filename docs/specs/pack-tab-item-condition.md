@@ -4,7 +4,7 @@ loop: the Pack tab, loop 10d of four (pt-2): item condition. Before it 10a the t
 parent: #1014
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-2, pt-12, pt-28, pt-53). Read with them: the zine gaps ruling of 2026-11-01 (G-51 materials, G-52 damaged items, `design/rulings/m5b-zine-gaps-2026-11-01.md`), ZS-T10 (materials, longer), ZS-F6 (a weapon's failure by hand until the app rolls dice, G-264), it-1 (an item's own table, G-144, `design/rulings/m5b-item-tables-2026-11-04.md`), the status rulings (who adds and removes a status, 03), mt-37 (the plain ✕)
 intents: docs/intents/pack-tab-2026-12-10.md
-tickets: (filed after `/to-tickets`)
+tickets: IC-1 #1040, IC-2 #1041, IC-3 #1042, IC-4 #1043, IC-5 #1044 (filed 2026-12-10 after Francis approved the breakdown; native blocked-by links; each a sub-issue of the parent). Home One: MG-1, EN-1, IC-1.
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10 (pt-53): 85-I1, 85-I2, with the picks of 85-J (J2) and 85-K (K1). The PC does not differ from the tablet; the phone keeps the sheets one column wide (06, 375 px rules)
 when: written now; builds after spec 10a's tickets on its integration branch (this loop reads 10a's item sheet); the material's weight reads spec 10c's load
 migrations: one (Home One): an inventory line's conditions and material, their commands' log rows, and the load twin's material weight
