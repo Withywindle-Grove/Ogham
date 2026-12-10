@@ -175,7 +175,7 @@ In a dungeon the GM runs a turn from the book by memory. The app runs the wander
 
 ## Further Notes
 
-**Seams** (card sent to Francis 2026-12-10; his answer is recorded here): four existing seams, no new one: 1 the pure rules, 2 the commands and the database, 3 the drawn screens, 4 the real-browser layout suite.
+**Seams** (agreed by Francis on 2026-12-10, 15:10 UTC: "Yes, the four seams"): four existing seams, no new one: 1 the pure rules, 2 the commands and the database, 3 the drawn screens, 4 the real-browser layout suite.
 
 **Phone.** Francis left phone frames out of this sitting (dxa-15 item 5: "i'm not concerned with phone view for this"). Builders follow the app's existing 375 px rules for these parts (a pop-up becomes a sheet; groups wrap); Claude approves pictures of the built phone screens at review, after `impeccable audit`, as for any phone layout.
 

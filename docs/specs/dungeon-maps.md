@@ -176,7 +176,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 
 ## Further Notes
 
-**Seams**: as `dungeon-turn` (four existing seams, no new one).
+**Seams** (agreed by Francis on 2026-12-10, 15:10 UTC: "Yes, the four seams"): as `dungeon-turn` (four existing seams, no new one).
 
 **For sitting B** (⚑, one at a time)
 - ⚑ 1 How the players' picture keeps unexplored parts off their device (rule 5). Recommended: the GM's device makes the players' copy of the level's picture with every unexplored square painted dark, and uploads it after each change of explored or revealed squares (a short wait gathers several); players read only that copy. Other options: cut the picture into tiles of a few squares (cheaper, but a tile can show a sliver of a neighbouring room); or accept the whole picture on players' devices (breaks rule 5).
