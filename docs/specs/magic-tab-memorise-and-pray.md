@@ -163,7 +163,7 @@ A player memorising spells reads the rule from the book: when spells come back, 
 
 **Seams** (to agree with Francis): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
 
-**⚑ for sitting B** (each with a lean):
+**Sitting B** (ruled by Francis 2026-12-10, card "Take all leans": each lean below is the ruling):
 
 - **B1, −X to rolls.** Lean: shown in words (the pop-up, Pray, and the Player tab's Notices) and not yet applied to the rolls the app makes; applying it waits for a roll-modifier seam.
 - **B2, who sees the standing.** Lean: the GM and the owner only (hard rule 5), as written above.

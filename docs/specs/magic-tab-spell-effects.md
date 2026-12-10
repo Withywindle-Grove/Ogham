@@ -149,7 +149,7 @@ When a player casts a spell that does something to someone, the table stops. The
 
 **Seams** (to agree with Francis): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
 
-**⚑ for sitting B** (each with a lean):
+**Sitting B** (ruled by Francis 2026-12-10, card "Take all leans": each lean below is the ruling):
 
 - **B1, a save on a party member.** Lean: the status goes on at once and the GM takes it off on a save (as above). The other way, the target's player rolls the save in the app before it goes on, needs a roll prompt the app does not have.
 - **B2, a helpful spell on another party member.** Ward of the fen on Pell puts a status Pell's player did not ask for. Lean: yes at once, as any cast on a party member (mt-30); Pell's player sees the toast.

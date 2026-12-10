@@ -156,7 +156,7 @@ From a search of `spell_book`, `spellBookOf` and `spellBook`: `src/app/Character
 
 **Seams** (to agree with Francis): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
 
-**⚑ for sitting B** (each with a lean):
+**Sitting B** (ruled by Francis 2026-12-10, card "Take all leans": each lean below is the ruling):
 
 - **B1, a book found again and a new book: no frame.** Page 84 draws Lost and Captured, not their way back, nor + a new book. Lean: the book's state sheet (84-E3) gains two rows in the same look, **With you** and **At home (where?)**, and the tab row gains **+ Book**; the builder draws them on page 84's parts and shows Francis the picture before the ticket closes.
 - **B2, what a copy uses.** Lean: a scroll in the caster's pack (an item that names its spell) or a spell from another of the caster's books; "a book found in a dungeon" is the GM's mentor-like add, as words.
