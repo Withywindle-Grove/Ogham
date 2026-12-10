@@ -264,7 +264,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     const gate = new Promise<void>((done) => (release = done));
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
       const real = rpc(name, args);
-      if (name !== 'move_into_stack') return real;
+      if (name !== 'move_line') return real;
       const builder = {
         setHeader: (key: string, value: string) => (real.setHeader(key, value), builder),
         abortSignal: (signal: AbortSignal) => (real.abortSignal?.(signal), builder),

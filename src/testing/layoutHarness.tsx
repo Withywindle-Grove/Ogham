@@ -3122,12 +3122,12 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
 //                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
 //   &taps=…        the three taps shown at once (page 71, perf P7b): their writes (hit points' update of `actors`, the
-//                  rpcs `move_into_stack` and `purse_spend`) `hold` (never answer: waiting, then no answer at 10 s),
+//                  rpcs `move_line` and `purse_spend`) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
-const TAP_RPCS = new Set(['move_into_stack', 'purse_spend']);
+const TAP_RPCS = new Set(['move_line', 'purse_spend']);
 /** `&taps=…` (above): the three taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
 function tapsAnswered(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessTaps?: string };
