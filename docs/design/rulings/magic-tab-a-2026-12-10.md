@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: the Magic tab redesign, sitting A (mt-1 ruled; mt-2 to mt-10 proposed; ⚑ 1 to ⚑ 5 open), held 2026-12-10
+milestone: the Magic tab redesign, sitting A (mt-1 ruled; mt-2 to mt-10 proposed; mt-11 to mt-19 Francis's notes; ⚑ 1 to ⚑ 6 open), held 2026-12-10
 absorbed-into: none yet. To absorb through the four loops' specs: 03, 05, 06, 07, 08, 09, 11
 supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrips), psb-5 (pinned spells), pp-25 (the caster's own road)
 ---
@@ -31,6 +31,20 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-9 | Magic rules: the setting's chapter word for word, its headings as contents, other packs' magic rules under their own names. Spell lists: one book table for every pack, filters for list, level and pack, and "in your book" and "in memory" marks. | 1 | 84-G1, 84-H1 |
 | mt-10 | At hand on the Player tab can pin, beside spells, Turn the undead and an item's spell-like power (F-023), each in the Weapon in hand block's look. | 1 | 84-B1, 84-I1 |
 
+## Francis's notes on page 84 (10 Dec, 18:19 to 18:30 UTC), applied the same day
+
+| Id | Note (Francis, word for word) | Applied |
+|---|---|---|
+| mt-11 | 84-A1: "This is good aside from the dots (see my first comment). make sure full spell rules and descriptions are one tap away" | A tap on a spell row opens its full sheet (84-F1), as built today; said in the caption |
+| mt-12 | 84-A1, the dots: "the dots are lackluster can you propose 5 alternatives?" | Frame 84-J: J1 gems, J2 flames, J3 slots, J4 rings, J5 number and ticks; ⚑ 6 |
+| mt-13 | 84-A1, the four tiles: "these four boxes are all great in content, but make sure they are formatted properly per our standards. i want the bolded text more prominant." | Each tile's value in the heading type, 24 px (the 79 bento tiles' value) |
+| mt-14 | 84-B1, Turn the undead: "should be tapable for full rules." | A tile that opens a rule (Turn the undead, Serves, Casting, Running now) carries a chevron; the whole tile is the tap |
+| mt-15 | 84-B1, In memory today: "Spacing on this is bad and x of y can go away (reepresented visually)" | No "x of y"; the tile is as tall as its levels |
+| mt-16 | 84-B1, the title: "No need for this header" | No screen title |
+| mt-17 | 84-B1, the name, chip and class: "keep each of these elements but move them to where "Brother's Aldo's Magic" is today so that the top of "In memory today" is aligned with the "level 1" spells" | They sit in the top bar beside the back link; the bento's top is level with the first spell level |
+| mt-18 | 84-C1: "buttons should be same height." | Same as today and Memorise (Pray) one height, 56 px |
+| mt-19 | 84-F1: "approved content (final format tbd using the lateste design and formatting standards for the app)" | The spell sheet's content is approved; its format follows the book format of the day when built |
+
 ## ⚑ Open
 
 1. Is a divine caster's deity the same part as a patron (G-204)? Lean: yes.
@@ -38,6 +52,7 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 3. Turn the undead: the player taps Turn and reads the roll; the GM says what is turned, until the combat loop. Lean: yes.
 4. Spell effects before combat: on a party member at once, on anyone else as words to the GM. Lean: yes.
 5. The rules pop-up shows the pack's words exactly, other packs under their own names. Lean: yes.
+6. Which mark for what is left today (84-J: J1 gems, J2 flames, J3 slots, J4 rings, J5 number and ticks)? Lean: J4 rings, one mark a level whatever the count, as the status rings.
 
 ## Docs to update (through the specs)
 

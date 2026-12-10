@@ -268,6 +268,38 @@
   .flagbox { background:var(--sheet); color:var(--ink); padding:var(--space-3) var(--space-4); border-radius:var(--radius); max-width:1180px; box-sizing:border-box; margin-top:var(--space-3); }
   .flagbox h3 { font-family:var(--font-heading); margin:var(--space-2) 0; }
   .flagbox li { margin:var(--space-1) 0; }
+
+  /* Francis's notes, 10 Dec 18:19-18:30 UTC */
+  .topb .who { flex:1; display:flex; align-items:center; gap:var(--space-3); min-width:0; }
+  .topb .who .nm2 { font-size:var(--text-24); }
+  .cols > div > .sec:first-child { margin-top:0; }
+  .tile .tv.mid { font-size:var(--text-24); }
+  .tile .th { display:flex; align-items:center; justify-content:space-between; }
+  .tile .th .chev { font-size:var(--text-20); color:var(--muted); }
+  .mem { display:flex; flex-direction:column; gap:var(--space-3); }
+  .mem .lvl { display:flex; align-items:center; gap:var(--space-3); }
+  .mem .lvl b { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); min-width:88px; }
+  .pip { width:20px; height:20px; border-radius:var(--radius-pill); border:var(--line-selected) solid var(--ink); box-sizing:border-box; display:inline-block; }
+  .pip.on { background:var(--ink); }
+  .pips { display:inline-flex; gap:var(--space-2); align-items:center; }
+  /* 84-J: five marks for what is left */
+  .gem { width:22px; height:22px; transform:rotate(45deg) scale(0.8); border:var(--line-selected) solid var(--accent); box-sizing:border-box; display:inline-block; }
+  .gem.on { background:var(--accent); }
+  .fl { width:24px; height:28px; display:inline-flex; color:#B97F1C; } .dark .fl { color:#E6BA66; }
+  .fl.off { color:var(--rule); }
+  .fl svg { width:100%; height:100%; }
+  .slot { display:grid; grid-auto-flow:column; grid-auto-columns:40px; gap:var(--space-1); }
+  .slot i { height:var(--space-3); border-radius:var(--radius-pill); background:var(--accent); }
+  .slot i.off { background:var(--rule); }
+  .arcring { width:40px; height:40px; flex:none; }
+  .big { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:1; }
+  .big small { font-size:var(--text-20); color:var(--muted); }
+  .tick { display:inline-block; width:4px; height:20px; border-radius:2px; background:var(--ink); margin-right:3px; } .tick.off { background:var(--rule); }
+  .kind { white-space:nowrap; flex:none; }
+  .tile > .mem { flex:1; justify-content:space-evenly; }
+  .lrow .pip { width:14px; height:14px; border-width:var(--line-control); } .lrow .pips { gap:var(--space-1); vertical-align:middle; }
+  .opt { width:300px; } .opt .tile { min-height:200px; }
+  .btn.pri, .pfoot .btn { min-height:var(--tap-hp); }
 </style>
 </head>
 <body>
@@ -280,31 +312,27 @@
 
 <!-- ============ 84-A ============ -->
 <h2>84-A · The Magic tab, an arcane caster, tablet, light</h2>
-<div class="row"><div><p class="cap">84-A1 · Kind of caster first; the bento of 79-9 D on the left; spells in memory on the right, each with its pin and Cast</p>
+<div class="row"><div><p class="cap">84-A1 · Redrawn to Francis's notes (10 Dec): the name, chip and class in the top bar, no title; the tiles' tops level with the first spells; the tiles' values in the heading type; no "x of y" (the marks say it); a tile that opens a rule has its chevron; a tap on a spell row opens its full rules (84-F1)</p>
 <div class="scr light lin">
-  <div class="topb"><span class="bk">‹ Saltmere Fen</span><span class="tt">Wenna Rook’s magic</span><span class="sub2">⋯</span></div>
+  <div class="topb"><span class="bk">‹ Saltmere Fen</span><span class="who"><span class="nm2">Wenna Rook</span><span class="kind arc"><span class="gi" data-gi="crystal-wand"></span>Arcane caster</span><span class="sub2">Magic-user, level 5</span></span><span class="sub2">⋯</span></div>
   <div class="cols">
     <div>
       <div class="bg">
-        <div class="whorow"><span class="nm2">Wenna Rook</span><span class="kind arc"><span class="gi" data-gi="crystal-wand"></span>Arcane caster</span><span class="sub2">Magic-user, level 5</span></div>
-        <div class="tile" style="grid-column:1/3;grid-row:span 2;justify-content:space-between"><span class="tl">In memory today</span>
-          <div><div><b>Level 1</b> <span class="dots">●●○</span></div><span class="sub2">2 of 3 left</span></div>
-          <div><div><b>Level 2</b> <span class="dots">●○</span></div><span class="sub2">1 of 2 left</span></div>
-          <div><div><b>Level 3</b> <span class="dots">●</span></div><span class="sub2">1 of 1 left</span></div></div>
-        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><b>Same as today</b><span class="sub2">After a full night’s sleep, 1 hour</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="night-sleep"></span>Memorise…</span></div></div>
-        <div class="tile" style="grid-column:3/5"><span class="tl">Spell book</span><b>Travelling book, 11 spells</b><span class="sub2">With you. Home book at the tower</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="spell-book"></span>Spellbook…</span></div></div>
-        <div class="tile" style="grid-column:1/3"><span class="tl">Casting</span><b>Save vs your spells: 13</b><span class="sub2">Speak, move your hands, see the target</span></div>
-        <div class="tile" style="grid-column:3/5"><span class="tl">Running now</span><b>Phantom lantern</b><span class="sub2">Concentrating. 3 turns left</span></div>
+        <div class="tile" style="grid-column:1/3;grid-row:span 2"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><span class="pip on"></span><span class="pip on"></span><span class="pip"></span></span></div><div class="lvl"><b>Level 2</b><span class="pips"><span class="pip on"></span><span class="pip"></span></span></div><div class="lvl"><b>Level 3</b><span class="pips"><span class="pip on"></span></span></div></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><span class="tv mid">Same as today</span><span class="sub2">After a full night’s sleep, 1 hour</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="night-sleep"></span>Memorise…</span></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Spell book</span><span class="tv mid">Travelling book</span><span class="sub2">11 spells, with you. Home book at the tower</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="spell-book"></span>Spellbook…</span></div></div>
+        <div class="tile" style="grid-column:1/3"><span class="th"><span class="tl">Casting</span><span class="chev">›</span></span><span class="tv mid">Save vs spells 13</span><span class="sub2">Speak, move your hands, see the target</span></div>
+        <div class="tile" style="grid-column:3/5"><span class="th"><span class="tl">Running now</span><span class="chev">›</span></span><span class="tv mid">Phantom lantern</span><span class="sub2">Concentrating. 3 turns left</span></div>
         <div class="row2 eq" style="grid-column:1/5;align-self:center"><span class="btn"><span class="gi" data-gi="scroll-unfurled"></span>Magic rules</span><span class="btn"><span class="gi" data-gi="secret-book"></span>Spell lists</span></div>
       </div>
     </div>
     <div>
       <div class="sec">Level 1 · 3 a day</div>
-      <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Glimmer</b> <span class="dots" style="font-size:var(--text-14)">●●</span><span class="meta2">2 of 2 left · 5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Glimmer</b> <span class="pips"><span class="pip on"></span><span class="pip on"></span></span><span class="meta2">5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
       <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
       <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Ward of the fen</b></s><span class="meta2">cast</span></div></div>
       <div class="sec">Level 2 · 2 a day</div>
-      <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Unmake fear</b> <span class="rev">⇄ memorised as <b>Make fear</b></span><span class="meta2">1 turn · 60 ft · save</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Unmake fear</b><span class="meta2">⇄ memorised as Make fear · 1 turn · 60 ft · save</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
       <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Phantom lantern</b></s><span class="meta2">cast · running</span></div></div>
       <div class="sec">Level 3 · 1 a day</div>
       <div class="lrow"><span class="pinx">☆</span><div class="n"><b>The long lantern</b><span class="meta2">1 night · 50 ft · concentration</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
@@ -314,26 +342,23 @@
 
 <!-- ============ 84-B ============ -->
 <h2>84-B · The Magic tab, a divine caster, tablet, dark</h2>
-<div class="row"><div><p class="cap">84-B1 · Divine: Pray… in place of Memorise; the deity's favour; Turn the undead as its own tile; a reversible spell chosen at the cast</p>
+<div class="row"><div><p class="cap">84-B1 · Redrawn to Francis's notes: as 84-A1; "In memory today" as tall as its levels; Turn the undead and Serves open their full rules</p>
 <div class="scr dark lin">
-  <div class="topb"><span class="bk">‹ Saltmere Fen</span><span class="tt">Brother Aldo’s magic</span><span class="sub2">⋯</span></div>
+  <div class="topb"><span class="bk">‹ Saltmere Fen</span><span class="who"><span class="nm2">Brother Aldo</span><span class="kind div"><span class="gi" data-gi="heraldic-sun"></span>Divine caster</span><span class="sub2">Cleric, level 4</span></span><span class="sub2">⋯</span></div>
   <div class="cols">
     <div>
       <div class="bg">
-        <div class="whorow"><span class="nm2">Brother Aldo</span><span class="kind div"><span class="gi" data-gi="heraldic-sun"></span>Divine caster</span><span class="sub2">Cleric, level 4</span></div>
-        <div class="tile" style="grid-column:1/3;grid-row:span 2;justify-content:space-between"><span class="tl">In memory today</span>
-          <div><div><b>Level 1</b> <span class="dots">●●</span></div><span class="sub2">2 of 2 left</span></div>
-          <div><div><b>Level 2</b> <span class="dots">○</span></div><span class="sub2">0 of 1 left</span></div></div>
-        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><b>Same as today</b><span class="sub2">After rest, 1 hour of prayer</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="sunrise"></span>Pray…</span></div></div>
-        <div class="tile" style="grid-column:3/5"><span class="tl">Serves</span><b>The Lantern Saint</b><span class="sub2">In favour</span></div>
-        <div class="tile" style="grid-column:1/5"><span class="tl">Turn the undead</span>
-          <div style="display:flex;gap:var(--space-3);align-items:center"><div style="flex:1"><b>Turns 1 to 4 Hit Dice by a roll</b><span class="sub2" style="display:block">2 HD: 5+ · 3 HD: 9+ · 4 HD: 13+ on <span class="die d20"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z M12 2v20 M3 7l9 5 9-5"/></svg></span>d20</span></div><span class="btn stack"><span class="gi" data-gi="sun"></span>Turn</span></div></div>
+        <div class="tile" style="grid-column:1/3"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><span class="pip on"></span><span class="pip on"></span></span></div><div class="lvl"><b>Level 2</b><span class="pips"><span class="pip"></span></span></div></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><span class="tv mid">Same as today</span><span class="sub2">After rest, 1 hour of prayer</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="sunrise"></span>Pray…</span></div></div>
+        <div class="tile" style="grid-column:1/5"><span class="th"><span class="tl">Serves</span><span class="chev">›</span></span><span class="tv mid">The Lantern Saint</span><span class="sub2">In favour</span></div>
+        <div class="tile" style="grid-column:1/5"><span class="th"><span class="tl">Turn the undead</span><span class="chev">›</span></span>
+          <div style="display:flex;gap:var(--space-3);align-items:center"><div style="flex:1"><span class="tv mid">1 to 4 Hit Dice by a roll</span><span class="sub2" style="display:block">2 HD: 5+ · 3 HD: 9+ · 4 HD: 13+ on <span class="die d20"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z M12 2v20 M3 7l9 5 9-5"/></svg></span>d20</span></div><span class="btn stack"><span class="gi" data-gi="sun"></span>Turn</span></div></div>
         <div class="row2 eq" style="grid-column:1/5;align-self:center"><span class="btn"><span class="gi" data-gi="scroll-unfurled"></span>Magic rules</span><span class="btn"><span class="gi" data-gi="secret-book"></span>Spell lists</span></div>
       </div>
     </div>
     <div>
       <div class="sec">Level 1 · 2 a day</div>
-      <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Mend wounds</b> <span class="dots" style="font-size:var(--text-14)">●●</span> <span class="rev">⇄ or <b>Open wounds</b></span><span class="meta2">2 of 2 left · instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Mend wounds</b> <span class="pips"><span class="pip on"></span><span class="pip on"></span></span><span class="meta2">⇄ or Open wounds, chosen at the cast · instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
       <div class="sec">Level 2 · 1 a day</div>
       <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Hold the wicked</b></s><span class="meta2">cast</span></div></div>
     </div>
@@ -354,7 +379,7 @@
   <div class="grp"><div class="sec">Travelling book · Level 2</div></div><p class="sub2" style="margin:var(--space-1) 0">2 a day. 2 chosen</p>
   <div class="lrow"><div class="n"><b>Unmake fear</b><span class="meta2">1 turn · 60 ft</span><span class="seg" style="margin-top:var(--space-1)"><span>Unmake fear</span><span class="on">Make fear</span></span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>Phantom lantern</b><span class="meta2">3 turns · 30 ft · concentration</span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
-  <div class="pfoot"><span class="l">Rules: Memorising spells ›</span><span class="btn small">Same as today</span><span class="btn pri">Memorise</span></div>
+  <div class="pfoot"><span class="l">Rules: Memorising spells ›</span><span class="btn">Same as today</span><span class="btn pri">Memorise</span></div>
 </div></div></div>
 <div><p class="cap">84-C2 · The book is not at hand: why, and what to do (never a disabled button)</p>
 <div class="crop light lin"><div class="popup">
@@ -376,7 +401,7 @@
   <div class="lrow"><div class="n"><b>Mend wounds</b><span class="meta2">⇄ reversible, chosen at the cast</span></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>Lamp of the saint</b><span class="meta2">2 hours · touch</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
   <div class="lrow"><div class="n"><b>Sense the wicked</b><span class="meta2">1 turn · 120 ft</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
-  <div class="pfoot"><span class="l">Rules: Divine magic ›</span><span class="btn small">Same as today</span><span class="btn pri">Pray</span></div>
+  <div class="pfoot"><span class="l">Rules: Divine magic ›</span><span class="btn">Same as today</span><span class="btn pri">Pray</span></div>
 </div></div></div>
 <div><p class="cap">84-D2 · In disfavour, set by the GM: the withheld levels say why</p>
 <div class="crop dark lin"><div class="popup">
@@ -498,23 +523,27 @@
   <div class="blk"><div class="w"><b>★ Thornhilt blade: Bolster courage</b><span class="sub2">Casts Unmake fear · 1 of 1 left today</span></div><span class="btn stack"><span class="gi" data-gi="magic-palm"></span>Use</span></div>
 </div></div></div></div>
 
+<!-- ============ 84-J ============ -->
+<h2>84-J · Five marks for what is left today (Francis: "the dots are lackluster"), tablet, light and dark</h2>
+<div class="row"><div class="opt"><p class="cap">J1 · Gems</p><div class="crop light lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><span class="gem on"></span><span class="gem on"></span><span class="gem"></span></span></div><div class="lvl"><b>Level 2</b><span class="pips"><span class="gem on"></span><span class="gem"></span></span></div><div class="lvl"><b>Level 3</b><span class="pips"><span class="gem on"></span></span></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0">A cut gem in the accent colour a casting; an empty one when cast. Reads as something precious spent.</p></div></div><div class="opt"><p class="cap">J2 · Flames</p><div class="crop light lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><span class="fl"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span><span class="fl"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span><span class="fl off"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span></span></div><div class="lvl"><b>Level 2</b><span class="pips"><span class="fl"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span><span class="fl off"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span></span></div><div class="lvl"><b>Level 3</b><span class="pips"><span class="fl"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span></span></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0">A lantern flame a casting, the app's light colour; a grey flame when cast. Ties magic to the light rings.</p></div></div><div class="opt"><p class="cap">J3 · Slots</p><div class="crop light lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="slot"><i class=""></i><i class=""></i><i class="off"></i></span></div><div class="lvl"><b>Level 2</b><span class="slot"><i class=""></i><i class="off"></i></span></div><div class="lvl"><b>Level 3</b><span class="slot"><i class=""></i></span></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0">A bar of slots, as the hit-point bar is drawn; the cast ones grey. One shape for every count, up to nine.</p></div></div><div class="opt"><p class="cap">J4 · Rings</p><div class="crop light lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><svg class="arcring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--rule)" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="67.0 100.5" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" font-family="EB Garamond" font-size="16" fill="var(--ink)">2</text></svg></div><div class="lvl"><b>Level 2</b><svg class="arcring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--rule)" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="50.3 100.5" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" font-family="EB Garamond" font-size="16" fill="var(--ink)">1</text></svg></div><div class="lvl"><b>Level 3</b><svg class="arcring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--rule)" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="100.5 100.5" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" font-family="EB Garamond" font-size="16" fill="var(--ink)">1</text></svg></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0">The status ring: its arc is what is left, the number inside. One mark a level, whatever the count.</p></div></div><div class="opt"><p class="cap">J5 · Number and ticks</p><div class="crop light lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="big">2<small> of 3</small></span> <span><span class="tick"></span><span class="tick"></span><span class="tick off"></span></span></div><div class="lvl"><b>Level 2</b><span class="big">1<small> of 2</small></span> <span><span class="tick"></span><span class="tick off"></span></span></div><div class="lvl"><b>Level 3</b><span class="big">1<small> of 1</small></span> <span><span class="tick"></span></span></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0">The number left large, "of 3" quiet, a tick a casting under it. Easiest to read across the table.</p></div></div></div>
+<div class="row"><div class="opt"><p class="cap">J1d · Gems, dark</p><div class="crop dark lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><span class="gem on"></span><span class="gem on"></span><span class="gem"></span></span></div><div class="lvl"><b>Level 2</b><span class="pips"><span class="gem on"></span><span class="gem"></span></span></div><div class="lvl"><b>Level 3</b><span class="pips"><span class="gem on"></span></span></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0"></p></div></div><div class="opt"><p class="cap">J2d · Flames, dark</p><div class="crop dark lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><span class="fl"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span><span class="fl"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span><span class="fl off"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span></span></div><div class="lvl"><b>Level 2</b><span class="pips"><span class="fl"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span><span class="fl off"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span></span></div><div class="lvl"><b>Level 3</b><span class="pips"><span class="fl"><svg viewBox="0 0 24 28"><path fill="currentColor" d="M12 1c1 5 7 8 7 15a7 7 0 0 1-14 0c0-4 2-6 3-8 0 3 1 4 2 5 0-5 1-8 2-12z"/></svg></span></span></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0"></p></div></div><div class="opt"><p class="cap">J3d · Slots, dark</p><div class="crop dark lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="slot"><i class=""></i><i class=""></i><i class="off"></i></span></div><div class="lvl"><b>Level 2</b><span class="slot"><i class=""></i><i class="off"></i></span></div><div class="lvl"><b>Level 3</b><span class="slot"><i class=""></i></span></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0"></p></div></div><div class="opt"><p class="cap">J4d · Rings, dark</p><div class="crop dark lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><svg class="arcring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--rule)" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="67.0 100.5" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" font-family="EB Garamond" font-size="16" fill="var(--ink)">2</text></svg></div><div class="lvl"><b>Level 2</b><svg class="arcring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--rule)" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="50.3 100.5" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" font-family="EB Garamond" font-size="16" fill="var(--ink)">1</text></svg></div><div class="lvl"><b>Level 3</b><svg class="arcring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--rule)" stroke-width="5"/><circle cx="20" cy="20" r="16" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="100.5 100.5" transform="rotate(-90 20 20)"/><text x="20" y="25" text-anchor="middle" font-family="EB Garamond" font-size="16" fill="var(--ink)">1</text></svg></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0"></p></div></div><div class="opt"><p class="cap">J5d · Number and ticks, dark</p><div class="crop dark lin" style="padding:var(--space-3)"><div class="tile"><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="big">2<small> of 3</small></span> <span><span class="tick"></span><span class="tick"></span><span class="tick off"></span></span></div><div class="lvl"><b>Level 2</b><span class="big">1<small> of 2</small></span> <span><span class="tick"></span><span class="tick off"></span></span></div><div class="lvl"><b>Level 3</b><span class="big">1<small> of 1</small></span> <span><span class="tick"></span></span></div></div></div><p class="sub2" style="margin:var(--space-2) 0 0"></p></div></div></div>
+
 <!-- ============ 84-P ============ -->
 <h2>84-P · The phone, 375 px (Claude's to approve after the audit)</h2>
 <div class="row">
-<div><p class="cap">84-P1 · The tab, light: the bento two across, then the spells</p>
+<div><p class="cap">84-P1 · The tab, light, redrawn to Francis's notes: the bento two across, then the spells</p>
 <div class="scr ph5 light lin">
-  <div class="topb"><span class="bk">‹</span><span class="tt">Wenna Rook’s magic</span><span class="sub2">⋯</span></div>
+  <div class="topb"><span class="bk">‹</span><span class="who" style="flex-wrap:wrap;gap:var(--space-1) var(--space-2)"><span class="nm2" style="font-size:var(--text-20)">Wenna Rook</span><span class="kind arc"><span class="gi" data-gi="crystal-wand"></span>Arcane</span></span><span class="sub2">⋯</span></div>
   <div class="cols"><div><div class="bg">
-    <div class="whorow" style="flex-wrap:wrap"><span class="kind arc"><span class="gi" data-gi="crystal-wand"></span>Arcane caster</span><span class="sub2">Magic-user 5</span></div>
-    <div class="tile full"><span class="tl">In memory today</span><div><b>Level 1</b> <span class="dots">●●○</span> <span class="sub2">2 of 3</span></div><div><b>Level 2</b> <span class="dots">●○</span> <span class="sub2">1 of 2</span></div><div><b>Level 3</b> <span class="dots">●</span> <span class="sub2">1 of 1</span></div></div>
-    <div class="tile"><span class="tl">Next rest</span><b>Same as today</b><div class="tilebtns"><span class="btn small">Memorise…</span></div></div>
-    <div class="tile"><span class="tl">Spell book</span><b>11 spells</b><div class="tilebtns"><span class="btn small">Spellbook…</span></div></div>
-    <div class="tile"><span class="tl">Casting</span><b>Save 13</b></div>
-    <div class="tile"><span class="tl">Running now</span><b>Phantom lantern</b><span class="sub2">3 turns</span></div>
+    <div class="tile full" style=""><span class="tl">In memory today</span><div class="mem"><div class="lvl"><b>Level 1</b><span class="pips"><span class="pip on"></span><span class="pip on"></span><span class="pip"></span></span></div><div class="lvl"><b>Level 2</b><span class="pips"><span class="pip on"></span><span class="pip"></span></span></div><div class="lvl"><b>Level 3</b><span class="pips"><span class="pip on"></span></span></div></div></div>
+    <div class="tile"><span class="tl">Next rest</span><span class="tv mid" style="font-size:var(--text-20)">Same as today</span><div class="tilebtns"><span class="btn small">Memorise…</span></div></div>
+    <div class="tile"><span class="tl">Spell book</span><span class="tv mid" style="font-size:var(--text-20)">11 spells</span><div class="tilebtns"><span class="btn small">Spellbook…</span></div></div>
+    <div class="tile"><span class="th"><span class="tl">Casting</span><span class="chev">›</span></span><span class="tv mid" style="font-size:var(--text-20)">Save 13</span></div>
+    <div class="tile"><span class="th"><span class="tl">Running now</span><span class="chev">›</span></span><span class="tv mid" style="font-size:var(--text-20)">Phantom lantern</span><span class="sub2">3 turns</span></div>
     <div class="row2 eq full" style="grid-column:1/-1;align-self:center"><span class="btn small">Magic rules</span><span class="btn small">Spell lists</span></div>
   </div></div>
   <div><div class="sec">Level 1 · 3 a day</div>
-    <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Glimmer</b><span class="meta2">2 of 2 left · 5 turns</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+    <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Glimmer</b> <span class="pips"><span class="pip on"></span><span class="pip on"></span></span><span class="meta2">5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
     <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
   </div></div>
 </div></div>
@@ -527,7 +556,7 @@
   <div class="lrow"><div class="n"><b>A very long invented spell name that wraps</b></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
   <div class="sec">Level 2 · 2 chosen of 2</div>
   <div class="lrow"><div class="n"><b>Unmake fear</b><span class="seg" style="margin-top:var(--space-1)"><span>Unmake</span><span class="on">Make fear</span></span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
-  <div class="pfoot"><span class="btn small">Same as today</span><span class="btn pri">Memorise</span></div>
+  <div class="pfoot"><span class="btn">Same as today</span><span class="btn pri">Memorise</span></div>
 </div></div>
 </div>
 
