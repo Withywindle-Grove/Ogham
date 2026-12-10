@@ -12,10 +12,11 @@
 //   7. An item's row (fxl-7): its weapon's Damage and Range, through the reader its sheet uses, the first mode's where
 //      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
-//   8. Count alone's rule (fxl-6): a piece whose words are only the thing's name, capitals and one closing stop aside.
+//   8. An item's row says its bonus first (fx3-9; 77-G1): a bonus, a hidden bonus (cursed, or starting unidentified), none, "+999".
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
-import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, onlyTheName, type AtHandRead } from './placeLinesAtHand.ts';
+import { itemFields } from '../modules/library/itemFields.ts';
+import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
 const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId: PACK, kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -260,6 +261,19 @@ describe("7. an item's row reads its figures, then its words (fxl-7, SB-6)", () 
     for (const weapon of [noUnit, backwards]) expect(itemRowParts(weapon).figures).toEqual([{ label: 'Damage', value: '1d8' }]);
   });
 
+  // Purpose: on the place card, an item that starts unidentified (its own `startsUnidentified`, or a minus bonus, a
+  // curse) reads no bonus on its row; a plain magic one reads it.
+  it("hides the card row's bonus of an item that starts unidentified", () => {
+    const figuresOf = (data: Record<string, unknown>) => {
+      const ring = entry('item', 'reed-ring', 'Reed ring', data);
+      const row = cardLinesAtHand([piece('treasure', 'A ring.', { value: 'Item: reed-ring' })], null, { ...read, entries: [...read.entries, ring] }).pieces[0]![0]!;
+      return row.form === 'missing' ? null : row.detail.figures;
+    };
+    expect(figuresOf({ armour: { base: 1, magicBonus: 1 } })).toEqual([{ label: 'Bonus', value: '+1' }]);
+    expect(figuresOf({ armour: { base: 1, magicBonus: 1 }, startsUnidentified: true })).toEqual([]);
+    expect(figuresOf({ armour: { base: 1, magicBonus: -1 } })).toEqual([]);
+  });
+
   // Purpose: the place card's row is built the same way from the pack's item.
   it("builds the card's item row with its figures", () => {
     const fire = entry('item', 'reed-marsh-fire', 'Flask of marsh-fire', { weapon: { damage: '1d8' }, notes: 'Burns for two rounds.' });
@@ -269,13 +283,36 @@ describe("7. an item's row reads its figures, then its words (fxl-7, SB-6)", () 
   });
 });
 
-describe('8. a piece that is only the thing\'s name (fxl-6)', () => {
-  // Purpose: "Lamp oil.", "lamp oil" and "Lamp oil" are the item "Lamp oil"; any other word is not; nothing is nothing.
-  it('matches the name whatever its capitals and closing stop', () => {
-    for (const words of ['Lamp oil.', 'lamp oil', 'Lamp oil', '  Lamp oil.  ']) expect(onlyTheName(words, 'Lamp oil')).toBe(true);
-    expect(onlyTheName('Lamp oil, in a wicker hamper.', 'Lamp oil')).toBe(false);
-    expect(onlyTheName('Lamp oil..', 'Lamp oil')).toBe(false);
-    expect(onlyTheName('', '')).toBe(false);
+describe("8. an item's row says its bonus first, by the sheet's own rule (fx3-9; 77-G1)", () => {
+  const blade = (extra: Record<string, unknown> = {}, bonus: unknown = 1) => ({ weapon: { damage: '1d8', range: '10 / 30 / 50 ft', magicBonus: bonus }, ...extra });
+
+  // Purpose: a magic weapon's row reads "Bonus +1" before Damage and Range, the word and figure its sheet uses.
+  it('reads the bonus before Damage and Range', () => {
+    expect(itemRowParts(blade()).figures).toEqual([
+      { label: 'Bonus', value: '+1' },
+      { label: 'Damage', value: '1d8' },
+      { label: 'Range', value: '10 / 30 / 50 ft' },
+    ]);
+    // The sheet reads the same word and figure for the same item.
+    expect(itemFields({ name: 'Reed cutter', data: blade() }).lines).toContainEqual({ label: 'Bonus', value: '+1' });
+  });
+
+  // Purpose: a cursed or unidentified item's bonus stays hidden on the row, as on its sheet until told.
+  it('hides the bonus of a cursed or unidentified item', () => {
+    expect(itemRowParts(blade({ cursed: true })).figures.map((f) => f.label)).toEqual(['Damage', 'Range']);
+    expect(itemRowParts(blade(), undefined, true).figures.map((f) => f.label)).toEqual(['Damage', 'Range']);
+    expect(itemFields({ name: 'Reed cutter', data: blade({ cursed: true }) }).lines.map((l) => l.label)).not.toContain('Bonus');
+  });
+
+  // Purpose: no bonus, a bonus of 0 or one that is not a whole number reads no Bonus figure.
+  it('reads no bonus where there is none', () => {
+    for (const bonus of [null, 0, 1.5, '+1']) expect(itemRowParts(blade({}, bonus)).figures.map((f) => f.label)).toEqual(['Damage', 'Range']);
+  });
+
+  // Purpose: "+999" reads whole, signed as the sheet signs it; an armour block's bonus reads alone.
+  it("reads +999, and an armour block's bonus", () => {
+    expect(itemRowParts(blade({}, 999)).figures[0]).toEqual({ label: 'Bonus', value: '+999' });
+    expect(itemRowParts({ armour: { base: 14, magicBonus: 2 }, description: 'Reed mail.' })).toEqual({ figures: [{ label: 'Bonus', value: '+2' }], rule: 'Reed mail.' });
   });
 });
 

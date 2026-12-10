@@ -28,7 +28,6 @@ import { loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName }
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { idsInFacts, namedFacts, pieceNamesFrom, type HandRow, type PieceNames } from '../modules/expedition/pieceNames.ts';
 import { BookHandRow, type BookDetail } from './BookDetail.tsx';
-import { onlyTheName } from './placeLinesAtHand.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { hasPlaceFacts, leadWords, readPlaceFacts } from '../modules/expedition/placeFacts.ts';
@@ -877,10 +876,6 @@ export function PieceRow({
     // and the bare eye at the right.
     const rows = details ?? [];
     const fact = rows.length > 0 ? factBesideRows(piece, names) : gmFactLine(piece, names);
-    // fxl-6 (page 67, 67-3 B): under a Treasure piece whose words are only a thing's own name, that thing's row drops
-    // the name (Count alone). Its words are all the piece draws, its lead too.
-    const pieceWords = piece.lead ? `${leadWords(piece.lead)} ${piece.text}` : piece.text;
-    const alone = (row: HandRow<BookDetail>) => piece.kind === 'treasure' && row.form === 'full' && row.kind === 'item' && onlyTheName(pieceWords, row.name);
     // Her Carries line (page 50, finding 5): on a phone under her name in her row; on a tablet a line after her row.
     // With no row of hers, in the piece's words as before.
     const herRow = carries ? rows.findIndex((r) => r.kind === 'npc' && r.form !== 'missing') : -1;
@@ -947,7 +942,7 @@ export function PieceRow({
         {pieceRow}
         {rows.map((row, i) => (
           <li key={i} className="place-page__detail">
-            <BookHandRow row={row} under={i === herRow && carries?.first ? carries.line : undefined} alone={alone(row)} />
+            <BookHandRow row={row} under={i === herRow && carries?.first ? carries.line : undefined} />
           </li>
         ))}
         {herRow >= 0 && carries && !carries.first && <li className="place-page__detail place-page__detail--line">{carries.line}</li>}

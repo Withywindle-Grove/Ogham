@@ -18,6 +18,8 @@ import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
+import { magicBonus } from '../modules/library/itemFields.ts';
+import { startsUnidentified } from '../modules/characters/play.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookDetail } from './BookDetail.tsx';
@@ -56,16 +58,26 @@ const COUNT = /^\S+ ×(\S+)/;
 export const bandedRangeFigure = (range: WeaponRange): string => `${range.bands.map((b) => b.upTo).join(' / ')} ${range.unit}`;
 
 /**
- * What an item's detail row reads under its name (fxl-7; page 67, frame 67-3 A): its `weapon` block's Damage and Range,
+ * What an item's detail row reads under its name (fxl-7; page 67, frame 67-3 A): its Bonus (fx3-9; page 77, 77-G1; the
+ * sheet's `magicBonus`, from the `weapon` block, else the `armour` block), then its `weapon` block's Damage and Range,
  * labelled and written by the reader the item's own sheet uses (`describeEntry`), then the first words of its
  * `description`, else of its `notes`. A weapon whose figures sit in its modes gives its first mode's (SB-6). A range set
  * out in bands (G-219), which that reader writes only as lines of its own, is one figure by the row's own reader
  * (`bandedRangeFigure`); a range the bands' reader can't trust (`rangeOf`) is no figure on the row. Pure.
  */
-export function itemRowParts(data: Record<string, unknown>, nameOf: (id: string) => string | undefined = () => undefined): { figures: Figure[]; rule: string | null } {
+export function itemRowParts(
+  data: Record<string, unknown>,
+  nameOf: (id: string) => string | undefined = () => undefined,
+  unidentified = false,
+): { figures: Figure[]; rule: string | null } {
   const rule = text(data.description) || text(data.notes) || null;
   const weapon = isObject(data.weapon) ? data.weapon : null;
-  if (!weapon) return { figures: [], rule };
+  // The bonus first (fx3-9; 77-G1), by the sheet's own reader: none on a cursed or unidentified item until told. A pack's
+  // item at a place is told to no one, so `unidentified` (it starts so, `startsUnidentified`) hides it on the row.
+  const block = weapon ?? (isObject(data.armour) ? data.armour : null);
+  const bonus = block ? magicBonus(data, block, { unidentified }) : null;
+  const bonusFigure: Figure[] = bonus ? [{ label: 'Bonus', value: bonus }] : [];
+  if (!weapon) return { figures: bonusFigure, rule };
   // The first mode the modes reader keeps, read from the pack's own words for it.
   const first = weaponModesOf(data)?.list[0];
   const modes = isObject(weapon.modes) ? list(weapon.modes.list) : [];
@@ -78,18 +90,9 @@ export function itemRowParts(data: Record<string, unknown>, nameOf: (id: string)
   const plain = banded ? Object.fromEntries(Object.entries(picked).filter(([key]) => key !== 'range')) : picked;
   const read = describeEntry({ kind: 'item', packEntryId: '', name: '', data: plain }, nameOf).lines.flatMap((l) => (l.value ? [{ label: l.label, value: l.value }] : []));
   // Damage, then Range, as the sheet orders them.
-  const figures = banded ? [...read, { label: 'Range', value: bandedRangeFigure(banded) }] : read;
+  const figures = [...bonusFigure, ...read, ...(banded ? [{ label: 'Range', value: bandedRangeFigure(banded) }] : [])];
   return { figures, rule };
 }
-
-// "Lamp oil." and "lamp oil" read as the one name: trimmed, one closing full stop let go, capitals not counted.
-const bare = (words: string) => words.trim().replace(/\.$/, '').trim().toLocaleLowerCase();
-
-/**
- * Count alone (fxl-6; page 67, 67-3 B): whether a Treasure piece's words are only the thing's own name ("Lamp oil."
- * against the item "Lamp oil"), so the row under it drops the name. Any other word keeps it. Pure.
- */
-export const onlyTheName = (words: string, name: string): boolean => bare(words) !== '' && bare(words) === bare(name);
 
 /**
  * The lines a piece's GM facts name (`idsInFacts`), each with the piece's count for a creature. On a place the GM made
@@ -194,7 +197,7 @@ export function bookReader(read: AtHandRead, first: string | null) {
       return { ref, kind, name, line: lineKey(found, hp), detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, hp) }), source: sourceOf(found) } };
     }
     if (kind === 'item') {
-      const { figures, rule } = itemRowParts(found.data, nameOf);
+      const { figures, rule } = itemRowParts(found.data, nameOf, startsUnidentified(found.data, rulesSets));
       return { ref, kind, name, line: lineKey(found), detail: { name, figures, rule, shown: layOutStatBlock(found.data, null, nameOf, [], { kind: 'item', categoryWord: categoryOf }), source: sourceOf(found) } };
     }
     // A named character: who they are, then the block they use (07 §5, `statBlockId`, or the setting's by `statBlockRef`,
