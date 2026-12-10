@@ -1,1 +1,2 @@
 - 2026-12-10 — [process] The Magic tab redesign (loop 9) is four loops after one design sitting: read and cast, memorise, spell books, spell effects; research, new spells and magic items are built with downtime — Francis, card "Four loops, one design sitting" — design/rulings/magic-tab-a-2026-12-10.md (mt-1)
+- 2026-12-10 — [process] The Magic tab's loop 9a (read and cast) has its spec; Turn the undead reuses character.useAbility, so the loop has no migration, and `reverseAt` is read from now — Francis typed /to-spec — specs/magic-tab-read-and-cast.md
