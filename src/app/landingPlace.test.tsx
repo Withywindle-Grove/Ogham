@@ -89,10 +89,12 @@ async function waysOn(t: Awaited<ReturnType<typeof table>>) {
 
 describe('No way back to a landing place (FX3-2)', () => {
   // Purpose: once the party has left the Area's arrival place, Where to? and Move on no longer offer the way back to it.
-  it.fails('leaves out the arrival place the party has left, and keeps the other ways', async () => {
+  it('leaves out the arrival place the party has left, and keeps the other ways', async () => {
     const list = await waysOn(await table({ arrival: true, left: true }));
     expect(list.queryByRole('button', { name: 'Rowing, 1 turn, to 1. The Jetty' })).toBeNull();
     expect(list.queryByText(/The Jetty/)).toBeNull();
+    // The GM's "Somewhere else…" still stands, the way back for the rare case (story 8).
+    expect(list.getByRole('button', { name: /Somewhere else/ })).toBeTruthy();
   });
 
   // Purpose: before the party has ever reached the arrival place, it is offered as it was.
