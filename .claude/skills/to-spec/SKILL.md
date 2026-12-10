@@ -19,7 +19,7 @@ Check with the user that these seams match their expectations.
 Two rules for the spec's lines (retro of the fixes loop, 6 Dec):
 
 - A line that says something is built, or "as built", names the file that holds it (a path, a function); unbuilt behaviour is written as a requirement, never as built.
-- A row that changes how a kind of entry reads (its words, its rows) lists every screen that shows that kind, found by searching the callers of the shared reader.
+- A row that changes how a kind of entry reads (its words, its rows), or that changes a rule, a count, a clock or a unit, lists every reader of it (each screen, line or toast that prints it), found by searching its callers (retro of encounter loop B, finding 4: a step count that starts again at 1 had three unlisted printers).
 
 3. Write the spec using the template below, then publish it to the project issue tracker. Apply the `ready-for-agent` triage label - no need for additional triage.
 

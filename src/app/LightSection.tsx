@@ -7,7 +7,7 @@
 // useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
 // no Undo: undoing the turn from the log brings it back) reaches the player on any tab.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -24,6 +24,7 @@ import {
   lightAct,
   lightBlock,
   lightKey,
+  onLight,
   lightLight,
   lightOptions,
   lightState,
@@ -181,17 +182,18 @@ export function useCharacterLight({
   function atOnceTap<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I, toast: { text: string; type: string }): Promise<boolean> | null {
     // A tap with no change to show (a refill with no burn time kept) waits for its answer as before (review B10).
     if (!stored || !row || !command.change?.(input)) return null;
-    const lightId = row.id;
+    // Its Undo shows at once, before the answer names its row: the light row every light command answers (onLight).
+    const on = onLight(row);
     const tap = runCommand(registry, db, user, command, input);
-    return tapToast(tap, { text: toast.text, onUndo: () => void undoNewest(toast.type, lightId)() }, { db, campaignId: carrier.campaignId, keys: [lightKey(carrier.id)], undoAtOnce: true }).then((result) => {
+    return tapToast(tap, { text: toast.text, onUndo: () => void undoNewest(toast.type, on)() }, { db, campaignId: carrier.campaignId, keys: [lightKey(carrier.id)], undoAtOnce: true }).then((result) => {
       setVersion((v) => v + 1);
       stored.retry();
       return result.ok;
     });
   }
 
-  /** Runs one light command at a time; reads everything again after. */
-  async function run<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I): Promise<O | null> {
+  /** Runs one light command at a time; reads everything again after. Done, its answer and the row it answers (FX3-15). */
+  async function run<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I): Promise<{ value: O; on: ChangeTarget | null } | null> {
     if (busy.current) return null;
     busy.current = true;
     const result = await runCommand(registry, db, user, command, input);
@@ -202,12 +204,15 @@ export function useCharacterLight({
       show({ text: result.message, error: true });
       return null;
     }
-    return result.value;
+    return { value: result.value, on: result.target ?? null };
   }
 
-  /** Undoes this person's newest change of a kind on this character's light (#711; the same Undo as the log). */
-  const undoNewest = (type: string, lightId: string) => async () => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, carrier.campaignId, type, { table: 'character_lights', id: lightId }));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered, this character's light (#711; FX3-15,
+   * #941; the same Undo as the log).
+   */
+  const undoNewest = (type: string, on: ChangeTarget | null) => async () => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on) : { kind: 'nothing' });
     setVersion((v) => v + 1);
     stored?.retry();
     if (notUndone) show({ text: notUndone, error: true });
@@ -219,7 +224,7 @@ export function useCharacterLight({
     const shown = atOnceTap(lightLight, { character, light: row, option }, { text: litWords(option.type.name || option.line.name), type: 'light.light' });
     if (shown) return shown;
     const lit = await run(lightLight, { character, light: row, option });
-    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light', lit.id)() });
+    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light', lit.on)() });
     return !!lit;
   }
 
@@ -232,7 +237,7 @@ export function useCharacterLight({
   async function refill() {
     if (row && atOnceTap(refillLight, { character, light: row }, { text: `Refilled ${row.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, type: 'light.refill' })) return;
     const done = await run(refillLight, { character, light: row });
-    if (done) show({ text: `Refilled ${done.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.id)() });
+    if (done) show({ text: `Refilled ${done.value.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
   }
 
   async function refillAndLight(option: LightOption) {
@@ -241,7 +246,7 @@ export function useCharacterLight({
     const shown = atOnceTap(refillLight, { character, light: row, option }, { text: `Refilled and lit ${named}${left > 1 ? `, ${left - 1} left` : ''}`, type: 'light.refill' });
     if (shown) return shown;
     const done = await run(refillLight, { character, light: row, option });
-    if (done) show({ text: `Refilled and lit ${done.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.id)() });
+    if (done) show({ text: `Refilled and lit ${done.value.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
     return !!done;
   }
 
@@ -289,13 +294,13 @@ export function useCharacterLight({
     douse: async () => {
       if (row && atOnceTap(douseLight, { character, light: row }, { text: `Put out ${row.name}`, type: 'light.douse' })) return;
       const done = await run(douseLight, { character, light: row });
-      if (done) show({ text: `Put out ${done.name}`, onUndo: () => void undoNewest('light.douse', done.id)() });
+      if (done) show({ text: `Put out ${done.value.name}`, onUndo: () => void undoNewest('light.douse', done.on)() });
     },
     keepLit: async (on: boolean) => {
       if (row && atOnceTap(keepLightLit, { character, light: row, keep: on }, { text: `${row.name} ${on ? 'will' : "won't"} be kept lit`, type: 'light.keepLit' })) return;
       const done = await run(keepLightLit, { character, light: row, keep: on });
       // Ruled 2026-10-30: "Rushlight will be kept lit".
-      if (done) show({ text: `${done.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit', done.id)() });
+      if (done) show({ text: `${done.value.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit', done.on)() });
     },
     reload: () => {
       setVersion((v) => v + 1);

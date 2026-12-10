@@ -5,6 +5,7 @@
 import { alignmentFit, type AlignmentLimit } from '../library/classLimits.ts';
 import { showFilled, type Filled } from '../library/fills.ts';
 import { layoutKeys } from '../library/optionGate.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import { rowOf, tableOf, type CreationTable } from './kindredTables.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -321,7 +322,7 @@ export function tableFields(fields: readonly { key: string; label: string; type:
   return fields.flatMap((field) => {
     const from = layoutFrom.get(field.key) ?? '';
     if (field.hidden || !from || (field.type !== 'text' && field.type !== 'longtext')) return [];
-    const entry = tables.find((t) => t.packEntryId === from);
+    const entry = ofKindByRef(tables, 'table', from);
     const table = entry ? tableOf(entry) : null;
     return table ? [{ key: field.key, label: field.label, table }] : [];
   });

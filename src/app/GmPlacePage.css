@@ -610,27 +610,8 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   padding-block: var(--space-2);
 }
 
-/* Start encounter on the foot (EN5; page 65, 65-11 C): on a phone "+ Piece", "Start encounter" and "Hide all" share
-   one row, each taking its share of it, and the count has its own line under them, at the right; "+ Picture" (a word
-   button, while there is no picture) starts that line. The
-   buttons' sides are 4 px narrower here, so the three fit the card's 309 px. */
-.place-page--phone .place-page__foot--meet .place-page__adds,
-.place-page--phone .place-page__foot--meet .place-page__foot-end {
-  display: contents;
-}
-
-.place-page--phone .place-page__foot--meet .stacked-button {
-  flex: 1 1 auto;
-  align-self: stretch;
-  padding-inline: var(--space-1);
-}
-
-.place-page--phone .place-page__foot--meet .place-page__adds > .button-secondary:not(.stacked-button) {
-  order: 1;
-}
-
-.place-page--phone .place-page__foot--meet .place-page__count {
-  order: 2;
-  flex: 1 1 auto;
-  text-align: end;
+/* Start encounter's own row (fx3-4; page 77, 77-A1): above the foot, the card's whole width, the horn and its word on
+   one line as Knowledge and Rules have them; plain, so Move on keeps the card's one accent. */
+.place-page__meet > .button-secondary {
+  inline-size: 100%;
 }

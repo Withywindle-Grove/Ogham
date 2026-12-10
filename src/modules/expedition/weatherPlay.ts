@@ -145,6 +145,8 @@ export const enterWeather = defineCommand({
   name: 'weather.enter',
   target: (input: WeatherEntry) => ({ campaignId: input.campaignId, rolledBy: input.rolledBy }),
   allowed: mayEnterWeather,
+  // Its row (FX3-15, #849): the weather roll it made, as enter_weather gives it back.
+  wrote: (_input, roll: WeatherRoll) => ({ table: 'weather_rolls', id: roll.id }),
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('enter_weather', {
@@ -164,6 +166,7 @@ export const correctWeather = defineCommand({
   target: (input: { campaignId: string; weather: WeatherRoll; tableId: string; roll: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   fiat: (user, target) => isGm(user, target.campaignId),
+  wrote: (input) => ({ table: 'weather_rolls', id: input.weather.id }),
   run: (db, _user, input) =>
     rpcRow(db.rpc('correct_weather', { weather: input.weather.id, table_id: input.tableId, roll: input.roll, seen_version: input.weather.version })),
 });

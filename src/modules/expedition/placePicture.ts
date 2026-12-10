@@ -39,17 +39,26 @@ export const addPlacePicture = defineCommand({
   },
 });
 
-/** The place's picture becomes this asset, hidden until shown (null: the place has none). Gives back its piece's id. */
+/**
+ * The place's picture becomes this asset, hidden until shown (null: the place has none). Gives back its piece's id
+ * (`piece`; null with none), and the picture piece its change is on (`row`; FX3-15, #938: its toast's Undo is on it): the
+ * new piece, or, when the picture is taken off, the piece taken off, read just before with public.set_place_picture's
+ * own filter (the place's live picture); null when there was none, or the read failed.
+ */
 export const setPlacePicture = defineCommand({
   name: 'place.setPicture',
   log: 'verbose',
   target: (input: { campaignId: string; place: Pick<Place, 'id'>; assetId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+  wrote: (_input, set: { piece: string | null; row: string | null }) => (set.row ? { table: 'place_pieces', id: set.row } : null),
+  run: async (db, _user, input): Promise<CommandResult<{ piece: string | null; row: string | null }>> => {
+    const off = input.assetId ? null : await db.from('place_pieces').select('id').eq('place_id', input.place.id).eq('kind', 'picture').eq('undone', false).limit(1);
     const { data, error } = await db.rpc('set_place_picture', { place: input.place.id, asset: input.assetId });
     if (error) return fromError(error);
     if (input.assetId) forgetFileLinks(assetPath(input.campaignId, input.assetId));
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string } | null;
-    return ok(row?.id ? String(row.id) : null);
+    const piece = row?.id ? String(row.id) : null;
+    const taken = off && !off.error ? ((off.data as { id: string }[])[0]?.id ?? null) : null;
+    return ok({ piece, row: input.assetId ? piece : taken });
   },
 });

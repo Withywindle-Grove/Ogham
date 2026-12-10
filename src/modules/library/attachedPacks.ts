@@ -3,7 +3,7 @@
 // its supplement and the joined picks. Pure: the setting in play (settingInPlay.ts) builds both from the packs and
 // entries held in memory.
 import type { CampaignPack } from './campaignPacks.ts';
-import { gateOf, groupsWithRequired, pickAllowed, type AllowedSource } from './campaignAllowed.ts';
+import { gateOf, groupsWithRequired } from './campaignAllowed.ts';
 import { joinedEntries, type JoiningPack } from './joinedPicks.ts';
 import { readOptions, readPresets } from './options.ts';
 import type { PackEntry } from './packFile.ts';
@@ -13,39 +13,34 @@ import { stackOrder } from './stack.ts';
 import { writtenForWords, type ListEntry, type NamedPack } from './supplementList.ts';
 
 /**
+ * What the attached packs value reads of a pack's link: its ids, its place in the stack and its gate's inputs. An
+ * attached pack (`CampaignPack`) has them all; the new-campaign steps make one from a library pack (`RuleSourcePack`).
+ */
+export type AttachedLink = Pick<CampaignPack, 'packId' | 'kind' | 'optionChoices' | 'priority'> & Partial<Pick<CampaignPack, 'metaId' | 'refId' | 'parts' | 'groups' | 'prefers' | 'requires'>>;
+
+/**
  * The attached packs as one value (ap4-3): "which pack does this id name" has one answer, and each pack's gate reads
  * its own groups and those of the packs it requires (cl-2), as the setting reads them.
  */
-export interface AttachedPacks {
+export interface AttachedPacks<P extends AttachedLink = CampaignPack> {
   /** The links, top of the stack first. */
-  readonly list: readonly CampaignPack[];
+  readonly list: readonly P[];
   /** The pack a pack id names: its library row's id (`packId`), its `meta.id` (`metaId`) or the id other packs name it by (`refId`); undefined when none is attached. */
-  find(id: string): CampaignPack | undefined;
+  find(id: string): P | undefined;
   /** A pack's part and pick-many gate, its required packs' groups included (campaignAllowed.ts gateOf); undefined for a pack with neither, or not attached. */
   gate(packId: string): ReturnType<typeof gateOf>;
-  /** What a pack's pick-many gate reads (`pickAllowed`'s inputs): its kind, its stored choices, its `prefers` and `requires`. */
-  allowing(packId: string): Pick<AllowedSource, 'kind' | 'optionChoices' | 'prefers' | 'requires'> | undefined;
-  /** Whether a pack's link allows a pick-many member, by id (`pickAllowed`); false for a pack not attached. */
-  pickAllowed(packId: string, memberId: string): boolean;
 }
 
-/** The attached packs as one value (ap4-3). */
-export function attachedPacksOf(packs: readonly CampaignPack[]): AttachedPacks {
+/** The attached packs as one value (ap4-3), from the campaign's links or the packs picked at set-up. */
+export function attachedPacksOf<P extends AttachedLink>(packs: readonly P[]): AttachedPacks<P> {
   const list = stackOrder([...packs]);
   const byRow = new Map(packs.map((p) => [p.packId, p]));
   const gates = new Map(packs.map((p) => [p.packId, gateOf({ ...p, groups: groupsWithRequired(p, packs) })]));
-  const allowing = (packId: string) => {
-    const pack = byRow.get(packId);
-    return pack ? { kind: pack.kind, optionChoices: pack.optionChoices, ...(pack.prefers ? { prefers: pack.prefers } : {}), ...(pack.requires ? { requires: pack.requires } : {}) } : undefined;
-  };
-  const allows = new Map(packs.map((p) => [p.packId, pickAllowed(allowing(p.packId)!)]));
   return {
     list,
     // The row id first: it is the one id no other pack can share.
     find: (id) => byRow.get(id) ?? list.find((p) => p.metaId === id) ?? list.find((p) => p.refId === id),
     gate: (packId) => gates.get(packId),
-    allowing,
-    pickAllowed: (packId, memberId) => allows.get(packId)?.(memberId) ?? false,
   };
 }
 
@@ -87,7 +82,7 @@ export function ruleSourcesOf(
     entries: ownOf(link.packId),
   });
   const joining = links.map(joiningOf);
-  const named = links.map((l) => ({ refId: l.refId ?? null, name: l.name }));
+  const attached = attachedPacksOf(links);
   return withExtends(
     links.map((link, at): RuleSource => {
       const titles = link.sourceTitles ?? {};
@@ -112,7 +107,7 @@ export function ruleSourcesOf(
                 parts: link.parts,
                 ...(link.groups ? { groups: link.groups } : {}),
                 entries: ownOf(link.packId),
-                writtenFor: writtenForWords(link.prefers, named, known),
+                writtenFor: writtenForWords(link.prefers, attached, known),
                 ...(link.requires ? { requires: link.requires } : {}),
                 ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),
                 joined: joinedEntries(joining[at]!, joining),

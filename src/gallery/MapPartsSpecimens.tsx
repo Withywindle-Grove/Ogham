@@ -19,6 +19,15 @@ const WANTED = { title: 'The Drowned Harbour, the harbour chart', file: 'harbour
 const LONG_TITLE = 'The Drowned Harbour and the Saltwick Breakwater at the turn of the tide'; // words: names
 const LONG_WANTED = { title: 'The Drowned Harbour and the Saltwick Breakwater at the turn of the tide, lower decks', file: 'maps/saltwick-island/the-drowned-harbour-and-breakwater-lower-decks-v2.webp' };
 
+// The GM's key (FX3-6, frame 77-C1): the harbour's five numbered places; `keyLong` adds a long name and runs to twenty
+// rows, so the key wraps a name and scrolls (beside the map; with it on a phone).
+const KEY = ['The jetty', 'The wreck', 'The breakwater', 'The sea cave', 'The net lofts'].map((name, at) => ({ number: String(at + 1), name })); // words: names
+const LONG_KEY = [
+  ...KEY,
+  { number: '6', name: 'The Saltwick Breakwater lamp room at the turn of the tide' }, // words: names
+  ...Array.from({ length: 14 }, (_, at) => ({ number: String(at + 7), name: `Net loft ${at + 7}` })),
+];
+
 function Eye() {
   const [shown, setShown] = useState(false);
   return <EyeToggle label="The map shown to the players" shown={shown} onChange={setShown} />;
@@ -122,6 +131,7 @@ function MapCardLayoutPage({ state, open: openAtStart }: { state: string; open: 
   const source = state === 'loading' ? ON_ITS_WAY : state === 'failed' ? FAILED : HARBOUR;
   // `longTitle`: the card with a long title (#851's round), else the place's own name.
   const title = state === 'longTitle' ? LONG_TITLE : PLACE;
+  const mapKey = state === 'key' ? KEY : state === 'keyLong' ? LONG_KEY : undefined;
   const [open, setOpen] = useState(openAtStart);
   return (
     <main className="gallery__map-page">
@@ -130,7 +140,7 @@ function MapCardLayoutPage({ state, open: openAtStart }: { state: string; open: 
       <div className="gallery__map-card">
         <MapCard source={source} title={title} tools={<Eye />} onOpen={() => setOpen(true)} />
       </div>
-      {open && <MapPopup source={source} place={PLACE} headTools={<Eye />} onClose={() => setOpen(false)} />}
+      {open && <MapPopup source={source} place={PLACE} headTools={<Eye />} mapKey={mapKey} onClose={() => setOpen(false)} />}
     </main>
   );
 }

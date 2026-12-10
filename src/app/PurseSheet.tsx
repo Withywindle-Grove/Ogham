@@ -18,15 +18,15 @@
 // Only the character's own player and the GM open these (the Pack shows the coin line to them alone); the commands
 // and the database check again (src/modules/inventory/purse.ts).
 import { useContext, useId, useState } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { showUndo } from '../core/commandQueue.ts';
-import { dropUndo } from '../core/tapUndo.ts';
+import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { amountWords, coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { NamedCarrier } from '../modules/inventory/inventory.ts';
-import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseKey, purseRowOf, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
+import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseKey, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useOnline } from '../ui/creation.tsx';
@@ -82,6 +82,9 @@ export function readAmount(rows: readonly PurseRow[], typed: Readonly<Record<str
 
 /** An amount in the setting's words, in its order: "2 crowns, 2 herons" (the coin line's words). */
 const amountIn = (rows: readonly PurseRow[], coins: Coins) => coinLine(rows.map((r) => r.coin), coins);
+
+/** The row a tap shown at once answers (FX3-15), once its answer is in; null when it was refused or not answered. */
+const answeredOf = (tap: Promise<{ ok: boolean; target?: ChangeTarget | null }>) => tap.then(answeredRow);
 
 /** The toast after a spend, in the log line's words: "Wren spent 2 herons: a room at the inn". */
 export const spentWords = (name: string, amount: string, whatFor: string) => `${name} spent ${amount}${whatFor.trim() ? `: ${whatFor.trim()}` : ''}`;
@@ -183,15 +186,20 @@ export function PurseSheet({
           : 'Put in'
         : `Give${chosen ? ` ${chosen.name}` : ''}${amount ? ` ${amount}` : ''}`;
 
-  async function undo(type: string) {
-    // A spend shown at once is undone at once (DC1, #884): the coin comes back now, before the purse's row is read.
+  /**
+   * Undoes this person's newest change of a kind on the purse the command answers (#711; FX3-15, #941): Undo on one
+   * purse leaves another purse's change of the same kind. `answered`: that row, or, for a tap shown at once, its answer
+   * still to come.
+   */
+  async function undo(type: string, answered: ChangeTarget | null | undefined | Promise<ChangeTarget | null | undefined>) {
+    // A spend shown at once is undone at once (DC1, #884): the coin comes back now, before the tap's answer is in.
     // A give or a take shown at once (DC7, #892) too, by this purse's coin key (the stash's by its place).
     const shown = carrier.actorId !== null || carrier.locationId !== null ? showUndo(db, user.id, carrier.campaignId, type, { value: purseKey(carrier) }) : null;
-    // This purse's own change (#711): Undo on one purse leaves another purse's change of the same kind.
-    const on = await purseRowOf(db, carrier.campaignId, carrier);
-    // With no row to undo on, the coin shown back fades with the words (DC1's [fix]; review S16).
-    if (!on && shown) dropUndo(shown, whyNotUndone({ kind: 'nothing' }));
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on, shown) : { kind: 'nothing' });
+    const on = await answered;
+    // With no row to undo on, the coin shown back fades with the words (DC1's [fix]; review S16); a tap that went back
+    // already shows its own.
+    if (!on && shown) dropUndo(shown, undoGone(shown) ? null : whyNotUndone({ kind: 'nothing' }));
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on, undefined, shown) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   }
@@ -235,7 +243,7 @@ export function PurseSheet({
     onClose();
     onChanged();
     // The stash's Take: Undo with the turned-back arrow above the word, as a thing's take (⚑ 6, ruled 24 Nov).
-    show({ text: words, onUndo: () => void undo(type), ...(page === 'take' ? { undoIcon: true } : {}) });
+    show({ text: words, onUndo: () => void undo(type, done.target), ...(page === 'take' ? { undoIcon: true } : {}) });
   }
 
   /**
@@ -251,7 +259,8 @@ export function PurseSheet({
       const now = heldNow(result.message, name);
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
-    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)], undoAtOnce: true }, short).then((result) => {
+    // Its Undo shows at once; the row it undoes on is the one the tap's answer names (FX3-15), once it is in.
+    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name, answeredOf(tap)) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)], undoAtOnce: true }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }
@@ -261,13 +270,13 @@ export function PurseSheet({
    * refused or unanswered, the toast turns into the error toast and the coin comes back (pst-1, pst-9). A purse short
    * of coin by then is "someone changed this first", with what it holds now.
    */
-  function moveAtOnce(tap: ReturnType<typeof runCommand<unknown, unknown, null>>, text: string, type: string, keys: string[], undoIcon = false) {
+  function moveAtOnce(tap: ReturnType<typeof runCommand<unknown, unknown, unknown>>, text: string, type: string, keys: string[], undoIcon = false) {
     onClose();
     const short = (result: { reason: string; message: string }) => {
       const now = heldNow(result.message, name);
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
-    void tapToast(tap, { text, onUndo: () => void undo(type), ...(undoIcon ? { undoIcon: true } : {}) }, { db, campaignId: carrier.campaignId, keys, undoAtOnce: true }, short).then((result) => {
+    void tapToast(tap, { text, onUndo: () => void undo(type, answeredOf(tap)), ...(undoIcon ? { undoIcon: true } : {}) }, { db, campaignId: carrier.campaignId, keys, undoAtOnce: true }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }

@@ -220,6 +220,11 @@ async function device<T>(screen: string, first: T) {
       return channel;
     },
     removeChannel: async () => 'ok',
+    // The purse row a coin change answers, read after its rpc (FX3-15, #941): answered at once.
+    from: () => {
+      const read = { select: () => read, eq: () => read, maybeSingle: async () => ({ data: { id: 'purse-wren' }, error: null }) };
+      return read;
+    },
     rpc: (name: string, args: Record<string, unknown>) => {
       let resolve: (answer: Answer) => void = () => undefined;
       const answered = new Promise<Answer>((done) => (resolve = done));

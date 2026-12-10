@@ -1,16 +1,18 @@
-// The rows under a piece on the GM's place card (fixes loop FX1, #655; fxl-2, fxl-6, fxl-7; page 67, frames 67-3,
-// 67-4 left, 67-10, 67-11 B and 67-13, approved 2026-12-05), on the layout page's wreck with `details=1&fx1=1`
-// (src/testing/layoutHarness.tsx): "Lamp oil." ×12, a Treasure piece whose words are only its thing's name, and a Crate
-// of six flasks of marsh-fire, a weapon whose words are in its `notes`. In a real browser on a tablet held sideways
+// The rows under a piece on the GM's place card (fixes loop FX1, #655; fxl-2, fxl-7; page 67, frames 67-3 A, 67-4
+// left, 67-10, 67-11 B and 67-13, approved 2026-12-05; fixes loop 3, #865: fx3-9, fx3-13, page 77, frame 77-G1,
+// approved 2026-12-09), on the layout page's wreck with `details=1&fx1=1` (src/testing/layoutHarness.tsx): "Lamp oil."
+// ×12, a Treasure piece whose words are only its thing's name, and a Crate of six flasks of marsh-fire, a weapon with a
+// bonus of +1 (77-G1's stand-in) whose words are in its `notes`. In a real browser on a tablet held sideways
 // (1180 × 820), the PC (1440) and a phone (375), light and dark. Test pictures under
 // test-results/layout-screens/fx1-*.png, to be set beside the frames. Purposes, in plain words:
 //   67-4, 67-10, 67-11 B. No "Only you see this." and no "Only you see these details." anywhere on the card; nothing
 //        takes their place.
-//   67-3 B. The lamp oil's row reads "×12" and its rule, not its name; its spoken name is "Lamp oil, 12: read it".
-//   67-3 A. The marsh-fire's row reads its name and count, then "Damage 1d8" and "Range 10 / 30 / 50 ft", then the
-//        first words of its notes, each line under the last.
+//   77-G1. The lamp oil's row reads its name and count, "Lamp oil ×12", and its rule (fx3-13, replacing 67-3 B); the
+//        marsh-fire's row reads "Bonus +1" before Damage and Range (fx3-9).
+//   67-3 A. The marsh-fire's row reads its name and count, then "Bonus +1", "Damage 1d8" and "Range 10 / 30 / 50 ft",
+//        then the first words of its notes, each line under the last.
 //   67-13. In grey, a hidden piece is still told from a shown one by its eye: each eye says which it is.
-//   Messy (`fx1=messy`): ×999 alone on its row, a long weapon name and long notes, at 375 px with Larger text too, and
+//   Messy (`fx1=messy`): "Lamp oil ×999", a "+999" bonus, a long weapon name and long notes, at 375 px with Larger text too, and
 //        on the tablet: the long notes stop at the end of their second line, and the pop-up reads them whole (fxl-10;
 //        67-14, 67-16 B and C).
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
@@ -35,7 +37,7 @@ async function open(page: Page, scheme: 'light' | 'dark', fx1 = '1', larger = fa
 }
 
 const shot = (page: Page, frame: string, width: number, scheme: string) => page.screenshot({ path: `test-results/layout-screens/fx1-${frame}-${width}-${scheme}.png`, fullPage: true });
-const oilRow = (page: Page) => page.getByRole('button', { name: 'Lamp oil, 12: read it' });
+const oilRow = (page: Page) => page.getByRole('button', { name: 'Lamp oil: read it' });
 const fireRow = (page: Page) => page.getByRole('button', { name: 'Flask of marsh-fire: read it' });
 
 for (const size of SIZES) {
@@ -55,19 +57,20 @@ for (const size of SIZES) {
         await shot(page, size.frame, size.width, scheme);
       });
 
-      // Purpose: 67-3 B, the lamp oil's row drops its name and keeps "×12" and its rule.
-      test("a piece that is only its thing's name has the count alone", async ({ page }) => {
+      // Purpose: 77-G1, the lamp oil's row under a piece that is only its name reads "Lamp oil ×12" and its rule, and
+      // the marsh-fire's row reads "Bonus +1" before Damage and Range.
+      test("a thing's row reads its name and count, and an item's its bonus first", async ({ page }) => {
         await open(page, scheme);
         const row = oilRow(page);
-        await expect(row).toContainText('×12');
+        await expect(row).toContainText('Lamp oil ×12');
         await expect(row).toContainText('One flask fills a lantern once.');
-        await expect(row).not.toContainText('Lamp oil');
+        await expect(fireRow(page).locator('.stat-line')).toHaveText(/^Bonus\s*\+1\s*Damage/);
         // The row stands under its piece at the card's width, as every Detail row does.
         const piece = page.locator('.place-page__piece').filter({ hasText: 'Lamp oil.' });
         expect((await row.boundingBox())!.y).toBeGreaterThan((await piece.boundingBox())!.y);
         await row.scrollIntoViewIfNeeded();
         expect(await layoutProblems(page)).toEqual([]);
-        await shot(page, '67-3B', size.width, scheme);
+        await shot(page, '77-G1', size.width, scheme);
         await row.click();
         await expect(page.getByRole('dialog', { name: 'Lamp oil' }).getByText('How many: 12')).toBeVisible();
       });
@@ -78,6 +81,7 @@ for (const size of SIZES) {
         const row = fireRow(page);
         await expect(row).toContainText('Flask of marsh-fire ×6');
         const figures = row.locator('.stat-line');
+        await expect(figures).toContainText('Bonus +1');
         await expect(figures).toContainText('Damage');
         await expect(figures).toContainText('1d8');
         await expect(figures).toContainText('Range 10 / 30 / 50 ft');
@@ -107,8 +111,8 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// Purpose: messy data at 375 px, with Larger text too, and on the tablet held sideways: "×999" alone on its row and a
-// long weapon name wrap inside the card, whole, with nothing scrolling sideways; the long notes stop at the end of their
+// Purpose: messy data at 375 px, with Larger text too, and on the tablet held sideways: "Lamp oil ×999", a "+999" bonus
+// and a long weapon name wrap inside the card, whole, with nothing scrolling sideways; the long notes stop at the end of their
 // second line, the figures whole above them (fxl-10; 67-14, 67-16 B), and the pop-up the row opens reads them whole
 // (67-14 right, 67-16 C).
 for (const [width, height, textSizes] of [
@@ -120,9 +124,10 @@ for (const [width, height, textSizes] of [
       test(`messy rows stay whole, long notes cut to two lines (${width} px, ${scheme}${larger ? ', Larger text' : ''})`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await open(page, scheme, 'messy', larger);
-        const oil = page.getByRole('button', { name: 'Lamp oil, 999: read it' });
-        await expect(oil).toContainText('×999');
+        const oil = page.getByRole('button', { name: 'Lamp oil: read it' });
+        await expect(oil).toContainText('Lamp oil ×999');
         const fire = page.getByRole('button', { name: 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick: read it' });
+        await expect(fire).toContainText('Bonus +999');
         await expect(fire).toContainText('Range 10 / 30 / 50 ft');
         const words = fire.locator('.book-detail__rule');
         // The words stay whole in the page (a screen reader hears them all); the row draws two lines of them.

@@ -5,11 +5,17 @@
 // Simple log line with Undo; the morning's reset is its own Simple line (town.reset); Start downtime's reset (today:
 // End expedition, which puts the campaign into Downtime) is done by the database in the same change, so its line and
 // its Undo carry it.
-import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { SWITCHES_OFF, type TownSwitches } from './townSwitches.ts';
 
 type Flip = { campaignId: string; on: boolean };
+
+/**
+ * The campaign's own row (FX3-15, #938): the two switches are fields of it, so each flip's Undo is on it; play.ts's
+ * campaign changes (the calendar's start, the season, travelling in darkness) are on it too.
+ */
+export const campaignRow = (input: { campaignId: string }): ChangeTarget => ({ table: 'campaigns', id: input.campaignId });
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
 /** The campaign's switches; null when they can't be read. */
@@ -35,6 +41,7 @@ export const setOutDay = defineCommand({
   name: 'town.outDay',
   target: (input: Flip) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input) => fromWrite(await db.from('campaigns').update(flipWrite('outDay', input.on)).eq('id', input.campaignId).select('id')),
 });
 
@@ -43,6 +50,7 @@ export const setActiveNight = defineCommand({
   name: 'town.activeNight',
   target: (input: Flip) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input) => fromWrite(await db.from('campaigns').update(flipWrite('activeNight', input.on)).eq('id', input.campaignId).select('id')),
 });
 
@@ -54,6 +62,8 @@ export const resetTownSwitches = defineCommand({
   name: 'town.reset',
   target: (input: { campaignId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // Nothing on: nothing changed, and no line (nor a row).
+  wrote: (input, reset: boolean) => (reset ? campaignRow(input) : null),
   run: async (db, _user, input): Promise<CommandResult<boolean>> => {
     const was = await loadTownSwitches(db, input.campaignId);
     if (!was) return failed("Couldn't read the town switches. Try again.");

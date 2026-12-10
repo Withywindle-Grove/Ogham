@@ -101,6 +101,15 @@ describe('the encounter sequence a campaign shows', () => {
     expect(actions.kind === 'actions' && actions.reaction?.table).toEqual({ id: 'fen-moods', name: 'Moods in the fen' });
   });
 
+  // Purpose (#905, arch2-7): a step naming its table by an id the table had before (its `replaces`) still reads that
+  // table, not the first reaction table found by its use.
+  it("reads the step's own table renamed since, by its old id", () => {
+    const other: EncounterTable = { packEntryId: 'zine-moods', name: 'Zine moods', data: { die: 'd6', uses: ['encounters.reaction'], rows: [{ min: 1, max: 6, result: 'Grumpy' }] } };
+    const renamed: EncounterTable = { ...moods, packEntryId: 'fen-moods-2', data: { ...moods.data, replaces: ['fen-moods'] } };
+    const actions = read({ tables: [other, renamed] }).find((s) => s.kind === 'actions')!;
+    expect(actions.kind === 'actions' && actions.reaction?.table).toEqual({ id: 'fen-moods-2', name: 'Moods in the fen' });
+  });
+
   // Purpose: the actions step returns the modifier column it names, and none when it names none (SB-6).
   it("returns the actions step's modifier column, or none", () => {
     const named = read().find((s) => s.kind === 'actions')!;
