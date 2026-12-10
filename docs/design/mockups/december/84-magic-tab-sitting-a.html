@@ -554,36 +554,76 @@
 <p class="sub2">The ember colour matches the caster chip: the chip is already blue for arcane and gold for divine. A cast ember is the same cold dashed ring for both.</p>
 
 <!-- ============ 84-N ============ -->
-<h2>84-N · The patron pop-up, opened from the Serves tile (Francis, 10 Dec: "clicking on the patron will show reason and atonement path for player. for gm clicking on patron is also where they mark favored/disfavored as a toggle"), mt-29</h2>
+<h2>84-N · The patron pop-up, opened from the Serves tile (mt-29), redrawn to Francis's notes (mt-31 to mt-34): the mask beside the name, book format, the Favoured switch, Penalty</h2>
+<style>
+  .tgl { position:relative; width:64px; height:var(--tap); flex:none; display:inline-flex; align-items:center; }
+  .tgl::before { content:""; position:absolute; left:4px; right:4px; height:28px; border-radius:var(--radius-pill); background:var(--button-fill); border:var(--line-control) solid var(--control); }
+  .tgl .knob { position:absolute; left:8px; width:22px; height:22px; border-radius:50%; background:var(--muted); }
+  .tgl.on::before { background:var(--warning); border-color:var(--warning); box-shadow:0 0 12px 2px rgba(230,186,102,.55); }
+  .tgl.on .knob { left:34px; background:var(--popup); }
+  .pname { display:flex; align-items:center; gap:var(--space-3); flex:1; }
+  .prow { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); margin:var(--space-2) 0; }
+  .prow .lab { flex:1; font-weight:var(--weight-bold); }
+  .pick { display:inline-flex; align-items:center; gap:var(--space-2); min-height:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--button-fill); font-size:var(--text-14); font-weight:var(--weight-bold); }
+  .pick.on { background:var(--selected); color:var(--accent); box-shadow:inset 0 0 0 var(--line-selected) var(--selected-edge); }
+  .picks { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-2) 0; }
+  .pdet { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); padding-left:var(--space-3); margin:var(--space-1) 0; }
+  .pdet .lab { flex:1; }
+</style>
 <div class="row">
-<div><p class="cap">84-N1 · The player, in disfavour: why, and the path to atone (both shown only when the GM wrote them)</p>
+<div><p class="cap">84-N1 · The player, in disfavour, in book format: the frowning mask glows violet beside the patron's name; why and the path to atone show only when the GM wrote them</p>
 <div class="crop light lin"><div class="popup">
-  <div class="phead"><div class="ptitle">The Lantern Saint</div><span class="x2">✕</span></div>
-  <p class="sub2" style="margin:0 0 var(--space-3)">Deity · served by Brother Aldo</p>
-  <div class="grp"><div class="sec">Standing</div></div>
-  <p style="margin:var(--space-2) 0"><span class="warnl">⚠ Disfavoured</span> since 4 Thawmonth. Level 2 spells are withheld.</p>
-  <div class="grp"><div class="sec">Why</div></div>
-  <p style="margin:var(--space-2) 0">“Left the shrine burning.”</p>
-  <div class="grp"><div class="sec">To atone</div></div>
-  <p style="margin:var(--space-2) 0">“Rekindle the shrine lamp at Saltmere, and keep a night’s vigil.”</p>
-  <div class="pfoot"><span class="l">Rules: Deity disfavour ›</span></div>
+  <div class="phead"><span class="pname"><span class="bname">The Lantern Saint</span><svg viewBox="0 0 40 40" width="40" height="40" aria-label="Disfavoured" style="flex:none"><defs><radialGradient id="mN1"><stop offset="0" stop-color="#EEE6FF"/><stop offset="0.5" stop-color="#9C8BEB" stop-opacity="0.7"/><stop offset="1" stop-color="#5A4FC4" stop-opacity="0"/></radialGradient></defs><circle cx="20" cy="20" r="19.5" fill="url(#mN1)"/><path d="M8 9 Q20 4 32 9 Q34 22 27 32 Q20 37 13 32 Q6 22 8 9Z" fill="#8E7FE3" stroke="#2A2118" stroke-width="1.2"/><ellipse cx="14.5" cy="18" rx="3" ry="2.2" fill="#2A2118"/><ellipse cx="25.5" cy="18" rx="3" ry="2.2" fill="#2A2118"/><path d="M11 13 Q14 15 17 16" fill="none" stroke="#2A2118" stroke-width="1.4" stroke-linecap="round"/><path d="M23 16 Q26 15 29 13" fill="none" stroke="#2A2118" stroke-width="1.4" stroke-linecap="round"/><path d="M13 29 Q20 22 27 29" fill="none" stroke="#2A2118" stroke-width="2" stroke-linecap="round"/></svg></span><span class="x2">✕</span></div>
+  <p class="bline"><b>Patron</b> deity · <b>Served by</b> Brother Aldo · <b>Standing</b> disfavoured since 4 Thawmonth</p>
+  <p class="bline"><b>Penalty</b> −1 to rolls · level 2 spells withheld</p>
+  <div class="bsub">Why</div>
+  <p class="bline">Left the shrine burning.</p>
+  <div class="bsub">To atone</div>
+  <p class="bline">Rekindle the shrine lamp at Saltmere, and keep a night’s vigil.</p>
+  <p class="src">Set by your GM. Rules: Deity disfavour ›</p>
 </div></div></div>
-<div><p class="cap">84-N2 · The GM: the same pop-up, with a Favoured / Disfavoured switch; reason, atonement and withheld levels are optional, and Undo follows every change</p>
+<div><p class="cap">84-N1b · The player, in favour: the smiling mask glows gold; nothing else to say</p>
+<div class="crop light lin"><div class="popup">
+  <div class="phead"><span class="pname"><span class="bname">The Lantern Saint</span><svg viewBox="0 0 40 40" width="40" height="40" aria-label="Favoured" style="flex:none"><defs><radialGradient id="mN1b"><stop offset="0" stop-color="#FFF1C9"/><stop offset="0.5" stop-color="#E6BA66" stop-opacity="0.7"/><stop offset="1" stop-color="#B97F1C" stop-opacity="0"/></radialGradient></defs><circle cx="20" cy="20" r="19.5" fill="url(#mN1b)"/><path d="M8 9 Q20 4 32 9 Q34 22 27 32 Q20 37 13 32 Q6 22 8 9Z" fill="#E2B15A" stroke="#2A2118" stroke-width="1.2"/><ellipse cx="14.5" cy="18" rx="3" ry="2.2" fill="#2A2118"/><ellipse cx="25.5" cy="18" rx="3" ry="2.2" fill="#2A2118"/><path d="M11 14 Q14 12 17 14" fill="none" stroke="#2A2118" stroke-width="1.4" stroke-linecap="round"/><path d="M23 14 Q26 12 29 14" fill="none" stroke="#2A2118" stroke-width="1.4" stroke-linecap="round"/><path d="M13 25 Q20 32 27 25" fill="none" stroke="#2A2118" stroke-width="2" stroke-linecap="round"/></svg></span><span class="x2">✕</span></div>
+  <p class="bline"><b>Patron</b> deity · <b>Served by</b> Brother Aldo · <b>Standing</b> favoured</p>
+  <p class="src">Rules: Deity disfavour ›</p>
+</div></div></div>
+</div>
+<div class="row">
+<div><p class="cap">84-N2 · The GM: "Favoured" with its switch on one row (on = favoured, glowing; off = disfavoured, not glowing); Penalty: −X to rolls, Reduced spellcasting…, Other (pick any); why and to atone optional; Undo after every change</p>
 <div class="crop dark lin"><div class="popup">
-  <div class="phead"><div class="ptitle">The Lantern Saint</div><span class="x2">✕</span></div>
-  <p class="sub2" style="margin:0 0 var(--space-3)">Deity · served by Brother Aldo</p>
-  <div class="grp"><div class="sec">Standing</div></div>
-  <div style="margin:var(--space-2) 0"><span class="seg"><span>Favoured</span><span class="on">Disfavoured</span></span></div>
-  <div class="grp"><div class="sec">Withhold</div></div>
-  <div style="margin:var(--space-2) 0"><span class="seg"><span>Level 1</span><span class="on">Level 2</span></span></div>
+  <div class="phead"><span class="pname"><span class="bname">The Lantern Saint</span><svg viewBox="0 0 40 40" width="40" height="40" aria-label="Disfavoured" style="flex:none"><defs><radialGradient id="mN2"><stop offset="0" stop-color="#EEE6FF"/><stop offset="0.5" stop-color="#9C8BEB" stop-opacity="0.7"/><stop offset="1" stop-color="#5A4FC4" stop-opacity="0"/></radialGradient></defs><circle cx="20" cy="20" r="19.5" fill="url(#mN2)"/><path d="M8 9 Q20 4 32 9 Q34 22 27 32 Q20 37 13 32 Q6 22 8 9Z" fill="#8E7FE3" stroke="#2A2118" stroke-width="1.2"/><ellipse cx="14.5" cy="18" rx="3" ry="2.2" fill="#2A2118"/><ellipse cx="25.5" cy="18" rx="3" ry="2.2" fill="#2A2118"/><path d="M11 13 Q14 15 17 16" fill="none" stroke="#2A2118" stroke-width="1.4" stroke-linecap="round"/><path d="M23 16 Q26 15 29 13" fill="none" stroke="#2A2118" stroke-width="1.4" stroke-linecap="round"/><path d="M13 29 Q20 22 27 29" fill="none" stroke="#2A2118" stroke-width="2" stroke-linecap="round"/></svg></span><span class="x2">✕</span></div>
+  <p class="bline"><b>Patron</b> deity · <b>Served by</b> Brother Aldo</p>
+  <div class="prow"><span class="lab">Favoured</span><span class="tgl" role="switch" aria-checked="false"><span class="knob"></span></span></div>
+  <div class="grp"><div class="sec">Penalty</div></div>
+  <div class="picks"><span class="pick on">−X to rolls</span><span class="pick on">Reduced spellcasting…</span><span class="pick">Other</span></div>
+  <div class="pdet"><span class="lab">To rolls</span><span class="step2"><span>−</span><span class="v">−1</span><span>+</span></span></div>
+  <div class="pdet"><span class="lab">Level 2 spells withheld</span><span class="chev">›</span></div>
   <div class="grp"><div class="sec">Why (optional)</div></div>
   <div class="field" style="margin:var(--space-2) 0;color:var(--text)">Left the shrine burning.</div>
   <div class="grp"><div class="sec">To atone (optional)</div></div>
   <div class="field" style="margin:var(--space-2) 0;color:var(--text)">Rekindle the shrine lamp at Saltmere, and keep a night’s vigil.</div>
   <div class="pfoot"><span class="l">Rules: Deity disfavour ›</span><span class="btn pri">Done</span></div>
 </div></div></div>
+<div><p class="cap">84-N2b · The GM, favoured: the switch on and glowing; Penalty, why and to atone hide</p>
+<div class="crop dark lin"><div class="popup">
+  <div class="phead"><span class="pname"><span class="bname">The Lantern Saint</span><svg viewBox="0 0 40 40" width="40" height="40" aria-label="Favoured" style="flex:none"><defs><radialGradient id="mN2b"><stop offset="0" stop-color="#FFF1C9"/><stop offset="0.5" stop-color="#E6BA66" stop-opacity="0.7"/><stop offset="1" stop-color="#B97F1C" stop-opacity="0"/></radialGradient></defs><circle cx="20" cy="20" r="19.5" fill="url(#mN2b)"/><path d="M8 9 Q20 4 32 9 Q34 22 27 32 Q20 37 13 32 Q6 22 8 9Z" fill="#E2B15A" stroke="#2A2118" stroke-width="1.2"/><ellipse cx="14.5" cy="18" rx="3" ry="2.2" fill="#2A2118"/><ellipse cx="25.5" cy="18" rx="3" ry="2.2" fill="#2A2118"/><path d="M11 14 Q14 12 17 14" fill="none" stroke="#2A2118" stroke-width="1.4" stroke-linecap="round"/><path d="M23 14 Q26 12 29 14" fill="none" stroke="#2A2118" stroke-width="1.4" stroke-linecap="round"/><path d="M13 25 Q20 32 27 25" fill="none" stroke="#2A2118" stroke-width="2" stroke-linecap="round"/></svg></span><span class="x2">✕</span></div>
+  <p class="bline"><b>Patron</b> deity · <b>Served by</b> Brother Aldo</p>
+  <div class="prow"><span class="lab">Favoured</span><span class="tgl on" role="switch" aria-checked="true"><span class="knob"></span></span></div>
+  <div class="pfoot"><span class="l">Rules: Deity disfavour ›</span><span class="btn pri">Done</span></div>
+</div></div></div>
 </div>
-<p class="sub2">In favour, the player sees "Favoured" and nothing more; the GM's switch sits on Favoured and the other fields are hidden. A demon patron uses the same pop-up with "Demon" for "Deity" (mt-26).</p>
+<div class="row">
+<div><p class="cap">84-N3 · Reduced spellcasting…, the pop-up sheet from Penalty: how many spells a day each level keeps; 0 withholds the level</p>
+<div class="crop dark lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Reduced spellcasting</div><span class="x2">✕</span></div>
+  <p class="bline">Brother Aldo can pray for this many spells a day until the GM lifts the penalty.</p>
+  <div class="lrow"><div class="n"><b>Level 1</b><span class="meta2">normally 2 a day</span></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
+  <div class="lrow"><div class="n"><b>Level 2</b><span class="meta2">normally 1 a day · withheld</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
+  <div class="pfoot"><span class="btn pri">Done</span></div>
+</div></div></div>
+</div>
+<p class="sub2">A demon patron uses the same pop-up with "demon" for "deity" (mt-26). The masks are drawn for this page, after Francis's picture; the build draws them in the app's icon style.</p>
 
 <!-- ============ 84-P ============ -->
 <h2>84-P · The phone, 375 px (Claude's to approve after the audit)</h2>
