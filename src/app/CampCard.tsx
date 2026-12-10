@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { rowOf, whyNotUndone } from './undoWords.ts';
+import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
 import { setHp, splitHpChange } from '../modules/characters/hp.ts';
 import { wentBackWords } from './tapShown.tsx';
@@ -287,7 +287,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     });
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoNewest('status.add', rowOf('character_statuses', result.value)) });
+    show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoNewest('status.add', answeredRow(result)) });
   }
 
   async function talkNow(outcome: 'worked' | 'failed') {

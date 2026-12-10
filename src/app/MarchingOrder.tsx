@@ -22,7 +22,7 @@ import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/c
 import { arrange, joinRow, moveRow, moveWords, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type UndoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow } from '../modules/characters/hp.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
@@ -234,9 +234,10 @@ export function MarchingOrder({
     const result = await runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: { ...latest, caller: id } as Json });
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
-    // This change's own event, kept for its Undo.
-    const found = await findLatestChange(db, campaign.id, 'campaign.update', user.id, { table: 'campaigns', id: campaign.id });
-    const eventId = found.kind === 'found' ? found.eventId : null;
+    // This change's own event, on the row the command answered (FX3-15, #849), kept for its Undo.
+    const on = answeredRow(result);
+    const found = on ? await findLatestChange(db, campaign.id, updateCampaign.name, user.id, on) : null;
+    const eventId = found?.kind === 'found' ? found.eventId : null;
     const who = callers.find((m) => m.id === id)?.name;
     show({ text: who ? `${who} is the caller` : 'No caller now', onUndo: () => void undoEvent(eventId) });
   }

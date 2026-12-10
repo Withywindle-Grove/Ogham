@@ -23,11 +23,30 @@ export function undoRunResult(undone: UndoLatest): CommandResult<CameBack | null
 }
 
 /**
- * The row a command's answer names, as a toast's Undo target (#711): the row (or the first of the rows) it gives back,
- * by its `id`, in `table`. An answer with no id names no row: its id is empty and the Undo finds nothing to undo.
+ * The row a command answered it wrote (FX3-15, #849), as its toast's Undo target: the one convention for "no row" is
+ * null (a refused command, or a change that wrote none), never an empty id; an Undo on null says "Nothing to undo".
  */
-export function rowOf(table: string, value: unknown): ChangeTarget {
-  const row: unknown = Array.isArray(value) ? value[0] : value;
-  const id = row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string' ? (row as { id: string }).id : '';
-  return { table, id };
+export function answeredRow(result: { ok: boolean; target?: ChangeTarget | null }): ChangeTarget | null {
+  return result.ok ? (result.target ?? null) : null;
+}
+
+/** A toast's Undo on the row its command answered: nothing to undo when it answered none, never a search of every row. */
+export function undoAnswered(undo: (on: ChangeTarget) => Promise<UndoLatest>, on: ChangeTarget | null | undefined): Promise<UndoLatest> {
+  return on ? undo(on) : Promise.resolve({ kind: 'nothing' });
+}
+
+/**
+ * A command's write for a screen's shared runner (`Run`, which hands back only done or not), keeping the row the command
+ * answered (FX3-15, #849) for its toast's Undo: `row()` after the write, null before it or when it answered none.
+ */
+export function keepingRow<R extends { ok: boolean; target?: ChangeTarget | null }>(write: () => Promise<R>): { write: () => Promise<R>; row: () => ChangeTarget | null } {
+  let on: ChangeTarget | null = null;
+  return {
+    write: async () => {
+      const result = await write();
+      on = answeredRow(result);
+      return result;
+    },
+    row: () => on,
+  };
 }
