@@ -444,7 +444,7 @@ describe('why Make camp is blocked (B18)', () => {
 // A heal never lowers hit points (FX3-13, #835): a good rest at camp heals as the scene's rest pad does.
 describe("a good rest's heal with no HP maximum (FX3-13)", () => {
   // Purpose: a good rest offers its heal to a character with no HP maximum and adds the amount, never healing them to 0.
-  it.fails('heals a character with no maximum by the amount', async () => {
+  it('heals a character with no maximum by the amount', async () => {
     const written: unknown[] = [];
     const healing = () => {
       const chain = table();

@@ -218,7 +218,7 @@ describe('hit points after a heal or damage of N (FX3-13)', () => {
 
   // Purpose: a heal adds N with no maximum, stops at the maximum, never lowers HP above it, and never refills the
   // bonus; damage takes the bonus band first, then hit points, below 0 too.
-  it.fails('heals with no maximum, at the maximum, above it; damage goes through the bonus band first', () => {
+  it('heals with no maximum, at the maximum, above it; damage goes through the bonus band first', () => {
     // No maximum: the amount is added.
     expect(after(4, null, 0, 3)).toEqual({ bonus: 0, hp: 7, fromBonus: 0, fromHp: 0 });
     // Below the maximum: up to it, never past it.

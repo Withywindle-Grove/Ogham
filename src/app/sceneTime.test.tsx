@@ -1367,7 +1367,7 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
 // HP box does (pp-32).
 describe("the full rest's Damage or heal pad (FX3-13)", () => {
   // Purpose: damage from the pad takes the character's bonus hit points first and only the rest from hit points.
-  it.fails('damage takes bonus hit points first', async () => {
+  it('damage takes bonus hit points first', async () => {
     const { gm, wren } = restTable();
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { bonus_hp: 3, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
     const user = await openRestPrompt(gm);
