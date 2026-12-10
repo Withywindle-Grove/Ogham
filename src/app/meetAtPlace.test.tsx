@@ -92,6 +92,7 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
 }
 
 const foot = () => document.querySelector<HTMLElement>('.place-page__foot')!;
+const placeCard = () => document.querySelector<HTMLElement>('.place-page__card')!;
 const card = () => screen.getByRole('region', { name: 'Waiting for you' }).querySelector<HTMLElement>('.waiting-encounter')!;
 
 describe('Start encounter on the place card', () => {
@@ -104,16 +105,38 @@ describe('Start encounter on the place card', () => {
     await waitFor(() => expect(document.querySelectorAll('.place-page__piece').length).toBe(3));
     // The campaign's entries are read by now (the pieces' lines): still no button.
     await new Promise((r) => setTimeout(r, 50));
-    expect(within(foot()).queryByRole('button', { name: 'Start encounter' })).toBeNull();
+    expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull();
   });
 
-  // Purpose: one person there: Start encounter (plain, beside "+ Piece") makes the card in "Waiting for you" with her
+  // Purpose (fx3-4; page 77, 77-A1): Start encounter has its own full row above the foot, its horn and word on one
+  // line, plain; the foot keeps "+ Piece", "+ Picture" and the count, and no Start encounter (Hide all, there only
+  // while something is shown, is checked by tests/layout/meetAtPlace.spec.ts).
+  it('puts Start encounter on its own row above the foot, the foot keeping its parts', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
+    scene(t);
+    const start = await within(placeCard()).findByRole('button', { name: 'Start encounter' });
+    const row = start.parentElement!;
+    expect(row.children).toHaveLength(1);
+    expect(foot().contains(start)).toBe(false);
+    expect(row.compareDocumentPosition(foot()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(start.classList.contains('button-secondary')).toBe(true);
+    expect(start.classList.contains('button-primary')).toBe(false);
+    expect(start.classList.contains('stacked-button')).toBe(false);
+    expect(start.querySelector('svg')).not.toBeNull();
+    expect(start.textContent).toBe('Start encounter');
+    const inFoot = within(foot());
+    expect(inFoot.getByRole('button', { name: '+ Piece' })).toBeTruthy();
+    expect(inFoot.getByRole('button', { name: '+ Picture' })).toBeTruthy();
+    expect(inFoot.getByText(/\d+ of \d+ shown/)).toBeTruthy();
+  });
+
+  // Purpose: one person there: Start encounter (plain, on its own row above the foot) makes the card in "Waiting for you" with her
   // Detail row and "At 3. The Customs Shed.", no Change…, no Roll… and no Reveal…, and opens its first sheet, her
   // short name on the answer.
   it('makes the card and opens the first sheet for one person', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
     const tap = scene(t);
-    const start = await within(foot()).findByRole('button', { name: 'Start encounter' });
+    const start = await within(placeCard()).findByRole('button', { name: 'Start encounter' });
     expect(start.classList.contains('button-primary')).toBe(false);
     await tap.click(start);
     const sheet = await screen.findByRole('dialog', { name: /1 of 4/ }, { timeout: 3000 });
@@ -141,7 +164,7 @@ describe('Start encounter on the place card', () => {
     });
     const tap = scene(t);
     const pieces = world.tables.place_pieces.length;
-    await tap.click(await within(foot()).findByRole('button', { name: 'Start encounter' }));
+    await tap.click(await within(placeCard()).findByRole('button', { name: 'Start encounter' }));
     const pick = await screen.findByRole('dialog', { name: /Who do they meet\?/ });
     const rows = within(pick)
       .getAllByRole('button')
@@ -174,7 +197,7 @@ describe('Start encounter on the place card', () => {
       ],
     });
     const tap = scene(t);
-    await tap.click(await within(foot()).findByRole('button', { name: 'Start encounter' }));
+    await tap.click(await within(placeCard()).findByRole('button', { name: 'Start encounter' }));
     const pick = await screen.findByRole('dialog', { name: /Who do they meet\?/ });
     expect(pick.className).toContain('dialog--centred');
     expect(pick.className).not.toContain('dialog--side');
@@ -185,7 +208,7 @@ describe('Start encounter on the place card', () => {
   it('keeps a dice count on the card, as the book writes it', async () => {
     const t = await table({ playerView: { text: SHED_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: '1d4', appearance: 'Grey shapes under the duckweed.' }] });
     const tap = scene(t);
-    await tap.click(await within(foot()).findByRole('button', { name: 'Start encounter' }));
+    await tap.click(await within(placeCard()).findByRole('button', { name: 'Start encounter' }));
     await screen.findByRole('dialog', { name: /1 of 4/ }, { timeout: 3000 });
     expect(world.tables.waiting_encounters[0]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4' })]);
     await tap.keyboard('{Escape}');

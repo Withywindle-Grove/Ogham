@@ -7,7 +7,7 @@
 // (Q2, sw-4) comes back off it the same way, the stack never going below what it had; a whole line a move merged in
 // is made again (sw-9).
 import { whenQueueEmpty } from './commandQueue.ts';
-import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
+import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type ChangeTarget, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
 import type { Db } from './supabase.ts';
 
 /**
@@ -135,11 +135,8 @@ export function isJoin(type: string, event: { before: unknown; after: unknown })
   return (type === 'inventory.add' || type === UNDOABLE_SPLIT) && was !== null && now !== null && now > was;
 }
 
-/** The one row a change is on: its table and id, as the log keeps them (`events.target_table`, `target_id`). */
-export interface ChangeTarget {
-  table: string;
-  id: string;
-}
+/** The one row a change is on (commands.ts, where a command answers it). */
+export type { ChangeTarget } from './commands.ts';
 
 /**
  * The newest change of a kind this person made in the campaign ("inventory.remove"): what a toast's Undo undoes

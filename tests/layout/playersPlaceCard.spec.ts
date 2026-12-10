@@ -184,3 +184,47 @@ for (const size of [
     });
   }
 }
+
+// 77-B1 (fx3-5, F-006; page 77, approved 2026-12-09): on the players' Scene the Area's card under the map is not drawn
+// while it has no row; from its first row it shows as today. At 1180 × 820 and 375 px, light and dark; each saves its
+// picture.
+for (const size of [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'phone', width: 375, height: 812 },
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the players' Area card, none while empty (77-B1, ${size.width} px, ${scheme})`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
+
+      // Purpose: at the harbour, its Area shown and no other place of it known, no card stands under the map: the
+      // Caller's card comes straight after it (77-B1), and the page passes the checks.
+      test('no card under the map while it has no row', async ({ page }) => {
+        await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+        await page.goto('/layout.html?as=player&placePage=spots&session=running&map=shown');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
+        const right = page.locator('.players-page__column[data-column="right"]');
+        await expect(right.getByRole('region', { name: 'The map' }).locator('img')).toBeVisible();
+        await expect(page.locator('.players-area')).toHaveCount(0);
+        await page.screenshot({ path: `test-results/layout-screens/players-area-none-77-B1-${size.width}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose: at the jetty, with another place of the Area known, the card is back as today: the Area's name and
+      // its row, a 44 px target.
+      test('the card with its first row', async ({ page }) => {
+        await openPlayersScene(page, '1');
+        const area = page.locator('.players-page__column[data-column="right"] .players-area');
+        await expect(area.getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
+        const rows = area.getByRole('button');
+        expect(await rows.count()).toBeGreaterThan(0);
+        for (const box of await Promise.all((await rows.all()).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
+        await page.screenshot({ path: `test-results/layout-screens/players-area-row-77-B1-${size.width}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+    });
+  }
+}
