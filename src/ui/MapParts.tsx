@@ -13,7 +13,9 @@
 // The pop-up (mc-43, mc-43a): opens fitted; zoom and drag; Fit to return, marked when fitted; the figure at the left
 // of the two magnifiers; the mouse wheel zooms about the pointer, + and − zoom, the arrows move, 0 is Fit. While the
 // picture is on its way, a still block; when it fails, one plain sentence and Try again. No tools under either.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+// The GM's key (FX3-6, fx3-6; 77-C1): given one, the numbered places as words at the right of the picture (under it
+// on a phone, scrolling with it); the players' opener gives none.
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   clampView,
   fitView,
@@ -32,6 +34,7 @@ import {
   type Size,
   type View,
 } from '../modules/expedition/mapView.ts';
+import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { Dialog } from './Dialog.tsx';
 import { WarningLine } from './parts.tsx';
 import './MapParts.css';
@@ -247,7 +250,10 @@ function MapPicture({
   const placed: CSSProperties = picture.width > 0 ? { width: picture.width, height: picture.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` } : {};
   const card = !!onOpen;
   // The card keeps the picture's own shape (held to its tallest by the stylesheet); 4 by 3 until it's known.
-  const shape: CSSProperties | undefined = card ? { aspectRatio: picture.width > 0 ? `${picture.width} / ${picture.height}` : '4 / 3' } : undefined;
+  // The pop-up's frame carries the picture's shape too, for the phone's keyed pop-up, where the frame takes the map's
+  // fitted size and the key follows under it (77-C1); elsewhere the stylesheet lets it fill what the pop-up leaves.
+  const shapeWords = picture.width > 0 ? `${picture.width} / ${picture.height}` : '4 / 3';
+  const shape: CSSProperties = card ? { aspectRatio: shapeWords } : ({ '--map-shape': shapeWords } as CSSProperties);
 
   const body =
     source.failed || load === 'failed' ? null : source.src === null ? null : (
@@ -447,6 +453,7 @@ function MapTools({ title, tools }: { title?: string; tools: ReactNode }) {
  * The map pop-up (mc-43, mc-43a; mockup december/01 frames 2 to 6 and M3 to M6): the picture whole in the Picture
  * variant of the pop-up, fitted first; `place` over the title "The map"; `headTools` beside the ✕ (the GM's eye); in
  * the foot `say` at the left, then the figure, zoom out, zoom in and Fit. The wheel and the keys work while it's open.
+ * `mapKey` (the GM's, FX3-6): the Key beside the picture, words only; none, or an empty one, draws no Key.
  * `preview` shows it in place (the gallery).
  */
 export function MapPopup({
@@ -454,6 +461,7 @@ export function MapPopup({
   place,
   headTools,
   say,
+  mapKey,
   onClose,
   onRetry,
   failedNote = FAILED_NOTE,
@@ -465,12 +473,15 @@ export function MapPopup({
   headTools?: ReactNode;
   /** A quiet line at the foot's left (the eye's warning that the key is shared too). */
   say?: string;
+  /** The GM's key (FX3-6): the numbered places, in the order to show them. The players' map passes none. */
+  mapKey?: readonly MapKeyRow[];
   onClose: () => void;
   onRetry?: () => void;
   failedNote?: string;
   preview?: boolean;
 }) {
   const map = useMapView({});
+  const keyed = !!mapKey && mapKey.length > 0;
   const { shown, setLoad, attempt, retry } = useLoad(source, onRetry);
   // The latest view and sizes, for the handlers that outlive a render (a drag's moves, the wheel, the keys).
   const latest = useRef(map);
@@ -478,12 +489,14 @@ export function MapPopup({
     latest.current = map;
   });
 
-  // The keys (M5): + and − zoom about the middle, the arrows move, 0 is Fit. Not while a field has the keys.
+  // The keys (M5): + and − zoom about the middle, the arrows move, 0 is Fit. Not while a field or the key has them.
   useEffect(() => {
     if (preview || shown !== 'ready') return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      // In the key (FX3-6) the arrows scroll its rows, as in any list: the map keeps still.
+      if (target?.closest?.('.map-key')) return;
       const m = latest.current;
       const action = mapKeyAction(event.key, m.frame, { ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey });
       if (!action) return;
@@ -499,15 +512,18 @@ export function MapPopup({
 
   return (
     <Dialog label="The map" over={place} picture preview={preview} onClose={onClose} headAction={headTools}>
-      <div className="map-popup__body">
-        {shown === 'failed' ? (
-          <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
-        ) : (
-          <>
-            <MapPicture source={source} map={map} load={shown} setLoad={setLoad} wheel attempt={attempt} />
-            {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={failedNote} />}
-          </>
-        )}
+      <div className={`map-popup__body${keyed ? ' map-popup__body--keyed' : ''}`}>
+        <div className="map-popup__stage">
+          {shown === 'failed' ? (
+            <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
+          ) : (
+            <>
+              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} wheel attempt={attempt} />
+              {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={failedNote} />}
+            </>
+          )}
+        </div>
+        {keyed && <MapKey rows={mapKey} />}
       </div>
       {shown === 'ready' && (
         <div className="map-popup__foot">
@@ -524,6 +540,31 @@ export function MapPopup({
         </div>
       )}
     </Dialog>
+  );
+}
+
+/**
+ * The map's key (FX3-6, fx3-6; frame 77-C1): "Key", then one row a place, its number and the app's full stop, then its
+ * name. Words only: nothing in it is tapped. It takes the keyboard's focus to scroll; the arrows then leave the map be.
+ */
+function MapKey({ rows }: { rows: readonly MapKeyRow[] }) {
+  const heading = useId();
+  return (
+    // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable): beside the map it scrolls
+    // itself; on a phone the pop-up's body scrolls with it.
+    <section className="map-key" aria-labelledby={heading} tabIndex={0}>
+      <h3 id={heading} className="map-key__heading">
+        Key
+      </h3>
+      <ul className="map-key__rows">
+        {rows.map((row, at) => (
+          <li key={`${row.number}:${at}`} className="map-key__row">
+            <b className="map-key__number">{row.number}.</b>
+            {row.name && <span className="map-key__name"> {row.name}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

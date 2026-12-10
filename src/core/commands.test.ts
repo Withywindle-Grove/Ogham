@@ -246,3 +246,46 @@ describe('request ids (M5 step 4: a command tried again is applied once)', () =>
     expect(again.tags.every((t) => t.requestId === requestId)).toBe(true);
   });
 });
+
+describe('the row a command wrote (FX3-15, #866)', () => {
+  // Commands that declare the row they wrote, worked out from their input and their answer.
+  const markRope = defineCommand({
+    name: 'test.markRope',
+    target: () => ({}),
+    allowed: () => true,
+    run: async (_db, _user, input: { lineId: string; fail?: boolean }) => (input.fail ? failed<string>('The rope is gone.') : ok(`marked ${input.lineId}`)),
+    wrote: (input) => ({ table: 'inventory_lines', id: input.lineId }),
+  });
+  const countReset = defineCommand({
+    name: 'test.countReset',
+    target: () => ({}),
+    allowed: () => true,
+    run: async () => ok({ count: 0, row: null as string | null }),
+    wrote: (_input: object, answer) => (answer.row === null ? null : { table: 'shop_stock', id: answer.row }),
+  });
+
+  // Purpose: an Undo can take back exactly what the command changed, because the command's answer names that row.
+  it('a command that declares its row answers it with its result', async () => {
+    const result = await runCommand(registryWith(markRope), untouchable, player, markRope, { lineId: 'line-rope' });
+    expect(result).toEqual({ ok: true, value: 'marked line-rope', target: { table: 'inventory_lines', id: 'line-rope' } });
+  });
+
+  // Purpose: a command that changed no row says so plainly (null), never with an empty id.
+  it('a command that changed no row answers null', async () => {
+    const result = await runCommand(registryWith(countReset), untouchable, player, countReset, {});
+    expect(result).toEqual({ ok: true, value: { count: 0, row: null }, target: null });
+  });
+
+  // Purpose: a refused or failed command names no row, so no toast offers an Undo of it.
+  it('a failed command answers no row', async () => {
+    const result = await runCommand(registryWith(markRope), untouchable, player, markRope, { lineId: 'line-rope', fail: true });
+    expect(result.ok).toBe(false);
+    expect('target' in result).toBe(false);
+  });
+
+  // Purpose: a command that declares nothing answers as before, with no `target` at all.
+  it('a command that declares no row answers as before', async () => {
+    const registry = registryWith(markRope, countReset, harmless);
+    expect(await runCommand(registry, untouchable, player, harmless, {})).toStrictEqual({ ok: true, value: 'done' });
+  });
+});

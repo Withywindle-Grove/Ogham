@@ -234,6 +234,8 @@ export const editCharacter = defineCommand({
     ...input.character,
     rulesFigures: touchesRulesFigures(input.changes, input.scoreKeys),
   }),
+  // The character's own row (FX3-15, #941).
+  wrote: (input) => ({ table: 'actors', id: input.character.id }),
   allowed: (user, character: CharacterRef & { rulesFigures: boolean }) =>
     isGm(user, character.campaignId) || (isOwner(user, character) && !(character.approval === 'approved' && character.rulesFigures)),
   fiat: gmRuling,

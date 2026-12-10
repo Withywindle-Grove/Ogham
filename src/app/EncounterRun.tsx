@@ -37,7 +37,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import { encounterAnswerLine } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { answerDistance, answerInitiative, answerReaction, answerSurprise, type EncounterAnswer, type InitiativeAnswer, type SurpriseAnswer } from '../modules/expedition/encounterSteps.ts';
 import { distanceAfter, type EncounterStep, type ReactionRow } from '../modules/expedition/encounterSequence.ts';
 import { reactionModifierLines, type ReactionCharacter } from '../modules/expedition/encounterModifiers.ts';
@@ -53,7 +53,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { DistanceAnswer, RunFoot } from './EncounterDistance.tsx';
 import { EncounterRulesPopUp } from './EncounterRulesPopUp.tsx';
 import { registry } from './services.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import './EncounterRun.css';
 
 export interface EncounterRunProps {
@@ -106,17 +106,17 @@ export const counterWords = (n: number, of: number): string => {
 /** The rules link's name (es-3, user story 14). */
 const RULES_LINK_NAME = 'Encounter: read the encounter rules';
 
-/** One answer logged in this run: the command that logged it and its record's id (what Back and the toast's Undo undo), and its line's words. */
+/** One answer logged in this run: the command that logged it and the row it answered (what Back and the toast's Undo undo), and its line's words. */
 interface Logged {
   command: string;
-  id: string;
+  on: ChangeTarget | null;
   line: string;
   /** The answer as logged (Surprise's, for the Distance sheet's numbers; es-1). */
   answer: string | null;
 }
 
 /** Undoes one answer's own line (not the GM's newest of its kind, which may be another card's: review of #647, F4). */
-const undoAnswer = (db: Db, user: CurrentUser, campaignId: string, answer: Logged) => undoLatest(registry, db, user, campaignId, answer.command, { table: 'encounter_answers', id: answer.id });
+const undoAnswer = (db: Db, user: CurrentUser, campaignId: string, answer: Logged) => undoAnswered((on) => undoLatest(registry, db, user, campaignId, answer.command, on), answer.on);
 
 export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged, party = null, rules = null }: EncounterRunProps) {
   const show = useToast();
@@ -167,7 +167,8 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
     }
     const a = result.value;
     const line = encounterAnswerLine(command, { answer: a.answer, other_name: a.otherName, distance: a.distance, unit: a.unit }) ?? '';
-    const now = new Map(logged).set(at, { command, id: a.id, line, answer: a.answer });
+    // The row the step answers it wrote (FX3-15): its own answer, which Back and the closing toast undo.
+    const now = new Map(logged).set(at, { command, on: result.target ?? null, line, answer: a.answer });
     setLogged(now);
     onChanged?.();
     next(now);

@@ -258,6 +258,23 @@ describe('town requests (M5b step 6e)', () => {
     expect(lantern()).toBeTruthy();
   });
 
+  // Purpose: Undo in "Sent to the GM" takes back the request the player just sent, on the row the command answered
+  // (FX3-15, #940): the request is marked undone, and the GM has nothing waiting.
+  it('Undo in "Sent to the GM" takes the sent request back', async () => {
+    const { gm, sam } = table();
+    await townReady(gm);
+    const player = await playerTown(sam);
+    await player.click(actions().getByRole('button', { name: 'Sell…' }));
+    await pick(player, 'Sell…', 'Otter pelt');
+    await pick(player, 'Sell…', 'The Pelt Buyer');
+    await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
+    await screen.findAllByText('Sent to the GM');
+    const sent = world.tables.requests.find((r) => r.kind === 'sell')!;
+    await player.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.requests.find((r) => r.id === sent.id)?.undone).toBe(true));
+    expect(world.tables.requests.filter((r) => r.status === 'waiting' && !r.undone)).toEqual([]);
+  });
+
   // Purpose: a Sell… offer the player declines changes nothing; the GM's offer starts from the pack's sale rule.
   it('sells a pelt: the GM offers the suggested price, the player declines, the pelt stays', async () => {
     const { gm, sam, wren } = table();

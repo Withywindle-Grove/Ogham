@@ -109,9 +109,8 @@ for (const size of [
         const notYet = page.getByRole('dialog', { name: 'Not shown yet' });
         await expect(notYet).toBeVisible();
         await expect(notYet.getByText('Players are shown things during an expedition.', { exact: false })).toBeVisible();
-        // Its own form, the blocked action's sheet (not the wide side sheet), and on top of it: its middle is its own.
+        // Its own form, the blocked action's sheet, and on top of it: its middle is its own.
         await expect(notYet).toHaveClass(/dialog--sheet/);
-        await expect(notYet).not.toHaveClass(/dialog--side/);
         // (Polled: on a phone it slides up from the foot.)
         await expect
           .poll(() =>

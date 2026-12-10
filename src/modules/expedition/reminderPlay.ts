@@ -6,7 +6,7 @@
 // Each command is an intent with a request id; a change names the copy it was made from, so two devices can't
 // overwrite each other (supabase/migrations/…_m5_reminders.sql). A made reminder or result undoes by being marked
 // undone, never removed (hard rule 4).
-import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { ModifierLine } from './checks.ts';
@@ -197,11 +197,15 @@ export interface ReminderFields {
   note: string | null;
 }
 
+/** A reminder's own row (FX3-15, #849): what Make and a change of a reminder write (`add_reminder`, `edit_reminder`). */
+const onReminder = (id: string): ChangeTarget => ({ table: 'reminders', id });
+
 /** A new reminder (any time, even mid-session): it starts counting from the clock's time now. */
 export const addReminder = defineCommand({
   name: 'reminder.add',
   target: (input: { campaignId: string; fields: ReminderFields }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, made: Reminder) => onReminder(made.id),
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('add_reminder', {
@@ -225,6 +229,7 @@ export const editReminder = defineCommand({
   name: 'reminder.edit',
   target: (input: { campaignId: string; reminder: Reminder; changes: Partial<ReminderFields> & { active?: boolean } }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => onReminder(input.reminder.id),
   run: (db, _user, input) => {
     const c = input.changes;
     const changes: Record<string, unknown> = {};
@@ -270,9 +275,13 @@ const recordWith = (db: Db, input: { campaignId: string; record: CheckRecord }) 
     toCheckResult,
   );
 
+/** The row a check's commands answer (FX3-15, #940): its result, whose Undo a toast offers. */
+const onResult = (id: string): ChangeTarget => ({ table: 'check_results', id });
+
 /** Hit or Miss, logged at once; players see it only when the campaign next goes into Downtime. */
 export const recordCheck = defineCommand({
   name: 'check.record',
+  wrote: (_input, result: CheckResult) => onResult(result.id),
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => recordWith(db, input),
@@ -284,6 +293,7 @@ export const recordCheck = defineCommand({
  */
 export const recordCheckAgain = defineCommand({
   name: 'check.again',
+  wrote: (_input, result: CheckResult) => onResult(result.id),
   log: 'verbose',
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -296,6 +306,7 @@ export const recordCheckAgain = defineCommand({
  */
 export const recordCheckNow = defineCommand({
   name: 'check.now',
+  wrote: (_input, result: CheckResult) => onResult(result.id),
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => recordWith(db, input),
@@ -304,6 +315,7 @@ export const recordCheckNow = defineCommand({
 /** After a hit: the table rolled, what the dice showed and the row it read (the app never rolls). */
 export const setCheckRoll = defineCommand({
   name: 'check.setRoll',
+  wrote: (input) => onResult(input.result.id),
   target: (input: { campaignId: string; result: CheckResult; tableId: string; roll: string; rowText: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) =>
@@ -316,6 +328,7 @@ export const setCheckRoll = defineCommand({
 /** The GM shows one secret result to the players now (ruled 2026-10-29); logged, and undo hides it again. */
 export const revealCheck = defineCommand({
   name: 'check.reveal',
+  wrote: (input) => onResult(input.result.id),
   target: (input: { campaignId: string; result: CheckResult }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => rpcRow(db.rpc('reveal_check', { result: input.result.id, seen_version: input.result.version }), toCheckResult),

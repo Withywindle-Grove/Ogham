@@ -16,7 +16,7 @@
 // starts with what was shown at the end of its last visit (place.backAt, one line with Undo, written by Where now?
 // as its own request so the log line and its Undo are its own). place.show / place.hide (the whole place, M5 step
 // 11) are retired: unregistered, their logged_commands rows deleted; events.ts keeps their words for old lines.
-import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -643,6 +643,7 @@ export const setPlace = defineCommand({
   log: 'simple',
   target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, moved: Moved) => (moved.id ? { table: 'group_places', id: moved.id } : null),
   run: async (db, user, input): Promise<CommandResult<Moved>> => {
     // A place picked from a pack (pull request 2): made (or found) in this same request, so the move is one line and
     // one Undo takes the place, its pieces and the move back together.
@@ -672,6 +673,7 @@ export const addPiece = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; placeId: string; kind: PieceKind; text: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, id: string) => pieceRow(id),
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const { data, error } = await db.rpc('add_place_piece', { place: input.placeId, kind: input.kind, body: input.text.trim() });
     if (error) return fromError(error);
@@ -680,25 +682,39 @@ export const addPiece = defineCommand({
   },
 });
 
+/** A piece's own row (FX3-15, #938): what + Piece, Edit piece and Remove this piece change; null when none came back. */
+const pieceRow = (id: string | null): ChangeTarget | null => (id ? { table: 'place_pieces', id } : null);
+
+/** The show row a write gave back (its id), or null when none came back (a hide of a piece never shown writes none). */
+export const showIdOf = (data: unknown): string | null => {
+  const row: unknown = Array.isArray(data) ? data[0] : data;
+  return row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string' ? (row as { id: string }).id : null;
+};
+
+/**
+ * Show / Hide one piece. Its answer is the piece's show row on the visit, as public.show_place_piece gives it back (#711:
+ * what the eye's toast Undo is on, so Undo on one piece's eye leaves another's; FX3-15, #938); null when none came back.
+ */
 const pieceShowing = (name: string, show: boolean) =>
   defineCommand({
     name,
     log: 'verbose',
     target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'>; piece: Pick<Piece, 'id'> }) => ({ campaignId: input.campaignId }),
     allowed: gmOnly,
-    run: async (db, _user, input): Promise<CommandResult<boolean>> => {
-      const { error } = await db.rpc('show_place_piece', { visit: input.row.id, piece: input.piece.id, show_it: show });
-      return error ? fromError(error) : ok(show);
+    wrote: (_input, showId: string | null) => (showId ? { table: 'piece_shows', id: showId } : null),
+    run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+      const { data, error } = await db.rpc('show_place_piece', { visit: input.row.id, piece: input.piece.id, show_it: show });
+      return error ? fromError(error) : ok(showIdOf(data));
     },
   });
 
 /**
- * A piece's show row on a visit (#711): what an eye's toast Undo is on, so Undo on one piece's eye (or a magic item's)
- * leaves another piece's. Its id is empty when there is none, or it couldn't be read: that Undo then finds nothing.
+ * A piece's show row on a visit (#711): what a magic item's eye's toast Undo is on, so Undo on one item leaves another
+ * piece's. Null when there is none, or it couldn't be read.
  */
-export async function pieceShowOf(db: Db, visitId: string, pieceId: string): Promise<{ table: 'piece_shows'; id: string }> {
+export async function pieceShowOf(db: Db, visitId: string, pieceId: string): Promise<string | null> {
   const found = await db.from('piece_shows').select('id').eq('group_place_id', visitId).eq('piece_id', pieceId).eq('undone', false).limit(1);
-  return { table: 'piece_shows', id: (found.error ? null : (found.data as { id: string }[])[0]?.id) ?? '' };
+  return (found.error ? null : (found.data as { id: string }[])[0]?.id) ?? null;
 }
 
 /** Show players, one piece: that group's players see it, after what they already see. */
@@ -712,6 +728,7 @@ export const editPiece = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; piece: Pick<Piece, 'id' | 'version'>; kind: PieceKind; text: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, id: string) => pieceRow(id),
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const { data, error } = await db.rpc('edit_place_piece', { piece: input.piece.id, kind: input.kind, body: input.text.trim(), seen: input.piece.version });
     if (error) return fromError(error);
@@ -726,6 +743,7 @@ export const removePiece = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; piece: Pick<Piece, 'id'> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, id: string) => pieceRow(id),
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const { data, error } = await db.rpc('remove_place_piece', { piece: input.piece.id });
     if (error) return fromError(error);
@@ -734,15 +752,25 @@ export const removePiece = defineCommand({
   },
 });
 
-/** Hide all (place.hideAll): every piece this group sees, in one line. Returns how many were hidden. */
+/**
+ * Hide all (place.hideAll): every piece this group sees, in one line. Answers how many were hidden, and one show row it
+ * hid (FX3-15, #938: its toast's Undo is on it, so it takes back this visit's Hide all, not another group's): read just
+ * before, with public.hide_all_pieces's own filter (the visit's shows, shown, not undone); null when none was shown. When
+ * that read fails, nothing is hidden.
+ */
 export const hideAllPieces = defineCommand({
   name: 'place.hideAll',
   log: 'verbose',
   target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: async (db, _user, input): Promise<CommandResult<number>> => {
+  wrote: (_input, hidden: { count: number; row: string | null }) => (hidden.row ? { table: 'piece_shows', id: hidden.row } : null),
+  run: async (db, _user, input): Promise<CommandResult<{ count: number; row: string | null }>> => {
+    const shown = await db.from('piece_shows').select('id').eq('group_place_id', input.row.id).eq('shown', true).eq('undone', false).limit(1);
+    // Unread, nothing is hidden: a Hide all that landed with no row would have no Undo (cs-22; FX3 review, nit 2).
+    if (shown.error) return fromError(shown.error);
+    const row = (shown.data as { id: string }[])[0]?.id ?? null;
     const { data, error } = await db.rpc('hide_all_pieces', { visit: input.row.id });
-    return error ? fromError(error) : ok(Number(data ?? 0));
+    return error ? fromError(error) : ok({ count: Number(data ?? 0), row });
   },
 });
 

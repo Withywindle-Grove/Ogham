@@ -17,7 +17,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import {
   GM_ONLY_RULE_WHY,
@@ -229,7 +229,7 @@ export function PlaceRulesSheet({
     setBusy(false);
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${row.open ? 'Closed to players' : 'Open to players'}: ${row.rule.name}`, onUndo: () => void undoNewest(setRuleEye.name, result.value) });
+    show({ text: `${row.open ? 'Closed to players' : 'Open to players'}: ${row.rule.name}`, onUndo: () => void undoNewest(setRuleEye.name, result.target ?? null) });
   }
 
   return (
@@ -326,9 +326,12 @@ export function useStandInCheck({
     setVersion((v) => v + 1);
     onChanged();
   };
-  /** Undoes this person's newest change of a kind on one switch row (#711): one rule's switch, not another's. */
-  const undoNewest = async (type: string, switchId: string | null) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type, { table: 'place_rule_switches', id: switchId ?? '' }));
+  /**
+   * Undoes this person's newest change of a kind on one switch row (#711): one rule's switch, not another's; the row the
+   * command answered (FX3-15, #938). None: nothing to undo, never any row's.
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, type, on) : { kind: 'nothing' });
     reread();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -352,7 +355,7 @@ export function useStandInCheck({
     if (!result.ok) return show({ text: result.message, error: true });
     show({
       text: on ? `${possessive(standIn.owner.name)} ${checkWords(standIn.name)} is in force again.` : `${possessive(standIn.owner.name)} ${checkWords(standIn.name)} is off. ${capital(setting)} applies here.`,
-      onUndo: () => void undoNewest(setCheckInForce.name, result.value),
+      onUndo: () => void undoNewest(setCheckInForce.name, result.target ?? null),
     });
   }
 

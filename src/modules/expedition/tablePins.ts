@@ -6,7 +6,7 @@
 //   * A row tapped on a table opened without a hit (Explore's Encounter tables row) is recorded "rolled by hand".
 // Both are the GM's alone: tables never reach players' devices. Each command is an intent with a request id; undo
 // marks a made pin or read undone, and undoing Unpin pins it again.
-import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 
 export interface TablePin {
@@ -45,12 +45,17 @@ async function rpcRow<T>(call: PromiseLike<{ data: unknown; error: { code?: stri
   return isRecord(row) ? ok(read(row)) : fromError({ code: '42501', message: '' });
 }
 
+/** A pin's own row, and a read's (FX3-15, #849): what Pin, Unpin and a row read by hand write. */
+const onPin = (id: string): ChangeTarget => ({ table: 'table_pins', id });
+const onRead = (id: string): ChangeTarget => ({ table: 'table_reads', id });
+
 /** Pin a table for this session (the Table library ›, prep). Logged Verbose; Undo takes the pin away. */
 export const pinTable = defineCommand({
   name: 'tables.pin',
   log: 'verbose',
   target: (input: { campaignId: string; tableId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, pin: TablePin) => onPin(pin.id),
   run: (db, _user, input) => rpcRow(db.rpc('pin_table', { campaign: input.campaignId, table_id: input.tableId }), toTablePin),
 });
 
@@ -60,6 +65,7 @@ export const unpinTable = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; pin: TablePin }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => onPin(input.pin.id),
   run: (db, _user, input) => rpcRow(db.rpc('unpin_table', { pin: input.pin.id, seen_version: input.pin.version }), toTablePin),
 });
 
@@ -68,6 +74,7 @@ export const readTableByHand = defineCommand({
   name: 'tables.readByHand',
   target: (input: { campaignId: string; tableId: string; roll: string; rowText: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, read: { id: string }) => onRead(read.id),
   run: (db, _user, input) =>
     rpcRow(db.rpc('read_table_by_hand', { campaign: input.campaignId, table_id: input.tableId, roll: input.roll, row_text: input.rowText }), (row) => ({
       id: String(row.id),

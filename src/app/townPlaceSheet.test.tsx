@@ -141,6 +141,19 @@ describe('A place in town opened in the wide sheet (piece G, TC3)', () => {
     expect(document.querySelector('.town-sheet--two')).toBeNull();
   });
 
+  // Purpose (FX3-3, #813; fx3-7): a place in town opens as the centred card on a tablet and the PC, never the Side
+  // panel beside the rail; it is the Wide card (720 px, cef-8's cap, so a shop's stock table keeps TW3's one row), and
+  // the Sheet, so on a phone it rises from the foot.
+  it('opens as the centred card, the sheet from the foot on a phone', async () => {
+    seed(OWN);
+    show(await inTown());
+    await userEvent.setup().click(await rowOf('1. The Lantern Chapel'));
+    const card = await sheetOf('1. The Lantern Chapel');
+    expect(card.className).toContain('dialog--wide');
+    expect(card.className).toContain('dialog--sheet');
+    expect(card.className).not.toContain('dialog--side');
+  });
+
   // Purpose (seam 1): focus goes back to the row that opened the sheet on ✕, on Escape and on a tap outside.
   it('gives focus back to the row on ✕, Escape and a tap outside', async () => {
     seed(OWN);

@@ -1,0 +1,90 @@
+// The inventory's commands and the shop's stock, each with the row it answers (FX3-15, #866; answeredRows.ts).
+import { recharge, useCharge } from '../../modules/inventory/charges.ts';
+import {
+  addItem,
+  editItemLook,
+  emptyContainer,
+  equipAnyway,
+  equipItem,
+  giveAway,
+  moveItem,
+  removeItem,
+  setBaseArmour,
+  setWeaponMode,
+  tellItem,
+  useItem,
+} from '../../modules/inventory/inventory.ts';
+import { setCarryingTreasure } from '../../modules/inventory/treasureSwitch.ts';
+import { resetStock, setStock } from '../../modules/requests/shopStock.ts';
+import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
+
+const rope = { libraryEntryId: null, name: 'Coil of rope', category: 'gear', weightCoin: 1, slots: 1, stack: 1 };
+
+/** A stock row at the stall on day 1, as set_shop_stock leaves it. */
+const stockRow = (w: RowWorld, itemId: string, answer: 'in' | 'out' | 'undecided') => {
+  const id = `stock-${itemId}`;
+  w.fake.tables.shop_stock.push({ id, campaign_id: w.campaignId, service_id: 'stall', item_id: itemId, day: 1, answer, undone: false, version: 1 });
+  return id;
+};
+
+export const INVENTORY_ROW_CASES: RowCase[] = [
+  // Making a line can't be undone (hard rule 4: inventory.add is not in UNDOABLE_MAKINGS); its row still holds the event.
+  rowCase('a player adds a thing to their pack', addItem, 'player', (w) => ({ carrier: w.wren, item: rope, qty: 2, howGot: 'found' as const }), { noUndo: true }),
+  // A thing that joins a same-name stack (Q2, sw-4): the stack holds the event, and Undo takes the added count back off.
+  rowCase('a player adds a thing that joins a stack in their pack', addItem, 'player', (w) => {
+    w.fake.tables.packs.push({ id: 'pack-fen', owner_user_id: w.gm.id, campaign_id: null, name: 'Fen kit', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-11-21T12:00:00Z', extra_meta: {} });
+    w.fake.tables.library_entries.push({ id: 'entry-reeds', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'reeds', name: 'Reed dart', data: { category: 'gear', stack: 20 } });
+    w.fake.tables.campaign_packs.push({ id: 'link-fen', campaign_id: w.campaignId, pack_id: 'pack-fen', pack_name: 'Fen kit', option_choices: {}, overrides: {}, priority: 1 });
+    w.line(w.wren, { name: 'Reed dart', stack: 20, library_entry_id: 'entry-reeds', qty: 4 });
+    return { carrier: w.wren, item: { ...rope, libraryEntryId: 'entry-reeds', name: 'Reed dart', stack: 20 }, qty: 2, howGot: 'found' as const };
+  }),
+  rowCase('a player drops some of a stack', removeItem, 'player', (w) => ({ line: w.line(w.wren), qty: 1, of: 3 })),
+  rowCase('a player drops all of a stack (the line goes)', removeItem, 'player', (w) => ({ line: w.line(w.wren), qty: 3, of: 3 })),
+  rowCase('a player uses one of a stack up', useItem, 'player', (w) => ({ line: w.line(w.wren), of: 3, verb: 'Use' as const })),
+  rowCase('a player uses up the last one', useItem, 'player', (w) => ({ line: w.line(w.wren, { qty: 1 }), of: 1, verb: 'Drink' as const })),
+  rowCase("a player picks a weapon's mode", setWeaponMode, 'player', (w) => ({ line: w.line(w.wren, { category: 'weapon', qty: 1 }), modeId: 'reed-darts' })),
+  rowCase('a player puts a thing in hand', equipItem, 'player', (w) => ({ line: w.line(w.wren, { qty: 1 }), equipped: true })),
+  rowCase('a player puts a thing in hand despite a warning (sc-3)', equipAnyway, 'player', (w) => ({ line: w.line(w.wren, { qty: 1 }) })),
+  rowCase('a player puts a whole stack in the Party stash', moveItem, 'player', (w) => ({ line: w.line(w.wren), to: w.stash, qty: 3, of: 3 })),
+  rowCase('a player puts part of a stack in the Party stash (it splits)', moveItem, 'player', (w) => ({ line: w.line(w.wren), to: w.stash, qty: 1, of: 3 })),
+  rowCase('a player gives a whole stack away', giveAway, 'player', (w) => ({ line: w.line(w.wren), qty: 3, of: 3, to: 'The ferryman' })),
+  rowCase('a player gives part of a stack away', giveAway, 'player', (w) => ({ line: w.line(w.wren), qty: 1, of: 3, to: 'The ferryman' })),
+  rowCase("a player empties a bag's things out (dropped)", emptyContainer, 'player', (w) => {
+    const bag = w.line(w.wren, { name: 'Sack', qty: 1 });
+    w.line(w.wren, { container_line_id: bag.id });
+    w.line(w.wren, { container_line_id: bag.id, name: 'Eel trap' });
+    return { line: bag, to: 'drop' as const };
+  }),
+  rowCase("the GM picks a magic armour's base", setBaseArmour, 'gm', (w) => ({
+    line: { ...w.line(w.wren, { category: 'armour', qty: 1, item_data: { armour: { baseArmour: { choose: ['reed-mail', 'eel-hide'] } } } }), baseArmourId: null },
+    baseArmourId: 'reed-mail',
+  })),
+  rowCase('the GM tells the players how many charges a thing has', tellItem, 'gm', (w) => {
+    const line = w.line(w.wren, { category: 'wand', qty: 1, charges_hidden: true });
+    w.fake.tables.inventory_line_secrets.push({ id: line.id, campaign_id: w.campaignId, charges_total: 4, spent: false } as never);
+    return { line, fact: 'charges' as const };
+  }),
+  rowCase('the GM changes what the players see of a thing', editItemLook, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1 }), appearsAs: 'A knotted cord', noticed: 'It smells of the river.' })),
+  rowCase('a player spends a charge', useCharge, 'player', (w) => ({ line: w.line(w.wren, { category: 'wand', qty: 1, charges_left: 2 }), hidden: false })),
+  rowCase('the GM recharges a thing whose charges show', recharge, 'gm', (w) => ({ line: w.line(w.wren, { category: 'wand', qty: 1, charges_left: 1 }), amount: 2, hidden: false }), { table: 'inventory_lines' }),
+  // Review of #784, finding 2: the line shows as not spent already, so only its secret row changes and holds the event.
+  rowCase(
+    'the GM recharges a thing whose charges are hidden',
+    recharge,
+    'gm',
+    (w) => {
+      const line = w.line(w.wren, { category: 'wand', qty: 1, charges_hidden: true, spent_shown: false });
+      w.fake.tables.inventory_line_secrets.push({ id: line.id, campaign_id: w.campaignId, charges_total: 3, spent: false, last_roll: null } as never);
+      return { line, amount: 2, hidden: true };
+    },
+    { table: 'inventory_line_secrets' },
+  ),
+  rowCase('the GM switches Carrying treasure on for a character', setCarryingTreasure, 'gm', (w) => ({ carrier: w.wren, on: true })),
+  rowCase('the GM sets a thing in stock for the day', setStock, 'gm', (w) => ({ campaignId: w.campaignId, serviceId: 'stall', itemId: 'eel-trap', day: 1, answer: 'in' as const })),
+  // Review of #784, finding 1: a row already on "?" comes first and holds no event of this Reset.
+  rowCase("the GM resets the day's stock, one row already on “?”", resetStock, 'gm', (w) => {
+    stockRow(w, 'cord', 'undecided');
+    stockRow(w, 'lamp', 'in');
+    return { campaignId: w.campaignId, serviceId: 'stall', day: 1, itemIds: ['cord', 'lamp'] };
+  }),
+];

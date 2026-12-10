@@ -10,10 +10,10 @@
 // "Tell them everything" tells every other fact (review of #50).
 import { useState } from 'react';
 import { capitalised, gmChargeUnitOf, type ChargeUnit } from '../core/chargeUnit.ts';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { undoRunResult } from './undoWords.ts';
+import { answeredRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { hiddenFacts, type HiddenFact } from '../modules/inventory/hiddenFacts.ts';
 import { tellItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { possessive, shownName, withThe } from '../modules/inventory/packView.ts';
@@ -133,12 +133,14 @@ export function RevealPopup({
     const skip = fact === 'everything' && waiting;
     const words = toldWords(skip ? 'all but charges' : fact, line, carrier, entry?.name ?? '', entry?.data);
     let toldOk = false;
+    let toldOn: ChangeTarget | null = null as ChangeTarget | null;
     void run(async () => {
       const told = await runCommand(registry, db, user, tellItem, {
         line: { id: line.id, carrier, version: line.version },
         fact: fact !== 'everything' ? fact.id : skip ? tellable.map((f) => f.id) : 'everything',
       });
       toldOk = told.ok;
+      toldOn = answeredRow(told);
       setFailed(told.ok ? null : told.message);
       // A failed tell says so in the pop-up, above the foot (pick 14), not in a second toast; the Pack still reads again.
       return told.ok ? told : { ok: true as const, value: null };
@@ -148,7 +150,7 @@ export function RevealPopup({
         text: words,
         onUndo: () =>
           void run(async () => {
-            return undoRunResult(await undoLatest(registry, db, user, campaign.id, 'inventory.tell', { table: 'inventory_lines', id: line.id }));
+            return undoRunResult(await undoAnswered((on) => undoLatest(registry, db, user, campaign.id, tellItem.name, on), toldOn));
           }),
       });
     });

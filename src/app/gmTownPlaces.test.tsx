@@ -15,8 +15,10 @@ import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { runCommand } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import type { TownRules } from '../modules/expedition/town.ts';
+import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -231,6 +233,31 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     await userEvent.setup().click(eye);
     await screen.findByText('Hidden from players: 1. The Lantern Chapel');
     expect(Object.values(stored()).filter((e) => e.shown)).toEqual([]);
+  });
+
+  // Purpose (#847, FX3-14): Undo on the older of two shows in one town takes back that place's own change only, never
+  // the newer show of another place on the same town row. One toast shows at a time, so the newer show comes from the
+  // GM's other device; the toast's Undo and the log's Undo of the older line refuse alike, and both places stay shown.
+  it('leaves a newer place shown when Undo is tapped on an older show in the same town', async () => {
+    seed(OWN);
+    const trip = await inTown();
+    show(trip);
+    const user = userEvent.setup();
+    await user.click(await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: 'Shown to players: 1. The Lantern Chapel' }));
+    await screen.findByText('Shown to players: 1. The Lantern Chapel');
+    const town = (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!.place!;
+    const newer = await runCommand(registry, world.db, gm(), showTownPlace, { campaignId: campaign, place: town, entry: { key: 'place:hall', name: 'Wardens’ Hall', group: 'other' }, shown: true });
+    expect(newer.ok).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await screen.findByText("That's changed since. Undo the later change first.");
+    expect(stored()['place:hall']?.shown).toBe(true);
+    expect(stored()['place:chapel']?.shown).toBe(true);
+    // The log's door on the older line: the same refusal, the same state.
+    const older = lines().find((e) => JSON.stringify(e.after).includes('place:chapel') && !JSON.stringify(e.after).includes('place:hall'))!;
+    const fromLog = await runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(older.id), authorUserId: gmId });
+    expect(fromLog.ok ? null : fromLog.message).toBe("That's changed since. Undo the later change first.");
+    expect(stored()['place:hall']?.shown).toBe(true);
+    expect(stored()['place:chapel']?.shown).toBe(true);
   });
 
   // Purpose (TW1b, TW12): eight rows, then "Show all N"; nine places leave one behind it; a phone shows three.

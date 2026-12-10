@@ -7,7 +7,7 @@ import { useContext, useId, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { capitalised, chargeUnitOf, countOf, gmChargeUnitOf, spendOneWords, type ChargeUnit } from '../core/chargeUnit.ts';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { diceRange, recordRoll } from '../core/rolls.ts';
 import { chargesOf, recharge, setCharges, type ChargeRules } from '../modules/inventory/charges.ts';
@@ -41,8 +41,9 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { countWords, shownName } from '../modules/inventory/packView.ts';
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
-import { undoRunResult } from './undoWords.ts';
+import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
+import { inHandWords, putAwayOnWield } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { Breakdown, ListRow, PinStar, RowList, WarningSign } from '../ui/parts.tsx';
@@ -324,20 +325,22 @@ export function ItemSheet(props: ItemSheetProps) {
    * Undo of that change. Giving part of a stack inside the party splits it; Undo merges the part back (ruled
    * 2026-10-26). If the receiver used some, what's left comes back and a toast says how much was used (5b).
    */
-  async function leaving(type: string, write: () => Promise<{ ok: true; value: unknown } | { ok: false; message: string }>, text: string, on: string = line.id) {
-    const done = await run(write, true);
+  async function leaving(type: string, write: () => Promise<CommandResult<unknown>>, text: string) {
+    const left = keepingRow(write);
+    const done = await run(left.write, true);
     if (!done) return;
-    toast({ text, onUndo: undoLeaving(type, on) });
+    toast({ text, onUndo: undoLeaving(type, left.row()) });
   }
   /**
    * A leaving toast's Undo: the log's Undo of the newest change of that kind on that line (#711: this thing, not another
-   * row's), and what came back if some was used. Emptying changes the things inside, not the container: `on` is one of them.
+   * row's), and what came back if some was used. `on` is the row the command answered (FX3-15): emptying changes the
+   * things inside, not the container, and answers one of them.
    */
-  const undoLeaving = (type: string, on: string = line.id) => () =>
+  const undoLeaving = (type: string, on: ChangeTarget | null) => () =>
     void (async () => {
       let back = null as CameBack | null;
       const undone = await run(async () => {
-        const result = undoRunResult(await undoLatest(registry, db, user, campaign.id, type, { table: 'inventory_lines', id: on }));
+        const result = undoRunResult(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, type, row), on));
         if (result.ok) back = result.value;
         return result;
       });
@@ -352,7 +355,8 @@ export function ItemSheet(props: ItemSheetProps) {
   function giveAtOnce(input: Parameters<typeof moveItem.run>[2], text: string) {
     const tap = runCommand(registry, db, user, moveItem, input);
     onClose();
-    void tapToast(tap, { text, onUndo: undoLeaving(moveItem.name) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
+    // The toast shows before the answer: its Undo waits for it, then takes back the row the move answered (FX3-15).
+    void tapToast(tap, { text, onUndo: () => void tap.then((done) => undoLeaving(moveItem.name, answeredRow(done))()) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
       if (done.ok) void run(async () => done);
     });
   }
@@ -379,13 +383,32 @@ export function ItemSheet(props: ItemSheetProps) {
     // Undo takes it off again, whatever the copy says now (the put-on just changed it).
     toast({ text: check.stopsCasting.short, onUndo: () => void run(() => runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier }, equipped: false })) });
   }
+  /**
+   * Puts it on with At hand's Wield's hands rule (sc-3, fx3-11): what `putAwayOnWield` puts away goes in the same request.
+   * With something put away, the toast names it (sc-4) and its Undo is the log's Undo of the put-on, which brings it back;
+   * with nothing, as before (the stops-casting toast only). `first`: what the warning's offer takes off first.
+   */
+  async function putOn(anyway: boolean, check: EquipCheck, first: readonly InventoryLine[] = []) {
+    const away = putAwayOnWield(line, lines).filter((l) => !first.some((f) => f.id === l.id));
+    const putAway = away.map((l) => ({ id: l.id, version: l.version }));
+    const on = keepingRow(() =>
+      anyway ? runCommand(registry, db, user, equipAnyway, { line: ref, putAway }) : runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }),
+    );
+    const done = await run(async () => {
+      for (const other of first) {
+        const off = await runCommand(registry, db, user, equipItem, { line: { id: other.id, carrier }, equipped: false });
+        if (!off.ok) return off;
+      }
+      return on.write();
+    }, true);
+    if (!done || away.length === 0) return afterOn(check, done);
+    toast({ text: [inHandWords(line, away), check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
+  }
   async function putOnOrOff() {
     if (line.equipped || !carrier.actorId) return run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: !line.equipped }), true);
     const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, line, lines);
     for (const hookId of check.skipped) void runCommand(registry, db, user, noteRuleSkipped, { campaignId: campaign.id, hookId });
-    if (check.blocked.length === 0 && check.warnings.length === 0) {
-      return afterOn(check, await run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true }), true));
-    }
+    if (check.blocked.length === 0 && check.warnings.length === 0) return putOn(false, check);
     setWarned(check);
   }
   /** Pin or unpin (plan C): the star beside ✕; the sheet closes and a toast says so, with Undo. */
@@ -736,24 +759,8 @@ export function ItemSheet(props: ItemSheetProps) {
                 check={warned}
                 busy={busy}
                 onKeep={() => setWarned(null)}
-                onAnyway={() =>
-                  void run(() => runCommand(registry, db, user, equipAnyway, { line: ref }), true).then((done) => {
-                    afterOn(warned, done);
-                    setWarned(null);
-                  })
-                }
-                onOffer={(first) =>
-                  void run(async () => {
-                    for (const other of first) {
-                      const off = await runCommand(registry, db, user, equipItem, { line: { id: other.id, carrier }, equipped: false });
-                      if (!off.ok) return off;
-                    }
-                    return runCommand(registry, db, user, equipItem, { line: ref, equipped: true });
-                  }, true).then((done) => {
-                    afterOn(warned, done);
-                    setWarned(null);
-                  })
-                }
+                onAnyway={() => void putOn(true, warned).then(() => setWarned(null))}
+                onOffer={(first) => void putOn(false, warned, first).then(() => setWarned(null))}
               />
             )}
             {emptying && (
@@ -769,7 +776,7 @@ export function ItemSheet(props: ItemSheetProps) {
                       onClick={() => {
                         setEmptying(null);
                         const things = inside.length === 1 ? '1 thing' : `${inside.length} things`;
-                        void leaving('inventory.empty', () => runCommand(registry, db, user, emptyContainer, { line: ref, to: 'drop' }), `Emptied ${line.name}: ${things} dropped`, inside[0]?.id ?? line.id);
+                        void leaving('inventory.empty', () => runCommand(registry, db, user, emptyContainer, { line: ref, to: 'drop' }), `Emptied ${line.name}: ${things} dropped`);
                       }}
                     >
                       Drop all
