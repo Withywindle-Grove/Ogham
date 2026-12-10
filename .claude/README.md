@@ -67,7 +67,7 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
-- **Home One** (the PC session) is a fourth builder seat, one batch at a time, through its own builder subagent from the driver's brief (sent in full with `send_message`; it reports by the bridge). It runs the PC checks: audits, TEST runs, WebKit layout. Its prompt: `.claude/briefs/home-one.md`.
+- **Home One** (the PC session, a Projects thread with Remote Control) takes only the work that needs the PC: a ticket that writes a migration, through its own builder subagent from the driver's brief; the TEST and MAIN databases; WebKit layout runs. It reports in its thread. The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads (retro of encounter loop B, finding 1). Its prompt: `.claude/briefs/home-one.md`.
   - Home One posts its builder's `pr-text.md` as a comment on the ticket, and sends the driver only the comment's link and the Output. The driver fetches the comment through REST.
   - Anything posted to GitHub holds no local path and no user name: Ogham is public, and the private-names scan stopped #241 on one.
 - A push to the main database: `.claude/agents/driver.md`, Database.
@@ -214,6 +214,8 @@ When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, a
 ## Fix branches: tests first
 
 On a branch named `fix-…`, the first commit adds the failing test marked `it.fails` / `test.fails` (the check passes because it fails); the fix commit removes `.fails` and changes nothing else in that test, which must now pass. The history proves the test failed first; nothing is bypassed. The test guard hook (`scripts/guard-tests.mjs`, `docs/testing.md`) allows only those two edits to test files on a fix branch and says how when it blocks one. The commit hook (`scripts/guard-fix-commit.mjs`) refuses, on a fix branch, a commit that adds a test without `.fails` and also changes a file under `src/` outside the tests: the test and its fix in one commit (retro of the reader faults loop, finding 3). A ticket that fixes a fault is built on a `fix-<n>-…` branch, which its brief names (`.claude/agents/driver.md`, Brief every worker).
+
+**Test files change only through the Edit or Write tool** (the tools the test guard watches), never by a shell command (`sed`, a heredoc, a script). Write makes a new test file; that is not a breach (retro of encounter loop B, finding 7: #801 and #802 logged a breach for it).
 
 A test-only correction, where the test is wrong and the app is right, goes on a branch NOT named `fix-` (e.g. `tests-chrome-borders`): its pull request states the cause in one sentence, and the local review confirms no file under `src/` changed (Francis, "A", 2026-11-28; `docs/09-decisions-log.md`).
 
