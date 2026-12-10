@@ -743,6 +743,21 @@ describe("Edit", () => {
     expect(form.getByText("Level 1, your GM changes it")).toBeTruthy();
     expect(form.queryByRole("combobox", { name: "Level" })).toBeNull();
   });
+
+  // Purpose (#1046): the GM's Edit shows on the AC field's row the same figure the player's sheet shows, never
+  // "Not written yet" while the sheet works the figure out (nothing typed in the field).
+  it.fails("shows the GM the worked-out Armour class on its row, as the player's sheet shows it", async () => {
+    const { me, gm } = fenWorld();
+    await openSheet(me);
+    const tile = [...document.querySelectorAll(".sheet__vitals .stat-tile")][0]!;
+    const shown = tile.querySelector(".stat-tile__value")!.textContent!;
+    expect(shown).toMatch(/^\d+$/);
+    cleanup();
+    await openSheetAsGm(gm);
+    const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
+    expect(form.getByRole("button", { name: `Armour: ${shown}. Change it` })).toBeTruthy();
+    expect(form.queryByRole("button", { name: /^Armour: not written yet/ })).toBeNull();
+  });
 });
 
 describe("a player's score change is a request", () => {
