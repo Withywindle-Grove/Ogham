@@ -55,7 +55,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 16. As a player, I want a bent weapon that bends again to become broken, so that the rule's step to destruction is kept (as the pack says).
 17. As a player, I want the condition on the item's row in my pack, so that I see it without opening the sheet.
 18. As a player, I want the condition beside the weapon on my attack sheet, so that I apply its penalty when I attack.
-19. As a player, I want the penalty in words beside my attack figure, so that I do not need the book (B2: the figure itself does not change).
+19. As a player, I want the penalty in words beside my attack figure, so that I do not need the book (B2: the figure changes, and its breakdown names the condition).
 20. As a player, I want a condition to stay with the item when I give it away, so that a broken sword stays broken.
 21. As a player, I want a condition to stay with the item in the stash, so that a bent spear stays bent.
 22. As a player, I want the item's material on its sheet, so that I know it is cold iron.
@@ -95,6 +95,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **Item conditions.** One reader gives the setting's conditions whose `appliesTo` is `"item"`, read as `readCondition` reads a character's (`src/modules/expedition/statusPlay.ts`), with an option that is off kept for a condition already on (pp-4). `conditionsOf`'s character list leaves them out, as today.
 - **A condition's rule in the book format.** Its `notes` through the built rule-text reader (`readRuleText`, `src/modules/library/ruleText.ts`); a line that starts with a lead-in ("Repairs:") is a sub-heading and its words. Its readers: the rule pop-up (85-I2), the Attack sheet's note.
 - **The way back.** A condition's optional `endsWith` (07, new: the button's words, "Clean it") names its button; none reads **Repaired**. An optional `next` (07, new: a condition id) is what marking it again makes it ("bent" marked on a bent thing makes it "broken"); the zine's words say so, pack pass 2 writes it.
+- **A condition's numbers** (B2, ruled). An item condition's optional `effects: { attack?, damage?, ac?, halfDamage?, minDamage? }` (07, new; whole numbers, `halfDamage` rounds up, `minDamage` the least a hit does) change the item's figures while it is on, the same way a material's do (below), each named in the breakdown. Several conditions add up. Without `effects` the condition's words show beside the figure.
 - **The material.** One reader gives a line's material from the setting's `materials` by the line's `materialId`, with its changes: `ac`, `attack`, `damage`, `weightFactor`, `carriesAs`, `forArmour` and `forWeapons`, `exempt`, `onNatural1`, `notes` (07, G-51, ZS-T10). A material that does not apply to the item (`exempt`, `forArmour: false` on armour) is shown with "does not apply" and changes nothing. `costFactor` is read and not used until the money loop.
 - **The figures with a material** (⚑ B3). The weapon's attack and damage (`weaponFigures`, `src/modules/characters/play.ts`) and the armour's AC add the material's `attack`, `damage` and `ac`; damage keeps the material's minimum of 1 as its words say. `carriesAs` is the armour type the load reads in armour mode (`wornArmour`, `src/modules/inventory/encumbrance.ts`). `weightFactor` multiplies the line's weight in the load, rounded to a whole number (hard rule 8; `carriedLoad`, spec 10c's reader). Each figure's breakdown names the material ("Cold iron −1").
 - **What can go wrong.** One line from the weapon's misfire quality and its rule (G-264, by hand: words only), the material's `onNatural1` ("On a natural 1: bends"), and the item's `breaksOnUse: { chance }` (07, G-35: "1 in 6"). No roll is made.
@@ -113,12 +114,12 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **The rule pop-up** (85-I2): a new read-only sheet with the book format's parts (the red name, `BookLine` sub-headings, the source); a pop-up opened from inside a sheet keeps its own form (`SheetScope.Provider value={false}`).
 - **Mark condition…**: a sheet of the item conditions as a list (J2 group when four or fewer), and the typed row (⚑ B5).
 - **Draw…**: the built tapped-table pop-up (`TableRollPopUp`, `src/app/EncounterTables.tsx`) opened on the item's table.
-- **The readers of a condition** (each prints it): the item's row (`src/app/ItemRow.tsx`, its line under the name: "Bent"), the item's sheet, the Attack sheet and At hand rows (`src/app/AtHandSheets.tsx`: "Bent: −1 to attack and damage" from its words beside the figure, which does not change, B2), the Player tab's At hand, the GM's view of a pack, the stash's rows (`StashScreen`), Give's sheet.
+- **The readers of a condition** (each prints it): the item's row (`src/app/ItemRow.tsx`, its line under the name: "Bent"), the item's sheet, the Attack sheet and At hand rows (`src/app/AtHandSheets.tsx`: the figures changed by the condition's `effects` and named in their breakdowns, B2; its words when it has none), the Player tab's At hand, the GM's view of a pack, the stash's rows (`StashScreen`), Give's sheet.
 - **The readers of a material** (each prints it or a figure it changes): the item's sheet, the item's row line, the Attack sheet and the Player tab's weapon figures (`src/app/player/playerFigures.ts`, `src/app/player/PlayerVitals.tsx`), the full sheet's weapons and AC (`src/app/CharacterSheet.tsx`, `src/app/lineInPlay.ts`), the load and every reader spec 10c lists for it.
 
 ### The pack format (07; pack pass 2)
 
-- 07 gains `conditions[].endsWith` and `conditions[].next` for item conditions, `breaksOnUse: { chance }` stays as ruled (G-35), and a material may be told as a hidden fact. Pack pass 2 writes the zine's `next` (bent to broken) and `endsWith` where the book names one.
+- 07 gains `conditions[].endsWith`, `conditions[].next` and `conditions[].effects` (the shape above) for item conditions, `breaksOnUse: { chance }` stays as ruled (G-35), and a material may be told as a hidden fact. Pack pass 2 writes the zine's `next` (bent to broken), `effects` (bent: −1 attack and damage, at least 1; broken: −1 attack, half damage) and `endsWith` where the book names one.
 - G-52 and G-51 move to built when this loop merges; G-144 to built; G-35 to built for the words and Mark broken; G-264 stays by hand (ZS-F6).
 
 ### Not changed
@@ -147,7 +148,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 **Sitting B** (for Francis; one question at a time, each with a lean):
 
 - **B1, who marks and ends a condition.** RULED by Francis 2026-12-10, 23:16 UTC (card "Owner and GM", the lean): the item's owner and the GM, as with a character's statuses (03).
-- **B2, a condition's penalty.** RULED by Francis 2026-12-10, 23:19 UTC (card "Words beside the figure", the lean). The packs give it as words only. Lean: the words show beside the figure ("Bent: −1 to attack and damage"); the figure itself does not change.
+- **B2, a condition's penalty.** RULED by Francis 2026-12-10, 23:19 UTC ("B2b", his correction of the card he tapped): the penalty changes the figure. Pack pass 2 writes each item condition's penalty as numbers (`effects`, below); the attack, damage and AC figures change while the condition is on, and their breakdowns name it ("Bent −1"). A condition with no `effects` keeps its words beside the figure.
 - **B3, a material's numbers.** Lean: armour, attack, damage, weight and "counts as" armour apply now; price waits for the money loop.
 - **B4, who sets a material.** Lean: the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
 - **B5, a typed condition.** Lean: yes, a name and words, as a typed status; it has Repaired as its way back.
@@ -156,4 +157,4 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 
 **Order** (for `/to-tickets`): the database first (Home One: the line's fields, commands, log rows, the twin), then the readers (item conditions, rule text, way back, material, figures, what can go wrong), then the sheet's parts, the rule pop-up, Mark condition…, Draw…, then the readers of a condition and of a material. It waits for spec 10a's item sheet and spec 10c's load on the integration branch.
 
-**Fragile.** A material changes figures on the sheet the day it is set; the breakdown must name it, or a player sees a number move without a reason. A condition's penalty is words only (B2): a player may forget to apply it.
+**Fragile.** A material changes figures on the sheet the day it is set; the breakdown must name it, or a player sees a number move without a reason. A condition's penalty changes the figure only once pack pass 2 writes its `effects` (B2); until then its words show.
