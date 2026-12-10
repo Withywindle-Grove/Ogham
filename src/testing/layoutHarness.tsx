@@ -3069,6 +3069,32 @@ if (new URLSearchParams(window.location.search).get('fx3') === '1') {
   });
 }
 
+// The Pack's item rows (FX3-16, #867; pir-1, pir-2; page 76, frames 76-B1, 76-P1), only with ?pir=1: Wren's things with
+// a short description each (the coat's own notes stand for its description), the sack weighing what it holds, and the
+// stash's ewer with one. With ?pir=messy (76-B2, 76-P2) as well: 999 reed arrows, and a magic cloak with a long name,
+// 999 coins' weight and a long description. Invented words and figures.
+const pirScene = new URLSearchParams(window.location.search).get('pir');
+if (pirScene === '1' || pirScene === 'messy') {
+  const describe = (id: string, description: string, extra: Record<string, unknown> = {}) => {
+    const row = world.tables.inventory_lines.find((l) => l.id === id)!;
+    Object.assign(row, extra);
+    row.item_data = { ...(row.item_data as Record<string, unknown>), description };
+  };
+  describe('line-pearls', 'Small grey pearls from the reed beds.');
+  describe('line-chalk', 'For marking walls, doors and the way back.');
+  describe('line-wand', 'A reed wand that gives a pale light when shaken.');
+  describe('line-arrows', 'Light arrows fletched with heron feathers.', pirScene === 'messy' ? { qty: 999 } : {});
+  describe('line-sack', 'A plain hemp sack with a drawstring.', { item_data: { container: { capacityCoin: 200, weightEmpty: 5, weightFull: 600 } } });
+  describe('line-ewer', 'A tall ewer with a heron for its spout.');
+  if (pirScene === 'messy') {
+    line('line-storm-cloak', wren, 'Lantern Warden’s oiled storm cloak of the far marsh', {
+      category: 'magic-wand',
+      weight_coin: 999,
+      item_data: { description: 'A heavy cloak of oiled wool that sheds the marsh rain and keeps a lantern’s flame alive in any wind.' },
+    });
+  }
+}
+
 // The item's pop-up (FX2-8, #749; fx2-6, fx2-7; page 72, frames 72-B4, B5, B5b, B5c and P2), only with ?fx2item=1: on
 // Wren, the four kinds as the frames draw them (a reed sling with its pouch of 12 sling stones, a reed-plate coat, a storm
 // lantern and a silver heron brooch), and the messy case, a 45-letter spear with eight qualities, three of them with no
