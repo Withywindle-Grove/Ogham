@@ -18,3 +18,4 @@
 - 2026-12-10 — [process] Dungeon exploration specs written: docs/specs/dungeon-turn.md (parent #942) and docs/specs/dungeon-maps.md (parent #943), from sitting A's rulings dxa-1 to dxa-23 and P-1 to P-12 — /to-spec, typed by Francis.
 - 2026-12-10 — [ui] Dungeon turn sb-1: players open "What do you do?" from a button in their turn tile (dungeon mode only) that glows until they are ready; the sheet lists the place's own activities after the setting's actions (82-13 C, 82-3) — Francis, sitting B.
 - 2026-12-10 — [ui] The Scene's weather tile shows an icon for the weather state (a fixed set, picked by an optional pack field; the cloud when none) — Francis, comment on 82-13 C.
+- 2026-12-10 — [ui] Dungeon turn sb-2: every player sees every character's Player Actions line as it fills in (replaces P-11's "their own"); GM-only chances stay hidden — Francis, card at sitting B.
