@@ -5,7 +5,7 @@
 import { capitalised } from '../../core/chargeUnit.ts';
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { resolveReplaced } from '../library/stack.ts';
-import { heldKey } from './findSend.ts';
+import { heldKey, type FindThing } from './findSend.ts';
 import { magicItemOf } from './placeFromPack.ts';
 
 /** A library entry as the campaign's setting rules hold it (`CampaignEntry`): the fields read here. */
@@ -318,6 +318,35 @@ export const heldTakenBackWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: s
  * says why instead (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026); a send of it would carry nothing.
  */
 export const cannotSendCoin = (thing: Pick<HeldThing, 'treasure' | 'coins'>): boolean => thing.treasure === 'coin' && Object.keys(thing.coins ?? {}).length === 0;
+
+/**
+ * Whether a row of her sheet can be given now (FX3-11, fx3-12, fx3-14): she still holds it, and it is not coin a send
+ * can't carry. Such a row ends with the give icon, and Send all sends every one.
+ */
+export const heldGivable = (thing: Pick<HeldState, 'sent' | 'treasure' | 'coins'>): boolean => thing.sent === null && !cannotSendCoin(thing);
+
+/**
+ * What a send of her rows carries (FX3-11, fx3-12: Send all; one row too): each thing by its library entry, else by its
+ * words, with its count; her coin rows' coins added together, the setting's coins only (hard rule 8); a lump a thing by
+ * its words, its worth never sent; and the rows' held keys for the log. Pure.
+ */
+export function heldSendOf(rows: readonly HeldThing[]): { things: FindThing[]; coins: Record<string, number>; rows: string[] } {
+  const things: FindThing[] = [];
+  const coins: Record<string, number> = {};
+  for (const row of rows) {
+    if (row.treasure === 'coin') for (const [key, amount] of Object.entries(row.coins ?? {})) coins[key] = (coins[key] ?? 0) + amount;
+    else things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty: row.qty } : { name: row.name, qty: row.qty });
+  }
+  return { things, coins, rows: rows.map((r) => r.key) };
+}
+
+/** What Send all carries, said once on the Send step (PK5): "Warden’s lantern, Iron key, 240 herons", as her rows name them. */
+export const heldSendAllWords = (rows: readonly Pick<HeldThing, 'name' | 'qty' | 'treasure' | 'sends'>[]): string =>
+  rows.map((r) => (r.treasure === 'coin' ? (r.sends ?? r.name) : heldThingWords(r))).join(', ');
+
+/** Send all's toast, as a find's (PK5b): "Sent to Wren: Warden’s lantern, Iron key, 240 herons." or "Put in the party stash: …". */
+export const heldAllSentWords = (rows: readonly Pick<HeldThing, 'name' | 'qty' | 'treasure' | 'sends'>[], to: string | null, nameOf: (id: string) => string): string =>
+  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${heldSendAllWords(rows)}.`;
 
 /** That sheet's line, in place of where it goes: "The setting has no such coin, so it can’t be sent.". */
 export const CANNOT_SEND_COIN_WORDS = 'The setting has no such coin, so it can’t be sent.';

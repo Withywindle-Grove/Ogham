@@ -2,13 +2,14 @@
 // `usePersonThings` (`PersonSheet.tsx`), apart so each file stays one module (cs-10). EB4 (#801; 69-13 B, 74-C1 to
 // 74-C3, 74-P7): her coin and priced lumps are rows like her things (a lump with its worth, the GM's), and an empty list
 // says "Nothing now." (sdq-4); as her sheet opens after coin left her list, focus goes to the row after it, or to "Edit
-// the piece's words" (page 74, finding 11).
+// the piece's words" (page 74, finding 11). FX3-11 (#869; fx3-12, fx3-14; 77-I2): Send all at its foot, the sheet's one
+// accent, while anything can still be given; each such row ends with the give icon.
 import { useEffect, useRef } from 'react';
-import { heldThingWords, sentHereWords, worthWords, type HeldState } from '../modules/expedition/personHolds.ts';
+import { heldGivable, heldThingWords, sentHereWords, worthWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { Denomination } from '../modules/inventory/coinWords.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ListRow, RowList } from '../ui/parts.tsx';
+import { ListRow, RowList, StackedButton } from '../ui/parts.tsx';
 import { EditWordsRow, SentLine } from './HoardSheet.tsx';
 import './PersonSheet.css';
 
@@ -25,8 +26,9 @@ export function CarriesLine({ lead, rest }: { lead: string; rest: string }) {
  * Her sheet (page 50, "the person's dress" of the find sheet, TR1): over the title the place, the title her name, the
  * piece's words, "Carries" and a row a thing (its note under it, or where it went), the quiet line for things not in the
  * packs, "Sent before" for things sent at another place, each a row that opens that thing (dgc-5, #228: a 44 px target,
- * its quiet words and tick as page 50 draws them, the row's arrow), and "Edit the piece's words" last. No "Send all", no
- * accent.
+ * its quiet words and tick as page 50 draws them, the row's arrow), and "Edit the piece's words" last. A row she still
+ * holds that can be given ends with the give icon (fx3-14); while there is one, "Send all" at the foot's right, the
+ * sheet's one accent (fx3-12, 77-I2; it replaces page 50's finding 1).
  */
 export function PersonSheetView({
   name,
@@ -37,6 +39,7 @@ export function PersonSheetView({
   missing,
   nameOf,
   onThing,
+  onSendAll = null,
   onEdit,
   onClose,
   preview = false,
@@ -56,6 +59,8 @@ export function PersonSheetView({
   missing: string | null;
   nameOf: (id: string) => string;
   onThing: (thing: HeldState) => void;
+  /** Send all (fx3-12): opens the Send step with every row still to give; null, or nothing to give, draws none. */
+  onSendAll?: (() => void) | null;
   onEdit: () => void;
   onClose: () => void;
   preview?: boolean;
@@ -81,6 +86,7 @@ export function PersonSheetView({
               title={<span className="hoard-sheet__name">{heldThingWords(s)}</span>}
               // A priced lump shows its worth, the GM's alone (69-13 B: "Worth about 160 herons"); coin and a thing their note.
               sub={s.sent ? <SentLine text={sentHereWords(s.sent.to, nameOf)} tick /> : ((s.treasure === 'lump' ? worthWords(s.worth, coins) : null) ?? s.note ?? undefined)}
+              {...(heldGivable(s) ? { openIcon: 'open-palm' as const } : {})}
               onOpen={() => onThing(s)}
             />
           ))}
@@ -102,6 +108,12 @@ export function PersonSheetView({
           ))}
           <EditWordsRow onEdit={onEdit} />
         </RowList>
+        {/* Send all at the foot's right, under the edit row, as the find sheet's (fx3-12; 77-I2). */}
+        {onSendAll && rows.some(heldGivable) && (
+          <div className="dialog__actions">
+            <StackedButton icon="open-palm" label="Send all" variant="primary" onClick={onSendAll} />
+          </div>
+        )}
       </div>
     </Dialog>
   );
