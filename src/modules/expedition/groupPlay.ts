@@ -4,7 +4,7 @@
 // anyone (a character's hirelings follow it). Join up: the GM, or any player while the groups are in the same place
 // (M5 step 11: placePlay.ts; the database checks it). One clock for everyone. Every change is logged (Simple) and undoable;
 // with one group left the database makes it the party again. src/core/partyGroups.ts is the pure part.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 
@@ -38,14 +38,8 @@ async function done(call: PromiseLike<{ data: unknown; error: { code?: string; m
   return ok(typeof row?.[key] === 'number' ? row[key] : 1);
 }
 
-/**
- * A character's group row (#711): what a group change's toast Undo is on, so Undo on one character's move leaves
- * another's. Its id is empty when there is none, or it couldn't be read: that Undo then finds nothing.
- */
-export async function memberRowOf(db: Db, actorId: string): Promise<{ table: 'party_group_members'; id: string }> {
-  const found = await db.from('party_group_members').select('id').eq('actor_id', actorId).maybeSingle();
-  return { table: 'party_group_members', id: (found.error ? null : found.data?.id) ?? '' };
-}
+/** A character's group row: its id is the character's (…_m5_party_group_ids.sql). */
+const memberRow = (actorId: string): ChangeTarget => ({ table: 'party_group_members', id: actorId });
 
 /** A character goes to a group (by number), or with null to a new one. */
 export const chooseGroup = defineCommand({
@@ -54,15 +48,32 @@ export const chooseGroup = defineCommand({
   target: (input: { character: GroupTarget; group: number | null }) => input.character,
   allowed: mayChooseGroup,
   run: (db, _user, input) => done(db.rpc('choose_party_group', { actor: input.character.id, to_group: input.group ?? undefined }), 'group_number'),
+  // The character's group row (#711; FX3-15, #939): its id is the character's (…_m5_party_group_ids.sql), so Undo on
+  // one character's move leaves another's.
+  wrote: (input) => memberRow(input.character.id),
 });
 
-/** Join up: everyone in one group joins another. */
+/** What Join up answers: the group joined, and one character who moved into it (null: nobody, or unread). */
+export interface JoinedUp {
+  into: number;
+  joiner: string | null;
+}
+
+/**
+ * Join up: everyone in one group joins another. It answers one of the joining group (read just before, #711; FX3-15,
+ * #939): every member row that moves holds an event of the join, so Undo there takes back this join, not another's.
+ */
 export const joinUp = defineCommand({
   name: 'party.joinUp',
   log: 'simple',
   target: (input: { campaignId: string; together: boolean; from: number; into: number }) => ({ campaignId: input.campaignId, together: input.together }),
   allowed: mayJoinUp,
-  run: (db, _user, input) => done(db.rpc('join_party_groups', { campaign: input.campaignId, from_group: input.from, into_group: input.into }), 'number'),
+  run: async (db, _user, input): Promise<CommandResult<JoinedUp>> => {
+    const first = await db.from('party_group_members').select('id').eq('campaign_id', input.campaignId).eq('group_number', input.from).order('id').limit(1).maybeSingle();
+    const joined = await done(db.rpc('join_party_groups', { campaign: input.campaignId, from_group: input.from, into_group: input.into }), 'number');
+    return joined.ok ? ok({ into: joined.value, joiner: (first.error ? null : first.data?.id) ?? null }) : joined;
+  },
+  wrote: (_input, joined) => (joined.joiner === null ? null : memberRow(joined.joiner)),
 });
 
 export const GROUP_COMMANDS = [chooseGroup, joinUp] as const;

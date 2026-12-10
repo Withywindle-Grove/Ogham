@@ -122,14 +122,17 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     };
   }, [db, campaign.id, camp.group]);
 
-  /** Undoes this person's newest change of a kind on one row (#711: a camp entry, a status, a thing given). */
-  const undoNewest = async (type: string, on: ChangeTarget) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered (#711; FX3-15, #939): a camp entry, a
+   * status, a thing given.
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
 
-  async function write<I>(command: { name: string }, input: I, done: string, on: (value: unknown) => ChangeTarget = (value) => rowOf('camp_entries', value)): Promise<boolean> {
+  async function write<I>(command: { name: string }, input: I, done: string): Promise<boolean> {
     if (busy) return false;
     setBusy(true);
     const result = await runCommand(registry, db, user, command as never, input as never);
@@ -140,7 +143,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       return false;
     }
     setSheet(null);
-    show({ text: done, onUndo: () => void undoNewest(command.name, on(result.value)) });
+    show({ text: done, onUndo: () => void undoNewest(command.name, result.target) });
     return true;
   }
 
@@ -354,7 +357,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
           onGive={(giver, line) => {
             const from: CarrierRef = { campaignId: campaign.id, actorId: giver.id, locationId: null, ownerUserId: giver.ownerUserId, archived: false };
             const to: CarrierRef = { campaignId: campaign.id, actorId: sheet.member.id, locationId: null, ownerUserId: sheet.member.ownerUserId, archived: false };
-            void write(moveItem, { line: { id: line.id, carrier: from, version: line.version }, to, qty: 1, of: line.qty }, `${giver.name} gave ${line.name} to ${sheet.member.name}`, () => ({ table: 'inventory_lines', id: line.id })).then((done) => {
+            void write(moveItem, { line: { id: line.id, carrier: from, version: line.version }, to, qty: 1, of: line.qty }, `${giver.name} gave ${line.name} to ${sheet.member.name}`).then((done) => {
               if (done) setSheet({ kind: 'eat', member: sheet.member });
             });
           }}

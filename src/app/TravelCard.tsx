@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { rowOf, whyNotUndone } from './undoWords.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { checkPrompt, type CheckPrompt } from '../modules/expedition/checks.ts';
 import { moveCheckLines } from '../modules/expedition/card.ts';
 import { iconForCheck } from '../modules/expedition/eventChecks.ts';
@@ -120,9 +120,12 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   const forcedNow = row ? forcedMarchOf(mode, row, budget) : null;
   const activityButtons = !gm && row && activities ? activities(row) : null;
 
-  /** Undoes this person's newest change of a kind on this group's row (#711: its travel day or its Lost mark). */
-  const undoNewest = async (type: string, on: ChangeTarget) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered, this group's travel day or its Lost
+   * mark (#711; FX3-15, #939).
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     onChanged();
     // As after the move itself: the time strip reads the party's ground again.
     logChanged();
@@ -192,7 +195,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: done, onUndo: () => void undoNewest(command.name, rowOf('travel_groups', result.value)) });
+    show({ text: done, onUndo: () => void undoNewest(command.name, result.target) });
   }
 
   async function move(input: { routeId: string | null; terrainId: string | null; placeName: string; cost: number; picked: PickedPlace | null }) {
@@ -235,7 +238,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
       text: lines.join(', '),
       onUndo: () => {
         if (onCard) sendToCard({ remove: checkLines.map((l) => l.key) });
-        void undoNewest(travelMove.name, rowOf('travel_groups', result.value));
+        void undoNewest(travelMove.name, result.target);
       },
     });
   }
@@ -264,7 +267,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     parts.push('rest due this evening');
     // Whoever marched can take it back (fm-1; Undo over confirm): the same Undo as the log line's. The database
     // refuses, and the toast says why, once the points are spent or the day has moved on.
-    show({ text: parts.join(', '), onUndo: () => void undoNewest(forceMarch.name, rowOf('travel_groups', result.value)).then(logChanged) });
+    show({ text: parts.join(', '), onUndo: () => void undoNewest(forceMarch.name, result.target).then(logChanged) });
   }
 
   async function markLost() {
@@ -273,7 +276,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${capital(who)} is lost`, onUndo: () => void undoNewest(setLost.name, rowOf('group_lost', result.value)) });
+    show({ text: `${capital(who)} is lost`, onUndo: () => void undoNewest(setLost.name, result.target) });
   }
 
   async function enterRoll() {
@@ -294,7 +297,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: outcome === 'found' ? `${capital(who)} found the way` : `${capital(who)} is still lost`, onUndo: () => void undoNewest(resolveLost.name, rowOf('group_lost', result.value)) });
+    show({ text: outcome === 'found' ? `${capital(who)} found the way` : `${capital(who)} is still lost`, onUndo: () => void undoNewest(resolveLost.name, result.target) });
   }
 
   // The lost check's chance here (the pack's recovery chance is the same check, ruled S2-5: each morning until found).

@@ -9,12 +9,12 @@
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup, memberRowOf } from '../modules/expedition/groupPlay.ts';
+import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
@@ -392,9 +392,12 @@ export function PartyGroups({
   const mine = groups.filter((g) => g.ids.some((id) => marchers.find((m) => m.id === id)?.ownerUserId === me));
   const shown = gm ? [shownFocus] : (mine.length > 0 ? mine : groups.slice(0, 1)).map((g) => g.number);
 
-  /** Undoes this person's newest change of a kind on one character's group row (#711; the same Undo as the log). */
-  const undoNewest = async (type: string, actorId: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, await memberRowOf(db, actorId)));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered, one character's group row (#711;
+   * FX3-15, #939; the same Undo as the log).
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     setVersion((v) => v + 1);
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -415,22 +418,20 @@ export function PartyGroups({
     // With one group left, the database makes everyone the party again.
     const after = new Map(members).set(marcher.id, result.value);
     const together = !isSplit(groupsOf(after, marchers.map((m) => m.id)));
-    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', marcher.id) });
+    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', result.target) });
   }
 
   /** Join up: one group joins another, at once, with Undo. */
   async function join(from: number, into: number) {
     if (busy) return;
     setJoining(false);
-    // One of the joining group (#711): Undo takes back this join, not another group's.
-    const joiner = groups.find((g) => g.number === from)?.ids[0] ?? '';
     setBusy(true);
     const result = await runCommand(registry, db, user, joinUp, { campaignId: campaign.id, together: true, from, into });
     setBusy(false);
     setVersion((v) => v + 1);
     if (!result.ok) return show({ text: result.message, error: true });
     const text = groups.length <= 2 ? 'Joined up: the party is together again' : `${groupName(from)} joined ${groupName(into)}`;
-    show({ text, onUndo: () => void undoNewest('party.joinUp', joiner) });
+    show({ text, onUndo: () => void undoNewest('party.joinUp', result.target) });
   }
 
   // Wilderness day on a landscape tablet (06, S7): the GM's day controls left, the location view and marching order

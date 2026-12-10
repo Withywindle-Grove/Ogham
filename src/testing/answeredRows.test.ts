@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand } from '../core/commands.ts';
 import { findLatestChange, undoLatest } from '../core/undo.ts';
+import { CAMP_TRAVEL_GROUP_ROW_CASES } from './answeredRows/campTravelGroups.ts';
 import { CHARACTER_ROW_CASES } from './answeredRows/characters.ts';
 import { CLOCK_AND_SESSION_ROW_CASES } from './answeredRows/clockAndSessions.ts';
 import { INVENTORY_ROW_CASES } from './answeredRows/inventory.ts';
@@ -19,6 +20,7 @@ const CASES: RowCase[] = [
   ...CHARACTER_ROW_CASES,
   ...PLACE_ROW_CASES,
   ...REQUEST_ENCOUNTER_CHECK_ROW_CASES,
+  ...CAMP_TRAVEL_GROUP_ROW_CASES,
 ];
 
 const registry = createAppRegistry();
