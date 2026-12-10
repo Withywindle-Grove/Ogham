@@ -4,6 +4,7 @@ loop: the Magic tab, loop 9d of four (mt-1): spell effects
 parent: #978
 rulings: docs/design/rulings/magic-tab-a-2026-12-10.md (mt-3, mt-7, mt-8, mt-19, mt-30, mt-38 findings 2 and 4). Read with them: pp-17, pp-25, pp-26 (caps, the GM's + Status, the caster on a status), MG6 (a spell that brings light), G-53 (items that put a condition), G-135 (monster kinds spells read), and the specs of loops 9a to 9c (docs/specs/magic-tab-read-and-cast.md, magic-tab-memorise-and-pray.md, magic-tab-spell-books.md)
 intents: docs/intents/magic-tab-2026-12-10.md
+tickets: SE-1 #1002, SE-2 #1003, SE-3 #1004, SE-4 #1005, SE-5 #1006 (filed 2026-12-10 after Francis approved the breakdown; native blocked-by links; each a sub-issue of the parent). SE-1 = Home One.
 mockups: december/84-magic-tab-sitting-a.html (page 84), approved 2026-12-10. This loop builds 84-F1's "What it does in play" part, 84-F2, and the Running now tile of 84-A1 and 84-B1 for every running spell (loop 9a showed only a lit light, its ⚑ B1). The PC does not differ from the tablet; the phone shows 84-F2 as a sheet from the foot
 when: after loop 9a is merged to `main` (the tab and the spell sheet). It shares no screen with 9b or 9c, so it may build beside them where no file is shared
 migrations: one (the cast puts its status on party members in the same request). It runs on Home One, never in a cloud thread

@@ -4,6 +4,7 @@ loop: the Magic tab, loop 9b of four (mt-1): memorise and pray, with the patron'
 parent: #976
 rulings: docs/design/rulings/magic-tab-a-2026-12-10.md (mt-5, mt-18, mt-26, mt-28, mt-29, mt-31 to mt-35, mt-37, mt-38). Read with them: mp-1 to mp-5, mm-4, mm-5 (the built Prepare, Same as yesterday, the GM's rest prompt), fsr-1 to fsr-10 (the first spells), a5-1, a5-3 (`duplicates`, `recover`, the magic chapter), pt-1 to pt-8 (patrons), and loop 9a's spec (docs/specs/magic-tab-read-and-cast.md)
 intents: docs/intents/magic-tab-2026-12-10.md
+tickets: MP-1 #989, MP-2 #990, MP-3 #991, MP-4 #992, MP-5 #993, MP-6 #994 (filed 2026-12-10 after Francis approved the breakdown; native blocked-by links; each a sub-issue of the parent). MP-1 = Home One.
 mockups: december/84-magic-tab-sitting-a.html (page 84), approved 2026-12-10. This loop builds 84-C1, 84-C2, 84-D1, 84-D2 (its withheld level now comes from the penalty, mt-34), 84-N1, 84-N1b, 84-N2, 84-N2b, 84-N3 and 84-P2. The PC does not differ from the tablet
 when: after loop 9a is merged to `main` (its tab, tiles and readers are this loop's base)
 migrations: one (the patron's standing on the character; and the memorised way of a reversible spell if the stored list's check refuses it). It runs on Home One, never in a cloud thread

@@ -4,6 +4,7 @@ loop: the Magic tab, loop 9c of four (mt-1): spell books
 parent: #977
 rulings: docs/design/rulings/magic-tab-a-2026-12-10.md (mt-1, mt-3, mt-5, mt-6, mt-37, mt-38). Read with them: cr-13, cr-25 (the spell book written by First spells), fsr-1 to fsr-10 (the first spells), E42 (`scrollCopy`), G-17 (spell books, the copy chance), and the specs of loops 9a and 9b (docs/specs/magic-tab-read-and-cast.md, docs/specs/magic-tab-memorise-and-pray.md)
 intents: docs/intents/magic-tab-2026-12-10.md
+tickets: SB-1 #995, SB-2 #996, SB-3 #997, SB-4 #998, SB-5 #999, SB-6 #1000, SB-7 #1001 (filed 2026-12-10 after Francis approved the breakdown; native blocked-by links; each a sub-issue of the parent). SB-2 = Home One; SB-1 expand, SB-7 contract.
 mockups: december/84-magic-tab-sitting-a.html (page 84), approved 2026-12-10. This loop builds 84-E1, 84-E2 and 84-E3, and fills 84-C2 (the book not at hand, drawn for loop 9b) with the real state of the books. The PC does not differ from the tablet; the phone shows each sheet from the foot, as 84-P2
 when: after loop 9b is merged to `main` (Memorise reads "the book at hand", which this loop makes real)
 migrations: one (the spell book becomes a list of books). It runs on Home One, never in a cloud thread
