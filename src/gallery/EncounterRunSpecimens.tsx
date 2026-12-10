@@ -3,7 +3,9 @@
 // puts Start encounter on the card, so the page opens it by itself over a plain page, against the stand-in database,
 // as a GM. An invented setting ("Fen Rules"), its words and its names; nothing here is any book's.
 //   ?encounterRun=1      the four steps, the other side "Lurkers"; Wren the caller (+1), Ash the party's highest (+2) (65-4 A, 65-6 A)
-//   ?encounterRun=long   the same, with no short name and a 44-letter name: the answers stand one under another
+//   ?encounterRun=long   the same, with no short name and a 45-letter name: the answers stand one under another; and
+//                        no encounter rules in the setting, so "Encounter" in the counter is plain words (78-5 A)
+// Every other state has the setting's encounter rules (encounter steps, ET3; 78-1, 78-3): "Encounter" opens them.
 //   ?encounterRun=yards  Distance outdoors, in yards, opening at 65 (65-4 B)
 //   ?encounterRun=b      no caller, Ash and Moss sharing the highest, a three-row reaction table (65-6 B)
 //   ?encounterRun=wordy  Actions with long words, so a phone's sheet scrolls under its pinned foot (65-12 D)
@@ -12,13 +14,32 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Filled } from '../modules/library/fills.ts';
 import type { EncounterStep, ReactionRow } from '../modules/expedition/encounterSequence.ts';
+import type { EncounterRules } from '../modules/library/encounterRules.ts';
 import { EncounterRun, type EncounterRunProps } from '../app/EncounterRun.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 
 /** The waiting encounter the page's run answers (the harness adds it to the campaign). */
 export const LAYOUT_RUN_ENCOUNTER = 'waiting-layout-run';
 
-/** A 44-letter name with no short name (65-5 B, 65-13 A). */
+/** The setting's encounter rules (invented words), as the reader gives them: two pages on a phone (78-3, 78-P3). */
+const RULES: EncounterRules = {
+  blocks: [
+    { kind: 'p', text: 'An encounter begins when the party and others first notice each other. Play it in this order.' },
+    { kind: 'h', text: 'The order of an encounter' },
+    { kind: 'list', items: ['Surprise. Each side rolls to see if it is caught unawares.', 'Distance. How far apart the sides are.', 'Initiative. Each side rolls; the higher acts first.', 'Reaction. The GM rolls for the others’ mood.'], numbered: false },
+    { kind: 'h', text: 'Light and surprise' },
+    { kind: 'p', text: 'A party that carries a light can never surprise anyone in the dark.' },
+    { kind: 'h', text: 'What the others do' },
+    { kind: 'p', text: 'Roll two dice and read the mood: low is hostile, high is friendly. A party that offers food or coin adds 1.' },
+    { kind: 'h', text: 'Moving off' },
+    { kind: 'p', text: 'A side that is not surprised may slip away before the first round, if it is not seen.' },
+    { kind: 'h', text: 'Ending an encounter' },
+    { kind: 'p', text: 'An encounter ends when either side leaves, flees or falls.' },
+  ],
+  source: 'Fen Almanac, pp. 40 to 41', // words: names
+};
+
+/** A 45-letter name with no short name (65-5 B, 65-13 A). */
 export const LONG_OTHER_NAME = 'The Old Ferrywarden of the Nine Drowned Tides'; // words: names
 
 // words: names
@@ -123,6 +144,7 @@ export function EncounterRunLayoutPage({ state, db, gm, campaignId }: { state: s
             steps={stepsOf(state)}
             otherName={state === 'long' ? LONG_OTHER_NAME : 'Lurkers'}
             party={state === 'b' ? PARTY_B : PARTY_A}
+            rules={state === 'long' ? null : RULES}
             onEnd={() => setOpen(false)}
           />
         ) : (

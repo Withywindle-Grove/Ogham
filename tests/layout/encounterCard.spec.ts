@@ -73,7 +73,7 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await start.click();
-        await expect(page.getByRole('dialog', { name: /An encounter, 1 of 4/ })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: /Encounter, stage 1 of 4/ })).toBeVisible();
       });
 
       // Purpose (65-7 A, 65-11 B): after a run the results line stands where Start encounter stood, in bold ink, inside the

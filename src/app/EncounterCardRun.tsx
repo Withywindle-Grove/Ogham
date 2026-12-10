@@ -7,7 +7,8 @@
 //   * the run's steps (the sequence reader, EN1), the other side's name, and the party for the Actions sheet's Modifier
 //     lines (SB-6): the encounter's group's characters with their filled values, and the caller;
 //   * while the party plays Point to point, the Area it stands in, read again after each change, so the Distance sheet's
-//     unit and roll follow the Area (EB3, `distanceModeOf`; 69-7).
+//     unit and roll follow the Area (EB3, `distanceModeOf`; 69-7);
+//   * the setting's encounter rules, which the counter's "Encounter" opens (encounter steps, ET3; es-3).
 // Start encounter writes nothing by itself (EN2): it opens the first sheet.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
@@ -25,6 +26,7 @@ import type { ReadTable } from '../modules/expedition/tables.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { encounterRulesOf } from './encounterRulesOf.ts';
 import { EncounterRun } from './EncounterRun.tsx';
 import { encounterPiecesOf, type EncounterCardLoop, type StatBlockRef } from './EncounterWaiting.tsx';
 import { characterFigures } from './fromSetting.ts';
@@ -160,6 +162,7 @@ export function EncounterLoop({
     return encounterSequence({ rulesSets, mode: distanceMode, tables: encounterTablesOf(setting) });
   }, [setting, mode, area]);
   const order = useMemo(() => answerOrder(steps), [steps]);
+  const rules = useMemo(() => encounterRulesOf(setting), [setting]);
 
   const openRun = (card: WaitingCard, otherName: string) => {
     const mine = answers.filter((a) => a.encounterId === card.encounter.id);
@@ -208,6 +211,7 @@ export function EncounterLoop({
       steps={open.steps}
       otherName={open.otherName}
       party={party}
+      rules={rules}
       onEnd={ended}
       onChanged={changed}
     />
