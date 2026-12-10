@@ -7,7 +7,7 @@
 //   * Undo marks an answer undone (a reversing event); Back on a sheet uses that same Undo.
 //   * check.dismiss (G-225, enc-10): a due encounter check dismissed, by its shown name; the GM's line alone.
 // The lines' words are built in core's log wording (src/core/events.ts) from the event alone.
-import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 
 /** The steps an answer can be for. */
@@ -87,12 +87,16 @@ const answerStep = (db: Db, input: StepInput, kind: EncounterStepKind, answer: s
     toEncounterAnswer,
   );
 
+/** The row a step of the run answers (FX3-15, #940): its own answer, which Back and the closing toast undo. */
+const onAnswer = (answer: EncounterAnswer): ChangeTarget => ({ table: 'encounter_answers', id: answer.id });
+
 /** The words for a distance that isn't a whole number of 0 or more (the database says the same). */
 export const DISTANCE_REFUSED = 'The distance is a whole number, 0 or more.';
 
 /** Surprise (enc-3): who was surprised. Its line is every member's (a split party: the encounter's group's). */
 export const answerSurprise = defineCommand({
   name: 'encounter.surprise',
+  wrote: (_input, answer: EncounterAnswer) => onAnswer(answer),
   target: (input: StepInput & { answer: SurpriseAnswer }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => answerStep(db, input, 'surprise', input.answer),
@@ -101,6 +105,7 @@ export const answerSurprise = defineCommand({
 /** Distance (enc-5, enc-23): a whole number, 0 or more, and the unit as shown. Its line is the members' too. */
 export const answerDistance = defineCommand({
   name: 'encounter.distance',
+  wrote: (_input, answer: EncounterAnswer) => onAnswer(answer),
   target: (input: StepInput & { distance: number; unit: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input) => {
@@ -112,6 +117,7 @@ export const answerDistance = defineCommand({
 /** Initiative (enc-20): who won. Its line is the members' too. */
 export const answerInitiative = defineCommand({
   name: 'encounter.initiative',
+  wrote: (_input, answer: EncounterAnswer) => onAnswer(answer),
   target: (input: StepInput & { answer: InitiativeAnswer }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => answerStep(db, input, 'initiative', input.answer),
@@ -120,6 +126,7 @@ export const answerInitiative = defineCommand({
 /** The reaction (enc-6, enc-14): the reaction row's result. The GM's alone, record and line. */
 export const answerReaction = defineCommand({
   name: 'encounter.reaction',
+  wrote: (_input, answer: EncounterAnswer) => onAnswer(answer),
   target: (input: StepInput & { result: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => answerStep(db, input, 'reaction', input.result),
@@ -132,6 +139,7 @@ export const answerReaction = defineCommand({
  */
 export const dismissCheck = defineCommand({
   name: 'check.dismiss',
+  wrote: (_input, dismissal: CheckDismissal) => ({ table: 'check_dismissals', id: dismissal.id }),
   target: (input: { campaignId: string; checkKey: string; name: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) =>

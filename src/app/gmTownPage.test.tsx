@@ -2,8 +2,8 @@
 // The town on the GM's place page (loop 5b piece E, TC1; spec docs/specs/town-rest.md, "Piece E" and seam 1; rulings
 // l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, with page 23 LA1 winning). Invented town and words only, on the
 // stand-in database. In plain words:
-//   * in Reedmouth, a town from a pack, the GM gets the place page: the rule's button, "From the book, for the GM",
-//     the Calls line and the picture's row each once; "Overview" reads Safe and the cost of living; the town's facts
+//   * in Reedmouth, a town from a pack, the GM gets the place page: the rule's button (no "From the book, for the GM":
+//     its pieces say the book's words, fx3-10), the Calls line and the picture's row each once; "Overview" reads Safe and the cost of living; the town's facts
 //     and "About the town" are not on the card (they are in Knowledge); the watch's box is the card's last part;
 //   * a Tables row carries the table's mark and its name in the regular weight's class;
 //   * a town with no watch, no facts and no tables draws no box, no Tables card and no empty Overview;
@@ -120,15 +120,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the town on the GM's place page (piece E, TC1)", () => {
-  // Purpose (story 3): in Reedmouth the card is the place's card as built: its rule's button, the book's row, the Calls
-  // line and the picture's row, each once, and Move on.
+  // Purpose (story 3): in Reedmouth the card is the place's card as built: its rule's button, the Calls line and the
+  // picture's row, each once, and Move on; no book fold, as its pieces say the book's words (fx3-10).
   it("draws the place card's parts once each, in a town", async () => {
     const { trip, row } = await inTown(REEDMOUTH, 'safe', true);
     page(trip, row);
     expect(await screen.findByRole('heading', { name: 'Reedmouth', level: 2 })).toBeTruthy();
     expect(await screen.findAllByRole('button', { name: /^The watch comes/ })).toHaveLength(1);
-    expect(await screen.findAllByRole('button', { name: /From the book, for the GM/ })).toHaveLength(1);
     expect(await screen.findAllByRole('button', { name: /^Calls to adventure/ })).toHaveLength(1);
+    // fx3-10 (page 77, 77-H1): Reedmouth's pieces say the book's words and no row is left for the fold, so no fold.
+    expect(screen.queryByRole('button', { name: /From the book, for the GM/ })).toBeNull();
     // The picture's row, loaded or failed (piece L: the stand-in's file never loads): its one row and its one eye.
     expect(document.querySelectorAll('.place-page__piece--picture')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Show players the picture' })).toHaveLength(1);
@@ -144,7 +145,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     page(trip, row);
     const overview = await screen.findByRole('group', { name: 'Overview' });
     expect(overview.textContent).toBe('Overview. Safe. Living: Comfortable, 2 herons a day.');
-    await screen.findByRole('button', { name: /From the book, for the GM/ });
+    await screen.findByRole('button', { name: /^Calls to adventure/ });
     expect(within(card()).queryByText(/Warden Halewyn/)).toBeNull();
     expect(within(card()).queryByText('About the town')).toBeNull();
     expect(within(card()).queryByText('The Wardens’ grip')).toBeNull();

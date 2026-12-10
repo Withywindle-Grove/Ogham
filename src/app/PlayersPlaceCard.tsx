@@ -5,7 +5,7 @@
 //   PlayersAreaCard, the right column's card: the Area's name as its heading only once the group was shown the Area (no
 //     stand-in heading), then the other Locations of the Area the group knows, each with its number ("2. The Wreck")
 //     and, under it on one line, the first piece the group was shown there (ppf-4, as PL1b draws it); a tap opens its
-//     shown pieces in the standard sheet, p4s-4. Nothing to show: no card. "What everyone knows" and the Rules row left
+//     shown pieces in the standard sheet, p4s-4. No other known Location: no card, heading or not (fx3-5; 77-B1). "What everyone knows" and the Rules row left
 //     it for the Location's card (sf-10; page 44, PS1, approved 2026-11-26).
 //   PlayersLocationCard, the left column's card (PL1b, PL1c, PL1d): the trail of shown names, "1. The Jetty", the rule's
 //     icon button and the small picture button at the right of the head, then "What everyone knows" and "Rules" side by
@@ -32,8 +32,9 @@ import { SectionWords } from './PlaceFacts.tsx';
 import { PlaceRuleButtons, usePlayersRules } from './PlaceRules.tsx';
 import './PlayersPlaceCard.css';
 
-/** Whether the Area's card has anything to show (a heading or another known Location). */
-export const areaCardShows = (card: PlayersPlaceCard | null): boolean => !!card && (card.area !== null || card.known.length > 0);
+/** Whether the Area's card has anything to show: another known Location. With none, no card, not even the Area's
+ * heading, which only repeats the map's title (fx3-5, F-006; page 77, 77-B1). */
+export const areaCardShows = (card: PlayersPlaceCard | null): boolean => !!card && card.known.length > 0;
 
 /**
  * The shown pieces in the book's format (p2p-24; PL1b): the description first, its words that name another shown piece

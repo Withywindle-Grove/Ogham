@@ -266,4 +266,10 @@ describe('a field from a table that sets the alignment (cs-3, G-89: the knightâ€
     expect(alignmentSetProblem(set, 'lantern', rows, 'lantern warden', 'leaning')).toBeNull();
     expect(alignmentSetProblem(null, 'Mire', rows, 'lantern warden', 'leaning')).toBeNull();
   });
+
+  // Purpose (#905, arch2-7): a field whose layout names the table by an id it had before (its `replaces`) is still asked from it.
+  it('finds a renamed table by its old id', () => {
+    const renamed = { ...lodges, packEntryId: 'warden-lodges', data: { ...lodges.data, replaces: ['fen-lodges'] } };
+    expect(tableFields(fields, from, [renamed]).map((f) => f.key)).toEqual(['oath']);
+  });
 });

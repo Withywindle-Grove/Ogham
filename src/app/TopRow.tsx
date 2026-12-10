@@ -42,6 +42,7 @@ export function TopRow({
   logTab = false,
   standard = false,
   named = false,
+  worded = false,
   children,
   catchingUp,
   bare = false,
@@ -83,6 +84,12 @@ export function TopRow({
    * place (the GM's view as the player: page 32, M3c, M3j; pg32-2).
    */
   named?: boolean;
+  /**
+   * With `standard` and `back`: the back link in words, the Pack tab's own part ("‹ Wren’s pack", `.top-row__back`),
+   * at the start on a phone too, in ≡'s place; a long name ends in "…" on screen, and its spoken name is whole,
+   * "Back to Wren’s pack" (the Party stash, fx3-8, frame 77-F1). The ⋯ stays as `drawer` trims it.
+   */
+  worded?: boolean;
   /** The screen's own ⋯ options, shown first. */
   children?: ReactNode;
   /**
@@ -183,8 +190,12 @@ export function TopRow({
     ) : null;
     return (
       <div ref={row} className="top-row top-row--standard">
-        <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${campaign && !withDrawer ? ' top-row__lead--worded' : ''}`}>
-          {withDrawer ? (
+        <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${(campaign && !withDrawer) || (worded && back) ? ' top-row__lead--worded' : ''}`}>
+          {worded && back ? (
+            <button type="button" className="button-quiet top-row__back" aria-label={`Back to ${back}`} onClick={onBack}>
+              ‹ {back}
+            </button>
+          ) : withDrawer ? (
             <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} bare />
           ) : campaign ? (
             <button type="button" className="button-quiet top-row__back" onClick={onBack}>

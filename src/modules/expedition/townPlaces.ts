@@ -5,7 +5,7 @@
 // (town.showPlace) and Open / Closed (town.openPlace) are each one Verbose log line with Undo (the old value back).
 // Where the party is for the screen: each group's current place in the newest expedition, under way or ended (after
 // End expedition the party stays where it is, dt-2), so the screen works in town and in Downtime too.
-import { defineCommand, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
@@ -16,6 +16,9 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town';
 
 type Change = { campaignId: string; place: Place; entry: TownPlaceRef };
+
+/** The town's own row (FX3-15, #938; #711): its list of places is a field of it, so Undo on it leaves another town's. */
+const townListRow = (input: Change): ChangeTarget => ({ table: 'places', id: input.place.id });
 
 /**
  * The key of the id a renamed place in town was made with in the campaign (#533); null when it has had no other id, or was
@@ -65,6 +68,7 @@ export const showTownPlace = defineCommand({
   log: 'verbose',
   target: (input: Change & { shown: boolean; others?: readonly Change['entry'][]; alsoShow?: { visitId: string; pieceId: string } | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => townListRow(input),
   run: async (db, _user, input) => {
     const made = input.shown ? await madeKeyOf(db, input) : ok(null);
     if (!made.ok) return made;
@@ -82,6 +86,7 @@ export const openTownPlace = defineCommand({
   log: 'verbose',
   target: (input: Change & { open: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => townListRow(input),
   run: (db, _user, input) => writeTown(db, input, { open: input.open }),
 });
 

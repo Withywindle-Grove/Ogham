@@ -2,7 +2,7 @@
 // frames IM1 and IM1b, approved 2026-11-18 with fixes), in a real browser on the layout page's Rules library. The .zip
 // is read by the browser's own unpacking, as on a GM's device. What it checks, in plain words:
 //   * a bundle with every picture: no panel, the import's card "Saltwick Island is in your library." (FX2-15, 72-H2);
-//   * a bundle with one picture missing: the Side sheet names it with what it costs, "Add it…" is a 44 px target, the
+//   * a bundle with one picture missing: the sheet names it with what it costs, "Add it…" is a 44 px target, the
 //     words line up under the ticked rows', nothing scrolls sideways and axe finds no serious problem;
 //   * long names (a long pack name, a long path) wrap inside the sheet at 375 px;
 //   * in light and dark, on a phone and a tablet. Saves `test-results/layout-screens/pack-bundle-*.png`.
@@ -59,7 +59,8 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose (IM1b): a missing picture is named in the Side sheet with its one consequence and "Add it…".
+      // Purpose (IM1b; FX3-3, #813): a missing picture is named in the sheet with its one consequence and "Add it…"; the
+      // sheet is the centred card on a tablet and rises from the foot on a phone (never the Side panel at the right).
       test('a picture missing: the sheet names it, with Add it…', async ({ page }) => {
         await importBundle(page, { 'saltwick-island.pack.json': pack('Saltwick Island', 'images/map-beach.png'), 'images/map-harbour.png': PIXEL });
         const sheet = page.getByRole('dialog', { name: 'Imported: Saltwick Island' });
@@ -75,8 +76,10 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.dialog')).toEqual([]);
         // (Audit 4) IM1b draws "Add it…" at the sheet's foot: the button sits at the sheet's bottom, not under the rows.
-        const card = await page.locator('.dialog--side').boundingBox();
+        const card = await sheet.boundingBox();
         expect(card!.y + card!.height - (add!.y + add!.height)).toBeLessThanOrEqual(32);
+        if (size.width >= 700) expect(Math.abs(card!.x + card!.width / 2 - size.width / 2), 'centred').toBeLessThanOrEqual(1);
+        else expect(Math.abs(card!.y + card!.height - size.height), 'from the foot').toBeLessThanOrEqual(1);
         // "Add it…" takes the picture, and the sheet closes with the toast (the import's card stays under it).
         await sheet.getByLabel('Choose the missing picture: images/map-beach.png').setInputFiles({ name: 'IMG_0042.png', mimeType: 'image/png', buffer: Buffer.from(PIXEL) });
         await expect(page.getByText('Saltwick Island imported, with 2 maps.')).toBeVisible();

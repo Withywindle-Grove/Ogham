@@ -62,6 +62,8 @@ export const moveOn = defineCommand({
   log: 'simple',
   target: (input: MoveOnInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // The group's new visit (FX3-15, #938), as Where now?'s.
+  wrote: (_input, moved: MovedOn) => (moved.id ? { table: 'group_places', id: moved.id } : null),
   run: async (db, _user, input): Promise<CommandResult<MovedOn>> => {
     if (!Number.isInteger(input.turns) || input.turns < 1 || !Number.isInteger(input.seconds) || input.seconds < 1) {
       return failed('A move takes a whole number of turns, 1 or more.');
@@ -108,6 +110,7 @@ export const openWay = defineCommand({
   log: 'simple',
   target: (input: OpenWayInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, opened: { id: string }) => ({ table: 'way_states', id: opened.id }),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
     const label = input.label.trim();
     const { data, error } = await db.rpc('open_way', { campaign: input.campaignId, pack: input.packId, route: input.route, ...(label ? { label } : {}) });
