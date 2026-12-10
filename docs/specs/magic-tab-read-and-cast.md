@@ -201,7 +201,7 @@ At the table, a caster's player cannot see at a glance how much magic is left to
 
 ## Further Notes
 
-**Seams** (to agree with Francis): three existing seams, no new one: A the pure readers, B the drawn screens, C the real-browser layout suite.
+**Seams** (agreed by Francis 2026-12-10, card "Yes, the three seams"): three existing seams, no new one: A the pure readers, B the drawn screens, C the real-browser layout suite.
 
 **⚑ for sitting B** (each with a lean):
 
