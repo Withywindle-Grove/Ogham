@@ -5260,6 +5260,41 @@ export function createFakeDb(): FakeWorld {
     return { data: row.id, error: null };
   }
 
+  // Like public.move_line (SB-6b, #888): a move in one call, run as the mover. A same-name stack takes it (move_into_stack);
+  // else part of a stack is split off (splitLine) and the copy handed over, or the whole line is; the access rules judge
+  // the hand-over as an update. Answers the line moved (or the stack joined) as the mover reads it; no row when nothing
+  // matched a whole line, a refusal when the part split off could not be handed over.
+  async function moveLine(args: Row, tag: string | null): Promise<Result> {
+    const tagged = (table: keyof FakeWorld['tables']) => {
+      const query = db.from(table);
+      if (tag) query.headers.set('x-grimoire-command', tag);
+      return query;
+    };
+    const joined = joinRpcs.move_into_stack!(args, readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {})));
+    if (joined.error) return joined;
+    if (typeof joined.data === 'string') return (await tagged('inventory_lines').select('*').eq('id', joined.data)) as Result;
+    const whole = args.whole === true;
+    const seenVersion = args.seen_version === undefined || args.seen_version === null ? undefined : Number(args.seen_version);
+    let moving = String(args.line);
+    if (!whole) {
+      const made = await splitLine(moving, Number(args.how_many), tag, seenVersion);
+      if (made.error) return made;
+      moving = String(made.data);
+    }
+    const patch = {
+      actor_id: args.to_actor ?? null,
+      location_id: args.to_location ?? null,
+      container_line_id: args.to_container ?? null,
+      equipped: false,
+      ...(whole && seenVersion !== undefined ? { version: seenVersion } : {}),
+    };
+    const moved = (await tagged('inventory_lines').update(patch).eq('id', moving).select('*')) as Result;
+    if (moved.error) return moved;
+    const rows = Array.isArray(moved.data) ? moved.data : [];
+    if (rows.length === 0 && !whole) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+    return { data: rows, error: null };
+  }
+
   // Like cast_spell (dec-8 piece A): one casting of a ready spell spent (1) or given back (-1), never more than the
   // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play).
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
@@ -5737,6 +5772,7 @@ export function createFakeDb(): FakeWorld {
             if (name === 'pack_for_players') return packForPlayers(args);
             if (name === 'log_names') return logNames(args);
             if (name === 'split_inventory_line') return splitLine(String(args.line), Number(args.how_many), tag, args.seen_version as number | undefined);
+            if (name === 'move_line') return moveLine(args, tag);
             if (name === 'use_ability') return markAbilityUse(args, tag);
             if (name === 'cast_spell') return castSpellRpc(args, tag);
             if (name === 'set_spells') return setSpellsRpc(args, tag);

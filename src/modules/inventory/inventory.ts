@@ -542,31 +542,26 @@ export const moveItem = defineCommand({
     const version = meta?.seenVersion === undefined ? given.line.version : Math.max(meta.seenVersion, given.line.version ?? meta.seenVersion);
     const input = version === given.line.version ? given : { ...given, line: { ...given.line, version } };
     if (!isWholeCount(input.qty) || input.qty > input.of) return failed(`How many must be a whole number from 1 to ${input.of}.`);
-    // A same-name stack where it lands takes it (Q2, sw-6): part of a stack is counted over, a whole line merged in
-    // and removed, the log keeping its copy (sw-9). Nothing joined: moved as before.
-    const joined = await joinedLine(
-      db.rpc('move_into_stack', {
-        line: input.line.id,
-        how_many: input.qty,
-        to_actor: input.to.actorId as string,
-        to_location: input.to.locationId as string,
-        to_container: (input.containerLineId ?? null) as string,
-        ...(input.line.version !== undefined ? { seen_version: input.line.version } : {}),
-      }),
-      db,
-    );
-    if (joined !== null) return joined;
-    const placed = { ...carrierColumns(input.to), container_line_id: input.containerLineId ?? null, equipped: false };
-    if (input.qty === input.of) {
-      const moved = await changeLine<LineRow>(db, input.line, placed, COLUMNS, requestIdOf(meta));
-      return moved.ok ? ok(toLine(moved.value)) : moved;
-    }
-    // Part of a stack: the rest stays; a copy with the moved count goes (split in one database step on this
-    // carrier, then handed over, so the access rules check the giving like any other move).
-    const made = await splitLine(db, input.line, input.qty);
-    if (!made.ok) return made;
-    const moved = await changeLine<LineRow>(db, { id: made.value }, placed, COLUMNS, requestIdOf(meta));
-    return moved.ok ? ok(toLine(moved.value)) : moved;
+    // One request (SB-6b, public.move_line): a same-name stack where it lands takes it (Q2, sw-6: part of a stack is
+    // counted over, a whole line merged in and removed, the log keeping its copy, sw-9); nothing joined, the whole line
+    // is handed over, or part of a stack is split off on this carrier and that copy handed over, so the access rules
+    // check the giving like any other move. It answers the line as the person sees it.
+    const whole = input.qty === input.of;
+    const { data, error } = await db.rpc('move_line', {
+      line: input.line.id,
+      how_many: input.qty,
+      whole,
+      to_actor: input.to.actorId as string,
+      to_location: input.to.locationId as string,
+      to_container: (input.containerLineId ?? null) as string,
+      ...(input.line.version !== undefined ? { seen_version: input.line.version } : {}),
+    });
+    if (error) return fromError(error);
+    const row = (Array.isArray(data) ? data[0] : data) as unknown as LineRow | null | undefined;
+    if (row) return ok(toLine(row));
+    // Nothing matched: why, as a change to the line says it (changeLine).
+    const why = await noLineWhy(db, input.line.id, requestIdOf(meta));
+    return why.ok ? notAllowed() : why;
   },
 });
 
