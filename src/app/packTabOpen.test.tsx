@@ -91,7 +91,7 @@ async function openAsSam() {
 
 describe("the Pack tab's open (#815)", () => {
   // Purpose 1.
-  it.fails("asks for the campaign's settings at the tap, while its own store read is still out", async () => {
+  it("asks for the campaign's settings at the tap, while its own store read is still out", async () => {
     const user = await openAsSam();
     // The Pack tab's own store read gets no answer yet.
     const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
@@ -110,7 +110,7 @@ describe("the Pack tab's open (#815)", () => {
   });
 
   // Purpose 2.
-  it.fails('keeps the setting rules when the window comes back with nothing changed', async () => {
+  it('keeps the setting rules when the window comes back with nothing changed', async () => {
     const user = await openAsSam();
     const sent = reads();
     await act(async () => void window.dispatchEvent(new Event('focus')));

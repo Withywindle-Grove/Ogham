@@ -236,8 +236,18 @@ function PackTab({
   // tab's own answer (the switches) reads nothing more.
   const storedLines = stored && !stored.failed ? stored.lines : null;
   const [outside, setOutside] = useState<{ setting: CampaignSetting; mode: EncumbranceMode; rechargeDefault: boolean } | 'error' | null>(null);
+  // Asked for at the tap, beside the store's reads, not after them (#815): the tab waits for one round, not two. The
+  // store's first lines read nothing more (the read out is for them); each later answer, or one after a failed read,
+  // reads them again (set while rendering, React's way to adjust state to what changed).
+  const onStore = stored !== undefined;
+  const [settingsFor, setSettingsFor] = useState<{ lines: readonly InventoryLine[] | null; hadLines: boolean; round: number }>({ lines: storedLines, hadLines: storedLines !== null, round: 0 });
+  if (settingsFor.lines !== storedLines) {
+    const again = storedLines !== null && (settingsFor.hadLines || outside === 'error');
+    setSettingsFor({ lines: storedLines, hadLines: settingsFor.hadLines || storedLines !== null, round: settingsFor.round + (again ? 1 : 0) });
+  }
+  const settingsRound = settingsFor.round;
   useEffect(() => {
-    if (!storedLines) return;
+    if (!onStore) return;
     let current = true;
     Promise.all([loadCampaignSetting(db, user.id, campaign.id), loadInventorySettings(db, campaign.id)]).then(
       ([setting, settings]) => {
@@ -248,7 +258,7 @@ function PackTab({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, storedLines]);
+  }, [db, user.id, campaign.id, onStore, settingsRound]);
   const storeLoaded = useMemo((): Loaded | null | 'error' => {
     if (!stored) return null;
     if (stored.failed || outside === 'error') return 'error';
