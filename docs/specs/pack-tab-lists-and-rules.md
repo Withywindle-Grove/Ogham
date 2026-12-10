@@ -1,7 +1,7 @@
 ---
 status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the first of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams and sitting B wait for Francis (Further Notes)
 loop: the Pack tab, loop 10a of four (pt-2): the tab, lists and rules. Then 10b make, give, reveal, divide and the purse; 10c encumbrance in detail; 10d item condition
-parent: (filled when the parent issue is opened)
+parent: #1008
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1 to pt-53; the proposals pt-3 to pt-12 stand with page 85's approval, pt-53). Read with them: la-4 (a button group), la-9 (the Pack tab's bento, 79-9 C), la-1 to la-6 (button fill, groups, toast), pir-1 to pir-3 (item rows, #867), F-021 (weight column, sort), mt-10 (every item pinnable), mt-17, mt-21 (the top bar), mt-37 (the plain ✕), pin-2 (pins, 2026-11-15)
 intents: docs/intents/pack-tab-2026-12-10.md
 tickets: (filed after `/to-tickets`)
