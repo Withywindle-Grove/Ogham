@@ -46,6 +46,7 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-19 | 84-F1: "approved content (final format tbd using the lateste design and formatting standards for the app)" | The spell sheet's content is approved; its format follows the book format of the day when built |
 | mt-20 | 84-J: "i like gems - flames is interesting but not perfect, show me 5 alternatives for flames" | Frame 84-K: K1 candles, K2 flame in a ring, K3 flame in a gem, K4 lanterns, K5 embers; ⚑ 6 now J1 or one of 84-K |
 | mt-21 | 84-B1, the name, chip and class: "Center this" | Centred in the top bar, where the title was |
+| mt-22 | 84-K, K5 embers: "show me this side by side with glowing diamonds, glowing suns, glowing moons" | Frame 84-L: L1 embers, L2 glowing diamonds, L3 glowing suns, L4 glowing moons |
 
 ## ⚑ Open
 
