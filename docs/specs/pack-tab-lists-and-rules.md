@@ -160,7 +160,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 - **Item pins.** A pin of kind `item`, keyed by the inventory line's key (⚑ B2). `readPins` (`src/modules/characters/playState.ts`) and `PinKind` take the third kind; `pinToAtHand` (`src/modules/characters/pins.ts`) accepts it; a pin whose line is gone is ignored by the readers, as pin-2 rules. Its readers: the Pack tab's At hand group, the Player tab's At hand list, `livePins`.
 - **Add item's table.** A pure reader of every attached pack's items that match the search, the packs ticked and the type: one row an item, its pack's name, its cost as words, its weight, and "you have N" from the character's lines. It replaces Add item's one-pack list; the creation variant (`ShopMode`, `src/app/StartingGear.tsx`) keeps its shop.
 - **The places an added thing can go**: At hand, Carried loose, each container that can take it; the last place chosen on this device first (⚑ B5).
-- **The equipment chapter.** A pure reader over the built chapter tree (`src/modules/library/settingChapters.ts`) and rule text (`readRuleText`): the chapters a pack marks for the Pack tab (⚑ B1), the setting's first, then other packs' under their names; headings as contents.
+- **The equipment chapter.** A pure reader over the built chapter tree (`src/modules/library/settingChapters.ts`) and rule text (`readRuleText`): every rule a pack marks as gear's rules (B1), the setting's first, then other packs' under their names; headings as contents.
 - **The equipment lists.** A pure reader of every attached pack's items by type, in the setting's `itemCategories` order and names (as `gmReference`'s Equipment panel, `src/modules/library/gmReference.ts`, reads them), with each type's columns from the fields its items carry.
 
 ### The screens (seam B; page 85)
@@ -182,7 +182,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 
 ### Pack format (07) and the pack checker (none: data and logic only)
 
-- One new optional field, if sitting B takes ⚑ B1's lean: a rules group marked for the Pack tab. `pack:check` notes an unknown value. Pack pass 2 sets it in the setting pack.
+- One new optional mark (B1): on any rule text (a chapter, a rules part, a rules set's section), naming it as gear's rules. `pack:check` notes an unknown value. Pack pass 2 sets it in every live pack.
 
 ### Not changed
 
@@ -213,7 +213,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 
 **Sitting B** (for Francis; each with a lean):
 
-- **B1, which chapters are the equipment rules.** The setting pack holds its chapters as rule groups; nothing marks which belong on the Pack tab. Lean: a new optional mark on a rules group (07), set by pack pass 2 on the equipment, encumbrance and treasure chapters; until then Equipment rules shows the chapters whose group the setting names "equipment" and the encumbrance rule.
+- **B1, which rules are the equipment rules.** RULED by Francis 2026-12-10, 21:24 UTC: "a mark in the pack anywhere rules pertaining to equipment, encumbrance, treasure or other relevant fields are identified". A new optional mark on any rule text in a pack (a chapter, a rules part, a rules set's section), set by pack pass 2 wherever a rule bears on equipment, encumbrance, treasure or other gear; Equipment rules shows every marked rule, the setting's first, then other packs' under their names. Until a pack is marked, the sheet shows the encumbrance rule and the chapter the setting names "equipment".
 - **B2, what a pin points at.** Lean: one line in the pack (this storm lantern); if the line is dropped or given away, the pin goes quiet.
 - **B3, where the sort is kept.** Lean: on the device, one choice for every character's pack.
 - **B4, Heaviest and containers.** Lean: each thing by itself; a container counts its own empty weight, its things count as their own rows.
