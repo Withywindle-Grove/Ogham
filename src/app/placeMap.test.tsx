@@ -8,7 +8,7 @@
 //   * a file over the limit is refused in the approved words, nothing is added, and the row stays as it was;
 //   * (B14 review, 2026-11-24) after the GM undoes the pack map's tie, the place isn't tied again on its own and "+ Map"
 //     takes the pack's picture with one tap; a tie that hangs or throws gives way to "+ Map".
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -19,7 +19,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { MAP_TOO_LARGE } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS } from './packMapTie.ts';
-import { AddPlaceMap, PlaceMapPart, TIE_WAIT_MS, UNDO_UNREAD_WORDS } from './PlaceMap.tsx';
+import { AddPlaceMap, PlaceMapPart, PlayersMapCard, TIE_WAIT_MS, UNDO_UNREAD_WORDS } from './PlaceMap.tsx';
 
 const harbour = { id: 'p-harbour', name: 'The Drowned Harbour', version: 1 };
 const chart = { title: 'The Drowned Harbour, the harbour chart', file: 'harbour-chart.png' };
@@ -279,6 +279,21 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     expect(maps()[0]).toMatchObject({ visibility: 'gm' });
   });
 
+  // Purpose (FX3-6, fx3-6; frame 77-C1): the GM's map pop-up carries the key of the map's own place, as the page gives
+  // it, number then name.
+  it("the GM's map pop-up lists the key of the map's place", async () => {
+    const keyOf = vi.fn((entryId: string) => (entryId === 'harbour' ? [{ number: '1', name: 'The jetty' }, { number: '2', name: 'The wreck' }] : []));
+    render(
+      <ToastHost>
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} keyOf={keyOf} />
+      </ToastHost>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'A silted harbour: show the map whole' }));
+    const key = screen.getByRole('region', { name: 'Key' });
+    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1. The jetty', '2. The wreck']);
+    expect(keyOf).toHaveBeenCalledWith('harbour');
+  });
+
   // Purpose: opening the place again adds no second copy.
   it('a second open adds no second copy', async () => {
     open();
@@ -463,5 +478,27 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     );
     expect(screen.getByRole('button', { name: '+ Map from the pack' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'or choose a file…' })).toBeNull();
+  });
+});
+
+describe("the players' map (FX3-6)", () => {
+  afterEach(cleanup);
+
+  // Purpose (fx3-6, story 25): a player's map pop-up has no key, so nothing unexplored is named on a player's screen.
+  it("opens without a key", async () => {
+    const world = createFakeDb();
+    const gmId = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Reed Marches', gmId);
+    const playerId = world.addPerson('wren@lantern.example', 'Wren');
+    world.addMember(campaign, playerId, 'player');
+    // The shared copy and its file, as the players' read sends it once the GM's eye is open.
+    world.tables.assets.push({ id: 'asset-chart', campaign_id: campaign, kind: 'map', name: 'The harbour chart', visibility: 'all' });
+    world.files.set(`${campaign}/asset-chart`, new Blob(['the chart'], { type: 'image/png' }));
+    world.signInAs(playerId);
+    render(<PlayersMapCard db={world.db} campaignId={campaign} map={{ assetId: 'asset-chart', title: 'The harbour chart' }} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'The harbour chart, the map: show the map whole' }));
+    expect(screen.getByRole('dialog', { name: 'The harbour chart: The map' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Key' })).toBeNull();
+    expect(screen.queryByText('Key')).toBeNull();
   });
 });
