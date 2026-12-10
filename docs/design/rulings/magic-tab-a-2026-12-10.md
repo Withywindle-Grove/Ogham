@@ -44,6 +44,8 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-17 | 84-B1, the name, chip and class: "keep each of these elements but move them to where "Brother's Aldo's Magic" is today so that the top of "In memory today" is aligned with the "level 1" spells" | They sit in the top bar beside the back link; the bento's top is level with the first spell level |
 | mt-18 | 84-C1: "buttons should be same height." | Same as today and Memorise (Pray) one height, 56 px |
 | mt-19 | 84-F1: "approved content (final format tbd using the lateste design and formatting standards for the app)" | The spell sheet's content is approved; its format follows the book format of the day when built |
+| mt-20 | 84-J: "i like gems - flames is interesting but not perfect, show me 5 alternatives for flames" | Frame 84-K: K1 candles, K2 flame in a ring, K3 flame in a gem, K4 lanterns, K5 embers; ⚑ 6 now J1 or one of 84-K |
+| mt-21 | 84-B1, the name, chip and class: "Center this" | Centred in the top bar, where the title was |
 
 ## ⚑ Open
 
@@ -52,7 +54,7 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 3. Turn the undead: the player taps Turn and reads the roll; the GM says what is turned, until the combat loop. Lean: yes.
 4. Spell effects before combat: on a party member at once, on anyone else as words to the GM. Lean: yes.
 5. The rules pop-up shows the pack's words exactly, other packs under their own names. Lean: yes.
-6. Which mark for what is left today (84-J: J1 gems, J2 flames, J3 slots, J4 rings, J5 number and ticks)? Lean: J4 rings, one mark a level whatever the count, as the status rings.
+6. Which mark for what is left today (84-J: J1 gems, J2 flames, J3 slots, J4 rings, J5 number and ticks)? Francis likes J1 gems (mt-20); 84-K offers five flames. Lean: K3, the flame in a gem, which keeps the gem he likes.
 
 ## Docs to update (through the specs)
 
