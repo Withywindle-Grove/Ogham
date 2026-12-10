@@ -11,8 +11,11 @@ import { SWITCHES_OFF, type TownSwitches } from './townSwitches.ts';
 
 type Flip = { campaignId: string; on: boolean };
 
-/** The campaign's own row (FX3-15, #938): the two switches are fields of it, so each flip's Undo is on it. */
-const campaignRow = (input: { campaignId: string }): ChangeTarget => ({ table: 'campaigns', id: input.campaignId });
+/**
+ * The campaign's own row (FX3-15, #938): the two switches are fields of it, so each flip's Undo is on it; play.ts's
+ * campaign changes (the calendar's start, the season, travelling in darkness) are on it too.
+ */
+export const campaignRow = (input: { campaignId: string }): ChangeTarget => ({ table: 'campaigns', id: input.campaignId });
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
 /** The campaign's switches; null when they can't be read. */

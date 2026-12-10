@@ -5,7 +5,7 @@
 // stack loses one, the line goes with the last) and, with Keep lit on, lights another from the carrier's own pack.
 // "Light another" (the burnout toast's action) and Refill (a lantern: one flask, the timer starts again) are Light
 // and Refill again. light.ts beside this is the engine (burning down, warnings); this file is what's stored.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { InventoryLine } from '../inventory/inventory.ts';
 import { unitName, type TimeUnits } from './clock.ts';
@@ -392,7 +392,7 @@ async function lightRow(call: PromiseLike<{ data: unknown; error: { code?: strin
 }
 
 /** The character's light row, which holds the event of every light command (FX3-15, #941). */
-const onLight = (light: CharacterLight) => ({ table: 'character_lights', id: light.id });
+const onLight = (light: CharacterLight): ChangeTarget => ({ table: 'character_lights', id: light.id });
 
 /** The version the person's copy showed (nothing when it doesn't depend on the copy: an Undo toast's reversal). */
 const seenOf = (light: { version: number } | null | undefined) => light?.version;

@@ -2168,6 +2168,8 @@ if (p1Page && p1Head) {
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
+//   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
+//               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
 //                (the Strongbox, as page 30 draws it: 240 herons, moon opals ×2, swords ×4, daggers ×5 and a hooded
 //                lantern) and the lantern's truth as a piece of its own (Lantern of the Drowned); the description shown,
@@ -2241,6 +2243,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     name: harbourName,
     type: p2pKinds ? 'area' : 'region',
     parentId: 'saltwick-island',
+    ...(new URLSearchParams(window.location.search).get('arrival') === '1' ? { arrivalId: 'the-breakwater' } : {}),
     identity: 'A silted harbour of five spots, crossed by boat or by swimming.',
     playerView: {
       text: 'A silted harbour: black water, a dry bar, a mast that shows at every tide.',

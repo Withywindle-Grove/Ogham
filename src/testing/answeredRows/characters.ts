@@ -81,6 +81,16 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     wrenStatus(w, { stacking: true });
     return { target: { campaignId: w.campaignId, characters: [wrenForStatus(w)], secret: false }, status: { ...soaked, stacks: true } };
   }),
+  // Wren has it already and it doesn't stack, so her row is left as it was: the answer is Moss's new row, never Wren's
+  // older one (whose Undo would take back an add from before).
+  rowCase('the GM puts a status on two characters, one of whom has it already', addStatus, 'gm', (w) => {
+    wrenStatus(w);
+    const moss = w.fake.addCharacter(w.campaignId, 'Moss', { ownerId: w.player.id });
+    return {
+      target: { campaignId: w.campaignId, characters: [wrenForStatus(w), { id: moss, campaignId: w.campaignId, ownerUserId: w.player.id }], secret: false },
+      status: soaked,
+    };
+  }),
   rowCase('a player removes a status from their character', removeStatus, 'player', (w) => ({ character: wrenForStatus(w), status: wrenStatus(w) })),
   rowCase('a player steps a status down a level', stepStatus, 'player', (w) => ({
     character: wrenForStatus(w),

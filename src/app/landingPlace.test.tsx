@@ -5,6 +5,7 @@
 //   - After the party has stood at the arrival place and moved on, the list has no row for it; its other ways stay.
 //   - Before the party has ever reached the arrival place, it is listed as it was.
 //   - In an Area with no arrival place, a place the party has left is listed as it was.
+//   - Only the group's own landing counts: another group that stood there and moved on leaves it listed (story 9).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -30,9 +31,10 @@ afterEach(() => cleanup());
 
 /**
  * The Area "The Reed Harbour" (arrival "1. The Jetty" when `arrival`), with "2. The Islet" and "3. The Sea Cave". The
- * party stands at the Islet; when `left`, it stood at the Jetty earlier in the expedition and moved on.
+ * party stands at the Islet; when `left`, it stood at the Jetty earlier in the expedition and moved on (group `leftBy`:
+ * 1, the party's group here, unless another group did).
  */
-async function table({ arrival, left }: { arrival: boolean; left: boolean }) {
+async function table({ arrival, left, leftBy = 1 }: { arrival: boolean; left: boolean; leftBy?: number }) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   const pack = (id: string, name: string, kind: string) => {
@@ -62,11 +64,11 @@ async function table({ arrival, left }: { arrival: boolean; left: boolean }) {
       players_name: '', region_id: null, terrain_id: null, safety: null, town: {}, created_at: '2026-12-09T00:00:00Z', updated_at: '2026-12-09T00:00:00Z',
     });
   place('place-islet', 'islet', 'The Islet');
-  const visit = (id: string, placeId: string, minutesAgo: number, movedOn: boolean) =>
-    world.tables.group_places.push({ id, campaign_id: campaign, expedition_id: expedition, group_number: 1, place_id: placeId, shown: true, created_at: new Date(Date.now() - minutesAgo * 60000).toISOString(), undone: false, moved_on: movedOn });
+  const visit = (id: string, placeId: string, minutesAgo: number, movedOn: boolean, group = 1) =>
+    world.tables.group_places.push({ id, campaign_id: campaign, expedition_id: expedition, group_number: group, place_id: placeId, shown: true, created_at: new Date(Date.now() - minutesAgo * 60000).toISOString(), undone: false, moved_on: movedOn });
   if (left) {
     place('place-jetty', 'jetty', 'The Jetty');
-    visit('visit-jetty', 'place-jetty', 10, true);
+    visit('visit-jetty', 'place-jetty', 10, true, leftBy);
   }
   visit('visit-islet', 'place-islet', 1, false);
   const user = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
@@ -106,6 +108,13 @@ describe('No way back to a landing place (FX3-2)', () => {
   // Purpose: in an Area whose pack names no arrival place, a place the party has left is offered as it was.
   it('lists a place left in an Area with no arrival place', async () => {
     const list = await waysOn(await table({ arrival: false, left: true }));
+    expect(list.getByRole('button', { name: 'Rowing, 1 turn, to 1. The Jetty' })).toBeTruthy();
+  });
+
+  // Purpose (story 9): in a split party, a group that never landed keeps its way in, though another group has left
+  // the arrival place.
+  it('lists the arrival place another group has left', async () => {
+    const list = await waysOn(await table({ arrival: true, left: true, leftBy: 2 }));
     expect(list.getByRole('button', { name: 'Rowing, 1 turn, to 1. The Jetty' })).toBeTruthy();
   });
 });

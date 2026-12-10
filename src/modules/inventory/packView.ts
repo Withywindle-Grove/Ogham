@@ -145,7 +145,8 @@ export function rowWeight(
   if ((mode === 'coin' || mode === 'slot') && isContainer(line)) {
     const bag = toLoadLine(line);
     const fill = bagFill(bag, [bag, ...lines.filter((l) => l.id !== line.id).map(toLoadLine)], mode);
-    if (fill && bag.container!.weightEmpty !== bag.container!.weightFull) {
+    const box = bag.container;
+    if (fill && box && box.weightEmpty !== box.weightFull) {
       return { weight: mode === 'coin' ? plural(fill.weight, 'coin', 'coins') : plural(fill.weight, 'slot', 'slots'), holds: `Holds ${fill.weight} of ${fill.full}, ${fillWords(fill.fill)}` };
     }
   }

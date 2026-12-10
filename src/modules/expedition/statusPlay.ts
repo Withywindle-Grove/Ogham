@@ -8,7 +8,7 @@
 // today) is the character's choice for the step under way; the GM's Next turn (Next day) applies it, and resting
 // ends the rest condition Push on marked. The database ends timers and applies rests with the clock's move.
 // statusTimer.ts beside this is the pure timer maths.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
@@ -754,7 +754,20 @@ export const addStatus = defineCommand({
   allowed: mayAdd,
   // The first status it put on or added to (FX3-15, #941): one request, so Undo there takes back every character's.
   wrote: (_input, rows: CharacterStatus[]) => (rows[0] ? onStatus(rows[0].id) : null),
-  run: (db, _user, input) => statusRows(db.rpc('add_status', addArgs(input, input.status.condition ? 'condition' : 'typed'))),
+  run: async (db, _user, input) => {
+    // The characters' running statuses before (FX3 review, Important 1): add_status also answers one a character had
+    // already and left as it was (it doesn't stack, or is at its top), which holds no event of this run, so the answer
+    // keeps only rows it put on or changed. Unread, nothing is written (cs-22).
+    const before = await db
+      .from('character_statuses')
+      .select('id, version')
+      .in('actor_id', input.target.characters.map((c) => c.id))
+      .is('ended_at', null);
+    if (before.error) return fromError(before.error);
+    const was = new Map(((before.data ?? []) as { id: string; version: number }[]).map((r) => [r.id, Number(r.version)]));
+    const answer = await statusRows(db.rpc('add_status', addArgs(input, input.status.condition ? 'condition' : 'typed')));
+    return answer.ok ? ok(answer.value.filter((s) => was.get(s.id) !== s.version)) : answer;
+  },
 });
 
 /**
@@ -771,7 +784,7 @@ export const pushOn = defineCommand({
 type StatusChange = { character: Character; status: CharacterStatus };
 
 /** The status's own row, which holds the event of a change to it (FX3-15, #941). */
-const onStatus = (id: string) => ({ table: 'character_statuses', id });
+const onStatus = (id: string): ChangeTarget => ({ table: 'character_statuses', id });
 
 async function statusRow(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>): Promise<CommandResult<CharacterStatus>> {
   const { data, error } = await call;

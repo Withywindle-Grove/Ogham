@@ -20,6 +20,7 @@ import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
 import type { TurnClock } from './placeKnowledge.ts';
+import { campaignRow } from './townPlay.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -439,7 +440,6 @@ const gmOnly = (user: CurrentUser, target: CampaignTarget) => isGm(user, target.
 const sessionRow = (session: { id: string }): ChangeTarget => ({ table: 'sessions', id: session.id });
 const expeditionRow = (expedition: { id: string }): ChangeTarget => ({ table: 'expeditions', id: expedition.id });
 const clockRow = (clock: { id: string }): ChangeTarget => ({ table: 'campaign_clocks', id: clock.id });
-const campaignRow = (input: { campaignId: string }): ChangeTarget => ({ table: 'campaigns', id: input.campaignId });
 
 async function rpcRow<T>(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>, read: (row: Record<string, unknown>) => T): Promise<CommandResult<T>> {
   const { data, error } = await call;

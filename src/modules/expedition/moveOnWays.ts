@@ -344,7 +344,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     }
     const placeIds = [...placeOf.values()];
     let shown: Set<string> | null;
-    [shown, left] = await Promise.all([shownToGroups(db, campaignId, [herePlaceId, ...placeIds]), loadLeftPlaces(db, campaignId, placeOf)]);
+    [shown, left] = await Promise.all([shownToGroups(db, campaignId, [herePlaceId, ...placeIds]), loadLeftPlaces(db, campaignId, placeOf, groupsHere)]);
     if (!shown || !left) return null;
     // As campaign_ways_on gives it to a group at this place: nothing at all until something of this place has been
     // shown to that group (mc-28b), and a far end's name only once something of it has been shown to the same group.

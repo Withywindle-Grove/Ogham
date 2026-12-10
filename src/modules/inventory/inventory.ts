@@ -224,10 +224,10 @@ function mayReceive(user: CurrentUser, from: CarrierRef, to: CarrierRef): boolea
 const carrierColumns = (carrier: CarrierRef) => ({ actor_id: carrier.actorId, location_id: carrier.locationId });
 const isWholeCount = (n: number) => Number.isInteger(n) && n > 0;
 
-/** The version the person's copy showed, sent with a change (nothing when the change doesn't depend on the copy). */
 /** The line a change is on, for its Undo (FX3-15, #866): its event is on that `inventory_lines` row. */
 export const onLine = (id: string): ChangeTarget => ({ table: 'inventory_lines', id });
 
+/** The version the person's copy showed, sent with a change (nothing when the change doesn't depend on the copy). */
 const seen = (line: { version?: number }) => (line.version !== undefined ? { version: line.version } : {});
 
 /**

@@ -992,6 +992,7 @@ export function AddPiece({
   beside,
   kept,
   onReopen,
+  onOpenChange,
 }: {
   first: boolean;
   editing?: Piece;
@@ -1009,9 +1010,12 @@ export function AddPiece({
    */
   page?: boolean;
   beside?: ReactNode;
+  /** The form opened or closed (the place page keeps Start encounter out of the way while it is open, FX3-7). */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(editing !== undefined);
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   const [kind, setKind] = useState<PieceKind>(editing?.kind ?? (first ? 'description' : 'exit'));
   const [text, setText] = useState(editing?.text ?? '');
   const close = () => {

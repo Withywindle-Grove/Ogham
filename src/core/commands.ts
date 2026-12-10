@@ -7,6 +7,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { enqueueCommand, type StoreChange } from './commandQueue.ts';
 import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
+import type { Database } from './database.types.ts';
 
 export type BaseRole = 'gm' | 'player';
 
@@ -18,9 +19,12 @@ export interface CurrentUser {
   retired?: readonly string[];
 }
 
-/** The one row a change is on: its table and id, as the log keeps them (`events.target_table`, `target_id`). */
+/**
+ * The one row a change is on: its table and id, as the log keeps them (`events.target_table`, `target_id`). The table
+ * is one the database has, by name, so a misspelt one is a type error rather than an Undo that finds nothing.
+ */
 export interface ChangeTarget {
-  table: string;
+  table: keyof Database['public']['Tables'];
   id: string;
 }
 
@@ -101,8 +105,6 @@ export interface CommandRegistry {
   register(command: AnyCommand): void;
   has(name: string): boolean;
   names(): string[];
-  /** The commands that answer the row they wrote (`Command.wrote`), sorted. */
-  rowNames(): string[];
   /** A command's log level ("simple" unless it says otherwise); undefined if there's no such command. */
   logLevel(name: string): LogLevel | 'none' | undefined;
   /** can(user, command, target): may this user run this command on this target? */
@@ -118,7 +120,6 @@ export function createRegistry(): CommandRegistry {
     },
     has: (name) => commands.has(name),
     names: () => [...commands.keys()].sort(),
-    rowNames: () => [...commands.values()].filter((c) => c.wrote).map((c) => c.name).sort(),
     logLevel: (name) => (commands.has(name) ? (commands.get(name)!.log ?? 'simple') : undefined),
     can(user, commandName, target) {
       const command = commands.get(commandName);

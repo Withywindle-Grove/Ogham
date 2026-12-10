@@ -212,9 +212,11 @@ export const resetStock = defineCommand({
       .neq('answer', 'undecided')
       .in('item_id', [...input.itemIds])
       .limit(1);
+    // Unread, nothing is reset: a Reset that landed with no row would have no Undo (cs-22; FX3 review, nit 2).
+    if (changing.error) return fromError(changing.error);
     const { data, error } = await db.rpc('reset_shop_stock', { campaign: input.campaignId, service: input.serviceId, on_day: input.day, items: [...input.itemIds] });
     if (error) return fromError(error);
-    return ok({ count: typeof data === 'number' ? data : 0, row: changing.data?.[0]?.id ?? null });
+    return ok({ count: typeof data === 'number' ? data : 0, row: changing.data[0]?.id ?? null });
   },
 });
 

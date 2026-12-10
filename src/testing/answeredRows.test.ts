@@ -2,9 +2,9 @@
 // and its answer must name a row that holds the event this run wrote; a toast's Undo on that row then takes this change
 // back. Each command's cases live in its group's file under answeredRows/; every command that declares a row must have
 // one. The prior art is src/core/undoLatest.test.ts.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../app/commandRegistry.ts';
-import { runCommand } from '../core/commands.ts';
+import { runCommand, type Command } from '../core/commands.ts';
 import { findLatestChange, undoLatest } from '../core/undo.ts';
 import { CAMP_TRAVEL_GROUP_ROW_CASES } from './answeredRows/campTravelGroups.ts';
 import { CHARACTER_ROW_CASES } from './answeredRows/characters.ts';
@@ -25,12 +25,28 @@ const CASES: RowCase[] = [
   ...SCENE_AND_CAMPAIGN_ROW_CASES,
 ];
 
+// Every command the app registers, seen as it is registered: the registry keeps no list of its own for a test to read
+// (FX3 review, nit 10).
+const seen = vi.hoisted(() => [] as Command<never, unknown, unknown>[]);
+vi.mock('../core/commands.ts', async (original) => {
+  const real = await original<typeof import('../core/commands.ts')>();
+  return {
+    ...real,
+    createRegistry: () => {
+      const made = real.createRegistry();
+      return { ...made, register: (command: Command<never, unknown, unknown>) => (seen.push(command), made.register(command)) };
+    },
+  };
+});
+
 const registry = createAppRegistry();
+/** The commands that answer the row they wrote (`Command.wrote`), sorted. */
+const rowNames = () => seen.filter((c) => c.wrote).map((c) => c.name).sort();
 
 describe('each command answers the row it wrote (FX3-15)', () => {
   // Purpose: a new command that declares its row can't go untested, so its Undo can't quietly pick the wrong row.
   it('every command that declares its row has a case', () => {
-    expect([...new Set(CASES.map((c) => c.command.name))].sort()).toEqual(registry.rowNames());
+    expect([...new Set(CASES.map((c) => c.command.name))].sort()).toEqual(rowNames());
   });
 
   // Purpose: the row a command answers is the one its toast's Undo looks on, so it must hold this change's event, and

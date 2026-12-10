@@ -83,8 +83,13 @@ export function placeTypeIn(type: PlaceType, formatVersion: number): string {
  */
 export function keyedName(key: string | null | undefined, name: string): string {
   if (!key || name === key) return name;
-  const rest = name.startsWith(`${key}. `) ? name.slice(key.length + 2) : name.startsWith(`${key} `) ? name.slice(key.length + 1) : name;
-  return `${key}. ${rest}`;
+  return `${key}. ${nameWithoutKey(key, name)}`;
+}
+
+/** A place's name with its map number taken off its front ("2. The wreck", "2 The wreck": "The wreck"); '' for the number alone. */
+export function nameWithoutKey(key: string, name: string): string {
+  if (name === key) return '';
+  return name.startsWith(`${key}. `) ? name.slice(key.length + 2) : name.startsWith(`${key} `) ? name.slice(key.length + 1) : name;
 }
 
 /** A Location (p2p-1): a `location` that isn't a hex. A hex reads "Hex" and waits for the wilderness sitting. */

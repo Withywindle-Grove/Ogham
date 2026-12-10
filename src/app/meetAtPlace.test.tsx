@@ -130,6 +130,20 @@ describe('Start encounter on the place card', () => {
     expect(inFoot.getByText(/\d+ of \d+ shown/)).toBeTruthy();
   });
 
+  // Purpose (FX3-7, "shown when it is shown today"; FX3 review, nit 3): as before the row moved, Start encounter steps
+  // aside while the + Piece form or a piece's edit is open, and comes back when it closes.
+  it('hides Start encounter while the + Piece form or a piece edit is open', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
+    scene(t);
+    await within(placeCard()).findByRole('button', { name: 'Start encounter' });
+    await userEvent.click(within(foot()).getByRole('button', { name: '+ Piece' }));
+    expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull();
+    await userEvent.click(within(foot()).getByRole('button', { name: 'Cancel' }));
+    await within(placeCard()).findByRole('button', { name: 'Start encounter' });
+    await userEvent.click(within(placeCard()).getAllByRole('button', { name: /^Edit/ })[0]!);
+    await waitFor(() => expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull());
+  });
+
   // Purpose: one person there: Start encounter (plain, on its own row above the foot) makes the card in "Waiting for you" with her
   // Detail row and "At 3. The Customs Shed.", no Change…, no Roll… and no Reveal…, and opens its first sheet, her
   // short name on the answer.

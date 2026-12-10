@@ -283,10 +283,9 @@ describe('the row a command wrote (FX3-15, #866)', () => {
     expect('target' in result).toBe(false);
   });
 
-  // Purpose: a command that declares nothing answers as before, and the registry tells the two kinds apart.
-  it('a command that declares no row answers as before, and the registry lists only the ones that do', async () => {
+  // Purpose: a command that declares nothing answers as before, with no `target` at all.
+  it('a command that declares no row answers as before', async () => {
     const registry = registryWith(markRope, countReset, harmless);
     expect(await runCommand(registry, untouchable, player, harmless, {})).toStrictEqual({ ok: true, value: 'done' });
-    expect(registry.rowNames()).toEqual(['test.countReset', 'test.markRope']);
   });
 });

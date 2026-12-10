@@ -186,8 +186,9 @@ export function thingPieceHoard(
   const magic = magicPieceOf(piece, place);
   const named = piece.gm ? idsInFacts(piece.gm).find((id) => id.kind === 'item')?.id : undefined;
   const at = magic ? magic.entry : named ? entries.findIndex((e) => isObject(e) && words(e.text) !== '' && (words(e.itemId) === named || words(e.itemRef) === named)) : -1;
-  if (at < 0) return none;
-  const thing = rowsOf(entries[at] as Record<string, unknown>, at, coins, items).filter((r) => r.kind === 'thing');
+  const entry = at < 0 ? undefined : entries[at];
+  if (!isObject(entry)) return none;
+  const thing = rowsOf(entry, at, coins, items).filter((r) => r.kind === 'thing');
   return { name: magic?.name ?? null, words: null, rows: thing };
 }
 
