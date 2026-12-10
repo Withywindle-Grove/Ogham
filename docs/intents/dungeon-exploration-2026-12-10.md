@@ -13,6 +13,7 @@ The setting's dungeon section, with its sequence of play as the anchor, is playe
 2. "Be sure to read our existing documents comprehensively for mention of topics relating to dungeon exploration and adventuring."
 3. Cards, 10 Dec: ".vtt" means book maps made into VTT files (the Pack Creator converts each book map into a file with its picture, grid, walls and doors; the app imports it). One marker per group. The map shows the feet left this turn; time moves only on the GM's Next turn. Doors, listening, searching and traps join the dungeon turn loop. One sitting designs the dungeon turn and the maps together.
 4. On what players see: "Only what party explored plus option for gm to reveal additional areas (party finds a map, other areas are visible, tons of narrative reasons). We need to model different dungeon levels and the connections between them. Dungeon is a catch all term - the [raiding-keep adventure]'s levels go up not down and there are many ways between them. We need to consider how to reveal secret doors and passages as well."
+5. 10 Dec 12:16 UTC: "gm needs to be able move the party to any location from any location"
 
 ## The loops (from the proposal of 10 Dec; this sitting covers the first two)
 - DX-1 The dungeon turn: the sequence of play, movement per turn, wandering checks with noise and light, doors, listening, searching, traps.

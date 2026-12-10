@@ -30,6 +30,7 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 | dxa-6 | **The map shows the feet left this turn and warns past them; time moves only on the GM's Next turn.** A move past the turn's feet is never blocked (hard rule 10). | Card, 10 Dec 03:42 UTC | 82-1, 82-2 |
 | dxa-7 | **Doors, listening, searching and traps join the dungeon turn** as GM prompts with the pack's chances. Unparks DG12 for these four. | Card, 10 Dec 03:42 UTC | 82-3, 82-8 |
 | dxa-8 | **One sitting for the dungeon turn and the maps**; two specs follow. | Card, 10 Dec 03:43 UTC | — |
+| dxa-9 | **The GM can move the party to any place from any place**: any square of any level, any room, any place of any Area, explored or not. Drawn (proposal for the sitting): hold the marker and drop it anywhere, or pick a place in Move on's Somewhere else…; it moves at once with Undo, spends no feet and passes no time unless the GM adds it. | "gm needs to be able move the party to any location from any location" (10 Dec 12:16 UTC) | 82-9 |
 
 ## Proposed (each waits for Francis)
 
