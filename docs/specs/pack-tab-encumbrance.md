@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the third of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams and sitting B wait for Francis (Further Notes)
+status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the third of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed; sitting B waits for Francis (Further Notes)
 loop: the Pack tab, loop 10c of four (pt-2): encumbrance in detail. Before it 10a the tab, lists and rules, and 10b make, give, reveal, divide and the purse; after it 10d item condition
 parent: #1013
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-2, pt-11, pt-26, pt-27, pt-34, pt-35, pt-39, pt-40, pt-41, pt-42, pt-43, pt-45, pt-49, pt-53). Read with them: ga-1 (slot bands, 2026-11-03), of-1 (an option that extends another's choices, 2026-11-03), of-6 (the band that sets the speed), eq-5 (a bag that weighs by its fill), eq-6 (`carryBonus`), eq-3 (the GM's Carrying treasure switch), bq3-9 (what counts as treasure), tfb-4 and fb-3 (the burden pop-up as built), fx2-15 and fx2-17 (the heading and the level names)
@@ -156,7 +156,7 @@ A player who opens the load sees a sentence and a table. The table says where th
 
 ## Further Notes
 
-**Seams** (for Francis): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (the load twin counts the purse and strength; Home One). No new seam.
+**Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (the load twin counts the purse and strength; Home One). No new seam.
 
 **Sitting B** (for Francis; one question at a time, each with a lean):
 
