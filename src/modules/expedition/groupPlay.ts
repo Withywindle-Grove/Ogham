@@ -70,8 +70,10 @@ export const joinUp = defineCommand({
   allowed: mayJoinUp,
   run: async (db, _user, input): Promise<CommandResult<JoinedUp>> => {
     const first = await db.from('party_group_members').select('id').eq('campaign_id', input.campaignId).eq('group_number', input.from).order('id').limit(1).maybeSingle();
+    // Unread, nobody joins: a join that landed with no row would have no Undo (cs-22; FX3 review, nit 2).
+    if (first.error) return fromError(first.error);
     const joined = await done(db.rpc('join_party_groups', { campaign: input.campaignId, from_group: input.from, into_group: input.into }), 'number');
-    return joined.ok ? ok({ into: joined.value, joiner: (first.error ? null : first.data?.id) ?? null }) : joined;
+    return joined.ok ? ok({ into: joined.value, joiner: first.data?.id ?? null }) : joined;
   },
   wrote: (_input, joined) => (joined.joiner === null ? null : memberRow(joined.joiner)),
 });

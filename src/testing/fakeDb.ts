@@ -4707,6 +4707,16 @@ export function createFakeDb(): FakeWorld {
           if (waits && !opened) continue;
           const farEntry = String(entryNow(here.pack_id, leaves ? end(whole.to) : end(whole.from)));
           const madeFrom = (entryId: string) => tables.places.filter((p) => p.campaign_id === campaign && p.pack_id === here.pack_id && p.pack_entry_id && entryNow(p.pack_id, p.pack_entry_id) === entryId && !p.undone);
+          // FX3-2 (…_fx3_932_ways_on_left_landing.sql, narrowed to the group as the spec says, FX3 review Important 3):
+          // no way back to a landing place. The far end is its Area's arrival place (the nearest Area up its chain, the
+          // far end included, each entry read whole) and this group has a visit there, not undone, moved on: not sent.
+          const packVersion = Number(tables.packs.find((p) => p.id === here.pack_id)?.format_version ?? 1);
+          const wholeEntry = (e: Row) => ({ ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row) });
+          const farArea = fakeChain(here.pack_id, farEntry).map(wholeEntry).find((d) => typeof d.type === 'string' && placeTypeOf(d.type.trim(), packVersion) === 'area');
+          const leftByGroup = madeFrom(farEntry).some((p) =>
+            tables.group_places.some((v) => v.campaign_id === campaign && v.place_id === p.id && Number(v.group_number) === group && !v.undone && v.moved_on === true),
+          );
+          if (farArea && end(farArea.arrivalId) === farEntry && leftByGroup) continue;
           const far = byOwnId(madeFrom(farEntry).filter((p) => shownToGroup(p.id)), farEntry);
           // mc-28a: how the way is travelled and how long it takes, the four fields alone. The route's reader also
           // keeps a way's `icon` (pf-25), which the database does not send, so it is left behind here.

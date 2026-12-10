@@ -10,7 +10,7 @@
 //   purse.take    a player takes from the stash, or from a Down or dead character's purse (ruled 2026-10-29), into
 //                 their own character's; the GM from any purse into any character's
 // The coin line and its sheets are piece (c): src/app/PurseSheet.tsx, on the Pack tab (K9, K10).
-import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { amountWords, type Denomination } from './coinWords.ts';
@@ -142,7 +142,7 @@ async function coinChanged(
 }
 
 /** The purse row a coin change answers, from the id it read. */
-const onPurse = <Input>(_input: Input, id: string | null) => (id === null ? null : { table: 'purses', id });
+const onPurse = <Input>(_input: Input, id: string | null): ChangeTarget | null => (id === null ? null : { table: 'purses', id });
 
 /** A purse row's coins as whole numbers of 1 or more (anything else left out); null for no row or an error. */
 function wholeCoins({ data, error }: { data: { coins: Json } | null; error: unknown }): Coins | null {

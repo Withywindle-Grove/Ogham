@@ -755,8 +755,8 @@ export const removePiece = defineCommand({
 /**
  * Hide all (place.hideAll): every piece this group sees, in one line. Answers how many were hidden, and one show row it
  * hid (FX3-15, #938: its toast's Undo is on it, so it takes back this visit's Hide all, not another group's): read just
- * before, with public.hide_all_pieces's own filter (the visit's shows, shown, not undone); null when none was shown, or
- * the read failed.
+ * before, with public.hide_all_pieces's own filter (the visit's shows, shown, not undone); null when none was shown. When
+ * that read fails, nothing is hidden.
  */
 export const hideAllPieces = defineCommand({
   name: 'place.hideAll',
@@ -766,7 +766,9 @@ export const hideAllPieces = defineCommand({
   wrote: (_input, hidden: { count: number; row: string | null }) => (hidden.row ? { table: 'piece_shows', id: hidden.row } : null),
   run: async (db, _user, input): Promise<CommandResult<{ count: number; row: string | null }>> => {
     const shown = await db.from('piece_shows').select('id').eq('group_place_id', input.row.id).eq('shown', true).eq('undone', false).limit(1);
-    const row = shown.error ? null : ((shown.data as { id: string }[])[0]?.id ?? null);
+    // Unread, nothing is hidden: a Hide all that landed with no row would have no Undo (cs-22; FX3 review, nit 2).
+    if (shown.error) return fromError(shown.error);
+    const row = (shown.data as { id: string }[])[0]?.id ?? null;
     const { data, error } = await db.rpc('hide_all_pieces', { visit: input.row.id });
     return error ? fromError(error) : ok({ count: Number(data ?? 0), row });
   },

@@ -2,7 +2,9 @@
 // (answeredRows.test.ts). A command that declares the row it wrote (`Command.wrote`) has a case here, in the file of
 // its module group (answeredRows/<group>.ts); the test checks the row holds the event the command wrote, and that a
 // toast's Undo on that row takes this change back. Every name is invented (hard rule 2).
-import type { Command, CurrentUser } from '../core/commands.ts';
+import { expect } from 'vitest';
+import { runCommand, type Command, type CommandRegistry, type CurrentUser } from '../core/commands.ts';
+import { undoChange, undoLatest } from '../core/undo.ts';
 import type { CarrierRef, LineRef } from '../modules/inventory/inventory.ts';
 import { createFakeDb, type FakeWorld } from './fakeDb.ts';
 
@@ -70,3 +72,28 @@ export const rowCase = <Input, Target, Output>(
   input: (w: RowWorld) => Input,
   options: { table?: string; noUndo?: boolean } = {},
 ): RowCase => ({ what, command: command as unknown as Command<never, unknown, unknown>, who, input, ...options });
+
+const isTimeOfDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value);
+
+/**
+ * The two doors of an Undo (FX3-15; FX3 review, nit 11: one copy for every group's test): runs the case's command as its
+ * person, undoes it by the toast's door (on the row it answered) or the log's (on its own line), and gives these tables'
+ * rows after, with the real time of day each was written left out (the two runs differ by milliseconds).
+ */
+export async function stateAfterUndo(registry: CommandRegistry, c: RowCase, door: 'toast' | 'log', tables: readonly string[]): Promise<Record<string, unknown>> {
+  const w = rowWorld();
+  const user = c.who === 'gm' ? w.gm : w.player;
+  w.fake.signInAs(user.id);
+  const requestId = 'request-of-the-case';
+  const result = await runCommand(registry, w.fake.db, user, c.command, c.input(w) as never, { requestId });
+  if (!result.ok) throw new Error(result.message);
+  if (door === 'toast') {
+    expect(await undoLatest(registry, w.fake.db, user, w.campaignId, c.command.name, result.target ?? null)).toMatchObject({ kind: 'undone', result: { ok: true } });
+  } else {
+    // The log's Undo names the change's own line.
+    const line = w.fake.tables.events.find((e) => e.request_id === requestId && e.type === c.command.name)!;
+    expect(await runCommand(registry, w.fake.db, user, undoChange, { campaignId: w.campaignId, eventId: String(line.id), authorUserId: user.id })).toMatchObject({ ok: true });
+  }
+  const rows = w.fake.tables as Record<string, Record<string, unknown>[] | undefined>;
+  return Object.fromEntries(tables.map((t) => [t, (rows[t] ?? []).map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => !isTimeOfDay(v))))]));
+}

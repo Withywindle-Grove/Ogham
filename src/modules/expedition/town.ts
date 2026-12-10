@@ -49,7 +49,6 @@ export interface TownRules {
 /** How the screen groups the places in town (ST3: shops, lodgings, temples, others; temples come with M8b). */
 export type TownGroup = 'shop' | 'lodging' | 'other';
 export const TOWN_GROUPS: readonly TownGroup[] = ['shop', 'lodging', 'other'];
-export const TOWN_GROUP_WORDS: Record<TownGroup, string> = { shop: 'Shops', lodging: 'Lodgings', other: 'Others' };
 const GROUP_ONE: Record<TownGroup, string> = { shop: 'Shop', lodging: 'Lodging', other: 'Other' };
 
 /** One place in town: its key in places.town, its name, its group, and what it does in a few words. */

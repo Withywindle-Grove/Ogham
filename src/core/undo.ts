@@ -174,6 +174,8 @@ export async function findLatestChange(db: Db, campaignId: string, type: string,
   if (on) query = query.eq('target_table', on.table).eq('target_id', on.id);
   const { data, error } = await query.order('seq', { ascending: false }).limit(which ? OWN_CHANGE_LOOK_BACK : 1);
   if (error) return { kind: 'couldNotCheck', message: error.message };
+  // The columns are picked at run time (`which` adds before and after), so the client's types can't name them: the
+  // rows are read as the select asked for them.
   const rows = (data ?? []) as unknown as { id: string; before?: unknown; after?: unknown }[];
   const newest = which ? rows.find((row) => which({ before: row.before ?? null, after: row.after ?? null })) : rows[0];
   return newest ? { kind: 'found', eventId: newest.id } : { kind: 'nothing' };

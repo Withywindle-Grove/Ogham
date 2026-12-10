@@ -360,6 +360,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   const actions = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, packPlaces, onChanged });
   const { editing, setEditing, who } = actions;
+  // The + Piece form is open (FX3-7: Start encounter stays out of the way while it or a piece's edit is, as before).
+  const [adding, setAdding] = useState(false);
   // sf-16 (page 44, EP1 E): the words "Changes dropped." left, for its Undo to open that piece's form with them again.
   // Every other way in (the arrow, a find sheet's edit row) opens the form from the piece's own words.
   const [kept, setKept] = useState<(DroppedWords & { pieceId: string }) | null>(null);
@@ -713,7 +715,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {/* The foot: "+ Piece" and "+ Picture" at the left (the form in their place while open), the count and Hide all
           at the right; the form takes the whole line, so they stay in view under it. */}
       {/* Start encounter on a full row of its own above the foot, in the shape of Knowledge and Rules (fx3-4; 77-A1). */}
-      {meeting.button && <div className="place-page__meet">{meeting.button}</div>}
+      {meeting.button && !editing && !adding && <div className="place-page__meet">{meeting.button}</div>}
       <div className="place-page__foot">
         {editing ? (
           <AddPiece
@@ -734,6 +736,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             page
             first={!pieces.some((p) => p.kind === 'description')}
             onAdd={actions.add}
+            onOpenChange={setAdding}
             beside={<PictureSection key={`add:${place.id}`} page="add" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />}
           />
         )}

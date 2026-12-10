@@ -316,9 +316,9 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
 /**
  * Safety and encounters (mc-15; December piece 2c), as built: one fact that opens its sheet, with the current mode's
  * checks and the two town switches (sw-2: a second way in to the strip's ⋯ state), each change logged with Undo. Drawn
- * on the GM's place card (`TownScreen` imports it too).
+ * on the GM's place card.
  */
-export function SafetyAndEncounters({
+function SafetyAndEncounters({
   db,
   user,
   campaign,
