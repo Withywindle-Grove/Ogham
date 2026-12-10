@@ -1,9 +1,9 @@
 // The encounter loop on the GM's "An encounter" card (EN4: docs/specs/encounter-loop.md, "EN4. The card" and EN2's
 // "Runs and the results line"; SB-1; page 65, 65-1, 65-7, 65-11 A and B, approved 2026-12-05). What the card needs to
-// show Start encounter, the results line and Again, and the run of sheets (EncounterRun, EN3) it opens:
+// show Start encounter, the results and Again, and the run of sheets (EncounterRun, EN3) it opens:
 //   * the answers to the cards waiting, read again after each change (the GM's alone);
-//   * per card, where its Detail rows name someone (`encounterPiecesOf`): the results line from the newest run with an
-//     answer standing, and Start encounter or Again, each opening the next run (a complete do-over, SB-1);
+//   * per card, where its Detail rows name someone (`encounterPiecesOf`): the results from the newest run with an
+//     answer standing (a list since ES3), and Start encounter or Again, each opening the next run (a complete do-over, SB-1);
 //   * the run's steps (the sequence reader, EN1), the other side's name, and the party for the Actions sheet's Modifier
 //     lines (SB-6): the encounter's group's characters with their filled values, and the caller;
 //   * while the party plays Point to point, the Area it stands in, read again after each change, so the Distance sheet's
@@ -16,7 +16,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadRestActors } from '../modules/characters/restLoad.ts';
 import type { MetCard, WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import type { ReactionCharacter } from '../modules/expedition/encounterModifiers.ts';
-import { loadEncounterAnswers, nextRun, resultsLine } from '../modules/expedition/encounterResults.ts';
+import { loadEncounterAnswers, nextRun, resultsList } from '../modules/expedition/encounterResults.ts';
 import { readArea, type AreaFields } from '../modules/expedition/areas.ts';
 import { distanceModeOf, encounterSequence, otherSideName, type EncounterPiece, type EncounterStep, type EncounterTable } from '../modules/expedition/encounterSequence.ts';
 import type { EncounterAnswer, EncounterStepKind } from '../modules/expedition/encounterSteps.ts';
@@ -177,7 +177,7 @@ export function EncounterLoop({
     if (pieces.length === 0 || !mode) return null;
     const otherName = otherSideName(pieces);
     const start = () => openRun(card, otherName);
-    return { results: resultsLine(answers.filter((a) => a.encounterId === card.encounter.id), order), onStart: start, onAgain: start };
+    return { results: resultsList(answers.filter((a) => a.encounterId === card.encounter.id), order), onStart: start, onAgain: start };
   };
 
   // Start encounter on a place's card (EN5): once the card made is drawn here, its item opens in "Waiting for you" and
