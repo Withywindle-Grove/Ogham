@@ -6,7 +6,8 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { forgetCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { Root } from './App.tsx';
 import { FinishCreation } from './FinishCreation.tsx';

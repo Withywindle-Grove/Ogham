@@ -203,7 +203,7 @@ describe('the time strip (M5 step 5)', () => {
     expect(loggedTypes()).toEqual(['time.advance']);
 
     // The strip has no Undo of its own (st-1): the toast of the step reached carries it.
-    await user.click(await toastUndo('Turn 2, nothing due.'));
+    await user.click(await toastUndo('The Mustering Field, turn 2, nothing due.'));
     expect(await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeTruthy();
     expect(clock().seconds).toBe(0);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -560,11 +560,12 @@ describe('the time strip (M5 step 5)', () => {
     const release = holdRpc('advance_clock');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeTruthy();
-    expect(await toastUndo('Turn 2.')).toBeTruthy();
+    // Review ⚑ 3 (Francis, 9 Dec): the toast at the tap repeats the heading's new time.
+    expect(await toastUndo('The Mustering Field, turn 2.')).toBeTruthy();
     expect(clock().seconds).toBe(0);
     release();
     await waitFor(() => expect(clock().seconds).toBe(600));
-    expect(await toastUndo('Turn 2, nothing due.')).toBeTruthy();
+    expect(await toastUndo('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeTruthy();
     vi.restoreAllMocks();
   });
@@ -578,7 +579,7 @@ describe('the time strip (M5 step 5)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    const undo = await toastUndo('Turn 2, nothing due.');
+    const undo = await toastUndo('The Mustering Field, turn 2, nothing due.');
     await waitFor(() => expect(clock().seconds).toBe(600));
     const release = holdRpc('undo_request_said');
     await user.click(undo);
@@ -756,7 +757,7 @@ it('after End expedition, and after a town Next turn, the card shows no "nothing
   await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
   // The first turn brings nothing: its toast says so, and no line stands on the Scene (sf-3, ⚑ 4).
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  expect(await screen.findByText('Turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   expect(screen.queryByText(/, nothing due$/)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
@@ -827,7 +828,7 @@ it("after End expedition after a turn that brought nothing, a new expedition bef
   // Nothing falls due in a fallback mode: the step's toast says so (sf-3, ⚑ 4: no line stands on the Scene).
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('Turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -932,7 +933,7 @@ it("after Undo of End expedition after a turn that brought nothing, the Scene sh
   // Nothing falls due in a fallback mode: the step's toast says so (sf-3, ⚑ 4: no line stands on the Scene).
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('Turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -953,7 +954,7 @@ it('End expedition undone from the log after a turn that brought nothing: no not
   // A turn that brings nothing: its toast says so (sf-3, ⚑ 4).
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('Turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   await screen.findByText('Expedition ended');

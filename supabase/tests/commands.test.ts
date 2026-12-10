@@ -282,6 +282,14 @@ beforeAll(async () => {
       must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: packEntryId, name: 'The Reed Inn', data }).select());
       return { packId, packEntryId, name: 'The Reed Inn', data };
     },
+    async freshClosedWay() {
+      // EB8: a route of an attached pack that waits for the GM to open it (invented words), never opened.
+      const { packId } = await this.freshAttachedPack();
+      const route = `reed-gate-way-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: route, from: 'lamp-quay', to: 'reed-gate', travel: { value: 1, unit: 'turn' }, onlyAfter: { note: 'when three lamps are lit' } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'route', pack_entry_id: route, name: 'The Reed Gate way', data }).select());
+      return { packId, route };
+    },
     async freshIdlePlace() {
       const campaignId = await this.freshCampaign(false);
       const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Drowned Stair' }).select().single());

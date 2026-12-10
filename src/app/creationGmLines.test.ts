@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { alignmentAbout, hpPromptLine, literacyAbout } from '../modules/characters/guidance.ts';
 import { acLines, workOutAc } from '../modules/characters/play.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { CREATION_AC_CHECKED, creationAcLines } from './fromSetting.ts';
 
 const settingOf = (rulesSets: Record<string, unknown>[]) => ({ rulesSets, ruleGroups: [], all: [] }) as unknown as CampaignSetting;

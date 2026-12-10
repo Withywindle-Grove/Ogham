@@ -104,6 +104,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // The encounter loop (EN2): a card made at a place, each step's answer (Back uses the same Undo), and a due check
   // dismissed (G-225); each marked undone, never removed.
   'encounter.meet', 'encounter.surprise', 'encounter.distance', 'encounter.initiative', 'encounter.reaction', 'check.dismiss',
+  // EB8 (elb-7 A): Open the way makes the way's state row (Undo marks it undone, and the way closes again). A lock's
+  // Yes makes its row inside place.moveOn, listed above.
+  'way.open',
 ];
 
 /**

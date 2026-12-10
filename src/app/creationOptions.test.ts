@@ -15,7 +15,7 @@ import { shopOpen, startingEquipment } from '../modules/characters/startingGear.
 import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { hpReroll, rerollOffered } from '../modules/characters/whoTheyAre.ts';
 import { entryOptionOn, resolveRules } from '../modules/library/options.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { optionOn } from './GuidedCreation.tsx';
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { weaponCountLine } from './WeaponSkillsStep.tsx';

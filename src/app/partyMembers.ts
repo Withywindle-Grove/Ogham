@@ -1,7 +1,7 @@
 // Who is in a group, as the modifiers keyed to the party read them (ruled 2026-11-03, ex-2, ga-3): each character's
 // class (the pack's id and name) and the skills their class names. Pure.
 import type { PartyMember } from '../modules/expedition/partyModifiers.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -189,7 +189,8 @@ export function PurseSheet({
     const shown = carrier.actorId !== null || carrier.locationId !== null ? showUndo(db, user.id, carrier.campaignId, type, { value: purseKey(carrier) }) : null;
     // This purse's own change (#711): Undo on one purse leaves another purse's change of the same kind.
     const on = await purseRowOf(db, carrier.campaignId, carrier);
-    if (!on && shown) dropUndo(shown, null);
+    // With no row to undo on, the coin shown back fades with the words (DC1's [fix]; review S16).
+    if (!on && shown) dropUndo(shown, whyNotUndone({ kind: 'nothing' }));
     const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on, shown) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
@@ -250,7 +251,7 @@ export function PurseSheet({
       const now = heldNow(result.message, name);
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
-    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)] }, short).then((result) => {
+    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)], undoAtOnce: true }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }
@@ -266,7 +267,7 @@ export function PurseSheet({
       const now = heldNow(result.message, name);
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
-    void tapToast(tap, { text, onUndo: () => void undo(type), ...(undoIcon ? { undoIcon: true } : {}) }, { db, campaignId: carrier.campaignId, keys }, short).then((result) => {
+    void tapToast(tap, { text, onUndo: () => void undo(type), ...(undoIcon ? { undoIcon: true } : {}) }, { db, campaignId: carrier.campaignId, keys, undoAtOnce: true }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }

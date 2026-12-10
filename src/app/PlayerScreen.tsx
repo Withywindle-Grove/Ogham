@@ -21,7 +21,8 @@ import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
-import { choicesInPlay, forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
@@ -394,7 +395,7 @@ export function PlayerScreen({
   // The armour and shields worn: AC is worked out from them (ruled 2026-10-29, B9); read again on the way back here.
   const worn = useWornGear(db, campaign.id, character.id, `${logVersion}:${tab}`, setting, storeLines);
   // A rule that sets every weapon's die (of-8): At hand names it after the damage ("d6 · All weapons d6").
-  const damageReason = setting ? (weaponDamageRule(setting.rulesSets, setting.all, choicesInPlay(setting))?.reason ?? null) : null;
+  const damageReason = setting ? (weaponDamageRule(setting.rulesSets, setting.all, settledChoices(setting))?.reason ?? null) : null;
   // The character's light (M5 step 7): read for the whole screen, so its burnout toast reaches the player on any tab.
   const lightView = useCharacterLight({
     db,

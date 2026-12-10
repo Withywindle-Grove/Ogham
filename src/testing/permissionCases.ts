@@ -72,6 +72,7 @@ import {
   endSession,
   fullRest,
   leaveBySafePaths,
+  changeMethod,
   answerSafePlace,
   passDowntime,
   seasonNotNow,
@@ -126,7 +127,7 @@ import { placeFromPack, type PackPlaceEntry } from '../modules/expedition/placeF
 import { setCheckInForce, setRuleEye } from '../modules/expedition/placeRules.ts';
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
-import { moveOn } from '../modules/expedition/placeMove.ts';
+import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
@@ -315,6 +316,8 @@ export interface CaseWorld {
   freshReturnVisit(): Promise<GroupPlace>;
   /** A location of a pack attached to the campaign (M8b slice 0): the invented Reed Inn as the library holds it. */
   freshPackPlace(): Promise<PackPlaceEntry>;
+  /** A route of a pack attached to the campaign that waits for the GM to open it (EB8, `onlyAfter`), not opened yet. */
+  freshClosedWay(): Promise<{ packId: string; route: string }>;
   /** A fresh campaign with no expedition under way and one typed place in it (to start an expedition at by id). */
   freshIdlePlace(): Promise<{ campaignId: string; placeId: string }>;
   /**
@@ -834,6 +837,13 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, expedition: await w.freshExpedition(campaignId) };
   }, true),
   rule("a player can't lead the party out by safe paths", 'playerA', leaveBySafePaths, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId) }), false),
+  // The exploration method by hand (EB7, elb-13 A): the GM's, on the expedition under way.
+  rule('the GM can change the exploration method', 'gm', changeMethod, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, expedition: await w.freshExpedition(campaignId), mode: 'wilderness' };
+  }, true),
+  rule("a player can't change the exploration method", 'playerA', changeMethod, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId), mode: 'wilderness' }), false),
+  rule("an outsider can't change the exploration method", 'outsider', changeMethod, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId), mode: 'wilderness' }), false),
   // In a safe place? (m8b-0 delivery 5): the GM's answer on End expedition's summary, on an ended expedition.
   rule('the GM can say whether the party ended somewhere safe', 'gm', answerSafePlace, async (w) => {
     const campaignId = await w.freshCampaign(false);
@@ -1329,6 +1339,10 @@ export const permissionCases: PermissionCase[] = [
     const visit = await w.freshPlace();
     return { campaignId: w.campaignId, placeId: visit.placeId!, turns: 2, seconds: 1200, clock: await w.clockOf(w.campaignId) };
   }, false),
+  // Open the way (EB8, elb-7 A): a way that waits for an event opens by the GM's hand alone.
+  rule('the GM can open a way that waits for an event', 'gm', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), true),
+  rule("a player can't open a way", 'playerA', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
+  rule("an outsider can't open a way", 'outsider', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
   // Coming back (M5b g2b, gp-5): the shows a return visit brings back are the GM's, like every place command.
   rule('the GM can bring back what was shown on the last visit', 'gm', backAtPlace, async (w) => ({ campaignId: w.campaignId, row: await w.freshReturnVisit() }), true),
   rule("a player can't bring back a visit's shows", 'playerB', backAtPlace, async (w) => ({ campaignId: w.campaignId, row: await w.freshReturnVisit() }), false),

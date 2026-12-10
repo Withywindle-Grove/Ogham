@@ -18,7 +18,8 @@ import { flagLineWords, flagWords, flagsOf, offPiecesInUse, type FlagLink, type 
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { READ_FAILED_WORDS, RETIRED_WORDS } from './RulesForCampaign.tsx';
 import { registry } from './services.ts';

@@ -24,7 +24,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
 import { PLACE_NAME_MAX } from '../modules/expedition/play.ts';
 import { byMapNumber, childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, nearHere, packsWithPlaces, parentOf, pickablePlaces, placeOf, rootsOf, searchPlaces, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { departAreaOf, departLocationGroups, departOpenGroup } from '../modules/expedition/sceneTop.ts';
+import { arrivalAreasFound, arrivalOf, departAreaOf, departLocationGroups, departOpenGroup, type ArrivalFound } from '../modules/expedition/sceneTop.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -77,6 +77,8 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
   const near = useMemo(() => nearHere(list, currentPack).filter((p) => !holders.has(p)), [list, currentPack, holders]);
   const q = query.trim();
   const results = useMemo(() => (q ? searchPlaces(pickable, q) : []), [pickable, q]);
+  // An Area found by its own name, as one row that arrives at its arrival place (EB2, elb-1; 69-3 B).
+  const arrivals = useMemo(() => (q ? arrivalAreasFound(list, q) : []), [list, q]);
   const toggle = (set: Set<string>, key: string, into: (next: Set<string>) => void) => {
     const next = new Set(set);
     if (next.has(key)) next.delete(key);
@@ -101,14 +103,19 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
           const under = countUnder(list, p);
           const folded = !open.has(`${p.packId}:${p.entryId}`);
           const words = wordsFor(list, p);
+          // Arrive on an Area that names an arrival place, folded or open (EB2, elb-1; "Somewhere else…" opens this list).
+          const arrival = holders.has(p) ? arrivalOf(list, p) : null;
           return (
             <div key={`${p.packId}:${p.entryId}`}>
               {rowOf(
                 p,
                 under > 0 && (
-                  <button type="button" className="button-secondary place-pick__fold" aria-expanded={!folded} aria-label={`${folded ? 'Show' : 'Fold'} the ${under === 1 ? 'place' : 'places'} in ${words}`} onClick={() => toggle(open, `${p.packId}:${p.entryId}`, setOpen)}>
-                    <Icon name={folded ? 'plus' : 'minus'} size={20} />
-                  </button>
+                  <>
+                    {arrival && <ArriveButton area={p} arrival={arrival} onPick={onPick} />}
+                    <button type="button" className="button-secondary place-pick__fold" aria-expanded={!folded} aria-label={`${folded ? 'Show' : 'Fold'} the ${under === 1 ? 'place' : 'places'} in ${words}`} onClick={() => toggle(open, `${p.packId}:${p.entryId}`, setOpen)}>
+                      <Icon name={folded ? 'plus' : 'minus'} size={20} />
+                    </button>
+                  </>
                 ),
                 indent,
               )}
@@ -148,7 +155,10 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
       {offline && <Note tone="info">You're offline. Recently visited places and Other… still work; a pack's list needs a connection the first time.</Note>}
       {q ? (
         <>
-          {results.length > 0 ? <p className="auth__meta place-pick__count">{results.length === 1 ? '1 place' : `${results.length} places`}</p> : places !== null && <p className="auth__meta place-pick__count">{`No place called “${q}” in your packs.`}</p>}
+          {results.length + arrivals.length > 0 ? <p className="auth__meta place-pick__count">{placesCount(results.length + arrivals.length)}</p> : places !== null && <p className="auth__meta place-pick__count">{`No place called “${q}” in your packs.`}</p>}
+          {arrivals.map(({ area, arrival }) => (
+            <PlaceRow key={`arrive:${area.packId}:${area.entryId}`} words={arriveWords(arrival)} label={arriveLabel(area, arrival)} extra={<span className="auth__meta place-pick__source">{area.name}</span>} onPick={() => onPick({ kind: 'pack', place: arrival })} />
+          ))}
           {results.map((p) => rowOf(p, <span className="auth__meta place-pick__source">{p.packName}</span>))}
           {otherRow(`Other… use “${q}” as a new place`)}
         </>
@@ -238,10 +248,10 @@ function OtherPlace({ initial, allowUnnamed, onPick, onBack }: { initial: string
  * is never a pressed choice: where the party stands there (from before the rule) it keeps "✓ here now" and
  * `aria-current`, and carries `aria-expanded` alone, never `aria-pressed` beside it (the review of #1008).
  */
-function PlaceRow({ words, here = false, indent = 0, extra = null, expanded, onPick }: { words: string; here?: boolean; indent?: number; extra?: ReactNode; expanded?: boolean; onPick: () => void }) {
+function PlaceRow({ words, label, here = false, indent = 0, extra = null, expanded, onPick }: { words: string; label?: string; here?: boolean; indent?: number; extra?: ReactNode; expanded?: boolean; onPick: () => void }) {
   return (
     <div className="place-pick__line" style={indent ? { paddingLeft: `calc(var(--space-5) * ${indent})` } : undefined}>
-      <button type="button" className="button-secondary place-pick__row" aria-pressed={(here && expanded === undefined) || undefined} aria-current={here ? 'location' : undefined} aria-expanded={expanded} onClick={onPick}>
+      <button type="button" className="button-secondary place-pick__row" aria-label={label} aria-pressed={(here && expanded === undefined) || undefined} aria-current={here ? 'location' : undefined} aria-expanded={expanded} onClick={onPick}>
         <span className="place-pick__words">{words}</span>
         {here && <span className="auth__meta">✓ here now</span>}
       </button>
@@ -253,6 +263,24 @@ function PlaceRow({ words, here = false, indent = 0, extra = null, expanded, onP
 /** "1 place", "7 places" (finding 11: one word for the count, lower case). */
 function placesCount(n: number): string {
   return n === 1 ? '1 place' : `${n} places`;
+}
+
+/** "Arrive at 0. Arrival": an Area's search row (EB2; 69-3 B). */
+const arriveWords = (arrival: PackPlace) => `Arrive at ${keyedName(arrival.key, arrival.name)}`;
+/** Arrive, spoken with its Area (69, words table): "The Sunken Mill: arrive at 0. Arrival". */
+const arriveLabel = (area: PackPlace, arrival: PackPlace) => `${area.name}: arrive at ${keyedName(arrival.key, arrival.name)}`;
+
+/**
+ * Arrive (EB2, elb-1; page 69, 69-3 A, 69-9 B): one plain button on the heading of an Area that names an arrival place,
+ * folded or open; a tap picks that place at once, as a tap on its row does. Never the accent.
+ */
+function ArriveButton({ area, arrival, onPick }: { area: PackPlace; arrival: PackPlace; onPick: (picked: PickedPlace) => void }) {
+  return (
+    <button type="button" className="button-secondary button-secondary--small place-pick__arrive" aria-label={arriveLabel(area, arrival)} onClick={() => onPick({ kind: 'pack', place: arrival })}>
+      <Icon name="journey" size={20} />
+      Arrive
+    </button>
+  );
 }
 
 /** The fold mark (finding 5): the chevron in its square, down while folded and up while open. */
@@ -341,6 +369,8 @@ export function LocationsPickerBody({
   // Every place found, so the count is right past the rows listed (the review of #124).
   const found = useMemo(() => (q ? searchPlaces(pickable, q, Infinity) : []), [pickable, q]);
   const results = found.slice(0, FOUND_ROWS);
+  // An Area found by its own name: one row, "Arrive at 0. Arrival", first and counted (EB2, elb-1; 69-3 B).
+  const arrivals = useMemo(() => (q ? arrivalAreasFound(places, q) : []), [places, q]);
   // From your packs: the packs with a place to pick that the groups don't list (a Region of hexes, a dungeon's rooms);
   // each one's count is its places that hold no others, never its Region and Areas (DP3 A, D: "212 places").
   const packs = useMemo(() => {
@@ -367,12 +397,29 @@ export function LocationsPickerBody({
     </button>
   );
   const packRow = (p: PackPlace, area: string | null, indent?: { paddingLeft: string }, key = `${p.packId}:${p.entryId}`) => row(key, keyedName(p.key, p.name), isPicked(p), () => onPick({ kind: 'pack', place: p }), area, indent);
-  const head = (name: string, count: number, key: string, kind: 'area' | 'pack', indent?: { paddingLeft: string }) => (
-    <div className={`depart-pick__head depart-pick__head--${kind}`} style={indent}>
-      {kind === 'pack' ? <span className="depart-pick__pack">{name}</span> : <h3 className="label depart-pick__area">{name}</h3>}
-      <span className="auth__meta depart-pick__count">{placesCount(count)}</span>
-      <FoldMark open={open.has(key)} name={name} onToggle={() => toggle(open, key, setOpen)} />
-    </div>
+  // An Area's heading: its name, its count, Arrive where it names an arrival place (EB2; 69-3 A), and the fold mark.
+  const head = (name: string, count: number, key: string, kind: 'area' | 'pack', indent?: { paddingLeft: string }, area: PackPlace | null = null) => {
+    const arrival = area ? arrivalOf(places, area) : null;
+    return (
+      <div className={`depart-pick__head depart-pick__head--${kind}${arrival ? ' depart-pick__head--arrive' : ''}`} style={indent}>
+        {kind === 'pack' ? <span className="depart-pick__pack">{name}</span> : <h3 className="label depart-pick__area">{name}</h3>}
+        <span className="auth__meta depart-pick__count">{placesCount(count)}</span>
+        {area && arrival && <ArriveButton area={area} arrival={arrival} onPick={onPick} />}
+        <FoldMark open={open.has(key)} name={name} onToggle={() => toggle(open, key, setOpen)} />
+      </div>
+    );
+  };
+  const arrivalRow = ({ area, arrival }: ArrivalFound) => (
+    <button key={`arrive:${area.packId}:${area.entryId}`} type="button" className="depart-pick__row depart-pick__arrival" aria-label={arriveLabel(area, arrival)} onClick={() => onPick({ kind: 'pack', place: arrival })}>
+      <span className="depart-pick__tick" aria-hidden="true">
+        <Icon name="journey" size={20} />
+      </span>
+      <span className="depart-pick__words">
+        <span className="depart-pick__arrival-area">{area.name}</span>
+        <span className="auth__meta depart-pick__arrival-at">{arriveWords(arrival)}</span>
+      </span>
+      <span className="auth__meta depart-pick__where">Area</span>
+    </button>
   );
   // A pack's tree, one level at a time: a place with places under it is a group that folds; any other is a row.
   const level = (packId: string, parent: PackPlace | null, depth: number): ReactNode => {
@@ -388,7 +435,7 @@ export function LocationsPickerBody({
           if (under === 0) return packRow(p, null, rowIndent(depth));
           return (
             <section key={at} className="depart-pick__group" aria-label={p.name}>
-              {head(p.name, under, at, 'area', groupIndent(depth))}
+              {head(p.name, under, at, 'area', groupIndent(depth), p)}
               {open.has(at) && level(packId, p, depth + 1)}
             </section>
           );
@@ -430,9 +477,10 @@ export function LocationsPickerBody({
         <input id={field} className="field__input place-pick__field" aria-label="Search places by name or map number" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
       </label>
       {q ? (
-        results.length > 0 ? (
+        results.length + arrivals.length > 0 ? (
           <section className="depart-pick__group" aria-label="Places found">
-            <p className="auth__meta depart-pick__found">{`${placesCount(found.length)}.`}</p>
+            <p className="auth__meta depart-pick__found">{`${placesCount(found.length + arrivals.length)}.`}</p>
+            {arrivals.map(arrivalRow)}
             {results.map((p) => packRow(p, departAreaOf(places, p)))}
           </section>
         ) : (
@@ -453,7 +501,7 @@ export function LocationsPickerBody({
             const key = `area:${group.key}`;
             return (
               <section key={key} className="depart-pick__group" aria-label={group.name}>
-                {head(group.name, group.locations.length, key, 'area')}
+                {head(group.name, group.locations.length, key, 'area', undefined, group.area)}
                 {open.has(key) && group.locations.map((p) => packRow(p, null))}
               </section>
             );
@@ -506,7 +554,8 @@ export function PlacePicker({
   locations?: boolean;
   /** The Location already picked, ticked in the Locations' list. */
   picked?: PackPlace | null;
-  onPick: (picked: PickedPlace) => void;
+  /** The pick, with the attached packs' places the picker read (Depart reads the picked place's Area from them, EB2). */
+  onPick: (picked: PickedPlace, places: readonly PackPlace[]) => void;
   onClose: () => void;
 }) {
   const [places, setPlaces] = useState<readonly PackPlace[] | null | 'error'>(null);
@@ -521,15 +570,16 @@ export function PlacePicker({
   // Depart's one view where an attached pack gives Locations; else today's picker (⚑ 6).
   const hasLocations = useMemo(() => locations && places !== null && places !== 'error' && departLocationGroups(places).length > 0, [locations, places]);
   const loading = locations && places === null && !offline;
+  const pick = (picked: PickedPlace) => onPick(picked, places && places !== 'error' ? places : []);
   return (
     <Dialog label={title} over={over} onClose={onClose} wide>
       {loading ? (
         // Depart's list waits for the packs' places, so no row of today's picker can be tapped before it shows.
         <SkeletonRows rows={2} label="Loading your packs' places" />
       ) : hasLocations && places !== null && places !== 'error' ? (
-        <LocationsPickerBody places={places} recent={recent} picked={picked} onPick={onPick} />
+        <LocationsPickerBody places={places} recent={recent} picked={picked} onPick={pick} />
       ) : (
-        <PlacePickerBody places={places} recent={recent} current={current} offline={offline && places === null} allowUnnamed={allowUnnamed} onPick={onPick} />
+        <PlacePickerBody places={places} recent={recent} current={current} offline={offline && places === null} allowUnnamed={allowUnnamed} onPick={pick} />
       )}
     </Dialog>
   );

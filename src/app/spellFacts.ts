@@ -5,8 +5,9 @@ import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
 import { spellLight } from '../modules/expedition/spellLight.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
 
@@ -22,7 +23,7 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   const spells = setting.all.filter((e) => e.kind === 'spell');
   const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : null;
   const keys = [character.classRef ?? '', typeof casting?.listId === 'string' ? casting.listId : ''].filter(Boolean);
-  const classList = setting.all.find((e) => e.kind === 'spellList' && e.packEntryId === casting?.listId) ?? null;
+  const classList = entryByRef(setting.all, 'spellList', casting?.listId) ?? null;
   const nameOf = (level: number) => levelNameOf(classList, level);
   /** A level's heading: the list's name for it, else "Level N" (lv-1). */
   const levelTitle = (level: number) => levelWord(nameOf(level), level, 'title');
@@ -58,7 +59,7 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
    * class, timed at the caster's level in the campaign's units; null for a spell that starts none.
    */
   const lightOf = (spell: string, units: TimeUnits) => {
-    const entry = spells.find((e) => e.packEntryId === spell);
+    const entry = entryByRef(spells, 'spell', spell);
     if (!entry) return null;
     const lightTypes = new Map(setting.all.filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
     return spellLight(entry.data, keys, character.level, lightTypes, units);

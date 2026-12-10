@@ -21,7 +21,8 @@ import { layoutHelp } from '../modules/characters/traitLists.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
-import { forgetCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterFigures, unclaimed } from './fromSetting.ts';
 
 vi.mock('./services.ts', async () => {

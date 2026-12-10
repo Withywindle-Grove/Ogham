@@ -65,6 +65,14 @@
   align-self: flex-start;
 }
 
+/* Arrive (EB2, elb-1; page 69, 69-3 A): a plain small button on an Area's heading, its journey mark and word, kept
+   whole beside the fold button; never the accent. */
+.place-pick__arrive {
+  flex: none;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
 .place-pick__group {
   border: var(--line-hair) solid var(--rule);
   border-radius: var(--radius);

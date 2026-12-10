@@ -9,18 +9,20 @@
 // - `DestinationRow`: one destination, its ways as way buttons at the right; for the GM and players alike (mc-36,
 //   mc-36a). On a narrow row (a phone) the buttons take a line under the name, sharing its width (frame H4, phone).
 // - `AreaRows`: rows under their Areas' names where a list mixes Areas, "Elsewhere" for players (sf-9; WT1).
-// - `ObstacleBlock`: "Obstacle: <name>", on a slightly different tone (mc-41, mc-41a), the extra time and the book's note.
+// - `ObstacleBlock`: "Obstacle: <name>", on a slightly different tone (mc-41, mc-41a), the extra time and the book's note;
+//   variant **locked** (EB8; 69-10): "Locked: <name>" with the lock, the key and who carries it, the lock's note.
 // - `MoveOnSheet`: the GM's own Move on, the list then one way (frames 11 under the rulings, 12, 13; the way's step
 //   redrawn by page 44, PU1 A, sf-15).
 // - `ProposalSheet`: a proposed way, the same sheet with who asked and the count beside the ✕ (F2, F2b; mc-42a).
 // - `TravelPopUp`: a player's tap on a way (PL4c, redrawn by page 44, PU1 B, sf-15).
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
+import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { DiceWords } from './dice.tsx';
 import { WAY_MARK, wayIconOf } from './iconSet.ts';
-import { Icon, StepIcon } from './icons.tsx';
+import { Icon, StatusIcon, StepIcon } from './icons.tsx';
 import { ListRow, StackedButton, WarningLine } from './parts.tsx';
 import './MoveOnParts.css';
 
@@ -92,6 +94,7 @@ export function DestinationRow({
   onWay,
   proposal,
   fixedWays = false,
+  action,
 }: {
   /** The spot's number on the map's key ("2"), as the key writes it; none for a place without one. */
   number?: string | null;
@@ -103,6 +106,8 @@ export function DestinationRow({
   proposal?: RowProposal | null;
   /** The players' rows (PS3): each way button one fixed width, its word at body size. */
   fixedWays?: boolean;
+  /** One more button after the ways, sized as they are (the GM's Open the way on a way not open; EB8, 69-12 B). */
+  action?: ReactNode;
 }) {
   // p2p-3: "3. The Breakwater", the number with its full stop, by the place page's own rule (`keyedName`): a name that
   // already starts with its number isn't doubled, and a name that is only its number stays as it is (no number drawn).
@@ -126,6 +131,7 @@ export function DestinationRow({
           {ways.map((way) => (
             <WayButton key={way.key} way={way} destination={full} pressed={proposal ? proposal.wayKey === way.key : undefined} onTap={() => onWay(way.key)} />
           ))}
+          {action}
         </span>
       </div>
       {proposal && (
@@ -148,9 +154,17 @@ export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
  * The GM's lines under a destination's name (frame 11; sf-9, WT1 A, finding 21): for a place not shown yet, the closed
  * eye and what the players read on their row ("4. Unexplored"; `players`, from `playersLineOf`), its spoken name "Not
  * shown yet. Players read: …"; a place shown has no line. The crossed eye marks a way the GM keeps hidden (ds-2: the
- * GM's alone). A way's obstacle as a warning line (`obstacleRowWords`).
+ * GM's alone). A way's obstacle as a warning line (`obstacleRowWords`). A shut lock ("Locked: the strongroom door.") and
+ * a way not open yet ("Not open: when three lamps are lit.") each after the lock mark (EB8; 69-11 D, 69-12 B): words
+ * and a shape, never colour alone.
  */
-export function GmDestinationLines({ shown, players, obstacle }: { shown: ShownToPlayers; players?: string | null; obstacle?: string | null }) {
+export function GmDestinationLines({ shown, players, obstacle, lock, closed }: { shown: ShownToPlayers; players?: string | null; obstacle?: string | null; lock?: string | null; closed?: string | null }) {
+  const lockLine = (words: string) => (
+    <span className="destination-row__sub destination-row__sub--lock">
+      <StatusIcon name="lock" size={16} />
+      {words}
+    </span>
+  );
   return (
     <>
       {shown === 'hidden' && (
@@ -172,6 +186,8 @@ export function GmDestinationLines({ shown, players, obstacle }: { shown: ShownT
           <WarningLine>{obstacle}</WarningLine>
         </span>
       )}
+      {lock && lockLine(lock)}
+      {closed && lockLine(closed)}
     </>
   );
 }
@@ -213,16 +229,48 @@ export interface ObstacleView {
   note: string;
   /** The GM decides whether they get through (`barrier.needsApproval`). */
   needsApproval: boolean;
+  /**
+   * A shut lock on the way (EB8; 69-10, 69-11): the key's name, as the pack names the item (null: the lock names none,
+   * and the block shows the lock and its note only); who carries it ("Wren carries it."); the lock's own note.
+   */
+  lock?: { key: string | null; carriers: string | null; note: string } | null;
 }
 
-/** The obstacle block: "Obstacle: <name>" on a slightly different tone (mc-41a), then the extra time and the note. */
+/**
+ * The obstacle block: "Obstacle: <name>" on a slightly different tone (mc-41a), then the extra time and the note. A
+ * shut lock (EB8; 69-10, 69-11 B, C, F): "Locked: <name>" after the lock mark, then "Opens with the **Iron key**. Wren
+ * carries it.", the lock's note and the obstacle's, each a line.
+ */
 export function ObstacleBlock({ obstacle }: { obstacle: ObstacleView }) {
+  if (obstacle.lock) return <LockedBlock obstacle={obstacle} lock={obstacle.lock} />;
   const heading = obstacle.name ? `Obstacle: ${obstacle.name}` : 'Obstacle';
   const words = [obstacle.extra, obstacle.note].filter(Boolean).join(' ');
   return (
     <div className="obstacle-block" role="group" aria-label={heading}>
       <p className="obstacle-block__head">{heading}</p>
       {words && <p className="obstacle-block__words">{words}</p>}
+    </div>
+  );
+}
+
+function LockedBlock({ obstacle, lock }: { obstacle: ObstacleView; lock: NonNullable<ObstacleView['lock']> }) {
+  const heading = WAY_WORDS.lockedHead(obstacle.name ?? null);
+  return (
+    <div className="obstacle-block" role="group" aria-label={heading}>
+      <p className="obstacle-block__head obstacle-block__head--lock">
+        <StatusIcon name="lock" size={20} />
+        <span>{heading}</span>
+      </p>
+      {obstacle.extra && <p className="obstacle-block__words">{obstacle.extra}</p>}
+      {lock.key && (
+        <p className="obstacle-block__words">
+          {`${WAY_WORDS.opensWith} `}
+          <strong>{lock.key}</strong>
+          {`.${lock.carriers ? ` ${lock.carriers}` : ''}`}
+        </p>
+      )}
+      {lock.note && <p className="obstacle-block__words">{lock.note}</p>}
+      {obstacle.note && <p className="obstacle-block__words">{obstacle.note}</p>}
     </div>
   );
 }
@@ -235,7 +283,11 @@ export interface WayMove {
   takes: string;
   /** "Encounter check, 1 in 6.", "a roll on Encounters in the harbour." (`thenWords`); none when no check is asked. */
   then?: string | null;
+  /** A crossing's change of method, "to Wilderness, as The Shingle Beach is played." (EB7; 69-18 A); none without one. */
+  changes?: string | null;
   obstacle?: ObstacleView | null;
+  /** A shut lock's Yes leaves it open (EB8): the route's id and the lock's name, sent with the move. Not drawn. */
+  opens?: { route: string; label: string | null } | null;
 }
 
 /**
@@ -257,6 +309,7 @@ function MoveSummary({ move, askedBy }: { move: WayMove; askedBy?: string }) {
       {askedBy && line('players', 'Asked by', `${askedBy}.`)}
       {line('clock', 'Takes', move.takes)}
       {move.then && line('encounter-check', 'Then', <DiceWords>{move.then}</DiceWords>)}
+      {move.changes && line('journey', 'Changes', move.changes)}
     </dl>
   );
 }
@@ -327,6 +380,10 @@ export interface GmDestination {
   area?: string | null;
   /** The warning on its row when one of its ways meets an obstacle (`obstacleRowWords`). */
   obstacle?: string | null;
+  /** A shut lock on a way to it (EB8): "Locked: the strongroom door." */
+  lock?: string | null;
+  /** A way to it not open yet (EB8): its route, the row's line ("Not open: …") and where it leads, for Open the way. */
+  closed?: { route: string; line: string; to: string } | null;
   ways: WayChoice[];
 }
 
@@ -345,6 +402,7 @@ export function MoveOnSheet({
   onAnswer,
   onElsewhere,
   onEnd,
+  onOpenWay,
   onClose,
   opening = null,
   preview = false,
@@ -362,6 +420,8 @@ export function MoveOnSheet({
    * a Location the pack marks a way out; absent, there is no such row.
    */
   onEnd?: () => void;
+  /** Open the way on a way not open yet (EB8, elb-7 A): the destination and the route; at once, with Undo. */
+  onOpenWay?: (destinationId: string, route: string) => void;
   onClose: () => void;
   /** Opens at one way's step (the gallery and the layout page). */
   opening?: { id: string; key: string } | null;
@@ -387,7 +447,17 @@ export function MoveOnSheet({
       {destinations.length === 0 && <p className="move-sheet__none">No ways on from here in your packs. Somewhere else… takes the party anywhere.</p>}
       <div className="move-sheet__rows">
         <AreaRows rows={destinations} level={3}>
-          {(d) => <DestinationRow key={d.id} number={d.number} name={d.name} sub={<GmDestinationLines shown={d.shown} players={d.players} obstacle={d.obstacle} />} ways={d.ways} onWay={(key) => setStep({ id: d.id, key })} />}
+          {(d) => (
+            <DestinationRow
+              key={d.id}
+              number={d.number}
+              name={d.name}
+              sub={<GmDestinationLines shown={d.shown} players={d.players} obstacle={d.obstacle} lock={d.lock} closed={d.closed?.line} />}
+              ways={d.ways}
+              onWay={(key) => setStep({ id: d.id, key })}
+              action={d.closed ? <OpenTheWay to={d.closed.to} onOpen={() => onOpenWay?.(d.id, d.closed!.route)} /> : undefined}
+            />
+          )}
         </AreaRows>
       </div>
       <div className="move-sheet__elsewhere">
@@ -396,6 +466,11 @@ export function MoveOnSheet({
       </div>
     </Dialog>
   );
+}
+
+/** Open the way (EB8; 69-12 B): plain, stacked as a way's button is, its spoken name says where it leads. */
+function OpenTheWay({ to, onOpen }: { to: string; onOpen: () => void }) {
+  return <StackedButton icon="exit-door" label={WAY_WORDS.openButton} aria-label={WAY_WORDS.openLabel(to)} className="destination-row__open" onClick={onOpen} />;
 }
 
 /**

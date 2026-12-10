@@ -13,7 +13,7 @@
 //      and no other line (library.update is now in public.logged_commands; m3-health checks its row matches the app).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
-import { settingFrom } from '../../src/app/campaignSetting.ts';
+import { settingInPlay } from '../../src/modules/library/settingInPlay.ts';
 import { runCommand } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -64,7 +64,7 @@ const byKey = (entries: PackEntry[] | null) => [...(entries ?? [])].sort((a, b) 
 /** What Pell's sheet reads, on the device of the person given: his kindred's name, and his Mud step's Off mark. */
 async function pellReads(person: Person) {
   const [packs, entries] = await Promise.all([loadCampaignPacks(asDb(person), world.campaignId), loadCampaignEntries(asDb(person), world.campaignId)]);
-  const setting = settingFrom(packs!, entries!, null);
+  const setting = settingInPlay(packs!, entries!, null);
   return { kindred: entryByRef(setting.all, 'race', 'ash-kin')?.name, mudStepOff: entryByRef(setting.all, 'spell', 'mud-step')?.optionOff ?? null };
 }
 const logSince = async (seq: number) =>

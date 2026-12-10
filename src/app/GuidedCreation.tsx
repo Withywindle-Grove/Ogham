@@ -66,7 +66,7 @@ import { useBackWord, useCreationLeave, useLeaveWord } from '../ui/creation.tsx'
 import { Note, WarningLine } from '../ui/parts.tsx';
 import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow, PrimeXpTable, ScoresStrip, ScoreTile, ScoreTiles, StartOverCallout, TradeChips } from '../ui/creation.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { choiceInPlay, groupChoice, type CampaignSetting } from './campaignSetting.ts';
+import { groupChoice, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronFitTo, patronNotOpen, patronRowLine, patronsFor } from '../modules/characters/patrons.ts';
 import { useCreationSplit } from './useWide.ts';
 
@@ -107,7 +107,7 @@ function methodsOf(setting: CampaignSetting): CreationMethod[] {
   const winner = groupChoice(setting, 'creation-method');
   const methods = creationMethods(
     setting.all.filter((e) => e.kind === 'option' && (!winner || (e.packEntryId === winner.optionId && e.packId === winner.packId))),
-    (optionId) => (winner && optionId === winner.optionId ? winner.choiceId : choiceInPlay(setting, optionId)),
+    (optionId) => (winner && optionId === winner.optionId ? winner.choiceId : settledChoices(setting)[optionId]),
   );
   return methodsToPick(methods);
 }
@@ -160,7 +160,7 @@ export function adjustShown(setting: CampaignSetting, choice: GuidedChoice | nul
 }
 
 /** The chosen choice of an option, as the campaign set it (else the option's default). */
-const optionChoice = (setting: CampaignSetting, optionId: string): string | undefined => choiceInPlay(setting, optionId);
+const optionChoice = (setting: CampaignSetting, optionId: string): string | undefined => settledChoices(setting)[optionId];
 
 /**
  * Whether a rule gated by an option applies (a start-over or re-roll rule's `option`, read from the pack): on unless
@@ -405,7 +405,7 @@ export function GuidedCreation({
     const pack = setting.packs.find((p) => p.packId === packId);
     return pack?.shortName ?? pack?.name ?? '';
   }, setting.packs);
-  const classNameOf = (packEntryId: string) => everyClass.find((c) => c.packEntryId === packEntryId)?.name;
+  const classNameOf = (classId: string) => entryByRef(everyClass, 'class', classId)?.name;
   // A class the method being played hides (fxb-1, fxb-2) is not offered at all, but for the one this draft holds (fxb-4).
   const hiddenHere = (c: ResolvedEntry) => methodHides(c, method) && c.packEntryId !== klass?.packEntryId;
   // Nor is it an Open classes chip on the Kindred step (FX7 b).
@@ -1003,7 +1003,7 @@ export function GuidedCreation({
     const open = offered.find((o) => o.patron.id === patronOpen) ?? null;
     const names = {
       spell: (spellId: string) => entryByRef(setting.all, 'spell', spellId)?.name,
-      klass: (classId: string) => everyClass.find((c) => c.packEntryId === classId)?.name,
+      klass: (classId: string) => entryByRef(everyClass, 'class', classId)?.name,
     };
     // The ⓘ entry as #636 built it (picture 15; Francis, 2026-11-12: it stays as built).
     const entryOf = (p: (typeof offered)[number]['patron']) => patronEntry(p, names, setting.packs.find((pk) => pk.packId === p.packId)?.name ?? '');
@@ -1219,8 +1219,8 @@ export function GuidedCreation({
 function restoreKept(kept: KeptPicks, picks: CreationMethod[], races: ResolvedEntry[], classes: ResolvedEntry[], rulesSets: CampaignSetting['rulesSets'], hasAdjust: boolean) {
   const method = picks.find((m) => m.id === kept.method) ?? (picks.length === 1 ? picks[0]! : null);
   const mode = raceStep(method, races, defaultRace(rulesSets, races) !== null);
-  const race = kept.race && mode !== 'none' ? (races.find((r) => r.packEntryId === kept.race!.id) ?? null) : null;
-  const klass = kept.klass ? (classes.find((c) => c.packEntryId === kept.klass!.id) ?? null) : null;
+  const race = kept.race && mode !== 'none' ? (entryByRef(races, 'race', kept.race.id) ?? null) : null;
+  const klass = entryByRef(classes, 'class', kept.klass?.id) ?? null;
   const gone = (name: string) => `${name} isn't in this campaign's rules any more. Pick again.`;
   let step: GuidedStep = kept.step;
   let notice: { step: 'race' | 'class'; text: string } | null = null;

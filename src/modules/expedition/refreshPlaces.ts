@@ -6,6 +6,7 @@
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import type { PackEntry } from '../library/packFile.ts';
 import type { PackPieceKind } from './placeFromPack.ts';
 import { placesRefreshed, type StoredPackPiece, type StoredPackPlace } from './placeRefresh.ts';
@@ -38,10 +39,10 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
   const [links, gmOf, stored] = await Promise.all([
     db.from('campaign_packs').select('campaign_id, campaigns(name, retired_at)').eq('pack_id', packId),
     db.from('members').select('campaign_id').eq('user_id', userId).eq('base_role', 'gm'),
-    allRows((from, to) => db.from('library_entries').select('id, pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').order('id').range(from, to)),
+    readEntries(db, { packIds: [packId], kinds: ['location'] , order: 'id' }).then(rowsOf),
   ]);
   if (links.error || gmOf.error || !stored) return null;
-  const before = stored.map((e): PackEntry => ({ kind: 'location', packEntryId: e.pack_entry_id, name: e.name, data: (e.data ?? {}) as Record<string, unknown> }));
+  const before = stored.map((e): PackEntry => ({ kind: 'location', packEntryId: e.packEntryId, name: e.name, data: e.data }));
   const mine = new Set(gmOf.data.map((m) => m.campaign_id));
   const reached = links.data.filter((l) => mine.has(l.campaign_id) && !l.campaigns?.retired_at);
   const campaignName = new Map(reached.map((l) => [l.campaign_id, l.campaigns?.name ?? 'A campaign']));

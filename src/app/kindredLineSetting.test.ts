@@ -1,11 +1,11 @@
 // The kindred abilities line read from a campaign as the app loads it (spec kindred-abilities-line, seam 1; ticket
-// #780): a setting and a supplement read through settingFrom, the supplement's kindred following the setting's rule by
+// #780): a setting and a supplement read through settingInPlay, the supplement's kindred following the setting's rule by
 // the cross-pack key (cl-1). Invented packs only: Fen Rules (the setting) and The Reed Zine (a supplement).
 import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { kindredAbilityLines, kindredChanges, kindredChangeWords, kindredLineWords, kindredsOf, type RuleInput } from '../modules/library/kindredLines.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { choicesInPlay, ruleChoiceKeys, settingFrom, withPackChoices } from './campaignSetting.ts';
+import { choicesInPlay, ruleChoiceKeys, settingInPlay, withPackChoices } from '../modules/library/settingInPlay.ts';
 
 const rowId = (metaId: string) => `row-${metaId}`;
 const entry = (metaId: string, kind: CampaignEntry['kind'], id: string, name: string, data: Record<string, unknown> = {}): CampaignEntry => ({ packId: rowId(metaId), kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -37,7 +37,7 @@ const entries = [...fen, ...zine];
 
 /** The campaign's lines for Fen Rules' "Open lineages", as Rules for this campaign reads them. */
 function linesAt(choice: string) {
-  const setting = settingFrom([link('fen-rules', 'Fen Rules', 1, { 'open-lineages': choice }), link('reed-zine', 'The Reed Zine', 2, {})], entries, null);
+  const setting = settingInPlay([link('fen-rules', 'Fen Rules', 1, { 'open-lineages': choice }), link('reed-zine', 'The Reed Zine', 2, {})], entries, null);
   const choices = withPackChoices(setting, choicesInPlay(setting));
   const rule: RuleInput = { choices: onOff.choices, keys: ruleChoiceKeys(setting, 'open-lineages', rowId('fen-rules')), current: choice };
   const kindreds = kindredsOf(entriesInPlay(setting.all), entries);
@@ -66,7 +66,7 @@ describe('the kindred line in a campaign (cl-1)', () => {
   // Purpose: a second pack's option of the same id is not the copy the bare id reads, so its keys are its pack's only.
   it('a second pack’s option of the same id holds only its pack’s keys', () => {
     const moss = entry('moss-rules', 'option', 'open-lineages', 'Open lineages', onOff);
-    const setting = settingFrom([link('fen-rules', 'Fen Rules', 1, {}), link('moss-rules', 'Moss Rules', 2, {})], [...fen, moss], null);
+    const setting = settingInPlay([link('fen-rules', 'Fen Rules', 1, {}), link('moss-rules', 'Moss Rules', 2, {})], [...fen, moss], null);
     expect(ruleChoiceKeys(setting, 'open-lineages', rowId('moss-rules'))).toEqual(['moss-rules:open-lineages']);
     expect(ruleChoiceKeys(setting, 'open-lineages', rowId('no-such-pack'))).toEqual([]);
   });

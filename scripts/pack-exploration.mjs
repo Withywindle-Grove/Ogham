@@ -539,6 +539,30 @@ function weatherNotes(where, weather, ctx) {
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Everything G-07 says about one rules set: its exploration modes and the rules-set sections beside them. */
+/** The kinds of Area a mode may be marked for (07 `forArea`; EB1, #798), as the app reads them (FOR_AREA, modes.ts). */
+const FOR_AREA = ['dungeon', 'pointToPoint'];
+
+/**
+ * A rules set's `forArea` marks (EB1): a word that isn't one of FOR_AREA (the mode is read as unmarked), and a second
+ * mode marked for the same kind (the first wins; methodOfArea, areas.ts). A rules set with no marks earns none.
+ */
+export function forAreaNotes(where, modes) {
+  const notes = [];
+  const firstFor = new Map();
+  for (const mode of modes) {
+    if (mode.forArea === undefined) continue;
+    const at = `${where}, mode "${label(mode, '?')}"`;
+    if (!FOR_AREA.includes(mode.forArea)) {
+      notes.push(`${at}: forArea ${JSON.stringify(mode.forArea)} isn't one of ${FOR_AREA.join(', ')}; the mode is read as marked for no Area.`);
+      continue;
+    }
+    const first = firstFor.get(mode.forArea);
+    if (first !== undefined) notes.push(`${at}: forArea "${mode.forArea}" is also on mode "${label(first, '?')}"; the first wins, so mark one mode for each kind of Area.`);
+    else firstFor.set(mode.forArea, mode);
+  }
+  return notes;
+}
+
 export function explorationNotes(rules, where, file) {
   const notes = [];
   const exploration = isObject(rules.exploration) ? rules.exploration : null;
@@ -567,6 +591,7 @@ export function explorationNotes(rules, where, file) {
   if (exploration) {
     notes.push(...noteNotes(`${where} exploration`, exploration));
     for (const mode of modes) notes.push(...modeNotes(where, mode, ctx));
+    notes.push(...forAreaNotes(where, modes));
   }
   if (rules.weather !== undefined) notes.push(...weatherNotes(`${where} weather`, rules.weather, ctx));
   for (const [i, season] of (Array.isArray(rules.specialSeasons) ? rules.specialSeasons : []).entries()) {

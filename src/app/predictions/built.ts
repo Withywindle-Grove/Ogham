@@ -108,7 +108,8 @@ function hpBack(change: HpChange, was: ReadonlyMap<string, unknown>): SlicePredi
         const now = tab.sheets.get(change.characterId);
         if (!now) return tab;
         const sheets = new Map(tab.sheets);
-        sheets.set(change.characterId, { ...now, hpCurrent: sheet.hpCurrent, bonusHp: sheet.bonusHp });
+        // The bonus only when the tap wrote one, as the Scene's half puts back only the tap's columns (review B5).
+        sheets.set(change.characterId, { ...now, hpCurrent: sheet.hpCurrent, ...(bonusColumns(change.columns) ? { bonusHp: sheet.bonusHp } : {}) });
         return { ...tab, sheets };
       },
     });
@@ -135,7 +136,10 @@ function moveBack(change: MoveChange, was: ReadonlyMap<string, unknown>): SliceP
   return [{ screen: SCENE_SLICE, apply }];
 }
 
-/** A spend's Undo: the coins it took, back as the Pack's purse held them. */
+/**
+ * A spend's Undo: the coins it took, added back to what the purse holds now (a coin that changed since the tap keeps
+ * that change; review B4). What it took is what the purse held then, at most the spend.
+ */
 function spendBack(change: SpendChange, was: ReadonlyMap<string, unknown>): SlicePrediction[] {
   const before = (was.get(PACK_SLICE) as PackForPlayers | undefined)?.purses.get(change.actorId);
   if (!before) return [];
@@ -144,7 +148,7 @@ function spendBack(change: SpendChange, was: ReadonlyMap<string, unknown>): Slic
     const coins = pack.purses.get(change.actorId);
     if (!coins) return pack;
     const back: Record<string, number> = { ...coins };
-    for (const coin of Object.keys(change.coins)) back[coin] = before[coin] ?? 0;
+    for (const [coin, n] of Object.entries(change.coins)) back[coin] = (back[coin] ?? 0) + Math.min(before[coin] ?? 0, n);
     const purses = new Map(pack.purses);
     purses.set(change.actorId, back);
     return { ...pack, purses };

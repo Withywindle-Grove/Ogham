@@ -63,7 +63,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Next turn' }).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
       const toast = page.locator('.toast');
-      await expect(toast).toContainText(`Turn ${before + 1}.`);
+      // Review ⚑ 3 (Francis, 9 Dec): the toast at the tap repeats the heading's new time.
+      await expect(toast).toContainText(`${(await heading(page).textContent())?.trim()}.`);
       await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
       await expect(page.locator('.scene-facts .sync-tag--waiting')).toHaveCount(0);
       await checked(page, `80-C1-next-turn-at-once-tablet-${scheme}`);
@@ -78,7 +79,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const before = await turnShown(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
-      await expect(page.locator('.toast')).toContainText(`Turn ${before + 1}`);
+      await expect(page.locator('.toast')).toContainText(`${(await heading(page).textContent())?.trim()}`);
       await page.waitForTimeout(1200);
       await expect(page.locator('.scene-facts .sync-tag--waiting')).toHaveCount(0);
       await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toBeVisible();
