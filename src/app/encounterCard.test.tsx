@@ -4,10 +4,11 @@
 // you" hosted, as on the place page, and the GM's and a player's log. An invented setting, creature and table. In plain
 // words:
 //   * a card whose row names a creature has Start encounter with the accent and Done plain; a row of weather has none;
-//   * a full run by taps leaves the results line "Lurkers surprised, 65 ft, Party first, Neutral", Again and Done with
-//     the accent, and four lines in the GM's log, the reaction's marked "Only you";
+//   * a full run by taps leaves the results one a line, each beside its step's plain name ("Distance: 65 feet"; es-2,
+//     78-4), Again beside Done on the buttons' row and Done with the accent, no Message…; the closing toast and the four
+//     lines in the GM's log keep their one-line words, the reaction's marked "Only you";
 //   * every step skipped leaves the card as before;
-//   * Again is a complete do-over: every sheet from Surprise, the old line kept until the new run's first answer, then
+//   * Again is a complete do-over: every sheet from Surprise, the old list kept until the new run's first answer, then
 //     the new run's alone; the earlier lines stay in the log;
 //   * a player's log has the three lines with the name in brackets, and no reaction.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -123,6 +124,10 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
 const card = () => screen.getByRole('region', { name: 'Waiting for you' }).querySelector<HTMLElement>('.waiting-encounter')!;
 const sheet = () => screen.getByRole('dialog');
 const log = () => within(screen.getByRole('region', { name: 'The log' }));
+/** The card's results as "<step>: <result>", one a line (78-4). */
+const results = () => [...card().querySelectorAll('.waiting-encounter__results dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`);
+/** The card's buttons' row, in order. */
+const buttonsRow = () => [...card().querySelectorAll('.stacked-group > button')].map((b) => b.textContent);
 
 async function openLurkers(tap: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('region', { name: 'Waiting for you' });
@@ -162,9 +167,11 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(mist.queryByRole('button', { name: 'Start encounter' })).toBeNull();
   });
 
-  // Purpose: Start encounter writes nothing by itself; a full run by taps leaves the results line in the steps' order,
-  // Again at its end and Done with the accent; the GM's log has the four lines, the reaction's marked "Only you".
-  it('reads the results line after a full run, with Again and Done the accent', async () => {
+  // Purpose: Start encounter writes nothing by itself; a full run by taps leaves the results one a line in the steps'
+  // order, each beside its step's plain name, the distance's unit in full (es-2, 78-4); Again joins Done on the
+  // buttons' row, after Reveal… (the check's card, sitting B), with no mark, and Done has the accent; no Message…. The
+  // closing toast and the GM's log keep their one-line words (ES3: not changed), the reaction's marked "Only you".
+  it('lists the results after a full run, with Again beside Done and Done the accent; the toast and the log unchanged', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
@@ -173,10 +180,18 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(await screen.findByRole('dialog', { name: /1 of 4/ })).toBeTruthy();
     expect(world.tables.events.length).toBe(events);
     await fullRun(tap);
+    // The closing toast: the last answer's line, its brackets left out, one line, with Undo (SB-3, as built).
+    const toast = (await screen.findByText('The reaction was Neutral.')).closest('.toast') as HTMLElement;
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
+    await waitFor(() => expect(results()).toEqual(['Surprise: Lurkers surprised', 'Distance: 65 feet', 'Initiative: Party first', 'Reaction: Neutral']));
     const after = within(card());
-    expect(await after.findByText('Lurkers surprised, 65 ft, Party first, Neutral')).toBeTruthy();
+    expect(after.queryByText(/Lurkers surprised, 65/)).toBeNull();
     expect(after.queryByRole('button', { name: 'Start encounter' })).toBeNull();
-    expect(after.getByRole('button', { name: /^Again/ }).textContent).toBe('Again');
+    expect(after.queryByRole('button', { name: /Message/ })).toBeNull();
+    expect(buttonsRow()).toEqual(['Reveal…', 'Again', 'Done']);
+    const again = after.getByRole('button', { name: 'Again' });
+    expect(again.querySelector('svg')).toBeNull();
+    expect(again.getAttribute('aria-haspopup')).toBe('dialog');
     expect(after.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(true);
     await waitFor(() => expect(log().getByText(/The reaction was Neutral \(Lurkers\)\./)).toBeTruthy());
     expect(log().getByText(/The other side was surprised \(Lurkers\)\./)).toBeTruthy();
@@ -203,12 +218,13 @@ describe('The "An encounter" card with Start encounter', () => {
     const start = within(card()).getByRole('button', { name: 'Start encounter' });
     expect(start.classList.contains('button-primary')).toBe(true);
     expect(within(card()).queryByRole('button', { name: /^Again/ })).toBeNull();
+    expect(card().querySelector('.waiting-encounter__results')).toBeNull();
   });
 
   // Purpose: Again is a complete do-over (SB-1): every sheet shows again from Surprise, Distance at the average again;
-  // the old line stays until the new run's first answer, then the new run's replaces it whole (the skipped steps left
+  // the old list stays until the new run's first answer, then the new run's replaces it whole (the skipped steps left
   // out); the first run's lines stay in the log.
-  it('runs Again from Surprise, keeping the old line until the new run’s first answer', async () => {
+  it('runs Again from Surprise, keeping the old list until the new run’s first answer', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
@@ -217,17 +233,17 @@ describe('The "An encounter" card with Start encounter', () => {
     await fullRun(tap);
     await tap.click(await within(card()).findByRole('button', { name: /^Again/ }));
     await screen.findByRole('dialog', { name: /1 of 4/ });
-    expect(within(card()).getByText('Lurkers surprised, 65 ft, Party first, Neutral')).toBeTruthy();
+    expect(results()).toEqual(['Surprise: Lurkers surprised', 'Distance: 65 feet', 'Initiative: Party first', 'Reaction: Neutral']);
     await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
     await screen.findByRole('dialog', { name: /2 of 4/ });
     expect((within(sheet()).getByRole('textbox') as HTMLInputElement).value).toBe('45');
-    await waitFor(() => expect(within(card()).getByText('Both surprised')).toBeTruthy());
+    await waitFor(() => expect(results()).toEqual(['Surprise: Both surprised']));
     for (const n of [2, 3, 4]) {
       await screen.findByRole('dialog', { name: new RegExp(`${n} of 4`) });
       await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
     }
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(within(card()).getByText('Both surprised')).toBeTruthy();
+    expect(results()).toEqual(['Surprise: Both surprised']);
     expect(world.tables.encounter_answers.map((a) => [a.run, a.kind])).toEqual([
       [1, 'surprise'],
       [1, 'distance'],
