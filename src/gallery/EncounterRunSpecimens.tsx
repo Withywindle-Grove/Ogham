@@ -7,6 +7,8 @@
 //                        no encounter rules in the setting, so "Encounter" in the counter is plain words (78-5 A)
 // Every other state has the setting's encounter rules (encounter steps, ET3; 78-1, 78-3): "Encounter" opens them.
 //   ?encounterRun=yards  Distance outdoors, in yards, opening at 65 (65-4 B)
+//   ?encounterRun=surprised  Distance in yards with a surprised roll averaging 30 (ET4; es-1; 78-2, 78-P2): after
+//                        Party, Lurkers or Both it opens at 30; after Neither at 65
 //   ?encounterRun=b      no caller, Ash and Moss sharing the highest, a three-row reaction table (65-6 B)
 //   ?encounterRun=wordy  Actions with long words, so a phone's sheet scrolls under its pinned foot (65-12 D)
 import { useState } from 'react';
@@ -117,10 +119,11 @@ const STEPS: EncounterStep[] = [
   },
 ];
 
-/** The page's steps for a state: Distance in yards (`yards`), three rows (`b`), long words (`wordy`). */
+/** The page's steps for a state: Distance in yards (`yards`), with a surprised roll (`surprised`), three rows (`b`), long words (`wordy`). */
 function stepsOf(state: string): EncounterStep[] {
   return STEPS.map((step) => {
     if (step.kind === 'distance' && state === 'yards') return { ...step, distance: { unit: 'yards', average: 65, step: 10 } };
+    if (step.kind === 'distance' && state === 'surprised') return { ...step, distance: { unit: 'yards', average: 65, step: 10, whenSurprised: { average: 30, step: 10 } } };
     if (step.kind === 'actions' && step.reaction && state === 'b') return { ...step, reaction: { ...step.reaction, rows: ROWS.filter((_, i) => i % 2 === 0) } };
     if (step.kind === 'actions' && state === 'wordy') return { ...step, text: { blocks: WORDY } };
     return step;

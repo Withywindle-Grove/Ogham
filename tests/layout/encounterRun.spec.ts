@@ -1,9 +1,10 @@
 // The encounter run's sheets (the encounter loop, EN3a; docs/specs/encounter-loop.md, "EN3. The run of sheets", Seam 4;
 // page 65, frames 65-3 to 65-6, 65-10, 65-12 A to D, 65-13 A, approved 2026-12-05; EN3a and EN3b), in a real browser
-// on the layout page's run (`?encounterRun=1|long|yards|b|wordy`, src/gallery/EncounterRunSpecimens.tsx; invented
+// on the layout page's run (`?encounterRun=1|long|yards|surprised|b|wordy`, src/gallery/EncounterRunSpecimens.tsx; invented
 // words and names). What it checks, in plain words:
 //   * Distance as drawn: the average in the field with its quiet line, the minus and the plus either side, the unit,
-//     Next the sheet's one accent; in yards (65-4 B);
+//     Next the sheet's one accent; in yards (65-4 B); after "Party surprised", the surprised roll's average and its
+//     own quiet line (encounter steps, ET4; es-1; 78-2, 78-P2, approved 2026-12-09);
 //   * Actions as drawn: the Modifier lines, the reaction rows 52 px each, no accent (65-6 A and B);
 //   * on a phone the answers are pinned at the sheet's foot while the words scroll; on a 667 px phone the Modifier lines
 //     scroll with the words and only the rows stay pinned (65-12);
@@ -22,7 +23,7 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const sheet = (page: Page) => page.getByRole('dialog');
 
-async function open(page: Page, state: '1' | 'long' | 'yards' | 'b' | 'wordy') {
+async function open(page: Page, state: '1' | 'long' | 'yards' | 'surprised' | 'b' | 'wordy') {
   await page.goto(`/layout.html?encounterRun=${state}`);
   await expect(page.getByRole('dialog', { name: 'Encounter, stage 1 of 4: Surprise' })).toBeVisible();
 }
@@ -229,6 +230,25 @@ for (const size of [
         await expect(sheet(page).getByRole('textbox', { name: 'Distance in yards' })).toHaveValue('125');
         expect(await layoutProblems(page)).toEqual([]);
         await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-distance-yards-${size.width}-${scheme}.png` });
+      });
+
+      // Purpose (es-1; 78-2, 78-P2): after "Party surprised", Distance opens at the surprised roll's average, 30 yards,
+      // with its own quiet line; Back and Next share the foot; every target 44 px and 8 px apart; nothing overflows.
+      test('Distance after a surprise', async ({ page }) => {
+        await open(page, 'surprised');
+        await toDistance(page);
+        await settled(page);
+        await expect(sheet(page).getByRole('textbox', { name: 'Distance in yards' })).toHaveValue('30');
+        await expect(sheet(page).getByText('The average of the roll when someone is surprised. Set it to what was rolled.')).toBeVisible();
+        const m = await measure(page);
+        expect(m.accents).toBe(1);
+        for (const t of m.targets) expect(t.height, t.name).toBeGreaterThanOrEqual(43.5);
+        expect(tooClose(m.targets)).toEqual([]);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-distance-surprised-${size.width}-${scheme}.png` });
+        await sheet(page).getByRole('button', { name: 'Raise Distance in yards' }).click();
+        await expect(sheet(page).getByRole('textbox', { name: 'Distance in yards' })).toHaveValue('40');
       });
 
       // Purpose (65-6 A, 65-12 D): Actions: the two Modifier lines, five reaction rows each 52 px or more, one under
