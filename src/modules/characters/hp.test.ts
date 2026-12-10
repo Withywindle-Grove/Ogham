@@ -207,3 +207,31 @@ describe("the bonus band's words for the time left (B8)", () => {
     expect(bandSourceWords({ source: { name: '' }, untilRest: false }, 3300, units)).toBe('6 turns left');
   });
 });
+
+// One rule for a heal or damage of N (FX3-13, #835): the camp rest, the scene's rest pad and the HP box share it.
+describe('hit points after a heal or damage of N (FX3-13)', () => {
+  // A variable, not a literal, so the call reads `max` whatever the build (the fix adds it to `splitHpChange`).
+  const after = (hp: number, max: number | null, bonus: number, change: number) => {
+    const input = { hp, max, bonus, change };
+    return splitHpChange(input);
+  };
+
+  // Purpose: a heal adds N with no maximum, stops at the maximum, never lowers HP above it, and never refills the
+  // bonus; damage takes the bonus band first, then hit points, below 0 too.
+  it.fails('heals with no maximum, at the maximum, above it; damage goes through the bonus band first', () => {
+    // No maximum: the amount is added.
+    expect(after(4, null, 0, 3)).toEqual({ bonus: 0, hp: 7, fromBonus: 0, fromHp: 0 });
+    // Below the maximum: up to it, never past it.
+    expect(after(6, 8, 0, 1)).toEqual({ bonus: 0, hp: 7, fromBonus: 0, fromHp: 0 });
+    expect(after(6, 8, 0, 5)).toEqual({ bonus: 0, hp: 8, fromBonus: 0, fromHp: 0 });
+    // At the maximum: stays.
+    expect(after(8, 8, 0, 3)).toEqual({ bonus: 0, hp: 8, fromBonus: 0, fromHp: 0 });
+    // Above the maximum (set by hand): a heal never lowers it.
+    expect(after(11, 8, 0, 3)).toEqual({ bonus: 0, hp: 11, fromBonus: 0, fromHp: 0 });
+    // The bonus band: a heal leaves it; damage takes it first, then hit points, with no floor.
+    expect(after(5, 8, 2, 4)).toEqual({ bonus: 2, hp: 8, fromBonus: 0, fromHp: 0 });
+    expect(after(5, 8, 2, -1)).toEqual({ bonus: 1, hp: 5, fromBonus: 1, fromHp: 0 });
+    expect(after(5, 8, 2, -9)).toEqual({ bonus: 0, hp: -2, fromBonus: 2, fromHp: 7 });
+    expect(after(5, null, 999, -999)).toEqual({ bonus: 0, hp: 5, fromBonus: 999, fromHp: 0 });
+  });
+});
