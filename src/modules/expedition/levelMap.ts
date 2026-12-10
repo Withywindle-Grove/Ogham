@@ -1,7 +1,7 @@
 // A dungeon level's map as the pack writes it (dungeon-maps DM2; dxa-1, dxa-3, dxa-4, dxa-10, dxa-11; 07 Adventure
 // packs §2 `vtt`, §3 `door`, `fromSquare`, `toSquare`): the level's VTT file, its square's feet, its grid's size, its
 // rooms' outlines; a secret route's door; a way between levels' square on each level. Pure: a place's data in, its
-// level map out; never guesses. The level's `vtt.windows` are kept in the pack and read by nothing (11, G-296).
+// level map out; never guesses. The level's `vtt.windows` are kept in the pack and read by nothing (11, G-299).
 // Everything here is the GM's: a place entry and a route never reach a player's device whole (locations and routes are
 // not player-facing kinds, `PLAYER_FACING`; players read places through the database's narrow functions).
 // Used by the checker (scripts/pack-dungeon-maps.mjs) and the routes reader (`readRoute`).
