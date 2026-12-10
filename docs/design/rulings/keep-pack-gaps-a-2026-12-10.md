@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: keep pack gaps, sitting A (kpg-1 to kpg-5 ruled; P-1 to P-10 proposed), held 2026-12-10
+milestone: keep pack gaps, sitting A (kpg-1 to kpg-6 ruled; P-1 to P-10 proposed), held 2026-12-10
 absorbed-into: none yet. To absorb through the spec: 03, 05, 06, 07, 09 [perm], 11
 supersedes: none. Narrows 09's [perm] line "players read … conditions": a condition's secret parts are the GM's (kpg-2)
 ---
@@ -19,6 +19,7 @@ supersedes: none. Narrows 09's [perm] line "players read … conditions": a cond
 | kpg-2 | **Secret conditions.** A pack marks which parts of a condition are secret. Players never see that condition in a list. Once it is on a character, players see only the parts not marked secret. The GM can reveal the rest, as with magic items | card, 10 Dec 16:13 UTC: "Pack marks secret parts" |
 | kpg-4 | **Page 83 approved** as redrawn: + Status's "Players see" line, the player's sheet with no time words, the GM's sheet with one row and eye per secret part, the toast with Undo. No critique finding applied (the page as drawn) | "approve", 10 Dec 16:38 UTC |
 | kpg-5 | **A secret-named status's ring** keeps the condition's own look: its `tone` colour and its `icon`. With no `icon`, the letter is the first of `appearsAs`, never of the true name. Frame 83-2 redrawn to it | card, 10 Dec 16:42 UTC: "The condition's own look" (the lean was the plain ring) |
+| kpg-6 | **The whole table.** Every player who sees the wearer's statuses (the marching order, the card) sees the same readable parts; showing a part shows it to all of them ("Shown to the party: …") | card, 10 Dec 16:43 UTC: "The whole table" |
 | kpg-3 | The loop's place: right after fixes loop 3. Sitting A now; builds when fixes loop 3 is on `main` | card, 10 Dec 16:26 UTC: "Right after fixes loop 3" |
 
 ## Proposed (Claude's; each to rule or accept)
@@ -42,7 +43,7 @@ supersedes: none. Narrows 09's [perm] line "players read … conditions": a cond
 |---|---|---|
 | ⚑ 1 | Ruled: kpg-4 | — |
 | ⚑ 2 | Ruled: kpg-5 | — |
-| ⚑ 3 | Who sees the readable part and who is told: the whole table (statuses show in the marching order) or only the wearer's player? | The whole table: a status is seen at the table; the toast says "Told the party" |
+| ⚑ 3 | Ruled: kpg-6 | — |
 | ⚑ 4 | A secret effect that changes a number (a save, a roll): does the player's number change before it is told? | No, as for an item's hidden bonus; the GM's view shows the true number |
 | ⚑ 5 | Ruled with kpg-4: the page as drawn, no finding applied | — |
 
