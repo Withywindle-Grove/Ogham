@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 84, the Magic tab redesign (sitting A). Drawn 2026-12-10; not approved.</title>
+<style>@font-face { font-family:"Bitter"; src:url(fonts/Bitter-wght.ttf) format("truetype"); font-weight:100 900; }</style>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). New on this page, not ruled:
+     --button-fill (one value per option, A, B, C) and --button-press. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), the drawing's frame. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-48:48px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --gutter:var(--space-4);
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-phone-w:375px; --crop-popup-w:720px; --crop-col-w:520px;
+  }
+  .light, :root { --info:#2F5D7C; --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --danger:#9B1C1C; --warning:#7A4A00; --tint:#EDEAE3; --button-fill:#FFFFFF; --button-press:var(--tint); }
+  .dark { --info:#8DB4D0; --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --danger:#F08A7E; --warning:#F2D46B; --tint:#4A3A22; --button-fill:#1E1A16; --button-press:var(--tint); }
+  /* the three options */
+  .light.oA { --button-fill:#E9E5DC; --button-press:#DCD6CA; }
+  .dark.oA  { --button-fill:#3A342B; --button-press:#4A4237; }
+  .light.oB { --button-fill:#F3E6C9; --button-press:#E8D6AE; }
+  .dark.oB  { --button-fill:#3F3423; --button-press:#504129; }
+  .light.oC { --button-fill:#F4E4DF; --button-press:#E9D3CC; }
+  .dark.oC  { --button-fill:#42302A; --button-press:#523B33; }
+  .grey { filter:grayscale(1); }
+
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:var(--on-accent); }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:1180px; background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:var(--on-accent); margin:0 0 var(--space-1); }
+  .row { display:flex; gap:var(--space-5); flex-wrap:wrap; align-items:flex-start; margin-bottom:var(--space-5); }
+  table.sc { border-collapse:collapse; background:var(--sheet); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+
+  /* a crop at real size */
+  .crop { box-sizing:border-box; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); padding:var(--space-5); }
+  .popup { box-sizing:border-box; width:var(--crop-popup-w); background:var(--popup); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4) var(--space-5) var(--space-5); }
+  .counter { font-size:var(--text-14); color:var(--muted); letter-spacing:0.04em; text-transform:uppercase; }
+  .ptitle { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); margin:0 0 var(--space-3); }
+  .q { font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-2); }
+  .x { float:right; width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-24); margin:calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; }
+
+  /* buttons */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--button-fill); color:var(--ink); box-shadow:var(--shadow-button); box-sizing:border-box; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); line-height:var(--line-heading); white-space:nowrap; }
+  .btn.small { font-family:var(--font-body); font-weight:var(--weight-bold); font-size:var(--text-16); }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:var(--on-accent); min-height:var(--tap-hp); padding:0 var(--space-5); }
+  .btn.press { background:var(--button-press); box-shadow:none; transform:translateY(1px); }
+  .btn.on { background:var(--selected); border-color:var(--selected-edge); box-shadow:inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge); }
+  .btn.warn { color:var(--danger); border-color:var(--danger); }
+  .btn.busy { opacity:0.75; }
+  .btn.sq { padding:0; width:var(--tap); }
+  .btn.round { padding:0; width:var(--tap); border-radius:var(--radius-pill); }
+  .btn.stack { flex-direction:column; gap:0; font-family:var(--font-body); font-weight:var(--weight-bold); font-size:var(--text-14); padding:var(--space-1) var(--space-2); }
+  .ans { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--space-2); }
+  .ans .btn { min-height:var(--tap-hp); }
+  .ic { width:var(--space-5); height:var(--space-5); display:inline-block; }
+  .ic svg { width:100%; height:100%; stroke:currentColor; fill:none; stroke-width:1.6; }
+
+  /* the place page column */
+  .col { box-sizing:border-box; width:var(--crop-col-w); background:var(--sheet); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); padding:var(--space-4); }
+  .crumbs { font-size:var(--text-14); color:var(--muted); }
+  .head { display:flex; align-items:center; gap:var(--space-2); margin:var(--space-2) 0 var(--space-3); }
+  .head .nm { flex:1; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-bottom:var(--space-2); }
+  .one { display:grid; margin-bottom:var(--space-3); }
+  .foot { display:flex; align-items:center; gap:var(--space-2); border-top:var(--line-hair) dotted var(--rule); padding-top:var(--space-3); }
+  .foot .sp { flex:1; text-align:right; font-size:var(--text-14); color:var(--muted); }
+  .eq3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--space-2); flex:1; }
+  .lines { font-size:var(--text-16); border-top:var(--line-hair) dotted var(--rule); padding:var(--space-2) 0; margin:0; }
+
+  /* states strip */
+  .states { display:flex; gap:var(--space-3); flex-wrap:wrap; align-items:flex-end; }
+  .states figure { margin:0; display:flex; flex-direction:column; gap:var(--space-1); align-items:flex-start; }
+  .states figcaption { font-size:var(--text-14); color:var(--muted); }
+
+  /* phone */
+  .ph { box-sizing:border-box; width:var(--device-phone-w); height:520px; background:var(--page); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); position:relative; overflow:hidden; }
+  .ph .dim { position:absolute; inset:0; background:rgb(0 0 0 / 35%); }
+  .ph .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--popup); border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-4) var(--gutter) var(--space-5); }
+  .ph .ans { grid-template-columns:1fr 1fr; }
+  .pal { display:flex; flex-direction:column; gap:var(--space-4); width:1180px; }
+  .pgh { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); margin-bottom:var(--space-2); }
+  .pg.new { border:var(--line-selected) dashed var(--control); border-radius:var(--radius-card); padding:var(--space-3); }
+  .sw { display:flex; gap:var(--space-3); flex-wrap:wrap; }
+  .sw figure { margin:0; width:168px; }
+  .sw .chip { display:block; height:var(--space-8); border-radius:var(--radius); outline:var(--line-hair) solid var(--rule); }
+  .sw figcaption { font-size:var(--text-14); color:var(--muted); margin-top:var(--space-1); }
+  .sw figcaption b { color:var(--ink); }
+  .light.oL1 { --button-fill:#E9E5DC; --button-press:#DCD6CA; }
+  .light.oL2 { --button-fill:#EEE8DC; --button-press:#E1D9C9; }
+  .light.oL3 { --button-fill:#EDE3D0; --button-press:#E0D3BA; }
+  .light.oL4 { --button-fill:#F4E4DF; --button-press:#E9D3CC; }
+  .light.oL5 { --button-fill:#E9E1DD; --button-press:#DDD2CD; }
+  /* part 2: bento on the Player tab head (la-1..la-4 applied: Linen / Vellum buttons) */
+  .light.lin { --button-fill:#EEE8DC; --button-press:#E1D9C9; }
+  .dark.lin { --button-fill:#3F3423; --button-press:#504129; }
+  .pt { box-sizing:border-box; background:var(--page); color:var(--ink); padding:var(--space-4); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .pt.colw { width:500px; } .pt.wide { width:1100px; } .pt.phw { width:var(--device-phone-w); padding:var(--space-3) var(--gutter); }
+  .who2 { display:flex; gap:var(--space-3); align-items:center; margin-bottom:var(--space-3); }
+  .av2 { width:var(--space-8); height:var(--space-8); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-hair) solid var(--rule); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-30); flex:none; }
+  .nm2 { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); }
+  .sub2 { font-size:var(--text-14); color:var(--muted); }
+  .tile { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-3); box-sizing:border-box; display:flex; flex-direction:column; gap:var(--space-1); min-width:0; }
+  .tile.out { background:var(--sheet); border:var(--line-control) solid var(--control); }
+  .tl { display:block; font-size:var(--text-14); color:var(--muted); }
+  .tv { font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-30); line-height:var(--line-heading); }
+  .tv.big { font-size:var(--text-48); }
+  .tv.mid { font-size:var(--text-24); }
+  .segbar { display:grid; grid-template-columns:repeat(4,1fr); gap:var(--space-1); }
+  .segbar i { height:var(--space-2); border-radius:var(--radius-pill); background:var(--ink); }
+  .segbar i.half { background:linear-gradient(90deg,var(--ink) 50%,var(--rule) 50%); }
+  .segbar i.off { background:var(--rule); }
+  .hpr { display:flex; align-items:center; gap:var(--space-2); }
+  .hpr .tv { flex:1; }
+  .ring { width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); border:calc(var(--space-1) + 1px) solid #B97F1C; box-sizing:border-box; display:flex; align-items:center; justify-content:center; flex:none; }
+  .dark .ring { border-color:#E6BA66; }
+  .lv { height:var(--space-2); border-radius:var(--radius-pill); background:var(--rule); overflow:hidden; } .lv b { display:block; height:100%; width:57%; background:var(--ink); }
+  .stack > * + * { margin-top:var(--space-3); }
+  .b1 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-3); }
+  .b2 { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:var(--space-3); }
+  .bp { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
+  .sec { font-size:var(--text-14); letter-spacing:0.04em; text-transform:uppercase; color:var(--muted); border-bottom:var(--line-hair) solid var(--rule); padding-bottom:var(--space-1); margin-top:var(--space-4); }
+  /* part 3: the toast */
+  .tcol { display:flex; flex-direction:column; gap:var(--space-3); width:520px; padding:var(--space-5); box-sizing:border-box; background:var(--page); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .toast { position:relative; display:flex; align-items:center; gap:var(--space-3); min-height:60px; box-sizing:border-box; padding:var(--space-3) var(--space-4) var(--space-4); overflow:hidden; }
+  .toast .w { flex:1; min-width:0; }
+  .toast .t1 { font-weight:var(--weight-bold); }
+  .toast .t2 { font-size:var(--text-14); }
+  .toast .bar { position:absolute; left:var(--space-4); right:var(--space-4); bottom:var(--space-2); height:3px; border-radius:var(--radius-pill); }
+  .toast .disc { width:var(--space-5); height:var(--space-5); border-radius:var(--radius-pill); display:flex; align-items:center; justify-content:center; flex:none; font-size:var(--text-14); font-weight:var(--weight-bold); }
+  .toast .cx { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; flex:none; margin:calc(var(--space-2) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0; color:var(--muted); }
+  /* T0, ruled 25 Nov (dress D): ink back, page words, sheet corner */
+  .toast.t0 { background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); }
+  .toast.t0 .bar { background:color-mix(in srgb, var(--page) 65%, transparent); }
+  .toast.t0 .disc.err { background:var(--page); color:var(--ink); }
+  .toast.t0 .ub { color:var(--page); text-decoration:underline; font-weight:var(--weight-bold); min-height:var(--tap); display:flex; align-items:center; padding:0 var(--space-2); }
+  /* T1, from Francis's reference: a light card, a leading mark, a title and a muted line */
+  .toast.tc { background:var(--popup); color:var(--ink); border-radius:var(--radius-card); box-shadow:var(--shadow-popup); border:var(--line-hair) solid var(--rule); }
+  .toast.tc .t2 { color:var(--muted); }
+  .toast.tc .bar { background:var(--control); }
+  .toast.tc .disc { background:var(--surface); color:var(--ink); border:var(--line-hair) solid var(--rule); }
+  .toast.tc .disc.err { background:var(--danger); color:var(--popup); border-color:var(--danger); }
+  .toast.tc .disc.warn { background:none; border:none; color:var(--warning); font-size:var(--text-20); }
+  /* part 4: bento on five more screens */
+  .scr { box-sizing:border-box; width:1100px; background:var(--page); color:var(--ink); padding:var(--space-4) var(--space-5); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .scr .topb { display:flex; align-items:center; gap:var(--space-3); border-bottom:var(--line-hair) solid var(--rule); padding-bottom:var(--space-2); margin-bottom:var(--space-4); }
+  .scr .topb .tt { flex:1; text-align:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); }
+  .scr .topb .bk { color:var(--accent); text-decoration:underline; font-size:var(--text-14); }
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-6); align-items:start; }
+  .bg { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); grid-auto-rows:minmax(84px,auto); }
+  .pic { background:repeating-linear-gradient(135deg,var(--surface) 0 12px,var(--rule) 12px 13px); border-radius:var(--radius); flex:1; min-height:120px; display:flex; align-items:flex-end; padding:var(--space-2); font-size:var(--text-14); color:var(--muted); }
+  .row2 { display:flex; gap:var(--space-2); flex-wrap:wrap; }
+  .row2.eq { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .row2.eq3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .mini { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2); }
+  .mini div { background:var(--sheet); border-radius:var(--radius); padding:var(--space-2); text-align:center; }
+  .mini b { display:block; font-family:var(--font-heading); font-size:var(--text-24); }
+  .dots { letter-spacing:0.2em; font-size:var(--text-20); }
+  .lrow { display:flex; align-items:center; gap:var(--space-2); border-bottom:var(--line-hair) dotted var(--rule); padding:var(--space-2) 0; }
+  .lrow .n { flex:1; }
+  .lrow .n b { font-family:var(--font-heading); font-size:var(--text-20); }
+  .march { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); }
+  .march div { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-2); text-align:center; font-size:var(--text-14); }
+  .march b { display:block; font-family:var(--font-heading); font-size:var(--text-20); }
+  .tog { width:52px; height:28px; border-radius:var(--radius-pill); border:var(--line-control) solid var(--accent); background:var(--selected); flex:none; }
+  /* part 5: the ruled screens, final */
+  .scr.ph5 { width:var(--device-phone-w); padding:var(--space-3) var(--gutter); }
+  .scr.ph5 .cols { grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
+  .scr.ph5 .bg { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
+  .scr.ph5 .bg > .tile { grid-column:auto !important; grid-row:auto !important; }
+  .scr.ph5 .bg > .tile.full { grid-column:1/-1 !important; }
+  .scr.ph5 .mini { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+  .scr.ph5 .march { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .scr .whohead { grid-column:1/-1; }
+  .banner { display:flex; align-items:center; justify-content:center; gap:var(--space-3); color:var(--ink); }
+  .banner svg { width:36px; height:40px; fill:var(--ink); }
+  .banner i { flex:1; height:0; border-top:var(--line-hair) solid var(--muted); max-width:72px; }
+  .circ { width:var(--space-7); height:var(--space-7); border-radius:var(--radius-pill); border:var(--line-hair) solid var(--muted); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-24); margin:0 auto var(--space-1); background:var(--page); }
+  .march .hpm { font-size:var(--text-14); }
+  /* 79-11: the die glyphs, as the app draws them (dice.css: d4 info, d6 ink, d20 warning) */
+  .die { display:inline-block; width:1.1em; height:1.1em; vertical-align:-0.18em; margin-right:var(--space-1); }
+  .die svg { width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; }
+  .die.d20 { color:var(--warning); } .die.d6 { color:var(--ink); } .die.d4 { color:var(--info); }
+  .headrow { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-6); align-items:center; margin-bottom:var(--space-3); }
+  .chips { display:flex; gap:var(--space-1); margin-top:var(--space-1); }
+  .chip2 { font-size:var(--text-14); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-pill); padding:0 var(--space-2); }
+  .scr.ph5 .headrow { grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+  .ranks { display:flex; gap:var(--space-2); align-items:flex-start; }
+  .rank { flex:1; display:flex; flex-direction:column; gap:var(--space-2); background:var(--surface); border-radius:var(--radius-card); padding:var(--space-2); }
+  .rank > div { display:flex; align-items:center; gap:var(--space-2); font-size:var(--text-14); }
+  .rank > div .circ { margin:0; flex:none; }
+  .rank b { display:block; font-family:var(--font-heading); font-size:var(--text-16); }
+  .rank .circ.lit { border:calc(var(--space-1) + 1px) solid #B97F1C; }
+  .dark .rank .circ.lit { border-color:#E6BA66; }
+  .rank .hp { display:block; white-space:nowrap; color:var(--muted); }
+  .fr { display:flex; justify-content:space-between; align-items:baseline; font-size:var(--text-14); color:var(--muted); margin-bottom:var(--space-1); }
+  .scr.ph5 .rank > div { flex-direction:column; gap:0; text-align:center; } .scr.ph5 .rank b { font-size:var(--text-14); }
+</style>
+<style>
+  /* Page 84 only: la-1 and la-2 applied (Linen light, Vellum dark) on every frame; the 1180 x 820 tablet. */
+  .light.lin, .lin.light { --button-fill:#EEE8DC; --button-press:#E1D9C9; }
+  .dark.lin, .lin.dark { --button-fill:#3F3423; --button-press:#504129; }
+  .scr { width:1180px; }
+  .gi { display:inline-flex; width:var(--space-5); height:var(--space-5); flex:none; }
+  .gi svg { width:100%; height:100%; }
+  .kind { display:inline-flex; align-items:center; gap:var(--space-1); font-size:var(--text-14); font-weight:var(--weight-bold); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); padding:0 var(--space-3) 0 var(--space-2); min-height:32px; }
+  .kind.arc { color:var(--info); border-color:var(--info); }
+  .kind.div { color:var(--warning); border-color:var(--warning); }
+  .kind .gi { width:20px; height:20px; }
+  .whorow { display:flex; align-items:center; gap:var(--space-3); grid-column:1/-1; }
+  .whorow .nm2 { font-size:var(--text-24); }
+  .lrow .meta2 { font-size:var(--text-14); color:var(--muted); display:block; }
+  .rev { font-size:var(--text-14); color:var(--muted); display:inline-flex; gap:var(--space-1); align-items:center; }
+  .rev b { font-family:var(--font-body); font-size:var(--text-14); color:var(--ink); }
+  .pinx { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:var(--text-20); flex:none; }
+  .pinx.on { color:var(--accent); }
+  .tilebtns { display:flex; gap:var(--space-2); flex-wrap:wrap; margin-top:auto; }
+  .warnl { color:var(--warning); font-size:var(--text-14); display:flex; gap:var(--space-1); }
+  .cast { min-width:64px; }
+  .x2 { width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; font-size:var(--text-20); color:var(--muted); border:var(--line-control) solid var(--rule); border-radius:var(--radius-pill); background:var(--button-fill); flex:none; }
+  .phead { display:flex; align-items:flex-start; gap:var(--space-3); }
+  .phead .ptitle { flex:1; margin:0; }
+  .bname { font-family:"Bitter", var(--font-heading); font-weight:var(--weight-bold); font-size:var(--text-24); color:var(--accent); }
+  .bsub { font-weight:var(--weight-bold); font-size:var(--text-20); margin:var(--space-3) 0 var(--space-1); }
+  .bline { margin:0 0 var(--space-2); } .bline b { color:var(--accent); }
+  .src { font-size:var(--text-14); color:var(--muted); margin-top:var(--space-3); }
+  .need { border-left:var(--line-selected) solid var(--control); padding:var(--space-1) var(--space-3); margin:var(--space-3) 0; background:var(--surface); border-radius:0 var(--radius) var(--radius) 0; }
+  .step2 { display:inline-flex; align-items:center; border:var(--line-control) solid var(--control); border-radius:var(--radius); overflow:hidden; flex:none; }
+  .step2 span { min-width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; background:var(--button-fill); font-weight:var(--weight-bold); }
+  .step2 span.v { background:var(--popup); font-family:var(--font-heading); font-size:var(--text-20); }
+  .seg { display:inline-flex; border:var(--line-control) solid var(--control); border-radius:var(--radius); overflow:hidden; }
+  .seg span { min-height:var(--tap); padding:0 var(--space-3); display:flex; align-items:center; font-size:var(--text-14); font-weight:var(--weight-bold); background:var(--button-fill); }
+  .seg span.on { background:var(--selected); color:var(--accent); box-shadow:inset 0 0 0 var(--line-selected) var(--selected-edge); }
+  .grp { display:flex; justify-content:space-between; align-items:baseline; }
+  .grp .sec { flex:1; }
+  .pfoot { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-4); align-items:center; }
+  .pfoot .l { flex:1; font-size:var(--text-14); color:var(--muted); }
+  .wide { width:1000px; }
+  .twocol { display:grid; grid-template-columns:260px minmax(0,1fr); gap:var(--space-5); }
+  .toc a { display:flex; align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); color:var(--ink); text-decoration:none; }
+  .toc a.on { color:var(--accent); font-weight:var(--weight-bold); }
+  .toc .pk { font-size:var(--text-14); color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; margin-top:var(--space-3); }
+  table.bt { width:100%; border-collapse:collapse; font-size:var(--text-16); }
+  table.bt caption { background:var(--accent); color:var(--on-accent); font-weight:var(--weight-bold); padding:var(--space-1) var(--space-2); text-align:center; }
+  table.bt th { text-align:left; border-bottom:var(--line-control) solid var(--ink); padding:var(--space-1) var(--space-2); font-size:var(--text-14); }
+  table.bt td { padding:var(--space-2); height:40px; }
+  table.bt tr:nth-child(even) td { background:var(--surface); }
+  .filters { display:flex; gap:var(--space-2); flex-wrap:wrap; align-items:center; margin-bottom:var(--space-3); }
+  .field { min-height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); display:flex; align-items:center; color:var(--muted); background:var(--popup); min-width:220px; }
+  .blk { background:var(--sheet); border:var(--line-hair) solid var(--rule); border-left:calc(var(--space-1) - 1px) solid var(--ink); border-radius:var(--radius-card); padding:var(--space-3); display:flex; align-items:center; gap:var(--space-3); }
+  .blk .w { flex:1; } .blk .w b { font-family:var(--font-heading); font-size:var(--text-20); display:block; }
+  .circs { display:flex; gap:var(--space-2); flex-wrap:wrap; }
+  .circs .c { display:flex; flex-direction:column; align-items:center; font-size:var(--text-14); width:72px; text-align:center; }
+  .circs .c .circ { margin:0 0 var(--space-1); }
+  .circs .c.on .circ { border:var(--line-selected) solid var(--selected-edge); background:var(--selected); }
+  .ph84 { width:var(--device-phone-w); }
+  .flagbox { background:var(--sheet); color:var(--ink); padding:var(--space-3) var(--space-4); border-radius:var(--radius); max-width:1180px; box-sizing:border-box; margin-top:var(--space-3); }
+  .flagbox h3 { font-family:var(--font-heading); margin:var(--space-2) 0; }
+  .flagbox li { margin:var(--space-1) 0; }
+</style>
+</head>
+<body>
+
+<h1>Page 84 · The Magic tab redesign, sitting A</h1>
+<div class="note">
+  <p><b>For Francis.</b> Your goals of 10 Dec, drawn as one Magic tab in a bento layout, from 79-9 D (la-10). The setting's magic chapter is the guide. Four loops build it in turn (your card, 10 Dec): <b>1 read and cast</b> (84-A, B, F, G, H, I), <b>2 memorise</b> (84-C, D), <b>3 spell books</b> (84-E), <b>4 spell effects</b> (the effect part of 84-F). Research, new spells and magic items stay with downtime.</p>
+  <p>Tablet landscape first (1180 px), dark on two frames, the phone last (Claude's to approve after the audit). Buttons in Linen and Vellum (la-1, la-2). Invented names and figures only: "Wenna Rook" an arcane caster, "Brother Aldo" a divine one, "the Lantern Saint" his deity, spells such as "Glimmer" and "Reed whisper". The questions are in the ⚑ list at the foot; the critique is beside it.</p>
+</div>
+
+<!-- ============ 84-A ============ -->
+<h2>84-A · The Magic tab, an arcane caster, tablet, light</h2>
+<div class="row"><div><p class="cap">84-A1 · Kind of caster first; the bento of 79-9 D on the left; spells in memory on the right, each with its pin and Cast</p>
+<div class="scr light lin">
+  <div class="topb"><span class="bk">‹ Saltmere Fen</span><span class="tt">Wenna Rook’s magic</span><span class="sub2">⋯</span></div>
+  <div class="cols">
+    <div>
+      <div class="bg">
+        <div class="whorow"><span class="nm2">Wenna Rook</span><span class="kind arc"><span class="gi" data-gi="crystal-wand"></span>Arcane caster</span><span class="sub2">Magic-user, level 5</span></div>
+        <div class="tile" style="grid-column:1/3;grid-row:span 2;justify-content:space-between"><span class="tl">In memory today</span>
+          <div><div><b>Level 1</b> <span class="dots">●●○</span></div><span class="sub2">2 of 3 left</span></div>
+          <div><div><b>Level 2</b> <span class="dots">●○</span></div><span class="sub2">1 of 2 left</span></div>
+          <div><div><b>Level 3</b> <span class="dots">●</span></div><span class="sub2">1 of 1 left</span></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><b>Same as today</b><span class="sub2">After a full night’s sleep, 1 hour</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="night-sleep"></span>Memorise…</span></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Spell book</span><b>Travelling book, 11 spells</b><span class="sub2">With you. Home book at the tower</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="spell-book"></span>Spellbook…</span></div></div>
+        <div class="tile" style="grid-column:1/3"><span class="tl">Casting</span><b>Save vs your spells: 13</b><span class="sub2">Speak, move your hands, see the target</span></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Running now</span><b>Phantom lantern</b><span class="sub2">Concentrating. 3 turns left</span></div>
+        <div class="row2 eq" style="grid-column:1/5;align-self:center"><span class="btn"><span class="gi" data-gi="scroll-unfurled"></span>Magic rules</span><span class="btn"><span class="gi" data-gi="secret-book"></span>Spell lists</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="sec">Level 1 · 3 a day</div>
+      <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Glimmer</b> <span class="dots" style="font-size:var(--text-14)">●●</span><span class="meta2">2 of 2 left · 5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Ward of the fen</b></s><span class="meta2">cast</span></div></div>
+      <div class="sec">Level 2 · 2 a day</div>
+      <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Unmake fear</b> <span class="rev">⇄ memorised as <b>Make fear</b></span><span class="meta2">1 turn · 60 ft · save</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Phantom lantern</b></s><span class="meta2">cast · running</span></div></div>
+      <div class="sec">Level 3 · 1 a day</div>
+      <div class="lrow"><span class="pinx">☆</span><div class="n"><b>The long lantern</b><span class="meta2">1 night · 50 ft · concentration</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- ============ 84-B ============ -->
+<h2>84-B · The Magic tab, a divine caster, tablet, dark</h2>
+<div class="row"><div><p class="cap">84-B1 · Divine: Pray… in place of Memorise; the deity's favour; Turn the undead as its own tile; a reversible spell chosen at the cast</p>
+<div class="scr dark lin">
+  <div class="topb"><span class="bk">‹ Saltmere Fen</span><span class="tt">Brother Aldo’s magic</span><span class="sub2">⋯</span></div>
+  <div class="cols">
+    <div>
+      <div class="bg">
+        <div class="whorow"><span class="nm2">Brother Aldo</span><span class="kind div"><span class="gi" data-gi="heraldic-sun"></span>Divine caster</span><span class="sub2">Cleric, level 4</span></div>
+        <div class="tile" style="grid-column:1/3;grid-row:span 2;justify-content:space-between"><span class="tl">In memory today</span>
+          <div><div><b>Level 1</b> <span class="dots">●●</span></div><span class="sub2">2 of 2 left</span></div>
+          <div><div><b>Level 2</b> <span class="dots">○</span></div><span class="sub2">0 of 1 left</span></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Next rest</span><b>Same as today</b><span class="sub2">After rest, 1 hour of prayer</span><div class="tilebtns"><span class="btn small"><span class="gi" data-gi="sunrise"></span>Pray…</span></div></div>
+        <div class="tile" style="grid-column:3/5"><span class="tl">Serves</span><b>The Lantern Saint</b><span class="sub2">In favour</span></div>
+        <div class="tile" style="grid-column:1/5"><span class="tl">Turn the undead</span>
+          <div style="display:flex;gap:var(--space-3);align-items:center"><div style="flex:1"><b>Turns 1 to 4 Hit Dice by a roll</b><span class="sub2" style="display:block">2 HD: 5+ · 3 HD: 9+ · 4 HD: 13+ on <span class="die d20"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z M12 2v20 M3 7l9 5 9-5"/></svg></span>d20</span></div><span class="btn stack"><span class="gi" data-gi="sun"></span>Turn</span></div></div>
+        <div class="row2 eq" style="grid-column:1/5;align-self:center"><span class="btn"><span class="gi" data-gi="scroll-unfurled"></span>Magic rules</span><span class="btn"><span class="gi" data-gi="secret-book"></span>Spell lists</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="sec">Level 1 · 2 a day</div>
+      <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Mend wounds</b> <span class="dots" style="font-size:var(--text-14)">●●</span> <span class="rev">⇄ or <b>Open wounds</b></span><span class="meta2">2 of 2 left · instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="sec">Level 2 · 1 a day</div>
+      <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Hold the wicked</b></s><span class="meta2">cast</span></div></div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- ============ 84-C ============ -->
+<h2>84-C · Memorise, an arcane caster, tablet, light</h2>
+<div class="row">
+<div><p class="cap">84-C1 · The rule first; only the book at hand; a stepper a spell, so a spell can be memorised twice; a reversible spell chooses its way here</p>
+<div class="crop light lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Memorise</div><span class="x2">✕</span></div>
+  <div class="need"><b>Ready after your next rest:</b> a full night’s sleep with no break, then 1 hour of study. Only spells in the book you have with you.</div>
+  <div class="grp"><div class="sec">Travelling book · Level 1</div></div><p class="sub2" style="margin:var(--space-1) 0">3 a day. 3 chosen</p>
+  <div class="lrow"><div class="n"><b>Glimmer</b><span class="meta2">5 turns · 30 ft</span></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
+  <div class="lrow"><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
+  <div class="lrow"><div class="n"><b>Ward of the fen</b><span class="meta2">1 turn · the caster</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
+  <div class="grp"><div class="sec">Travelling book · Level 2</div></div><p class="sub2" style="margin:var(--space-1) 0">2 a day. 2 chosen</p>
+  <div class="lrow"><div class="n"><b>Unmake fear</b><span class="meta2">1 turn · 60 ft</span><span class="seg" style="margin-top:var(--space-1)"><span>Unmake fear</span><span class="on">Make fear</span></span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
+  <div class="lrow"><div class="n"><b>Phantom lantern</b><span class="meta2">3 turns · 30 ft · concentration</span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
+  <div class="pfoot"><span class="l">Rules: Memorising spells ›</span><span class="btn small">Same as today</span><span class="btn pri">Memorise</span></div>
+</div></div></div>
+<div><p class="cap">84-C2 · The book is not at hand: why, and what to do (never a disabled button)</p>
+<div class="crop light lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Memorise</div><span class="x2">✕</span></div>
+  <div class="need" style="border-color:var(--warning)"><span class="warnl">⚠ Your spell book is not with you.</span> An arcane caster memorises only from a book at hand. Your Travelling book is marked <b>lost</b> since 3 Thawmonth.</div>
+  <p>You keep the spells already in memory until you cast them.</p>
+  <div class="pfoot"><span class="l">Rules: Lost spell books ›</span><span class="btn small"><span class="gi" data-gi="spell-book"></span>Spellbook…</span></div>
+</div></div></div>
+</div>
+
+<!-- ============ 84-D ============ -->
+<h2>84-D · Pray, a divine caster, tablet, dark</h2>
+<div class="row">
+<div><p class="cap">84-D1 · The whole list of the level, no book; a reversible spell is chosen at the cast, so no switch here</p>
+<div class="crop dark lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Pray</div><span class="x2">✕</span></div>
+  <div class="need"><b>Ready after your next rest:</b> 1 hour of prayer. Any spell of your list, up to your level’s count.</div>
+  <div class="grp"><div class="sec">Level 1</div></div><p class="sub2" style="margin:var(--space-1) 0">2 a day. 2 chosen</p>
+  <div class="lrow"><div class="n"><b>Mend wounds</b><span class="meta2">⇄ reversible, chosen at the cast</span></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
+  <div class="lrow"><div class="n"><b>Lamp of the saint</b><span class="meta2">2 hours · touch</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
+  <div class="lrow"><div class="n"><b>Sense the wicked</b><span class="meta2">1 turn · 120 ft</span></div><span class="step2"><span>−</span><span class="v">0</span><span>+</span></span></div>
+  <div class="pfoot"><span class="l">Rules: Divine magic ›</span><span class="btn small">Same as today</span><span class="btn pri">Pray</span></div>
+</div></div></div>
+<div><p class="cap">84-D2 · In disfavour, set by the GM: the withheld levels say why</p>
+<div class="crop dark lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Pray</div><span class="x2">✕</span></div>
+  <div class="need" style="border-color:var(--warning)"><span class="warnl">⚠ The Lantern Saint is displeased.</span> Your GM set this on 4 Thawmonth: “Left the shrine burning.” Level 2 spells are withheld until you atone.</div>
+  <div class="grp"><div class="sec">Level 1</div></div><p class="sub2" style="margin:var(--space-1) 0">2 a day. 2 chosen</p>
+  <div class="lrow"><div class="n"><b>Mend wounds</b></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
+  <div class="grp"><div class="sec">Level 2 · withheld</div></div>
+  <div class="lrow"><div class="n" style="color:var(--muted)"><b>Hold the wicked</b><span class="meta2">withheld by the Lantern Saint</span></div><span class="sub2">ⓘ</span></div>
+  <div class="pfoot"><span class="l">Rules: Deity disfavour ›</span><span class="btn pri">Pray</span></div>
+</div></div></div>
+</div>
+
+<!-- ============ 84-E ============ -->
+<h2>84-E · Spellbook, tablet, light</h2>
+<div class="row">
+<div><p class="cap">84-E1 · One tab a book; the setting's rule on top (standard here); Add a spell… and the book's state at the foot</p>
+<div class="crop light lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Spellbook</div><span class="x2">✕</span></div>
+  <div class="seg" style="margin-bottom:var(--space-3)"><span class="on">Travelling book · with you</span><span>Home book · at the tower</span></div>
+  <div class="need"><b>Standard spell books.</b> A book holds as many spells as you can memorise. New spells come at a new level, by a mentor or by research.</div>
+  <div class="sec">Level 1 · 3 of 3</div>
+  <div class="lrow"><div class="n"><b>Glimmer</b></div><span class="chev">›</span></div>
+  <div class="lrow"><div class="n"><b>Reed whisper</b></div><span class="chev">›</span></div>
+  <div class="lrow"><div class="n"><b>Ward of the fen</b></div><span class="chev">›</span></div>
+  <div class="sec">Level 2 · 2 of 2</div>
+  <div class="lrow"><div class="n"><b>Unmake fear</b> <span class="rev">⇄ <b>Make fear</b></span></div><span class="chev">›</span></div>
+  <div class="lrow"><div class="n"><b>Phantom lantern</b></div><span class="chev">›</span></div>
+  <div class="pfoot"><span class="btn small">Mark lost or captured…</span><span class="l"></span><span class="btn small">+ Add a spell…</span></div>
+</div></div></div>
+<div><p class="cap">84-E2 · Add a spell: the three ways; each says what it takes; research waits for downtime</p>
+<div class="crop light lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Add a spell</div><span class="x2">✕</span></div>
+  <div class="lrow"><span class="gi" data-gi="three-friends"></span><div class="n"><b>From a mentor</b><span class="meta2">About a week. Your GM picks the spells.</span></div><span class="chev">›</span></div>
+  <div class="lrow"><span class="gi" data-gi="quill-ink"></span><div class="n"><b>Copy from a scroll or book</b><span class="meta2">Advanced books: roll your chance, 65% (INT 14)</span></div><span class="chev">›</span></div>
+  <div class="lrow"><span class="gi" data-gi="hourglass"></span><div class="n"><b>By research</b><span class="meta2">Weeks and coin, in downtime. Comes with the downtime loop</span></div><span class="chev">›</span></div>
+  <p class="src">From your setting’s rules: Spell books.</p>
+</div></div></div>
+<div><p class="cap">84-E3 · Lost or captured: one tap with Undo, the rule a link away</p>
+<div class="crop light lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Travelling book</div><span class="x2">✕</span></div>
+  <div class="lrow"><div class="n"><b>Lost</b><span class="meta2">Gone. Replace it in downtime, spell by spell</span></div><span class="btn small">Mark lost</span></div>
+  <div class="lrow"><div class="n"><b>Captured</b><span class="meta2">Someone holds it. It can be won back</span></div><span class="btn small">Mark captured</span></div>
+  <div class="toast tc" style="margin-top:var(--space-4)"><span class="disc">✓</span><div class="w"><div class="t1">Travelling book marked lost</div><div class="t2">You can’t memorise from it</div></div><span class="ub" style="font-weight:var(--weight-bold);text-decoration:underline">Undo</span><span class="bar"></span></div>
+</div></div></div>
+</div>
+
+<!-- ============ 84-F ============ -->
+<h2>84-F · A spell's sheet and its cast, tablet, light</h2>
+<div class="row">
+<div><p class="cap">84-F1 · The spell in book format; what casting needs; its effect; Cast, which way for a reversible spell</p>
+<div class="crop light lin"><div class="popup">
+  <div class="phead"><span class="bname" style="flex:1">Unmake fear</span><span class="pinx">☆</span><span class="x2">✕</span></div>
+  <p class="bline"><b>Level</b> 2, arcane · <b>Range</b> 60 ft · <b>Duration</b> 1 turn · <b>Save</b> vs spells</p>
+  <p class="bline">A held breath of courage spreads from the caster. Each ally in range shakes off one fear. <i>(Invented words.)</i></p>
+  <div class="bsub">Reversed: Make fear</div>
+  <p class="bline">Each creature in range saves or flees for the duration.</p>
+  <div class="need"><b>To cast:</b> speak and move your hands freely; see the target. Once cast, it leaves your memory.</div>
+  <div class="bsub">What it does in play</div>
+  <p class="bline"><b>Targets</b> creatures in range, chosen by you · <b>Puts on</b> Frightened, 1 turn · <b>Cumulative</b> no: a second casting does not add</p>
+  <p class="src">From your setting’s rules: p. 9.</p>
+  <div class="pfoot"><span class="l">Memorised as Make fear</span><span class="btn stack"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+</div></div></div>
+<div><p class="cap">84-F2 · After Cast: who it reaches. Party members by their circles; others in words until the combat loop</p>
+<div class="crop light lin"><div class="popup">
+  <div class="phead"><div class="ptitle">Make fear: on whom?</div><span class="x2">✕</span></div>
+  <div class="q">Party</div>
+  <div class="circs"><div class="c"><span class="circ">P</span>Pell</div><div class="c"><span class="circ">T</span>Tamsin</div><div class="c"><span class="circ">A</span>Aldo</div></div>
+  <div class="q">Others</div>
+  <div class="lrow"><div class="n"><b>3 bog lurkers</b><span class="meta2">Frightened, 1 turn, if they fail their save. Your GM rolls</span></div><span class="sub2">✓</span></div>
+  <div class="pfoot"><span class="l">Nothing changes on a sheet for others yet</span><span class="btn pri">Cast</span></div>
+  <div class="toast tc" style="margin-top:var(--space-3)"><span class="disc">✓</span><div class="w"><div class="t1">Make fear cast</div><div class="t2">3 bog lurkers save or flee. Your GM sees it</div></div><span class="ub" style="font-weight:var(--weight-bold);text-decoration:underline">Undo</span><span class="bar"></span></div>
+</div></div></div>
+</div>
+
+<!-- ============ 84-G ============ -->
+<h2>84-G · Magic rules, word for word, tablet, light</h2>
+<div class="row"><div><p class="cap">84-G1 · The setting's chapter in the book format, its headings as contents; other packs' magic rules under their own name</p>
+<div class="crop light lin"><div class="popup wide">
+  <div class="phead"><div class="ptitle">Magic rules</div><span class="x2">✕</span></div>
+  <div class="twocol">
+    <div class="toc"><div class="pk">Your setting</div><a>Spells</a><a class="on">Memorising spells</a><a>Casting spells</a><a>Spell effects</a><a>Arcane magic</a><a>Divine magic</a><a>Turning the undead</a><a>Lost and captured books</a><a>Magical research</a><div class="pk">Your other packs</div><a>Casting options</a><a>Mixing magic systems</a></div>
+    <div>
+      <div class="bname">Memorising Spells</div>
+      <p class="bline"><b>Rest and time.</b> A caster memorises after a night’s sleep with no break. It takes a set time to fill every place the caster has. <i>(Invented words: the pack's text goes here, word for word.)</i></p>
+      <p class="bline"><b>The same spell twice.</b> A caster may fill two places with one spell, and cast it twice.</p>
+      <div class="bsub">Arcane casters</div>
+      <p class="bline">They choose from the spells in a book at hand.</p>
+      <div class="bsub">Divine casters</div>
+      <p class="bline">They pray, and may choose any spell of their list.</p>
+      <p class="src">From your setting’s rules: p. 6.</p>
+    </div>
+  </div>
+</div></div></div></div>
+
+<!-- ============ 84-H ============ -->
+<h2>84-H · Spell lists, every pack, tablet, light</h2>
+<div class="row"><div><p class="cap">84-H1 · One book table; filters for list, level and pack; marks for "in your book" and "in memory"; a row opens the spell</p>
+<div class="crop light lin"><div class="popup wide">
+  <div class="phead"><div class="ptitle">Spell lists</div><span class="x2">✕</span></div>
+  <div class="filters"><span class="field">Find a spell</span><span class="seg"><span class="on">Arcane</span><span>Divine</span><span>Illusion</span><span>Nature</span></span><span class="seg"><span>All</span><span class="on">1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></span><span class="btn small">All packs ▾</span></div>
+  <table class="bt"><caption>Arcane spells, level 1</caption>
+    <tr><th>Spell</th><th>Range</th><th>Duration</th><th>Yours</th><th>Pack</th></tr>
+    <tr><td><b>Glimmer</b></td><td>30 ft</td><td>5 turns</td><td>In memory ×2</td><td>Setting</td></tr>
+    <tr><td><b>Reed whisper</b></td><td>touch</td><td>instant</td><td>In memory</td><td>Setting</td></tr>
+    <tr><td><b>Ward of the fen</b></td><td>the caster</td><td>1 turn</td><td>In your book</td><td>Setting</td></tr>
+    <tr><td><b>Salt circle</b></td><td>10 ft</td><td>1 hour</td><td></td><td>Zine</td></tr>
+    <tr><td><b>Murmur of moths</b></td><td>60 ft</td><td>2 rounds</td><td></td><td>Setting</td></tr>
+  </table>
+</div></div></div></div>
+
+<!-- ============ 84-I ============ -->
+<h2>84-I · Pinned to the Player tab, tablet, light</h2>
+<div class="row"><div><p class="cap">84-I1 · At hand: a pinned spell (built today), Turn the undead, and an item's power once a day, each the Weapon in hand block's look</p>
+<div class="crop light lin" style="width:560px"><div class="stack">
+  <div class="sec" style="margin-top:0">At hand</div>
+  <div class="blk"><div class="w"><b>★ Mend wounds</b><span class="sub2">Ready, 2 of 2 left · touch</span></div><span class="btn stack"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+  <div class="blk"><div class="w"><b>★ Turn the undead</b><span class="sub2">2 HD: 5+ · 3 HD: 9+ · 4 HD: 13+ on d20</span></div><span class="btn stack"><span class="gi" data-gi="sun"></span>Turn</span></div>
+  <div class="blk"><div class="w"><b>★ Thornhilt blade: Bolster courage</b><span class="sub2">Casts Unmake fear · 1 of 1 left today</span></div><span class="btn stack"><span class="gi" data-gi="magic-palm"></span>Use</span></div>
+</div></div></div></div>
+
+<!-- ============ 84-P ============ -->
+<h2>84-P · The phone, 375 px (Claude's to approve after the audit)</h2>
+<div class="row">
+<div><p class="cap">84-P1 · The tab, light: the bento two across, then the spells</p>
+<div class="scr ph5 light lin">
+  <div class="topb"><span class="bk">‹</span><span class="tt">Wenna Rook’s magic</span><span class="sub2">⋯</span></div>
+  <div class="cols"><div><div class="bg">
+    <div class="whorow" style="flex-wrap:wrap"><span class="kind arc"><span class="gi" data-gi="crystal-wand"></span>Arcane caster</span><span class="sub2">Magic-user 5</span></div>
+    <div class="tile full"><span class="tl">In memory today</span><div><b>Level 1</b> <span class="dots">●●○</span> <span class="sub2">2 of 3</span></div><div><b>Level 2</b> <span class="dots">●○</span> <span class="sub2">1 of 2</span></div><div><b>Level 3</b> <span class="dots">●</span> <span class="sub2">1 of 1</span></div></div>
+    <div class="tile"><span class="tl">Next rest</span><b>Same as today</b><div class="tilebtns"><span class="btn small">Memorise…</span></div></div>
+    <div class="tile"><span class="tl">Spell book</span><b>11 spells</b><div class="tilebtns"><span class="btn small">Spellbook…</span></div></div>
+    <div class="tile"><span class="tl">Casting</span><b>Save 13</b></div>
+    <div class="tile"><span class="tl">Running now</span><b>Phantom lantern</b><span class="sub2">3 turns</span></div>
+    <div class="row2 eq full" style="grid-column:1/-1;align-self:center"><span class="btn small">Magic rules</span><span class="btn small">Spell lists</span></div>
+  </div></div>
+  <div><div class="sec">Level 1 · 3 a day</div>
+    <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Glimmer</b><span class="meta2">2 of 2 left · 5 turns</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+    <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+  </div></div>
+</div></div>
+<div><p class="cap">84-P2 · Memorise, dark: the sheet from the foot</p>
+<div class="scr ph5 dark lin">
+  <div class="phead"><div class="ptitle">Memorise</div><span class="x2">✕</span></div>
+  <div class="need">After a full night’s sleep, then 1 hour. Book with you only.</div>
+  <div class="sec">Level 1 · 3 chosen of 3</div>
+  <div class="lrow"><div class="n"><b>Glimmer</b></div><span class="step2"><span>−</span><span class="v">2</span><span>+</span></span></div>
+  <div class="lrow"><div class="n"><b>A very long invented spell name that wraps</b></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
+  <div class="sec">Level 2 · 2 chosen of 2</div>
+  <div class="lrow"><div class="n"><b>Unmake fear</b><span class="seg" style="margin-top:var(--space-1)"><span>Unmake</span><span class="on">Make fear</span></span></div><span class="step2"><span>−</span><span class="v">1</span><span>+</span></span></div>
+  <div class="pfoot"><span class="btn small">Same as today</span><span class="btn pri">Memorise</span></div>
+</div></div>
+</div>
+
+<!-- ============ questions ============ -->
+<h2>Questions for Francis (⚑) and the critique</h2>
+<div class="flagbox" id="flags">
+  <h3>⚑ Questions</h3>
+  <ol>
+    <li><b>The deity.</b> Is a divine caster's deity the same thing as a patron (the homebrew patrons, G-204)? Lean: yes, one part, so disfavour sits on it (84-B1, 84-D2).</li>
+    <li><b>Disfavour.</b> Who sets it and what it does. Lean: the GM sets it with a reason; it withholds the levels the GM picks until the GM lifts it (84-D2).</li>
+    <li><b>Turn the undead.</b> The player taps Turn and reads the roll; the GM says what is turned. Lean: yes, until the combat loop (84-B1, 84-I1).</li>
+    <li><b>Spell effects before combat.</b> A spell that puts a condition on a party member does it at once; on anyone else it is words to the GM. Lean: yes (84-F2).</li>
+    <li><b>The verbatim chapter.</b> The rules pop-up shows the pack's words exactly, other packs under their own names. Lean: yes (84-G1).</li>
+  </ol>
+</div>
+<div class="flagbox" id="critique"><h3>Critique (impeccable critique, by hand on the drawings; 10 Dec)</h3>
+<p><b>Heuristics, 0 to 4:</b> status 3 (memory, rest and running spells show); your words 4 (the book's own words, no app terms); control and freedom 3 (Undo on cast and on a book's state; a two-step cast for a spell with targets); consistency 3; error prevention 3 (the book not at hand and disfavour say why before you choose); recognition 4; efficiency 3; minimal 3; recovery 3; help 4 (the chapter a tap away). <b>Total 33 of 40.</b></p>
+<p><b>Already fixed on this page:</b> the level and list filters were 36 px high; they are 44 px now. "Mark lost or captured…" was drawn in the danger red; it has Undo, so it is a plain button now.</p>
+<p><b>Findings for you to pick by number:</b></p>
+<ol>
+  <li><b>The rule boxes</b> (84-C, D, E: "Ready after your next rest…") have a bar down one side. Fix: use the app's Notice look, a full box with no side bar.</li>
+  <li><b>Two taps for every cast with targets</b> (84-F2). Fix: only a spell that puts a condition on someone asks "on whom?"; every other spell casts at once with its toast and Undo, as today.</li>
+  <li><b>The divine "In memory today" tile</b> is tall and half empty with two levels (84-B1). Fix: the tile takes one row when a caster has two levels or fewer.</li>
+  <li><b>The Others row</b> in 84-F2 has a tick that does not say what it does. Fix: the row reads "Others: 3 bog lurkers" with no tick, as words for the GM.</li>
+  <li><b>The pin</b> is drawn as a text star. Fix: the built star icon (filled when pinned), as the spell sheet has today.</li>
+  <li><b>The reversed name</b> sits on the name's line and pushes long names to wrap (84-A1). Fix: "⇄ Make fear" moves to the line under the name.</li>
+</ol>
+<p><b>Personas.</b> A first-time player finds Cast and the rules at once; the Spellbook and Memorise buttons say what they open. A player on a phone, interrupted, sees what is left today at the top (84-P1). A screen-reader user hears each row's name, its count and Cast; the pin star needs its words ("Pin Glimmer to the Player tab").</p>
+<p><b>Phone audit (375 px, 84-P1 and 84-P2):</b> no overflow; every target 44 px or more after the fix above; the long name wraps beside its stepper; contrast as the app's tokens. Claude approves the phone after you approve the tablet.</p>
+</div>
+
+<script src="icons/icons.js"></script>
+<script>document.querySelectorAll('[data-gi]').forEach((e) => { e.innerHTML = gi(e.dataset.gi, 24); });</script>
+</body>
+</html>

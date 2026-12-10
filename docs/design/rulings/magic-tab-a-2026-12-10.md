@@ -1,0 +1,44 @@
+---
+status: pending
+milestone: the Magic tab redesign, sitting A (mt-1 ruled; mt-2 to mt-10 proposed; ⚑ 1 to ⚑ 5 open), held 2026-12-10
+absorbed-into: none yet. To absorb through the four loops' specs: 03, 05, 06, 07, 08, 09, 11
+supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrips), psb-5 (pinned spells), pp-25 (the caster's own road)
+---
+
+# The Magic tab redesign: sitting A, 10 December 2026
+
+**Intent:** `docs/intents/magic-tab-2026-12-10.md` (Francis's goals, word for word).
+**Mockup:** `docs/design/mockups/december/84-magic-tab-sitting-a.html` (page 84), drawn 2026-12-10, not approved. The critique and the phone audit are on the page.
+**Guide:** the setting pack's magic chapter (`rulesSets[].magic`, G-139) and its spells; other packs' magic folded in.
+
+## Ruled
+
+| Id | Ruling | Francis | Frames |
+|---|---|---|---|
+| mt-1 | Four loops, one design sitting: (1) read and cast, (2) memorise, (3) spell books, (4) spell effects. Research, new spells and magic items are modelled here and built with downtime. | Card, 10 Dec 18:06 UTC: "Four loops, one design sitting" | all |
+
+## Proposed (from the drawing; each waits for page 84's approval)
+
+| Id | Proposal | Loop | Frames |
+|---|---|---|---|
+| mt-2 | The tab opens with the caster's name and a chip: "Arcane caster" (info colour, wand) or "Divine caster" (warning colour, sun), from the class's `castingType`. | 1 | 84-A1, 84-B1 |
+| mt-3 | The bento of 79-9 D: "In memory today" the big tile; Next rest with Memorise… (arcane) or Pray… (divine) and its rest and time line; Spell book (arcane) or Serves (divine); Casting; Running now (a spell under concentration or with time left); Magic rules and Spell lists as one button group. | 1 | 84-A1, 84-B1 |
+| mt-4 | The right column lists the spells in memory by level, each with its pin, its uses as pips (a spell memorised twice has two), a reversible spell's other name, and Cast (the icon button). | 1 | 84-A1, 84-B1 |
+| mt-5 | Memorise (arcane): the rule first; only the book at hand; a stepper a spell (duplicates); a reversible spell chooses its way here. With no book at hand it says why and offers Spellbook… Pray (divine): the whole list; a reversible spell is chosen at the cast; levels withheld by disfavour say so. | 2 | 84-C1, 84-C2, 84-D1, 84-D2, 84-P2 |
+| mt-6 | Spellbook…: a tab a book, the setting's rule on top (standard or advanced, the pack's option), the spells by level, + Add a spell… (mentor, copy, research), Mark lost or captured… with Undo. | 3 | 84-E1 to 84-E3 |
+| mt-7 | A spell's sheet in the book format: its lines, its reversed form, what casting needs, what it does in play (targets, condition, cumulative), the source; the pin and Cast. | 1, 4 | 84-F1 |
+| mt-8 | A cast that puts a condition on someone asks "on whom?": party members by their circles get the status; others are words to the GM until the combat loop. | 4 | 84-F2 |
+| mt-9 | Magic rules: the setting's chapter word for word, its headings as contents, other packs' magic rules under their own names. Spell lists: one book table for every pack, filters for list, level and pack, and "in your book" and "in memory" marks. | 1 | 84-G1, 84-H1 |
+| mt-10 | At hand on the Player tab can pin, beside spells, Turn the undead and an item's spell-like power (F-023), each in the Weapon in hand block's look. | 1 | 84-B1, 84-I1 |
+
+## ⚑ Open
+
+1. Is a divine caster's deity the same part as a patron (G-204)? Lean: yes.
+2. Disfavour: the GM sets it with a reason and the levels it withholds, until the GM lifts it. Lean: yes.
+3. Turn the undead: the player taps Turn and reads the roll; the GM says what is turned, until the combat loop. Lean: yes.
+4. Spell effects before combat: on a party member at once, on anyone else as words to the GM. Lean: yes.
+5. The rules pop-up shows the pack's words exactly, other packs under their own names. Lean: yes.
+
+## Docs to update (through the specs)
+
+03 (a player puts a spell's status on a party member: the caster's own road, pp-25); 05 (Spells: Memorise, Pray, Cast, Spell book, Turning); 06 (the Magic tab, Memorise, Pray, Spellbook, the spell sheet, Magic rules, Spell lists, At hand's pins); 07 (`spellcasting`, a deity, disfavour, a spell book's state, an item's power); 08 (the four loops); 11 (G-17, G-31, G-135, G-137, G-138, G-139).

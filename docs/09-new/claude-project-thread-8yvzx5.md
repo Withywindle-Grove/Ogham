@@ -1,0 +1,1 @@
+- 2026-12-10 — [process] The Magic tab redesign (loop 9) is four loops after one design sitting: read and cast, memorise, spell books, spell effects; research, new spells and magic items are built with downtime — Francis, card "Four loops, one design sitting" — design/rulings/magic-tab-a-2026-12-10.md (mt-1)
