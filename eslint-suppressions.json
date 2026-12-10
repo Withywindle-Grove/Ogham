@@ -332,11 +332,6 @@
       "count": 1
     }
   },
-  "src/app/campaignSetting.ts": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
   "src/app/creationOptions.test.ts": {
     "tome/no-screen-import": {
       "count": 2

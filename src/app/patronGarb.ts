@@ -5,7 +5,7 @@
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { garbItemIds, garbWordsById, patronKept, patronOf, topSpellLevel, type ClassListOf, type Patron } from '../modules/characters/patrons.ts';
 import { slotsOf } from '../modules/characters/playState.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { settingFills } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 

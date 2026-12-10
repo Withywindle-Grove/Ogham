@@ -133,6 +133,8 @@ export interface FakeWorld {
   emitAuthEvent(event: string, userId: string | null): void;
   /** Forgets the stored session without telling the app (storage cleared or a refresh token revoked). */
   loseStoredSession(): void;
+  /** Every request to this table fails with this message (a lost connection, say) until it is set back with null (cs-32). */
+  failTable(table: keyof FakeWorld['tables'], message: string | null): void;
 }
 
 export function createFakeDb(): FakeWorld {
@@ -938,6 +940,8 @@ export function createFakeDb(): FakeWorld {
   };
   const me = () => session?.user.id ?? null;
   const signOutCalls: Array<{ scope?: string }> = [];
+  /** Tables whose every request fails, with the message it fails with (failTable). */
+  const failingTables = new Map<keyof FakeWorld['tables'], string>();
 
   function addPerson(email: string, displayName?: string): string {
     const id = newId('user');
@@ -5759,7 +5763,9 @@ export function createFakeDb(): FakeWorld {
       if (table === 'marching_orders') withMarchingRows();
       if (table === 'party_groups' || table === 'party_group_members') withGroupRows();
       if (table === 'character_rests') withRestRows();
-      return new Query(tables, table, me, newInvite, log, splitHidden);
+      const query = new Query(tables, table, me, newInvite, log, splitHidden);
+      const failing = failingTables.get(table);
+      return failing === undefined ? query : query.failing({ message: failing });
     },
     channel: () => {
       const watcher = { campaignId: '', onNew: () => {}, me: me(), ticks: false };
@@ -5937,6 +5943,10 @@ export function createFakeDb(): FakeWorld {
     loseStoredSession: () => {
       session = null;
     },
+    failTable: (table, message) => {
+      if (message === null) failingTables.delete(table);
+      else failingTables.set(table, message);
+    },
   };
 }
 
@@ -6095,6 +6105,10 @@ class Query implements PromiseLike<Result> {
   abortSignal(signal: AbortSignal) {
     this.signal = signal;
     return this;
+  }
+  /** The request fails with this error, read or write, changing nothing (FakeWorld.failTable). */
+  failing(error: NonNullable<Result['error']>) {
+    return this.failWith(error);
   }
   /** The write fails with this database error (a duplicate key, say), changing nothing. */
   private failWith(error: NonNullable<Result['error']>) {

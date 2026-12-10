@@ -160,4 +160,15 @@ describe('Rules for this campaign: add-ons, the load method and presets (options
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(choicesOf('link-fen')).toEqual({}));
   });
+
+  // Purpose (SP4 #842; Francis ruled 9 Dec, each pack's own everywhere): a pack's presets are listed even when another
+  // pack's rules set of the same id wins the stack, since they are read from the pack's own rules set.
+  it('lists a pack’s presets when its rules set loses the stack', async () => {
+    campaign();
+    // The Reed Zine (on top) has a rules set of the same id, without presets: it wins the stack.
+    world.tables.library_entries.push({ id: 'pack-reed-fen-rules', pack_id: 'pack-reed', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules, reed cut', data: { id: 'fen-rules', name: 'Fen rules, reed cut' } });
+    const { user, rules } = await openRules();
+    await user.click(await rules.findByRole('button', { name: 'Optional rules: Fen Rules, 3 rules, none changed' }));
+    expect(within(rules.getByRole('group', { name: 'Presets' })).getByRole('button', { name: 'First night in the fen' })).toBeTruthy();
+  });
 });

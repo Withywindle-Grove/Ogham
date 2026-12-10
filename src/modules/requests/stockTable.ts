@@ -10,6 +10,7 @@
 //     by each thing's default, so a flip never moves a row from under the finger. A short shop's table carries every
 //     thing (TW3); so does a fold that would hold one or two things (TW8j's rider).
 import type { Db } from '../../core/supabase.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import type { TownPlace, TownRules } from '../expedition/town.ts';
 import { shopStockLines, type ShopStockLine } from '../library/packShops.ts';
 import { answerInForce, chanceSides, hasChance, isAlways, readAvailability, stockDefault, type StockAnswer, type StockLine } from './shopStock.ts';
@@ -133,13 +134,8 @@ export interface PackShopStock {
  * two, both shops' lines, the first's name. An empty list when the pack names none; null when it couldn't be read.
  */
 export async function loadPackShopStock(db: Db, packId: string, entryId: string): Promise<PackShopStock | null> {
-  const { data, error } = await db.from('library_entries').select('name, data').eq('pack_id', packId).eq('kind', 'shop');
-  if (error) return null;
-  const shops = (data ?? []).flatMap((row) => {
-    // A library entry's data is free JSON: read as unknown and checked field by field.
-    const r = row as { name?: unknown; data?: unknown };
-    const d = r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? (r.data as Record<string, unknown>) : null;
-    return d && typeof d.locationId === 'string' && d.locationId.trim() === entryId ? [{ name: typeof r.name === 'string' ? r.name : '', data: d }] : [];
-  });
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['shop'] }));
+  if (!rows) return null;
+  const shops = rows.flatMap(({ name, data: d }) => (typeof d.locationId === 'string' && d.locationId.trim() === entryId ? [{ name, data: d }] : []));
   return { name: shops[0]?.name ?? '', lines: shops.flatMap((s) => shopStockLines(s.data)) };
 }

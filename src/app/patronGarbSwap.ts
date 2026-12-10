@@ -15,7 +15,7 @@ import { gearContextOf, piecesName, piecesOf, startingEquipment } from '../modul
 import { addItem, loadInventory, removeItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { bundleOf, copyOf } from './itemCopy.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext } from './EquipWarning.tsx';
 import { patronGarbFor, patronGarbGiven } from './patronGarb.ts';
 import { registry } from './services.ts';
@@ -89,7 +89,7 @@ export async function swapPatronGarb(
     const [context, inventory] = await Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId)]);
     if (!inventory) return failed();
     const mine = inventory.lines.filter((l) => l.actorId === character.id);
-    const item = (itemId: string) => entriesInPlay(setting.items).find((e) => e.packEntryId === itemId);
+    const item = (itemId: string) => entryByRef(entriesInPlay(setting.items), 'item', itemId);
     const raceEntry = who.raceRef ? (entryByRef(setting.all, 'race', who.raceRef) ?? null) : null;
     const classEntry = entryByRef(setting.all, 'class', who.classRef) ?? null;
     const ctx = gearContextOf(raceAsPlayed(raceEntry, classEntry)?.data, (id) => item(id)?.name, who.classRef, (id) => {

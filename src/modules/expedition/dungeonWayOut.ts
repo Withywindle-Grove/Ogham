@@ -18,7 +18,7 @@
 // pack's players' text and never names a hidden route (docs/07 §2, D6), so an exit's `to` counts as it is.
 
 import type { Db } from '../../core/supabase.ts';
-import { withHiddenFields } from '../library/library.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { obstacleOf, readBarrier, readRoute } from '../library/routes.ts';
 import { openRoutes, waysFrom, type WayFromHere } from './moveOnWays.ts';
 import { loadPlaceChain, wayOutHere, type ChainEntry } from './placeRules.ts';
@@ -107,27 +107,21 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   const packId = String(place.data.pack_id);
   const madeAs = String(place.data.pack_entry_id);
   const oldIdsReads: PackLocationReads = new Map();
-  const [here, routeRows, renames] = await Promise.all([
+  const [here, whole, renames] = await Promise.all([
     loadPlaceChain(db, packId, madeAs, oldIdsReads),
-    db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'),
+    readEntries(db, { packIds: [packId], kinds: ['route'] }).then(rowsOf),
     loadRenames(db, packId, oldIdsReads),
   ]);
-  if (!here || routeRows.error || !renames) return null;
+  if (!here || !whole || !renames) return null;
   // The entry's id now: the chain reads a place made before a rename through its `replaces` (#315 part c).
   const hereEntry = here[0]?.entryId ?? madeAs;
-  const whole = await withHiddenFields(
-    db,
-    [packId],
-    (routeRows.data ?? []).map((r) => ({ id: String(r.id), entryId: String(r.pack_entry_id), data: (r.data ?? {}) as Record<string, unknown> })),
-  );
-  if (!whole) return null;
   // A route that opens after a visit leads nowhere until then (F5).
   const routes = await openRoutes(
     db,
     campaignId,
     packId,
     whole.flatMap((r) => {
-      const route = readRoute(r.entryId, r.data);
+      const route = readRoute(r.packEntryId, r.data);
       return route ? [{ route, barrier: obstacleOf(route, readBarrier(r.data.barrier, 'gm')) }] : [];
     }),
     renames,
@@ -139,7 +133,7 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   if (hereShown === null || farChains.some((c) => c === null)) return null;
   // campaign_ways_on's test: something of here shown to the group, and the link's `hidden` plainly false or absent, or
   // the link waits for the GM (`onlyAfter`) and is opened (#805's ⚑ 1, ruled A): `ways` holds no closed one (openRoutes).
-  const plainlyShown = new Set(whole.filter((r) => r.data.hidden === undefined || r.data.hidden === false || isRecord(r.data.onlyAfter)).map((r) => r.entryId));
+  const plainlyShown = new Set(whole.filter((r) => r.data.hidden === undefined || r.data.hidden === false || isRecord(r.data.onlyAfter)).map((r) => r.packEntryId));
   const shownRoutes = hereShown ? new Set(ways.map((w) => w.route.id).filter((id) => plainlyShown.has(id))) : new Set<string>();
   return wayOutOf(here, ways, new Map(farIds.map((id, i) => [id, farChains[i] as ChainEntry[]])), shownRoutes);
 }

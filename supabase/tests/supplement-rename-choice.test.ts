@@ -7,7 +7,7 @@
 //   the choice made under the old id; and the campaign pack's stored choices are exactly as they were.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
-import { choiceInPlay, settingFrom } from '../../src/app/campaignSetting.ts';
+import { choiceInPlay, settingInPlay } from '../../src/modules/library/settingInPlay.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -62,7 +62,7 @@ describe("a campaign's rule choice on a renamed option", () => {
     const entries = await loadCampaignEntries(asDb(world.gm), world.campaignId);
     if (!packs || !entries) throw new Error('The campaign would not load.');
     expect(entries.some((e) => e.kind === 'option' && e.packEntryId === 'lamp-oil')).toBe(true);
-    const setting = settingFrom(packs, entries, null);
+    const setting = settingInPlay(packs, entries, null);
     expect(choiceInPlay(setting, 'lamp-oil')).toBe('scarce');
     expect(setting.rulesSets.find((r) => r.id === 'fen-rules')?.oilNote).toBe('Scarce');
   });

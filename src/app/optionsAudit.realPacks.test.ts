@@ -18,7 +18,7 @@ import { offeredSources, presetChanges, withExtends, type RuleSource } from '../
 import { isEncumbranceMode } from '../core/campaignSettings.ts';
 import { loadMethodOf, modesOfferedBy } from './loadMethod.ts';
 import { readStackedPacks, settingOfStack, stackOf, type StackedPack } from '../testing/realPackStacks.ts';
-import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { choicesInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 

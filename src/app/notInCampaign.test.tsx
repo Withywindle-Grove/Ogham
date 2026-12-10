@@ -6,7 +6,20 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import type { EntryKind } from '../modules/library/packFile.ts';
-import { RulesBrowser } from './RulesBrowser.tsx';
+import type { Db } from '../core/supabase.ts';
+import type { OpenCampaign } from './Campaigns.tsx';
+import { CampaignRules, RulesBrowser } from './RulesBrowser.tsx';
+
+// The rows a campaign loads, handed in by the db the test passes (ap4-1): the screen's own load is stood in for, and
+// what it does with the rows is the screen's.
+vi.mock('./campaignSetting.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./campaignSetting.ts')>();
+  return {
+    ...actual,
+    loadCampaignPacksAndEntries: (db: Db, ...rest: [string | null, string]) =>
+      'rows' in (db as object) ? Promise.resolve((db as unknown as { rows: unknown }).rows) : actual.loadCampaignPacksAndEntries(db, ...rest),
+  };
+});
 
 afterEach(cleanup);
 
@@ -114,6 +127,19 @@ describe('a player', () => {
   it('with nothing left, is told there is nothing to look through', () => {
     render(<RulesBrowser gm={false} stack={stack} entries={[entry('zine', 'item', 'bog-hook', 'Bog hook', { part: 'marsh' })]} />);
     expect(screen.getByText(/There's nothing to look through/)).toBeTruthy();
+  });
+});
+
+describe('the rules browser in a campaign (ap4-1)', () => {
+  // Purpose: a campaign's Setting rules list only what is in play, for the GM too: no entry from an article the
+  // campaign doesn't allow (Mire call, Bog hook) and no pick-list member it didn't pick (Mire-dancer).
+  it('lists no entry from a part the campaign switched off', async () => {
+    const gm: OpenCampaign = { id: 'camp', name: 'The Ash Barrows', role: 'gm', line: null };
+    const loaded = { packs: stack, entries };
+    render(<CampaignRules db={{ rows: loaded } as unknown as Db} campaign={gm} backLabel="Back" onBack={() => undefined} />);
+    await screen.findByRole('searchbox');
+    expect(rows()).toEqual(['Glimmer / From Fen Rules', 'Herb ward / From The Reed Zine']);
+    expect(document.body.textContent).not.toContain('Not in this campaign');
   });
 });
 

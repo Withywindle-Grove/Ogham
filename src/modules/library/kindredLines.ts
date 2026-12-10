@@ -5,7 +5,7 @@
 // choice of R, the other rules at the campaign's choices. So both ways a pack writes it count (`optionalAbilities`
 // behind `whenOption`, a `byOption`'s abilities; ka-2), a key naming several choices counts for each (of-12), a key
 // with no choice reads the `on` choice, and a cross-pack key counts on the rule of the pack it names (cl-1), as long
-// as the rule's `keys` hold its pack's key (campaignSetting.ts `ruleChoiceKeys`). The abilities are then read one step
+// as the rule's `keys` hold its pack's key (settingChoices.ts `ruleChoiceKeys`). The abilities are then read one step
 // further, as the app reads a kindred (`withAbilitiesInPlay`, plf-11): an ability whose own `option` is not in force is
 // not in play. So a kindred's own ability behind its own `option` is a third way a rule gives (ka-2, Francis
 // 2026-12-08); a plain own ability (no `option`) is never given. Lifted limits and score changes are never on a line:

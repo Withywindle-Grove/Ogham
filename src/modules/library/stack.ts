@@ -89,7 +89,27 @@ export function resolveStack(entries: CampaignEntry[], packs: StackPack[]): Reso
 export function resolveReplaced<T extends { kind: string; packEntryId: string; data: Record<string, unknown> }>(entries: readonly T[], kind: string, id: string): T | undefined {
   const own = entries.find((e) => e.kind === kind && e.packEntryId === id);
   if (own) return own;
-  return replacedBy(entries).get(`${kind}/${id}`);
+  return renamesOf(entries, '', () => replacedBy(entries)).get(`${kind}/${id}`);
+}
+
+/**
+ * The rename maps already built, per list (and per kind for `ofKindByRef`; '' for a list of every kind): a lookup that
+ * misses runs inside render loops, so the map over the whole list is built once per list, not once per miss (review of
+ * #848, B7). A list read again is a new array; one that grew in place (its length changed) is read again too.
+ */
+const renameMaps = new WeakMap<object, { length: number; byKind: Map<string, Map<string, unknown>> }>();
+function renamesOf<T>(entries: readonly T[], kind: string, build: () => Map<string, T>): Map<string, T> {
+  let kept = renameMaps.get(entries);
+  if (!kept || kept.length !== entries.length) {
+    kept = { length: entries.length, byKind: new Map() };
+    renameMaps.set(entries, kept);
+  }
+  const found = kept.byKind.get(kind);
+  // Kept under this list and kind, it was built by this same `build` from this list: its entries are this list's.
+  if (found) return found as Map<string, T>;
+  const map = build();
+  kept.byKind.set(kind, map);
+  return map;
 }
 
 /**
@@ -113,8 +133,11 @@ export function ofKindByRef<T extends { packEntryId: string; data?: unknown }>(e
   if (!entries || typeof ref !== 'string' || !ref) return undefined;
   const own = entries.find((e) => e.packEntryId === ref);
   if (own) return own;
-  const asEntries = entries.map((entry) => ({ entry, kind, packEntryId: entry.packEntryId, data: isObject(entry.data) ? entry.data : {} }));
-  return resolveReplaced(asEntries, kind, ref)?.entry;
+  const renames = renamesOf(entries, kind, () => {
+    const asEntries = entries.map((entry) => ({ entry, kind, packEntryId: entry.packEntryId, data: isObject(entry.data) ? entry.data : {} }));
+    return new Map([...replacedBy(asEntries)].map(([key, found]) => [key, found.entry]));
+  });
+  return renames.get(`${kind}/${ref}`);
 }
 
 /**

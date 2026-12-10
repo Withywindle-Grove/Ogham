@@ -8,7 +8,7 @@
 
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
-import { withHiddenFields } from '../library/library.ts';
+import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { obstacleOf, readBarrier, readRoute, routeOpen, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
@@ -281,37 +281,32 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const madeAs = String(herePlace.data.pack_entry_id);
   let hereEntry = madeAs;
   const oldIdsReads: PackLocationReads = new Map();
-  const hereLocation = (id: string) => db.from('library_entries').select('data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
+  const hereLocation = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id });
 
-  const [routeRows, firstHere, renames, states] = await Promise.all([
-    db.from('library_entries').select('id, pack_entry_id, data').eq('pack_id', packId).eq('kind', 'route'),
+  const [routeRead, firstHere, renames, states] = await Promise.all([
+    readEntries(db, { packIds: [packId], kinds: ['route'] }),
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
     loadWayStates(db, campaignId, packId),
   ]);
   let hereRow = firstHere;
-  if (routeRows.error || hereRow.error || !renames || !states) return null;
+  const whole = rowsOf(routeRead);
+  if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states) return null;
   const renamed = renames.get(madeAs);
-  if (!hereRow.data && renamed) {
+  if (hereRow.kind === 'nothing' && renamed) {
     hereEntry = renamed;
     hereRow = await hereLocation(hereEntry);
-    if (hereRow.error) return null;
+    if (hereRow.kind === 'couldNotRead') return null;
   }
-  const hereData = (hereRow.data?.data ?? {}) as Record<string, unknown>;
+  const hereData = hereRow.kind === 'found' ? hereRow.row.data : {};
   const wayOut = wayOutHere([{ data: hereData }]);
   const hereArea = text(hereData.parentId) || null;
-  const whole = await withHiddenFields(
-    db,
-    [packId],
-    (routeRows.data ?? []).map((r) => ({ id: String(r.id), entryId: String(r.pack_entry_id), data: (r.data ?? {}) as Record<string, unknown> })),
-  );
-  if (!whole) return null;
   // EB8: a lock the GM let a party through stays open (its barrier as the pack wrote it, never forced to a question); a
   // way that waits for the GM to open it stands on the list, closed, with Open the way in place of its ways.
   const shut = (route: Route) => !!route.locked && !states.open.has(route.id);
   const closed = (route: Route) => !!route.onlyAfter && !states.opened.has(route.id);
   const read = whole.flatMap((r) => {
-    const route = readRoute(r.entryId, r.data);
+    const route = readRoute(r.packEntryId, r.data);
     const barrier = readBarrier(r.data.barrier, 'gm');
     return route ? [{ route, barrier: shut(route) ? obstacleOf(route, barrier) : barrier }] : [];
   });
@@ -327,11 +322,12 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const players = new Map<string, PlayersRead>();
   let playersUnread = false;
   if (farIds.length > 0) {
-    const [entries, places] = await Promise.all([
-      db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').in('pack_entry_id', farIds),
+    const [entryRead, places] = await Promise.all([
+      readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: farIds }),
       db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', farIds),
     ]);
-    if (entries.error || places.error) return null;
+    const entries = rowsOf(entryRead);
+    if (!entries || places.error) return null;
     const placeOf = new Map((places.data ?? []).map((p) => [String(p.pack_entry_id), String(p.id)]));
     // A far end's place made before its entry was renamed is stored under the old id (#315 part c).
     const oldIds = [...renames].flatMap(([old, now]) => (farIds.includes(now) && !placeOf.has(now) ? [old] : []));
@@ -354,20 +350,20 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     // The places the far ends sit in, for the GM's headings (WT1 A): their names in the pack.
     const parentOf = new Map<string, string | null>();
     for (const id of farIds) {
-      const data = ((entries.data ?? []).find((e) => String(e.pack_entry_id) === id)?.data ?? {}) as Record<string, unknown>;
+      const data = entries.find((e) => e.packEntryId === id)?.data ?? {};
       parentOf.set(id, text(data.parentId) || null);
     }
     const parentIds = [...new Set([...parentOf.values()].filter((p): p is string => p !== null))];
     const [parents, waysOn] = await Promise.all([
-      parentIds.length > 0 ? db.from('library_entries').select('pack_entry_id, name').eq('pack_id', packId).eq('kind', 'location').in('pack_entry_id', parentIds) : Promise.resolve({ data: [], error: null }),
+      readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: parentIds, fields: [] }).then(rowsOf),
       loadWaysOn(db, campaignId),
     ]);
-    if (parents.error) return null;
+    if (!parents) return null;
     playersUnread = waysOn === null;
-    const parentName = new Map((parents.data ?? []).map((p) => [String(p.pack_entry_id), text(p.name)]));
+    const parentName = new Map(parents.map((p) => [p.packEntryId, text(p.name)]));
     for (const id of farIds) {
-      const entry = (entries.data ?? []).find((e) => String(e.pack_entry_id) === id);
-      const data = (entry?.data ?? {}) as Record<string, unknown>;
+      const entry = entries.find((e) => e.packEntryId === id);
+      const data = entry?.data ?? {};
       const placeId = placeOf.get(id) ?? null;
       const parent = parentOf.get(id) ?? null;
       // A parent the pack doesn't name (not found, or no name) gives no heading: never its raw id.
@@ -378,7 +374,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     // What the party's group reads of each far end (sf-9), from the players' own read, which the GM may call too: the
     // first group here that has a row for it (a split party can't move on anyway: `moveBlocked`). Its rows name the
     // library's row of a route, the GM's ways its pack id.
-    const routeOfRow = new Map(whole.map((r) => [r.id, r.entryId]));
+    const routeOfRow = new Map(whole.map((r) => [r.id, r.packEntryId]));
     const farOfRoute = new Map(ways.map((w) => [w.route.id, w.farEnd]));
     for (const link of [...(waysOn ?? [])].sort((a, b) => a.groupNumber - b.groupNumber)) {
       if (!groupsHere.has(link.groupNumber) || link.to) continue;

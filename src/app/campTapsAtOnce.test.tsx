@@ -20,7 +20,7 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampCard } from './CampCard.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { campInfo } from './campView.ts';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { registerStorePredictions } from './storePredictions.ts';
