@@ -213,8 +213,6 @@ type RechargeItem = Awaited<ReturnType<typeof loadRecharging>>[number];
 
 /** Any row (#711): the campaign has one set of town switches, so the newest change is the strip's own. */
 const WHOLE_CAMPAIGN = null;
-/** Any row (#711): Undo of a step that opened camps takes them back one by one, each the newest camp still open. */
-const ANY_CAMP = null;
 
 export function SceneTime({
   db,
@@ -1967,16 +1965,17 @@ export function SceneTime({
     if (!expedition || !perStep || !campRule) return;
     const day = Math.max(0, elapsedSteps(now, expedition.startedAt, perStep) - 1);
     const fire = campRule.fire ? { typeId: campRule.fire.typeId, name: campRule.fire.name, fuelItem: campRule.fire.fuelItem } : null;
-    let made = 0;
+    // Each camp made, by the row its command answered (FX3-15, #939): Undo takes back these camps, not another evening's.
+    const made: ChangeTarget[] = [];
     for (const g of groupsInPlay) {
-      const camp = await act(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire });
-      if (camp) made++;
+      const camp = await actOn(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire });
+      if (camp?.on) made.push(camp.on);
     }
-    if (made === 0) return;
+    if (made.length === 0) return;
     show({
       text: quick ? 'Quick camp made' : groupsInPlay.length > 1 ? `Camp made, ${groupsInPlay.length} groups` : 'Camp made',
       onUndo: () => void (async () => {
-        for (let i = 0; i < made; i++) await undoNewest('camp.open', ANY_CAMP);
+        for (const on of made) await undoNewest('camp.open', on);
       })(),
     });
   }

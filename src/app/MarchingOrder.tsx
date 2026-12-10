@@ -18,7 +18,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { arrange, joinRow, moveRow, moveWords, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type UndoLatest } from '../core/undo.ts';
@@ -213,8 +213,8 @@ export function MarchingOrder({
     const notUndone = whyNotUndone(undone);
     if (notUndone) show({ text: notUndone, error: true });
   };
-  /** Undoes this person's newest change of a kind on one group's order row (#711; the same Undo as the log). */
-  const undoNewest = async (type: string, orderId: string) => afterUndo(await undoLatest(registry, db, user, campaign.id, type, { table: 'marching_orders', id: orderId }));
+  /** Undoes this person's newest change of a kind on the row the command answered, a group's order (#711; FX3-15, #939). */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => afterUndo(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
   /** Undoes one logged change by its event (the caller's toast keeps its own, so a later settings change isn't the one undone). */
   const undoEvent = async (eventId: string | null) =>
     afterUndo(eventId ? { kind: 'undone', result: await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) } : { kind: 'nothing' });
@@ -253,7 +253,7 @@ export function MarchingOrder({
     setMoving(null);
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set', result.value.id) });
+    show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set', result.target) });
   }
 
   // The overview's marching moves for one character (only for those who may move it).
@@ -428,7 +428,7 @@ export function MarchingOrder({
             const result = await runCommand(registry, db, user, applyMarchingPreset, { target, order, name });
             reread();
             if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Marching as “${name}”`, onUndo: () => void undoNewest('marching.usePreset', result.value.id) });
+            show({ text: `Marching as “${name}”`, onUndo: () => void undoNewest('marching.usePreset', result.target) });
           }}
           onSave={async (name) => {
             if (why) {
@@ -442,7 +442,7 @@ export function MarchingOrder({
               return false;
             }
             setSaved(false);
-            show({ text: `Saved as “${name.trim()}”`, onUndo: () => void undoNewest('marching.savePreset', result.value.id) });
+            show({ text: `Saved as “${name.trim()}”`, onUndo: () => void undoNewest('marching.savePreset', result.target) });
             return true;
           }}
           onDelete={async (name) => {
@@ -450,7 +450,7 @@ export function MarchingOrder({
             const result = await runCommand(registry, db, user, deleteMarchingPreset, { target, order: partyOrder, name });
             reread();
             if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Deleted “${name}”`, onUndo: () => void undoNewest('marching.deletePreset', result.value.id) });
+            show({ text: `Deleted “${name}”`, onUndo: () => void undoNewest('marching.deletePreset', result.target) });
           }}
         />
       )}
