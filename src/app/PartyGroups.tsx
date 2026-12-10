@@ -302,11 +302,14 @@ export function PartyGroups({
   useEffect(() => {
     if (!onStore || !storeTime || !asideRead.current) return;
     let current = true;
-    void Promise.all([
-      loadCampaignSetting(db, user.id, campaign.id),
-      loadCampaignSettings(db, campaign.id),
-      storeExpedition ? scenePictures(db, campaign.id) : Promise.resolve(new Map<number, string>()),
-    ]).then(([setting, settings, pictures]) => current && setAside({ setting, settings, pictures }));
+    // The pictures (a database function) go after the settings' answer, as loadPlaces sends them: sent beside it, they
+    // would part the Scene's other reads of the campaign's row, sent in this same moment, from this one (readFetch.ts
+    // shares no read across a function), one more request per tap (fix D, the request count gate).
+    void Promise.all([loadCampaignSetting(db, user.id, campaign.id), loadCampaignSettings(db, campaign.id)]).then(async ([setting, settings]) => {
+      if (!current) return;
+      const pictures = storeExpedition ? await scenePictures(db, campaign.id) : new Map<number, string>();
+      if (current) setAside({ setting, settings, pictures });
+    });
     return () => {
       current = false;
     };
