@@ -56,6 +56,7 @@ import { isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadP
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import { checkChanceWords, checkWhenWords, loadPlaceChain, oldIdsOf, placeRulesOf, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, childrenOf, isLocation, keyedName, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { mapKeyOf } from '../modules/expedition/mapKey.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
@@ -260,6 +261,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     return at && packPlaces ? [entryId, ...ancestorsOf(packPlaces, at).map((p) => p.entryId)] : [entryId];
   };
   const nameOf = (entryId: string) => (packPlaces && current ? (placeOf(packPlaces, current.packId, entryId)?.name ?? null) : null);
+  // The GM's map key (FX3-6): the numbered places under the map's own place, by the GM's names.
+  const keyOf = (entryId: string) => (packPlaces && current ? mapKeyOf(packPlaces, current.packId, entryId) : []);
 
   // The pack's entry: the place's line, its Knowledge, its tables, its page.
   const packKey = place?.pack ? `${place.pack.packId}/${place.pack.entryId}` : '';
@@ -526,7 +529,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // in the right column under "Waiting for you" at a spot, and a button in the card on a phone or in one column. It
   // waits for the pack's places, so a spot finds the map of the place it is in.
   const mapPart = place && (!place.pack || packPlaces) && (
-    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} phone={phone} />
+    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} phone={phone} />
   );
   const mapInCard = !single && spots.length > 0;
 
