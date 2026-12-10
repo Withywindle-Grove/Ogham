@@ -5,6 +5,7 @@ import type { Db } from '../core/supabase.ts';
 import { castClosesFirstSpells, castSpell, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
 import { magicTabLevels, prepareView, type MagicTabRow } from '../modules/characters/magicView.ts';
 import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
+import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType, EntryPanel } from '../ui/creation.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { MAGIC_FOLD } from '../ui/MagicBlock.tsx';
@@ -130,13 +131,13 @@ export function SpellSheet({
 }
 
 /**
- * Whether a character gets the Magic tab in the first cut (dec-8 B; mp-20): a caster with spell slots, or anything
- * ready. The same test the Player screen's Spells section used, which this tab replaces. Other kinds of magic (a
- * kindred's glamours, a shrine's blessing, turning) are left out of the cut (docs/plans/dec-8-magic-first-cut.md).
+ * Whether a character gets the Magic tab (dec-8 B; mp-20): a caster with spell slots, anything ready, or (loop 9a,
+ * spec magic-tab-read-and-cast, stories 35 and 36) a class that turns at the character's `level` (`turnsAt`). Other
+ * kinds of magic (a kindred's glamours, a shrine's blessing) are left out (docs/plans/dec-8-magic-first-cut.md).
  */
-export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick<CharacterPlay, 'prepared'> | null): boolean {
+export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick<CharacterPlay, 'prepared'> | null, level: number): boolean {
   const caster = !!figures.klass?.spellcasting && slotsOf(figures.filled).some((n) => n > 0);
-  return caster || (play?.prepared.length ?? 0) > 0;
+  return caster || (play?.prepared.length ?? 0) > 0 || turnsAt(figures.klass, level);
 }
 
 /**
