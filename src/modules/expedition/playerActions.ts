@@ -1,12 +1,15 @@
 // The pack's common player actions (07 `exploration.playerActions`, added 2026-10-31; ruled 2026-10-30, DG10): a
-// grouped reference. Reference only: no cost, chance or table. The top rules set that lists any wins (as the stack
+// grouped reference. No cost or table; an optional chance since DT2 (below). The top rules set that lists any wins (as the stack
 // does). Pure. Players' Something else… that showed it was removed at the M5 gate (A5); the list moves to the GM
 // reference screen (B4), which will read it from here. The players' Activities on their Scene read it again (mc-45a,
 // plan dec-9-the-players-scene P6): only those with rule text, each opening its rule.
 // An action's `text` is plain words or pf-18's `{ blocks }` (d5-16, 2026-11-20; frame 01-08j), read by the one reader
 // (readWordsOrBlocks, library/ruleText.ts): `text` keeps its words for a line and a search, `blocks` its blocks for its
 // sheet. Plain words read exactly as before.
+// An action may carry a `chance` (DT2, dungeon-turn spec; the checks' chance format, read by `rollChanceOf`): the GM's
+// Player Actions sheet shows it with its die; none reads "no roll".
 import { readWordsOrBlocks, type RuleTextBlocks } from '../library/ruleText.ts';
+import { rollChanceOf, type Chance } from './modes.ts';
 
 export interface PlayerAction {
   id: string;
@@ -19,6 +22,8 @@ export interface PlayerAction {
   blocks: RuleTextBlocks | null;
   /** Its page reference, if the pack gives one. */
   source: string | null;
+  /** Its chance (DT2), as a check writes one; null when the pack gives none or writes one that can't be read. */
+  chance: Chance | null;
 }
 
 export interface ActionGroup {
@@ -40,7 +45,7 @@ export function readPlayerActions(rulesSets: readonly Record<string, unknown>[])
       const name = words(a.name);
       if (!name) return [];
       const rule = readWordsOrBlocks(a.text);
-      return [{ id: words(a.id) ?? `action-${i}`, name, group: words(a.group) ?? OTHER_GROUP, text: rule.words, blocks: rule.blocks, source: words(a.source) }];
+      return [{ id: words(a.id) ?? `action-${i}`, name, group: words(a.group) ?? OTHER_GROUP, text: rule.words, blocks: rule.blocks, source: words(a.source), chance: rollChanceOf(a.chance) }];
     });
     if (actions.length > 0) return actions;
   }
