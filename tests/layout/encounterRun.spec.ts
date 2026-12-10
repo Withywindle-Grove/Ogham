@@ -118,6 +118,26 @@ for (const size of [
         expect(linkBox.width).toBeGreaterThanOrEqual(43.5);
         const titleBox = (await sheet(page).locator('.dialog__title').boundingBox())!;
         expect(linkBox.y + linkBox.height).toBeLessThanOrEqual(titleBox.y + 0.5);
+        // The heading is the book's red name (cef-2; 78-1, sitting C fix 1): Bitter 700 in `--book-label`, at the
+        // pop-up's 24 px heading size, inside the head.
+        const look = await sheet(page)
+          .locator('.dialog__title')
+          .evaluate((h) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--book-label)';
+            probe.style.fontSize = 'var(--text-24)';
+            h.parentElement!.append(probe);
+            const want = { color: getComputedStyle(probe).color, size: getComputedStyle(probe).fontSize };
+            probe.remove();
+            const s = getComputedStyle(h);
+            return { color: s.color, weight: s.fontWeight, size: s.fontSize, family: s.fontFamily, want };
+          });
+        expect(look.color).toBe(look.want.color);
+        expect(look.size).toBe(look.want.size);
+        expect(look.weight).toBe('700');
+        expect(look.family).toMatch(/Bitter/);
+        const headBox = (await sheet(page).locator('.dialog__head').boundingBox())!;
+        expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(headBox.y + headBox.height + 0.5);
         await expect(sheet(page).getByText('From your setting’s rules: Fen Rules, p. 41.')).toBeVisible();
         await expect(sheet(page).getByText('Who is surprised?')).toBeVisible();
         // The layout check waits for the sheet to come to rest (on a phone it slides up from the foot).

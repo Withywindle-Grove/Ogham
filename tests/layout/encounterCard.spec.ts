@@ -113,6 +113,16 @@ for (const size of [
         expect(row.map((b) => b.words)).toEqual(['Reveal…', 'Again', 'Done']);
         expect(new Set(row.map((b) => b.top)).size).toBe(1);
         for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
+        // Done is a plain button, its tick beside the word on one line, as tall as Again (78-4, 78-P4; sitting C fix 2).
+        const done = await card(page).getByRole('button', { name: 'Done' }).evaluate((el) => {
+          const tick = el.querySelector('svg')!.getBoundingClientRect();
+          const word = el.querySelector('span')!.getBoundingClientRect();
+          return { stacked: el.classList.contains('stacked-button'), tickRight: tick.right, wordLeft: word.left, tickMid: tick.top + tick.height / 2, wordMid: word.top + word.height / 2 };
+        });
+        expect(done.stacked).toBe(false);
+        expect(done.tickRight).toBeLessThanOrEqual(done.wordLeft + 0.5);
+        expect(Math.abs(done.tickMid - done.wordMid)).toBeLessThan(4);
+        expect(new Set(row.map((b) => b.height)).size).toBe(1);
         const lines = await resultBoxes(page);
         const whole = await box(page, '.waiting-encounter');
         expect(new Set(lines.map((l) => l.name.left)).size).toBe(1);

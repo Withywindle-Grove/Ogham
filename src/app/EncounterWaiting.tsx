@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { shownWords } from '../core/storedWords.ts';
 import { cardWords, rowOfHit, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import type { BookDetail } from './BookDetail.tsx';
-import { AgainButton, CardLoop, MetEncounterCard, metWords } from './EncounterMetCard.tsx';
+import { AgainButton, CardLoop, EncounterDoneButton, MetEncounterCard, metWords } from './EncounterMetCard.tsx';
 import type { EncounterResult } from '../modules/expedition/encounterResults.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { rowCountShown, rowLabel, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
@@ -217,7 +217,7 @@ function EncounterOneCard({
           onReveal && <StackedButton icon="eye" label="Reveal…" aria-haspopup="dialog" onClick={onReveal} />
         )}
         {loop?.results && <AgainButton loop={loop} />}
-        <StackedButton icon="check-mark" label="Done" variant={accent && !starting ? 'primary' : 'secondary'} onClick={onDone} />
+        <EncounterDoneButton primary={accent && !starting} onDone={onDone} />
       </StackedGroup>
       {asking && watches.length > 0 && (
         <Dialog label="Who is awake?" onClose={() => setAsking(false)}>

@@ -110,7 +110,7 @@ for (const size of [
         // The two answers (Reveal… and Done; no Message…, es-2) on one row, each at least the stacked button's 88 px,
         // wherever the card has the room (a phone too); in a narrower card (the right column at 680 px) one under
         // another, each the card's width.
-        const answers = await open.locator('.stacked-group > .stacked-button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: r.width })));
+        const answers = await open.locator('.stacked-group > button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: r.width })));
         const cardWidth = (await open.boundingBox())!.width;
         expect(answers.length).toBe(2);
         for (const a of answers) expect(a.width).toBeGreaterThanOrEqual(88);

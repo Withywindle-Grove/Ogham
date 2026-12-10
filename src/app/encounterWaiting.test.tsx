@@ -155,7 +155,7 @@ describe('Encounter waiting (M5b step 2)', () => {
     const answers = [...document.querySelectorAll('.waiting-encounter .stacked-group > button')];
     expect(answers.map((b) => b.textContent)).toEqual(['Reveal…', 'Done']);
     expect(card.getByRole('button', { name: 'Done' }).querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
-    expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary stacked-button');
+    expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
     expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
 
@@ -366,7 +366,7 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('button-primary');
     // The card's row names a creature: its first action is Start encounter, the accent while no answer stands (EN4).
     expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
-    expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary stacked-button');
+    expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
   });
 
@@ -501,11 +501,11 @@ describe('the Encounter waiting card (fl-2)', () => {
   it("makes the first card's Done the accent only when asked, never two", () => {
     cards([card('a'), card('b')], { accent: true });
     const starts = screen.getAllByRole('button', { name: 'Done' });
-    // S8b (T2): stacked buttons, the accent the primary one.
-    expect(starts.map((b) => b.className)).toEqual(['button-primary stacked-button', 'button-secondary stacked-button']);
+    // S8b (T2), the accent the primary one; Done a plain button, its tick beside the word (78-4, sitting C fix 2).
+    expect(starts.map((b) => b.className)).toEqual(['button-primary waiting-encounter__done', 'button-secondary waiting-encounter__done']);
     cleanup();
     cards([card('a')]);
-    expect(screen.getByRole('button', { name: 'Done' }).className).toBe('button-secondary stacked-button');
+    expect(screen.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
   });
 
   /** A card's results as "<step>: <result>", and its buttons' row, in order. */

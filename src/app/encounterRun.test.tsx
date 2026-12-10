@@ -314,6 +314,15 @@ describe('The head, Back and the rules (encounter steps, ET3)', () => {
     expect(within(words as HTMLElement).getByText('Lights').tagName).toBe('H4');
     expect(runSheet().querySelector('.book-source')!.textContent).toBe('From your setting’s rules: Fen Rules, p. 41.');
   });
+
+  // Purpose (cef-2; 78-1, 78-2, sitting C fix 1): the step's heading is the book's red name, as the rules pop-up's is,
+  // on every sheet of the run.
+  it('sets the step’s heading as the book’s name', async () => {
+    const { user: tap } = runWithRules([SURPRISE, INITIATIVE]);
+    expect(within(runSheet()).getByRole('heading', { name: 'Caught unawares' }).classList.contains('book-heading')).toBe(true);
+    await tap.click(within(runSheet()).getByRole('button', { name: 'Party' }));
+    expect((await within(runSheet()).findByRole('heading', { name: 'Who goes first' })).classList.contains('book-heading')).toBe(true);
+  });
 });
 
 const ROWS = [

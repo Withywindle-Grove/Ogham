@@ -2,6 +2,7 @@
 // at a place (page 65, 65-2 and 65-7 C, approved 2026-12-05). EncounterWaiting.tsx draws them. The results stand one
 // a line and Again on the buttons' row (ES3: es-2; page 78, 78-4, 78-5 C and D, 78-P4, approved 2026-12-09).
 import type { MetCard } from '../modules/expedition/encounterPlay.ts';
+import { Icon } from '../ui/icons.tsx';
 import { StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { BookDetailRow, countedName, type BookDetail } from './BookDetail.tsx';
 import type { EncounterCardLoop } from './EncounterWaiting.tsx';
@@ -46,6 +47,19 @@ export function AgainButton({ loop }: { loop: EncounterCardLoop }) {
   );
 }
 
+/**
+ * Done on an encounter card's buttons' row (78-4, 78-P4; sitting C fix 2): a plain button, its tick beside the word,
+ * not the stacked button, the row's height as Again's beside it; the accent once an answer stands (`primary`).
+ */
+export function EncounterDoneButton({ primary, onDone }: { primary: boolean; onDone: () => void }) {
+  return (
+    <button type="button" className={`${primary ? 'button-primary' : 'button-secondary'} waiting-encounter__done`} onClick={onDone}>
+      <Icon name="check-mark" size={20} />
+      <span>Done</span>
+    </button>
+  );
+}
+
 /** What a card made at a place is called in "Waiting for you": who they meet, by name and count. */
 export const metWords = (details: readonly BookDetail[]): string => details.map((d) => countedName(d.name, d.count)).join(', ');
 
@@ -73,7 +87,7 @@ export function MetEncounterCard({ card, details, accent, loop, onDone }: { card
       {loop && <CardLoop loop={loop} accent={accent} />}
       <StackedGroup>
         {loop?.results && <AgainButton loop={loop} />}
-        <StackedButton icon="check-mark" label="Done" variant={accent && !starting ? 'primary' : 'secondary'} onClick={onDone} />
+        <EncounterDoneButton primary={accent && !starting} onDone={onDone} />
       </StackedGroup>
     </section>
   );

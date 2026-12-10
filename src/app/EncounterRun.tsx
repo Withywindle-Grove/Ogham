@@ -5,7 +5,8 @@
 // foot on a phone), and calls the step commands. It keeps where it is; nothing about the run is stored but the answers.
 //   * The head (encounter steps, ET3: docs/specs/encounter-steps.md, ES2; es-3, es-4; page 78, 78-1, 78-5 A, 78-P1,
 //     approved 2026-12-09): the counter "Encounter, stage 1 of 4" alone at its left, over the pack's heading and the ✕,
-//     which skips the step (nothing logged, the next sheet; on the last, the run ends). "Encounter" is a Link in text
+//     which skips the step (nothing logged, the next sheet; on the last, the run ends). The heading is the book's red
+//     name (cef-2; 78-1, 78-2: `Dialog`'s `bookHeading`, as the rules pop-up's). "Encounter" is a Link in text
 //     to the setting's encounter rules when it has any (`rules`), else plain words. The rules open over the sheet in the
 //     Spread pages (78-3, 78-P3), titled "Encounters", with their source line and Got it; Got it, ✕ or Escape bring back
 //     the same sheet, focus on the link, nothing answered.
@@ -229,6 +230,7 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
       <Dialog
         key={at}
         wide
+        bookHeading
         label={step.heading || 'An encounter'}
         over={words}
         {...(counter ? { overNode: counter } : {})}

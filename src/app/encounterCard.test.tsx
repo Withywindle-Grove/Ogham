@@ -194,6 +194,10 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(again.querySelector('svg')).toBeNull();
     expect(again.getAttribute('aria-haspopup')).toBe('dialog');
     expect(after.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(true);
+    // Done is a plain accent button, its tick beside the word, not the stacked button (78-4, sitting C fix 2).
+    const done = after.getByRole('button', { name: 'Done' });
+    expect(done.classList.contains('stacked-button')).toBe(false);
+    expect(done.querySelector('svg')).not.toBeNull();
     await waitFor(() => expect(log().getByText(/The reaction was Neutral \(Lurkers\)\./)).toBeTruthy());
     expect(log().getByText(/The other side was surprised \(Lurkers\)\./)).toBeTruthy();
     expect(log().getByText(/They met at 65 feet\./)).toBeTruthy();

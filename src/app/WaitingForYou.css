@@ -221,8 +221,10 @@
 }
 
 /* Again on the buttons' row (es-2; 78-4): the small secondary, no mark, its column's width and the row's height, its
-   word the size of its neighbours' (the stacked button's 14 px), as 78-4 draws the two alike. */
-.waiting-encounter > .stacked-group > .waiting-encounter__again {
+   word the size of its neighbours' (the stacked button's 14 px), as 78-4 draws the two alike. Done beside it (78-4,
+   78-P4; sitting C fix 2) is a plain button, its tick beside the word, the same width, height and word size. */
+.waiting-encounter > .stacked-group > .waiting-encounter__again,
+.waiting-encounter > .stacked-group > .waiting-encounter__done {
   align-self: stretch;
   justify-self: stretch;
   inline-size: 100%;
