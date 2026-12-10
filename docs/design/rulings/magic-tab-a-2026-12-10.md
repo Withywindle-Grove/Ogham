@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: the Magic tab redesign, sitting A (mt-1 ruled; mt-2 to mt-10 proposed; mt-11 to mt-19 Francis's notes; ⚑ 1 to ⚑ 6 open), held 2026-12-10
+milestone: the Magic tab redesign, sitting A (mt-1 ruled; mt-2 to mt-10 proposed; mt-11 to mt-19 Francis's notes; ⚑ 1 to ⚑ 5 open, ⚑ 6 closed), held 2026-12-10
 absorbed-into: none yet. To absorb through the four loops' specs: 03, 05, 06, 07, 08, 09, 11
 supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrips), psb-5 (pinned spells), pp-25 (the caster's own road)
 ---
@@ -47,6 +47,7 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-20 | 84-J: "i like gems - flames is interesting but not perfect, show me 5 alternatives for flames" | Frame 84-K: K1 candles, K2 flame in a ring, K3 flame in a gem, K4 lanterns, K5 embers; ⚑ 6 now J1 or one of 84-K |
 | mt-21 | 84-B1, the name, chip and class: "Center this" | Centred in the top bar, where the title was |
 | mt-22 | 84-K, K5 embers: "show me this side by side with glowing diamonds, glowing suns, glowing moons" | Frame 84-L: L1 embers, L2 glowing diamonds, L3 glowing suns, L4 glowing moons |
+| mt-23 | 84-L, L1 embers: "use this" | What is left today is a glowing ember a casting, a cold dashed ring when cast: in "In memory today" and on each spell row (84-A1, 84-B1, 84-P1). Closes ⚑ 6 |
 
 ## ⚑ Open
 
@@ -55,7 +56,7 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 3. Turn the undead: the player taps Turn and reads the roll; the GM says what is turned, until the combat loop. Lean: yes.
 4. Spell effects before combat: on a party member at once, on anyone else as words to the GM. Lean: yes.
 5. The rules pop-up shows the pack's words exactly, other packs under their own names. Lean: yes.
-6. Which mark for what is left today (84-J: J1 gems, J2 flames, J3 slots, J4 rings, J5 number and ticks)? Francis likes J1 gems (mt-20); 84-K offers five flames. Lean: K3, the flame in a gem, which keeps the gem he likes.
+6. Closed by mt-23 (embers).
 
 ## Docs to update (through the specs)
 
