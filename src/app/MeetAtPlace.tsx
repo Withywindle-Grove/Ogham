@@ -43,8 +43,6 @@ export function useMeetAtPlace({
   group: number | null;
   placeName: string;
   meetables: readonly Meetable[];
-  /** No longer read (fx3-7, #813): `GmPlacePage` stops passing it in FX3-11 (#869). */
-  phone?: boolean;
 }): { button: ReactNode; sheet: ReactNode } {
   const show = useToast();
   const ask = useAskRun();

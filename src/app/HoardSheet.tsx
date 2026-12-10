@@ -13,7 +13,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { giveFind, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, undoFind } from '../modules/expedition/findSend.ts';
-import { hoardRows, magicPieceOf, namedThings, oneThing, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
+import { hoardRows, magicPieceOf, namedThings, oneThing, thingPieceHoard, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
 import { heldLinesOf, loadHolders, loadRevealed, showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
@@ -146,11 +146,6 @@ export function useHoards({
   place: Record<string, unknown> | null;
   /** The Location's name as the card shows it ("2. The Wreck"), over the hoard's name on a tablet (HM2; HM5 draws none). */
   placeName: string;
-  /**
-   * No longer read: the sheets are the Sheet everywhere, the centred card from 700 px and rising from the foot on a
-   * phone (fx3-7, #813). Its caller, `GmPlacePage`, stops passing it in FX3-11 (#869).
-   */
-  phone?: boolean;
   /** The expedition's step on the clock, for "Sent to Wren, turn 3." (TR1); null: the line names no turn. */
   turns?: TurnClock | null;
   onEdit: (piece: Piece) => void;
@@ -209,11 +204,16 @@ export function useHoards({
     onChanged();
   };
 
-  /** What a Treasure piece hands out (HM1; sf-8: every Treasure piece, a single thing too): null with nothing to send. */
+  /**
+   * What a Treasure piece hands out (HM1; sf-8: every Treasure piece, a single thing too), or a piece that names a
+   * thing (FX3-11, fx3-12; 77-I1: the Lantern of the Drowned): null with nothing to send.
+   */
   const hoardOf = (piece: Piece): Hoard | null => {
     if (!place || !setting) return null;
     const hoard = hoardRows(piece, place, setting.coins, setting.items);
-    return hoard.rows.length > 0 ? hoard : null;
+    if (hoard.rows.length > 0) return hoard;
+    const thing = thingPieceHoard(piece, place, setting.coins, setting.items);
+    return thing.rows.length > 0 ? thing : null;
   };
 
   /** The line under a hoard's piece (HM1, HM3, HM5). */
@@ -466,6 +466,8 @@ export function HoardSheetView({
                 sub={went ? <SentLine text={sentWords(went.to, nameOf)} tick /> : (note ?? undefined)}
                 // What is heard stays as it was with the plain words: the name, then the pack's note.
                 openLabel={went ? undefined : [name, note].filter((p) => p).join(', ')}
+                // A thing still to give ends with the give icon, a sent one keeps its arrow (fx3-14; 77-E1).
+                {...(went ? {} : { openIcon: 'open-palm' as const })}
                 onOpen={() => onRow(r)}
               />
             );
