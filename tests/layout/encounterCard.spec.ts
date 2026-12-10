@@ -150,7 +150,7 @@ for (const size of [
         await expect.poll(() => results(page)).toEqual([
           'Surprise: No surprise',
           'Distance: 0 feet',
-          'Initiative: Bartholomew Underhill-Fenwick of Marshmeadows first',
+          'Initiative: Bartholomew Reedwater-Finch of the Lower Fens first',
           'Reaction: Friendly, offers help or company and a seat by the fire',
         ]);
         const lines = await resultBoxes(page);

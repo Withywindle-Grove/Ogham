@@ -1,7 +1,6 @@
 // The encounter loop's parts of a waiting card (EN4, EN5): Start encounter or the results with Again, and the card made
-// at a place (page 65, 65-2 and 65-7 C, approved 2026-12-05). Split from EncounterWaiting.tsx, which draws them. The
-// results one a line and Again on the buttons' row since encounter steps (ES3: es-2; page 78, 78-4, 78-5 C and D, 78-P4,
-// approved 2026-12-09).
+// at a place (page 65, 65-2 and 65-7 C, approved 2026-12-05). EncounterWaiting.tsx draws them. The results stand one
+// a line and Again on the buttons' row (ES3: es-2; page 78, 78-4, 78-5 C and D, 78-P4, approved 2026-12-09).
 import type { MetCard } from '../modules/expedition/encounterPlay.ts';
 import { StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { BookDetailRow, countedName, type BookDetail } from './BookDetail.tsx';
@@ -29,11 +28,19 @@ export function CardLoop({ loop, accent }: { loop: EncounterCardLoop; accent: bo
 
 /**
  * Again on the card's buttons' row, before Done (es-2, F-012; 78-4): the next run, as before; no mark (enc-17), so the
- * small secondary as built, taking the row's height and its share.
+ * small secondary as built, taking the row's height and its share. Its spoken name carries the results it runs again
+ * ("Again: Lurkers surprised, 40 feet, Party first, Neutral"), so two cards' Agains are told apart.
  */
 export function AgainButton({ loop }: { loop: EncounterCardLoop }) {
+  const results = (loop.results ?? []).map((r) => r.words).join(', ');
   return (
-    <button type="button" className="button-secondary button-secondary--small waiting-encounter__again" aria-haspopup="dialog" onClick={loop.onAgain}>
+    <button
+      type="button"
+      className="button-secondary button-secondary--small waiting-encounter__again"
+      aria-haspopup="dialog"
+      aria-label={results ? `Again: ${results}` : 'Again'}
+      onClick={loop.onAgain}
+    >
       Again
     </button>
   );

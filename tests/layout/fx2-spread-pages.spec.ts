@@ -28,7 +28,7 @@ const LONG = 'Lantern Warden of the Seven Drowned Causeways';
 /** The page shown (not the copy measured out of sight). */
 const shown = (dialog: Locator) => dialog.locator('.spread-pages__column > .spread-pages__stack');
 
-async function openEntry(page: Page, head: string, size: (typeof SIZES)[number], scheme: 'light' | 'dark', row: RegExp, name: string) {
+async function openEntry(page: Page, head: string, size: { width: number; height: number }, scheme: 'light' | 'dark', row: RegExp, name: string) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.goto(`/layout.html?as=player&p1=${head}`);
@@ -70,6 +70,20 @@ const pageCount = async (dialog: Locator) => {
   const m = /(\d+) of (\d+)/.exec(words)!;
   return { at: Number(m[1]), of: Number(m[2]), words };
 };
+
+// Purpose (cef-7; 78-3): with one page (a window tall enough for the whole kindred), the foot has no count and no
+// chevrons, and Got it stands alone at the foot's right.
+test('cef-7: one page on the Player tab, Got it alone at the foot’s right', async ({ page }) => {
+  const dialog = await openEntry(page, 'spread', { width: 1440, height: 1600 }, 'light', /^Kindred: Bog folk/, 'Bog folk');
+  expect((await pageCount(dialog)).of).toBe(1);
+  await expect(dialog.locator('.spread-pages__count')).toHaveCount(0);
+  const foot = (await dialog.locator('.spread-pages__foot').boundingBox())!;
+  const gotIt = (await dialog.locator('.spread-pages__foot').getByRole('button', { name: 'Got it' }).boundingBox())!;
+  const padEnd = await dialog.locator('.spread-pages__foot').evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
+  expect(Math.abs(gotIt.x + gotIt.width - (foot.x + foot.width - padEnd))).toBeLessThanOrEqual(1);
+  expect(gotIt.x).toBeGreaterThan(foot.x + foot.width / 2);
+  expect(await layoutProblems(page)).toEqual([]);
+});
 
 for (const size of SIZES) {
   const phone = size.name === 'phone';

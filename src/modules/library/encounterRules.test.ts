@@ -54,8 +54,18 @@ describe('the encounter rules a setting gives', () => {
         { kind: 'h', text: 'Ending an encounter' },
         { kind: 'p', text: 'It ends when either side leaves.' },
       ],
-      source: 'Fen Almanac, p. 40; Fen Almanac, p. 41',
+      source: 'Fen Almanac, pp. 40 to 41',
     });
+  });
+
+  // Purpose (review fix 6): one pack's pages from two sections read as one source: pages that run on as "pp. 40 to 41",
+  // others as "pp. 40, 44"; a section with no page adds no bare pack name beside the other's page.
+  it("joins one pack's pages, and names the pack alone only when it gives no page", () => {
+    const paged = (encounter: unknown, procedure: unknown) => encounterRules([{ ...fen, rules: { encounter, procedures: { encounter: procedure } } }])?.source;
+    expect(paged({ text: 'It ends.', source: 'p. 44' }, { text: 'Play it in order.', source: 'p. 40' })).toBe('Fen Almanac, pp. 40, 44');
+    expect(paged({ text: 'It ends.' }, { text: 'Play it in order.', source: 'p. 40' })).toBe('Fen Almanac, p. 40');
+    expect(paged({ text: 'It ends.', source: 'p. 40' }, { text: 'Play it in order.', source: 'p. 40' })).toBe('Fen Almanac, p. 40');
+    expect(paged({ text: 'It ends.' }, { text: 'Play it in order.' })).toBe('Fen Almanac');
   });
 
   // Purpose: with neither section in any rules set, or only empty ones, there are no encounter rules (the counter's word stays plain).

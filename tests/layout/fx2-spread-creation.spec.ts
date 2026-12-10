@@ -159,6 +159,23 @@ test.describe('the size change (a tablet turned)', () => {
   });
 });
 
+// Purpose (cef-7; 78-3): with one page (a window tall enough for the whole kindred), the foot has no count and no
+// chevrons, and Pick stands alone at the foot's right.
+test('cef-7: one page in creation, Pick alone at the foot’s right', async ({ page }) => {
+  await toKindred(page, '1', { width: 1440, height: 1600 });
+  await page.getByRole('button', { name: /^Bog folk/ }).first().click();
+  const frame = entryFrame(page, 'Bog folk', false);
+  await expect(shown(frame)).not.toBeEmpty();
+  expect((await pageCount(frame)).of).toBe(1);
+  await expect(frame.locator('.spread-pages__count')).toHaveCount(0);
+  const foot = (await frame.locator('.spread-pages__foot').boundingBox())!;
+  const pick = (await frame.getByRole('button', { name: 'Pick Bog folk' }).boundingBox())!;
+  const padEnd = await frame.locator('.spread-pages__foot').evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
+  expect(Math.abs(pick.x + pick.width - (foot.x + foot.width - padEnd))).toBeLessThanOrEqual(1);
+  expect(pick.x).toBeGreaterThan(foot.x + foot.width / 2);
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
 for (const size of SIZES) {
   const phone = size.name === 'phone';
   for (const scheme of SCHEMES) {

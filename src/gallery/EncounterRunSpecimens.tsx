@@ -16,30 +16,61 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Filled } from '../modules/library/fills.ts';
 import type { EncounterStep, ReactionRow } from '../modules/expedition/encounterSequence.ts';
-import type { EncounterRules } from '../modules/library/encounterRules.ts';
+import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
+import { settingInPlay } from '../modules/library/settingInPlay.ts';
+import { encounterRulesOf } from '../app/encounterRulesOf.ts';
 import { EncounterRun, type EncounterRunProps } from '../app/EncounterRun.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 
 /** The waiting encounter the page's run answers (the harness adds it to the campaign). */
 export const LAYOUT_RUN_ENCOUNTER = 'waiting-layout-run';
 
-/** The setting's encounter rules (invented words), as the reader gives them: two pages on a phone (78-3, 78-P3). */
-const RULES: EncounterRules = {
-  blocks: [
-    { kind: 'p', text: 'An encounter begins when the party and others first notice each other. Play it in this order.' },
-    { kind: 'h', text: 'The order of an encounter' },
-    { kind: 'list', items: ['Surprise. Each side rolls to see if it is caught unawares.', 'Distance. How far apart the sides are.', 'Initiative. Each side rolls; the higher acts first.', 'Reaction. The GM rolls for the others’ mood.'], numbered: false },
-    { kind: 'h', text: 'Light and surprise' },
-    { kind: 'p', text: 'A party that carries a light can never surprise anyone in the dark.' },
-    { kind: 'h', text: 'What the others do' },
-    { kind: 'p', text: 'Roll two dice and read the mood: low is hostile, high is friendly. A party that offers food or coin adds 1.' },
-    { kind: 'h', text: 'Moving off' },
-    { kind: 'p', text: 'A side that is not surprised may slip away before the first round, if it is not seen.' },
-    { kind: 'h', text: 'Ending an encounter' },
-    { kind: 'p', text: 'An encounter ends when either side leaves, flees or falls.' },
-  ],
-  source: 'Fen Almanac, pp. 40 to 41', // words: names
+/** The setting's one pack (invented): its rules set holds the encounter procedure and the free-form encounter section. */
+const FEN_PACK: CampaignPack = {
+  id: 'link-layout-fen',
+  campaignId: 'layout-run',
+  packId: 'row-layout-fen',
+  metaId: 'layout-fen',
+  refId: 'layout-fen',
+  name: 'Fen Almanac', // words: names
+  shortName: 'Fen Almanac', // words: names
+  version: '1',
+  kind: 'setting',
+  optionChoices: {},
+  priority: 1,
+  overrides: {},
+  campaignHomebrew: false,
 };
+const FEN_RULES: CampaignEntry = {
+  packId: FEN_PACK.packId,
+  kind: 'rulesSet',
+  packEntryId: 'fen-core',
+  name: 'Fen core',
+  data: {
+    id: 'fen-core',
+    name: 'Fen core',
+    procedures: {
+      encounter: {
+        blocks: [
+          { p: 'An encounter begins when the party and others first notice each other. Play it in this order.' },
+          { h: 'The order of an encounter' },
+          { list: ['Surprise. Each side rolls to see if it is caught unawares.', 'Distance. How far apart the sides are.', 'Initiative. Each side rolls; the higher acts first.', 'Reaction. The GM rolls for the others’ mood.'] },
+          { h: 'Light and surprise' },
+          { p: 'A party that carries a light can never surprise anyone in the dark.' },
+          { h: 'What the others do' },
+          { p: 'Roll two dice and read the mood: low is hostile, high is friendly. A party that offers food or coin adds 1.' },
+          { h: 'Moving off' },
+          { p: 'A side that is not surprised may slip away before the first round, if it is not seen.' },
+          { source: 'p. 40' },
+        ],
+      },
+    },
+    encounter: { blocks: [{ h: 'Ending an encounter' }, { p: 'An encounter ends when either side leaves, flees or falls.' }, { source: 'p. 41' }] },
+  },
+};
+
+/** The setting's encounter rules, drawn through the run's own reader: two pages on a phone (78-3, 78-P3). */
+const RULES = encounterRulesOf(settingInPlay([FEN_PACK], [FEN_RULES], null));
 
 /** A 45-letter name with no short name (65-5 B, 65-13 A). */
 export const LONG_OTHER_NAME = 'The Old Ferrywarden of the Nine Drowned Tides'; // words: names

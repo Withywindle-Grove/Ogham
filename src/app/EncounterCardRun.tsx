@@ -3,7 +3,7 @@
 // show Start encounter, the results and Again, and the run of sheets (EncounterRun, EN3) it opens:
 //   * the answers to the cards waiting, read again after each change (the GM's alone);
 //   * per card, where its Detail rows name someone (`encounterPiecesOf`): the results from the newest run with an
-//     answer standing (a list since ES3), and Start encounter or Again, each opening the next run (a complete do-over, SB-1);
+//     answer standing, one a line (es-2), and Start encounter or Again, each opening the next run (a complete do-over, SB-1);
 //   * the run's steps (the sequence reader, EN1), the other side's name, and the party for the Actions sheet's Modifier
 //     lines (SB-6): the encounter's group's characters with their filled values, and the caller;
 //   * while the party plays Point to point, the Area it stands in, read again after each change, so the Distance sheet's

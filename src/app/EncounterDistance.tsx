@@ -1,6 +1,6 @@
 // The encounter run's Distance sheet and the foot every run sheet shares (EncounterRun.tsx; the encounter loop, EN3b,
-// enc-23, 65-4, 65-12 B; encounter steps, es-1 and es-4, 78-2, 78-P2, approved 2026-12-09). Moved out of
-// EncounterRun.tsx to keep it under the line cap (cs-10).
+// enc-23, 65-4, 65-12 B; encounter steps, es-1 and es-4, 78-2, 78-P2, approved 2026-12-09). EncounterRun.tsx draws
+// them; they live here to keep that file under the line cap (cs-10).
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { DistanceOpening } from '../modules/expedition/encounterSequence.ts';
 import { useAverageField, AverageStepper } from '../ui/creation.tsx';

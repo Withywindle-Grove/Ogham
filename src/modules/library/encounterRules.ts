@@ -11,7 +11,7 @@
 // Anything else (a number, a flag, `gmOnly`) is left out, never shown raw. Pure.
 import { labelOf } from './describe.ts';
 import { readRuleText, type RuleBlock } from './ruleText.ts';
-import { packAndPage, sourceWords, titledSource, type SourceTitles } from './sourceTitles.ts';
+import { packAndPage, sourceWords, tidyPage, titledSource, type SourceTitles } from './sourceTitles.ts';
 
 /** Where a rules set keeps its encounter rules, in the order they show (the GM reference reads the same, 07). */
 export const ENCOUNTER_RULE_PATHS: readonly (readonly string[])[] = [['procedures', 'encounter'], ['encounter']];
@@ -25,12 +25,12 @@ export interface EncounterRulesSet {
 
 export interface EncounterRules {
   blocks: RuleBlock[];
-  /** "Fen Almanac, pp. 40 to 41": each section's page after its pack's name, joined by "; "; the packs' names alone where no page is given. */
+  /** "Fen Almanac, pp. 40 to 41": each pack's pages after its name (single pages joined), packs joined by "; "; a pack's name alone where it gives no page. */
   source: string;
 }
 
-/** Keys whose words are the section's own paragraphs, not a sub-heading (as the GM reference reads them). */
-const WORDS = ['note', 'notes', 'explain', 'text', 'description'];
+/** Keys whose words are a section's own paragraphs, not a sub-heading; the GM reference reads the same (gmReference.ts). */
+export const WORDS_KEYS: readonly string[] = ['note', 'notes', 'explain', 'text', 'description'];
 /** Bookkeeping keys, never shown. */
 const SKIPPED = ['source', 'gmOnly'];
 
@@ -81,9 +81,9 @@ function sectionBlocks(value: unknown, sources: string[]): RuleBlock[] {
   if (!isRecord(value) || 'blocks' in value) return wordBlocks(value, sources);
   const page = sourceWords(value.source);
   if (page) sources.push(page);
-  const own = WORDS.flatMap((key) => wordBlocks(value[key], sources));
+  const own = WORDS_KEYS.flatMap((key) => wordBlocks(value[key], sources));
   const parts = Object.entries(value)
-    .filter(([key]) => !WORDS.includes(key) && !SKIPPED.includes(key))
+    .filter(([key]) => !WORDS_KEYS.includes(key) && !SKIPPED.includes(key))
     .flatMap(([key, v]): RuleBlock[] => {
       const under = valueBlocks(v, sources);
       return under.length > 0 ? [{ kind: 'h', text: labelOf(key) }, ...under] : [];
@@ -100,14 +100,33 @@ export function encounterRules(sets: readonly EncounterRulesSet[]): EncounterRul
   const blocks: RuleBlock[] = [];
   const lines: string[] = [];
   for (const { shortName, rules, titles = {} } of sets) {
+    const pages: string[] = [];
+    let shown = false;
     for (const path of ENCOUNTER_RULE_PATHS) {
       const sources: string[] = [];
       const found = sectionBlocks(at(rules, path), sources);
       if (found.length === 0) continue;
+      shown = true;
       blocks.push(...found);
-      const pages = sources.map((page) => packAndPage(shortName, titledSource(page, titles), titles));
-      lines.push(...(pages.length > 0 ? pages : shortName.trim() ? [shortName.trim()] : []));
+      pages.push(...sources.map((page) => titledSource(page, titles)));
     }
+    if (!shown) continue;
+    // The pack's pages after its name, single pages joined ("pp. 40 to 41"); its name alone only when it gave no page.
+    const joined = joinPages(pages).map((page) => packAndPage(shortName, page, titles));
+    lines.push(...(joined.length > 0 ? joined : shortName.trim() ? [shortName.trim()] : []));
   }
   return blocks.length > 0 ? { blocks, source: [...new Set(lines)].join('; ') } : null;
+}
+
+/**
+ * One pack's pages, in its order, with its single pages ("p. 40", "p. 41") made one: "pp. 40 to 41" when they run on,
+ * "pp. 40, 44" when they don't (as the spread's source line reads, 78-3). Any other page stays as written.
+ */
+function joinPages(pages: readonly string[]): string[] {
+  const single = (page: string) => /^p\. (\d+)$/.exec(tidyPage(page))?.[1];
+  const numbers = [...new Set(pages.flatMap((page) => single(page) ?? []).map(Number))].sort((a, b) => a - b);
+  const others = [...new Set(pages.filter((page) => single(page) === undefined))];
+  if (numbers.length < 2) return [...new Set(pages)];
+  const runsOn = numbers[numbers.length - 1]! - numbers[0]! === numbers.length - 1;
+  return [runsOn ? `pp. ${numbers[0]} to ${numbers[numbers.length - 1]}` : `pp. ${numbers.join(', ')}`, ...others];
 }

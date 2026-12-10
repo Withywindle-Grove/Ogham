@@ -195,11 +195,11 @@ describe("the distance's unit and numbers", () => {
 });
 
 describe('the distance when someone is surprised (es-1, ES1)', () => {
-  const wary = (roll: Record<string, unknown> = { distanceRollSurprised: '1d4 * 10' }) => readMode({ id: 'creep', step: { value: 1, unit: 'turn' }, distanceUnit: 'feet', distanceRoll: '1d8 * 10', ...roll })!;
+  const wary = (roll: Record<string, unknown> = { distanceRollSurprised: '1d6 * 5' }) => readMode({ id: 'creep', step: { value: 1, unit: 'turn' }, distanceUnit: 'feet', distanceRoll: '1d8 * 10', ...roll })!;
 
   // Purpose: the mode reader keeps the second roll exactly as the pack wrote it, beside the first.
   it('keeps distanceRollSurprised as written', () => {
-    expect(wary()).toMatchObject({ distanceRoll: '1d8 * 10', distanceRollSurprised: '1d4 * 10' });
+    expect(wary()).toMatchObject({ distanceRoll: '1d8 * 10', distanceRollSurprised: '1d6 * 5' });
     expect(wary({ distanceRollSurprised: ' 2d6+4 ' }).distanceRollSurprised).toBe('2d6+4');
     expect(wary({ distanceRollSurprised: undefined })).not.toHaveProperty('distanceRollSurprised');
   });
@@ -207,12 +207,12 @@ describe('the distance when someone is surprised (es-1, ES1)', () => {
   // Purpose: when the party, the other side or both are surprised, the field opens at the surprised roll's average and steps by its multiplier, flagged as that roll.
   it("opens at the surprised roll's numbers when anyone is surprised", () => {
     for (const surprise of ['party', 'others', 'both'] as const)
-      expect(distanceAfter(distanceOf(wary()), surprise), surprise).toEqual({ unit: 'feet', average: 25, step: 10, surprisedRoll: true });
+      expect(distanceAfter(distanceOf(wary()), surprise), surprise).toEqual({ unit: 'feet', average: 17, step: 5, surprisedRoll: true });
   });
 
   // Purpose: with nobody surprised, or no surprise answer in this run, the numbers are the normal roll's, as built.
   it('keeps the normal roll with Neither or no surprise answer', () => {
-    for (const surprise of ['neither', null, undefined] as const)
+    for (const surprise of ['neither', null] as const)
       expect(distanceAfter(distanceOf(wary()), surprise), String(surprise)).toEqual({ unit: 'feet', average: 45, step: 10, surprisedRoll: false });
   });
 
@@ -232,7 +232,7 @@ describe('the distance when someone is surprised (es-1, ES1)', () => {
   // Purpose: the distance step the sheets read carries the surprised roll's numbers, so the sheet can open at them once the run's surprise answer is known.
   it("carries the surprised roll's numbers on the distance step", () => {
     const step = read({ mode: wary() }).find((s) => s.kind === 'distance');
-    expect(step?.kind === 'distance' && step.distance).toEqual({ unit: 'feet', average: 45, step: 10, whenSurprised: { average: 25, step: 10 } });
+    expect(step?.kind === 'distance' && step.distance).toEqual({ unit: 'feet', average: 45, step: 10, whenSurprised: { average: 17, step: 5 } });
   });
 });
 

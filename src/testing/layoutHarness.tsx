@@ -2836,7 +2836,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const { answerSurprise, answerDistance, answerInitiative, answerReaction } = await import('../modules/expedition/encounterSteps.ts');
       const step = { campaignId: campaign, encounterId: 'waiting-reed-loop', run: 1, otherName: 'Lurkers' };
       if (encounterFlag === 'long') {
-        const long = { ...step, otherName: 'Bartholomew Underhill-Fenwick of Marshmeadows' };
+        const long = { ...step, otherName: 'Bartholomew Reedwater-Finch of the Lower Fens' };
         await runCommand(registry, world.db, asGm, answerSurprise, { ...long, answer: 'neither' });
         await runCommand(registry, world.db, asGm, answerDistance, { ...long, distance: 0, unit: 'feet' });
         await runCommand(registry, world.db, asGm, answerInitiative, { ...long, answer: 'others' });

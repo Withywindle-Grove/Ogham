@@ -21,7 +21,7 @@ import { groupActions, readPlayerActions } from '../expedition/playerActions.ts'
 import { sourceWords } from './sourceTitles.ts';
 import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
-import { ENCOUNTER_RULE_PATHS } from './encounterRules.ts';
+import { ENCOUNTER_RULE_PATHS, WORDS_KEYS } from './encounterRules.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
 import { pursuitWithoutParts } from './situational.ts';
@@ -83,8 +83,6 @@ const COMBAT_SECTIONS: readonly [path: string[], heading: string][] = [
   [['pursuit'], 'Pursuit'],
 ];
 
-/** Keys whose words are the entry's own paragraphs, not a labelled line. */
-const WORDS = ['note', 'notes', 'explain', 'text', 'description'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 // Words as the pack gives them; rule text set out in blocks (pf-18a) reads as its plain words. A string is unchanged.
@@ -118,8 +116,8 @@ function sectionEntry(key: string, heading: string, value: unknown, nameOf: (id:
   }
   if (Array.isArray(value)) value = { list: value };
   if (!isRecord(value)) return null;
-  const paragraphs = WORDS.flatMap((k) => paragraphsOf(value[k]));
-  const rest = Object.fromEntries(Object.entries(value).filter(([k]) => !WORDS.includes(k) || words(value[k]) === null));
+  const paragraphs = WORDS_KEYS.flatMap((k) => paragraphsOf(value[k]));
+  const rest = Object.fromEntries(Object.entries(value).filter(([k]) => !WORDS_KEYS.includes(k) || words(value[k]) === null));
   const { lines } = describeEntry({ kind: 'rulesSet', packEntryId: key, name: heading, data: rest }, nameOf, { gm: true });
   if (paragraphs.length === 0 && lines.length === 0) return null;
   return { key, heading, group, paragraphs, lines, tableId: null, source: sourceOf(value.source, nameOf) };

@@ -3,7 +3,7 @@
 // none wait. One encounter, one card (sf-4; page 44, EN1 B to D and EN4 C, approved 2026-11-26): the heading "An
 // encounter", the row's words at body size, a detail row for each creature it names (sf-6a), one quiet line naming the
 // table and the row's range with "Change…" (it opens "Roll…"'s pop-up with that row ticked, sf-5), then "Reveal…"
-// and "Done", on one row (Message… left both encounter cards, es-2). No "Start" until fights are built; "Done" closes the card (⚑ 2, ruled 26 Nov).
+// and "Done", on one row (no Message… on either encounter card, es-2). No "Start" until fights are built; "Done" closes the card (⚑ 2, ruled 26 Nov).
 // "Reveal…" opens "Reveal to players" (EN6); once the words are shown it is the pressed "Revealed" in the same place,
 // a tap taking them back, and a line quotes what the players see (EN1 C).
 // "Who is awake…" stays where a camp's night hit asks which watch. Built from the scene card's parts, the detail row,

@@ -2,8 +2,8 @@
 // Encounter waiting on the GM console (M5b step 2; docs/05 "Encounter waiting", ruled 2026-10-30, D11 and S2-4), now
 // one encounter, one card (sf-4; page 44, EN1 B to D), clicked through against the stand-in database. Invented rules.
 //   A hit of the wandering check queues exactly one card, with no extra tap; it reads the row once the GM taps it:
-//   "An encounter", the row's words, its creature as a detail row, the picked line, then Reveal… and Done (Message…
-//   left the encounter cards, es-2; the page's own Messages stays). After a run, the results one a line and Again on the
+//   "An encounter", the row's words, its creature as a detail row, the picked line, then Reveal… and Done (no Message…
+//   on the encounter cards, es-2; the page's own Messages stays). After a run, the results one a line and Again on the
 //   buttons' row, on a hit's card and on a card made at a place (es-2; page 78, 78-4, 78-5 C and D).
 //   No Start, no View, no link: Done closes the card and Undo brings it back (⚑ 2).
 //   A creature's detail row opens its one pop-up; closing gives the focus back to the row.
@@ -524,17 +524,18 @@ describe('the Encounter waiting card (fl-2)', () => {
     cards([card('a')], { accent: true, onShow: () => Promise.resolve(true), loopFor: () => ({ results, onStart: () => undefined, onAgain: again }) });
     expect(resultsOf()).toEqual(['Surprise: Party surprised', 'Distance: 30 yards']);
     expect(rowOf()).toEqual(['Reveal…', 'Again', 'Done']);
-    expect(screen.getByRole('button', { name: 'Again' }).querySelector('svg')).toBeNull();
+    // Its spoken name carries the results (review fix 14): a screen reader hears which run it does again.
+    expect(screen.getByRole('button', { name: 'Again: Party surprised, 30 yards' }).querySelector('svg')).toBeNull();
     expect(screen.getByRole('button', { name: 'Done' }).className).toContain('button-primary');
     expect(screen.queryByRole('button', { name: /Message/ })).toBeNull();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Again' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Again: Party surprised, 30 yards' }));
     expect(again).toHaveBeenCalledTimes(1);
   });
 
   // Purpose (es-2; 78-5 C and D): on a card made at a place the row reads Again, Done; a skipped step is not listed (the
   // reader leaves it out) and a 45-letter name stays whole in its result; with no answer standing there is no Again.
   it('reads Again, Done on a card made at a place, with a partial run and a long name', () => {
-    const long = 'Bartholomew Underhill-Fenwick of Marshmeadows';
+    const long = 'Bartholomew Reedwater-Finch of the Lower Fens';
     const met: MetCard = { encounter: { ...card('m').encounter, checkResultId: null }, hit: null, placeName: '2. The Sunken Mill' };
     const results = [
       { step: 'Initiative', words: `${long} first` },
@@ -543,6 +544,7 @@ describe('the Encounter waiting card (fl-2)', () => {
     cards([], { accent: true, met: [met], loopFor: () => ({ results, onStart: () => undefined, onAgain: () => undefined }) });
     expect(resultsOf()).toEqual([`Initiative: ${long} first`, 'Reaction: Friendly, helpful']);
     expect(rowOf()).toEqual(['Again', 'Done']);
+    expect(screen.getByRole('button', { name: `Again: ${long} first, Friendly, helpful` })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Message|Reveal/ })).toBeNull();
     cleanup();
     cards([], { accent: true, met: [met], loopFor: () => ({ results: null, onStart: () => undefined, onAgain: () => undefined }) });

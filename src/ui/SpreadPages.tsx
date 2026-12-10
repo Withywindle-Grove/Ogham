@@ -38,6 +38,9 @@ function useSheet(): boolean {
 }
 
 /** A link the caller can open, and what a tap does (the Link in text, pw-5). Without it every link is its label. */
+/** The source line under a book entry's words (cef-6): "From your setting’s rules: Fen Rules, p. 41.", a full stop added. */
+export const settingSourceLine = (source: string): string => `From your setting’s rules: ${source}${/[.!?]$/.test(source) ? '' : '.'}`;
+
 export interface SpreadLinks {
   canOpen: (link: LinkMark) => boolean;
   onOpen: (link: LinkMark) => void;
@@ -315,7 +318,7 @@ export function SpreadPages({ name, blocks, source, foot, level, links }: { name
         </div>
         {turning && !sheet && side(shown + 1, `Page ${shown + 2}`, 'spread-pages__next')}
       </div>
-      {source && <p className="book-source spread-pages__source">{`From your setting’s rules: ${source}${/[.!?]$/.test(source) ? '' : '.'}`}</p>}
+      {source && <p className="book-source spread-pages__source">{settingSourceLine(source)}</p>}
       <div className="dialog__actions spread-pages__foot">
         {pageWords &&
           (sheet ? (

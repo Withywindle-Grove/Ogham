@@ -366,7 +366,7 @@ const SCENES: Scene[] = [
   },
   {
     // Encounter waiting (M5b step 2): two cards on the GM console, newest first, one with a long row (messy data),
-    // one with no row yet; since sf-4 the newest is the encounter's one card (Reveal… and Done; Message… gone, es-2), the older a row
+    // one with no row yet; since sf-4 the newest is the encounter's one card (Reveal… and Done; no Message…, es-2), the older a row
     // with its Done.
     name: 'gm-encounter-waiting',
     open: async (page) => {

@@ -72,7 +72,7 @@ describe('the results list (es-2; 78-4, 78-5 C and D)', () => {
 
   // Purpose (78-5 C): a 45-letter name stays whole in its result; the card wraps it, the reader never cuts it.
   it('keeps a long name whole', () => {
-    const name = 'Bartholomew Underhill-Fenwick of Marshmeadows';
+    const name = 'Bartholomew Reedwater-Finch of the Lower Fens';
     expect(name).toHaveLength(45);
     expect(resultsList([a(1, 'initiative', 'others', { otherName: name })])).toEqual([r('Initiative', `${name} first`)]);
   });

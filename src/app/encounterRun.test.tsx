@@ -501,6 +501,38 @@ describe('Distance after a surprise (ET4; es-1; 78-2)', () => {
     await screen.findByRole('dialog', { name: 'Encounter, stage 3 of 3: Who goes first' });
     expect(distanceAnswers()).toEqual([[70, 'feet', false]]);
   });
+
+  // Purpose (#857's departure, es-1): a number set with + or − counts as set, as a typed one does: it is kept when Back
+  // changes the surprise answer, the quiet line gone, and logged.
+  it('keeps a stepped number when Back changes the surprise answer', async () => {
+    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
+    await surprisedBy(tap, 'Party');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
+    expect(field().value).toBe('40');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
+    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
+    await surprisedBy(tap, 'Neither');
+    expect(field().value).toBe('40');
+    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
+    expect(within(sheet()).queryByText(DISTANCE_SURPRISED_LINE)).toBeNull();
+    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await screen.findByRole('dialog', { name: 'Encounter, stage 3 of 3: Who goes first' });
+    expect(distanceAnswers()).toEqual([[40, 'feet', false]]);
+  });
+
+  // Purpose (review fix 4): a field the GM emptied is forgotten, not kept as empty: after Back and a new Surprise
+  // answer, Distance opens at that answer's average with its quiet line.
+  it('forgets an emptied field: Back and a new answer reopen it at the average', async () => {
+    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
+    await surprisedBy(tap, 'Party');
+    await tap.clear(field());
+    expect(field().value).toBe('');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
+    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
+    await surprisedBy(tap, 'Neither');
+    expect(field().value).toBe('45');
+    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
+  });
 });
 
 describe('Actions (EN3b)', () => {

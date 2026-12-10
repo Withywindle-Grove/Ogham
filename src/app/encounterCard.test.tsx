@@ -189,7 +189,8 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(after.queryByRole('button', { name: 'Start encounter' })).toBeNull();
     expect(after.queryByRole('button', { name: /Message/ })).toBeNull();
     expect(buttonsRow()).toEqual(['Reveal…', 'Again', 'Done']);
-    const again = after.getByRole('button', { name: 'Again' });
+    // Its spoken name carries the results it runs again (review fix 14), as before ES3.
+    const again = after.getByRole('button', { name: 'Again: Lurkers surprised, 65 feet, Party first, Neutral' });
     expect(again.querySelector('svg')).toBeNull();
     expect(again.getAttribute('aria-haspopup')).toBe('dialog');
     expect(after.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(true);

@@ -48,6 +48,7 @@ import { GmLine } from '../ui/GmLine.tsx';
 import { TextLink } from '../ui/LinkInText.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
+import { settingSourceLine } from '../ui/SpreadPages.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { DistanceAnswer, RunFoot } from './EncounterDistance.tsx';
 import { EncounterRulesPopUp } from './EncounterRulesPopUp.tsx';
@@ -90,14 +91,20 @@ export const PINNED_ROWS = 6;
 /** The run's closing toast (SB-3): an answer's line less the other side's name in brackets ("The reaction was Neutral."). */
 export const closingWords = (line: string): string => line.replace(/ \([^()]*\)\.$/, '.');
 
-/** The words of the source line under the pack's words (cef-6): "From your setting’s rules: Fen Rules, p. 41." */
-export const sourceWords = (source: string): string => `From your setting’s rules: ${source}${/[.!?]$/.test(source) ? '' : '.'}`;
+/**
+ * The counter over the heading (es-3; 78-1), in its two parts: "Encounter" (the rules link, when there are rules) and
+ * the stage, ", stage 1 of 4", the number of steps this run shows.
+ */
+export const counterParts = (n: number, of: number) => ({ word: 'Encounter', stage: `, stage ${n} of ${of}` });
 
-/** The counter over the heading (es-3; 78-1): "Encounter, stage 1 of 4", the number of steps this run shows. */
-export const counterWords = (n: number, of: number): string => `Encounter, stage ${n} of ${of}`;
+/** The counter's words as one: "Encounter, stage 1 of 4" (the line the pop-up is named by). */
+export const counterWords = (n: number, of: number): string => {
+  const { word, stage } = counterParts(n, of);
+  return `${word}${stage}`;
+};
 
 /** The rules link's name (es-3, user story 14). */
-export const RULES_LINK_NAME = 'Encounter: read the encounter rules';
+const RULES_LINK_NAME = 'Encounter: read the encounter rules';
 
 /** One answer logged in this run: the command that logged it and its record's id (what Back and the toast's Undo undo), and its line's words. */
 interface Logged {
@@ -194,9 +201,9 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
   }
 
   /** This run's standing Surprise answer from a step before this one (es-1); none when skipped or still to come. */
-  const surprisedAnswer = (): SurpriseAnswer | null => {
+  const surprisedAnswer = (): string | null => {
     const earlier = [...logged].filter(([i, l]) => i < at && l.command === answerSurprise.name).sort(([a], [b]) => b - a)[0];
-    return (earlier?.[1].answer as SurpriseAnswer | undefined) ?? null;
+    return earlier?.[1].answer ?? null;
   };
 
   const before = at > 0 ? steps[at - 1] : undefined;
@@ -207,12 +214,13 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
     </button>
   ) : null;
   const words = counterWords(at + 1, steps.length);
+  const parts = counterParts(at + 1, steps.length);
   const counter = rules ? (
     <span className="encounter-run__counter">
       <TextLink label={RULES_LINK_NAME} popup className="encounter-run__rules-link" onOpen={() => setReading(true)}>
-        Encounter
+        {parts.word}
       </TextLink>
-      {words.slice('Encounter'.length)}
+      {parts.stage}
     </span>
   ) : undefined;
   return (
@@ -232,7 +240,7 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
               <RuleText blocks={blocksOfRead(step.text)} />
             </div>
           )}
-          {step.source && <p className="book-source encounter-run__source">{sourceWords(step.source)}</p>}
+          {step.source && <p className="book-source encounter-run__source">{settingSourceLine(step.source)}</p>}
           {step.kind === 'surprise' ? (
             <div className="encounter-run__foot">
               <p className="encounter-run__question">Who is surprised?</p>
@@ -271,7 +279,15 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
               key={at}
               opening={distanceAfter(step.distance, surprisedAnswer())}
               typed={typed.get(at) ?? null}
-              onType={(text) => setTyped((was) => new Map(was).set(at, text))}
+              onType={(text) =>
+                setTyped((was) => {
+                  // An emptied field is forgotten: the field opens at the run's numbers again (es-1).
+                  const now = new Map(was);
+                  if (text.trim() === '') now.delete(at);
+                  else now.set(at, text);
+                  return now;
+                })
+              }
               back={backButton}
               onNext={(value) => (value === null ? next() : distance(value, step.distance.unit))}
             />

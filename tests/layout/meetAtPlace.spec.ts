@@ -5,6 +5,8 @@
 //     stacked buttons share one row and the count has its own line under them, at the right;
 //   * one person: the tap opens the run's first sheet over the new "An encounter" card, which reads "At 2. The Wreck."
 //     with her Detail row, and has no Change… and no Reveal… (65-7 C);
+//   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the card made at a place
+//     holds the results one a line, then Again and Done (the accent) on one row, no Reveal… and no Message…;
 //   * four: "Who do they meet?" first, each by its name and count, then "All of them" (65-2);
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
 //     PC (1440) and 375, light and dark.
@@ -88,6 +90,59 @@ for (const size of [
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-card-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (es-2; 78-4, 78-P4): after a run on the card made at a place, its results stand one a line where Start
+      // encounter stood, the names in one column at the left and the results at the right, inside the card; the
+      // buttons' row is Again then Done, on one line, 44 px each, Done the accent; no Reveal… and no Message…. The run
+      // is answered through its sheets as the GM would (a distance typed, as this setting gives no average).
+      test('one person: after a run, the results, Again and Done', async ({ page }) => {
+        await openWreck(page, 'carries');
+        await start(page).click();
+        const run = page.getByRole('dialog', { name: /Encounter, stage 1 of / });
+        await run.getByRole('group', { name: 'Who is surprised?' }).getByRole('button', { name: 'Party' }).click();
+        const distance = page.getByRole('dialog', { name: /Encounter, stage 2 of .*Distance/ });
+        await distance.getByRole('textbox').fill('30');
+        await distance.getByRole('button', { name: 'Next' }).click();
+        await page.getByRole('dialog', { name: /Initiative/ }).getByRole('group', { name: 'Who won?' }).getByRole('button', { name: 'Party' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        const card = page.locator('.waiting-encounter');
+        await expect(card).toHaveCount(1);
+        await expect
+          .poll(() => card.locator('.waiting-encounter__results dt').evaluateAll((dts) => dts.map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)))
+          .toEqual(['Surprise: Party surprised', 'Distance: 30 feet', 'Initiative: Party first']);
+        await expect(card.getByText('At 2. The Wreck.')).toBeVisible();
+        await expect(card.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
+        await expect(card.getByRole('button', { name: /Reveal…|Message/ })).toHaveCount(0);
+        await expect(card.getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
+        const row = await card
+          .locator('.stacked-group > button')
+          .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
+        expect(row.map((b) => b.words)).toEqual(['Again', 'Done']);
+        expect(new Set(row.map((b) => b.top)).size).toBe(1);
+        for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
+        const lines = await card.locator('.waiting-encounter__result').evaluateAll((els) =>
+          els.map((el) => {
+            const name = el.querySelector('dt')!.getBoundingClientRect();
+            const result = el.querySelector('dd')!.getBoundingClientRect();
+            return { nameLeft: name.left, nameRight: name.right, resultLeft: result.left, resultRight: result.right };
+          }),
+        );
+        const whole = await box(page, '.waiting-encounter');
+        expect(new Set(lines.map((l) => l.nameLeft)).size).toBe(1);
+        expect(new Set(lines.map((l) => l.resultLeft)).size).toBe(1);
+        for (const l of lines) {
+          expect(l.resultLeft).toBeGreaterThan(l.nameRight);
+          expect(l.resultRight).toBeLessThanOrEqual(whole.right + 0.5);
+        }
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        // The whole card, as 78-4 (tablet) and 78-P4 (phone) draw it; on a phone the screen is made taller for the
+        // picture alone (the width, and so the layout, unchanged).
+        if (size.width !== 1440) {
+          if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
+          await card.screenshot({ path: `test-results/layout-screens/encounter-met-card-after-${size.width}-${scheme}.png` });
+        }
       });
 
       // Purpose (65-2): with more than one to meet, "Who do they meet?" asks first: one row a piece by its name and

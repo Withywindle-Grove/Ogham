@@ -91,7 +91,7 @@ for (const size of [
       });
 
       // Purpose (S8b; T2, T8b; sf-4, EN1 B and EN4 C): a mix of kinds: an encounter whole, as its one card ("An
-      // encounter", its words, the picked line with Change…, then Reveal… and Done on one row (Message… gone, es-2), each
+      // encounter", its words, the picked line with Change…, then Reveal… and Done on one row (no Message…, es-2), each
       // at least 88 px wide, Done the one accent; no Start), then the check the band's Encounter check put on the card as a row
       // with its Hit; no card outside the panel. Change… opens the table's pop-up with the row ticked.
       test('a mix of kinds (T2)', async ({ page }) => {
@@ -107,7 +107,7 @@ for (const size of [
         await expect(open.getByRole('button', { name: 'View' })).toHaveCount(0);
         await expect(accents(page)).toHaveCount(1);
         await expect(page.locator('section[aria-label="Due"]')).toHaveCount(0);
-        // The two answers (Reveal… and Done; Message… gone, es-2) on one row, each at least the stacked button's 88 px,
+        // The two answers (Reveal… and Done; no Message…, es-2) on one row, each at least the stacked button's 88 px,
         // wherever the card has the room (a phone too); in a narrower card (the right column at 680 px) one under
         // another, each the card's width.
         const answers = await open.locator('.stacked-group > .stacked-button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), width: r.width })));

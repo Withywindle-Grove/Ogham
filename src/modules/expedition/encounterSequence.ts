@@ -11,7 +11,6 @@ import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { methodOfArea, type AreaFields } from './areas.ts';
 import { isPartOfDay } from './clock.ts';
 import { isPointToPoint, modeById, type Mode } from './modes.ts';
-import type { SurpriseAnswer } from './encounterSteps.ts';
 import { readRow, rowLabel } from './tables.ts';
 
 /** The step kinds the app has a sheet for (enc-13). */
@@ -167,9 +166,10 @@ export function distanceOf(mode: Mode): DistanceNumbers {
 /**
  * The distance field's numbers given this run's surprise answer (es-1; spec encounter-steps, ES1): with the party, the
  * other side or both surprised and a readable surprised roll, its average and step, flagged; else (Neither, no answer
- * in this run, no surprised roll) the numbers as built. The answer is the run's own, never one read from elsewhere.
+ * in this run, no surprised roll) the numbers as built. The answer is the run's own as logged (any other words read as
+ * no one surprised), never one read from elsewhere.
  */
-export function distanceAfter(numbers: DistanceNumbers, surprise: SurpriseAnswer | null | undefined): DistanceOpening {
+export function distanceAfter(numbers: DistanceNumbers, surprise: string | null): DistanceOpening {
   const { unit, average, step, whenSurprised } = numbers;
   const anyone = surprise === 'party' || surprise === 'others' || surprise === 'both';
   return anyone && whenSurprised ? { unit, ...whenSurprised, surprisedRoll: true } : { unit, average, step, surprisedRoll: false };
@@ -234,7 +234,7 @@ export interface EncounterPiece {
 export const shortNameOf = (data: Record<string, unknown> | null | undefined): string | null => (data ? text(data.shortName) : null);
 
 /**
- * The other side's name (enc-16), read by the buttons, the results line and the log: one kind, its `shortName`, else
+ * The other side's name (enc-16), read by the buttons, the card's results and the log: one kind, its `shortName`, else
  * its name as written; two or more kinds, or none the packs name, "The others". The app never cuts or pluralises a name.
  */
 export function otherSideName(pieces: readonly EncounterPiece[]): string {

@@ -12,8 +12,8 @@
 //     the answers on one row of equal buttons; with a 45-letter name, one under another (the vertical list);
 //   * the head and the foot (encounter steps, ET3; page 78, 78-1, 78-3, 78-5 A, 78-P1, 78-P3, approved 2026-12-09): the
 //     counter "Encounter, stage 1 of 4" alone at the head's left, "Encounter" a 44 px tall link; ‹ Back at the foot's
-//     left from the second sheet; the rules over the sheet in the Spread pages, its own card (not the run's sheet), and
-//     Escape back to the same sheet with focus on the link; with no rules, "Encounter" plain words;
+//     left from the second sheet; the rules over the sheet in the Spread pages (on a phone the sheet from the foot, the
+//     chevrons beside the count, 78-P3), and Escape back to the same sheet with focus on the link; with no rules, "Encounter" plain words;
 //   * the sheet is the Wide pop-up's width, centred, on a tablet and the PC; a sheet from the foot the full width on a phone;
 //   * every target (Back, the X, each answer) is at least 44 px and 8 px from the next; no answer has the accent;
 //   * nothing scrolls sideways, and axe finds no serious problem, at 1180 × 820, 1440 and 375, light and dark.
@@ -320,8 +320,9 @@ for (const size of [
       }
 
       // Purpose (es-3; 78-3, 78-P3): "Encounter" opens the rules over the sheet, in pages, titled "Encounters", with the
-      // source line and Got it; a pop-up opened from inside the sheet keeps its own form (the card, not a sheet from the
-      // foot); every target 44 px; Escape brings back the same sheet, focus on the link, the run still open.
+      // source line and Got it; on a phone it is the sheet from the foot, the full width, the chevrons beside the page
+      // count (78-P3, the driver's ruling on #856's ⚑ 1), and the centred card from 700 px; every target 44 px; Escape
+      // brings back the same sheet, focus on the link, the run still open.
       test('the encounter rules over the sheet', async ({ page }) => {
         await open(page, '1');
         await settled(page);
@@ -332,7 +333,39 @@ for (const size of [
         await rules.evaluate((card) => Promise.all(card.getAnimations().map((a) => a.finished)));
         await expect(rules.getByText('From your setting’s rules: Fen Almanac, pp. 40 to 41.')).toBeVisible();
         await expect(rules.getByRole('button', { name: 'Got it' })).toBeVisible();
-        expect(await rules.evaluate((card) => card.classList.contains('dialog--sheet'))).toBe(false);
+        const form = await rules.evaluate((card) => {
+          const r = card.getBoundingClientRect();
+          const foot = card.querySelector('.spread-pages__foot');
+          const turn = foot?.querySelector('.spread-pages__turn');
+          const count = turn?.querySelector('.spread-pages__count')?.getBoundingClientRect();
+          const next = turn?.querySelector('.spread-pages__next')?.getBoundingClientRect();
+          return {
+            sheet: card.classList.contains('dialog--sheet'),
+            left: r.left,
+            right: r.right,
+            bottom: r.bottom,
+            count: count ? { right: count.right, top: count.top, bottom: count.bottom } : null,
+            next: next ? { left: next.left, top: next.top, bottom: next.bottom } : null,
+          };
+        });
+        expect(form.sheet).toBe(true);
+        if (size.width < 700) {
+          expect(Math.round(form.bottom)).toBe(size.height);
+          expect(Math.round(form.left)).toBe(0);
+          expect(Math.round(form.right)).toBe(size.width);
+          // The chevrons beside the count, in the foot (78-P3): page 1 of 2, so the next one beside "1 of 2".
+          expect(form.count).not.toBeNull();
+          expect(form.next).not.toBeNull();
+          expect(form.next!.left).toBeGreaterThanOrEqual(form.count!.right);
+          expect(form.next!.left - form.count!.right).toBeLessThanOrEqual(16.5);
+          expect(form.next!.top).toBeLessThan(form.count!.bottom);
+          expect(form.next!.bottom).toBeGreaterThan(form.count!.top);
+          await expect(rules.getByText('1 of 2')).toBeVisible();
+        } else {
+          // From 700 px the sheet is the centred card (Dialog's SHEET_PHONE).
+          expect(Math.abs(form.left - (size.width - form.right))).toBeLessThanOrEqual(1);
+          expect(form.bottom).toBeLessThan(size.height);
+        }
         const targets = await rules.evaluate((card) => [...card.querySelectorAll('button')].map((b) => ({ name: b.getAttribute('aria-label') ?? b.textContent ?? '', height: b.getBoundingClientRect().height })));
         for (const t of targets) expect(t.height, t.name).toBeGreaterThanOrEqual(43.5);
         expect(await layoutProblems(page)).toEqual([]);
