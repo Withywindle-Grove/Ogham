@@ -31,6 +31,7 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 | dxa-7 | **Doors, listening, searching and traps join the dungeon turn** as GM prompts with the pack's chances. Unparks DG12 for these four. | Card, 10 Dec 03:42 UTC | 82-3, 82-8 |
 | dxa-8 | **One sitting for the dungeon turn and the maps**; two specs follow. | Card, 10 Dec 03:43 UTC | — |
 | dxa-9 | **The GM can move the party to any place from any place**: any square of any level, any room, any place of any Area, explored or not. Drawn (proposal for the sitting): hold the marker and drop it anywhere, or pick a place in Move on's Somewhere else…; it moves at once with Undo, spends no feet and passes no time unless the GM adds it. | "gm needs to be able move the party to any location from any location" (10 Dec 12:16 UTC) | 82-9 |
+| dxa-10 | **How the fog clears (⚑ 1):** in corridors and open ground the party sees only as far as its light or dark sight reaches, and the file's walls block sight; a room clears whole as soon as the party enters it, whatever its size (they search it and see every corner at once). So the pack marks each room's outline on its level's map (the Pack Creator's side file until the format is ruled). | "in hallways they see only as far as light/darkvision allows. in a room, they can see the room no matter the size (assume they are searching the room and quickly see every corner" (10 Dec 13:16 UTC, on the card) | 82-2, 82-6 |
 
 ## Proposed (each waits for Francis)
 
@@ -51,7 +52,7 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 
 | # | Question | Recommended |
 |---|---|---|
-| ⚑ 1 | How the fog clears: by the party's light and line of sight (the file's walls), room by room, or only by the GM | Light and line of sight (asked 10 Dec 03:45 UTC) |
+| ⚑ 1 | Ruled: dxa-10 | — |
 | ⚑ 2 | Who moves the marker: the GM only, or the caller too (as sl-1, an ask the GM accepts) | The GM only, for now |
 | ⚑ 3 | Search uses the turn (the GM taps Next turn after) or costs nothing on the clock | Uses the turn, as the book says |
 | ⚑ 4 | The Pack Creator converts the raiding-keep adventure's level maps first, as the test dungeon | Yes, after the format ruling |
