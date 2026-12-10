@@ -161,6 +161,7 @@ export const setStock = defineCommand({
   log: 'simple',
   target: (input: SetStockInput) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
+  wrote: (_input, line: StockLine) => ({ table: 'shop_stock', id: line.id }),
   run: async (db, _user, input): Promise<CommandResult<StockLine>> => {
     const { data, error } = await db.rpc('set_shop_stock', {
       campaign: input.campaignId,
@@ -183,16 +184,37 @@ export interface ResetStockInput {
   itemIds: readonly string[];
 }
 
-/** Reset (stock.reset): every thing with a chance back on "?" for the day. Logged, the GM's; Undo puts the answers back. */
+/** What a Reset did: how many rows went back on "?", and one of them (null when none did). */
+export interface StockReset {
+  count: number;
+  row: string | null;
+}
+
+/**
+ * Reset (stock.reset): every thing with a chance back on "?" for the day. Logged, the GM's; Undo puts the answers back.
+ * It answers one row it put back on "?" (FX3-15, #866): reset_shop_stock changes only rows not on "?" yet, so a row
+ * already there holds no event of this Reset (review of #784, finding 1). That row is read first, as the function picks.
+ */
 export const resetStock = defineCommand({
   name: 'stock.reset',
   log: 'simple',
   target: (input: ResetStockInput) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
-  run: async (db, _user, input): Promise<CommandResult<number>> => {
+  wrote: (_input, reset: StockReset) => (reset.count === 0 || reset.row === null ? null : { table: 'shop_stock', id: reset.row }),
+  run: async (db, _user, input): Promise<CommandResult<StockReset>> => {
+    const changing = await db
+      .from('shop_stock')
+      .select('id')
+      .eq('campaign_id', input.campaignId)
+      .eq('service_id', input.serviceId)
+      .eq('day', input.day)
+      .eq('undone', false)
+      .neq('answer', 'undecided')
+      .in('item_id', [...input.itemIds])
+      .limit(1);
     const { data, error } = await db.rpc('reset_shop_stock', { campaign: input.campaignId, service: input.serviceId, on_day: input.day, items: [...input.itemIds] });
     if (error) return fromError(error);
-    return ok(typeof data === 'number' ? data : 0);
+    return ok({ count: typeof data === 'number' ? data : 0, row: changing.data?.[0]?.id ?? null });
   },
 });
 
