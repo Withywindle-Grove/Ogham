@@ -20,8 +20,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { townRow } from '../modules/expedition/townPartShow.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { loadPackPlaces, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
@@ -90,9 +89,12 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
   const townShown = visit === null || visit.pieces.some((p) => p.shown) || visit.picture?.shown === true;
   const description = visit?.pieces.find((p) => p.kind === 'description') ?? null;
 
-  /** Undoes this person's newest change of a kind to this town's list (#711: its own row; another town's stands). */
-  const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, townRow(place.id)));
+  /**
+   * Undoes this person's newest change of a kind to this town's list (#711: its own row; another town's stands): the row
+   * the command answered (FX3-15, #938). None: nothing to undo.
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -120,7 +122,7 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
     const text = withTown ? `Shown: ${place.name} and ${entry.name}` : `${shown ? 'Shown to players' : 'Hidden from players'}: ${entry.name}`;
-    show({ text, onUndo: () => void undoNewest(showTownPlace.name) });
+    show({ text, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null) });
   }
 
   async function setOpen(entry: TownPlace, open: boolean) {
@@ -129,7 +131,7 @@ export function TownScreen({ db, user, campaign, place, visit, groupLabel, rules
     if (!done) return;
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: `${entry.name}: ${open ? 'Open' : 'Closed'}`, onUndo: () => void undoNewest(openTownPlace.name) });
+    show({ text: `${entry.name}: ${open ? 'Open' : 'Closed'}`, onUndo: () => void undoNewest(openTownPlace.name, done.target ?? null) });
   }
 
   // A settlement from a pack says its size (and population); an older place marked by the GM says Safe or Hostile.
