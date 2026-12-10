@@ -7,7 +7,7 @@ intents: docs/intents/pack-tab-2026-12-10.md
 tickets: (filed after `/to-tickets`)
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10 (pt-53): 85-D1, 85-D2, 85-E1, 85-F1, 85-F1b, 85-F2, with the picks of 85-J (J2) and 85-K (K1). The PC does not differ from the tablet; the phone keeps the tablet's sheets one column wide (06, 375 px rules)
 when: written now; builds after spec 10a's tickets on its integration branch (this loop reads 10a's tiles and button group)
-migrations: one (Home One): Divide as one database step, and (if sitting B takes ⚑ B3's lean) a told fact hidden again
+migrations: one (Home One): Divide as one database step, and a told fact hidden again (B3)
 ---
 
 # Spec: the Pack tab, make, give, reveal and divide (loop 10b)
@@ -124,7 +124,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 - **Make** uses the built `inventory.add` with a one-off (approval `pending` for a player; the GM's into the homebrew, as built). The new fields (the value, the type's fields) ride the line's built item data.
 - **Approve** and **Edit** use the built `inventory.approve` (with its `edits`, widened to the form's fields).
 - **Send back** (B1, ruled) is the built `inventory.decline`, which gains an optional word (the GM's reason) in its logged change; the player's device shows it once as a toast ("Your GM sent back Bone whistle: too light for a whistle that loud."). Undo is the built one (`UNDOABLE_DELETIONS`, `src/core/undo.ts`). No new state.
-- **Show a fact** uses the built `inventory.tell`. **Hide a told fact again** (⚑ B3) needs a command and its database twin of `tell_item` (migration): it takes the fact off `revealedFields`, logged; Undo shows it again.
+- **Show a fact** uses the built `inventory.tell`. **Hide a told fact again** (B3, ruled) needs a command and its database twin of `tell_item` (migration): it takes the fact off `revealedFields`, logged; Undo shows it again.
 - **Divide** is one command, `stash.divide`, logged as one event, its Undo one reversing event (hard rule 4). It moves each thing to its person (as `inventory.move`) and each share of coin to each purse (as `purse.give`) in one database step (a function, migration), so a half-done division never shows. Permission: any member of the party on the party's stash, as Take (pk-2); the GM. A new row in `src/testing/permissionCases.ts` and in `public.logged_commands`.
 - Offline, Send, Approve and Divide wait in the built command queue and say so, as Take does (`stashToast.ts`).
 
@@ -164,7 +164,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 - **B1, Send back.** RULED by Francis 2026-12-10, 21:34 UTC (card "Delete it, as Decline does", against the lean): Send back is the built Decline (`inventory.decline`): the made thing goes, its log keeps a full copy, Undo puts it back (a deletion exception, as built); the GM's optional word rides the change and the player sees it once in a toast.
 - **B2, a made thing's value.** RULED by Francis 2026-12-10, 21:35 UTC ("b2-a", his correction of the card he tapped): the form keeps **Value** (optional), as 85-D1 draws it; the item's sheet shows it ("Value 2 silver"); it counts in no total until the money loop.
-- **B3, closing an eye again.** Page 85 draws the eye toggle, which opens and shuts. Lean: the GM can shut a told fact again; the player's copy loses it (a migration for the database's twin of the tell).
+- **B3, closing an eye again.** RULED by Francis 2026-12-10, 21:35 UTC (card "Yes, shut it again"): the GM can shut a told fact again, with Undo; the player's copy loses it (a migration for the database's twin of the tell).
 - **B4, Divide's leftover things.** Lean: a thing nobody is given stays in the stash (as drawn); no "deal them out" button now.
 
 **Order** (for `/to-tickets`): the database steps first (Home One: Divide, hide again), then the readers (form, spark, reveal rows, division), then the make sheet and the GM's sheet, then the spark's readers, then the eye rows, then Divide. It waits for spec 10a's button group and tiles on the integration branch.
