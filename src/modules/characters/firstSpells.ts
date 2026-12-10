@@ -8,7 +8,7 @@
 // rules, and the book the picks make. A list only: prepare, cast and Lost when hit stay in M7.
 import { workOut } from '../library/formula.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
-import { ofKindByRef, resolveReplaced } from '../library/stack.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { withSwaps, type ClassListOf, type Patron } from './patrons.ts';
 import { optionIsOn } from './weaponSkills.ts';
@@ -245,7 +245,7 @@ const pageOf = (data: Record<string, unknown>, keys: readonly string[]) => text(
 
 /** The class's spell list by level, from the list's `levels`, else from each spell's `lists` (keyed by list or class id). */
 export function classSpellList(classId: string, listId: string, lists: readonly SpellEntry[], spells: readonly SpellEntry[]): Map<number, string[]> {
-  const list = lists.find((l) => l.packEntryId === listId);
+  const list = ofKindByRef(lists, 'spellList', listId);
   const levels = list && Array.isArray(list.data.levels) ? list.data.levels.filter(isRecord) : [];
   const out = new Map<number, string[]>();
   for (const l of levels) if (typeof l.level === 'number' && Array.isArray(l.spells)) out.set(l.level, l.spells.map((id) => spellIdNow(spells, String(id))));
@@ -261,11 +261,10 @@ export function classSpellList(classId: string, listId: string, lists: readonly 
 
 /**
  * The id a spell list's spell has now (spec setting-format A-D12, #365): the id itself while a spell has it, else the
- * spell whose `replaces` names it (`resolveReplaced`); an id no spell has, now or before, as written.
+ * spell whose `replaces` names it (`ofKindByRef`); an id no spell has, now or before, as written.
  */
 export function spellIdNow(spells: readonly Pick<SpellEntry, 'packEntryId' | 'data'>[], id: string): string {
-  if (spells.some((s) => s.packEntryId === id)) return id;
-  return resolveReplaced(spells.map((s) => ({ kind: 'spell', packEntryId: s.packEntryId, data: s.data })), 'spell', id)?.packEntryId ?? id;
+  return ofKindByRef(spells, 'spell', id)?.packEntryId ?? id;
 }
 
 /** A spell id as the step shows it; an id the setting doesn't have keeps its id as its name. */
@@ -408,7 +407,7 @@ function anyListLevel(id: string, lists: readonly SpellEntry[], spells: readonly
       if (typeof l.level === 'number' && Array.isArray(l.spells) && l.spells.map(String).includes(id)) return l.level;
     }
   }
-  const on = spells.find((s) => s.packEntryId === id)?.data.lists;
+  const on = ofKindByRef(spells, 'spell', id)?.data.lists;
   const level = isRecord(on) ? Object.values(on).find((v) => typeof v === 'number') : undefined;
   return typeof level === 'number' ? level : 1;
 }
@@ -452,7 +451,7 @@ function rollGroups(rollTable: unknown, from: GrantSource, tables: readonly Spel
   return rollTableIds(rollTable).map((table) => {
     // A kindred's roll has its own key, so a kindred and its class may roll on the same table (cs-2: an elf enchanter's two glamours).
     const tableId = from === 'kindred' ? `kindred:${table}` : table;
-    const found = tables.find((t) => t.packEntryId === table);
+    const found = ofKindByRef(tables, 'table', table);
     if (!found) return { tableId, table, from, unreadable: true };
     const rows = (Array.isArray(found.data.rows) ? found.data.rows.filter(isRecord) : []).map((row, n) => ({
       key: `${tableId}:${n}`,
@@ -499,7 +498,11 @@ export function firstSpellsPlan(
   // A choice of lists (cl-4): the lists any attached pack has, the pick one of them; until it is, no spells (63-A1).
   // Each list's count is over the spell levels the step offers at this level (castableLevels), else its first level.
   const offeredLevels = casting ? castableLevels(klass.data, casting, level) : null;
-  const lists = listChoicesOf(klass.data).flatMap((id) => setting.lists.filter((l) => l.packEntryId === id).slice(0, 1).map((l) => listChoice(l, setting.spells, offeredLevels)));
+  // A list renamed since the class named it is found by its old id (arch2-7) and keeps that id as its choice, the one stored.
+  const lists = listChoicesOf(klass.data).flatMap((id) => {
+    const list = ofKindByRef(setting.lists, 'spellList', id);
+    return list ? [{ ...listChoice(list, setting.spells, offeredLevels), id }] : [];
+  });
   const listPicked = lists.some((l) => l.id === listPick) ? listPick : null;
   const waiting = lists.length > 0 && !listPicked;
   // A class with powers known by level and no first spells (F45, Francis's option B, 2026-11-10: the zine's
@@ -522,10 +525,10 @@ export function firstSpellsPlan(
   // A patron's swaps (pt-5): cast as the class's spells at the swap's level, whatever list or pack they come from.
   const byLevel = classPart ? withSwaps(classList, patron, classId, (id) => inPlay.has(id), classListOf).list : classList;
   const levelOf = (id: string) => [...byLevel.entries()].find(([, ids]) => ids.includes(id))?.[0] ?? anyListLevel(id, setting.lists, setting.spells);
-  const classListEntry = setting.lists.find((l) => l.packEntryId === listId) ?? null;
+  const classListEntry = ofKindByRef(setting.lists, 'spellList', listId) ?? null;
   // The list the `known` picks come from (pp-13): `known.listId`, else the class's own (the one picked, cl-4).
   const knownFrom = (classPart && isRecord(classPart.casting.known) ? text(classPart.casting.known.listId) : '') || listId;
-  const knownListEntry = knownFrom === listId ? classListEntry : (setting.lists.find((l) => l.packEntryId === knownFrom) ?? null);
+  const knownListEntry = knownFrom === listId ? classListEntry : (ofKindByRef(setting.lists, 'spellList', knownFrom) ?? null);
   const knownByLevel =
     knownFrom === listId
       ? byLevel

@@ -22,6 +22,7 @@ import { readEntry } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import { readPackLocations, renamedLocationId, type PackLocationReads } from './renamedPlaces.ts';
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
@@ -175,7 +176,9 @@ export function tablesOf(entries: readonly { kind: string; packEntryId: string; 
   const tables = entries.filter((e) => e.kind === 'table' && !e.optionOff);
   return (tableId) => {
     const id = tableId.trim();
-    const named = tables.filter((e) => e.packEntryId === id);
+    // The entry the id names now, a renamed table by its old id (arch2-7); then every pack's copy of it, the home pack's first.
+    const now = ofKindByRef(tables, 'table', id);
+    const named = now ? tables.filter((e) => e.packEntryId === now.packEntryId) : [];
     const found = named.find((e) => home !== null && e.packId === home) ?? named[0];
     return found ? readTable(found.packEntryId, found.name, found.data) : null;
   };

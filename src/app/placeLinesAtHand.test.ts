@@ -173,6 +173,16 @@ describe('6. the entry a link names (pw-5, the Link in text)', () => {
     expect(linkDetail(mark('item', 'reed-lamp-oil'), PACK, read)?.rule).toBe('One flask fills a lantern once.');
   });
 
+  // Purpose (#905, arch2-7): a link, and a character's block, naming an entry by an id it had before (its `replaces`)
+  // read the renamed entry.
+  it('reads a renamed entry by its old id', () => {
+    const eel2 = entry('statBlock', 'reed-eel-2', 'Eel', { fields: { Level: '2' }, replaces: ['reed-eel'] });
+    const ferry2 = entry('statBlock', 'reed-ferry-hand', 'Ferryman', { fields: { Level: '1' }, replaces: ['reed-ferryman'] });
+    const renamed: AtHandRead = { packs: read.packs, entries: [eel2, ferry2, harl] };
+    expect(linkDetail(mark('statBlock', 'reed-eel'), PACK, renamed)?.name).toBe('Eel');
+    expect(linkDetail(mark('npc', 'reed-old-harl'), PACK, renamed)?.uses?.name).toBe('Ferryman');
+  });
+
   // Purpose: a link that names its pack is read there, and only there.
   it('reads a link that names its pack from that pack', () => {
     const other = { packId: 'pack-fen', kind: 'statBlock', packEntryId: 'fen-bog-lurker', name: 'Bog lurker', data: { id: 'fen-bog-lurker', name: 'Bog lurker' } };

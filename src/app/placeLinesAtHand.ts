@@ -20,6 +20,7 @@ import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/l
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import { magicBonus } from '../modules/library/itemFields.ts';
+import { entryByRef, ofKindByRef } from '../modules/library/settingInPlay.ts';
 import { startsUnidentified } from '../modules/characters/play.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
@@ -185,8 +186,11 @@ export function bookReader(read: AtHandRead, first: string | null) {
   const order = read.packs.map((p) => p.packId);
   const packs = first ? [first, ...order.filter((p) => p !== first)] : order;
   const rank = (p: string) => (packs.indexOf(p) < 0 ? packs.length : packs.indexOf(p));
-  const entryOf = (kind: string, id: string) =>
-    read.entries.filter((e) => e.kind === kind && e.packEntryId === id && packs.includes(e.packId)).sort((a, b) => rank(a.packId) - rank(b.packId))[0] ?? null;
+  // The entry the id names now, a renamed one by its old id (arch2-7); then the first pack's copy of it, by `packs`.
+  const entryOf = (kind: string, id: string) => {
+    const now = entryByRef(read.entries, kind, id);
+    return now ? (read.entries.filter((e) => e.kind === kind && e.packEntryId === now.packEntryId && packs.includes(e.packId)).sort((a, b) => rank(a.packId) - rank(b.packId))[0] ?? null) : null;
+  };
   // A ref that names its pack ("statBlock/<meta.id>:<id>", EB5) is found in that pack alone, through EB1's reader.
   const byRef = (ref: string) => {
     const { bare } = hpOfRef(ref);
@@ -197,7 +201,9 @@ export function bookReader(read: AtHandRead, first: string | null) {
     const named = kind === 'statBlock' || kind === 'item' ? refFromWords(kind, id) : null;
     return named ? settingEntryOf(named, read.packs, read.entries, first) : null;
   };
-  const nameOf = (id: string) => read.entries.find((e) => e.packEntryId === id)?.name;
+  // A name by id of any kind (a source's class, a stat block's item), a renamed entry by its old id (arch2-7). Its own
+  // kind word ('any'), so its rename map is never the one `entryByRef` keeps for the same list by each entry's kind.
+  const nameOf = (id: string) => ofKindByRef(read.entries, 'any', id)?.name;
   const packOf = (packId: string) => read.packs.find((p) => p.packId === packId);
   const sourceOf = (e: { packId: string; data: Record<string, unknown> }) => {
     const pack = packOf(e.packId);
