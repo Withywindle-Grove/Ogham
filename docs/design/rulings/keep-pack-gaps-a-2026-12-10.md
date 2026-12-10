@@ -1,0 +1,49 @@
+---
+status: pending
+milestone: keep pack gaps, sitting A (kpg-1 to kpg-3 ruled; P-1 to P-10 proposed), held 2026-12-10
+absorbed-into: none yet. To absorb through the spec: 03, 05, 06, 07, 09 [perm], 11
+supersedes: none. Narrows 09's [perm] line "players read … conditions": a condition's secret parts are the GM's (kpg-2)
+---
+
+# Keep pack gaps: sitting A, 10 December 2026
+
+**Intent:** `docs/intents/keep-pack-gaps-2026-12-10.md`.
+**Mockup:** `docs/design/mockups/december/83-keep-pack-gaps-sitting-a.html` (page 83), drawn 2026-12-10. **Not approved.**
+**Notes:** grimoire-notes `scratch/keep-pack-gaps/intent-draft.md` (branch `claude/project-thread-t7a4wy`).
+
+## Ruled
+
+| Id | Ruling | Francis |
+|---|---|---|
+| kpg-1 | One small loop: the keep pack gaps and #905's unbuilt parts (retro finding 1a, the review's left-over lines, the 18 readers) | card, 10 Dec 16:03 UTC: "One loop, after fixes loop 3" |
+| kpg-2 | **Secret conditions.** A pack marks which parts of a condition are secret. Players never see that condition in a list. Once it is on a character, players see only the parts not marked secret. The GM can reveal the rest, as with magic items | card, 10 Dec 16:13 UTC: "Pack marks secret parts" |
+| kpg-3 | The loop's place: right after fixes loop 3. Sitting A now; builds when fixes loop 3 is on `main` | card, 10 Dec 16:26 UTC: "Right after fixes loop 3" |
+
+## Proposed (Claude's; each to rule or accept)
+
+| Id | Proposal | Why |
+|---|---|---|
+| P-1 | **The format.** A condition may carry `gmOnly`, a list of its secret parts: `name`, `notes` (what it does), `duration` (how long it lasts), `levels`. With `name` secret it must carry `appearsAs`, the name players see; `pack:check` warns when it does not. Invented: `{ "id": "fen-lure", "name": "Fen lure", "appearsAs": "Restless", "notes": "Must follow the marsh lights at night", "duration": { "value": 3, "unit": "day" }, "gmOnly": ["name", "notes", "duration"] }` | The item's `gmOnly` list and `appearsAs` (07), one shape for one idea |
+| P-2 | **Lists.** A condition with any secret part is in no list a player reads (the rules library, a players' pop-up, a search). The database keeps it from players (hard rule 5). A player gets its readable part only for a status on a character the player can see | kpg-2; 09 [perm] gets the exception |
+| P-3 | **The player's status sheet (83-2).** The readable parts only. A secret name shows `appearsAs`; a secret effect shows no line; a secret length shows "Time hidden" (the built hidden-timer variant). Nothing says that something is hidden | Reuses the built sheet and hidden timer |
+| P-4 | **The GM's + Status (83-1).** A secret condition's row adds a closed eye and "Players see “Restless”." under its effect | The GM knows what the player will read before putting it on |
+| P-5 | **The GM's status sheet (83-3).** The truth as today, then the dashed group "Hidden from players" (the item sheet's) and the one **Reveal…** row first among the rows | k22-8: one Reveal… row, no button per fact |
+| P-6 | **Reveal (83-4).** The built Reveal popup, its rows "Its true name", "What it does", "How long it lasts" and a level's name; Tell, Tell them everything, the toast with Undo; logged. A told part stays told on that status; the same condition put on again starts hidden | One component; a fact told once stays told (pg30) |
+| P-7 | **The hoard counts bundles.** A thing row's `qty` of a bundled item sends `qty × bundle` single pieces; a row's `units` sends that many pieces. The hoard row's words stay the pack's. Data and logic only, but the send's toast and the find card name the pieces that arrived ("Arrow ×10"): those two screens change their count | 07: "A `qty` counts bundles" |
+| P-8 | **docs/11.** Three new rows (G-296 an arrival that closes once left; G-297 a way that puts a condition on; G-298 a dungeon level with no room links) and two extended (G-25 slippery ground as a place's lasting state; G-289 a condition with no length beside one with a length) | The Pack Creator's report, 10 Dec |
+| P-9 | **Not this loop:** the room squares of rooms joined by open arches go to dungeon maps #954 (its room outlines); #926 closes with fixes loop 3 | Each has a home already |
+| P-10 | **No mockup** for the hidden part only when asked (1a), #905's left-over lines, the 18 readers (#417, #534, #535) and the hoard's count: data and logic only. The two screens P-7 changes are listed in the spec with their layout spec | `.claude/agents/designer.md`: "Data and logic only" means no screen changes |
+
+## ⚑ for Francis (one at a time)
+
+| ⚑ | Question | Lean |
+|---|---|---|
+| ⚑ 1 | Approve page 83's tablet frames (83-1 to 83-4)? | Approve |
+| ⚑ 2 | A status with a secret name: its ring on the player's side. Plain ink ring with the first letter of `appearsAs` (83-2), or the condition's own symbol and colour? | Plain ring: a skull or the harm colour would give the secret away |
+| ⚑ 3 | Who sees the readable part and who is told: the whole table (statuses show in the marching order) or only the wearer's player? | The whole table: a status is seen at the table; the toast says "Told the party" |
+| ⚑ 4 | A secret effect that changes a number (a save, a roll): does the player's number change before it is told? | No, as for an item's hidden bonus; the GM's view shows the true number |
+| ⚑ 5 | Critique findings 1 to 5 (page 83): which to apply? | None needs a change; 2 and 4 are options |
+
+Docs to update: 07 (conditions: `gmOnly`, `appearsAs`; the hoard's `units`), 03 and 09 [perm] (the exception), 05 (statuses; Reveal; the hoard's send), 06 (Status sheet, + Status, Reveal popup rows), 11 (P-8).
+
+09 lines: `docs/09-new/claude-project-thread-t7a4wy.md`.
