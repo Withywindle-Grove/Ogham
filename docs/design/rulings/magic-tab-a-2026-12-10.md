@@ -48,6 +48,7 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-21 | 84-B1, the name, chip and class: "Center this" | Centred in the top bar, where the title was |
 | mt-22 | 84-K, K5 embers: "show me this side by side with glowing diamonds, glowing suns, glowing moons" | Frame 84-L: L1 embers, L2 glowing diamonds, L3 glowing suns, L4 glowing moons |
 | mt-23 | 84-L, L1 embers: "use this" | What is left today is a glowing ember a casting, a cold dashed ring when cast: in "In memory today" and on each spell row (84-A1, 84-B1, 84-P1). Closes ⚑ 6 |
+| mt-24 | 84-B1 (the divine tab, with the embers): "approved" | 84-B1 approved 2026-12-10 |
 
 ## ⚑ Open
 
