@@ -103,7 +103,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 ### The commands and the database (seams B and D)
 
 - **The line's conditions and material** are stored on the inventory line (a list of condition ids, typed ones with their name and words; a material id), in one migration on Home One. They move with the line (Give, the stash, Take).
-- **Commands**, each logged, each with Undo, each in `permissionCases`: `inventory.markCondition` (a condition id, or a typed name and words, ⚑ B5; marking one whose `next` is set while it is on makes it the next), `inventory.endCondition` (the way back), `inventory.setMaterial` (⚑ B4). Who may: ⚑ B1. Their rows in `public.logged_commands` in the same migration.
+- **Commands**, each logged, each with Undo, each in `permissionCases`: `inventory.markCondition` (a condition id, or a typed name and words, ⚑ B5; marking one whose `next` is set while it is on makes it the next), `inventory.endCondition` (the way back), `inventory.setMaterial` (⚑ B4). Who may: the item's owner and the GM, as with a character's statuses (B1, ruled); `inventory.setMaterial` as B4 says. Their rows in `public.logged_commands` in the same migration.
 - **The load twin** (`private.load_tiers`, `private.campaign_encumbrance`) reads the material's `weightFactor` as the app does, in the same migration (spec 10c's twin).
 - **Hidden means hidden** (hard rule 5): a line's conditions and material are read where the line is read; a hidden magic item's conditions show to its holder as on any thing, and its material shows its seeming one until the GM tells it (spec 10b's eye rows; a hidden material is one more fact, `material`).
 
@@ -146,7 +146,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 
 **Sitting B** (for Francis; one question at a time, each with a lean):
 
-- **B1, who marks and ends a condition.** Lean: the item's owner and the GM, as with a character's statuses (03).
+- **B1, who marks and ends a condition.** RULED by Francis 2026-12-10, 23:16 UTC (card "Owner and GM", the lean): the item's owner and the GM, as with a character's statuses (03).
 - **B2, a condition's penalty.** The packs give it as words only. Lean: the words show beside the figure ("Bent: −1 to attack and damage"); the figure itself does not change.
 - **B3, a material's numbers.** Lean: armour, attack, damage, weight and "counts as" armour apply now; price waits for the money loop.
 - **B4, who sets a material.** Lean: the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
