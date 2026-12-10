@@ -33,7 +33,6 @@ export function useMeetAtPlace({
   group,
   placeName,
   meetables,
-  phone,
 }: {
   db: Db;
   user: CurrentUser;
@@ -42,7 +41,8 @@ export function useMeetAtPlace({
   group: number | null;
   placeName: string;
   meetables: readonly Meetable[];
-  phone: boolean;
+  /** No longer read (fx3-7, #813): `GmPlacePage` stops passing it in FX3-11 (#869). */
+  phone?: boolean;
 }): { button: ReactNode; sheet: ReactNode } {
   const show = useToast();
   const ask = useAskRun();
@@ -67,7 +67,7 @@ export function useMeetAtPlace({
       <StackedButton icon="hunting-horn" label="Start encounter" aria-haspopup="dialog" onClick={() => (meetables.length === 1 ? void meet(meetables) : setPicking(true))} />
     ) : null;
   const sheet = picking ? (
-    <Dialog label="Who do they meet?" over={placeName || undefined} side={!phone} onClose={() => setPicking(false)}>
+    <Dialog label="Who do they meet?" over={placeName || undefined} onClose={() => setPicking(false)}>
       <RowList label="Who do they meet?" dotted>
         {meetables.map((m) => (
           <ListRow key={m.key} title={<span className="hoard-sheet__name">{countedName(m.name, m.count)}</span>} openLabel={countedName(m.name, m.count)} onOpen={() => void meet([m])} />

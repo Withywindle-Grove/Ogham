@@ -5,7 +5,7 @@
 //     setting's shop or lodging is a plain row, its name and its kind, no chevron, no tap (trb-2). Eight rows, then
 //     "N more places. Show all M", on a phone too. Empty: "Your GM hasn't shown any places here yet." Loading: still
 //     bars. A failed read keeps what was there, then "Couldn't load the places you know." and Try again (page 52's line).
-//   A row's tap opens the place in piece G's wide sheet ("Side, wide"), as a player sees it: the town's name over the
+//   A row's tap opens the place in piece G's sheet (the Wide card; fx3-7), as a player sees it: the town's name over the
 //     heading, the heading as the GM's, "Closed today." under it (finding 1), the picture at the left where shown, the
 //     description and each shown part at the right in the book's format; one column with no picture. No keeper's box and
 //     no person (l5-3). "Opening…", "Nothing of it is shown to you now.", and a failed read with Try again, the sheet
@@ -191,7 +191,7 @@ function RowLine({ place }: { place: KnownTownPlace }) {
 }
 
 /**
- * A place in town as a player sees it (54-3, 54-3b, 54-3c, 54-6): piece G's "Side, wide" sheet, with only what the
+ * A place in town as a player sees it (54-3, 54-3b, 54-3c, 54-6): piece G's sheet (the Wide card), with only what the
  * players' reads send. Its own read when it opens (the list's may be older), and again with every log line; a failed
  * read keeps what was there, or says so with Try again and stays open.
  */
@@ -251,46 +251,48 @@ function PlayersTownPlaceSheet({
   // is the GM's list's own word (scene_town sends it as stored), so it is one of TownGroup's.
   const title = sheetTitle({ kind: 'town', place: { key: place.key, name: place.name, group: place.kind as TownGroup, words: '', note: '', mapNumber: place.mapNumber } });
   return (
-    <Dialog side="wide" bookHeading label={title} over={townName} onClose={onClose}>
-      {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
-      <SheetScope.Provider value={false}>
-        {closed && <p className="players-town__sheet-closed">Closed today.</p>}
-        {/* One column at the reading width with no picture (l.356, 54-3b). */}
-        <div className={`town-sheet ${picture ? 'town-sheet--two' : 'town-sheet--reading'}`}>
-          {picture && (
-            <div className="town-sheet__left">
-              <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />
-            </div>
-          )}
-          <div className="town-sheet__right">
-            {read === null ? (
-              <p className="place-page__hint" role="status">
-                Opening…
-              </p>
-            ) : read === 'failed' ? (
-              <PictureFailed
-                words={PLACE_UNREAD}
-                onRetry={() => {
-                  setTries((n) => n + 1);
-                  if (onStore) storeRetry();
-                }}
-                stacked
-              />
-            ) : pieces.length > 0 ? (
-              <ul className="town-sheet__parts">
-                {pieces.map((piece) => (
-                  <li key={piece.id} className="town-sheet__part">
-                    {piece.lead && <strong className="town-sheet__lead">{`${leadWords(piece.lead)} `}</strong>}
-                    {piece.text}
-                  </li>
-                ))}
-              </ul>
-            ) : picture ? null : (
-              <p className="place-page__hint">Nothing of it is shown to you now.</p>
+    <SheetScope.Provider value>
+      <Dialog wide bookHeading label={title} over={townName} onClose={onClose}>
+        {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
+        <SheetScope.Provider value={false}>
+          {closed && <p className="players-town__sheet-closed">Closed today.</p>}
+          {/* One column at the reading width with no picture (l.356, 54-3b). */}
+          <div className={`town-sheet ${picture ? 'town-sheet--two' : 'town-sheet--reading'}`}>
+            {picture && (
+              <div className="town-sheet__left">
+                <PlacePicture db={db} campaignId={campaignId} assetId={picture} name={title} />
+              </div>
             )}
+            <div className="town-sheet__right">
+              {read === null ? (
+                <p className="place-page__hint" role="status">
+                  Opening…
+                </p>
+              ) : read === 'failed' ? (
+                <PictureFailed
+                  words={PLACE_UNREAD}
+                  onRetry={() => {
+                    setTries((n) => n + 1);
+                    if (onStore) storeRetry();
+                  }}
+                  stacked
+                />
+              ) : pieces.length > 0 ? (
+                <ul className="town-sheet__parts">
+                  {pieces.map((piece) => (
+                    <li key={piece.id} className="town-sheet__part">
+                      {piece.lead && <strong className="town-sheet__lead">{`${leadWords(piece.lead)} `}</strong>}
+                      {piece.text}
+                    </li>
+                  ))}
+                </ul>
+              ) : picture ? null : (
+                <p className="place-page__hint">Nothing of it is shown to you now.</p>
+              )}
+            </div>
           </div>
-        </div>
-      </SheetScope.Provider>
-    </Dialog>
+        </SheetScope.Provider>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }

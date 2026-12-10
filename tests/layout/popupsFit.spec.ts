@@ -2,7 +2,7 @@
 // browser on the layout page `layout.html?popupsFit=1` (src/gallery/PopupsFitSpecimens.tsx): a page taller than the
 // screen whose buttons are reached only by scrolling down, each opening one form of the pop-up with words too long for
 // the screen. Purposes, in plain words:
-//   1. Every form but the full screen (the card, Wide, Picture, the drawer, Side, the sheet, and a card opened from
+//   1. Every form but the full screen (the card, Wide, Picture, the drawer, reading, the sheet, and a card opened from
 //      inside a sheet), opened on a scrolled page at 1,180 × 820, the PC (1,440 × 900) and 375 × 812, is never taller
 //      than the screen: its head (the name and ✕) and its foot (the buttons) stay in view and can be tapped, wherever
 //      its words are scrolled to inside it. This failed on the build before #748: the card scrolled as one, so its
@@ -31,7 +31,7 @@ const FORMS = [
   { form: 'wide', button: 'Open the wide pop-up', name: 'Holding your breath', foot: true },
   { form: 'picture', button: 'Open the picture pop-up', name: 'The Drowned Steps: The map', foot: false },
   { form: 'drawer', button: 'Open the drawer', name: 'Holding your breath', foot: false },
-  { form: 'side', button: 'Open the side sheet', name: 'Holding your breath', foot: true },
+  { form: 'reading', button: 'Open the reading pop-up', name: 'Holding your breath', foot: true },
   { form: 'sheet', button: 'Open the long sheet', name: 'Holding your breath', foot: true },
 ] as const;
 
@@ -74,12 +74,10 @@ async function inViewAndTappable(target: Locator, room: Room, what: string) {
   expect(onTop, `${what}: nothing covers it`).toBe(true);
 }
 
-/** Scrolls the part of the pop-up that scrolls (the card, or Side's body) to a share of its length; false if none. */
+/** Scrolls the card to a share of its length; false if it has nothing to scroll. */
 async function scrollInside(card: Locator, share: number): Promise<boolean> {
-  return card.evaluate((el, at) => {
-    const parts = [el, ...el.querySelectorAll<HTMLElement>('.dialog__side-body')];
-    const scroller = parts.find((p) => p.scrollHeight > p.clientHeight + 1);
-    if (!scroller) return false;
+  return card.evaluate((scroller, at) => {
+    if (scroller.scrollHeight <= scroller.clientHeight + 1) return false;
     scroller.scrollTop = (scroller.scrollHeight - scroller.clientHeight) * at;
     return true;
   }, share);
@@ -173,7 +171,7 @@ for (const size of [SIZES[0], SIZES[2]]) {
       await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets } as never);
       const card = await open(page, f.button, f.name);
       // A card that floats (not a whole-height form, not the phone's sheet from the foot) keeps clear of both areas.
-      const floats = await card.evaluate((el) => !/dialog--(drawer|side|sheet)/.test(el.className) && getComputedStyle(el).borderTopLeftRadius !== '0px');
+      const floats = await card.evaluate((el) => !/dialog--(drawer|sheet)/.test(el.className) && getComputedStyle(el).borderTopLeftRadius !== '0px');
       if (floats) {
         const box = (await card.boundingBox())!;
         expect(box.y, 'the card clears the notch').toBeGreaterThanOrEqual(room.top - 0.5);

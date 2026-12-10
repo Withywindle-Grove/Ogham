@@ -254,3 +254,33 @@ describe('found treasure (sf-8)', () => {
     expect(screen.getByRole('dialog', { name: 'Edit piece' })).toBeTruthy();
   });
 });
+
+describe('Give… opens in the middle (FX3-3, #813; fx3-7; 77-E1)', () => {
+  /** The pop-up open now is the centred card (`.dialog--centred`, 440 to 720 px from 700 px), never the Side panel. */
+  const centred = () => {
+    expect(sheet().className).toContain('dialog--centred');
+    expect(sheet().className).not.toContain('dialog--side');
+    expect(document.querySelector('.dialog__backdrop--side')).toBeNull();
+  };
+
+  // Purpose (fx3-7; 77-E1): on a tablet and the PC, Give… and each of its steps (the find's rows, Send, Send to) open
+  // as the centred card, as every other pop-up does, never as a panel fixed at the right edge (F-018).
+  it('Give… and its steps open as the centred card on a tablet', async () => {
+    await page();
+    await userEvent.click(give('Crate'));
+    centred();
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Send all' }));
+    expect(within(sheet()).getByRole('button', { name: 'To a character' })).toBeTruthy();
+    centred();
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'To a character' }));
+    expect(await screen.findByRole('dialog', { name: 'Send to' })).toBeTruthy();
+    centred();
+  });
+
+  // Purpose (fx3-7): a single thing's find sheet opens as the centred card too.
+  it("a single thing's sheet opens as the centred card on a tablet", async () => {
+    await page();
+    await userEvent.click(give('Bronze ring'));
+    centred();
+  });
+});

@@ -247,6 +247,27 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
   });
 
+  // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, her sheet, a thing's sheet and Send to open as the centred
+  // card, never the Side panel at the right.
+  it('opens her sheet and its steps as the centred card on a tablet', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await atShed();
+    page(trip, row);
+    await screen.findByText('Warden’s lantern, Iron key.', { exact: false });
+    const centred = (card: HTMLElement) => {
+      expect(card.className).toContain('dialog--centred');
+      expect(card.className).not.toContain('dialog--side');
+    };
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const sheet = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
+    centred(sheet);
+    await user.click(within(sheet).getByText('Warden’s lantern'));
+    const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
+    centred(one);
+    await user.click(within(one).getByText('To a character'));
+    centred(await screen.findByRole('dialog', { name: 'Send to' }));
+  });
+
   /** The GM's log reads fail from now on while `down` is true (offline, a blip); every other read is as before. */
   function eventsDown() {
     const state = { down: false };

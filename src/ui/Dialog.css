@@ -64,22 +64,14 @@
 }
 
 /* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, Got it's), directly in the card or at
-   the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding.
-   Side's foot does the same in its own scrolling body (below). */
-.dialog:not(.dialog--preview, .dialog--side, .dialog--full) > .dialog__actions:last-child,
-.dialog:not(.dialog--preview, .dialog--side, .dialog--full) > :last-child > .dialog__actions:last-child {
+   the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding. */
+.dialog:not(.dialog--preview, .dialog--full) > .dialog__actions:last-child,
+.dialog:not(.dialog--preview, .dialog--full) > :last-child > .dialog__actions:last-child {
   position: sticky;
   bottom: calc(0px - var(--dialog-pad-end));
   z-index: 2;
   margin-block-end: calc(0px - var(--dialog-pad-end));
   padding-block-end: var(--dialog-pad-end);
-  background: var(--dialog-ground);
-}
-
-.dialog--side:not(.dialog--preview) .dialog__side-body > .dialog__actions:last-child {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
   background: var(--dialog-ground);
 }
 
@@ -200,7 +192,8 @@
    A): on every screen, on a tablet either way up and on a desktop, every card pop-up opens in the middle of the screen
    (the backdrop centres it; nothing places it beside its button) and fits its content: as wide as its longest line,
    440 px at least, 720 px at most, never wider than the screen less its margins (the backdrop's padding), a long one's
-   lines wrapping at 720. Wide, Full, Side, Table, Picture and the drawer never take it; a pop-up fitted to a form of
+   lines wrapping at 720. Wide, Full, Table, Picture and the drawer never take it (the Side panel, retired by fx3-7,
+   #813, opens here too); a pop-up fitted to a form of
    its own (Hit points, PlayerScreen.css) keeps its own width. Under 700 px the sheet comes up from the bottom, as
    before. */
 @media (min-width: 700px) {
@@ -452,67 +445,4 @@
   box-shadow: none;
 }
 
-/* Side (plan dec-9 piece B, ds-6a; pictures december/08-01 to 08-03): the drawer's twin at the right, the whole height
-   over the dimmed page on a tablet and the whole screen on a phone. It doesn't scroll as a whole: its head and ✕ stay
-   in view and its body (`.dialog__side-body`) scrolls under them. Content that fills the body (`flex: 1`, `min-height:
-   0`) can scroll a part of itself instead, as "About this app" scrolls its rows under its Credits line. Notes reuse it. */
-.dialog__backdrop--side {
-  align-items: stretch;
-  justify-content: flex-end;
-  padding: 0;
-}
-
-.dialog--side {
-  width: min(480px, 100%);
-  height: 100dvh;
-  max-height: none;
-  overflow: hidden;
-  border-radius: 0;
-  --dialog-ground: var(--sheet);
-  border-inline-start: var(--line-hair) solid var(--rule);
-  padding-top: calc(var(--pad) + env(safe-area-inset-top));
-  --dialog-pad-end: env(safe-area-inset-bottom);
-  overscroll-behavior: contain;
-}
-
-.dialog__side-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.dialog--side.dialog--preview {
-  height: 560px;
-  box-shadow: none;
-}
-
-@media (max-width: 699px) {
-  .dialog--side {
-    width: 100%;
-    border-inline-start: none;
-  }
-}
-
-/* Side, wide (town-rest piece G, TC3; page 19 TW2, TW2 at 375, TW3, approved ap-8): a place opened from the town's
-   list. The Side sheet made wide: on a landscape tablet it stands beside the folded rail (`--rail-edge`, from the
-   shell's edge; the shell is 1,240 px at most and centred) and is at most the widest card; under 1,024 px, where the
-   sections are tabs, it is the whole screen. */
-.dialog--side-wide {
-  width: 100%;
-  border-inline-start: none;
-}
-
-@media (min-width: 1024px) {
-  .dialog--side-wide {
-    width: min(var(--card-widest), calc(100vw - max(var(--rail-edge), (100vw - 1240px) / 2 + var(--rail-edge))));
-    border-inline-start: var(--line-hair) solid var(--rule);
-  }
-}
-
-.dialog--side-wide.dialog--preview {
-  width: 100%;
-}
 

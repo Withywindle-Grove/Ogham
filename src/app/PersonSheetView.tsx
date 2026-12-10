@@ -39,7 +39,6 @@ export function PersonSheetView({
   onThing,
   onEdit,
   onClose,
-  side = false,
   preview = false,
   coins = [],
   focus = null,
@@ -59,7 +58,6 @@ export function PersonSheetView({
   onThing: (thing: HeldState) => void;
   onEdit: () => void;
   onClose: () => void;
-  side?: boolean;
   preview?: boolean;
 }) {
   const body = useRef<HTMLDivElement>(null);
@@ -72,7 +70,7 @@ export function PersonSheetView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <Dialog label={name} over={over} side={side} onClose={onClose} preview={preview}>
+    <Dialog label={name} over={over} onClose={onClose} preview={preview}>
       <div className="hoard-sheet person-sheet" ref={body} data-toast-above>
         {words.trim() && <p className="hoard-sheet__words">{words}</p>}
         <p className="label person-sheet__label">Carries</p>

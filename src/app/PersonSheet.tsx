@@ -71,7 +71,7 @@ type Open = { piece: Piece; step: 'person' | 'thing' | 'who'; key: string | null
 /**
  * Her things on the GM's place page (page 50). `placePack`: the place's own pack, searched first for her; `keyOf` the
  * map key of a pack's place (for "Sent before: …, at 4. The Customs Shed."). On a phone the sheets rise from the foot;
- * on a tablet they stand at the right, as the find sheet does.
+ * on a tablet and the PC they are the centred card, as the find sheet is (fx3-7).
  */
 export function usePersonThings({
   db,
@@ -81,7 +81,6 @@ export function usePersonThings({
   pieces,
   placePack,
   placeName,
-  phone = false,
   turns = null,
   keyOf,
   onEdit,
@@ -94,6 +93,7 @@ export function usePersonThings({
   pieces: readonly Piece[];
   placePack: string | null;
   placeName: string;
+  /** No longer read (fx3-7, #813): `GmPlacePage` stops passing it in FX3-11 (#869). */
   phone?: boolean;
   turns?: TurnClock | null;
   keyOf: (packId: string, entryId: string) => string | null;
@@ -289,7 +289,6 @@ export function usePersonThings({
           nameOf={nameOf}
           coins={setting?.coins ?? []}
           focus={open.focus ?? null}
-          side={!phone}
           onThing={(s) => setOpen({ ...open, step: 'thing', key: s.key })}
           onEdit={() => {
             setOpen(null);
@@ -301,7 +300,6 @@ export function usePersonThings({
         <FoundThingSheet
           hoard={{ name: heldThingWords(thing), words: sentence(thing.note), rows: [] }}
           over={personName}
-          side={!phone}
           went={thing.sent ? wentWords(thing.sent) : null}
           cannotSend={cannotSendCoin(thing) ? CANNOT_SEND_COIN_WORDS : undefined}
           onCharacter={() => setOpen({ ...open, step: 'who' })}
@@ -310,7 +308,7 @@ export function usePersonThings({
           onClose={close}
         />
       ) : (
-        <WhichCharacter side={!phone} characters={(setting?.carriers ?? []).filter((c) => c.actorId !== null)} onBack={() => setOpen({ ...open, step: 'thing' })} onPick={(id) => void send(id, thing)} onClose={close} />
+        <WhichCharacter characters={(setting?.carriers ?? []).filter((c) => c.actorId !== null)} onBack={() => setOpen({ ...open, step: 'thing' })} onPick={(id) => void send(id, thing)} onClose={close} />
       )
     ) : null;
 
