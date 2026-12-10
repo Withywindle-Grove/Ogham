@@ -136,3 +136,18 @@ The shared read gives the hidden part only when a caller asks for it, under its 
 
 - Home One (the PC) builds the migration and the database tests; the cloud threads build the rest.
 - The 18 readers' count is taken on `fixes-loop-3` before its merge; recount on `main` when the loop starts.
+
+## Tickets (filed 2026-12-10; Francis, card "File them")
+
+| Row | Issue | Blocked by | Mockup frames |
+|---|---|---|---|
+| KG-1 secret conditions in the format and the checker | #964 | none | none |
+| KG-3 the hidden part only when asked | #965 | none | none |
+| KG-6 a hoard hands out whole bundles | #966 | none | none (the find card's count) |
+| KG-8 the remaining readers find a renamed entry | #967 | none | none |
+| KG-2 the database (migration, Home One) | #968 | #964 | none |
+| KG-7 #905's left-over lines | #969 | #965 | none (the warning line) |
+| KG-4 the player's side | #970 | #968, #965 | 83-2, 83-P1 |
+| KG-5 the GM's side | #971 | #968, #970 | 83-1, 83-3, 83-4, 83-P2 |
+
+Every frame of page 83 has its ticket. #964, #965, #966 and #967 share no file and can run at once.
