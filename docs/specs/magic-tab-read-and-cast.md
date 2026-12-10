@@ -203,7 +203,7 @@ At the table, a caster's player cannot see at a glance how much magic is left to
 
 **Seams** (agreed by Francis 2026-12-10, card "Yes, the three seams"): three existing seams, no new one: A the pure readers, B the drawn screens, C the real-browser layout suite.
 
-**⚑ for sitting B** (each with a lean):
+**Sitting B** (ruled by Francis 2026-12-10, card "Yes to both": each lean below is the ruling):
 
 - **B1, Running now.** Page 84 draws a Running now tile (a spell under concentration or with time left). The app times only one kind of spell today: one that brings light (MG6). Lean: this loop shows Running now for the spells the app already times (a lit light), and "Nothing running" otherwise; loop 9d widens it to every duration and concentration.
 - **B2, an item's spell-like power At hand** (mt-10, F-023). The pack format has no ability with uses on an item. Lean: rule a small shape at sitting B (an item's `abilities`, as a class's: `{ name, note, uses }`, read by the built uses machinery) and build the pin in this loop; else the item's power moves to loop 9d.

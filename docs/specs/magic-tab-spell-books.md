@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` ("for each of the next three loops"; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams wait for Francis's word (Further Notes, "Seams"); the ⚑ wait for sitting B
+status: written 2026-12-10 from Francis's `/to-spec` ("for each of the next three loops"; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams and sitting B are ruled (Further Notes)
 loop: the Magic tab, loop 9c of four (mt-1): spell books
 parent: #977
 rulings: docs/design/rulings/magic-tab-a-2026-12-10.md (mt-1, mt-3, mt-5, mt-6, mt-37, mt-38). Read with them: cr-13, cr-25 (the spell book written by First spells), fsr-1 to fsr-10 (the first spells), E42 (`scrollCopy`), G-17 (spell books, the copy chance), and the specs of loops 9a and 9b (docs/specs/magic-tab-read-and-cast.md, docs/specs/magic-tab-memorise-and-pray.md)
@@ -154,7 +154,7 @@ From a search of `spell_book`, `spellBookOf` and `spellBook`: `src/app/Character
 
 ## Further Notes
 
-**Seams** (to agree with Francis): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
+**Seams** (agreed by Francis 2026-12-10, card "Yes to both"): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
 
 **Sitting B** (ruled by Francis 2026-12-10, card "Take all leans": each lean below is the ruling):
 

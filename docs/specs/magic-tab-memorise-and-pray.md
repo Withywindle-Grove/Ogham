@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` ("for each of the next three loops"; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams wait for Francis's word (Further Notes, "Seams"); the ⚑ wait for sitting B
+status: written 2026-12-10 from Francis's `/to-spec` ("for each of the next three loops"; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams and sitting B are ruled (Further Notes)
 loop: the Magic tab, loop 9b of four (mt-1): memorise and pray, with the patron's standing and disfavour
 parent: #976
 rulings: docs/design/rulings/magic-tab-a-2026-12-10.md (mt-5, mt-18, mt-26, mt-28, mt-29, mt-31 to mt-35, mt-37, mt-38). Read with them: mp-1 to mp-5, mm-4, mm-5 (the built Prepare, Same as yesterday, the GM's rest prompt), fsr-1 to fsr-10 (the first spells), a5-1, a5-3 (`duplicates`, `recover`, the magic chapter), pt-1 to pt-8 (patrons), and loop 9a's spec (docs/specs/magic-tab-read-and-cast.md)
@@ -161,7 +161,7 @@ A player memorising spells reads the rule from the book: when spells come back, 
 
 ## Further Notes
 
-**Seams** (to agree with Francis): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
+**Seams** (agreed by Francis 2026-12-10, card "Yes to both"): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
 
 **Sitting B** (ruled by Francis 2026-12-10, card "Take all leans": each lean below is the ruling):
 

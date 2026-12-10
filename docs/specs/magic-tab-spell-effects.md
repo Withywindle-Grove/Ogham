@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` ("for each of the next three loops"; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams wait for Francis's word (Further Notes, "Seams"); the ⚑ wait for sitting B
+status: written 2026-12-10 from Francis's `/to-spec` ("for each of the next three loops"; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams and sitting B are ruled (Further Notes)
 loop: the Magic tab, loop 9d of four (mt-1): spell effects
 parent: #978
 rulings: docs/design/rulings/magic-tab-a-2026-12-10.md (mt-3, mt-7, mt-8, mt-19, mt-30, mt-38 findings 2 and 4). Read with them: pp-17, pp-25, pp-26 (caps, the GM's + Status, the caster on a status), MG6 (a spell that brings light), G-53 (items that put a condition), G-135 (monster kinds spells read), and the specs of loops 9a to 9c (docs/specs/magic-tab-read-and-cast.md, magic-tab-memorise-and-pray.md, magic-tab-spell-books.md)
@@ -147,7 +147,7 @@ When a player casts a spell that does something to someone, the table stops. The
 
 ## Further Notes
 
-**Seams** (to agree with Francis): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
+**Seams** (agreed by Francis 2026-12-10, card "Yes to both"): A the pure readers, B the drawn screens, C the layout suite, and D the database tests for the one migration. No new kind of seam.
 
 **Sitting B** (ruled by Francis 2026-12-10, card "Take all leans": each lean below is the ruling):
 
