@@ -824,7 +824,7 @@ Twenty-one register rows (11, G-42 and G-48 to G-67) from one six-issue zine con
 
 **Items that put a condition on someone (G-53).** `items[].applies: { conditionId, save, saveMod?, onset?, noticed? }`: when the item is used on a target the GM's damage pad offers "apply <condition>"; `onset` and `noticed` show as text to the GM (no timer). From M6.
 
-**Damaged items (G-52, with G-35).** A condition may carry `appliesTo: "item"` (`{ "id": "bent", "name": "Bent", "appliesTo": "item", "effects": [...], "notes": "−2 to hit until straightened" }`): the GM sets it from the item's menu; the item line shows it beside the name. Repair as a town service comes later (parking lot).
+**Damaged items (G-52, with G-35; spec `pack-tab-item-condition`, loop 10d).** A condition may carry `appliesTo: "item"` (`{ "id": "bent", "name": "Bent", "appliesTo": "item", "effects": { "attack": -2 }, "endsWith": "Straighten it", "next": "broken", "notes": "−2 to hit until straightened" }`): `effects` (`attack`, `damage`, `ac` as whole numbers, `halfDamage: true` rounding up, `minDamage`) change the item's figures while it is on; `endsWith` names its way-back button (else "Repaired"); `next` is the condition it becomes when marked again. The item's owner or the GM marks it from the item's sheet; the item line shows it beside the name. Repair as a town service comes later (parking lot).
 
 **Drop-in places in rules packs (G-58).** `locations` (Adventure packs §2) are allowed in rules and overlay packs, with `parentId` and region optional: an inn with its keeper and secrets as GM notes, its services table and its happenings as `encounterCheck`. Dropping one into a session is designed with the prep space (before M8b).
 

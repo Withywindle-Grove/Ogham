@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the fourth of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-54, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc) and the packs on Francis's PC. The test seams are agreed; sitting B waits for Francis (Further Notes)
+status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the fourth of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-54, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc) and the packs on Francis's PC. The test seams are agreed and sitting B is ruled (Further Notes); the spec is final
 loop: the Pack tab, loop 10d of four (pt-2): item condition. Before it 10a the tab, lists and rules; 10b make, give, reveal, divide and the purse; 10c encumbrance in detail
 parent: #1014
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-2, pt-12, pt-28, pt-53). Read with them: the zine gaps ruling of 2026-11-01 (G-51 materials, G-52 damaged items, `design/rulings/m5b-zine-gaps-2026-11-01.md`), ZS-T10 (materials, longer), ZS-F6 (a weapon's failure by hand until the app rolls dice, G-264), it-1 (an item's own table, G-144, `design/rulings/m5b-item-tables-2026-11-04.md`), the status rulings (who adds and removes a status, 03), mt-37 (the plain ✕)
@@ -33,7 +33,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 
 **Draw…** (G-144). Opens the item's table with the built tapped-table pop-up: the player rolls at the table and taps the row (the app never rolls); the row's words show and nothing is stored; the GM plays out the result in the story (B6, ruled).
 
-**Breaking on use** (G-35). After Use on an item that may break, the toast says so and offers **Mark broken** beside Undo (⚑ B7).
+**Breaking on use** (G-35). After Use on an item that may break, the toast says so and offers **Mark broken** beside Undo (B7, ruled); the player rolls at the table first.
 
 ## User Stories
 
@@ -68,7 +68,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 29. As a player with a firearm, I want its misfire range on its sheet, so that I know when it fails.
 30. As a player with a firearm, I want the misfire range while damp too, so that I know the worse range.
 31. As a player with a thing that may break on use, I want the chance on its sheet, so that I know the risk.
-32. As a player, I want the toast after Use to offer Mark broken, so that I record a break in one tap (⚑ B7).
+32. As a player, I want the toast after Use to offer Mark broken, so that I record a break in one tap (B7).
 33. As a player with a thing that has its own table, I want Draw…, so that I draw from it where the thing is.
 34. As a player, I want Draw… to show the table and let me tap the row I rolled, so that I roll my own dice.
 35. As a player, I want the drawn row's words shown, so that I know what came out (B6: shown, not stored).
@@ -145,7 +145,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 
 **Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (a line's conditions and material, their commands; Home One). No new seam.
 
-**Sitting B** (for Francis; one question at a time, each with a lean):
+**Sitting B** (ruled by Francis 2026-12-10, one card each; B2 corrected by him in words):
 
 - **B1, who marks and ends a condition.** RULED by Francis 2026-12-10, 23:16 UTC (card "Owner and GM", the lean): the item's owner and the GM, as with a character's statuses (03).
 - **B2, a condition's penalty.** RULED by Francis 2026-12-10, 23:19 UTC ("B2b", his correction of the card he tapped): the penalty changes the figure. Pack pass 2 writes each item condition's penalty as numbers (`effects`, below); the attack, damage and AC figures change while the condition is on, and their breakdowns name it ("Bent −1"). A condition with no `effects` keeps its words beside the figure.
@@ -153,7 +153,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **B4, who sets a material.** RULED by Francis 2026-12-10, 23:20 UTC (card "GM, on the item's sheet", the lean): the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
 - **B5, a typed condition.** RULED by Francis 2026-12-10, 23:21 UTC (card "Yes, name and words", the lean): yes, a name and words, as a typed status; it has Repaired as its way back.
 - **B6, what Draw… keeps.** RULED by Francis 2026-12-10, 23:22 UTC (card "Show it, don't store it", the lean): the drawn row shows and is not stored; the GM acts on it in the story.
-- **B7, breaking on use.** Lean: after Use, the toast offers Mark broken beside Undo, only on a thing that may break; the player marks it after rolling at the table.
+- **B7, breaking on use.** RULED by Francis 2026-12-10, 23:23 UTC (card "Toast offers Mark broken", the lean): after Use, the toast offers Mark broken beside Undo, only on a thing that may break; the player marks it after rolling at the table.
 
 **Order** (for `/to-tickets`): the database first (Home One: the line's fields, commands, log rows, the twin), then the readers (item conditions, rule text, way back, material, figures, what can go wrong), then the sheet's parts, the rule pop-up, Mark condition…, Draw…, then the readers of a condition and of a material. It waits for spec 10a's item sheet and spec 10c's load on the integration branch.
 
