@@ -197,11 +197,15 @@ export interface ReminderFields {
   note: string | null;
 }
 
+/** A reminder's own row (FX3-15, #849): what Make and a change of a reminder write (`add_reminder`, `edit_reminder`). */
+const onReminder = (id: string): ChangeTarget => ({ table: 'reminders', id });
+
 /** A new reminder (any time, even mid-session): it starts counting from the clock's time now. */
 export const addReminder = defineCommand({
   name: 'reminder.add',
   target: (input: { campaignId: string; fields: ReminderFields }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, made: Reminder) => onReminder(made.id),
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('add_reminder', {
@@ -225,6 +229,7 @@ export const editReminder = defineCommand({
   name: 'reminder.edit',
   target: (input: { campaignId: string; reminder: Reminder; changes: Partial<ReminderFields> & { active?: boolean } }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => onReminder(input.reminder.id),
   run: (db, _user, input) => {
     const c = input.changes;
     const changes: Record<string, unknown> = {};

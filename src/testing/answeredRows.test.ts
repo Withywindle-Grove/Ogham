@@ -12,6 +12,7 @@ import { CLOCK_AND_SESSION_ROW_CASES } from './answeredRows/clockAndSessions.ts'
 import { INVENTORY_ROW_CASES } from './answeredRows/inventory.ts';
 import { PLACE_ROW_CASES } from './answeredRows/places.ts';
 import { REQUEST_ENCOUNTER_CHECK_ROW_CASES } from './answeredRows/requestsEncountersChecks.ts';
+import { SCENE_AND_CAMPAIGN_ROW_CASES } from './answeredRows/sceneAndCampaign.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
 const CASES: RowCase[] = [
@@ -21,6 +22,7 @@ const CASES: RowCase[] = [
   ...PLACE_ROW_CASES,
   ...REQUEST_ENCOUNTER_CHECK_ROW_CASES,
   ...CAMP_TRAVEL_GROUP_ROW_CASES,
+  ...SCENE_AND_CAMPAIGN_ROW_CASES,
 ];
 
 const registry = createAppRegistry();

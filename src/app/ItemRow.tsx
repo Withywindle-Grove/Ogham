@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { chargeUnitOf, spendOneWords } from '../core/chargeUnit.ts';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { chargesOf, type ChargeRules } from '../modules/inventory/charges.ts';
 import { useSpendCharge } from './spendCharge.ts';
@@ -24,7 +24,7 @@ import { atHandAction, isWeapon, markerOf, packRowLine, rowWeight, shownName, st
 import { itemRowParts } from './placeLinesAtHand.ts';
 import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
-import { undoRunResult } from './undoWords.ts';
+import { keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
@@ -269,10 +269,10 @@ export function ItemRow({
   // The weapon's sheets (ah-1, ah-3): Attack's, the mode sheet, and a blocked Attack's when the mode's stack is spent.
   const [sheet, setSheet] = useState<'attack' | 'modes' | 'spent' | null>(null);
   const modes = modeView && hasModeButton(modeView.modes) ? modeView : null;
-  /** Undo from a toast: the log's Undo of this person's newest change of that kind on that line (#711), not another row's. */
-  const undoNewest = (type: string, lineId: string = line.id) => () =>
+  /** Undo from a toast: the log's Undo of this person's newest change of that kind on the row its command answered (#711, FX3-15). */
+  const undoNewest = (type: string, on: ChangeTarget | null) => () =>
     void run(async () => {
-      return undoRunResult(await undoLatest(registry, db, user, campaign.id, type, { table: 'inventory_lines', id: lineId }));
+      return undoRunResult(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, type, row), on));
     });
   /**
    * Use one up (Fire, Drink, Eat, Use): its own command, `item.use` (Design on #552), logged in the same words as the
@@ -287,11 +287,12 @@ export function ItemRow({
     // weapon's default is stored in the same request so it doesn't slide on to the next kind; one Undo brings back both.
     const spentMode = target !== line && left === 0 && modeView !== null;
     const keep = spentMode && modeView && !modeView.chosen && modeView.mode ? { keepModeOf: { id: line.id, modeId: modeView.mode.id } } : {};
-    const done = await run(() => runCommand(registry, db, user, useItem, { line: { id: target.id, carrier, version: target.version }, of: target.qty, verb: word, ...keep }));
+    const used = keepingRow(() => runCommand(registry, db, user, useItem, { line: { id: target.id, carrier, version: target.version }, of: target.qty, verb: word, ...keep }));
+    const done = await run(used.write);
     if (!done) return;
     const said = usedWords(word, target.name, target.details, left);
     const spent = spentMode && modeView ? `. ${modeLine({ ...modeView, engaged: false, why: 'spent' })}` : '';
-    toast({ text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${spent}`, onUndo: undoNewest('item.use', target.id) });
+    toast({ text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${spent}`, onUndo: undoNewest(useItem.name, used.row()) });
   }
   /**
    * Wield (ah-2): in hand at once, through the item sheet's own equip check: a class that can't hold it says why; a
@@ -317,9 +318,10 @@ export function ItemRow({
     }
     // Two weapons in hand while they fit two hands (fx3-11); otherwise the others are put away in the same change.
     const putAway = putAwayOnWield(line, lines).map((l) => ({ id: l.id, version: l.version }));
-    const done = await run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }));
+    const equipped = keepingRow(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }));
+    const done = await run(equipped.write);
     if (!done) return;
-    toast({ text: [`${shownName(line.name)} in hand`, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest('inventory.equip') });
+    toast({ text: [`${shownName(line.name)} in hand`, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest(equipItem.name, equipped.row()) });
   }
   // The Player tab's At hand (tfh-1 to tfh-5, page M2): a row's name opens the short At hand pop-up, not the item's
   // sheet with its details; a weapon's name and its Attack open the same one. The Pack tab keeps the item's sheet and
@@ -360,8 +362,9 @@ export function ItemRow({
     }
     setSheet(null);
     if (modeView.chosen && modeView.mode?.id === modeId) return;
-    const done = await run(() => runCommand(registry, db, user, setWeaponMode, { line: ref, modeId }));
-    if (done) toast({ text: `${shownName(line.name)}: ${picked.name}`, onUndo: undoNewest('item.setMode') });
+    const set = keepingRow(() => runCommand(registry, db, user, setWeaponMode, { line: ref, modeId }));
+    const done = await run(set.write);
+    if (done) toast({ text: `${shownName(line.name)}: ${picked.name}`, onUndo: undoNewest(setWeaponMode.name, set.row()) });
   }
   const pinned = line.pinned && carrier.actorId !== null;
   // The pop-up's top (tfh-1, tfh-3): a weapon's whole Attack view (page M2, frame M2l: "all of the Attack view stays"),

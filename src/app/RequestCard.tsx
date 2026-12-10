@@ -15,7 +15,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { isGm, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type CameBack, type ChangeTarget } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { activityModifierWords } from '../modules/expedition/activities.ts';
 import { depthWords } from '../modules/expedition/dungeonExit.ts';
 import { recordCheck } from '../modules/expedition/reminderPlay.ts';
@@ -180,7 +180,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     const words = request.kind === 'sell' ? (accept ? `Sold for ${price}` : 'Declined the offer') : accept ? `Bought for ${price}: it's in your pack` : 'Left it';
     // runCommand never throws and each failure is shown, so the toast can let go of the promise.
     const undoReply = async () => {
-      const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, replyRequest.name, done.on));
+      const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, replyRequest.name, row), done.on));
       if (notUndone) show({ text: notUndone, error: true });
       else setSeen((s) => s.filter((id) => id !== request.id));
       reread();
@@ -372,7 +372,7 @@ export function GmRequestCard({
 
   /** The log's own Undo of this GM's newest event of a command on one row (#711): why nothing was undone, or null. */
   async function undoNewest(command: string, on: ChangeTarget | null) {
-    return whyNotUndone(await undoLatest(registry, db, user, campaign.id, command, on));
+    return whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, command, row), on));
   }
 
   async function enterFor(entry: EscapeEntry) {
@@ -694,10 +694,11 @@ export function GmBasePickCard({
       return onChanged();
     }
     onChanged();
-    toast({ text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`, onUndo: () => void undoPick() });
+    const on = answeredRow(result);
+    toast({ text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`, onUndo: () => void undoPick(on) });
   }
-  async function undoPick() {
-    await undoLatest(registry, db, user, line.campaignId, 'inventory.setBaseArmour', { table: 'inventory_lines', id: line.id });
+  async function undoPick(on: ChangeTarget | null) {
+    await undoAnswered((row) => undoLatest(registry, db, user, line.campaignId, 'inventory.setBaseArmour', row), on);
     onChanged();
   }
   return (

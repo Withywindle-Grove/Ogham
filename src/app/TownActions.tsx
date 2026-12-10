@@ -20,7 +20,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
 import { inTownOrder, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
@@ -155,7 +155,7 @@ export function TownActions(props: TownActionsProps) {
 
   /** The log's own Undo of this player's newest change of a command on the request it answered (#711, FX3-15); each failure is shown. */
   async function undoNewest(command: string, on: ChangeTarget | null) {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, command, on));
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, command, row), on));
     if (notUndone) show({ text: notUndone, error: true });
     reread();
   }

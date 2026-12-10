@@ -39,7 +39,7 @@ import { ButtonRow, SourceLine } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import './EncounterRun.css';
 
 export interface EncounterRunProps {
@@ -95,7 +95,7 @@ interface Logged {
 }
 
 /** Undoes one answer's own line (not the GM's newest of its kind, which may be another card's: review of #647, F4). */
-const undoAnswer = (db: Db, user: CurrentUser, campaignId: string, answer: Logged) => undoLatest(registry, db, user, campaignId, answer.command, answer.on);
+const undoAnswer = (db: Db, user: CurrentUser, campaignId: string, answer: Logged) => undoAnswered((on) => undoLatest(registry, db, user, campaignId, answer.command, on), answer.on);
 
 export function EncounterRun({ db, user, campaignId, encounterId, run, steps, otherName, onEnd, onChanged, party = null }: EncounterRunProps) {
   const show = useToast();
