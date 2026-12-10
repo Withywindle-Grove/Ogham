@@ -140,7 +140,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 **DM6. Reveal and the players' map** (dxa-2, dxa-21, P-5, P-9, dxa-15 item 3; 82-2 P, 82-4, 82-6)
 - Revealed squares per campaign per level (a migration): a room's outline, a whole level, or another level. Commands `map.reveal` and `map.hide` (the GM's; logged; Undo). A revealed level counts as known to players.
 - The players' level buttons: the levels with a campaign place (visited) or anything revealed, in the pack's order.
-- The players' map: explored ∪ revealed squares of the picture, doors found or not secret, no key, no trap, the marker of their own group. **The picture players receive must not hold unexplored parts** (rule 5): see "For sitting B", ⚑ 1.
+- The players' map: explored ∪ revealed squares of the picture, doors found or not secret, no key, no trap, the marker of their own group. **The picture players receive must not hold unexplored parts** (rule 5): the GM's device uploads a masked copy (sb-1).
 - Players' view on the GM's map draws the players' map from the same reader, on the GM's screen only; the switch is not stored.
 
 **DM7. Ways between levels** (dxa-3, P-6; 82-5)
@@ -179,7 +179,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 **Seams** (agreed by Francis on 2026-12-10, 15:10 UTC: "Yes, the four seams"): as `dungeon-turn` (four existing seams, no new one).
 
 **For sitting B** (⚑, one at a time)
-- ⚑ 1 How the players' picture keeps unexplored parts off their device (rule 5). Recommended: the GM's device makes the players' copy of the level's picture with every unexplored square painted dark, and uploads it after each change of explored or revealed squares (a short wait gathers several); players read only that copy. Other options: cut the picture into tiles of a few squares (cheaper, but a tile can show a sliver of a neighbouring room); or accept the whole picture on players' devices (breaks rule 5).
+- sb-1 (⚑ 1, Francis 2026-12-10, card "GM's device sends a masked copy"): the GM's device makes the players' copy of the level's picture with every unexplored square painted dark, and uploads it after each change of explored or revealed squares (a short wait gathers several); players read only that copy, never the original.
 - ⚑ 2 The caller's path: a new request kind, or the scene loop's `moveOn` ask carrying a path. Recommended: the scene loop's kind with a path, one ask type for "the caller asks to move".
 
 **Order.** DM1 and DM2 first (pure; no migration). DM3 to DM6's migration (Home One), then DM3 and DM4; DM5 after DM4; DM6 after DM5; DM7 and DM9 after DM4; DM8 after the scene loop's caller's ask is on `main` and after DM4. Builds wait for `dungeon-turn`, fixes loop 3 (`MapParts.tsx`, FX3-6) and the scene loop (Move on's parts) on `main`.
