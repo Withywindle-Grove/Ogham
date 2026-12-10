@@ -18,8 +18,22 @@ export interface CurrentUser {
   retired?: readonly string[];
 }
 
+/** The one row a change is on: its table and id, as the log keeps them (`events.target_table`, `target_id`). */
+export interface ChangeTarget {
+  table: string;
+  id: string;
+}
+
 export type CommandResult<T> =
-  | { ok: true; value: T }
+  | {
+      ok: true;
+      value: T;
+      /**
+       * The row that holds the event the command wrote, for its Undo (FX3-15, #866): present only on a command that
+       * declares it (`Command.wrote`); null when it changed no row.
+       */
+      target?: ChangeTarget | null;
+    }
   | {
       ok: false;
       /** 'stale': saved from an old copy, refused (STALE); show the latest and let the person try again. */
@@ -66,6 +80,11 @@ export interface Command<Input, Target, Output> {
   change?(input: Input): StoreChange | null;
   /** The row and version its answer carries, for a queued versioned tap behind it. */
   answered?(output: Output): { key: string; version: number } | null;
+  /**
+   * The row that holds the event it wrote (FX3-15, #866), from its input and its answer; null when it changed none.
+   * runCommand puts it on the ok result as `target`, so a toast's Undo takes back this change, not another row's.
+   */
+  wrote?(input: Input, output: Output): ChangeTarget | null;
 }
 
 /** Helps TypeScript infer a command's types from its definition. */
@@ -82,6 +101,8 @@ export interface CommandRegistry {
   register(command: AnyCommand): void;
   has(name: string): boolean;
   names(): string[];
+  /** The commands that answer the row they wrote (`Command.wrote`), sorted. */
+  rowNames(): string[];
   /** A command's log level ("simple" unless it says otherwise); undefined if there's no such command. */
   logLevel(name: string): LogLevel | 'none' | undefined;
   /** can(user, command, target): may this user run this command on this target? */
@@ -97,6 +118,7 @@ export function createRegistry(): CommandRegistry {
     },
     has: (name) => commands.has(name),
     names: () => [...commands.keys()].sort(),
+    rowNames: () => [...commands.values()].filter((c) => c.wrote).map((c) => c.name).sort(),
     logLevel: (name) => (commands.has(name) ? (commands.get(name)!.log ?? 'simple') : undefined),
     can(user, commandName, target) {
       const command = commands.get(commandName);
@@ -195,6 +217,8 @@ async function send<Input, Target, Output>(
     try {
       const result = await command.run(tagged, user, input, seenVersion === undefined ? { requestId } : { requestId, seenVersion });
       done = result.ok;
+      // The row it wrote, for its Undo (FX3-15): only a command that declares it says it.
+      if (result.ok && command.wrote) return { ...result, target: command.wrote(input, result.value) };
       return withRequest(result, requestId);
     } finally {
       // Not done (refused, failed, or no answer): its lines, should they still come, reload the screens as before.

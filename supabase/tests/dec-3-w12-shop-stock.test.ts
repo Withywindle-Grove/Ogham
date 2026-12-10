@@ -128,7 +128,7 @@ describe('who reads the day\'s stock (hard rule 5; w12-1)', () => {
     expect(await set(LANTERN, 'in')).toMatchObject({ ok: true });
     expect(await set(ROPE, 'out')).toMatchObject({ ok: true });
     expect(await set(EEL_TRAP, 'in')).toMatchObject({ ok: true });
-    expect(await reset([EEL_TRAP])).toMatchObject({ ok: true, value: 1 });
+    expect(await reset([EEL_TRAP])).toMatchObject({ ok: true, value: { count: 1 } });
     expect(await answersAs(world.gm)).toEqual([[EEL_TRAP, 'undecided'], [LANTERN, 'in'], [ROPE, 'out']]);
     for (const player of [world.playerA, world.playerB]) {
       expect(await answersAs(player)).toEqual([]);
@@ -201,7 +201,7 @@ describe('set, reset and Undo', () => {
 
   // Purpose: reset puts the listed things back on undecided; Undo restores the answers it cleared.
   it('reset and Undo', async () => {
-    expect(await reset([LANTERN, ROPE])).toMatchObject({ ok: true, value: 2 });
+    expect(await reset([LANTERN, ROPE])).toMatchObject({ ok: true, value: { count: 2 } });
     expect((await answersAs(world.gm)).filter(([id]) => id === LANTERN || id === ROPE)).toEqual([[LANTERN, 'undecided'], [ROPE, 'undecided']]);
     expect(await answersAs(world.playerA)).toEqual([]);
     expect(await undoLast('stock.reset')).toMatchObject({ ok: true });
@@ -255,7 +255,7 @@ describe('a new day, and what a player reads', () => {
     expect(await readIn(world.playerA, DAY, [LANTERN, EEL_TRAP])).toEqual([EEL_TRAP, LANTERN].sort());
     expect(await set(LANTERN, 'out', DAY)).toMatchObject({ ok: true });
     expect(await set(EEL_TRAP, 'in', DAY)).toMatchObject({ ok: true });
-    expect(await reset([EEL_TRAP], DAY)).toMatchObject({ ok: true, value: 1 });
+    expect(await reset([EEL_TRAP], DAY)).toMatchObject({ ok: true, value: { count: 1 } });
     expect(await set(ROPE, 'out', DAY)).toMatchObject({ ok: true });
     expect(await readIn(world.playerA, DAY, [LANTERN, EEL_TRAP, ROPE])).toEqual([]);
     // ROPE's default flips to "always" (its pack entry changed): the GM's out still wins.
