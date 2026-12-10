@@ -62,6 +62,7 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-35 | 84-N2, the penalty lines: "Text should be larger so it's easy to read - this should be considered by the final draft and impeccable audit, as an early mockup this is fine" | Build note for the spec: the patron pop-up's lines (and every pop-up line of this loop) take the larger reading size; the final draft and the impeccable audit check it. The mockup stays as drawn |
 | mt-36 | 84-N1b: "We'll want the full information about the Patron from the source pack ([the zine pack] and Homebrew, today) displayed on tap with verabtim text and book formatting" | A tap on the patron's name or mask, or "Full entry ›", opens the patron's whole entry from its pack, word for word, in book format, with its source line (84-N4). Today's sources: the zine pack and homebrew |
 | mt-37 | 84-N4, the ✕: "no circle around the X, otherwise approved" | Pop-ups on this page close with a plain ✕, no disc; the 44 px target stays. 84-N approved 2026-12-10 (N1 to N4) |
+| mt-38 | Critique findings 1 to 6: "all of them" | 1: rule boxes use the Notice look, a full box with no side bar (84-C, D, E). 2: only a spell that puts a condition on someone asks "on whom?"; every other spell casts at once with its toast and Undo (84-F2). 3 and 6 were already fixed (mt-15; the reversed name on the line under, 84-A1). 4: the Others row reads "Others: 3 bog lurkers", no tick, words for the GM (84-F2). 5: the pin is the built star icon, filled when pinned (every spell row). Applied to page 84 |
 
 ## ⚑ Open
 

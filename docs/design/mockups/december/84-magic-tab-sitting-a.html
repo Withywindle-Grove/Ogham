@@ -235,7 +235,7 @@
   .bsub { font-weight:var(--weight-bold); font-size:var(--text-20); margin:var(--space-3) 0 var(--space-1); }
   .bline { margin:0 0 var(--space-2); } .bline b { color:var(--accent); }
   .src { font-size:var(--text-14); color:var(--muted); margin-top:var(--space-3); }
-  .need { border-left:var(--line-selected) solid var(--control); padding:var(--space-1) var(--space-3); margin:var(--space-3) 0; background:var(--surface); border-radius:0 var(--radius) var(--radius) 0; }
+  .need { border:var(--line-control) solid var(--rule); padding:var(--space-2) var(--space-3); margin:var(--space-3) 0; background:var(--surface); border-radius:var(--radius); }
   .step2 { display:inline-flex; align-items:center; border:var(--line-control) solid var(--control); border-radius:var(--radius); overflow:hidden; flex:none; }
   .step2 span { min-width:var(--tap); height:var(--tap); display:flex; align-items:center; justify-content:center; background:var(--button-fill); font-weight:var(--weight-bold); }
   .step2 span.v { background:var(--popup); font-family:var(--font-heading); font-size:var(--text-20); }
@@ -337,14 +337,14 @@
     </div>
     <div>
       <div class="sec">Level 1 · 3 a day</div>
-      <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Glimmer</b> <span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span><span class="meta2">5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
-      <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
-      <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Ward of the fen</b></s><span class="meta2">cast</span></div></div>
+      <div class="lrow"><span class="pinx on"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>Glimmer</b> <span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span><span class="meta2">5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n" style="color:var(--muted)"><s><b>Ward of the fen</b></s><span class="meta2">cast</span></div></div>
       <div class="sec">Level 2 · 2 a day</div>
-      <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Unmake fear</b><span class="meta2">⇄ memorised as Make fear · 1 turn · 60 ft · save</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
-      <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Phantom lantern</b></s><span class="meta2">cast · running</span></div></div>
+      <div class="lrow"><span class="pinx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>Unmake fear</b><span class="meta2">⇄ memorised as Make fear · 1 turn · 60 ft · save</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n" style="color:var(--muted)"><s><b>Phantom lantern</b></s><span class="meta2">cast · running</span></div></div>
       <div class="sec">Level 3 · 1 a day</div>
-      <div class="lrow"><span class="pinx">☆</span><div class="n"><b>The long lantern</b><span class="meta2">1 night · 50 ft · concentration</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>The long lantern</b><span class="meta2">1 night · 50 ft · concentration</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
     </div>
   </div>
 </div></div></div>
@@ -367,9 +367,9 @@
     </div>
     <div>
       <div class="sec">Level 1 · 2 a day</div>
-      <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Mend wounds</b> <span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberG)"/><circle cx="12" cy="12" r="5" fill="#C9872A"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberG)"/><circle cx="12" cy="12" r="5" fill="#C9872A"/></svg></span><span class="meta2">⇄ or Open wounds, chosen at the cast · instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+      <div class="lrow"><span class="pinx on"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>Mend wounds</b> <span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberG)"/><circle cx="12" cy="12" r="5" fill="#C9872A"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberG)"/><circle cx="12" cy="12" r="5" fill="#C9872A"/></svg></span><span class="meta2">⇄ or Open wounds, chosen at the cast · instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
       <div class="sec">Level 2 · 1 a day</div>
-      <div class="lrow"><span class="pinx">☆</span><div class="n" style="color:var(--muted)"><s><b>Hold the wicked</b></s><span class="meta2">cast</span></div></div>
+      <div class="lrow"><span class="pinx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n" style="color:var(--muted)"><s><b>Hold the wicked</b></s><span class="meta2">cast</span></div></div>
     </div>
   </div>
 </div></div></div>
@@ -463,7 +463,7 @@
 <div class="row">
 <div><p class="cap">84-F1 · The spell in book format; what casting needs; its effect; Cast, which way for a reversible spell</p>
 <div class="crop light lin"><div class="popup">
-  <div class="phead"><span class="bname" style="flex:1">Unmake fear</span><span class="pinx">☆</span><span class="x2">✕</span></div>
+  <div class="phead"><span class="bname" style="flex:1">Unmake fear</span><span class="pinx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="x2">✕</span></div>
   <p class="bline"><b>Level</b> 2, arcane · <b>Range</b> 60 ft · <b>Duration</b> 1 turn · <b>Save</b> vs spells</p>
   <p class="bline">A held breath of courage spreads from the caster. Each ally in range shakes off one fear. <i>(Invented words.)</i></p>
   <div class="bsub">Reversed: Make fear</div>
@@ -474,13 +474,13 @@
   <p class="src">From your setting’s rules: p. 9.</p>
   <div class="pfoot"><span class="l">Memorised as Make fear</span><span class="btn stack"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
 </div></div></div>
-<div><p class="cap">84-F2 · After Cast: who it reaches. Party members by their circles; others in words until the combat loop</p>
+<div><p class="cap">84-F2 · After Cast, only for a spell that puts a condition on someone (finding 2): who it reaches. Party members by their circles; others in words until the combat loop</p>
 <div class="crop light lin"><div class="popup">
   <div class="phead"><div class="ptitle">Make fear: on whom?</div><span class="x2">✕</span></div>
   <div class="q">Party</div>
   <div class="circs"><div class="c"><span class="circ">P</span>Pell</div><div class="c"><span class="circ">T</span>Tamsin</div><div class="c"><span class="circ">A</span>Aldo</div></div>
   <div class="q">Others</div>
-  <div class="lrow"><div class="n"><b>3 bog lurkers</b><span class="meta2">Frightened, 1 turn, if they fail their save. Your GM rolls</span></div><span class="sub2">✓</span></div>
+  <div class="lrow"><div class="n"><b>Others: 3 bog lurkers</b><span class="meta2">Frightened, 1 turn, if they fail their save. Words for your GM, who rolls</span></div></div>
   <div class="pfoot"><span class="l">Nothing changes on a sheet for others yet</span><span class="btn pri">Cast</span></div>
   <div class="toast tc" style="margin-top:var(--space-3)"><span class="disc">✓</span><div class="w"><div class="t1">Make fear cast</div><div class="t2">3 bog lurkers save or flee. Your GM sees it</div></div><span class="ub" style="font-weight:var(--weight-bold);text-decoration:underline">Undo</span><span class="bar"></span></div>
 </div></div></div>
@@ -654,8 +654,8 @@
     <div class="row2 eq full" style="grid-column:1/-1;align-self:center"><span class="btn small">Magic rules</span><span class="btn small">Spell lists</span></div>
   </div></div>
   <div><div class="sec">Level 1 · 3 a day</div>
-    <div class="lrow"><span class="pinx on">★</span><div class="n"><b>Glimmer</b> <span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span><span class="meta2">5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
-    <div class="lrow"><span class="pinx">☆</span><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+    <div class="lrow"><span class="pinx on"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>Glimmer</b> <span class="pips"><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg><svg class="emb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="url(#emberA)"/><circle cx="12" cy="12" r="5" fill="#3A78C2"/></svg></span><span class="meta2">5 turns · 30 ft</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
+    <div class="lrow"><span class="pinx"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="n"><b>Reed whisper</b><span class="meta2">instant · touch</span></div><span class="btn stack cast"><span class="gi" data-gi="magic-palm"></span>Cast</span></div>
   </div></div>
 </div></div>
 <div><p class="cap">84-P2 · Memorise, dark: the sheet from the foot</p>
@@ -686,7 +686,7 @@
 <div class="flagbox" id="critique"><h3>Critique (impeccable critique, by hand on the drawings; 10 Dec)</h3>
 <p><b>Heuristics, 0 to 4:</b> status 3 (memory, rest and running spells show); your words 4 (the book's own words, no app terms); control and freedom 3 (Undo on cast and on a book's state; a two-step cast for a spell with targets); consistency 3; error prevention 3 (the book not at hand and disfavour say why before you choose); recognition 4; efficiency 3; minimal 3; recovery 3; help 4 (the chapter a tap away). <b>Total 33 of 40.</b></p>
 <p><b>Already fixed on this page:</b> the level and list filters were 36 px high; they are 44 px now. "Mark lost or captured…" was drawn in the danger red; it has Undo, so it is a plain button now.</p>
-<p><b>Findings for you to pick by number:</b></p>
+<p><b>Findings (all taken by Francis, mt-38, applied):</b></p>
 <ol>
   <li><b>The rule boxes</b> (84-C, D, E: "Ready after your next rest…") have a bar down one side. Fix: use the app's Notice look, a full box with no side bar.</li>
   <li><b>Two taps for every cast with targets</b> (84-F2). Fix: only a spell that puts a condition on someone asks "on whom?"; every other spell casts at once with its toast and Undo, as today.</li>
