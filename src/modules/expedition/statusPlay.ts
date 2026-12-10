@@ -752,6 +752,8 @@ export const addStatus = defineCommand({
   name: 'status.add',
   target: (input: { target: StatusTarget; status: NewStatus }) => input.target,
   allowed: mayAdd,
+  // The first status it put on or added to (FX3-15, #941): one request, so Undo there takes back every character's.
+  wrote: (_input, rows: CharacterStatus[]) => (rows[0] ? onStatus(rows[0].id) : null),
   run: (db, _user, input) => statusRows(db.rpc('add_status', addArgs(input, input.status.condition ? 'condition' : 'typed'))),
 });
 
@@ -768,6 +770,9 @@ export const pushOn = defineCommand({
 
 type StatusChange = { character: Character; status: CharacterStatus };
 
+/** The status's own row, which holds the event of a change to it (FX3-15, #941). */
+const onStatus = (id: string) => ({ table: 'character_statuses', id });
+
 async function statusRow(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>): Promise<CommandResult<CharacterStatus>> {
   const { data, error } = await call;
   if (error) return fromError(error);
@@ -780,6 +785,7 @@ export const removeStatus = defineCommand({
   name: 'status.remove',
   target: (input: StatusChange) => input.character,
   allowed: mayChangeStatus,
+  wrote: (input) => onStatus(input.status.id),
   run: (db, _user, input) => statusRow(db.rpc('remove_status', { status: input.status.id, seen_version: input.status.version })),
 });
 
@@ -788,6 +794,7 @@ export const stepStatus = defineCommand({
   name: 'status.step',
   target: (input: StatusChange & { step: 1 | -1 }) => input.character,
   allowed: mayChangeStatus,
+  wrote: (input) => onStatus(input.status.id),
   run: (db, _user, input) => statusRow(db.rpc('step_status', { status: input.status.id, step: input.step, seen_version: input.status.version })),
 });
 
@@ -800,6 +807,8 @@ export const setStatusTime = defineCommand({
   name: 'status.setTime',
   target: (input: StatusChange & { secondsLeft: number }) => input.character,
   allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  // A secret timer's time is kept in the GM's table (…_m5b_status_time.sql): its row, of the same id, holds the change.
+  wrote: (input) => (input.status.secret ? { table: 'status_secrets', id: input.status.id } : onStatus(input.status.id)),
   run: (db, _user, input) => statusRow(db.rpc('set_status_time', { status: input.status.id, seconds_left: input.secondsLeft })),
 });
 

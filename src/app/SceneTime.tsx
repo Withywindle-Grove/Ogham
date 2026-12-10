@@ -3700,7 +3700,8 @@ function FullRestPanel({
                 show({
                   text: heal ? `Healed ${amount}, HP ${hp}` : `Took ${amount} damage, HP ${hp}`,
                   onUndo: async () => {
-                    await undoLatest(registry, db, user, campaign.id, 'character.setHp', { table: 'actors', id: healing.ref.id });
+                    // The row the command answers (FX3-15, #941).
+                    if (saved.target) await undoLatest(registry, db, user, campaign.id, 'character.setHp', saved.target);
                   },
                 });
             }}

@@ -8,7 +8,7 @@
 // toast's second line is the split (R7), its Undo the log's (a reversing event, so the source and the end come back
 // too); a typed figure sets hit points only, and the pop-up says the bonus stays (R2).
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { KeptBonusHp } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange } from '../core/undo.ts';
@@ -117,7 +117,7 @@ export function HpInPlace({
   // once sent with the bonus, its write and that write's event (its Undo is the log's).
   // A burst begun while the bonus's end was unread leaves the band alone throughout (`unread`).
   // Its toast's id, so a refusal turns that toast (pst-1).
-  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; eventId?: string | null; toastId?: number };
+  type Burst = { start: number; startBonus: number; unread: boolean; fromBonus: number; fromHp: number; timer: ReturnType<typeof setTimeout>; sent?: Promise<boolean>; target?: ChangeTarget | null; eventId?: string | null; toastId?: number };
   const burstRef = useRef<Burst | null>(null);
   // Writes on their way (fix-hp-remount-race): while one is, the figure shown is newer than the character passed in.
   const outRef = useRef(0);
@@ -156,8 +156,10 @@ export function HpInPlace({
       return false;
     }
     // The write's own event, kept for its Undo (as the caller's toast in MarchingOrder keeps its own).
-    if (tookBonus) {
-      const found = await findLatestChange(db, character.campaignId, setHp.name, user.id, { table: 'actors', id: character.id });
+    // The row the command answers (FX3-15, #941).
+    burst.target = result.target ?? null;
+    if (tookBonus && burst.target) {
+      const found = await findLatestChange(db, character.campaignId, setHp.name, user.id, burst.target);
       burst.eventId = found.kind === 'found' ? found.eventId : null;
     }
     onSaved?.();
@@ -228,7 +230,8 @@ export function HpInPlace({
       void sending(
         (async () => {
           if (!(await mine.sent)) return null;
-          const eventId = mine.eventId ?? (await findLatestChange(db, character.campaignId, setHp.name, user.id, { table: 'actors', id: character.id }).then((f) => (f.kind === 'found' ? f.eventId : null)));
+          const on = mine.target;
+          const eventId = mine.eventId ?? (on ? await findLatestChange(db, character.campaignId, setHp.name, user.id, on).then((f) => (f.kind === 'found' ? f.eventId : null)) : null);
           if (!eventId) return { ok: false as const, message: "Couldn't undo that. Check your connection and try again." };
           return runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id });
         })(),
