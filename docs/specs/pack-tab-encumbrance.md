@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the third of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed; sitting B waits for Francis (Further Notes)
+status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the third of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed and sitting B is ruled (Further Notes); the spec is final
 loop: the Pack tab, loop 10c of four (pt-2): encumbrance in detail. Before it 10a the tab, lists and rules, and 10b make, give, reveal, divide and the purse; after it 10d item condition
 parent: #1013
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-2, pt-11, pt-26, pt-27, pt-34, pt-35, pt-39, pt-40, pt-41, pt-42, pt-43, pt-45, pt-49, pt-53, pt-54). Read with them: ga-1 (slot bands, 2026-11-03), of-1 (an option that extends another's choices, 2026-11-03), of-6 (the band that sets the speed), eq-5 (a bag that weighs by its fill), eq-6 (`carryBonus`), eq-3 (the GM's Carrying treasure switch), bq3-9 (what counts as treasure), tfb-4 and fb-3 (the burden pop-up as built), fx2-15 and fx2-17 (the heading and the level names)
@@ -86,7 +86,7 @@ A player who opens the load sees a sentence and a table. The table says where th
 41. As a player whose STR is low, I want the variant to lower my limits when the rule says so, so that it is fair both ways.
 42. As a player over either band's most, I want to be told I cannot move, so that I drop something.
 43. As a player with slot bands from a homebrew pack, I want the same two tiles, so that every two-band rule reads alike.
-44. As a player in armour mode, I want the pop-up in the same format, so that every mode reads alike (⚑ B6).
+44. As a player in armour mode, I want the pop-up in the same format, so that every mode reads alike (B6).
 45. As a GM, I want the Carrying treasure switch to stay, so that I can still overrule the pack in armour mode.
 46. As a GM, I want the party's load words in the scene and on travel to count coin too, so that the pace is right.
 47. As a player, I want my speed on the full sheet and the Player tab to count coin too, so that every screen agrees.
@@ -135,12 +135,12 @@ A player who opens the load sees a sentence and a table. The table says where th
 
 ### Not changed
 
-- Armour mode's table and the Carrying treasure switch (eq-3), except as ⚑ B6 says. The containers' own fill bars (spec 10a). The weight column and sort (spec 10a). Retainers', followers' and pack animals' loads (later). The zine's enhanced strength above 18 (extra coin load; its own rule, not drawn).
+- Armour mode's table and the Carrying treasure switch (eq-3), which take 85-H1's parts (B6): the movement table with the L5 row, What makes it with Give and Drop, the source; the table keeps its columns. The containers' own fill bars (spec 10a). The weight column and sort (spec 10a). Retainers', followers' and pack animals' loads (later). The zine's enhanced strength above 18 (extra coin load; its own rule, not drawn).
 
 ## Testing Decisions
 
 - A good test checks what a player sees or what the load is, from the outside: the rows of the pop-up, the number, the band, the speed. Not how the parts are built.
-- **Seam A, the readers** (Vitest): the pop-up's parts for each mode (coin, slot, slot bands, the item-based rule, armour as ⚑ B6 rules), the turn and round split ("120’ (40’)", "120 ft", "30 per round", none), What makes it adding up to the load (sealed bags, bags by fill, stacks, containers), the purse in each mode (0, 99, 100, 101, 999,999 coins), the strength adjustment (+2, 0, −1; the packed band only), G-101's join with an invented setting and overlay. Prior art: `src/modules/inventory/encumbrance.test.ts`, `src/app/burdenStack.test.ts`, `src/app/loadMethod.test.ts`, `src/app/optionDefaultLoad.test.ts`.
+- **Seam A, the readers** (Vitest): the pop-up's parts for each mode (coin, slot, slot bands, the item-based rule, armour and one-list slots with 85-H1's parts, B6), the turn and round split ("120’ (40’)", "120 ft", "30 per round", none), What makes it adding up to the load (sealed bags, bags by fill, stacks, containers), the purse in each mode (0, 99, 100, 101, 999,999 coins), the strength adjustment (+2, 0, −1; the packed band only), G-101's join with an invented setting and overlay. Prior art: `src/modules/inventory/encumbrance.test.ts`, `src/app/burdenStack.test.ts`, `src/app/loadMethod.test.ts`, `src/app/optionDefaultLoad.test.ts`.
 - **Seam B, the drawn screens** (Testing Library): the pop-up as 85-H1 and 85-H2 draw it, the highlighted row, Give and Drop with Undo, the purse row only for its player and the GM, read-only in creation. Prior art: `src/app/burdenPopUp.test.tsx`, `src/app/burdenTile.test.tsx`, `src/app/loadSummary.test.tsx`, `src/app/packLoad.test.tsx`.
 - **Seam C, the real browser** (WebKit layout suite): the pop-up at 375 px, tablet and PC, light and dark, the long name, the over row, the two tiles stacked on the phone. Pictures beside 85-H1 and 85-H2 in each ticket's `pr-text.md`.
 - **Seam D, the database** (Home One): the twin counts coin and the strength adjustment as the app does; a purse change records the tier again; another player reads only the word. Prior art: `supabase/tests/` load tests and the twin-check.
@@ -158,14 +158,14 @@ A player who opens the load sees a sentence and a table. The table says where th
 
 **Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (the load twin counts the purse and strength; Home One). No new seam.
 
-**Sitting B** (for Francis; one question at a time, each with a lean):
+**Sitting B** (ruled by Francis 2026-12-10, one card each, plus B3 in words):
 
 - **B1, an item's count under the item-based rule.** RULED by Francis 2026-12-10, 21:56 UTC (card "Pack first, then a default", the lean): the pack writes a count (`slots`) where the zine's table gives one; an item with none counts 1, 2 when it needs two hands, heavy armour 2, and 0 when it is "small" or clothing.
 - **B2, the strength variant.** RULED by Francis 2026-12-10, 21:57 UTC (card "Packed only, as the book says", the lean). The zine says the modifier applies to the packed band; 85-H2 says "+2 each". Lean: packed only, as the book says; the line reads "packed limits grow".
 - **B3, "4 more things".** RULED by Francis 2026-12-10, 22:01 UTC (in words, pt-54: "I don’t like “x more things” as a functionality"): every thing is its own row with its own Give and Drop; no summary row. 85-H1 redrawn.
 - **B4, the purse row's Give and Drop.** RULED by Francis 2026-12-10, 22:28 UTC (card "Open the purse's Give and Remove", the lean): Give opens the purse's Give to… (built); Drop opens the purse's Remove (built `purse.remove`, "left behind").
 - **B5, coin in armour mode.** RULED by Francis 2026-12-10, 22:30 UTC (card "Yes, coins are treasure", the lean): coin is treasure: carried coin makes "carrying treasure" the pack's suggestion, and the GM's switch still wins (eq-3).
-- **B6, armour mode and one-list slot mode.** Not drawn on page 85. Lean: the same pop-up parts (the band table with the L5 row, What makes it with Give and Drop, the source); armour's table keeps its columns; pictures of the built screen go to Francis at sitting C.
+- **B6, armour mode and one-list slot mode.** RULED by Francis 2026-12-10, 22:30 UTC (card "Same parts as 85-H1", the lean). Not drawn on page 85: the same pop-up parts (the band table with the L5 row, What makes it with Give and Drop, the source); armour's table keeps its columns; pictures of the built screen go to Francis at sitting C.
 
 **Order** (for `/to-tickets`): the database twin first (Home One), then the readers (the purse's weight, turn and round, What makes it, the strength adjustment, the pop-up's parts, G-101's join), then the pop-up, then its readers. It waits for spec 10a's load bar and leaving fill on the integration branch.
 
