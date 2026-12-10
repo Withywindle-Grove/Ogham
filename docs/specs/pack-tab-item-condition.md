@@ -60,9 +60,9 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 21. As a player, I want a condition to stay with the item in the stash, so that a bent spear stays bent.
 22. As a player, I want the item's material on its sheet, so that I know it is cold iron.
 23. As a player, I want the material's words a tap away, so that I know what it does.
-24. As a player, I want the material's armour, attack and damage changes in my figures, so that the sheet is right (⚑ B3).
-25. As a player, I want the material's weight change in my load, so that a light metal weighs less (⚑ B3).
-26. As a player, I want armour of a light metal to count as light armour, so that my movement follows the book (⚑ B3).
+24. As a player, I want the material's armour, attack and damage changes in my figures, so that the sheet is right (B3).
+25. As a player, I want the material's weight change in my load, so that a light metal weighs less (B3).
+26. As a player, I want armour of a light metal to count as light armour, so that my movement follows the book (B3).
 27. As a GM, I want to set an item's material, so that a found blade is the metal the adventure says (⚑ B4).
 28. As a player, I want "On a natural 1: bends" on a bronze weapon, so that I know to mark it when I roll a 1.
 29. As a player with a firearm, I want its misfire range on its sheet, so that I know when it fails.
@@ -97,7 +97,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **The way back.** A condition's optional `endsWith` (07, new: the button's words, "Clean it") names its button; none reads **Repaired**. An optional `next` (07, new: a condition id) is what marking it again makes it ("bent" marked on a bent thing makes it "broken"); the zine's words say so, pack pass 2 writes it.
 - **A condition's numbers** (B2, ruled). An item condition's optional `effects: { attack?, damage?, ac?, halfDamage?, minDamage? }` (07, new; whole numbers, `halfDamage` rounds up, `minDamage` the least a hit does) change the item's figures while it is on, the same way a material's do (below), each named in the breakdown. Several conditions add up. Without `effects` the condition's words show beside the figure.
 - **The material.** One reader gives a line's material from the setting's `materials` by the line's `materialId`, with its changes: `ac`, `attack`, `damage`, `weightFactor`, `carriesAs`, `forArmour` and `forWeapons`, `exempt`, `onNatural1`, `notes` (07, G-51, ZS-T10). A material that does not apply to the item (`exempt`, `forArmour: false` on armour) is shown with "does not apply" and changes nothing. `costFactor` is read and not used until the money loop.
-- **The figures with a material** (⚑ B3). The weapon's attack and damage (`weaponFigures`, `src/modules/characters/play.ts`) and the armour's AC add the material's `attack`, `damage` and `ac`; damage keeps the material's minimum of 1 as its words say. `carriesAs` is the armour type the load reads in armour mode (`wornArmour`, `src/modules/inventory/encumbrance.ts`). `weightFactor` multiplies the line's weight in the load, rounded to a whole number (hard rule 8; `carriedLoad`, spec 10c's reader). Each figure's breakdown names the material ("Cold iron −1").
+- **The figures with a material** (B3, ruled: all but price). The weapon's attack and damage (`weaponFigures`, `src/modules/characters/play.ts`) and the armour's AC add the material's `attack`, `damage` and `ac`; damage keeps the material's minimum of 1 as its words say. `carriesAs` is the armour type the load reads in armour mode (`wornArmour`, `src/modules/inventory/encumbrance.ts`). `weightFactor` multiplies the line's weight in the load, rounded to a whole number (hard rule 8; `carriedLoad`, spec 10c's reader). Each figure's breakdown names the material ("Cold iron −1").
 - **What can go wrong.** One line from the weapon's misfire quality and its rule (G-264, by hand: words only), the material's `onNatural1` ("On a natural 1: bends"), and the item's `breaksOnUse: { chance }` (07, G-35: "1 in 6"). No roll is made.
 - **An item's own table** (G-144). The item's `refs.tableId` names a table of any attached pack; the built table reader reads it.
 
@@ -149,7 +149,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 
 - **B1, who marks and ends a condition.** RULED by Francis 2026-12-10, 23:16 UTC (card "Owner and GM", the lean): the item's owner and the GM, as with a character's statuses (03).
 - **B2, a condition's penalty.** RULED by Francis 2026-12-10, 23:19 UTC ("B2b", his correction of the card he tapped): the penalty changes the figure. Pack pass 2 writes each item condition's penalty as numbers (`effects`, below); the attack, damage and AC figures change while the condition is on, and their breakdowns name it ("Bent −1"). A condition with no `effects` keeps its words beside the figure.
-- **B3, a material's numbers.** Lean: armour, attack, damage, weight and "counts as" armour apply now; price waits for the money loop.
+- **B3, a material's numbers.** RULED by Francis 2026-12-10, 23:19 UTC (card "All but price", the lean): armour, attack, damage, weight and "counts as" armour apply now; price waits for the money loop.
 - **B4, who sets a material.** Lean: the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
 - **B5, a typed condition.** Lean: yes, a name and words, as a typed status; it has Repaired as its way back.
 - **B6, what Draw… keeps.** Lean: the drawn row shows and is not stored; the GM acts on it in the story.
