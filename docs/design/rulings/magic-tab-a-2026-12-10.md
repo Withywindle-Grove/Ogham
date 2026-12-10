@@ -59,6 +59,8 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-32 | 84-N1, the body: "make this look closer to book format." | The player's pop-up uses the book format of 84-F1: bold lead-ins on one line (Patron, Served by, Standing, Penalty), then "Why" and "To atone" as sub-headings (84-N1) |
 | mt-33 | 84-N2, Standing: ""Favored" with toggle in same row "on" means favored - and glowing, "off" is disfavored and not glowing." | One row, "Favoured" and a switch: on = favoured, the switch glows gold; off = disfavoured, no glow (84-N2, N2b). In favour, Penalty, Why and To atone hide |
 | mt-34 | 84-N2, Withhold: ""Penalty" with options (-X to rolls, Reduced Spellcasting [pop-up sheet], Other)" | "Withhold" becomes "Penalty", pick any of three: −X to rolls (a stepper), Reduced spellcasting… (a pop-up sheet, 84-N3: spells a day kept per level; 0 withholds the level), Other (words). The player sees the penalty in words (84-N1) |
+| mt-35 | 84-N2, the penalty lines: "Text should be larger so it's easy to read - this should be considered by the final draft and impeccable audit, as an early mockup this is fine" | Build note for the spec: the patron pop-up's lines (and every pop-up line of this loop) take the larger reading size; the final draft and the impeccable audit check it. The mockup stays as drawn |
+| mt-36 | 84-N1b: "We'll want the full information about the Patron from the source pack ([the zine pack] and Homebrew, today) displayed on tap with verabtim text and book formatting" | A tap on the patron's name or mask, or "Full entry ›", opens the patron's whole entry from its pack, word for word, in book format, with its source line (84-N4). Today's sources: the zine pack and homebrew |
 
 ## ⚑ Open
 
