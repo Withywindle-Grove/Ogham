@@ -26,7 +26,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 
 **The list** (pt-4 to pt-6, pt-13, pt-29, pt-48; 85-A1, 85-A2). The left column is the list (la-9).
 
-- **Column heads**: Name and Weight. A tap on a head sorts by it inside each group; a second tap turns the order round; the arrow shows which. The groups stay in their order. The choice is kept on the device (F-021; ⚑ B3).
+- **Column heads**: Name and Weight. A tap on a head sorts by it inside each group; a second tap turns the order round; the arrow shows which. The groups stay in their order. The choice is kept on the device, one for every character's pack (F-021; B3).
 - **Groups**, in order: **At hand** (the things pinned, with their action button, "2 pinned with an action"), **Worn and in hand**, **Carried loose**, then **each container as its own box** ("Backpack", "Holds 63 of 400", its fill bar, its things inside), then the **quiver** ("arrows only, 22 of 24"), then **Tiny things** folded to one line ("6 items: Needle, Tinder, Twine…").
 - **A container's box folds** (pt-13): ▾ open; ▸ folded to one line ("2 items: Chalk, Rushlights ×4"). The fold is kept on the device for each container.
 - **Every row** carries the pin star at its start (muted; the accent when pinned), the name with "×3" for a stack, the line under it (where it is and its words), the weight at the right (pir-1), and › to its sheet. A pinned thing shows on the Player tab At hand (mt-10).
@@ -215,7 +215,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 
 - **B1, which rules are the equipment rules.** RULED by Francis 2026-12-10, 21:24 UTC: "a mark in the pack anywhere rules pertaining to equipment, encumbrance, treasure or other relevant fields are identified". A new optional mark on any rule text in a pack (a chapter, a rules part, a rules set's section), set by pack pass 2 wherever a rule bears on equipment, encumbrance, treasure or other gear; Equipment rules shows every marked rule, the setting's first, then other packs' under their names. Until a pack is marked, the sheet shows the encumbrance rule and the chapter the setting names "equipment".
 - **B2, what a pin points at.** RULED by Francis 2026-12-10, 21:24 UTC (card "This one lantern"): one line in the pack (this storm lantern); if the line is dropped or given away, the pin goes quiet.
-- **B3, where the sort is kept.** Lean: on the device, one choice for every character's pack.
+- **B3, where the sort is kept.** RULED by Francis 2026-12-10, 21:25 UTC (card "Device, every character"): on the device, one choice for every character's pack.
 - **B4, Heaviest and containers.** Lean: each thing by itself; a container counts its own empty weight, its things count as their own rows.
 - **B5, where an added thing goes first.** Lean: the place last chosen on this device; Carried loose the first time.
 - **B6, the load bar's other readers.** The bar is one part, so creation's Gear step and the full sheet take the M1 look too (page 85 draws only the Pack and Player tabs). Lean: yes, one look everywhere; the ticket shows each moved picture.
