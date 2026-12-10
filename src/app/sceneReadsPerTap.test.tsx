@@ -84,7 +84,7 @@ function countCampaignRequests() {
 
 describe("the players' Scene reads the campaign's row once per tap", () => {
   // Purpose 1.
-  it.fails("makes one request for the campaign's row after the GM's Next turn", async () => {
+  it("makes one request for the campaign's row after the GM's Next turn", async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const campaign = world.addCampaign('The Ash Barrows', gm);
