@@ -34,6 +34,8 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 | dxa-10 | **How the fog clears (⚑ 1):** in corridors and open ground the party sees only as far as its light or dark sight reaches, and the file's walls block sight; a room clears whole as soon as the party enters it, whatever its size (they search it and see every corner at once). So the pack marks each room's outline on its level's map (the Pack Creator's side file until the format is ruled). | "in hallways they see only as far as light/darkvision allows. in a room, they can see the room no matter the size (assume they are searching the room and quickly see every corner" (10 Dec 13:16 UTC, on the card) | 82-2, 82-6 |
 | dxa-11 | **The raiding-keep adventure is the test dungeon:** the Pack Creator turns its level maps into VTT files with side files (doors, secret doors, windows, stairs, rooms) and finishes the pack; no new pack field until this sitting rules. The method was approved on level 3's overlay. | "adjust the pack creator skill to make vtt from dungeon maps (square grids) and to complete the [raiding-keep adventure] pack to use it as our test" (10 Dec 03:45 UTC); "It can start now" (03:48 UTC) | — |
 | dxa-12 | **Who moves the party:** the GM can always move the party marker. The caller may drag a path on the players' map and tap "Ask the GM"; the GM's card offers Move, Not now and Show on map; nothing moves until the GM taps Move (as sl-1). Frame 82-10. | "gm can always move the party, caller can drag the path and prompt gm for approval" (10 Dec, sitting A) | — |
+| dxa-13 | **A search takes a turn, and everyone acts at once (⚑ 3).** In one turn each character does one thing at the same time (search, listen at a door, find traps, a door, talk and plan, anything else); a search uses that character's turn, not the party's. The GM sets the method and the consequences of each; the GM and players roll where there is a chance. | "searching takes a turn, but importantly all players can work concurrently. ex player a searches, player b listens at door, players c+d chat and plan, player e checks for traps." (10 Dec 13:36 UTC) | 82-1, 82-3, 82-11 |
+| dxa-14 | **The book's dungeon turn is the anchor, and the story comes first.** Each turn: the wandering check at the top when due (the pack's procedure on Next turn, built); the players choose how to go on (the next room, or on down the corridor); the GM describes what they see as they go, reading a room's words, and a room's encounter cuts to the encounter; the players take a few minutes to choose their actions at once (dxa-13); the rolls and what follows; the GM taps Next turn, also at any moment when the talk runs long, for the flow of time and urgency. The app models the mechanics but never forces a step or its order, and leaves room for the story. | "general sequence of play follows pg 222 in source file … gm clicks next turn (occasionaly clicking it ad-hoc when players are taking too long to discuss, representing the flow of time and urgency) … the game flows in a mechanical/narrative hybrid, with narrative play taking primacy. this means that the mechanics need to be modeled but should leave room for narrative inspiration" (10 Dec 13:36 UTC) | 82-1, 82-11 |
 
 ## Proposed (each waits for Francis)
 
@@ -45,10 +47,12 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 | P-4 | **A secret door is a hidden way in the pack**, tied to a door of the VTT file; a Search that finds it, or the GM's eye, shows the door on every map and the way on Move on. | 82-3 |
 | P-5 | **The GM's Reveal…** in the map pop-up: reveal a room (by its number), a whole level, or what a found map shows; Hide again takes it back. Logged, with Undo. | 82-4 |
 | P-6 | **Stairs, ladders, shafts and lifts are ways on both maps:** the marker on one offers "Up to <level>" or "Down to <level>" in one tap; the map switches level with the marker. | 82-5 |
-| P-7 | **Listen, Search, Force, Pick a lock** are the turn's prompts: the GM picks who, the app shows the pack's chance and remembers each character's one try at each door or square; Hit / Miss as checks today. Search marks the turn as used (the pack's cost). | 82-3, 82-8 |
+| P-7 | **Listen, Search, Find traps, Force, Pick a lock** are actions on This turn (dxa-13): the GM sets one per character, the app shows the pack's chance and remembers each character's one try at each door or square; Found / Nothing (Hit / Miss) as checks today. | 82-3, 82-8, 82-11 |
 | P-8 | **A trapped room asks when the party enters:** "The pit in 4 · springs on 1–3 on d8" with Sprung / Not sprung; the trap's words open from the line. | 82-8 |
 | P-9 | **Players' map:** the fog dark, the explored part and the marker; no key (fx3-6); no doors not found; their tile on the Scene opens it. | 82-6 |
 | P-10 | **Adding the file:** the GM picks the level's file; the app reads it and says what it found ("Grid 5 ft · 40 by 30 squares · 14 doors · 2 hidden by the pack") before it is saved. | 82-7 |
+| P-11 | **This turn** on the place page lists each character with what they do; a tap on a name sets it (the pack's actions, Talks and plans, or Something else… in the GM's words, with a chance only if the GM sets one); a roll opens from its line; nothing must be filled in before Next turn, which clears the list and logs it. Players see their own line. | 82-1, 82-11 |
+| P-12 | **A room's words come first on entering:** when the marker makes a numbered room the party's place (P-3), its place page opens on the room's words to read out, and a room's encounter shows as "Start encounter: <name>" there (the encounter as built). | — |
 
 ## ⚑ To rule, one at a time
 
@@ -56,7 +60,7 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 |---|---|---|
 | ⚑ 1 | Ruled: dxa-10 | — |
 | ⚑ 2 | Ruled: dxa-12 | — |
-| ⚑ 3 | Search uses the turn (the GM taps Next turn after) or costs nothing on the clock | Uses the turn, as the book says |
+| ⚑ 3 | Ruled: dxa-13 | — |
 | ⚑ 4 | Ruled: dxa-11 | — |
 | ⚑ 5 | Each finding of the `impeccable critique` on page 82, by number | On the page |
 
