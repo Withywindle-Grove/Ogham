@@ -5,7 +5,7 @@
 // stack loses one, the line goes with the last) and, with Keep lit on, lights another from the carrier's own pack.
 // "Light another" (the burnout toast's action) and Refill (a lantern: one flask, the timer starts again) are Light
 // and Refill again. light.ts beside this is the engine (burning down, warnings); this file is what's stored.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { InventoryLine } from '../inventory/inventory.ts';
 import { unitName, type TimeUnits } from './clock.ts';
@@ -391,6 +391,9 @@ async function lightRow(call: PromiseLike<{ data: unknown; error: { code?: strin
   return isRecord(row) && typeof row.id === 'string' ? ok(toCharacterLight(row)) : fromError({ code: '42501', message: '' });
 }
 
+/** The character's light row, which holds the event of every light command (FX3-15, #941). */
+export const onLight = (light: Pick<CharacterLight, 'id'>): ChangeTarget => ({ table: 'character_lights', id: light.id });
+
 /**
  * The version sent: the person's copy's (nothing when it doesn't depend on the copy: an Undo toast's reversal), or for
  * a tap queued behind another (DC7, #892) the newer of it and the one taken at send time (a version only grows).
@@ -452,6 +455,7 @@ export const lightLight = defineCommand({
   // Shown at once (DC7, #892): the light lit from this line.
   change: (input) => (input.light ? lightChange('light.light', input, lit(input.light, input.option), 'lit') : null),
   answered: answeredLight,
+  wrote: (_input, light: CharacterLight) => onLight(light),
   run: (db, _user, input, meta) =>
     lightRow(
       db.rpc('light_light', {
@@ -477,6 +481,7 @@ export const douseLight = defineCommand({
   // Shown at once (DC7, #892): the light out, keeping its time left.
   change: (input) => lightChange('light.douse', input, {}, 'out'),
   answered: answeredLight,
+  wrote: (_input, light: CharacterLight) => onLight(light),
   run: (db, _user, input, meta) => lightRow(db.rpc('douse_light', { actor: input.character.id, seen_version: seenOf(input.light, meta) })),
 });
 
@@ -489,6 +494,8 @@ export const keepLightLit = defineCommand({
   // Shown at once (DC7, #892): the switch.
   change: (input) => lightChange('light.keepLit', input, { keepLit: input.keep }, null),
   answered: answeredLight,
+  // Asked for what it already was, nothing changes and nothing is logged: no row.
+  wrote: (input, light: CharacterLight) => (input.light?.keepLit === input.keep ? null : onLight(light)),
   run: (db, _user, input, meta) => lightRow(db.rpc('keep_light_lit', { actor: input.character.id, keep: input.keep, seen_version: seenOf(input.light, meta) })),
 });
 
@@ -516,6 +523,7 @@ export const refillLight = defineCommand({
     return light.fullSeconds === null ? null : lightChange('light.refill', input, { burnSeconds: light.fullSeconds }, 'lit');
   },
   answered: answeredLight,
+  wrote: (_input, light: CharacterLight) => onLight(light),
   run: (db, _user, input, meta) =>
     lightRow(
       input.option && input.option.line.id !== input.light?.lineId

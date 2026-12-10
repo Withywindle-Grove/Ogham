@@ -294,10 +294,10 @@ describe('Undo of a spend shown at once, on the stand-in database: the toast and
     // Purpose: the coin comes back on the Undo's tap, before any request; both doors end with the purse as before the spend.
     expect(await runCommand(registry, world.db, sam, spendCoin, { from, coins: { heron: 3 } })).toMatchObject({ ok: true });
     expect(shownCoins()).toEqual({ heron: 7 });
-    const row = { table: 'purses', id: purse().id as string };
+    const row = { table: 'purses' as const, id: purse().id as string };
     const shown = showUndo(world.db, sam.id, campaign, spendCoin.name, { value: coinKey(wrenId) });
     expect(shownCoins()).toEqual({ heron: 10 });
-    expect(await undoLatest(registry, world.db, sam, campaign, spendCoin.name, row, shown)).toMatchObject({ kind: 'undone', result: { ok: true } });
+    expect(await undoLatest(registry, world.db, sam, campaign, spendCoin.name, row, undefined, shown)).toMatchObject({ kind: 'undone', result: { ok: true } });
     expect(shownCoins()).toEqual({ heron: 10 });
     const byToast = { ...(purse().coins as object) };
     expect(lastWentBack(world.db, campaign, coinKey(wrenId))).toBeNull();

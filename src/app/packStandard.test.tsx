@@ -15,6 +15,8 @@
 //   Put out, use one up (Fire, Drink, Eat, Use: Drop's own command for one, logged, Undo in the toast, the last one
 //   leaving play with the log keeping a copy), and Attack for a weapon in hand, which opens the Attack sheet (ah-1).
 //   A container pinned to At hand still has its things under "In the <container>", not under Carried.
+//   An item's row, on the Pack and the Party stash, shows its weight at the right and one line: the state words, then
+//   the description (pir-1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -224,7 +226,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     await user.click(star);
     await waitFor(() => expect(line('Coil of rope')).toMatchObject({ pinned: true }));
     expect(await screen.findByText('Coil of rope pinned to the top')).toBeTruthy();
-    const row = await screen.findByRole('button', { name: /^Coil of rope pinned/ });
+    const row = await screen.findByRole('button', { name: /^Coil of rope 10 coins pinned/ });
     // The star leads the line under the name, before anything else in it.
     expect(row.querySelector('.pack__sub')!.firstElementChild!.className).toBe('pinned-mark');
     await user.click(row);
@@ -234,7 +236,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(line('Coil of rope')).toMatchObject({ pinned: false }));
     expect(await screen.findByRole('button', { name: /^Coil of rope/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Coil of rope pinned/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Coil of rope 10 coins pinned/ })).toBeNull();
   });
 
   it('Drop removes the item at once, no confirm, and the toast’s Undo brings it back', async () => {
@@ -306,7 +308,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(within(atHand).getByRole('button', { name: /^Reed spear/ }).textContent).toContain('In hand');
     // Nothing to do: the worn lantern stays in Worn and in hand, the pinned rope in Carried, its star still on its line.
     expect(within(screen.getByRole('region', { name: 'Worn and in hand' })).getByRole('button', { name: /^Lantern/ })).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Carried' })).getByRole('button', { name: /^Coil of rope pinned/ })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Carried' })).getByRole('button', { name: /^Coil of rope 10 coins pinned/ })).toBeTruthy();
   });
 
   it('every At hand row carries its action: Light then Put out, Drink, and Attack opening the Attack sheet (ah-1)', async () => {
@@ -393,5 +395,34 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(inside.getAllByRole('button', { name: /^(Chalk|Eel hooks)/ }).map((b) => b.textContent?.split(' ')[0])).toEqual(['Chalk', 'Eel']);
     const carried = within(screen.getByRole('region', { name: 'Carried' }));
     expect(carried.getAllByRole('button', { name: /^(Chalk|Eel hooks|Coil of rope|Sling bag)/ }).map((b) => b.textContent?.split(' ')[0])).toEqual(['Coil']);
+  });
+
+  // Purpose: on the Pack tab and the Party stash an item's row shows its weight at the right of the name's line and,
+  // under the name, one line: the state words, then the item's description (else its notes), whole in the page for a
+  // screen reader (pir-1); a row with neither keeps no line; the row stays one target, its weight no button of its own.
+  it("shows the weight at the right and the state words, then the description, on the Pack and the Party stash", async () => {
+    fenWorld([
+      { name: 'Quilted coat', extra: { weight_coin: 100, equipped: true, item_data: { slot: 'armour', description: 'Padded cloth armour, stitched in tight diamonds.' } } },
+      { name: 'Eel trap', extra: { item_data: { notes: 'Baited with fish heads.' } } },
+      { name: 'Coil of rope' },
+      { name: 'Silver ewer', stash: true, extra: { weight_coin: 30, item_data: { description: 'A tall ewer with a heron for its spout.' } } },
+    ]);
+    const user = await openPack();
+    const coat = screen.getByRole('button', { name: /^Quilted coat/ });
+    expect(coat.querySelector('.pack__weight')!.textContent).toBe('100 coins');
+    expect(coat.querySelector('.pack__sub')!.textContent).toBe('Worn. Padded cloth armour, stitched in tight diamonds.');
+    // Heard as it sits: the name, the weight, then the line.
+    expect(coat.textContent).toBe('Quilted coat 100 coins Worn. Padded cloth armour, stitched in tight diamonds.');
+    expect(coat.querySelectorAll('button')).toHaveLength(0);
+    // No state words: the notes stand alone.
+    expect(screen.getByRole('button', { name: /^Eel trap/ }).querySelector('.pack__sub')!.textContent).toBe('Baited with fish heads.');
+    // Neither: the name and the weight, no line.
+    const rope = screen.getByRole('button', { name: /^Coil of rope/ });
+    expect(rope.querySelector('.pack__sub')).toBeNull();
+    expect(rope.querySelector('.pack__weight')!.textContent).toBe('10 coins');
+    await user.click(screen.getByRole('button', { name: /^Party stash/ }));
+    const ewer = await screen.findByRole('button', { name: /^Silver ewer/ });
+    expect(ewer.querySelector('.pack__weight')!.textContent).toBe('30 coins');
+    expect(ewer.querySelector('.pack__sub')!.textContent).toBe('A tall ewer with a heron for its spout.');
   });
 });

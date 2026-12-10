@@ -1887,7 +1887,8 @@ function CreateCharacterSteps({
       text: `${what} changed: ${done.value.classChanged ? CLASS_CLEARED_WORDS : CLEARED_WORDS}.`,
       onUndo: () => {
         void (async () => {
-          const undone = await undoLatest(registry, db, user, campaign.id, 'creation.redo', { table: 'actors', id: c.id });
+          // On the row the command answers (FX3-15, #941).
+          const undone = done.target ? await undoLatest(registry, db, user, campaign.id, 'creation.redo', done.target) : ({ kind: 'nothing' } as const);
           if (undone.kind !== 'undone') return toast({ text: "Couldn't undo that. Check your connection and try again." });
           if (!undone.result.ok) return toast({ text: undone.result.message });
           // Back to the draft as it was: the old choice, the review read again.

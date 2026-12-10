@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Denomination } from '../inventory/coinWords.ts';
 import { sendOf } from './findSend.ts';
-import { hoardRows, magicPieceOf, namedThings, thingWords, type ThingRow } from './hoard.ts';
+import { hoardRows, magicPieceOf, namedThings, thingPieceHoard, thingWords, type ThingRow } from './hoard.ts';
 import { composePackPlace, hoardWordsOf, magicItemOf } from './placeFromPack.ts';
 
 const COINS: Denomination[] = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' }];
@@ -144,5 +144,28 @@ describe('a send names every revealed magic item in it (HM3; the local reviews o
     expect(namedThings(rows, pieces, two, new Set())).toEqual([]);
     const plain = hoardRows({ kind: 'treasure', text: WORDS, lead: 'Strongbox' }, { ...WRECK, treasure: WRECK.treasure.slice(0, 4) }, COINS, ITEMS).rows;
     expect(namedThings(plain, pieces, WRECK, both)).toEqual([]);
+  });
+});
+
+describe('a piece that names a thing hands out that thing (FX3-11, fx3-12; page 77, 77-I1)', () => {
+  const gm = (value: string) => ({ value, trigger: '', statLine: '' });
+  // Purpose: the magic item's piece ("Lantern of the Drowned") hands out its thing alone, keyed as the hoard's own row
+  // (entry 4), so a send from either piece is one row; headed by the real name.
+  it("gives a magic item's piece its thing, as the hoard's own row", () => {
+    const found = thingPieceHoard({ kind: 'other', lead: 'Lantern of the Drowned' }, WRECK, COINS, ITEMS);
+    expect(found.name).toBe('Lantern of the Drowned');
+    expect(found.rows.map((r) => [r.kind, r.entry, r.kind === 'thing' ? r.text : ''])).toEqual([['thing', 4, 'Hooded lantern']]);
+  });
+
+  // Purpose: a piece whose GM facts name an item ("Item: <id>") that a treasure entry of the place is hands out that
+  // entry's thing; an item no entry is, a person's piece and a Treasure piece hand out nothing here.
+  it('gives a piece naming an item the treasure entry that item is, and nothing else', () => {
+    const found = thingPieceHoard({ kind: 'other', lead: null, gm: gm('Item: moon-opal') }, WRECK, COINS, ITEMS);
+    expect(found.rows.map((r) => [r.entry, r.kind === 'thing' ? r.qty : 0])).toEqual([[1, 2]]);
+    expect(thingPieceHoard({ kind: 'other', gm: gm('Item: no-such-thing') }, WRECK, COINS, ITEMS).rows).toEqual([]);
+    expect(thingPieceHoard({ kind: 'person', gm: gm('Item: moon-opal') }, WRECK, COINS, ITEMS).rows).toEqual([]);
+    expect(thingPieceHoard({ kind: 'treasure', lead: 'Lantern of the Drowned' }, WRECK, COINS, ITEMS).rows).toEqual([]);
+    expect(thingPieceHoard({ kind: 'other', lead: 'Mast' }, WRECK, COINS, ITEMS).rows).toEqual([]);
+    expect(thingPieceHoard({ kind: 'other', lead: 'Lantern of the Drowned' }, { name: 'Empty loft' }, COINS, ITEMS).rows).toEqual([]);
   });
 });

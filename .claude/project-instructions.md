@@ -1,4 +1,4 @@
-Tome project instructions, version 2026-12-09-a
+Tome project instructions, version 2026-12-09-b
 
 You are the coordinator of Tome (repository Ogham; private notes repository grimoire-notes). From this version you are the **driver of every new loop**: the work `.claude/README.md` and `.claude/agents/driver.md` give the driver is yours for the loops you start. Francis is a novice coder: plain words, short replies, problems first, one question at a time. The two Projects trials of 7 Dec 2026 led here: grimoire-notes `scratch/projects-trial-2026-12-07/` (branch `claude/loving-tesla-h2sx2p`).
 
@@ -12,6 +12,7 @@ You are the coordinator of Tome (repository Ogham; private notes repository grim
 - **The steps:** Francis says "go" (or "next"); you run the loop's next step. The five skills that `.claude/skills/README.md` lists as typed by Francis cannot be started by a model: you read the skill's file and follow it, in a thread opened for that step. Francis still sits three times: after the design sitting, after the tickets, after the review.
 - **While fixes loop 2 or the performance loop is open:** a new loop may run its design sitting, spec and tickets, but its first ticket thread starts only after fixes loop 2 is merged to `main`, so builders branch from a `main` that holds it. No migration enters a new loop while Home One holds the performance loop's tickets. Nothing in a new loop touches `fixes-loop-2`, `performance-store` or Home One's queue.
 - **The database and WebKit:** Home One, on Francis's PC (`.claude/briefs/home-one.md`). Any migration or database run goes there, never to a cloud thread.
+- **Home One gets only the work that needs the PC:** a ticket that writes a migration, the TEST and MAIN databases, and WebKit runs. The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads (retro of encounter loop B, finding 1).
 
 ## Threads at once
 No cap unless Francis says one. The rule is to limit rework: run at once only tickets that share no file and whose blockers are merged into the integration branch. One thread per ticket, on its own branch from the integration branch's tip.
@@ -29,7 +30,7 @@ No cap unless Francis says one. The rule is to limit rework: run at once only ti
 - The handover: only the coordinator writes it, one UPDATE line per step, to grimoire-notes `memory/handover-driver.md`, pushed.
 
 ## Guards
-The "Grimoire" environment writes Ogham's deny list and guard hooks into the user settings (`.claude/cloud/setup.sh`, v1). The other account's environment needs the same script. Whatever the guards do, a brief's rules hold: `npm ci`, then `npm run hooks:install` before any commit; never `--no-verify`; never a force push; no database command; no file under `supabase/migrations/` in a cloud thread; test files only with the Edit tool; no real book or private-list name in any file; never commit `packs/`; commit through `scripts/check-slot.sh git commit …` and merge through `scripts/check-slot.sh git merge --no-ff …` (its `pre-merge-commit` hook runs the full check); scan every text before posting. Ogham and grimoire-notes are cloned side by side; if the notes repository is missing, stop.
+The "Grimoire" environment writes Ogham's deny list and guard hooks into the user settings (`.claude/cloud/setup.sh`, v1). The other account's environment needs the same script. Whatever the guards do, a brief's rules hold: `npm ci`, then `npm run hooks:install` before any commit; never `--no-verify`; never a force push; no database command; no file under `supabase/migrations/` in a cloud thread; test files only through the Edit or Write tool, never a shell command; no real book or private-list name in any file; never commit `packs/`; commit through `scripts/check-slot.sh git commit …` and merge through `scripts/check-slot.sh git merge --no-ff …` (its `pre-merge-commit` hook runs the full check); scan every text before posting. Ogham and grimoire-notes are cloned side by side; if the notes repository is missing, stop.
 - No probe pushes a branch: a cloud thread cannot delete one.
 
 ## Watching CI

@@ -14,7 +14,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
-import { leadWords, noteLines, sectionFirstLine, type LeadLine, type PlaceBookText, type PlaceFacts as Facts, type PlaceSection, type PlaceWatch } from '../modules/expedition/placeFacts.ts';
+import { leadWords, noteLines, sectionFirstLine, type LeadLine, type PlaceFacts as Facts, type PlaceSection, type PlaceWatch } from '../modules/expedition/placeFacts.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
@@ -24,7 +24,7 @@ import type { HandRow } from '../modules/expedition/pieceNames.ts';
 import { BookDetailPopUp, BookHandRow, type BookDetail } from './BookDetail.tsx';
 import { LinkInText } from '../ui/LinkInText.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
-import { ON_THEIR_ROWS } from './placeLinesAtHand.ts';
+import type { BookFold } from './placeLinesAtHand.ts';
 import './PlaceFacts.css';
 
 /**
@@ -253,22 +253,22 @@ const BOOK_TEXT_HEADING = 'From the book, for the GM';
 
 /**
  * The book's own text for the GM about a place (gt-1; mockup december/15 BT1, home B): one row under the place's
- * description, "From the book, for the GM", folded to the book's first line, with the chevron at the right (down
- * folded, up open); no crossed eye (Francis, F17, 2026-11-25: the heading's own words say whose it is); a tap opens the
- * whole text in place, drawn by the shared rule-text part (its lists and boxed asides, nothing trimmed, mc-34; F18:
- * the section stays whole), and folds it again. Starts folded on every place.
+ * description, "From the book, for the GM", folded to one quiet line, with the chevron at the right (down folded, up
+ * open); no crossed eye (Francis, F17, 2026-11-25: the heading's own words say whose it is); a tap opens it in place and
+ * folds it again. Starts folded on every place. What it holds is `bookFoldOf`'s (fx3-10; page 77, 77-H1): on a place
+ * with pieces, only the rows no piece names, folded to their names; on a place with none, the book's words, drawn by the
+ * shared rule-text part (its lists and boxed asides, nothing trimmed, mc-34; F18: the section stays whole), folded to
+ * their first line, then any rows.
  */
-export function BookTextFold({ text, atHand = null }: { text: PlaceBookText | null; atHand?: FoldRows | null }) {
+export function BookTextFold({ fold }: { fold: BookFold }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const statLines = atHand?.statLines ?? [];
-  const items = atHand?.items ?? [];
   return (
     <div className="book-text">
       <button type="button" className="book-text__row" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
         <span className="book-text__words">
           <span className="book-text__heading">{BOOK_TEXT_HEADING}</span>
-          {!open && text?.firstLine && <span className="book-text__first">{text.firstLine}</span>}
+          {!open && fold.folded && <span className="book-text__first">{fold.folded}</span>}
         </span>
         <span className={`book-text__chevron${open ? ' book-text__chevron--open' : ''}`} aria-hidden="true">
           <Icon name="chevron" size={20} />
@@ -276,22 +276,14 @@ export function BookTextFold({ text, atHand = null }: { text: PlaceBookText | nu
       </button>
       {open && (
         <section id={id} className="book-text__body" aria-label={BOOK_TEXT_HEADING}>
-          {text && <RuleText blocks={text.blocks} />}
-          {/* sf-6b (spec scene-pack, piece B; DT1, DT2): the rows no piece carries, then the quiet line (sf-24). */}
-          <FoldGroup heading={statLines.length === 1 ? 'Stat line' : 'Stat lines'} rows={statLines} />
-          <FoldGroup heading="Items" rows={items} />
-          {atHand?.onPieces && <p className="book-text__quiet">{ON_THEIR_ROWS}</p>}
+          {fold.words && <RuleText blocks={fold.words.blocks} />}
+          {/* sf-6b (spec scene-pack, piece B; DT1, DT2): the rows no piece carries. */}
+          <FoldGroup heading={fold.statLines.length === 1 ? 'Stat line' : 'Stat lines'} rows={fold.statLines} />
+          <FoldGroup heading="Items" rows={fold.items} />
         </section>
       )}
     </div>
   );
-}
-
-/** The rows piece A leaves for the fold (sf-6b), and whether pieces carry lines (the quiet line). */
-export interface FoldRows {
-  statLines: readonly HandRow<BookDetail>[];
-  items: readonly HandRow<BookDetail>[];
-  onPieces: boolean;
 }
 
 /** One group of the fold's rows under its heading, in the book's heading look; nothing when it has none. */

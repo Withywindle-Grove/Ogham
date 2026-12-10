@@ -191,6 +191,7 @@ export const queueEncounter = defineCommand({
 /** Start: in M5b it marks the card started and opens the row's text (M6 turns it into a fight). Logged Simple; Undo puts it back. */
 export const startEncounter = defineCommand({
   name: 'encounter.start',
+  wrote: (input) => ({ table: 'waiting_encounters', id: input.encounter.id }),
   target: (input: { campaignId: string; encounter: WaitingEncounter }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => rpcRow(db.rpc('start_encounter', { encounter: input.encounter.id, seen_version: input.encounter.version })),
@@ -207,6 +208,7 @@ export const dismissEncounter = defineCommand({
 /** Which watch? (M5b step 4, D18): a night hit's card names the watch that was awake ("2nd watch · Reed, Moss"). The GM's; Undo clears it. */
 export const setEncounterWatch = defineCommand({
   name: 'encounter.watch',
+  wrote: (input) => ({ table: 'waiting_encounters', id: input.encounter.id }),
   log: 'verbose',
   target: (input: { campaignId: string; encounter: WaitingEncounter; watch: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

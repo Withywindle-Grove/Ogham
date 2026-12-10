@@ -770,9 +770,10 @@ export function createFakeDb(): FakeWorld {
     changes = changes.filter((e) => !joinChanges.includes(e) && !mergedChanges.includes(e));
     const splitParts = changes.filter((e) => e.target_table === 'inventory_lines' && splits.has(e.target_id) && !e.before);
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
-    // while it's as the action left it.
+    // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
+    // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -4706,6 +4707,16 @@ export function createFakeDb(): FakeWorld {
           if (waits && !opened) continue;
           const farEntry = String(entryNow(here.pack_id, leaves ? end(whole.to) : end(whole.from)));
           const madeFrom = (entryId: string) => tables.places.filter((p) => p.campaign_id === campaign && p.pack_id === here.pack_id && p.pack_entry_id && entryNow(p.pack_id, p.pack_entry_id) === entryId && !p.undone);
+          // FX3-2 (…_fx3_932_ways_on_left_landing.sql, narrowed to the group as the spec says, FX3 review Important 3):
+          // no way back to a landing place. The far end is its Area's arrival place (the nearest Area up its chain, the
+          // far end included, each entry read whole) and this group has a visit there, not undone, moved on: not sent.
+          const packVersion = Number(tables.packs.find((p) => p.id === here.pack_id)?.format_version ?? 1);
+          const wholeEntry = (e: Row) => ({ ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row) });
+          const farArea = fakeChain(here.pack_id, farEntry).map(wholeEntry).find((d) => typeof d.type === 'string' && placeTypeOf(d.type.trim(), packVersion) === 'area');
+          const leftByGroup = madeFrom(farEntry).some((p) =>
+            tables.group_places.some((v) => v.campaign_id === campaign && v.place_id === p.id && Number(v.group_number) === group && !v.undone && v.moved_on === true),
+          );
+          if (farArea && end(farArea.arrivalId) === farEntry && leftByGroup) continue;
           const far = byOwnId(madeFrom(farEntry).filter((p) => shownToGroup(p.id)), farEntry);
           // mc-28a: how the way is travelled and how long it takes, the four fields alone. The route's reader also
           // keeps a way's `icon` (pf-25), which the database does not send, so it is left behind here.

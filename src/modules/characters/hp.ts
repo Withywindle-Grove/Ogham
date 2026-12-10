@@ -66,6 +66,8 @@ export const setHp = defineCommand({
   name: 'character.setHp',
   log: 'verbose',
   target: (input: SetHpInput) => input.character,
+  // The character's own row (FX3-15, #941).
+  wrote: (input) => ({ table: 'actors', id: input.character.id }),
   allowed: mayChangeHp,
   fiat: gmRuling,
   change: (input) => {
@@ -128,13 +130,20 @@ export function bonusHpNow(row: BonusHpColumns, clockNow: number | null): BonusH
 }
 
 /**
- * A change to hit points against bonus hit points (pp-32): damage (a negative change) takes the bonus first and the
- * rest from hit points; healing (a positive change) goes to hit points only and never refills the bonus. Says how much
- * of the damage each took, for the split's words ("3 from bonus HP, 2 from HP", `splitWords`).
+ * Hit points after a heal or damage of N (pp-32; FX3-13, #835), the one rule the camp rest, the scene's rest pad and the
+ * HP box share. Damage (a negative change) takes the bonus first and the rest from hit points, below 0 too; a heal (a
+ * positive change) goes to hit points only, never refills the bonus, stops at `max`, never lowers hit points already
+ * above it, and with no maximum (null or left out) adds the whole amount. Says how much of the damage each took, for the split's
+ * words ("3 from bonus HP, 2 from HP", `splitWords`).
  */
-export function splitHpChange(input: { bonus: number; hp: number; change: number }): { bonus: number; hp: number; fromBonus: number; fromHp: number } {
+export function splitHpChange(input: { bonus: number; hp: number; max?: number | null; change: number }): { bonus: number; hp: number; fromBonus: number; fromHp: number } {
   const bonus = Math.max(0, input.bonus);
-  if (input.change >= 0) return { bonus, hp: input.hp + input.change, fromBonus: 0, fromHp: 0 };
+  if (input.change >= 0) {
+    const healed = input.hp + input.change;
+    const max = input.max ?? null;
+    const hp = max === null ? healed : Math.max(input.hp, Math.min(max, healed));
+    return { bonus, hp, fromBonus: 0, fromHp: 0 };
+  }
   const damage = -input.change;
   const fromBonus = Math.min(bonus, damage);
   const fromHp = damage - fromBonus;
@@ -173,6 +182,7 @@ export const grantBonusHp = defineCommand({
   name: 'character.grantBonusHp',
   log: 'simple',
   target: (input: GrantBonusInput) => input.character,
+  wrote: (input) => ({ table: 'actors', id: input.character.id }),
   allowed: mayChangeHp,
   fiat: gmRuling,
   change: (input) => {
@@ -272,9 +282,9 @@ export interface HpAndBonus {
  * Says what the tap took from each, so a burst can add them up for its split.
  */
 export function stepWithBonus(now: HpAndBonus, max: number | null, step: 1 | -1): HpAndBonus & { fromBonus: number; fromHp: number } {
-  if (step < 0 && now.bonus > 0) return { hp: now.hp, bonus: now.bonus - 1, fromBonus: 1, fromHp: 0 };
-  const hp = stepHp(now.hp, max, step);
-  return { hp, bonus: now.bonus, fromBonus: 0, fromHp: step < 0 ? now.hp - hp : 0 };
+  // A − tap stops at 0 once no bonus is left (`stepHp`); otherwise it is the one rule's change of 1 (FX3-13).
+  if (step < 0 && now.bonus <= 0 && now.hp <= 0) return { hp: now.hp, bonus: now.bonus, fromBonus: 0, fromHp: 0 };
+  return splitHpChange({ ...now, max, change: step });
 }
 
 /**

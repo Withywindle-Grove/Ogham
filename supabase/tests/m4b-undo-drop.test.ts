@@ -70,7 +70,7 @@ describe('undoing a drop', () => {
     const bag = await add(world.gm, sack);
     const a = await add(world.gm, rope, 1, bag.id);
     const b = await add(world.gm, { ...rope, name: 'Eel trap' }, 2, bag.id);
-    expect(await as(world.playerA, emptyContainer, { line: bag, to: 'drop' })).toMatchObject({ ok: true, value: 2 });
+    expect(await as(world.playerA, emptyContainer, { line: bag, to: 'drop' })).toMatchObject({ ok: true, value: { count: 2 } });
     const dropped = await eventFor(world.playerA, 'inventory.empty', a.id);
     expect(await undo(world.playerA, dropped, world.playerA)).toMatchObject({ ok: true });
     expect((await line(a.id))[0]).toMatchObject({ container_line_id: bag.id });

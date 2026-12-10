@@ -497,10 +497,10 @@ export function PlayerScreen({
     if (view) return <TopRow back="Players" named onBack={onBack} menuLabel="Character options" title={title ?? ''} logTab standard />;
     // Creation's standard (plan m5b-players-screens-standard A1): the title centred, ⋯ a sheet; the same bar on every tab
     // so it never jumps between them.
-    // On the stash's screen (K11, PK4): the bar reads "Party stash"; on a tablet its way back returns to the pack (a
-    // phone keeps ≡, and the Pack tab returns to it).
+    // On the stash's screen (K11, PK4): the bar reads "Party stash"; its way back, in words, returns to the pack:
+    // "‹ Wren’s pack", on a phone too, in ≡'s place (fx3-8, frame 77-F1).
     if (tab === 'pack' && stashOpen) {
-      return <TopRow {...(phone ? { campaign: { db, campaign, heading }, onBack } : { back: `${possessive(character.name)} pack`, onBack: () => setStashOpen(false) })} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard catchingUp={pill} />;
+      return <TopRow back={`${possessive(character.name)} pack`} worded onBack={() => setStashOpen(false)} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard catchingUp={pill} />;
     }
     return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} />;
   };

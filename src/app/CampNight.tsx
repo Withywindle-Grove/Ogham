@@ -184,7 +184,8 @@ export function SleepStep({ info, step, gm, members, mine, entries, carried, fir
   const shown = gm ? members : mine;
   const heal = step.step?.onGoodRest.find((e) => typeof e.heal === 'number');
   const healAmount = heal ? Number(heal.heal) : 0;
-  const goodToHeal = mine.filter((m) => outcomeOf(m.id) === 'good' && m.hpMax !== null && m.hpMax !== undefined && (m.hpCurrent ?? 0) < m.hpMax);
+  // Offered to whoever a heal would raise (FX3-13): below their most, or with no maximum and hit points kept.
+  const goodToHeal = mine.filter((m) => outcomeOf(m.id) === 'good' && (m.hpMax === null || m.hpMax === undefined ? m.hpCurrent !== null && m.hpCurrent !== undefined : (m.hpCurrent ?? 0) < m.hpMax));
   const badCondition = step.step?.onBadRest[0]?.condition ?? null;
   const condition = badCondition ? (info.conditions.find((c) => c.id === badCondition) ?? null) : null;
   const badOnes = gm ? members.filter((m) => outcomeOf(m.id) === 'bad') : [];

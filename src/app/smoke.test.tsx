@@ -5521,6 +5521,31 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Pebble')).toBe(false));
   });
 
+  // Purpose (FX3-15, #849): Undo on "Emptied …: 2 things dropped" puts back what that Empty dropped, both things, in
+  // the container: it looks on the row the Empty answered, not one the screen picked.
+  it('Undo after Drop all puts back everything the Empty dropped', async () => {
+    const { wren, line } = packWorld('coin');
+    line(wren, 'Satchel', { id: 'line-satchel', item_data: { container: { capacityCoin: 100 } } });
+    line(wren, 'Pebble', { container_line_id: 'line-satchel' });
+    line(wren, 'Flint', { container_line_id: 'line-satchel' });
+    const user = openApp();
+    await openPack(user);
+    await user.click(screen.getByRole('button', { name: /^Satchel/ }));
+    await user.click(screen.getByRole('button', { name: 'Empty…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Empty the Satchel' }));
+    await user.click(dialog.getByRole('button', { name: 'Drop all…' }));
+    await user.click(dialog.getByRole('button', { name: 'Drop all' }));
+    expect(await screen.findByText('Emptied Satchel: 2 things dropped')).toBeTruthy();
+    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => ['Pebble', 'Flint'].includes(String(l.name)))).toHaveLength(0));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() =>
+      expect(world.tables.inventory_lines.filter((l) => ['Pebble', 'Flint'].includes(String(l.name))).map((l) => [l.name, l.container_line_id])).toEqual([
+        ['Pebble', 'line-satchel'],
+        ['Flint', 'line-satchel'],
+      ]),
+    );
+  });
+
   // Purpose: a container whose name starts with "The" is not called "the The …" on its Empty sheet (withThe, #50).
   it('Empty… on "The Old Satchel" is titled "Empty The Old Satchel"', async () => {
     const { wren, line } = packWorld('coin');
@@ -5726,7 +5751,8 @@ describe('the Pack tab (M4 step 4)', () => {
     let user = openApp();
     await openPack(user);
     expect(screen.getByRole('button', { name: /^Encumbrance: Move 70 ft,/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Pearls.*Treasure.*3 coins’ weight, counted/ })).toBeTruthy();
+    // The weight at the right of the name's line, heard after the name, then the row's line (pir-1).
+    expect(screen.getByRole('button', { name: /Pearls.*3 coins’ weight, counted.*Treasure/ })).toBeTruthy();
     // Open the first time on a device (ruled 2026-10-26).
     expect(screen.getByRole('button', { name: /^Rope/ })).toBeTruthy();
     expect(fold('Gear').open).toBe(true);

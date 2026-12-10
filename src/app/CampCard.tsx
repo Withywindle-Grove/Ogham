@@ -11,9 +11,9 @@ import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { showUndo, type StoreChange } from '../core/commandQueue.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { rowOf, whyNotUndone } from './undoWords.ts';
+import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampEntryKind, type CampStep } from '../modules/expedition/camp.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { setHp, splitHpChange } from '../modules/characters/hp.ts';
 import { useTapState, wentBackWords } from './tapShown.tsx';
 import { addStatus } from '../modules/expedition/statusPlay.ts';
 import { loadMarchingOrders } from '../modules/expedition/marchingPlay.ts';
@@ -130,18 +130,18 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
   }, [db, campaign.id, camp.group]);
 
   /**
-   * Undoes this person's newest change of a kind on one row (#711: a camp entry, a status, a thing given). A tap shown
-   * at once (DC8, #894) is undone at once, found by its value's key (`shownKey`): a new camp entry's row is the
-   * database's, so the tap can't be found by it.
+   * Undoes this person's newest change of a kind on the row the command answered (#711; FX3-15, #939): a camp entry, a
+   * status, a thing given. A tap shown at once (DC8, #894) is undone at once, found by its value's key (`shownKey`): a
+   * new camp entry's row is the database's, so the tap can't be found by it.
    */
-  const undoNewest = async (type: string, on: ChangeTarget, shownKey?: string) => {
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined, shownKey?: string) => {
     const shown = shownKey ? showUndo(db, user.id, campaign.id, type, { value: shownKey }) : null;
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on, shown ?? undefined));
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on, undefined, shown ?? undefined) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
 
-  async function write<I>(command: { name: string; change?: (input: I) => StoreChange | null }, input: I, done: string, on: (value: unknown) => ChangeTarget = (value) => rowOf('camp_entries', value)): Promise<boolean> {
+  async function write<I>(command: { name: string; change?: (input: I) => StoreChange | null }, input: I, done: string): Promise<boolean> {
     const shownKey = command.change?.(input)?.values[0];
     // On the store a camp tap shows at once (review S1): its sheet shuts now and it is never held by the one before.
     const shown = atOnce && shownKey !== undefined && command.name.startsWith('camp.');
@@ -156,7 +156,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       return false;
     }
     if (!shown) setSheet(null);
-    show({ text: done, onUndo: () => void undoNewest(command.name, on(result.value), shownKey) });
+    show({ text: done, onUndo: () => void undoNewest(command.name, result.target, shownKey) });
     return true;
   }
 
@@ -279,10 +279,14 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     }
   }
 
-  /** A good rest's heal (D19: offered, one confirm): each ticked character's HP up by the amount, to their most. */
+  /**
+   * A good rest's heal (D19: offered, one confirm): each ticked character's HP up by the amount, to their most, by the
+   * one rule (FX3-13): with no maximum the whole amount, and never lower than it was.
+   */
   async function healAll(healed: CampMember[], amount: number) {
     for (const m of healed) {
-      const to = Math.min(m.hpMax ?? 0, (m.hpCurrent ?? 0) + amount);
+      const max = m.hpMax ?? null;
+      const to = splitHpChange({ hp: m.hpCurrent ?? max ?? 0, max, bonus: 0, change: amount }).hp;
       const character = { id: m.id, campaignId: campaign.id, ownerType: 'user' as const, ownerUserId: m.ownerUserId, approval: 'approved' as const, archived: false };
       const result = await runCommand(registry, db, user, setHp, { character, hpCurrent: to });
       // Ruling 1's sentences, once the answer is in (P7b ⚑ 4).
@@ -302,7 +306,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     });
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoNewest('status.add', rowOf('character_statuses', result.value)) });
+    show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoNewest('status.add', answeredRow(result)) });
   }
 
   async function talkNow(outcome: 'worked' | 'failed') {
@@ -374,7 +378,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
           onGive={(giver, line) => {
             const from: CarrierRef = { campaignId: campaign.id, actorId: giver.id, locationId: null, ownerUserId: giver.ownerUserId, archived: false };
             const to: CarrierRef = { campaignId: campaign.id, actorId: sheet.member.id, locationId: null, ownerUserId: sheet.member.ownerUserId, archived: false };
-            void write(moveItem, { line: { id: line.id, carrier: from, version: line.version }, to, qty: 1, of: line.qty }, `${giver.name} gave ${line.name} to ${sheet.member.name}`, () => ({ table: 'inventory_lines', id: line.id })).then((done) => {
+            void write(moveItem, { line: { id: line.id, carrier: from, version: line.version }, to, qty: 1, of: line.qty }, `${giver.name} gave ${line.name} to ${sheet.member.name}`).then((done) => {
               if (done) setSheet({ kind: 'eat', member: sheet.member });
             });
           }}

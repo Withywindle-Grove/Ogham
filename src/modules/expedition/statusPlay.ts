@@ -8,7 +8,7 @@
 // today) is the character's choice for the step under way; the GM's Next turn (Next day) applies it, and resting
 // ends the rest condition Push on marked. The database ends timers and applies rests with the clock's move.
 // statusTimer.ts beside this is the pure timer maths.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, requestIdOf, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
@@ -752,7 +752,29 @@ export const addStatus = defineCommand({
   name: 'status.add',
   target: (input: { target: StatusTarget; status: NewStatus }) => input.target,
   allowed: mayAdd,
-  run: (db, _user, input) => statusRows(db.rpc('add_status', addArgs(input, input.status.condition ? 'condition' : 'typed'))),
+  // The first status it put on or added to (FX3-15, #941): one request, so Undo there takes back every character's.
+  wrote: (_input, rows: CharacterStatus[]) => (rows[0] ? onStatus(rows[0].id) : null),
+  run: async (db, _user, input, meta) => {
+    // The characters' running statuses before (FX3 review, Important 1): add_status also answers one a character had
+    // already and left as it was (it doesn't stack, or is at its top), which holds no event of this run, so the answer
+    // keeps only rows it put on or changed. A repeat of this request (a retry, the same id; review round 2) changes
+    // nothing and answers what the first run wrote, which this request's events show: that answer is kept whole.
+    // Unread, nothing is written (cs-22).
+    const [before, wrote] = await Promise.all([
+      db
+        .from('character_statuses')
+        .select('id, version')
+        .in('actor_id', input.target.characters.map((c) => c.id))
+        .is('ended_at', null),
+      db.from('events').select('id').eq('request_id', requestIdOf(meta)).eq('target_table', 'character_statuses').limit(1),
+    ]);
+    if (before.error) return fromError(before.error);
+    if (wrote.error) return fromError(wrote.error);
+    const repeat = (wrote.data ?? []).length > 0;
+    const was = new Map(((before.data ?? []) as { id: string; version: number }[]).map((r) => [r.id, Number(r.version)]));
+    const answer = await statusRows(db.rpc('add_status', addArgs(input, input.status.condition ? 'condition' : 'typed')));
+    return answer.ok && !repeat ? ok(answer.value.filter((s) => was.get(s.id) !== s.version)) : answer;
+  },
 });
 
 /**
@@ -767,6 +789,9 @@ export const pushOn = defineCommand({
 });
 
 type StatusChange = { character: Character; status: CharacterStatus };
+
+/** The status's own row, which holds the event of a change to it (FX3-15, #941). */
+const onStatus = (id: string): ChangeTarget => ({ table: 'character_statuses', id });
 
 async function statusRow(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>): Promise<CommandResult<CharacterStatus>> {
   const { data, error } = await call;
@@ -806,6 +831,7 @@ export const removeStatus = defineCommand({
   allowed: mayChangeStatus,
   change: (input) => statusStoreChange('status.remove', input, { statusId: input.status.id, step: null }),
   answered: statusAnswered,
+  wrote: (input) => onStatus(input.status.id),
   run: (db, _user, input, meta) => statusRow(db.rpc('remove_status', { status: input.status.id, seen_version: seenStatusVersion(input.status, meta) })),
 });
 
@@ -816,6 +842,7 @@ export const stepStatus = defineCommand({
   allowed: mayChangeStatus,
   change: (input) => statusStoreChange('status.step', input, { statusId: input.status.id, step: input.step }),
   answered: statusAnswered,
+  wrote: (input) => onStatus(input.status.id),
   run: (db, _user, input, meta) => statusRow(db.rpc('step_status', { status: input.status.id, step: input.step, seen_version: seenStatusVersion(input.status, meta) })),
 });
 
@@ -828,6 +855,8 @@ export const setStatusTime = defineCommand({
   name: 'status.setTime',
   target: (input: StatusChange & { secondsLeft: number }) => input.character,
   allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  // A secret timer's time is kept in the GM's table (…_m5b_status_time.sql): its row, of the same id, holds the change.
+  wrote: (input) => (input.status.secret ? { table: 'status_secrets', id: input.status.id } : onStatus(input.status.id)),
   run: (db, _user, input) => statusRow(db.rpc('set_status_time', { status: input.status.id, seconds_left: input.secondsLeft })),
 });
 
@@ -864,7 +893,8 @@ export const chooseRest = defineCommand({
   name: 'rest.choose',
   target: (input: { target: RestTarget; resting: boolean }) => input.target,
   allowed: (user: CurrentUser, target: RestTarget) => target.characters.length > 0 && target.characters.every((c) => c.campaignId === target.campaignId && mayChangeStatus(user, c)),
-  change: (input) => restStoreChange('rest.choose', input.target, { actorIds: input.target.characters.map((c) => c.id), answer: input.resting ? 'chosen' : 'not' }),
+  // The rest's target by name, not as `input.target`: a call beside `.target` reads as an answered row's (undoNamesItsRow.test.ts).
+  change: ({ target, resting }) => restStoreChange('rest.choose', target, { actorIds: target.characters.map((c) => c.id), answer: resting ? 'chosen' : 'not' }),
   run: async (db, _user, input): Promise<CommandResult<CharacterRest[]>> => {
     const { data, error } = await db.rpc('choose_rest', { actors: input.target.characters.map((c) => c.id), resting: input.resting });
     if (error) return fromError(error);

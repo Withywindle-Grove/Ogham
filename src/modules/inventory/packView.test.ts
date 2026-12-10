@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { combineEncumbrance } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
-import { amountText, atHandAction, atHandLines, inWeaponBlock, lightCarriesUse, oneUpVerb, countWords, groupPack, markerOf, possessive, roomLeft, shownName, stackable, wornText } from './packView.ts';
+import { amountText, atHandAction, packRowLine, rowWeight, atHandLines, inWeaponBlock, lightCarriesUse, oneUpVerb, countWords, groupPack, markerOf, possessive, roomLeft, shownName, stackable, wornText } from './packView.ts';
 
 // Invented items only (hard rule 2).
 let next = 0;
@@ -176,6 +176,51 @@ describe('a row', () => {
     const fixed = line('Lead box', { weightCoin: 40, details: { container: { capacityCoin: 100, weightEmpty: 40, weightFull: 40 } } });
     expect(amountText(fixed, 'coin', rules, [fixed])).toBe('40 coins');
     expect(amountText(bag, 'armour', rules, [bag, stones])).toBe('');
+  });
+
+  // Purpose: the Pack row's one quiet line (pir-1) reads the state words first, with commas, then the item's
+  // description after ". "; either alone stands alone, and with neither the row has no line at all.
+  it("reads the row's line as the state words, then the description", () => {
+    expect(packRowLine(['Worn'], null)).toBe('Worn');
+    expect(packRowLine([], 'Padded cloth armour, stitched in tight diamonds.')).toBe('Padded cloth armour, stitched in tight diamonds.');
+    expect(packRowLine(['Waiting for the GM', 'Magic', '3 charges left'], 'A heavy cloak.')).toBe('Waiting for the GM, Magic, 3 charges left. A heavy cloak.');
+    expect(packRowLine(['', 'Treasure', ''], '  Small grey pearls.  ')).toBe('Treasure. Small grey pearls.');
+    expect(packRowLine([], null)).toBe('');
+    expect(packRowLine(['', ''], '   ')).toBe('');
+  });
+
+  // Purpose: the row's weight at the right (pir-1, pir-2) is the stack's weight; small gear, counted in the small-gear
+  // lump with no weight of its own, says "small"; a weightless tiny thing keeps "—", and so does a thing with no weight
+  // that is not small gear.
+  it('shows the stack’s weight at the right, "small" for small gear and "—" for a weightless tiny thing', () => {
+    const coin = combineEncumbrance([{ coin: { maxLoadCoin: 1600, tiers: [], miscGearCoin: 80, miscGearCategories: ['gear'] } }]);
+    expect(rowWeight(line('Arrows', { weightCoin: 1, qty: 20, stack: 20 }), 'coin', coin)).toEqual({ weight: '20 coins', holds: null });
+    expect(rowWeight(line('Chalk'), 'coin', coin)).toEqual({ weight: 'small', holds: null });
+    expect(rowWeight(line('Chalk'), 'coin', coin, [], { tiny: true })).toEqual({ weight: '—', holds: null });
+    expect(rowWeight(line('Ring', { category: 'jewellery' }), 'coin', coin)).toEqual({ weight: '—', holds: null });
+    // A thing of a small-gear kind with its own weight shows that weight.
+    expect(rowWeight(line('Grapnel', { weightCoin: 999, qty: 1 }), 'coin', coin)).toEqual({ weight: '999 coins', holds: null });
+    // No small gear outside the coin mode.
+    expect(rowWeight(line('Rope', { slots: 1 }), 'slot', coin)).toEqual({ weight: '1 slot', holds: null });
+    expect(rowWeight(line('Rope', { weightCoin: 10 }), 'none', coin)).toEqual({ weight: '', holds: null });
+  });
+
+  // Purpose: a bag whose weight changes as it fills (eq-5) shows what it weighs now at the right and "Holds 300 of 600,
+  // half full" first in its line (pir-1); a bag of one fixed weight is a plain weight.
+  it('shows a filling bag’s weight now at the right and "Holds … of …" for its line', () => {
+    const bag = line('Heron satchel', { weightCoin: 600, details: { container: { capacityCoin: 1000, weightEmpty: 0, weightFull: 600 } } });
+    const stones = line('River stones', { weightCoin: 500, containerLineId: bag.id });
+    expect(rowWeight(bag, 'coin', rules, [bag, stones])).toEqual({ weight: '300 coins', holds: 'Holds 300 of 600, half full' });
+    expect(rowWeight(bag, 'coin', rules, [bag])).toEqual({ weight: '0 coins', holds: 'Holds 0 of 600, empty' });
+    const fixed = line('Lead box', { weightCoin: 40, details: { container: { capacityCoin: 100, weightEmpty: 40, weightFull: 40 } } });
+    expect(rowWeight(fixed, 'coin', rules, [fixed])).toEqual({ weight: '40 coins', holds: null });
+  });
+
+  // Purpose: treasure in the coin mode weighs what its own weight says (FX3-16); the coin mode gives a treasure with
+  // no weight of its own none, so it shows "—" (the departure in pr-text.md).
+  it('shows treasure’s own weight in the coin mode, and "—" where it has none', () => {
+    expect(rowWeight(line('Pearls', { category: 'gem', weightCoin: 1, qty: 6 }), 'coin', rules)).toEqual({ weight: '6 coins', holds: null });
+    expect(rowWeight(line('Pearls', { category: 'gem', qty: 6 }), 'coin', rules)).toEqual({ weight: '—', holds: null });
   });
 
   it('says worn or in hand, and shows a count only for stackable things', () => {
