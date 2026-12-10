@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange } from '../core/undo.ts';
+import { findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
@@ -88,13 +88,14 @@ export function AddPlaceMap({
   // A tap on "+ Map from the pack" whose fetch failed: as the tie's failure, "or choose a file…" shows (2026-11-25).
   const [failedHere, setFailedHere] = useState(false);
 
-  const undo = async (assetId: string): Promise<void> => {
-    const found = await findLatestChange(db, campaignId, setPlaceMap.name, user.id, { table: 'places', id: place.id });
-    const eventId = found.kind === 'found' ? found.eventId : null;
+  // The tie's Undo: the change on the row the tie answered (FX3-15, #938), the place's.
+  const undo = async (assetId: string, on: ChangeTarget | null): Promise<void> => {
+    const found = on ? await findLatestChange(db, campaignId, setPlaceMap.name, user.id, on) : null;
+    const eventId = found?.kind === 'found' ? found.eventId : null;
     const outcome = await undoAddedMap(db, user, campaignId, assetId, eventId, user.id);
     onChanged();
     // "Try again." carries its Undo, so trying again is one tap (#958's re-review).
-    if (outcome) show({ text: outcome.text, error: outcome.error, ...(outcome.retry ? { onUndo: () => void undo(assetId) } : {}) });
+    if (outcome) show({ text: outcome.text, error: outcome.error, ...(outcome.retry ? { onUndo: () => void undo(assetId, on) } : {}) });
   };
 
   // `file`: the one picked by hand, or (B14) the pack's own picture, fetched from where the pack keeps it.
@@ -128,7 +129,7 @@ export function AddPlaceMap({
     setSending(false);
     onChanged();
     if (!tied.ok) return show({ text: tied.message, error: true });
-    show({ text: mapAddedWords(place.name), onUndo: () => void undo(added.value) });
+    show({ text: mapAddedWords(place.name), onUndo: () => void undo(added.value, tied.target ?? null) });
   }
 
   return (

@@ -57,7 +57,6 @@ import {
   shownCount,
   type GroupPlace,
   type NoteHeading,
-  pieceShowOf,
   type Piece,
   type PicturePiece,
   type Place,
@@ -497,9 +496,12 @@ export function PictureSection({
   // The row's thumbnail (52-1): while it fails, the row says so under "Picture." and opens no pop-up.
   const thumb = usePlacePicture(page === 'row' && picture ? { db, campaignId: campaign.id, assetId: picture.assetId } : null);
 
-  /** Undoes this person's newest change of a kind on one row (#711: the picture's piece, or its show on this visit). */
-  const undoNewest = async (type: string, on: ChangeTarget) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, on));
+  /**
+   * Undoes this person's newest change of a kind on one row (#711: the picture's piece, or its show on this visit): the
+   * row the command answered (FX3-15, #938). None (a change that wrote no row): nothing to undo, never any row's.
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -524,13 +526,11 @@ export function PictureSection({
     onChanged();
     if (!linked.ok) return show({ text: linked.message, error: true });
     setOpened(false);
-    show({ text: `${picture ? 'Picture changed (hidden)' : 'Picture added (hidden)'}: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name, { table: 'place_pieces', id: linked.value ?? '' }) });
+    show({ text: `${picture ? 'Picture changed (hidden)' : 'Picture added (hidden)'}: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name, linked.target ?? null) });
   }
 
   async function takeOff() {
     if (uploading || busy) return;
-    // The picture's piece taken off (#711): Undo puts this one back.
-    const off = { table: 'place_pieces', id: picture?.id ?? '' };
     setBusy(true);
     const result = await runCommand(registry, db, user, setPlacePicture, { campaignId: campaign.id, place, assetId: null });
     setBusy(false);
@@ -538,7 +538,7 @@ export function PictureSection({
     if (!result.ok) return show({ text: result.message, error: true });
     setOpened(false);
     // The place page's words (TW13); today's card keeps its own.
-    show({ text: page === 'row' ? 'Picture taken off.' : `Picture taken off: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name, off) });
+    show({ text: page === 'row' ? 'Picture taken off.' : `Picture taken off: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name, result.target ?? null) });
   }
 
   async function toggle() {
@@ -551,8 +551,7 @@ export function PictureSection({
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
     // The picture's show on this visit (#711): Undo on it leaves another piece's show.
-    const on = await pieceShowOf(db, row.id, picture.id);
-    show({ text: `${picture.shown ? `Hidden from ${who}` : `Shown to ${who}`}: the picture`, onUndo: () => void undoNewest(command.name, on) });
+    show({ text: `${picture.shown ? `Hidden from ${who}` : `Shown to ${who}`}: the picture`, onUndo: () => void undoNewest(command.name, result.target ?? null) });
   }
 
   const input = (

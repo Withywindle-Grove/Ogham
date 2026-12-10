@@ -145,7 +145,8 @@ export function MoveOnWiring({
     show({
       text: WAY_WORDS.opened(to),
       onUndo: () =>
-        void undoLatest(registry, db, user, campaignId, openWay.name, { table: 'way_states', id: result.value.id }).then((undone) => {
+        // The way's row the command answered (FX3-15, #938).
+        void (result.target ? undoLatest(registry, db, user, campaignId, openWay.name, result.target) : Promise.resolve({ kind: 'nothing' as const })).then((undone) => {
           setOpened((n) => n + 1);
           logChanged();
           const notUndone = whyNotUndone(undone);

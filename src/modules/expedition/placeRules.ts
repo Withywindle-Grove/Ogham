@@ -14,7 +14,7 @@
 //   Undo). What a player's device receives is
 //   decided by the database (public.place_rules_for_players, public.encounter_check_for_players); the functions here
 //   are the GM's view of the same rules and the words both screens show. Pure, apart from the loaders and commands.
-import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { capitalised } from '../../core/chargeUnit.ts';
 import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -564,11 +564,15 @@ const switchIdOf = (data: unknown): string | null => {
   return row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string' ? (row as { id: string }).id : null;
 };
 
+/** The switch row a command answers (FX3-15, #938): what its toast's Undo is on; null when none came back. */
+const switchRow = (id: string | null): ChangeTarget | null => (id ? { table: 'place_rule_switches', id } : null);
+
 /** The GM's eye on a place's rule (mc-51): open to the players, or closed. At once, logged, with Undo. */
 export const setRuleEye = defineCommand({
   name: 'placeRule.eye',
   target: (input: SwitchInput & { ruleId: string; open: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnlyRule,
+  wrote: (_input, switchId: string | null) => switchRow(switchId),
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     const { data, error } = await db.rpc('set_place_rule_switch', { campaign: input.campaignId, pack: input.packId, entry_id: input.entryId, rule_id: input.ruleId, which: 'eye', value: input.open });
     return error ? fromError(error) : ok(switchIdOf(data));
@@ -580,6 +584,7 @@ export const setCheckInForce = defineCommand({
   name: 'placeRule.inForce',
   target: (input: SwitchInput & { on: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnlyRule,
+  wrote: (_input, switchId: string | null) => switchRow(switchId),
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     const { data, error } = await db.rpc('set_place_rule_switch', { campaign: input.campaignId, pack: input.packId, entry_id: input.entryId, rule_id: CHECK_RULE_ID, which: 'inForce', value: input.on });
     return error ? fromError(error) : ok(switchIdOf(data));

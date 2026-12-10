@@ -144,7 +144,7 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
   // part alone; group 2, an outsider and another campaign's player read nothing; the GM's eyes read it shown.
   it('shows a part of a place made from its pack: to the visit’s group alone', async () => {
     const done = await tap('tide-chapel', 'The Tide Chapel', '1');
-    expect(done).toEqual({ ok: true, rowOpened: true, withTown: true, pieceId: expect.any(String) });
+    expect(done).toEqual({ ok: true, rowOpened: true, withTown: true, pieceId: expect.any(String), part: { table: 'town_piece_shows', id: expect.any(String) }, row: { table: 'places', id: expect.any(String) } });
     const chapel = must(await world.admin.from('places').select('id, pack_parent_id').eq('campaign_id', campaignId).eq('pack_entry_id', 'tide-chapel').eq('undone', false));
     expect(chapel.map((p) => p.pack_parent_id)).toEqual(['gullwick']);
     expect(await bodies(world.playerA)).toEqual([CHAPEL_DESCRIPTION]);
@@ -174,7 +174,10 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
     const before = await visitNow();
     const chapel = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'tide-chapel').eq('undone', false).single()).id as string;
     const piece = must(await world.admin.from('place_pieces').select('id').eq('place_id', chapel).eq('kind', 'description').single()).id as string;
-    expect(await undoTownPart(registry, asDb(world.gm), await userOf(world.gm), { campaignId, townId: before.place!.id, visitId: before.id, pieceId: piece }, true)).toBeNull();
+    const showRow = must(await world.admin.from('town_piece_shows').select('id').eq('group_place_id', before.id).eq('piece_id', piece).eq('undone', false).single()).id as string;
+    // The rows the tap's commands answered (FX3-15, #938): the part's show, and the town's row (this tap showed it).
+    const shown = { part: { table: 'town_piece_shows', id: showRow }, row: { table: 'places', id: before.place!.id } };
+    expect(await undoTownPart(registry, asDb(world.gm), await userOf(world.gm), campaignId, shown)).toBeNull();
     expect(await bodies(world.playerA)).toEqual([]);
     const visit = await visitNow();
     expect((visit.place!.town as Record<string, { shown: boolean }>)['place:tide-chapel']?.shown ?? false).toBe(false);
@@ -185,7 +188,7 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
   it('a later tap shows the next part alone', async () => {
     await tap('tide-chapel', 'The Tide Chapel', '1');
     const done = await tap('tide-chapel', 'The Tide Chapel', '1', 1);
-    expect(done).toEqual({ ok: true, rowOpened: false, withTown: false, pieceId: expect.any(String) });
+    expect(done).toEqual({ ok: true, rowOpened: false, withTown: false, pieceId: expect.any(String), part: { table: 'town_piece_shows', id: expect.any(String) }, row: null });
     expect(await bodies(world.playerA)).toEqual(expect.arrayContaining([CHAPEL_DESCRIPTION, CHAPEL_PART]));
   });
 });

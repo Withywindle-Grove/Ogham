@@ -183,7 +183,7 @@ describe('B15: a hoard as one piece, a magic item’s truth as a piece', () => {
 
   it('2. the eye shows the piece and names the item wherever it is held', async () => {
     const named = await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: visit, piece: { id: magicPieceId }, lines: [lanternLine] }));
-    expect(named).toBe(1);
+    expect(named.named).toBe(1);
     for (const player of [world.playerA, world.playerB]) {
       const scene = JSON.stringify(must(await player.db.rpc('scene_pieces', { campaign: world.campaignId })));
       expect(scene).toContain(NAME);
