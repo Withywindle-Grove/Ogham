@@ -55,7 +55,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 16. As a player, I want a bent weapon that bends again to become broken, so that the rule's step to destruction is kept (as the pack says).
 17. As a player, I want the condition on the item's row in my pack, so that I see it without opening the sheet.
 18. As a player, I want the condition beside the weapon on my attack sheet, so that I apply its penalty when I attack.
-19. As a player, I want the penalty in words beside my attack figure, so that I do not need the book (⚑ B2).
+19. As a player, I want the penalty in words beside my attack figure, so that I do not need the book (B2: the figure itself does not change).
 20. As a player, I want a condition to stay with the item when I give it away, so that a broken sword stays broken.
 21. As a player, I want a condition to stay with the item in the stash, so that a bent spear stays bent.
 22. As a player, I want the item's material on its sheet, so that I know it is cold iron.
@@ -113,7 +113,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **The rule pop-up** (85-I2): a new read-only sheet with the book format's parts (the red name, `BookLine` sub-headings, the source); a pop-up opened from inside a sheet keeps its own form (`SheetScope.Provider value={false}`).
 - **Mark condition…**: a sheet of the item conditions as a list (J2 group when four or fewer), and the typed row (⚑ B5).
 - **Draw…**: the built tapped-table pop-up (`TableRollPopUp`, `src/app/EncounterTables.tsx`) opened on the item's table.
-- **The readers of a condition** (each prints it): the item's row (`src/app/ItemRow.tsx`, its line under the name: "Bent"), the item's sheet, the Attack sheet and At hand rows (`src/app/AtHandSheets.tsx`: "Bent: −1 to attack and damage" from its words, ⚑ B2), the Player tab's At hand, the GM's view of a pack, the stash's rows (`StashScreen`), Give's sheet.
+- **The readers of a condition** (each prints it): the item's row (`src/app/ItemRow.tsx`, its line under the name: "Bent"), the item's sheet, the Attack sheet and At hand rows (`src/app/AtHandSheets.tsx`: "Bent: −1 to attack and damage" from its words beside the figure, which does not change, B2), the Player tab's At hand, the GM's view of a pack, the stash's rows (`StashScreen`), Give's sheet.
 - **The readers of a material** (each prints it or a figure it changes): the item's sheet, the item's row line, the Attack sheet and the Player tab's weapon figures (`src/app/player/playerFigures.ts`, `src/app/player/PlayerVitals.tsx`), the full sheet's weapons and AC (`src/app/CharacterSheet.tsx`, `src/app/lineInPlay.ts`), the load and every reader spec 10c lists for it.
 
 ### The pack format (07; pack pass 2)
@@ -147,7 +147,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 **Sitting B** (for Francis; one question at a time, each with a lean):
 
 - **B1, who marks and ends a condition.** RULED by Francis 2026-12-10, 23:16 UTC (card "Owner and GM", the lean): the item's owner and the GM, as with a character's statuses (03).
-- **B2, a condition's penalty.** The packs give it as words only. Lean: the words show beside the figure ("Bent: −1 to attack and damage"); the figure itself does not change.
+- **B2, a condition's penalty.** RULED by Francis 2026-12-10, 23:19 UTC (card "Words beside the figure", the lean). The packs give it as words only. Lean: the words show beside the figure ("Bent: −1 to attack and damage"); the figure itself does not change.
 - **B3, a material's numbers.** Lean: armour, attack, damage, weight and "counts as" armour apply now; price waits for the money loop.
 - **B4, who sets a material.** Lean: the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
 - **B5, a typed condition.** Lean: yes, a name and words, as a typed status; it has Repaired as its way back.
