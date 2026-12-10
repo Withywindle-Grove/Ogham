@@ -2,12 +2,14 @@
 // docs/specs/fixes-loop-3.md, story 7; fx3-1; mockup 77-D, approved 2026-12-09). Migration
 // 20261210150000_fx3_932_ways_on_left_landing.sql. Before it, `campaign_ways_on` sent a player the way back to an
 // Area's arrival place after the party had left it, while the GM's Where to? (leftLandings.ts, #812) left it out.
+// 20261210170000_fx3_932_ways_on_left_landing_group.sql: only the asking group's own visits count as having left.
 // CI's local database (or the TEST project); invented content. Each test's purpose is its first comment line.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
+import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
 import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
@@ -136,5 +138,24 @@ describe('the players’ ways on leave out a landing place the party has left (#
     for (const v of await visitsTo(landingId)) must(await world.admin.from('group_places').update({ undone: true }).eq('id', String(v.id)).select('id'));
     expect(await visitsTo(landingId)).toEqual([]);
     expect(await sentFor(world.playerA, mine)).toEqual([route.landing, route.sand].sort());
+  });
+
+  it('in a split party, a group that never stood at the landing keeps its way in when the other group leaves it', async () => {
+    // Purpose: "left" is the group's own (FX3-2; story 9; fixes loop 3's review, Important 3): player B's character
+    // splits off into a group of its own at the dunes, which never stands at the landing; player A's group then stands
+    // at the landing and moves on. Player A's group is no longer sent the way back to it; player B's group still is.
+    await ok(as(world.playerB, chooseGroup, { character: { id: world.ashId, campaignId: campaign, ownerUserId: world.playerB.id }, group: null }));
+    const theirs = await groupOf(world.ashId);
+    expect(theirs).not.toBe(mine);
+    await ok(as(world.gm, setPlace, { campaignId: campaign, group: theirs, name: '', placeId: dunesId }));
+    const visit = (await loadGroupPlaces(asDb(world.gm), campaign, tripId))!.get(theirs)!;
+    await ok(as(world.gm, showPiece, { campaignId: campaign, row: visit, piece: visit.pieces[0]! }));
+    await goTo(landingId);
+    await goTo(dunesId);
+    const landingVisits = must(await world.admin.from('group_places').select('group_number, moved_on').eq('campaign_id', campaign).eq('place_id', landingId).eq('undone', false));
+    expect(landingVisits).toEqual([{ group_number: mine, moved_on: true }]);
+    expect(await sentFor(world.playerA, mine)).toEqual([route.sand]);
+    expect(await sentFor(world.playerB, theirs)).toEqual([route.landing, route.sand].sort());
+    expect(await sentFor(world.gm, theirs)).toEqual([route.landing, route.sand].sort());
   });
 });
