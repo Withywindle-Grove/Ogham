@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: keep pack gaps, sitting A (kpg-1 to kpg-6 ruled; P-1 to P-10 proposed), held 2026-12-10
+milestone: keep pack gaps, sitting A (kpg-1 to kpg-7 ruled, every ⚑ closed; P-1 to P-10 proposed), held 2026-12-10
 absorbed-into: none yet. To absorb through the spec: 03, 05, 06, 07, 09 [perm], 11
 supersedes: none. Narrows 09's [perm] line "players read … conditions": a condition's secret parts are the GM's (kpg-2)
 ---
@@ -20,9 +20,10 @@ supersedes: none. Narrows 09's [perm] line "players read … conditions": a cond
 | kpg-4 | **Page 83 approved** as redrawn: + Status's "Players see" line, the player's sheet with no time words, the GM's sheet with one row and eye per secret part, the toast with Undo. No critique finding applied (the page as drawn) | "approve", 10 Dec 16:38 UTC |
 | kpg-5 | **A secret-named status's ring** keeps the condition's own look: its `tone` colour and its `icon`. With no `icon`, the letter is the first of `appearsAs`, never of the true name. Frame 83-2 redrawn to it | card, 10 Dec 16:42 UTC: "The condition's own look" (the lean was the plain ring) |
 | kpg-6 | **The whole table.** Every player who sees the wearer's statuses (the marching order, the card) sees the same readable parts; showing a part shows it to all of them ("Shown to the party: …") | card, 10 Dec 16:43 UTC: "The whole table" |
+| kpg-7 | **A secret effect changes no player's number until it is shown**, as an item's hidden bonus; the GM's own view shows the true numbers | card, 10 Dec 16:44 UTC: "No, not until shown" |
 | kpg-3 | The loop's place: right after fixes loop 3. Sitting A now; builds when fixes loop 3 is on `main` | card, 10 Dec 16:26 UTC: "Right after fixes loop 3" |
 
-## Proposed (Claude's; each to rule or accept)
+## Proposed (Claude's; they stand for the spec unless Francis overturns one at sitting B)
 
 | Id | Proposal | Why |
 |---|---|---|
@@ -44,7 +45,7 @@ supersedes: none. Narrows 09's [perm] line "players read … conditions": a cond
 | ⚑ 1 | Ruled: kpg-4 | — |
 | ⚑ 2 | Ruled: kpg-5 | — |
 | ⚑ 3 | Ruled: kpg-6 | — |
-| ⚑ 4 | A secret effect that changes a number (a save, a roll): does the player's number change before it is told? | No, as for an item's hidden bonus; the GM's view shows the true number |
+| ⚑ 4 | Ruled: kpg-7 | — |
 | ⚑ 5 | Ruled with kpg-4: the page as drawn, no finding applied | — |
 
 Docs to update: 07 (conditions: `gmOnly`, `appearsAs`; the hoard's `units`), 03 and 09 [perm] (the exception), 05 (statuses; showing a secret part; the hoard's send), 06 (Status sheet, + Status, Eye toggle's users), 11 (P-8).
