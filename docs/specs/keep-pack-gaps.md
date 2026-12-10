@@ -137,7 +137,7 @@ The shared read gives the hidden part only when a caller asks for it, under its 
 - Home One (the PC) builds the migration and the database tests; the cloud threads build the rest.
 - The 18 readers' count is taken on `fixes-loop-3` before its merge; recount on `main` when the loop starts.
 
-## Tickets (filed 2026-12-10; Francis, card "File them")
+## Tickets (filed 2026-12-10; Francis, card "File them"; sitting B approved 2026-12-10 16:52 UTC: "sitting b, merge 962")
 
 | Row | Issue | Blocked by | Mockup frames |
 |---|---|---|---|
