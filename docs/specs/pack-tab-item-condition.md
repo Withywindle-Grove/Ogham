@@ -31,7 +31,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 
 **The condition's rule** (pt-28; 85-I2). A read-only pop-up, a plain ✕: the condition's name in red, "On · Fen pistol", then its words word for word in the book format, each lead-in ("Penalties:", "Repairs:", "Breakage:") as a sub-heading, and the source at the foot.
 
-**Draw…** (G-144). Opens the item's table with the built tapped-table pop-up: the player rolls at the table and taps the row (the app never rolls); the row's words show (⚑ B6).
+**Draw…** (G-144). Opens the item's table with the built tapped-table pop-up: the player rolls at the table and taps the row (the app never rolls); the row's words show and nothing is stored; the GM plays out the result in the story (B6, ruled).
 
 **Breaking on use** (G-35). After Use on an item that may break, the toast says so and offers **Mark broken** beside Undo (⚑ B7).
 
@@ -71,7 +71,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 32. As a player, I want the toast after Use to offer Mark broken, so that I record a break in one tap (⚑ B7).
 33. As a player with a thing that has its own table, I want Draw…, so that I draw from it where the thing is.
 34. As a player, I want Draw… to show the table and let me tap the row I rolled, so that I roll my own dice.
-35. As a player, I want the drawn row's words shown, so that I know what came out (⚑ B6).
+35. As a player, I want the drawn row's words shown, so that I know what came out (B6: shown, not stored).
 36. As a GM, I want to see every condition on every item, so that I run the table fairly.
 37. As another player, I want to see a friend's item's condition only where I see the item, so that nothing hidden shows.
 38. As a GM, I want a hidden magic item's conditions to show like any thing's, so that a bent magic sword is still bent.
@@ -152,7 +152,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **B3, a material's numbers.** RULED by Francis 2026-12-10, 23:19 UTC (card "All but price", the lean): armour, attack, damage, weight and "counts as" armour apply now; price waits for the money loop.
 - **B4, who sets a material.** RULED by Francis 2026-12-10, 23:20 UTC (card "GM, on the item's sheet", the lean): the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
 - **B5, a typed condition.** RULED by Francis 2026-12-10, 23:21 UTC (card "Yes, name and words", the lean): yes, a name and words, as a typed status; it has Repaired as its way back.
-- **B6, what Draw… keeps.** Lean: the drawn row shows and is not stored; the GM acts on it in the story.
+- **B6, what Draw… keeps.** RULED by Francis 2026-12-10, 23:22 UTC (card "Show it, don't store it", the lean): the drawn row shows and is not stored; the GM acts on it in the story.
 - **B7, breaking on use.** Lean: after Use, the toast offers Mark broken beside Undo, only on a thing that may break; the player marks it after rolling at the table.
 
 **Order** (for `/to-tickets`): the database first (Home One: the line's fields, commands, log rows, the twin), then the readers (item conditions, rule text, way back, material, figures, what can go wrong), then the sheet's parts, the rule pop-up, Mark condition…, Draw…, then the readers of a condition and of a material. It waits for spec 10a's item sheet and spec 10c's load on the integration branch.
