@@ -6,7 +6,7 @@
 // its end keeps how long it took; a full rest gives back the ability uses that come back on a rest or a day.
 // Each command is an intent with a request id, and names the copy it was made from, so two devices can't
 // overwrite each other (supabase/migrations/…_m5_clock.sql). Every one undoes from the log.
-import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { DEFAULT_TIME } from '../../core/campaignSettings.ts';
 import { taggedDb } from '../../core/eventTags.ts';
@@ -433,6 +433,14 @@ export function wentCharacterOf(r: Record<string, unknown>): WentCharacter {
 type CampaignTarget = { campaignId: string };
 const gmOnly = (user: CurrentUser, target: CampaignTarget) => isGm(user, target.campaignId);
 
+// The row each command's change is on, for its toast's Undo (FX3-15, #937): a session or an expedition its own row, a
+// move of the clock the campaign's clock, and Start time and downtime's start and end the campaign's own row (its
+// settings, its mode). Each is the row the database's log trigger names (target_table, target_id).
+const sessionRow = (session: { id: string }): ChangeTarget => ({ table: 'sessions', id: session.id });
+const expeditionRow = (expedition: { id: string }): ChangeTarget => ({ table: 'expeditions', id: expedition.id });
+const clockRow = (clock: { id: string }): ChangeTarget => ({ table: 'campaign_clocks', id: clock.id });
+const campaignRow = (input: { campaignId: string }): ChangeTarget => ({ table: 'campaigns', id: input.campaignId });
+
 async function rpcRow<T>(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>, read: (row: Record<string, unknown>) => T): Promise<CommandResult<T>> {
   const { data, error } = await call;
   if (error) return fromError(error);
@@ -461,6 +469,7 @@ export const startSession = defineCommand({
   name: 'session.start',
   target: (input: { campaignId: string }) => input,
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('start_session', { campaign: input.campaignId }), toSession),
 });
 
@@ -469,6 +478,7 @@ export const endSession = defineCommand({
   name: 'session.end',
   target: (input: { campaignId: string; session: Session }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('end_session', { session: input.session.id, seen_version: input.session.version }), toSession),
 });
 
@@ -481,6 +491,7 @@ export const setSessionNumber = defineCommand({
   name: 'session.setNumber',
   target: (input: { campaignId: string; number: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('set_session_number', { campaign: input.campaignId, new_number: input.number }), toSession),
 });
 
@@ -518,6 +529,7 @@ export const startExpedition = defineCommand({
   name: 'expedition.start',
   target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
     const place = input.place?.trim() ?? '';
     // A place picked from a pack (pull request 2): made (or found) in this same request, one line and one Undo.
@@ -564,6 +576,7 @@ export const endExpedition = defineCommand({
   name: 'expedition.end',
   target: (input: { campaignId: string; expedition: Expedition }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, ended: Expedition) => expeditionRow(ended),
   run: (db, _user, input) => rpcRow(db.rpc('end_expedition', { expedition: input.expedition.id, seen_version: input.expedition.version }), toExpedition),
 });
 
@@ -583,6 +596,7 @@ export const leaveBySafePaths = defineCommand({
   name: 'expedition.safePaths',
   target: (input: { campaignId: string; expedition: Expedition }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, expedition: Expedition) => expeditionRow(expedition),
   run: (db, _user, input) => rpcRow(db.rpc('use_safe_paths', { expedition: input.expedition.id }), toExpedition),
 });
 
@@ -596,6 +610,7 @@ export const changeMethod = defineCommand({
   name: 'expedition.method',
   target: (input: { campaignId: string; expedition: Pick<Expedition, 'id'>; mode: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, expedition: Expedition) => expeditionRow(expedition),
   run: (db, _user, input) => rpcRow(db.rpc('change_expedition_method', { expedition: input.expedition.id, mode_id: input.mode }), toExpedition),
 });
 
@@ -644,6 +659,7 @@ export const advanceTime = defineCommand({
   log: 'verbose',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => advance(db, input),
 });
 
@@ -655,6 +671,7 @@ export const nextPartOfDay = defineCommand({
   name: 'time.partOfDay',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => advance(db, input),
 });
 
@@ -667,6 +684,7 @@ export const startDowntime = defineCommand({
   name: 'downtime.start',
   target: (input: { campaignId: string; refills: Record<string, string[]> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<'downtime'>> => {
     const { error } = await db.rpc('start_downtime', { campaign: input.campaignId, refills: input.refills as unknown as Json });
     return error ? fromError(error) : ok('downtime');
@@ -678,6 +696,7 @@ export const endDowntime = defineCommand({
   name: 'downtime.end',
   target: (input: { campaignId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<'adventure'>> => {
     const { error } = await db.rpc('end_downtime', { campaign: input.campaignId });
     return error ? fromError(error) : ok('adventure');
@@ -689,6 +708,7 @@ export const advanceTimeBy = defineCommand({
   name: 'time.advanceBy',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => advance(db, input),
 });
 
@@ -697,6 +717,7 @@ export const passDowntime = defineCommand({
   name: 'time.downtime',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => advance(db, input),
 });
 
@@ -705,6 +726,7 @@ export const setTime = defineCommand({
   name: 'time.set',
   target: (input: { campaignId: string; clock: Clock; to: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => rpcRow(db.rpc('set_clock', { campaign: input.campaignId, to_seconds: input.to, seen_version: input.clock.version }), toClock),
 });
 
@@ -779,6 +801,8 @@ export const setStartTime = defineCommand({
     campaignId: input.campaignId,
   }),
   allowed: gmOnly,
+  // The settings always change; the clock only while it stands at another time on Day 1.
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<Clock>> => {
     const to = startSeconds(input.start, input.units);
     if (to === null) return { ok: false, reason: 'failed', message: `The start time is a time of day, from 00:00 to ${two(Math.floor(input.units.day! / input.units.hour!) - 1)}:${two(Math.floor(input.units.hour! / 60) - 1)}.` };
