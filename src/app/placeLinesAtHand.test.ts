@@ -13,10 +13,12 @@
 //      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
 //   8. An item's row says its bonus first (fx3-9; 77-G1): a bonus, a hidden bonus (cursed, or starting unidentified), none, "+999".
+//   9. The book fold (fx3-10; 77-H1): on a place with pieces it keeps only the rows no piece names, not the book's words,
+//      folded to their names ("Eel, Old Harl"); with no row left, no fold; a place with no pieces keeps the book's words.
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
-import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
+import { bookFoldOf, cardLinesAtHand, foldNamesLine, itemRowParts, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
 const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId: PACK, kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -94,7 +96,6 @@ describe('3, 4. where each line stands on the Wreck', () => {
     const harlRow = atHand.fold.statLines[1]!;
     expect(harlRow.form === 'short' && harlRow.words).toBe('Same stat line as the Ferryman.');
     expect(atHand.fold.items.map((r) => r.form !== 'missing' && r.name)).toEqual(['Bronze ring']);
-    expect(atHand.onPieces).toBe(true);
   });
 
   // Purpose: Old Harl's row says who he is and carries the block he uses; a thing's row carries its rule.
@@ -150,13 +151,13 @@ describe('5. the edges', () => {
   it('reads nothing more on a hand-made place', () => {
     const typed = [piece('person', 'Wolves at the treeline.', { statLine: 'wolves ×3' })];
     const atHand = cardLinesAtHand(typed, null, read);
-    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] }, onPieces: false });
+    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] } });
   });
 
   // Purpose: a place whose pieces name no line and whose pack names none has an empty fold and no quiet line.
   it('gives an empty fold when nothing is named', () => {
     const atHand = cardLinesAtHand([piece('description', 'Mud.')], { ...wreck, entryId: 'nowhere', data: {} }, read);
-    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] }, onPieces: false });
+    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] } });
   });
 });
 
@@ -407,5 +408,43 @@ describe('9. an entry of the setting named from a place (EB5)', () => {
     const atHand = cardLinesAtHand([hold('a creature')], place, millRead);
     expect(atHand.pieces[0]!.map((r) => r.form)).toEqual(['full']);
     expect(atHand.fold.statLines.find((r) => r.form !== 'missing' && r.name === 'Mother Sedge')?.form).toBe('short');
+  });
+});
+
+describe('9. the book fold (fx3-10; page 77, 77-H1)', () => {
+  const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
+  const { fold } = cardLinesAtHand(wreckPieces, wreck, read);
+
+  // Purpose: on the Wreck, whose pieces say the book's words, the fold keeps the Eel, Old Harl and the Bronze ring, not
+  // the words, and folded it names them in the order drawn.
+  it('keeps only the rows no piece names, folded to their names', () => {
+    const book = bookFoldOf(true, text, fold);
+    expect(book?.words).toBeNull();
+    expect(book?.statLines.map((r) => r.form !== 'missing' && r.name)).toEqual(['Eel', 'Old Harl']);
+    expect(book?.items.map((r) => r.form !== 'missing' && r.name)).toEqual(['Bronze ring']);
+    expect(book?.folded).toBe('Eel, Old Harl, Bronze ring');
+  });
+
+  // Purpose: on a place with pieces and no row left for the fold, no fold is drawn, book words or not.
+  it('draws no fold when no row is left', () => {
+    expect(bookFoldOf(true, text, { statLines: [], items: [] })).toBeNull();
+    expect(bookFoldOf(true, text, null)).toBeNull();
+  });
+
+  // Purpose: a place with no pieces keeps the book's words, folded to their first line, and any rows after them.
+  it('keeps the book words on a place with no pieces', () => {
+    expect(bookFoldOf(false, text, null)).toEqual({ words: text, statLines: [], items: [], folded: 'A cog on her side on the bar.' });
+    const book = bookFoldOf(false, text, fold);
+    expect(book?.words).toBe(text);
+    expect(book?.folded).toBe('A cog on her side on the bar.');
+    expect(book?.statLines).toHaveLength(2);
+    expect(bookFoldOf(false, null, { statLines: [], items: [] })).toBeNull();
+  });
+
+  // Purpose: a row the packs lack has no name to give, so the names line leaves it out and never shows an id.
+  it('leaves a row with no name out of the names line', () => {
+    const named = fold.statLines;
+    expect(foldNamesLine([{ form: 'missing', kind: 'statBlock', count: '2', words: 'Not in your packs: a creature' }, ...named])).toBe('Eel, Old Harl');
+    expect(foldNamesLine([])).toBe('');
   });
 });

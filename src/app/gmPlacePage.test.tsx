@@ -111,10 +111,11 @@ function seed() {
 }
 
 /** The party at a place: one of the pack's, or one typed by hand. */
-async function at(where: 'harbour' | 'jetty' | 'typed') {
+async function at(where: 'harbour' | 'jetty' | 'typed' | 'bare-jetty') {
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
   const trip = started.data!.id;
-  const data = where === 'harbour' ? HARBOUR : JETTY;
+  // 'bare-jetty': the jetty made with no words for the players, so the party's place has no pieces (fx3-10).
+  const data = where === 'harbour' ? HARBOUR : where === 'bare-jetty' ? { ...JETTY, playerView: {} } : JETTY;
   const moved =
     where === 'typed'
       ? await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null })
@@ -574,12 +575,12 @@ describe('the GM’s place page', () => {
 });
 
 describe('the book’s text for the GM (gt-1; page 15, home B)', () => {
-  // Purpose: a place whose book gives the GM text of its own shows it as one folded row under its description, "From
-  // the book, for the GM" with the book's first line and no crossed eye (F17, Q6); a tap opens it in place with its
-  // list and boxed aside, and folds it again.
+  // Purpose: a place with no pieces whose book gives the GM text of its own shows it as one folded row under its head,
+  // "From the book, for the GM" with the book's first line and no crossed eye (F17, Q6); a tap opens it in place with
+  // its list and boxed aside, and folds it again (fx3-10: a place with no pieces keeps the book's words).
   it('folded to the first line under the description; a tap opens it in place with its list and box', async () => {
     const user = userEvent.setup();
-    const { trip, row } = await at('jetty');
+    const { trip, row } = await at('bare-jetty');
     page(trip, row);
     const fold = await screen.findByRole('button', { name: /From the book, for the GM/ });
     expect(fold.getAttribute('aria-expanded')).toBe('false');
@@ -606,6 +607,17 @@ describe('the book’s text for the GM (gt-1; page 15, home B)', () => {
     await user.click(fold);
     expect(fold.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('region', { name: 'From the book, for the GM' })).toBeNull();
+  });
+
+  // Purpose (fx3-10; page 77, 77-H1): on the jetty, whose pieces say the book's words and which leaves no stat line or
+  // item for the fold, the fold is not drawn, its words not repeated.
+  it('a place with pieces and no row left has no fold', async () => {
+    const { trip, row } = await at('jetty');
+    page(trip, row);
+    await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left');
+    await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
+    expect(screen.queryByRole('button', { name: /From the book, for the GM/ })).toBeNull();
+    expect(screen.queryByText(/The ferrymen moor here/)).toBeNull();
   });
 
   // Purpose: a place whose book gives no such text has no row at all (a part with nothing behind it is absent).

@@ -7,7 +7,8 @@
 // read on the GM's device from the campaign's entries, and never sent.
 import { useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
+import { idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type HandRow, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
+import type { PlaceBookText } from '../modules/expedition/placeFacts.ts';
 import { hoardRows } from '../modules/expedition/hoard.ts';
 import { chunksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
 import { PLACE_TEXT_MAX } from '../modules/expedition/placePlay.ts';
@@ -26,8 +27,34 @@ import type { BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 
-/** The fold's quiet line where pieces carry lines (sf-24). */
-export const ON_THEIR_ROWS = 'The other stat lines and the items are on their own rows.';
+/**
+ * What "From the book, for the GM" holds (fx3-10; page 77, 77-H1; replacing sf-24's quiet line): the book's words, the
+ * rows no piece names, and the words its folded row shows under the heading.
+ */
+export interface BookFold {
+  words: PlaceBookText | null;
+  statLines: readonly HandRow<BookDetail>[];
+  items: readonly HandRow<BookDetail>[];
+  /** Folded, under the heading: the rows' names ("Eel, Old Harl") on a place with pieces, else the book's first line. */
+  folded: string;
+}
+
+/** The fold rows' names, comma-joined, in the order drawn ("Eel, Old Harl"); a row with no name gives none. */
+export const foldNamesLine = (rows: readonly HandRow<BookDetail>[]): string => rows.flatMap((r) => (r.form === 'missing' ? [] : [r.name])).join(', ');
+
+/**
+ * The book fold of one place's card (fx3-10; page 77, 77-H1). On a place with pieces the pieces say the book's words,
+ * so the fold keeps only the rows no piece names and its folded line names them; with no such row, no fold. A place with
+ * no pieces keeps the book's words, folded to their first line, and the rows after them. Null: no fold is drawn. Pure.
+ */
+export function bookFoldOf(hasPieces: boolean, text: PlaceBookText | null, rows: { statLines: readonly HandRow<BookDetail>[]; items: readonly HandRow<BookDetail>[] } | null): BookFold | null {
+  const statLines = rows?.statLines ?? [];
+  const items = rows?.items ?? [];
+  const all = [...statLines, ...items];
+  if (hasPieces) return all.length > 0 ? { words: null, statLines, items, folded: foldNamesLine(all) } : null;
+  if (!text && all.length === 0) return null;
+  return { words: text, statLines, items, folded: text?.firstLine ?? '' };
+}
 
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
 export interface AtHandRead {
@@ -40,8 +67,8 @@ export interface AtHandPlace {
   entryId: string;
   data: Record<string, unknown>;
 }
-/** Where each line stands (piece A), and whether any piece carries one (the fold's quiet line). */
-export type CardLines = LinesAtHand<BookDetail> & { onPieces: boolean };
+/** Where each line stands (piece A). */
+export type CardLines = LinesAtHand<BookDetail>;
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -259,8 +286,7 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
   const wanted = [...refs.flat().map((r) => r.ref), ...(place ? placeRefsOf(place, read) : [])];
   const lines = [...new Set(wanted)].flatMap((ref) => lineOf(ref) ?? []);
   // A line the pieces name but no pack has stays off `lines`: piece A then says "Not in your packs" on its piece.
-  const atHand = linesAtHand(refs, lines);
-  return { ...atHand, onPieces: atHand.pieces.some((rows) => rows.length > 0) };
+  return linesAtHand(refs, lines);
 }
 
 /**
