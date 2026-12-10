@@ -75,7 +75,7 @@ async function wieldKnife(user: ReturnType<typeof userEvent.setup>) {
 
 describe('two weapons in hand (FX3-12)', () => {
   // Purpose 1.
-  it.fails('puts the spear away when the knife takes two hands, and Undo brings it back', async () => {
+  it('puts the spear away when the knife takes two hands, and Undo brings it back', async () => {
     knifeHands(2);
     const user = await opened();
     expect(blocks()).toEqual(['Reed spear']);

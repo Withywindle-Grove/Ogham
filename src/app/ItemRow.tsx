@@ -14,6 +14,7 @@ import { useSpendCharge } from './spendCharge.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { equipItem, noteRuleSkipped, setWeaponMode, useItem } from '../modules/inventory/inventory.ts';
+import { putAwayOnWield } from '../modules/inventory/wieldHands.ts';
 import { drawnLines, hasModeButton, modeLine, modeVerb, MODE_BUTTON_WORDS, type InflictedCondition, type ModeState, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { checkEquip } from './EquipWarning.tsx';
@@ -314,7 +315,9 @@ export function ItemRow({
       if (!open) onToggle();
       return;
     }
-    const done = await run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true }));
+    // Two weapons in hand while they fit two hands (fx3-11); otherwise the others are put away in the same change.
+    const putAway = putAwayOnWield(line, lines).map((l) => ({ id: l.id, version: l.version }));
+    const done = await run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }));
     if (!done) return;
     toast({ text: [`${shownName(line.name)} in hand`, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest('inventory.equip') });
   }

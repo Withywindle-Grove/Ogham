@@ -445,14 +445,25 @@ export const setItemQty = defineCommand({
   },
 });
 
-/** Worn or in hand, or not. */
+/**
+ * Worn or in hand, or not. `putAway`: the same carrier's lines taken out of hand in the same request (Wield's, fx3-11,
+ * `putAwayOnWield`), after the line itself, so the log's line names the Wield and one Undo brings back what was in hand
+ * (the database's Undo reverses every line of one request by one person).
+ */
 export const equipItem = defineCommand({
   name: 'inventory.equip',
-  target: (input: { line: LineRef; equipped: boolean }) => input.line.carrier,
+  target: (input: { line: LineRef; equipped: boolean; putAway?: { id: string; version?: number }[] }) => input.line.carrier,
   allowed: mayChangeCarrier,
   run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
-    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestIdOf(meta));
-    return saved.ok ? ok(saved.value.equipped) : saved;
+    const requestId = requestIdOf(meta);
+    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
+    if (!saved.ok) return saved;
+    for (const other of input.putAway ?? []) {
+      if (other.id === input.line.id) continue;
+      const off = await changeLine<{ equipped: boolean }>(db, other, { equipped: false }, 'equipped', requestId);
+      if (!off.ok) return off;
+    }
+    return ok(saved.value.equipped);
   },
 });
 
