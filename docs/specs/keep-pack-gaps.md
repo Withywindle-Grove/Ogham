@@ -107,7 +107,7 @@ The shared read gives the hidden part only when a caller asks for it, under its 
 ### docs/11 (P-8)
 - Done at sitting A: G-296, G-297, G-298 new; G-25 and G-289 extended.
 
-### Seams (existing seams only; Francis's card pending)
+### Seams (existing seams only; agreed by Francis, card 10 Dec 16:45 UTC)
 1. The status rules and sheet: `statusPlay.ts`'s pure functions and the component tests of `Statuses.tsx`.
 2. The database's privacy tests (`supabase/tests/`): who reads a secret condition and a secret status's parts; show and hide; Undo.
 3. The hoard's send: `hoard.ts`, `findSend.ts`, `personHolds.ts`.
