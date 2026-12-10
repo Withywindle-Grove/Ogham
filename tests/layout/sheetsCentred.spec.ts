@@ -101,7 +101,7 @@ for (const size of SIZES) {
       test('Who do they meet?', async ({ page }) => {
         await openCampaign(page, size, scheme, 'as=gm&placePage=wreck&session=running&details=1');
         await expect(page.getByText('Opening…')).toHaveCount(0);
-        await page.locator('.place-page__foot').getByRole('button', { name: 'Start encounter' }).click();
+        await page.locator('.place-page__meet').getByRole('button', { name: 'Start encounter' }).click();
         await expectCentred(page, page.getByRole('dialog', { name: /Who do they meet\?$/ }), size, scheme, 'meet', false);
       });
 
