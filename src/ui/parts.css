@@ -2053,6 +2053,11 @@ details[open] > summary > .disclosure::before {
   color: var(--muted);
 }
 
+/* The give variant (fx3-14; page 77, 77-E1, 77-I2): the open palm in the text colour, where the chevron stands. */
+.list-row__chevron--icon {
+  color: var(--ink);
+}
+
 .list-row__action {
   flex: none;
 }
