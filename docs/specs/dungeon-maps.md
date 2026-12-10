@@ -180,7 +180,7 @@ A map today is a picture with numbered key points (`images[].keys`); `pins` are 
 
 **For sitting B** (⚑, one at a time)
 - sb-1 (⚑ 1, Francis 2026-12-10, card "GM's device sends a masked copy"): the GM's device makes the players' copy of the level's picture with every unexplored square painted dark, and uploads it after each change of explored or revealed squares (a short wait gathers several); players read only that copy, never the original.
-- ⚑ 2 The caller's path: a new request kind, or the scene loop's `moveOn` ask carrying a path. Recommended: the scene loop's kind with a path, one ask type for "the caller asks to move".
+- sb-2 (⚑ 2, Francis 2026-12-10, card "Reuse it, add the path"): the caller's dragged path is the scene loop's `moveOn` ask (SC1 #909) carrying an optional path; one ask kind and one GM card for "the caller wants to move".
 
 **Order.** DM1 and DM2 first (pure; no migration). DM3 to DM6's migration (Home One), then DM3 and DM4; DM5 after DM4; DM6 after DM5; DM7 and DM9 after DM4; DM8 after the scene loop's caller's ask is on `main` and after DM4. Builds wait for `dungeon-turn`, fixes loop 3 (`MapParts.tsx`, FX3-6) and the scene loop (Move on's parts) on `main`.
 

@@ -20,3 +20,4 @@
 - 2026-12-10 — [ui] The Scene's weather tile shows an icon for the weather state (a fixed set, picked by an optional pack field; the cloud when none) — Francis, comment on 82-13 C.
 - 2026-12-10 — [ui] Dungeon turn sb-2: every player sees every character's Player Actions line as it fills in (replaces P-11's "their own"); GM-only chances stay hidden — Francis, card at sitting B.
 - 2026-12-10 — [adventure] Dungeon maps sb-1: players receive only a masked copy of a level's picture, made and uploaded by the GM's device after each change of explored or revealed squares (rule 5) — Francis, card at sitting B.
+- 2026-12-10 — [adventure] Dungeon maps sb-2: the caller's dragged path rides the scene loop's moveOn ask with an optional path (one ask kind, one GM card) — Francis, card at sitting B.
