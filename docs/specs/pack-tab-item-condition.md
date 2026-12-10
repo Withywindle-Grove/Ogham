@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the fourth of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-54, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc) and the packs on Francis's PC. The test seams and sitting B wait for Francis (Further Notes)
+status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the fourth of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-54, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc) and the packs on Francis's PC. The test seams are agreed; sitting B waits for Francis (Further Notes)
 loop: the Pack tab, loop 10d of four (pt-2): item condition. Before it 10a the tab, lists and rules; 10b make, give, reveal, divide and the purse; 10c encumbrance in detail
 parent: #1014
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-2, pt-12, pt-28, pt-53). Read with them: the zine gaps ruling of 2026-11-01 (G-51 materials, G-52 damaged items, `design/rulings/m5b-zine-gaps-2026-11-01.md`), ZS-T10 (materials, longer), ZS-F6 (a weapon's failure by hand until the app rolls dice, G-264), it-1 (an item's own table, G-144, `design/rulings/m5b-item-tables-2026-11-04.md`), the status rulings (who adds and removes a status, 03), mt-37 (the plain ✕)
@@ -142,7 +142,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 
 ## Further Notes
 
-**Seams** (for Francis): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (a line's conditions and material, their commands; Home One). No new seam.
+**Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (a line's conditions and material, their commands; Home One). No new seam.
 
 **Sitting B** (for Francis; one question at a time, each with a lean):
 
