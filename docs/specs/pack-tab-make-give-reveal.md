@@ -1,7 +1,7 @@
 ---
 status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams and sitting B wait for Francis (Further Notes)
 loop: the Pack tab, loop 10b of four (pt-2): make, give, reveal, divide and the purse. Before it 10a the tab, lists and rules; after it 10c encumbrance in detail, 10d item condition
-parent: (filled when the parent issue is opened)
+parent: #1012
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1, pt-10, pt-25, pt-30, pt-38, pt-39, pt-46, pt-48 (⚑ 5, ⚑ 6), pt-53). Read with them: K22 (the Reveal pop-up, k22-4), pk-2, pk-3 (Take from the stash), the one-off rulings of 2026-10-23 and 2026-10-24 (a player's one-off waits for the GM; the GM may edit it first), the deletion exceptions (09, Standing rulings), ds-2 (the eye toggle), mt-37 (the plain ✕)
 intents: docs/intents/pack-tab-2026-12-10.md
 tickets: (filed after `/to-tickets`)
