@@ -13,6 +13,12 @@
 //      "Not saved: the server didn't answer." (pst-9).
 //   5. Each frame at its size, light and dark: nothing runs past the screen, no target under 44 px, nothing too small
 //      (layoutProblems), and no serious accessibility problem.
+//   6. The frames' own case, Next day (review S4): on the invented Reed Camp's fen trek (a mode that steps by the day, a
+//      camp up, its night check answered Miss first), C1: the new day at the tap in the heading and the date line, with
+//      the toast in the heading's words and Undo (review ⚑ 3); C2, P3: after a second the Rest fact gets the "waiting"
+//      tag and the camp card none (review ⚑ 1, Francis 9 Dec: Light and Rest only); C4: no answer puts the day back
+//      with the fade and the error toast. Outdoors on the harbour (a lit torch, no rest rule), the Light fact gets the
+//      tag after Next day.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -31,6 +37,21 @@ async function open(page: Page, size: Size, scheme: Scheme) {
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next turn' })).toBeVisible();
+}
+
+/**
+ * The GM's Scene on the Reed Camp's fen trek (a mode that steps by the day, its camp up), with the night check that
+ * Next day asks first answered Miss, so the next Next day moves the day on.
+ */
+async function openCamp(page: Page, size: Size, scheme: Scheme) {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize(size);
+  await page.goto('/layout.html?as=gm&placePage=spots&session=running&taps=live');
+  await page.getByRole('button', { name: /The Reed Camp/ }).click();
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await page.getByRole('button', { name: 'Miss' }).click();
+  await expect(page.locator('.toast')).toContainText('Prowlers: a miss');
+  await expect(heading(page)).toHaveText('Fen trek, day 1');
 }
 
 /** From now on the advance's write answers as `mode` says (`hold`: never). */
@@ -110,4 +131,63 @@ for (const scheme of ['light', 'dark'] as const) {
       await checked(page, `80-P3-next-turn-follows-375-${scheme}`);
     });
   });
+
+  test.describe(`Next day at once (${scheme})`, () => {
+    // Purpose 6, C1 and C2.
+    test('the new day at the tap, then the Rest tag after a second and none on the camp card', async ({ page }) => {
+      await openCamp(page, TABLET, scheme);
+      await advanceFromNow(page, 'hold');
+      await page.getByRole('button', { name: 'Next day' }).click();
+      await expect(heading(page)).toHaveText('Fen trek, day 2');
+      await expect(page.locator('.scene-band__date').first()).toHaveText('Day 2');
+      const toast = page.locator('.toast');
+      await expect(toast).toContainText('Fen trek, day 2.');
+      await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+      await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
+      await checked(page, `80-C1-next-day-at-once-tablet-${scheme}`);
+      const rest = page.locator('.scene-facts').getByRole('button', { name: /^rest/i });
+      await expect(rest.locator('.sync-tag--waiting')).toBeVisible({ timeout: 3000 });
+      // ⚑ 1 (Francis, 9 Dec): Light and Rest only; the camp card stays up, untagged.
+      await expect(page.getByText('Pitch camp')).toBeVisible();
+      await expect(page.locator('.sync-tag--waiting')).toHaveCount(1);
+      await expect(heading(page)).toHaveText('Fen trek, day 2');
+      await checked(page, `80-C2-next-day-follows-tablet-${scheme}`);
+    });
+
+    // Purpose 6, C4.
+    test('no answer: the day goes back with the fade and the error toast', async ({ page }) => {
+      await openCamp(page, TABLET, scheme);
+      await advanceFromNow(page, 'hold');
+      await page.getByRole('button', { name: 'Next day' }).click();
+      await expect(heading(page)).toHaveText('Fen trek, day 2');
+      await expect(page.locator('.toast')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
+      await expect(heading(page)).toHaveText('Fen trek, day 1');
+      await expect(page.locator('.scene-band__date').first()).toHaveText('Day 1');
+      await expect(heading(page).locator('.value-return')).toBeAttached();
+      await checked(page, `80-C4-next-day-no-answer-tablet-${scheme}`);
+    });
+
+    // Purpose 6 at 375 px (P3).
+    test('on a phone: the new day and the Rest tag', async ({ page }) => {
+      await openCamp(page, PHONE, scheme);
+      await advanceFromNow(page, 'hold');
+      await page.getByRole('button', { name: 'Next day' }).click();
+      await expect(heading(page)).toHaveText('Fen trek, day 2');
+      await expect(page.locator('.scene-facts .sync-tag--waiting')).toHaveCount(1, { timeout: 3000 });
+      await checked(page, `80-P3-next-day-follows-375-${scheme}`);
+    });
+  });
 }
+
+// Purpose 6, outdoors: the Light fact (a lit torch on the harbour, a mode that steps by the day) gets the tag after Next day.
+test('Next day outdoors: the Light fact gets the waiting tag', async ({ page }) => {
+  await page.setViewportSize(TABLET);
+  await page.goto('/layout.html?as=gm&placePage=spots&session=running&daylight=1&outdoors=1&taps=live');
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await expect(page.getByRole('button', { name: 'Next day' })).toBeVisible();
+  await advanceFromNow(page, 'hold');
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(heading(page)).toContainText('day 2');
+  const light = page.locator('.scene-facts').getByRole('button', { name: /^light/i });
+  await expect(light.locator('.sync-tag--waiting')).toBeVisible({ timeout: 3000 });
+});
