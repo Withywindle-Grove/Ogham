@@ -6,7 +6,7 @@
 //   1. Wield on the knife beside the spear, neither saying how many hands it takes, keeps both in hand, and the weapon
 //      in hand's blocks show each (the #819 report's "neither": both had gone to the blocks above At hand, as pib-2 has it).
 //   2. The log's Undo of a Wield that put the spear away (the log's one line, its request) leaves the same state as the
-//      toast's Undo: the spear in hand and the knife not; the log's line names the Wield.
+//      toast's Undo: the spear in hand and the knife not; the log's line names the Wield and the spear put away (sc-4).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -101,7 +101,7 @@ describe('two weapons in hand (FX3-12), more', () => {
     const log = await loadLog(world.db, campaignId);
     const entry = groupEntries(log!.events).find((e) => e.main.type === 'inventory.equip')!;
     expect(entry.events).toHaveLength(2);
-    expect(describeEntry(entry, await loadLogNames(world.db, campaignId, sam))).toBe('You equipped Eel knife.');
+    expect(describeEntry(entry, await loadLogNames(world.db, campaignId, sam))).toBe('You equipped Eel knife; Reed spear put away.');
     const undone = await runCommand(createAppRegistry(), world.db, me, undoChange, { campaignId, eventId: entry.main.id, authorUserId: sam });
     expect(undone.ok).toBe(true);
     // The toast's Undo leaves this (twoWeapons.test.tsx, purpose 1).

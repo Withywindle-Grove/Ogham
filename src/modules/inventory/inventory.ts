@@ -469,23 +469,36 @@ export const equipItem = defineCommand({
     const requestId = requestIdOf(meta);
     const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
     if (!saved.ok) return saved;
-    for (const other of input.putAway ?? []) {
-      if (other.id === input.line.id) continue;
-      const off = await changeLine<{ equipped: boolean }>(db, other, { equipped: false }, 'equipped', requestId);
-      if (!off.ok) return off;
-    }
-    return ok(saved.value.equipped);
+    const away = await putAwayAll(db, input.line, input.putAway, requestId);
+    return away.ok ? ok(saved.value.equipped) : away;
   },
 });
 
-/** Put an item on despite a setting's warning (ruled 2026-10-21): the same change, logged as an override. */
+/** Takes `putAway` out of hand under the put-on's request, after it (fx3-11, sc-3): one Undo brings them back. */
+async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string; version?: number }[] | undefined, requestId: string): Promise<CommandResult<null>> {
+  for (const other of putAway ?? []) {
+    if (other.id === line.id) continue;
+    const off = await changeLine<{ equipped: boolean }>(db, other, { equipped: false }, 'equipped', requestId);
+    if (!off.ok) return off;
+  }
+  return ok(null);
+}
+
+/**
+ * Put an item on despite a setting's warning (ruled 2026-10-21): the same change, logged as an override. `putAway` as
+ * `inventory.equip`'s: the hands rule holds here too (sc-3).
+ */
 export const equipAnyway = defineCommand({
   name: 'inventory.equipAnyway',
-  target: (input: { line: LineRef }) => input.line.carrier,
+  target: (input: { line: LineRef; putAway?: { id: string; version?: number }[] }) => input.line.carrier,
   allowed: mayChangeCarrier,
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
-    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: true, container_line_id: null }, 'equipped', requestIdOf(meta));
-    return saved.ok ? ok(saved.value.equipped) : saved;
+    const requestId = requestIdOf(meta);
+    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: true, container_line_id: null }, 'equipped', requestId);
+    if (!saved.ok) return saved;
+    const away = await putAwayAll(db, input.line, input.putAway, requestId);
+    return away.ok ? ok(saved.value.equipped) : away;
   },
 });
 
