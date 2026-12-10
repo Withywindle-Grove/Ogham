@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed; sitting B waits for Francis (Further Notes)
+status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed and sitting B is ruled (Further Notes); the spec is final
 loop: the Pack tab, loop 10b of four (pt-2): make, give, reveal, divide and the purse. Before it 10a the tab, lists and rules; after it 10c encumbrance in detail, 10d item condition
 parent: #1012
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1, pt-10, pt-25, pt-30, pt-38, pt-39, pt-46, pt-48 (⚑ 5, ⚑ 6), pt-53). Read with them: K22 (the Reveal pop-up, k22-4), pk-2, pk-3 (Take from the stash), the one-off rulings of 2026-10-23 and 2026-10-24 (a player's one-off waits for the GM; the GM may edit it first), the deletion exceptions (09, Standing rulings), ds-2 (the eye toggle), mt-37 (the plain ✕)
@@ -160,12 +160,12 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 **Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (Divide and hiding a fact again need database steps; Home One).
 
-**Sitting B** (for Francis; one question at a time, each with a lean):
+**Sitting B** (ruled by Francis 2026-12-10, one card each):
 
 - **B1, Send back.** RULED by Francis 2026-12-10, 21:34 UTC (card "Delete it, as Decline does", against the lean): Send back is the built Decline (`inventory.decline`): the made thing goes, its log keeps a full copy, Undo puts it back (a deletion exception, as built); the GM's optional word rides the change and the player sees it once in a toast.
 - **B2, a made thing's value.** RULED by Francis 2026-12-10, 21:35 UTC ("b2-a", his correction of the card he tapped): the form keeps **Value** (optional), as 85-D1 draws it; the item's sheet shows it ("Value 2 silver"); it counts in no total until the money loop.
 - **B3, closing an eye again.** RULED by Francis 2026-12-10, 21:35 UTC (card "Yes, shut it again"): the GM can shut a told fact again, with Undo; the player's copy loses it (a migration for the database's twin of the tell).
-- **B4, Divide's leftover things.** Lean: a thing nobody is given stays in the stash (as drawn); no "deal them out" button now.
+- **B4, Divide's leftover things.** RULED by Francis 2026-12-10, 21:37 UTC (card "Stay in the stash", the lean): a thing nobody is given stays in the stash, as drawn; no "deal them out" button now.
 
 **Order** (for `/to-tickets`): the database steps first (Home One: Divide, hide again), then the readers (form, spark, reveal rows, division), then the make sheet and the GM's sheet, then the spark's readers, then the eye rows, then Divide. It waits for spec 10a's button group and tiles on the integration branch.
 
