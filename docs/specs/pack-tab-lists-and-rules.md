@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the first of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams and sitting B wait for Francis (Further Notes)
+status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the first of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed; sitting B waits for Francis (Further Notes)
 loop: the Pack tab, loop 10a of four (pt-2): the tab, lists and rules. Then 10b make, give, reveal, divide and the purse; 10c encumbrance in detail; 10d item condition
 parent: #1008
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1 to pt-53; the proposals pt-3 to pt-12 stand with page 85's approval, pt-53). Read with them: la-4 (a button group), la-9 (the Pack tab's bento, 79-9 C), la-1 to la-6 (button fill, groups, toast), pir-1 to pir-3 (item rows, #867), F-021 (weight column, sort), mt-10 (every item pinnable), mt-17, mt-21 (the top bar), mt-37 (the plain ✕), pin-2 (pins, 2026-11-15)
@@ -209,7 +209,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 
 ## Further Notes
 
-**Seams** (to agree with Francis): four existing seams, no new one: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (one migration, Home One).
+**Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): four existing seams, no new one: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (one migration, Home One).
 
 **Sitting B** (for Francis; each with a lean):
 
