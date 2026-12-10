@@ -1,5 +1,5 @@
-// One item's row in the Pack (docs/06 "Pack groups"; plan m5b-players-screens-standard C): its name and one quiet line
-// (what it is, its charges, its weight), then a chevron; a tap opens the item's sheet (ItemSheet.tsx), where every action
+// One item's row in the Pack (docs/06 "Pack groups"; plan m5b-players-screens-standard C): its name with its weight at
+// the right, one quiet line under it (its state words, then its description; pir-1, page 76), then a chevron; a tap opens the item's sheet (ItemSheet.tsx), where every action
 // on it lives. In At hand every row carries its action instead of the chevron (Francis, 2026-11-07, on #552): Use a
 // charge, a light's Light or Put out, use one up (Fire, Drink, Eat, Use), or for a weapon with nothing to count Wield while
 // it isn't in hand and Attack once it is (ruling m5b-at-hand-actions-2026-11-08, ah-1 and ah-2). A weapon with modes
@@ -19,7 +19,8 @@ import type { AttackRoll } from '../modules/characters/play.ts';
 import { checkEquip } from './EquipWarning.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AtHandFacts, AttackSheet, AttackView, ModeSheet, SpentSheet, type AtHandFact } from './AtHandSheets.tsx';
-import { amountText, atHandAction, isWeapon, markerOf, shownName, stackable, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
+import { atHandAction, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
+import { itemRowParts } from './placeLinesAtHand.ts';
 import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
 import { undoRunResult } from './undoWords.ts';
@@ -212,11 +213,12 @@ export function ItemRow({
   const chargeText = !charged ? '' : chargeWords(line, gmHere ? secret : null);
   const waiting = line.approval === 'pending';
   const state = useItemSheetState(line);
-  const amount = amountText(line, mode, rules, lines, { tiny });
-  // The line under the name, its parts with commas (no middle dot, plan m5b-players-screens-standard A2), the weight
-  // last as the mockup's rows read ("18 arrows, 30 coins"). Not allowed leads it, with the warning sign (A3).
+  // Off At hand (pir-1, pir-2; page 76): the stack's weight at the right of the name's line ("small" for small gear, "—"
+  // for a weightless tiny thing); a filling bag's "Holds 40 of 600, half full" leads the row's line.
+  const { weight: rowWeightWords, holds } = rowWeight(line, mode, rules, lines, { tiny });
   // At hand (Design on #569, the mockup's order): the state first, then the figures, then the mode in use and what it
-  // draws from ("In hand, +0, 1d6, Quiver: Reed arrows ×18"); no weight, which the Pack row already shows.
+  // draws from ("In hand, +0, 1d6, Quiver: Reed arrows ×18"), with commas (no middle dot, plan
+  // m5b-players-screens-standard A2); no weight, which the Pack row shows.
   const modeWords = modeView && hasModeButton(modeView.modes) ? modeLine(modeView) : '';
   // The weapon in hand's block (dec-13 C14): its roll lines carry the figures, but each figure the campaign's choices
   // changed keeps its line here ("Damage −1 · Bone, <pack>", of-13), so a lowered figure never shows without its reason.
@@ -225,10 +227,15 @@ export function ItemRow({
   // a figure the campaign's choices changed in the line.
   const shortRolls = playerAtHand && atHand && !inHand && weaponRolls.length > 0;
   const figures = (inHand || shortRolls) && weaponRolls.length > 0 ? patchLines.join(', ') : (weapon ?? '');
-  const sub = (
-    atHand
-      ? [off ?? '', wornText(line), figures, modeWords, castingNote ?? '', ruleNote ?? '', waiting ? 'Waiting for the GM' : '', marker === 'magic' ? 'Magic' : marker === 'treasure' ? 'Treasure' : '', chargeText]
-      : [
+  // Off At hand (pir-1): one quiet line, the state words then the item's description (its `description`, else its
+  // `notes`, as the GM's item rows read it, fxl-7), cut at one line on screen only (`.pack__sub--line`).
+  const sub = atHand
+    ? [off ?? '', wornText(line), figures, modeWords, castingNote ?? '', ruleNote ?? '', waiting ? 'Waiting for the GM' : '', marker === 'magic' ? 'Magic' : marker === 'treasure' ? 'Treasure' : '', chargeText]
+        .filter(Boolean)
+        .join(', ')
+    : packRowLine(
+        [
+          holds ?? '',
           off ?? '',
           weapon ?? '',
           castingNote ?? '',
@@ -237,11 +244,9 @@ export function ItemRow({
           wornText(line),
           marker === 'magic' ? 'Magic' : marker === 'treasure' ? 'Treasure' : '',
           chargeText,
-          amount === '—' ? '' : amount,
-        ]
-  )
-    .filter(Boolean)
-    .join(', ');
+        ],
+        itemRowParts(line.details).rule,
+      );
   const ref = { id: line.id, carrier, version: line.version };
   // An At hand row carries its action (Francis, 2026-11-07, on #552): Use a charge (once the count is known), a light's
   // Light or Put out, use one up (Fire, Drink, Eat, Use), or Attack. A row off At hand ends in a chevron instead: its body
@@ -437,13 +442,21 @@ export function ItemRow({
       {stackable(line) && <span className="pack__qty"> ×{line.qty}</span>}
     </>
   );
+  // The row's weight (pir-1): off At hand, where the mode gives the line one.
+  const weighed = !atHand && rowWeightWords !== '';
   const main = (
-    <button type="button" className="pack__row-main" aria-haspopup="dialog" aria-expanded={open} onClick={onToggle}>
+    <button type="button" className={weighed ? 'pack__row-main pack__row-main--weighed' : 'pack__row-main'} aria-haspopup="dialog" aria-expanded={open} onClick={onToggle}>
       <span className="pack__name">
         {/* On the Player screen's At hand the star leads the name, as frame P1 draws "★ Shortbow" (the review's nit); "pinned"
             is heard after the name and its count. */}
         {pinned && playerAtHand ? <PinnedName>{nameWords}</PinnedName> : nameWords}
       </span>{' '}
+      {/* The weight at the right of the name's line (pir-1): part of the row's one target, heard after the name. */}
+      {weighed && (
+        <>
+          <span className="pack__weight">{rowWeightWords}</span>{' '}
+        </>
+      )}
       {problem && (
         // Not allowed takes its own line, the sign first (WarningLine, as the language rows do); the row's line under it.
         <span className="pack__sub pack__not-allowed">
@@ -461,7 +474,7 @@ export function ItemRow({
         </>
       ) : (
         (sub || (pinned && !playerAtHand)) && (
-          <span className="auth__meta pack__sub">
+          <span className={atHand ? 'auth__meta pack__sub' : 'auth__meta pack__sub pack__sub--line'}>
             {/* Pinned: the small filled star alone at the start of the line; a screen reader hears "pinned" (plan C). On
                 the Player screen's At hand it leads the name instead (frame P1). */}
             {pinned && !playerAtHand && <PinnedMark />}

@@ -5726,7 +5726,8 @@ describe('the Pack tab (M4 step 4)', () => {
     let user = openApp();
     await openPack(user);
     expect(screen.getByRole('button', { name: /^Encumbrance: Move 70 ft,/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Pearls.*Treasure.*3 coins’ weight, counted/ })).toBeTruthy();
+    // The weight at the right of the name's line, heard after the name, then the row's line (pir-1).
+    expect(screen.getByRole('button', { name: /Pearls.*3 coins’ weight, counted.*Treasure/ })).toBeTruthy();
     // Open the first time on a device (ruled 2026-10-26).
     expect(screen.getByRole('button', { name: /^Rope/ })).toBeTruthy();
     expect(fold('Gear').open).toBe(true);
