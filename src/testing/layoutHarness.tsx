@@ -785,6 +785,8 @@ if (new URLSearchParams(window.location.search).get('links') === '1') {
 if (new URLSearchParams(window.location.search).get('stash') === '1') {
   line('line-beads', null, 'Glass trade beads from the drowned market at the edge of the long fen', { weight_coin: 0, qty: 999, stack: 999 });
   line('line-chest', null, 'Iron-bound reed chest', { weight_coin: 5000 });
+  // The stash's worded way back (fx3-8, frame 77-F1), with &stashName=long as well: Wren's name at 45 letters.
+  if (new URLSearchParams(window.location.search).get('stashName') === 'long') world.tables.actors.find((a) => a.id === wren)!.name = 'Wren of the Lantern Wardens, Keeper of Fenmor';
 }
 // The full sheet's Combat tiles (sheet plan order 4), only with ?combat=1: a long shield beside the coat, so AC's
 // caption has two parts ("Quilted coat · Barge-plank tower shield") that can't share a line in a phone's tile, and
