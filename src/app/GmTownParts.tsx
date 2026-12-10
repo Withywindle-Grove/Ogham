@@ -19,7 +19,7 @@ import { chanceWords } from '../modules/expedition/play.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { loadPackPlaceEntry, loadPackPlaces, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
 import { placeOf, placesInTown, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
+import { changedPlace, entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { loadShopPlaces, openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
 import { ACTIVE_NIGHT, flipToastWords, OUT_DAY, type TownSwitches } from '../modules/expedition/townSwitches.ts';
@@ -131,9 +131,9 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     return shop ? <StockTable db={db} user={user} campaignId={campaign.id} shop={shop} townSize={place.settlement?.size ?? null} /> : null;
   };
 
-  // The town's row, as the command answered it (FX3-15, #938; #711: another town's change stands). None: nothing to undo.
-  const undoNewest = async (type: string, on: ChangeTarget | null) => {
-    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
+  // The town's row as the command answered it (FX3-15, #938; #711), and its place's own change (#847). None: nothing to undo.
+  const undoNewest = async (type: string, on: ChangeTarget | null, of: TownPlace) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on, changedPlace(of)) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -161,7 +161,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
     const name = townPlaceName(entry);
-    show({ text: withTown ? `Shown: ${place.name} and ${name}` : `${on ? 'Shown to players' : 'Hidden from players'}: ${name}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null) });
+    show({ text: withTown ? `Shown: ${place.name} and ${name}` : `${on ? 'Shown to players' : 'Hidden from players'}: ${name}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null, entry) });
   }
 
   // Hide all (hx-2): exactly the rows shown, in one write (one log line, one Undo).
@@ -172,7 +172,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     if (!done) return;
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: `Hidden from players: ${shown.length === 1 ? '1 place' : `${shown.length} places`}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null) });
+    show({ text: `Hidden from players: ${shown.length === 1 ? '1 place' : `${shown.length} places`}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null, first) });
   }
 
   async function setOpen(entry: TownPlace, open: boolean) {
@@ -181,7 +181,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
     if (!done) return;
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
-    show({ text: `${townPlaceName(entry)}: ${open ? 'Open' : 'Closed'}`, onUndo: () => void undoNewest(openTownPlace.name, done.target ?? null) });
+    show({ text: `${townPlaceName(entry)}: ${open ? 'Open' : 'Closed'}`, onUndo: () => void undoNewest(openTownPlace.name, done.target ?? null, entry) });
   }
 
   const row = (p: TownPlace) => {
