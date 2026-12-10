@@ -238,7 +238,7 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
   // Purpose (#847, FX3-14): Undo on the older of two shows in one town takes back that place's own change only, never
   // the newer show of another place on the same town row. One toast shows at a time, so the newer show comes from the
   // GM's other device; the toast's Undo and the log's Undo of the older line refuse alike, and both places stay shown.
-  it.fails('leaves a newer place shown when Undo is tapped on an older show in the same town', async () => {
+  it('leaves a newer place shown when Undo is tapped on an older show in the same town', async () => {
     seed(OWN);
     const trip = await inTown();
     show(trip);

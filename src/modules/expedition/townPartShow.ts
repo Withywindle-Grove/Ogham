@@ -15,7 +15,7 @@ import type { Db } from '../../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../../core/undo.ts';
 import { placeFromPack } from './placeFromPack.ts';
 import { loadPackPlaceEntry, type Place } from './placePlay.ts';
-import { entryOf, townPlaceName, type TownPlace } from './town.ts';
+import { changedPlace, entryOf, townPlaceName, type TownPlace, type TownPlaceRef } from './town.ts';
 import { showTownPiece } from './townParts.ts';
 import { loadTownPlaceWords } from './townPlaceSheet.ts';
 import { showTownPlace } from './townPlaces.ts';
@@ -40,16 +40,20 @@ export interface ShowTownPartInput {
 
 /**
  * A part shown, with the rows its Undo is on (FX3-15, #938), as the commands answered them: the part's show row on the
- * visit (`part`), and the town's row when this tap showed the place's row in the list (`row`; null when it was shown).
+ * visit (`part`), and the town's row when this tap showed the place's row in the list (`row`; null when it was shown),
+ * with the place whose change on that row it was (`place`, #847).
  */
 export type ShowTownPartResult =
-  | { ok: true; rowOpened: boolean; withTown: boolean; pieceId: string; part: ChangeTarget | null; row: ChangeTarget | null }
+  | { ok: true; rowOpened: boolean; withTown: boolean; pieceId: string; part: ChangeTarget | null; row: ChangeTarget | null; place: TownPlaceRef }
   | { ok: false; message: string };
 
-/** What was undone on that row (#711), or why not: null when it went. No row: nothing to undo, never any row's. */
-async function undone(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, on: ChangeTarget | null): Promise<string | null> {
+/**
+ * What was undone on that row (#711), or why not: null when it went. No row: nothing to undo, never any row's. `place`:
+ * on the town's row, only this place's change (#847, FX3-14), so a newer change of another place there stays.
+ */
+async function undone(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, on: ChangeTarget | null, place?: TownPlaceRef): Promise<string | null> {
   if (!on) return 'Nothing to undo.';
-  const done = await undoLatest(registry, db, user, campaignId, type, on);
+  const done = await undoLatest(registry, db, user, campaignId, type, on, place ? changedPlace(place) : undefined);
   if (done.kind !== 'undone') return 'Nothing to undo.';
   return done.result.ok ? null : done.result.message;
 }
@@ -82,7 +86,7 @@ export async function showTownPart(registry: CommandRegistry, db: Db, user: Curr
   // A later step failed: the row goes back as it was, or the words say it stayed shown.
   const putBack = async (message: string): Promise<ShowTownPartResult> => {
     if (!rowOpened) return { ok: false, message };
-    const stayed = await undone(registry, db, user, input.campaignId, showTownPlace.name, row);
+    const stayed = await undone(registry, db, user, input.campaignId, showTownPlace.name, row, input.entry);
     return { ok: false, message: stayed ? `${message} ${withTown ? `${input.town.name} and ${townPlaceName(input.entry)} stay` : `${townPlaceName(input.entry)} stays`} shown to players.` : message };
   };
   let pieceId = input.pieceId;
@@ -93,15 +97,15 @@ export async function showTownPart(registry: CommandRegistry, db: Db, user: Curr
   }
   const shown = await runCommand(registry, db, user, showTownPiece, { campaignId: input.campaignId, visitId: input.visitId, pieceId });
   if (!shown.ok) return putBack(shown.message);
-  return { ok: true, rowOpened, withTown, pieceId, part: shown.target ?? null, row };
+  return { ok: true, rowOpened, withTown, pieceId, part: shown.target ?? null, row, place: input.entry };
 }
 
 /**
  * Undo of a shown part: the part hidden (its own show row on the visit, #711), then the town's list again when that tap
  * showed the row; each on the row its command answered (FX3-15, #938). Null, or why not.
  */
-export async function undoTownPart(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, shown: { part: ChangeTarget | null; row: ChangeTarget | null }): Promise<string | null> {
+export async function undoTownPart(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, shown: { part: ChangeTarget | null; row: ChangeTarget | null; place?: TownPlaceRef }): Promise<string | null> {
   const part = await undone(registry, db, user, campaignId, showTownPiece.name, shown.part);
   if (part || !shown.row) return part;
-  return undone(registry, db, user, campaignId, showTownPlace.name, shown.row);
+  return undone(registry, db, user, campaignId, showTownPlace.name, shown.row, shown.place);
 }
