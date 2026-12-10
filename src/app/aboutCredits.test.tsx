@@ -140,7 +140,7 @@ describe('the menu item (ds-6a)', () => {
 describe('the sheet’s form (FX3-3, #813; fx3-7)', () => {
   // Purpose: "About this app" opens as the centred card on a tablet and the PC, never the Side panel at the right; it is
   // the Sheet, so on a phone it rises from the foot (Dialog.css draws both from the same card).
-  it.fails('opens as the centred card, the sheet from the foot on a phone', () => {
+  it('opens as the centred card, the sheet from the foot on a phone', () => {
     render(<AboutThisApp onClose={() => undefined} />);
     const card = screen.getByRole('dialog', { name: 'About this app' });
     expect(card.className).toContain('dialog--centred');

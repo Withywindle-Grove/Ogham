@@ -165,7 +165,7 @@ describe('Start encounter on the place card', () => {
 
   // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, "Who do they meet?" opens as the centred card, never the Side
   // panel at the right.
-  it.fails('opens Who do they meet? as the centred card on a tablet', async () => {
+  it('opens Who do they meet? as the centred card on a tablet', async () => {
     const t = await table({
       playerView: { text: SHED_WORDS },
       contents: [

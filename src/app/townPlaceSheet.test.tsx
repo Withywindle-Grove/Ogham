@@ -142,13 +142,14 @@ describe('A place in town opened in the wide sheet (piece G, TC3)', () => {
   });
 
   // Purpose (FX3-3, #813; fx3-7): a place in town opens as the centred card on a tablet and the PC, never the Side
-  // panel beside the rail; it is the Sheet, so on a phone it rises from the foot.
-  it.fails('opens as the centred card, the sheet from the foot on a phone', async () => {
+  // panel beside the rail; it is the Wide card (720 px, cef-8's cap, so a shop's stock table keeps TW3's one row), and
+  // the Sheet, so on a phone it rises from the foot.
+  it('opens as the centred card, the sheet from the foot on a phone', async () => {
     seed(OWN);
     show(await inTown());
     await userEvent.setup().click(await rowOf('1. The Lantern Chapel'));
     const card = await sheetOf('1. The Lantern Chapel');
-    expect(card.className).toContain('dialog--centred');
+    expect(card.className).toContain('dialog--wide');
     expect(card.className).toContain('dialog--sheet');
     expect(card.className).not.toContain('dialog--side');
   });

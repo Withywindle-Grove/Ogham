@@ -284,15 +284,16 @@ describe("the players' town: a place's sheet (K1)", () => {
   });
 
   // Purpose (FX3-3, #813; fx3-7): the players' place in town opens as the centred card on a tablet and the PC, never
-  // the Side panel beside the rail; it is the Sheet, so on a phone it rises from the foot.
-  it.fails('opens as the centred card, the sheet from the foot on a phone', async () => {
+  // the Side panel beside the rail; it is the Wide card (720 px, the GM's sheet's width), and the Sheet, so on a phone it
+  // rises from the foot.
+  it('opens as the centred card, the sheet from the foot on a phone', async () => {
     const t = await table();
     t.list({ 'place:chapel': { name: 'The Lantern Chapel' } });
     await t.eye(CHAPEL, 'description');
     open(t);
     await userEvent.click(await within(await known()).findByRole('button', { name: 'Open 1. The Lantern Chapel' }));
     const card = await sheetOf('1. The Lantern Chapel');
-    expect(card.className).toContain('dialog--centred');
+    expect(card.className).toContain('dialog--wide');
     expect(card.className).toContain('dialog--sheet');
     expect(card.className).not.toContain('dialog--side');
   });

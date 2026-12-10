@@ -249,7 +249,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
 
   // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, her sheet, a thing's sheet and Send to open as the centred
   // card, never the Side panel at the right.
-  it.fails('opens her sheet and its steps as the centred card on a tablet', async () => {
+  it('opens her sheet and its steps as the centred card on a tablet', async () => {
     const user = userEvent.setup();
     const { trip, row } = await atShed();
     page(trip, row);

@@ -1666,13 +1666,12 @@ details[open] > summary > .disclosure::before {
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
-/* Variant at the end (B14 audit 4, IM1b): in a Side sheet's body the foot sits at the sheet's bottom, not under the
-   rows, with the sheet's own air under it. */
+/* Variant at the end (B14 audit 4, IM1b): the foot sits at the sheet's bottom, not under the rows; the card's own
+   padding is the air under it (the Side panel's own air went with it, fx3-7, #813). */
 .sheet-foot--end {
   margin-block-start: auto;
-  /* The inline end inset (re-audit New 1, 2026-11-25): the body scrolls, so it clips; the button's 3 px ring, 2 px out,
+  /* The inline end inset (re-audit New 1, 2026-11-25): the card scrolls, so it clips; the button's 3 px ring, 2 px out,
      needs this room to show whole. */
-  padding-block-end: var(--pad);
   padding-inline-end: var(--space-2);
 }
 
@@ -1749,14 +1748,6 @@ details[open] > summary > .disclosure::before {
 @media (max-width: 699px) {
   .dialog.dialog--sheet:has([data-toast-above]) {
     max-height: min(90dvh, calc(100dvh - var(--toast-above-height, 0px) - var(--gutter) - var(--space-2)));
-  }
-
-  /* A Side sheet is the whole screen on a phone; one that asks for it by name (the Imported panel, fxl-11 and fxl-12;
-     67-19 A): with a toast over it, it stands at the foot and gives up the toast's height and its air at its top; with
-     none yet, the whole screen, as built. */
-  .dialog.dialog--side:not(.dialog--preview):has([data-toast-above='side']) {
-    align-self: flex-end;
-    height: calc(100dvh - var(--toast-above-height, 0px) - min(var(--toast-above-height, 0px), var(--gutter) + var(--space-2)));
   }
 }
 
