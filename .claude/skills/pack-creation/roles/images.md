@@ -21,10 +21,12 @@ A dungeon map drawn on a square grid also gets a VTT map file (`.uvtt`: the pict
 2. **Make it** from the PDF page and the map's area (`--pdf`, `--page`, `--bbox` in points, as `crop.py` takes them): the script reads the room numbers and the S marks from the text layer itself. From a picture alone, give the marks with `--marks`. Cut the area so no body text sits inside it. One file a map, named for the level.
 3. **The check picture:** `--overlay <file> <png>` draws the file's walls (red), doors (green), secret doors (magenta) and room marks (blue rings) over its own picture, read back from the file. Open it and look at every door and every wall.
 4. **The sealed check:** `--check <file>` shuts every door and fills from each room mark. "Reaches the map's edge" is a gap in a wall; "shares its floor" is either an open archway the map draws (fine: say so) or a missing door. Fix by re-cutting the area or the options, never by editing the file by hand.
-5. **Secret doors.** The format has none. Each is a closed door in the file and a line marked secret in the side file (`<name>.doors.json`: each door by its index in the file, the rooms either side, the page), so it can be tied to the pack's hidden ways later with no new tracing.
-6. The first map of a book goes to the owner as its check picture before the others are made.
+5. **Windows and stairs.** The format has neither. A narrow gap in an outer wall stays shut (a wall across its mouth) and is listed as a window with its room; `--window` sets the widest gap that counts (1.5 squares by default; wider for a gallery of tall windows). Hatched stairs are listed with their room, and their treads make no walls; the finder misses some flights, so the special-ways list (below) names every stair from the text.
+6. **Special ways** (Francis, 10 Dec). The Places role reads each room's text for every way out the map does not draw as a door: a hole to climb through, a chimney, a teleport, a floor to smash, stairs and ladders to another level. One private list per level beside the files: from, to, how, one way or both, any roll or danger, the page. It waits there until the format rules how a pack holds ways between levels.
+7. **Secret doors.** The format has none. Each is a closed door in the file and a line marked secret in the side file (`<name>.doors.json`: each door by its index in the file, the rooms either side, the page), so it can be tied to the pack's hidden ways later with no new tracing.
+8. The first map of a book goes to the owner as its check picture before the others are made.
 
-Hand back, per file: its squares, walls, doors, secret doors, the side file's "could not read" lines, and what the sealed check said.
+Hand back, per file: its squares, walls, doors, secret doors, windows, stairs, the side file's "could not read" lines, and what the sealed check said.
 
 ## The manifest
 

@@ -110,6 +110,11 @@ class TraceTest(unittest.TestCase):
             ys = [p["y"] for p in line]
             self.assertFalse(9.5 < min(xs) and max(xs) < 10.8 and 6.5 < min(ys) and max(ys) < 7.8)
 
+    def test_the_window(self):
+        """The slit in the west room's outer wall is listed as that room's window, and stays shut."""
+        self.assertEqual([w["room"] for w in self.side["windows"]], ["1"])
+        self.assertAlmostEqual(self.side["windows"][0]["from"]["x"], 1.0, delta=0.2)
+
     def test_scale_recorded(self):
         """The side file keeps the scale it was given."""
         self.assertEqual(self.side["feetPerSquare"], 5)
