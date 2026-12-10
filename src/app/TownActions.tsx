@@ -20,7 +20,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { rowOf, whyNotUndone } from './undoWords.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
 import { inTownOrder, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
@@ -149,12 +149,12 @@ export function TownActions(props: TownActionsProps) {
       return false;
     }
     setOpen(null);
-    show({ text: 'Sent to the GM', onUndo: () => void undoNewest(sendRequest.name, rowOf('requests', done.value)) });
+    show({ text: 'Sent to the GM', onUndo: () => void undoNewest(sendRequest.name, done.target ?? null) });
     return true;
   }
 
-  /** The log's own Undo of this player's newest change of a command on one request (#711); each failure is shown. */
-  async function undoNewest(command: string, on: ChangeTarget) {
+  /** The log's own Undo of this player's newest change of a command on the request it answered (#711, FX3-15); each failure is shown. */
+  async function undoNewest(command: string, on: ChangeTarget | null) {
     const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, command, on));
     if (notUndone) show({ text: notUndone, error: true });
     reread();
@@ -197,7 +197,7 @@ export function TownActions(props: TownActionsProps) {
     reread();
     if (!done.ok) return show({ text: done.message, error: true });
     setOpen(null);
-    show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoNewest(chooseStay.name, rowOf('requests', done.value)) });
+    show({ text: `Staying at ${name}${rate ? `, ${rate}` : ''}`, onUndo: () => void undoNewest(chooseStay.name, done.target ?? null) });
   }
 
   return (

@@ -10,9 +10,16 @@ import { CHARACTER_ROW_CASES } from './answeredRows/characters.ts';
 import { CLOCK_AND_SESSION_ROW_CASES } from './answeredRows/clockAndSessions.ts';
 import { INVENTORY_ROW_CASES } from './answeredRows/inventory.ts';
 import { PLACE_ROW_CASES } from './answeredRows/places.ts';
+import { REQUEST_ENCOUNTER_CHECK_ROW_CASES } from './answeredRows/requestsEncountersChecks.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
-const CASES: RowCase[] = [...INVENTORY_ROW_CASES, ...CLOCK_AND_SESSION_ROW_CASES, ...CHARACTER_ROW_CASES, ...PLACE_ROW_CASES];
+const CASES: RowCase[] = [
+  ...INVENTORY_ROW_CASES,
+  ...CLOCK_AND_SESSION_ROW_CASES,
+  ...CHARACTER_ROW_CASES,
+  ...PLACE_ROW_CASES,
+  ...REQUEST_ENCOUNTER_CHECK_ROW_CASES,
+];
 
 const registry = createAppRegistry();
 
