@@ -8,7 +8,7 @@
 // today) is the character's choice for the step under way; the GM's Next turn (Next day) applies it, and resting
 // ends the rest condition Push on marked. The database ends timers and applies rests with the clock's move.
 // statusTimer.ts beside this is the pure timer maths.
-import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, requestIdOf, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
@@ -754,19 +754,26 @@ export const addStatus = defineCommand({
   allowed: mayAdd,
   // The first status it put on or added to (FX3-15, #941): one request, so Undo there takes back every character's.
   wrote: (_input, rows: CharacterStatus[]) => (rows[0] ? onStatus(rows[0].id) : null),
-  run: async (db, _user, input) => {
+  run: async (db, _user, input, meta) => {
     // The characters' running statuses before (FX3 review, Important 1): add_status also answers one a character had
     // already and left as it was (it doesn't stack, or is at its top), which holds no event of this run, so the answer
-    // keeps only rows it put on or changed. Unread, nothing is written (cs-22).
-    const before = await db
-      .from('character_statuses')
-      .select('id, version')
-      .in('actor_id', input.target.characters.map((c) => c.id))
-      .is('ended_at', null);
+    // keeps only rows it put on or changed. A repeat of this request (a retry, the same id; review round 2) changes
+    // nothing and answers what the first run wrote, which this request's events show: that answer is kept whole.
+    // Unread, nothing is written (cs-22).
+    const [before, wrote] = await Promise.all([
+      db
+        .from('character_statuses')
+        .select('id, version')
+        .in('actor_id', input.target.characters.map((c) => c.id))
+        .is('ended_at', null),
+      db.from('events').select('id').eq('request_id', requestIdOf(meta)).eq('target_table', 'character_statuses').limit(1),
+    ]);
     if (before.error) return fromError(before.error);
+    if (wrote.error) return fromError(wrote.error);
+    const repeat = (wrote.data ?? []).length > 0;
     const was = new Map(((before.data ?? []) as { id: string; version: number }[]).map((r) => [r.id, Number(r.version)]));
     const answer = await statusRows(db.rpc('add_status', addArgs(input, input.status.condition ? 'condition' : 'typed')));
-    return answer.ok ? ok(answer.value.filter((s) => was.get(s.id) !== s.version)) : answer;
+    return answer.ok && !repeat ? ok(answer.value.filter((s) => was.get(s.id) !== s.version)) : answer;
   },
 });
 
