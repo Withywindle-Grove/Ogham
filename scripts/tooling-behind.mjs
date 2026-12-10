@@ -7,17 +7,25 @@
 //
 // Usage: npm run tooling:behind [-- <ref>]   (ref: default origin/main, fetched first)
 // Prints each commit of <ref> that touches one of TOOLING and that HEAD does not hold, one per line, and exits 1;
-// with none, one line and exit 0. A builder that sees a list stops and reports it: merging `main` into an
-// integration branch is the driver's (.claude/agents/driver.md, Merging `main` into a spec's branch).
+// with none, one line and exit 0. When it could not tell (the fetch failed, or the ref is not there), one line and
+// exit 2: an old copy of origin/main would say "nothing missing" wrongly. A builder that sees a list or exit 2 stops
+// and reports it: merging `main` into an integration branch is the driver's (.claude/agents/driver.md, Merging `main`
+// into a spec's branch).
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { withoutGitVariables } from './git-test-env.mjs';
 
 /** The folders whose changes steer how a loop is built and checked. */
 export const TOOLING = ['.claude/', '.githooks/', '.github/', 'scripts/'];
 
+/**
+ * The variables that point git at a repository, as `.githooks/pre-commit` unsets them: inside a hook they would aim
+ * this command at the hook's repository. The rest (a certificate, a proxy, credentials) stay, so the fetch works.
+ */
+const REPOSITORY_VARIABLES = ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_PREFIX', 'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'];
+
 function git(args, cwd) {
-  return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !REPOSITORY_VARIABLES.includes(name)));
+  return execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 /** The commits of `ref` that touch TOOLING and HEAD lacks, newest first: "<short sha> <subject>". */
@@ -33,10 +41,17 @@ export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
     try {
       git(['fetch', '-q', 'origin', 'main'], cwd);
     } catch {
-      log('tooling:behind: could not fetch origin main; comparing with the copy already here.');
+      log('tooling:behind: not checked. Could not fetch origin main, and the copy here may be old.');
+      return 2;
     }
   }
-  const behind = toolingBehind(ref, cwd);
+  let behind;
+  try {
+    behind = toolingBehind(ref, cwd);
+  } catch {
+    log(`tooling:behind: not checked. Git could not compare this branch with ${ref}.`);
+    return 2;
+  }
   if (behind.length === 0) {
     log(`This branch holds every change ${ref} made to ${TOOLING.join(', ')}.`);
     return 0;
