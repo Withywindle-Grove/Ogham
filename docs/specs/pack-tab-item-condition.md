@@ -63,7 +63,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 24. As a player, I want the material's armour, attack and damage changes in my figures, so that the sheet is right (B3).
 25. As a player, I want the material's weight change in my load, so that a light metal weighs less (B3).
 26. As a player, I want armour of a light metal to count as light armour, so that my movement follows the book (B3).
-27. As a GM, I want to set an item's material, so that a found blade is the metal the adventure says (⚑ B4).
+27. As a GM, I want to set an item's material, so that a found blade is the metal the adventure says (B4: the GM only, from the item's sheet).
 28. As a player, I want "On a natural 1: bends" on a bronze weapon, so that I know to mark it when I roll a 1.
 29. As a player with a firearm, I want its misfire range on its sheet, so that I know when it fails.
 30. As a player with a firearm, I want the misfire range while damp too, so that I know the worse range.
@@ -104,7 +104,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 ### The commands and the database (seams B and D)
 
 - **The line's conditions and material** are stored on the inventory line (a list of condition ids, typed ones with their name and words; a material id), in one migration on Home One. They move with the line (Give, the stash, Take).
-- **Commands**, each logged, each with Undo, each in `permissionCases`: `inventory.markCondition` (a condition id, or a typed name and words, ⚑ B5; marking one whose `next` is set while it is on makes it the next), `inventory.endCondition` (the way back), `inventory.setMaterial` (⚑ B4). Who may: the item's owner and the GM, as with a character's statuses (B1, ruled); `inventory.setMaterial` as B4 says. Their rows in `public.logged_commands` in the same migration.
+- **Commands**, each logged, each with Undo, each in `permissionCases`: `inventory.markCondition` (a condition id, or a typed name and words, ⚑ B5; marking one whose `next` is set while it is on makes it the next), `inventory.endCondition` (the way back), `inventory.setMaterial` (the GM only, from the item's sheet, B4). Who may: the item's owner and the GM, as with a character's statuses (B1, ruled); `inventory.setMaterial` the GM only (B4). Their rows in `public.logged_commands` in the same migration.
 - **The load twin** (`private.load_tiers`, `private.campaign_encumbrance`) reads the material's `weightFactor` as the app does, in the same migration (spec 10c's twin).
 - **Hidden means hidden** (hard rule 5): a line's conditions and material are read where the line is read; a hidden magic item's conditions show to its holder as on any thing, and its material shows its seeming one until the GM tells it (spec 10b's eye rows; a hidden material is one more fact, `material`).
 
@@ -150,7 +150,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **B1, who marks and ends a condition.** RULED by Francis 2026-12-10, 23:16 UTC (card "Owner and GM", the lean): the item's owner and the GM, as with a character's statuses (03).
 - **B2, a condition's penalty.** RULED by Francis 2026-12-10, 23:19 UTC ("B2b", his correction of the card he tapped): the penalty changes the figure. Pack pass 2 writes each item condition's penalty as numbers (`effects`, below); the attack, damage and AC figures change while the condition is on, and their breakdowns name it ("Bent −1"). A condition with no `effects` keeps its words beside the figure.
 - **B3, a material's numbers.** RULED by Francis 2026-12-10, 23:19 UTC (card "All but price", the lean): armour, attack, damage, weight and "counts as" armour apply now; price waits for the money loop.
-- **B4, who sets a material.** Lean: the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
+- **B4, who sets a material.** RULED by Francis 2026-12-10, 23:20 UTC (card "GM, on the item's sheet", the lean): the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
 - **B5, a typed condition.** Lean: yes, a name and words, as a typed status; it has Repaired as its way back.
 - **B6, what Draw… keeps.** Lean: the drawn row shows and is not stored; the GM acts on it in the story.
 - **B7, breaking on use.** Lean: after Use, the toast offers Mark broken beside Undo, only on a thing that may break; the player marks it after rolling at the table.
