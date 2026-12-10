@@ -1,6 +1,6 @@
 ---
 status: pending
-milestone: keep pack gaps, sitting A (kpg-1 to kpg-3 ruled; P-1 to P-10 proposed), held 2026-12-10
+milestone: keep pack gaps, sitting A (kpg-1 to kpg-4 ruled; P-1 to P-10 proposed), held 2026-12-10
 absorbed-into: none yet. To absorb through the spec: 03, 05, 06, 07, 09 [perm], 11
 supersedes: none. Narrows 09's [perm] line "players read … conditions": a condition's secret parts are the GM's (kpg-2)
 ---
@@ -8,7 +8,7 @@ supersedes: none. Narrows 09's [perm] line "players read … conditions": a cond
 # Keep pack gaps: sitting A, 10 December 2026
 
 **Intent:** `docs/intents/keep-pack-gaps-2026-12-10.md`.
-**Mockup:** `docs/design/mockups/december/83-keep-pack-gaps-sitting-a.html` (page 83), drawn 2026-12-10. **Not approved.**
+**Mockup:** `docs/design/mockups/december/83-keep-pack-gaps-sitting-a.html` (page 83), drawn 2026-12-10, redrawn the same day to Francis's two comments (83-2, 83-3). **Approved 2026-12-10:** the tablet frames by Francis ("approve"), the phone frames by Claude after the audit on the page.
 **Notes:** grimoire-notes `scratch/keep-pack-gaps/intent-draft.md` (branch `claude/project-thread-t7a4wy`).
 
 ## Ruled
@@ -17,6 +17,7 @@ supersedes: none. Narrows 09's [perm] line "players read … conditions": a cond
 |---|---|---|
 | kpg-1 | One small loop: the keep pack gaps and #905's unbuilt parts (retro finding 1a, the review's left-over lines, the 18 readers) | card, 10 Dec 16:03 UTC: "One loop, after fixes loop 3" |
 | kpg-2 | **Secret conditions.** A pack marks which parts of a condition are secret. Players never see that condition in a list. Once it is on a character, players see only the parts not marked secret. The GM can reveal the rest, as with magic items | card, 10 Dec 16:13 UTC: "Pack marks secret parts" |
+| kpg-4 | **Page 83 approved** as redrawn: + Status's "Players see" line, the player's sheet with no time words, the GM's sheet with one row and eye per secret part, the toast with Undo. No critique finding applied (the page as drawn) | "approve", 10 Dec 16:38 UTC |
 | kpg-3 | The loop's place: right after fixes loop 3. Sitting A now; builds when fixes loop 3 is on `main` | card, 10 Dec 16:26 UTC: "Right after fixes loop 3" |
 
 ## Proposed (Claude's; each to rule or accept)
@@ -38,11 +39,11 @@ supersedes: none. Narrows 09's [perm] line "players read … conditions": a cond
 
 | ⚑ | Question | Lean |
 |---|---|---|
-| ⚑ 1 | Approve page 83's tablet frames (83-1 to 83-4)? | Approve |
+| ⚑ 1 | Ruled: kpg-4 | — |
 | ⚑ 2 | A status with a secret name: its ring on the player's side. Plain ink ring with the first letter of `appearsAs` (83-2), or the condition's own symbol and colour? | Plain ring: a skull or the harm colour would give the secret away |
 | ⚑ 3 | Who sees the readable part and who is told: the whole table (statuses show in the marching order) or only the wearer's player? | The whole table: a status is seen at the table; the toast says "Told the party" |
 | ⚑ 4 | A secret effect that changes a number (a save, a roll): does the player's number change before it is told? | No, as for an item's hidden bonus; the GM's view shows the true number |
-| ⚑ 5 | Critique findings 1 to 5 (page 83): which to apply? | None needs a change; 2 and 4 are options |
+| ⚑ 5 | Ruled with kpg-4: the page as drawn, no finding applied | — |
 
 Docs to update: 07 (conditions: `gmOnly`, `appearsAs`; the hoard's `units`), 03 and 09 [perm] (the exception), 05 (statuses; showing a secret part; the hoard's send), 06 (Status sheet, + Status, Eye toggle's users), 11 (P-8).
 
