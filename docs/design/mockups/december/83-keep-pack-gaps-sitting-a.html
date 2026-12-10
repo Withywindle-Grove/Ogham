@@ -57,6 +57,10 @@
   .actions { display:flex; gap:var(--space-2); justify-content:flex-end; margin-top:var(--space-4); flex-wrap:wrap; }
   .tell { color:var(--accent); font-weight:var(--weight-bold); min-width:var(--tap); text-align:right; }
   .told { color:var(--muted); }
+  .eyebtn { width:var(--tap); height:var(--tap); display:grid; place-items:center; flex:none; color:var(--ink); }
+  .eyebtn.on { color:var(--accent); }
+  .eyebtn svg { width:28px; height:28px; }
+  .group { font-size:var(--text-14); font-weight:var(--weight-bold); color:var(--muted); margin:var(--space-3) 0 0; }
   .chips { display:flex; gap:var(--space-2); flex-wrap:wrap; margin:var(--space-2) 0 var(--space-3); }
   .chip { min-height:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--rule); border-radius:999px; display:inline-flex; align-items:center; font-size:var(--text-14); }
   .search { min-height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); display:flex; align-items:center; color:var(--muted); }
@@ -68,6 +72,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute">
   <symbol id="eye-closed" viewBox="0 0 24 24"><path d="M3 12c2.5-4 5.5-6 9-6s6.5 2 9 6c-2.5 4-5.5 6-9 6s-6.5-2-9-6z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="eye-shut" viewBox="0 0 24 24"><path d="M3 10c2.5 3.5 5.5 5 9 5s6.5-1.5 9-5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 13.5l-1.5 2.5M10 15l-.5 3M14 15l.5 3M18 13.5l1.5 2.5" stroke="currentColor" stroke-width="1.5"/></symbol>
   <symbol id="eye-open" viewBox="0 0 24 24"><path d="M3 12c2.5-4 5.5-6 9-6s6.5 2 9 6c-2.5 4-5.5 6-9 6s-6.5-2-9-6z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
 </svg>
 
@@ -75,7 +80,7 @@
 <div class="note">
   <p><b>Intent:</b> <code>../../../intents/keep-pack-gaps-2026-12-10.md</code>. <b>Rulings:</b> <code>../../rulings/keep-pack-gaps-a-2026-12-10.md</code> (kpg-2 is Francis's: "Pack marks secret parts").</p>
   <p><b>Status:</b> drawn 2026-12-10. <b>Not approved.</b> The tablet frames are Francis's to approve; the phone frame is Claude's, after the audit below.</p>
-  <p>Every name is invented: the condition "Fen lure" (players see "Restless"), the character Wren. The parts drawn are the built status sheet, + Status and the Reveal pop-up (06, Components); nothing new is drawn, only what they show for a secret condition.</p>
+  <p>Every name is invented: the condition "Fen lure" (players see "Restless"), the character Wren. The parts drawn are the built status sheet, + Status and the eye toggle (06, Components); nothing new is drawn, only what they show for a secret condition.</p>
 </div>
 
 <h2>83-1 · The GM's + Status: a secret condition says what players will see</h2>
@@ -120,55 +125,65 @@
   </div></div></div>
 </div>
 
-<h2>83-3 · The GM's status sheet: the truth, "Hidden from players" and Reveal…</h2>
-<div class="note"><p>The GM reads the true name, ring and effect, as today. A dashed group "Hidden from players" lists what the player does not get (the item sheet's group, k22-8). Then the one <b>Reveal…</b> row (the eye), first among the rows, as on the item sheet. No button per fact.</p></div>
+<h2>83-3 · The GM's status sheet: each secret part on its own row, with its eye</h2>
+<div class="note"><p>Francis, comment on 83-3 (10 Dec): "use the formatting we have for locations". Each secret part is a row: what it is, its words, and the eye toggle at the right (06, Eye toggle): the closed eye with lashes while players do not see it, the open eye once they do. One tap shows it at once, with the toast and Undo; a second tap hides it again. No Reveal… row and no Reveal pop-up. Parts the pack does not mark secret have no row here: players always see them.</p></div>
 <div class="pair">
-  <div><p class="cap">83-3 · tablet, light</p>
+  <div><p class="cap">83-3 · tablet, light (nothing shown yet)</p>
   <div class="crop light"><div class="popup">
     <div class="ptitle">Fen lure <span class="x">✕</span></div>
     <div class="head"><span class="ring harm">F</span><div><p class="line">Wren</p><p class="meta">3 days left</p></div></div>
-    <p class="rules">Must follow the marsh lights at night.</p>
-    <div class="hidden"><span class="label">Hidden from players</span><p>Its true name. Players see “Restless”.</p><p>What it does.</p><p>How long it lasts.</p></div>
-    <ul class="rows"><li><svg class="ic"><use href="#eye-open"/></svg><span class="t"><b>Reveal…</b></span><span class="chev">›</span></li><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure · players see “Restless”</span></span><span class="eyebtn " aria-label="Name: hidden"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+    </ul>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
     <div class="actions"><span class="btn">End it now</span></div>
   </div></div></div>
-  <div><p class="cap">83-3 · tablet, dark</p>
+  <div><p class="cap">83-3 · tablet, dark (nothing shown yet)</p>
   <div class="crop dark"><div class="popup">
     <div class="ptitle">Fen lure <span class="x">✕</span></div>
     <div class="head"><span class="ring harm">F</span><div><p class="line">Wren</p><p class="meta">3 days left</p></div></div>
-    <p class="rules">Must follow the marsh lights at night.</p>
-    <div class="hidden"><span class="label">Hidden from players</span><p>Its true name. Players see “Restless”.</p><p>What it does.</p><p>How long it lasts.</p></div>
-    <ul class="rows"><li><svg class="ic"><use href="#eye-open"/></svg><span class="t"><b>Reveal…</b></span><span class="chev">›</span></li><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure · players see “Restless”</span></span><span class="eyebtn " aria-label="Name: hidden"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+    </ul>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
     <div class="actions"><span class="btn">End it now</span></div>
   </div></div></div>
 </div>
 
-<h2>83-4 · Reveal: the item's pop-up, for a status</h2>
-<div class="note"><p>The Reveal pop-up as built for items (06, Reveal popup): a quiet line names the status and its wearer; one row per hidden part, a tap tells at once, the row turns to "Told"; <b>Tell them everything</b> is the one accent. The toast says what was told, with Undo. Here the name was told first.</p></div>
+<h2>83-4 · After one tap: the name is shown</h2>
+<div class="note"><p>The GM taps the name's eye. The eye opens, the toast says what was shown, with Undo. Players now see "Fen lure" on the sheet and the ring; the rest stays hidden.</p></div>
 <div class="pair">
   <div><p class="cap">83-4 · tablet, light</p>
   <div class="crop light"><div class="popup">
-    <div class="ptitle">Reveal <span class="x">✕</span></div>
-    <p class="meta">Restless, on Wren</p>
-    <ul class="rows">
-      <li class="told"><svg class="ic"><use href="#eye-open"/></svg><span class="t"><b>Its true name</b><span>Fen lure</span></span><span>✓ Told</span></li>
-      <li><svg class="ic"><use href="#eye-closed"/></svg><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="tell">Tell</span></li>
-      <li><svg class="ic"><use href="#eye-closed"/></svg><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="tell">Tell</span></li>
+    <div class="ptitle">Fen lure <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">F</span><div><p class="line">Wren</p><p class="meta">3 days left</p></div></div>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure</span></span><span class="eyebtn on" aria-label="Name: shown"><svg><use href="#eye-open"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
     </ul>
-    <div class="actions"><span class="btn pri">Tell them everything</span></div>
-    <div class="toast"><span>Told the party: Restless is Fen lure.</span><span class="u">Undo</span></div>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <div class="actions"><span class="btn">End it now</span></div><div class="toast"><span>Shown to the party: Restless is Fen lure.</span><span class="u">Undo</span></div>
   </div></div></div>
   <div><p class="cap">83-4 · tablet, dark</p>
   <div class="crop dark"><div class="popup">
-    <div class="ptitle">Reveal <span class="x">✕</span></div>
-    <p class="meta">Restless, on Wren</p>
-    <ul class="rows">
-      <li class="told"><svg class="ic"><use href="#eye-open"/></svg><span class="t"><b>Its true name</b><span>Fen lure</span></span><span>✓ Told</span></li>
-      <li><svg class="ic"><use href="#eye-closed"/></svg><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="tell">Tell</span></li>
-      <li><svg class="ic"><use href="#eye-closed"/></svg><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="tell">Tell</span></li>
+    <div class="ptitle">Fen lure <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">F</span><div><p class="line">Wren</p><p class="meta">3 days left</p></div></div>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure</span></span><span class="eyebtn on" aria-label="Name: shown"><svg><use href="#eye-open"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
     </ul>
-    <div class="actions"><span class="btn pri">Tell them everything</span></div>
-    <div class="toast"><span>Told the party: Restless is Fen lure.</span><span class="u">Undo</span></div>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <div class="actions"><span class="btn">End it now</span></div><div class="toast"><span>Shown to the party: Restless is Fen lure.</span><span class="u">Undo</span></div>
   </div></div></div>
 </div>
 
@@ -180,16 +195,18 @@
     <div class="head"><span class="ring ink">R</span><div><p class="line">Wren of the Lantern Wardens, the long-named</p></div></div>
     <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>The GM put Restless on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
   </div></div></div>
-  <div><p class="cap">83-P2 · Reveal, 375 px dark (nothing told yet)</p>
+  <div><p class="cap">83-P2 · the GM's sheet, 375 px dark</p>
   <div class="crop phone dark"><div class="popup">
-    <div class="ptitle">Reveal <span class="x">✕</span></div>
-    <p class="meta">Restless, on Wren of the Lantern Wardens</p>
-    <ul class="rows">
-      <li><svg class="ic"><use href="#eye-closed"/></svg><span class="t"><b>Its true name</b><span>Fen lure</span></span><span class="tell">Tell</span></li>
-      <li><svg class="ic"><use href="#eye-closed"/></svg><span class="t"><b>What it does</b><span>Must follow the marsh lights at night, and walks toward the nearest still water until someone holds them back.</span></span><span class="tell">Tell</span></li>
-      <li><svg class="ic"><use href="#eye-closed"/></svg><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="tell">Tell</span></li>
+    <div class="ptitle">Fen lure <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">F</span><div><p class="line">Wren of the Lantern Wardens</p><p class="meta">3 days left</p></div></div>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure · players see “Restless”</span></span><span class="eyebtn " aria-label="Name: hidden"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night, and walks toward the nearest still water until someone holds them back.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
     </ul>
-    <div class="actions"><span class="btn pri">Tell them everything</span></div>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <div class="actions"><span class="btn">End it now</span></div>
   </div></div></div>
 </div>
 
@@ -199,12 +216,12 @@
   <ol class="crit">
     <li><b>The player cannot tell that anything is secret (83-2).</b> That is the point for a curse, but a player may think the app is broken when "Restless" has no effect line. Option: a quiet line "The GM knows more." Recommended: no line; the GM tells at the table.</li>
     <li><b>The GM's eye mark in + Status (83-1) is a third line on the row.</b> At 999 conditions it makes the list longer. Option: the closed eye alone at the row's right. Recommended: keep the words, they say what the player will read.</li>
-    <li><b>"Told the party" (83-4).</b> Items say "Told Wren". A status is seen by the whole table (marching order), so the party is told (⚑ 3). If ⚑ 3 goes the other way, the toast says "Told Wren".</li>
+    <li><b>"Shown to the party" (83-4).</b> A status is seen by the whole table (marching order), so the party is shown (⚑ 3). If ⚑ 3 goes the other way, the toast says "Shown to Wren".</li>
     <li><b>The plain ink ring (83-2)</b> hides the harm colour and the symbol, which could give the secret away (a skull). It also makes the secret status look calmer than it is. Option: the pack may give a symbol for players. Recommended: plain ring, no new field.</li>
-    <li><b>Reveal… sits first among the rows (83-3)</b>, above Source and Log, as on the item sheet. One accent per screen holds: none here; Reveal's own pop-up has the one accent.</li>
+    <li><b>Items still use Reveal… (k22-8).</b> A status now shows its parts with eyes, an item with the Reveal pop-up: two ways for one idea. Option: a later loop moves items to eyes too. Recommended: note it, change nothing for items now. No accent on the sheet: the eyes are plain.</li>
   </ol>
-  <p><b>Phone audit</b> (impeccable audit, 375 px; Hallmark where it fits): every row is at least 56 px and every tap 44 px, 8 px apart; the long name wraps to two lines and the ring keeps its size; the long effect wraps under its label and "Tell" stays at the right; the title and ✕ never meet. Contrast, measured on the page's tokens: muted on popup 7.1:1 light and 6.8:1 dark; the accent "Tell" 10.4:1 and 5.3:1; the dashed group's border is decoration only, its label carries the meaning. Not checked: a screen reader pass, and the real Dialog's scroll with a long list (the built Reveal pop-up scrolls between title and foot).</p>
-  <p><b>Self-review</b> (Nielsen, states): empty (no secret part: the sheet is today's), all told ("Nothing is left hidden." as built), offline (Tell fails: the built Reveal's error), messy data (long names and effects above). No disabled button; Undo over confirm (the toast).</p>
+  <p><b>Phone audit</b> (impeccable audit, 375 px; Hallmark where it fits): every row is at least 56 px and every tap 44 px, 8 px apart; the long name wraps to two lines and the ring keeps its size; the long effect wraps under its label and the eye stays at the right; the title and ✕ never meet. Contrast, measured on the page's tokens: muted on popup 7.1:1 light and 6.8:1 dark; the open eye in the accent 10.4:1 and 5.3:1; the dashed group's border is decoration only, its label carries the meaning. Not checked: a screen reader pass, and the real Dialog's scroll with a long list (the built Reveal pop-up scrolls between title and foot).</p>
+  <p><b>Self-review</b> (Nielsen, states): empty (no secret part: the sheet is today's), all shown (every eye open; the rows stay so the GM can hide again), offline (a tap fails: the eye toggle's own failed state), messy data (long names and effects above). No disabled button; Undo over confirm (the toast).</p>
 </div>
 </body>
 </html>
