@@ -66,6 +66,8 @@ export const setHp = defineCommand({
   name: 'character.setHp',
   log: 'verbose',
   target: (input: SetHpInput) => input.character,
+  // The character's own row (FX3-15, #941).
+  wrote: (input) => ({ table: 'actors', id: input.character.id }),
   allowed: mayChangeHp,
   fiat: gmRuling,
   change: (input) => {
@@ -157,6 +159,7 @@ export const grantBonusHp = defineCommand({
   name: 'character.grantBonusHp',
   log: 'simple',
   target: (input: { character: CharacterRef; amount: number; source: BonusHpSource; ends: BonusHpEnd }) => input.character,
+  wrote: (input) => ({ table: 'actors', id: input.character.id }),
   allowed: mayChangeHp,
   fiat: gmRuling,
   run: async (db, _user, input): Promise<CommandResult<BonusHp>> => {

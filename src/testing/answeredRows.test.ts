@@ -6,10 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand } from '../core/commands.ts';
 import { findLatestChange, undoLatest } from '../core/undo.ts';
+import { CHARACTER_ROW_CASES } from './answeredRows/characters.ts';
 import { INVENTORY_ROW_CASES } from './answeredRows/inventory.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
-const CASES: RowCase[] = [...INVENTORY_ROW_CASES];
+const CASES: RowCase[] = [...INVENTORY_ROW_CASES, ...CHARACTER_ROW_CASES];
 
 const registry = createAppRegistry();
 

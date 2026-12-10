@@ -391,6 +391,9 @@ async function lightRow(call: PromiseLike<{ data: unknown; error: { code?: strin
   return isRecord(row) && typeof row.id === 'string' ? ok(toCharacterLight(row)) : fromError({ code: '42501', message: '' });
 }
 
+/** The character's light row, which holds the event of every light command (FX3-15, #941). */
+const onLight = (light: CharacterLight) => ({ table: 'character_lights', id: light.id });
+
 /** The version the person's copy showed (nothing when it doesn't depend on the copy: an Undo toast's reversal). */
 const seenOf = (light: { version: number } | null | undefined) => light?.version;
 
@@ -403,6 +406,7 @@ export const lightLight = defineCommand({
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null; option: LightOption }) => input.character,
   allowed: mayLight,
+  wrote: (_input, light: CharacterLight) => onLight(light),
   run: (db, _user, input) =>
     lightRow(
       db.rpc('light_light', {
@@ -425,6 +429,7 @@ export const douseLight = defineCommand({
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null }) => input.character,
   allowed: mayLight,
+  wrote: (_input, light: CharacterLight) => onLight(light),
   run: (db, _user, input) => lightRow(db.rpc('douse_light', { actor: input.character.id, seen_version: seenOf(input.light) })),
 });
 
@@ -434,6 +439,8 @@ export const keepLightLit = defineCommand({
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null; keep: boolean }) => input.character,
   allowed: mayLight,
+  // Asked for what it already was, nothing changes and nothing is logged: no row.
+  wrote: (input, light: CharacterLight) => (input.light?.keepLit === input.keep ? null : onLight(light)),
   run: (db, _user, input) => lightRow(db.rpc('keep_light_lit', { actor: input.character.id, keep: input.keep, seen_version: seenOf(input.light) })),
 });
 
@@ -447,6 +454,7 @@ export const refillLight = defineCommand({
   log: 'simple',
   target: (input: { character: Target; light: CharacterLight | null; option?: LightOption }) => input.character,
   allowed: mayLight,
+  wrote: (_input, light: CharacterLight) => onLight(light),
   run: (db, _user, input) =>
     lightRow(
       input.option && input.option.line.id !== input.light?.lineId
