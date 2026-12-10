@@ -240,12 +240,13 @@ export interface NamedPack {
 
 /**
  * "Written for <setting>" (sp-9): the pack `prefers` names, by its name when the library or the campaign has it, else
- * by the id itself (as a missing `requires` is named); on another setting (that pack not among `attached`), "Written
- * for <setting>; some rules may not fit." Nothing is blocked. '' when the supplement names none.
+ * by the id itself (as a missing `requires` is named); on another setting (that pack not among `attached`, the
+ * attached packs value, ap4-3), "Written for <setting>; some rules may not fit." Nothing is blocked. '' when the
+ * supplement names none. `known` is the library's packs, by the id other packs name them by.
  */
-export function writtenForWords(prefers: string | undefined, attached: readonly NamedPack[], known: readonly NamedPack[] = []): string {
+export function writtenForWords(prefers: string | undefined, attached: { find(id: string): { name: string } | undefined }, known: readonly NamedPack[] = []): string {
   if (!prefers) return '';
-  const here = attached.find((p) => p.refId === prefers);
+  const here = attached.find(prefers);
   const name = here?.name ?? known.find((p) => p.refId === prefers)?.name ?? prefers;
   return here ? `Written for ${name}` : `Written for ${name}; some rules may not fit.`;
 }

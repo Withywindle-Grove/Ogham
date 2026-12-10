@@ -517,6 +517,15 @@ describe('a place made before its entry was renamed (#315 part c)', () => {
     expect(t.world.tables.places.map((p) => p.pack_entry_id)).toEqual(['jetty', 'islet']);
   });
 
+  // Purpose (#905, arch2-7): a route that still names a renamed far end by its old id shows that far end by its name and
+  // number, read from the renamed entry.
+  it('names a far end a route still names by its old id', async () => {
+    const t = await mere();
+    rename(t, 'islet', 'islet-camp', false);
+    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
+    expect(destinationsOf(read).find((r) => r.name === 'The Islet')?.number).toBe('2');
+  });
+
   // Purpose: a route that opens after a visit to a renamed place opens on a visit to the place made under its old id.
   it('opens a route after a visit to a place made under the old id', async () => {
     const t = await mere();
