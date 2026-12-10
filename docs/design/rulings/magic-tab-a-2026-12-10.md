@@ -51,11 +51,13 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-24 | 84-B1 (the divine tab, with the embers): "approved" | 84-B1 approved 2026-12-10 |
 | mt-25 | 84-L, on L1: "show me blue glowing ember for arcane and gold glowing for divine" (84-M), then "blue gold yes" | An arcane caster's embers glow blue, a divine caster's gold, as their chips; a cast ember is the same cold dashed ring for both (84-A1, 84-P1 blue; 84-B1 gold) |
 | mt-26 | ⚑ 1: "deity and patron are equivalent yes. in some supplements demons are patrons and so patron is the parent class, demons/deities are two examples of child class" | One part, the patron; a deity and a demon are two kinds of patron (the pack names the kind). A divine caster serves a patron; disfavour sits on the patron. Closes ⚑ 1 |
+| mt-27 | Page 84, all frames: "approved" | Page 84 approved 2026-12-10: tablet frames by Francis; phone frames 84-P1, 84-P2 by Claude after the audit (all targets 44 px or more except the drawn back mark and the tile chevrons, which sit inside a 44 px top bar and tappable tiles; no overflow at 375 px) |
+| mt-28 | ⚑ 2: "gm sets disfavor, with reason and atonement (both optional)" | The GM sets disfavour on a patron's servant. A reason and an atonement are both optional words; when given, the Pray sheet (84-D2) shows them. The withheld levels stay as drawn on 84-D2. Closes ⚑ 2 |
 
 ## ⚑ Open
 
 1. Closed by mt-26 (the patron is the parent; deity and demon are kinds of patron).
-2. Disfavour: the GM sets it with a reason and the levels it withholds, until the GM lifts it. Lean: yes.
+2. Closed by mt-28 (the GM sets it; reason and atonement both optional).
 3. Turn the undead: the player taps Turn and reads the roll; the GM says what is turned, until the combat loop. Lean: yes.
 4. Spell effects before combat: on a party member at once, on anyone else as words to the GM. Lean: yes.
 5. The rules pop-up shows the pack's words exactly, other packs under their own names. Lean: yes.
