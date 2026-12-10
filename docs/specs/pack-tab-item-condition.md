@@ -27,7 +27,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **Condition chips** under the name: one chip a condition on the item ("⚠ Damp ›", "Bent ›"), each a tap to the condition's full rule (85-I2). A chip with a warning tone when the pack's condition stops the item working (Broken).
 - **Material** as a row ("Material · Cold iron ·"): its changes are said beside the figures they change, and the dot is a tap to the material's words.
 - **What can go wrong** as a row in the pack's words: "Misfires on 1–2; while damp on 1–4. A misfire leaves it fouled until cleaned." (G-264), "On a natural 1: bends" from the material (G-51), "May break: 1 in 6 each use" (G-35).
-- **The buttons**: one way back for each condition on it, named by the pack ("Clean it…", else **Repaired**), each ending that condition with Undo; **Mark condition…** (a sheet of the conditions that apply to items, ⚑ B5); **Draw…** when the item has its own table (G-144).
+- **The buttons**: one way back for each condition on it, named by the pack ("Clean it…", else **Repaired**), each ending that condition with Undo; **Mark condition…** (a sheet of the conditions that apply to items, and a typed name and words, B5); **Draw…** when the item has its own table (G-144).
 
 **The condition's rule** (pt-28; 85-I2). A read-only pop-up, a plain ✕: the condition's name in red, "On · Fen pistol", then its words word for word in the book format, each lead-in ("Penalties:", "Repairs:", "Breakage:") as a sub-heading, and the source at the foot.
 
@@ -78,7 +78,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 39. As a player, I want Mark condition… to list only the conditions that apply to items, so that I do not see poisoned or tired.
 40. As a player, I want a condition from an option that is off not to be offered, so that only my game's rules show.
 41. As a player whose item has a condition from an option now off, I want it kept and shown, so that nothing is lost.
-42. As a player, I want to type a condition the pack does not have, so that a damp bowstring can be noted (⚑ B5).
+42. As a player, I want to type a condition the pack does not have, so that a damp bowstring can be noted (B5).
 43. As a GM, I want the log to show who marked and ended each condition, so that I can check later.
 44. As a player on a phone, I want the chips to wrap at 375 px, so that the sheet fits.
 45. As a player on a phone, I want the rule pop-up one column wide, so that it reads.
@@ -104,7 +104,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 ### The commands and the database (seams B and D)
 
 - **The line's conditions and material** are stored on the inventory line (a list of condition ids, typed ones with their name and words; a material id), in one migration on Home One. They move with the line (Give, the stash, Take).
-- **Commands**, each logged, each with Undo, each in `permissionCases`: `inventory.markCondition` (a condition id, or a typed name and words, ⚑ B5; marking one whose `next` is set while it is on makes it the next), `inventory.endCondition` (the way back), `inventory.setMaterial` (the GM only, from the item's sheet, B4). Who may: the item's owner and the GM, as with a character's statuses (B1, ruled); `inventory.setMaterial` the GM only (B4). Their rows in `public.logged_commands` in the same migration.
+- **Commands**, each logged, each with Undo, each in `permissionCases`: `inventory.markCondition` (a condition id, or a typed name and words, B5; marking one whose `next` is set while it is on makes it the next), `inventory.endCondition` (the way back), `inventory.setMaterial` (the GM only, from the item's sheet, B4). Who may: the item's owner and the GM, as with a character's statuses (B1, ruled); `inventory.setMaterial` the GM only (B4). Their rows in `public.logged_commands` in the same migration.
 - **The load twin** (`private.load_tiers`, `private.campaign_encumbrance`) reads the material's `weightFactor` as the app does, in the same migration (spec 10c's twin).
 - **Hidden means hidden** (hard rule 5): a line's conditions and material are read where the line is read; a hidden magic item's conditions show to its holder as on any thing, and its material shows its seeming one until the GM tells it (spec 10b's eye rows; a hidden material is one more fact, `material`).
 
@@ -112,7 +112,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 
 - **The item's sheet** (spec 10a's, `src/app/ItemSheet.tsx`) gains the chips, the material row, what can go wrong, the way-back buttons, Mark condition… and Draw…, as 85-I1 draws them.
 - **The rule pop-up** (85-I2): a new read-only sheet with the book format's parts (the red name, `BookLine` sub-headings, the source); a pop-up opened from inside a sheet keeps its own form (`SheetScope.Provider value={false}`).
-- **Mark condition…**: a sheet of the item conditions as a list (J2 group when four or fewer), and the typed row (⚑ B5).
+- **Mark condition…**: a sheet of the item conditions as a list (J2 group when four or fewer), and the typed row: a name and words, its way back Repaired, no figure changed (B5, ruled).
 - **Draw…**: the built tapped-table pop-up (`TableRollPopUp`, `src/app/EncounterTables.tsx`) opened on the item's table.
 - **The readers of a condition** (each prints it): the item's row (`src/app/ItemRow.tsx`, its line under the name: "Bent"), the item's sheet, the Attack sheet and At hand rows (`src/app/AtHandSheets.tsx`: the figures changed by the condition's `effects` and named in their breakdowns, B2; its words when it has none), the Player tab's At hand, the GM's view of a pack, the stash's rows (`StashScreen`), Give's sheet.
 - **The readers of a material** (each prints it or a figure it changes): the item's sheet, the item's row line, the Attack sheet and the Player tab's weapon figures (`src/app/player/playerFigures.ts`, `src/app/player/PlayerVitals.tsx`), the full sheet's weapons and AC (`src/app/CharacterSheet.tsx`, `src/app/lineInPlay.ts`), the load and every reader spec 10c lists for it.
@@ -151,7 +151,7 @@ A weapon bends, a pistol gets damp, a spear breaks, and the app cannot say so. T
 - **B2, a condition's penalty.** RULED by Francis 2026-12-10, 23:19 UTC ("B2b", his correction of the card he tapped): the penalty changes the figure. Pack pass 2 writes each item condition's penalty as numbers (`effects`, below); the attack, damage and AC figures change while the condition is on, and their breakdowns name it ("Bent −1"). A condition with no `effects` keeps its words beside the figure.
 - **B3, a material's numbers.** RULED by Francis 2026-12-10, 23:19 UTC (card "All but price", the lean): armour, attack, damage, weight and "counts as" armour apply now; price waits for the money loop.
 - **B4, who sets a material.** RULED by Francis 2026-12-10, 23:20 UTC (card "GM, on the item's sheet", the lean): the GM, from the item's sheet ("Material…"), with Undo; a player names it on the make form only as words.
-- **B5, a typed condition.** Lean: yes, a name and words, as a typed status; it has Repaired as its way back.
+- **B5, a typed condition.** RULED by Francis 2026-12-10, 23:21 UTC (card "Yes, name and words", the lean): yes, a name and words, as a typed status; it has Repaired as its way back.
 - **B6, what Draw… keeps.** Lean: the drawn row shows and is not stored; the GM acts on it in the story.
 - **B7, breaking on use.** Lean: after Use, the toast offers Mark broken beside Undo, only on a thing that may break; the player marks it after rolling at the table.
 
