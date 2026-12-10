@@ -105,7 +105,7 @@ async function openStash() {
 }
 
 describe('the Party stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
-  it.fails('on a tablet reads “‹ <name>’s pack”, is spoken whole, and goes back to the pack', async () => {
+  it('on a tablet reads “‹ <name>’s pack”, is spoken whole, and goes back to the pack', async () => {
     const user = await openStash();
     const back = screen.getByRole('button', { name: `Back to ${PACK}` });
     expect(back.textContent).toBe(`‹ ${PACK}`);
@@ -115,7 +115,7 @@ describe('the Party stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
     expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
   });
 
-  it.fails('on a phone stands in ≡’s place, worded the same, and goes back to the pack', async () => {
+  it('on a phone stands in ≡’s place, worded the same, and goes back to the pack', async () => {
     windowOf(375);
     const user = await openStash();
     const back = screen.getByRole('button', { name: `Back to ${PACK}` });

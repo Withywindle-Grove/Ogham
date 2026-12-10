@@ -37,7 +37,7 @@ for (const size of SIZES) {
       for (const one of NAMES) {
         // A plain-string title, so the fix-branch commit check can match the fix's test to this one (`.fails` first).
         test.describe(`stash-back-${one.name}`, () => {
-        test.fails('the worded back link, 44 px, spoken whole, back to the pack', async ({ page }) => {
+        test('the worded back link, 44 px, spoken whole, back to the pack', async ({ page }) => {
           const words = one.words;
           await openStash(page, one.query, words);
           const back = page.getByRole('button', { name: `Back to ${words}` });
