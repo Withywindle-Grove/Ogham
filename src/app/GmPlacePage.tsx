@@ -381,7 +381,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     setEditing(piece);
   };
   // B15 (page 30): a hoard's piece opens its hoard; a magic item's eye also names the item wherever it is held.
-  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, placeName: place ? numberedName(current?.key ?? null, place.name) : '', phone, turns, onEdit: editPiece, onChanged });
+  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, placeName: place ? numberedName(current?.key ?? null, place.name) : '', turns, onEdit: editPiece, onChanged });
   // dec5-gaps F (#192; page 50): a person's piece opens her sheet of things; her Carries line under the piece.
   const person = usePersonThings({
     db,
@@ -391,7 +391,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     pieces,
     placePack: place?.pack?.packId ?? null,
     placeName: place ? numberedName(current?.key ?? null, place.name) : '',
-    phone,
     turns,
     keyOf: (packId, entryId) => (packPlaces ? (placeOf(packPlaces, packId, entryId)?.key ?? null) : null),
     onEdit: editPiece,
@@ -470,7 +469,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardLines = useCardLines(db, campaign.id, ordered, linesPlace);
   // Start encounter (EN5; page 65, 65-2): who the party can meet here, the party's place only, during an expedition.
   const meetables = useMemo(() => (!reading && !between && cardLines ? meetablesAt(ordered, linesPlace, cardLines.read) : []), [reading, between, cardLines, ordered, linesPlace]);
-  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables, phone });
+  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables });
 
   // The card's own place while reading ahead (B2): its name, its entry, its facts and its source line. The party's
   // stand as they are for the top, the right column and the line that says where the party is.
