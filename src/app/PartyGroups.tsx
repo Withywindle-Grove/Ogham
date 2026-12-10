@@ -9,18 +9,19 @@
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup, memberRowOf } from '../modules/expedition/groupPlay.ts';
+import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
-import { loadScene, type Expedition } from '../modules/expedition/play.ts';
-import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { PlaceLine } from './PlaceCard.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
@@ -67,6 +68,7 @@ import { withPictures, type PlayersScene, type PlayersTime } from '../modules/ex
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** The players' map, not read: the GM's view as another player has no read naming that player yet (read, none shared). */
 
@@ -350,10 +352,10 @@ export function PartyGroups({
   // Join up (B1): only for groups in the same place (both with none counts as the same).
   const pairs = meetingPairs(groups.map((g) => g.number), meeting);
   const exploration = readExploration(setting?.rulesSets ?? []);
-  // The expedition's step on the clock (P4): a shared section's "turn 9" counts in it, as the strip does.
+  // The expedition's step on the clock (P4): a shared section's "turn 9" counts in it from the last change of method, as the strip does (EB7).
   const tripMode = expedition ? modeById(exploration.modes, expedition.mode) : null;
-  const turns: TurnClock | null = expedition && units && tripMode && !isPartOfDay(tripMode.step.unit) ? { startedAt: expedition.startedAt, step: tripMode.step, units } : null;
-  const choices = setting ? choicesInPlay(setting) : {};
+  const turns: TurnClock | null = expedition && units && tripMode && !isPartOfDay(tripMode.step.unit) ? turnClockOf(expedition, tripMode.step, units) : null;
+  const choices = setting ? settledChoices(setting) : {};
   const checks = expedition ? (modeById(exploration.modes, expedition.mode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
   // The town screen (M5b step 6c): the setting's towns, and the checks of the mode the party is in (or was last in).
   const townRules = readTown(setting?.rulesSets ?? [], choices);
@@ -390,9 +392,12 @@ export function PartyGroups({
   const mine = groups.filter((g) => g.ids.some((id) => marchers.find((m) => m.id === id)?.ownerUserId === me));
   const shown = gm ? [shownFocus] : (mine.length > 0 ? mine : groups.slice(0, 1)).map((g) => g.number);
 
-  /** Undoes this person's newest change of a kind on one character's group row (#711; the same Undo as the log). */
-  const undoNewest = async (type: string, actorId: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, await memberRowOf(db, actorId)));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered, one character's group row (#711;
+   * FX3-15, #939; the same Undo as the log).
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     setVersion((v) => v + 1);
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -413,22 +418,20 @@ export function PartyGroups({
     // With one group left, the database makes everyone the party again.
     const after = new Map(members).set(marcher.id, result.value);
     const together = !isSplit(groupsOf(after, marchers.map((m) => m.id)));
-    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', marcher.id) });
+    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', result.target) });
   }
 
   /** Join up: one group joins another, at once, with Undo. */
   async function join(from: number, into: number) {
     if (busy) return;
     setJoining(false);
-    // One of the joining group (#711): Undo takes back this join, not another group's.
-    const joiner = groups.find((g) => g.number === from)?.ids[0] ?? '';
     setBusy(true);
     const result = await runCommand(registry, db, user, joinUp, { campaignId: campaign.id, together: true, from, into });
     setBusy(false);
     setVersion((v) => v + 1);
     if (!result.ok) return show({ text: result.message, error: true });
     const text = groups.length <= 2 ? 'Joined up: the party is together again' : `${groupName(from)} joined ${groupName(into)}`;
-    show({ text, onUndo: () => void undoNewest('party.joinUp', joiner) });
+    show({ text, onUndo: () => void undoNewest('party.joinUp', result.target) });
   }
 
   // Wilderness day on a landscape tablet (06, S7): the GM's day controls left, the location view and marching order
@@ -464,7 +467,7 @@ export function PartyGroups({
                       row={row}
                       actor={actor}
                       itemOf={(id) => {
-                        const entry = setting?.items.find((e) => e.packEntryId === id);
+                        const entry = entryByRef(setting?.items, 'item', id);
                         return entry ? yieldItemOf(entry) : null;
                       }}
                       onChanged={() => setVersion((v) => v + 1)}

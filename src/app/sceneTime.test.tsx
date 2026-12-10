@@ -1362,3 +1362,23 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     expect(await screen.findByRole('button', { name: 'Set start time' })).toBeTruthy();
   });
 });
+
+// A heal or damage by one rule (FX3-13, #835): the full rest's Damage or heal pad takes bonus hit points first, as the
+// HP box does (pp-32).
+describe("the full rest's Damage or heal pad (FX3-13)", () => {
+  // Purpose: damage from the pad takes the character's bonus hit points first and only the rest from hit points.
+  it('damage takes bonus hit points first', async () => {
+    const { gm, wren } = restTable();
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { bonus_hp: 3, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
+    const user = await openRestPrompt(gm);
+    await user.click(within(await screen.findByRole('dialog', { name: "A night's rest" })).getByRole('button', { name: 'Apply rest' }));
+    await user.click(await screen.findByRole('button', { name: 'Heal Wren' }));
+    const pad = within(screen.getByRole('dialog', { name: 'Damage or heal' }));
+    await user.click(pad.getByRole('button', { name: 'Damage' }));
+    await user.click(pad.getByRole('button', { name: '+1' }));
+    await user.click(pad.getByRole('button', { name: 'Take 2 damage' }));
+    expect(await screen.findByText('Took 2 damage, HP 5')).toBeTruthy();
+    const row = world.tables.actors.find((a) => a.id === wren)!;
+    expect([row.hp_current, row.bonus_hp]).toEqual([5, 1]);
+  });
+});

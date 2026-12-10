@@ -100,15 +100,20 @@ describe('workflow files', () => {
     expect(text).toContain("github.event.label.name == 'review'")
   })
 
-  // Retro of the kindred abilities line, finding 3: a pull request with the "ready" label has had the local review, so
-  // both jobs that start a paid review skip it, unless the "review" label asks again.
-  it('review.yml skips a pull request that carries the ready label', () => {
+  // Retro of the kindred abilities line, finding 3: the undraft or open of a pull request that carries the "ready"
+  // label starts no paid review. Retro of fixes loop 2, finding 2 (choice B): adding "ready" starts one, drafts
+  // included, so the spec's pull request is read once before sitting C. Both jobs that start it hold both rules.
+  it('review.yml reviews once when ready is added, and not at the undraft of a ready pull request', () => {
     const text = readFileSync(join(dir, 'review.yml'), 'utf8')
-    const skip = "(!contains(github.event.pull_request.labels.*.name, 'ready') || github.event.action == 'labeled')"
-    expect(text.split(skip).length - 1).toBe(2)
+    const onReady = "(github.event.action == 'labeled' && github.event.label.name == 'ready')"
+    const skip = "github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ready')"
     for (const job of ['pick', 'review']) {
-      const block = new RegExp(`\\n  ${job}:\\n[\\s\\S]*?\\n    runs-on:`).exec(text)?.[0] ?? ''
-      expect(block.replace(/\s+/g, ' ')).toContain(skip)
+      const block = (new RegExp(`\\n  ${job}:\\n[\\s\\S]*?\\n    runs-on:`).exec(text)?.[0] ?? '').replace(/\s+/g, ' ')
+      expect(block).toContain(onReady)
+      expect(block).toContain(skip)
+      // The ready review needs no undraft: the spec's pull request stays a draft until its merge.
+      expect(block).not.toMatch(/^[^(]*github\.event\.pull_request\.draft == false &&/)
     }
+    expect(text).toContain("github.event.label.name == 'ready') && 'run' || 'skip'")
   })
 })

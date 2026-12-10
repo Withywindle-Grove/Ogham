@@ -7,7 +7,7 @@
 // useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
 // no Undo: undoing the turn from the log brings it back) reaches the player on any tab.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -50,8 +50,9 @@ import { StatusRingMark, StatusRingTap } from '../ui/StatusRing.tsx';
 import './LightSection.css';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useToast } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** Whose light: the character as the light commands see it. */
 export interface LightCarrier {
@@ -165,11 +166,11 @@ export function useCharacterLight({
   const options = useMemo(() => lightOptions(lines, lightTypes, units, carrier.level), [lines, lightTypes, units, carrier.level]);
   const row = light && light !== 'error' ? light : null;
   const fuelItem = row?.fuelItem ?? null;
-  const fuelName = fuelItem ? (lines.find((l) => l.sourceEntryId === fuelItem)?.name ?? setting?.items.find((e) => e.packEntryId === fuelItem)?.name ?? null) : null;
+  const fuelName = fuelItem ? (lines.find((l) => l.sourceEntryId === fuelItem)?.name ?? entryByRef(setting?.items, 'item', fuelItem)?.name ?? null) : null;
   const fuel = { left: fuelLeft(lines, fuelItem), name: fuelName };
 
-  /** Runs one light command at a time; reads everything again after. */
-  async function run<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I): Promise<O | null> {
+  /** Runs one light command at a time; reads everything again after. Done, its answer and the row it answers (FX3-15). */
+  async function run<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I): Promise<{ value: O; on: ChangeTarget | null } | null> {
     if (busy.current) return null;
     busy.current = true;
     const result = await runCommand(registry, db, user, command, input);
@@ -180,12 +181,15 @@ export function useCharacterLight({
       show({ text: result.message, error: true });
       return null;
     }
-    return result.value;
+    return { value: result.value, on: result.target ?? null };
   }
 
-  /** Undoes this person's newest change of a kind on this character's light (#711; the same Undo as the log). */
-  const undoNewest = (type: string, lightId: string) => async () => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, carrier.campaignId, type, { table: 'character_lights', id: lightId }));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered, this character's light (#711; FX3-15,
+   * #941; the same Undo as the log).
+   */
+  const undoNewest = (type: string, on: ChangeTarget | null) => async () => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on) : { kind: 'nothing' });
     setVersion((v) => v + 1);
     stored?.retry();
     if (notUndone) show({ text: notUndone, error: true });
@@ -195,7 +199,7 @@ export function useCharacterLight({
 
   async function lightIt(option: LightOption) {
     const lit = await run(lightLight, { character, light: row, option });
-    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light', lit.id)() });
+    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light', lit.on)() });
     return !!lit;
   }
 
@@ -207,13 +211,13 @@ export function useCharacterLight({
 
   async function refill() {
     const done = await run(refillLight, { character, light: row });
-    if (done) show({ text: `Refilled ${done.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.id)() });
+    if (done) show({ text: `Refilled ${done.value.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
   }
 
   async function refillAndLight(option: LightOption) {
     const left = fuelLeft(lines, option.type.fuel);
     const done = await run(refillLight, { character, light: row, option });
-    if (done) show({ text: `Refilled and lit ${done.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.id)() });
+    if (done) show({ text: `Refilled and lit ${done.value.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
     return !!done;
   }
 
@@ -260,12 +264,12 @@ export function useCharacterLight({
     refillAndLight,
     douse: async () => {
       const done = await run(douseLight, { character, light: row });
-      if (done) show({ text: `Put out ${done.name}`, onUndo: () => void undoNewest('light.douse', done.id)() });
+      if (done) show({ text: `Put out ${done.value.name}`, onUndo: () => void undoNewest('light.douse', done.on)() });
     },
     keepLit: async (on: boolean) => {
       const done = await run(keepLightLit, { character, light: row, keep: on });
       // Ruled 2026-10-30: "Rushlight will be kept lit".
-      if (done) show({ text: `${done.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit', done.id)() });
+      if (done) show({ text: `${done.value.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit', done.on)() });
     },
     reload: () => {
       setVersion((v) => v + 1);

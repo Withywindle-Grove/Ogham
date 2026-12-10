@@ -13,14 +13,15 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { giveFind, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, undoFind } from '../modules/expedition/findSend.ts';
-import { hoardRows, magicPieceOf, namedThings, oneThing, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
+import { hoardRows, magicPieceOf, namedThings, oneThing, thingPieceHoard, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
 import { heldLinesOf, loadHolders, loadRevealed, showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
-import { pieceShowOf, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
+import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { secondsAt } from '../modules/inventory/stashHistory.ts';
-import { loadCampaignEntries, type CampaignEntry } from '../modules/library/campaignPacks.ts';
+import { loadCampaignEntries, loadCampaignPacks, type CampaignEntry } from '../modules/library/campaignPacks.ts';
+import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList, StackedButton } from '../ui/parts.tsx';
@@ -104,15 +105,19 @@ interface Setting {
 
 /**
  * The setting's coins and items a hoard reads. An entry kept only because something still uses it (marked removed,
- * #316) is no longer the pack's, so a find is never matched to it (review of spec supplement-import, finding 4).
+ * #316) is no longer the pack's, so a find is never matched to it (review of spec supplement-import, finding 4). An
+ * item is found by its bare id, and by "<meta.id>:<id>" for a find's `itemRef` naming the setting's item (EB5), so
+ * that find is given as the setting's own library entry, with its weight. A pack not attached: no such key, so its
+ * find goes as a one-off by its words, as built.
  */
-export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: NamedCarrier[]): Setting {
+export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: NamedCarrier[], packs: readonly SettingPack[] = []): Setting {
   const all = entries.filter((e) => !e.removed);
   const items = all.filter((e) => e.kind === 'item');
+  const keyed: [string, CampaignEntry][] = [...items.map((e) => [e.packEntryId, e] as [string, CampaignEntry]), ...settingKeysOf(packs, items, 'item')];
   return {
     coins: denominationsOf(all.filter((e) => e.kind === 'rulesSet').map((e) => e.data)),
-    items: new Set(items.map((e) => e.packEntryId)),
-    libraryIds: new Map(items.flatMap((e) => (e.entryId ? [[e.packEntryId, e.entryId] as const] : []))),
+    items: new Set(keyed.map(([key]) => key)),
+    libraryIds: new Map(keyed.flatMap(([key, e]) => (e.entryId ? [[key, e.entryId] as const] : []))),
     carriers,
   };
 }
@@ -130,7 +135,6 @@ export function useHoards({
   row,
   place,
   placeName,
-  phone = false,
   turns = null,
   onEdit,
   onChanged,
@@ -142,8 +146,6 @@ export function useHoards({
   place: Record<string, unknown> | null;
   /** The Location's name as the card shows it ("2. The Wreck"), over the hoard's name on a tablet (HM2; HM5 draws none). */
   placeName: string;
-  /** A phone: the sheets rise from the foot (HM5); on a tablet they stand at the right (HM2, pg30-5). */
-  phone?: boolean;
   /** The expedition's step on the clock, for "Sent to Wren, turn 3." (TR1); null: the line names no turn. */
   turns?: TurnClock | null;
   onEdit: (piece: Piece) => void;
@@ -168,9 +170,9 @@ export function useHoards({
   useEffect(() => {
     if (!hasTreasure) return;
     let live = true;
-    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id)]).then(([entries, carriers]) => {
+    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id), loadCampaignPacks(db, campaign.id).catch(() => null)]).then(([entries, carriers, packs]) => {
       if (!live) return;
-      setSetting(hoardSettingOf(entries ?? [], carriers ?? []));
+      setSetting(hoardSettingOf(entries ?? [], carriers ?? [], packs ?? []));
     });
     return () => {
       live = false;
@@ -202,11 +204,16 @@ export function useHoards({
     onChanged();
   };
 
-  /** What a Treasure piece hands out (HM1; sf-8: every Treasure piece, a single thing too): null with nothing to send. */
+  /**
+   * What a Treasure piece hands out (HM1; sf-8: every Treasure piece, a single thing too), or a piece that names a
+   * thing (FX3-11, fx3-12; 77-I1: the Lantern of the Drowned): null with nothing to send.
+   */
   const hoardOf = (piece: Piece): Hoard | null => {
     if (!place || !setting) return null;
     const hoard = hoardRows(piece, place, setting.coins, setting.items);
-    return hoard.rows.length > 0 ? hoard : null;
+    if (hoard.rows.length > 0) return hoard;
+    const thing = thingPieceHoard(piece, place, setting.coins, setting.items);
+    return thing.rows.length > 0 ? thing : null;
   };
 
   /** The line under a hoard's piece (HM1, HM3, HM5). */
@@ -290,8 +297,8 @@ export function useHoards({
       return show({ text: "Couldn't show it. Try again.", error: true });
     }
     const result = await runCommand(registry, db, user, showItemTruth, { campaignId: campaign.id, row, piece, lines });
-    // The show's own row (#711): Undo on this item's toast leaves another item's show.
-    const on = result.ok ? await pieceShowOf(db, row.id, piece.id) : null;
+    // The show's own row, as the command answered it (#711; FX3-15, #938): Undo on this item's toast leaves another item's show.
+    const on = result.ok ? (result.target ?? null) : null;
     setBusy(false);
     refresh();
     if (!result.ok) return show({ text: result.message, error: true });
@@ -322,7 +329,6 @@ export function useHoards({
         <FoundThingSheet
           hoard={hoard}
           over={over}
-          side={!phone}
           went={singleWent ? sentPieceWords(singleWent.to, nameOf, sentStep(singleWent.seq)) : null}
           onCharacter={() => setOpen({ ...open, step: 'who', rows: [single] })}
           onStash={() => void send(null, [single])}
@@ -337,7 +343,6 @@ export function useHoards({
         <HoardSheetView
           hoard={hoard}
           over={over}
-          side={!phone}
           sent={sent}
           nameOf={nameOf}
           focusRow={focusRow}
@@ -362,10 +367,10 @@ export function useHoards({
           onClose={close}
         />
       ) : open.step === 'send' ? (
-        <SendSheet side={!phone} back={hoard.name ?? ''} words={sendListWords(open.rows)} onBack={() => setOpen({ ...open, step: 'hoard', rows: [] })} onCharacter={() => setOpen({ ...open, step: 'who' })} onStash={() => void send(null, open.rows)} onClose={close} />
+        <SendSheet back={hoard.name ?? ''} words={sendListWords(open.rows)} onBack={() => setOpen({ ...open, step: 'hoard', rows: [] })} onCharacter={() => setOpen({ ...open, step: 'who' })} onStash={() => void send(null, open.rows)} onClose={close} />
       ) : (
         // Back to where "To a character" was tapped: the one thing's sheet, else the Send step.
-        <WhichCharacter side={!phone} characters={(setting?.carriers ?? []).filter((c) => c.actorId !== null)} onBack={() => setOpen({ ...open, step: single ? 'hoard' : 'send' })} onPick={(id) => void send(id, open.rows)} onClose={close} />
+        <WhichCharacter characters={(setting?.carriers ?? []).filter((c) => c.actorId !== null)} onBack={() => setOpen({ ...open, step: single ? 'hoard' : 'send' })} onPick={(id) => void send(id, open.rows)} onClose={close} />
       )
     ) : null;
 
@@ -393,7 +398,7 @@ export function useHoards({
     isOpen: sheets !== null,
     isMagic,
     showTruth,
-    // On a phone the Sheet variant, rising from the foot (HM5, pg30-5); on a tablet each passes `side`, the standing panel.
+    // On a phone the Sheet variant, rising from the foot (HM5, pg30-5); on a tablet and the PC the centred card (fx3-7).
     sheets: sheets && <SheetScope.Provider value>{sheets}</SheetScope.Provider>,
   };
 }
@@ -422,7 +427,6 @@ export function HoardSheetView({
   onSendAll,
   onEdit,
   onClose,
-  side = false,
   preview = false,
   focusRow = null,
 }: {
@@ -430,8 +434,6 @@ export function HoardSheetView({
   /** The row (its place in `hoard.rows`) focus goes to as the sheet opens, past the Dialog's first control (after a send). */
   focusRow?: number | null;
   over?: string;
-  /** The standing panel at the right (a tablet, HM2); else the sheet from the foot (a phone, HM5). */
-  side?: boolean;
   sent: ReadonlyMap<string, { to: string | null }>;
   nameOf: (id: string) => string;
   onRow: (row: HoardRow) => void;
@@ -448,7 +450,7 @@ export function HoardSheetView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <Dialog label={hoard.name ?? 'Treasure'} over={over} side={side} onClose={onClose} preview={preview}>
+    <Dialog label={hoard.name ?? 'Treasure'} over={over} onClose={onClose} preview={preview}>
       <div className="hoard-sheet" ref={body} data-toast-above>
         {hoard.words && <p className="hoard-sheet__words">{hoard.words}</p>}
         <RowList label="Things in it" dotted>
@@ -464,6 +466,8 @@ export function HoardSheetView({
                 sub={went ? <SentLine text={sentWords(went.to, nameOf)} tick /> : (note ?? undefined)}
                 // What is heard stays as it was with the plain words: the name, then the pack's note.
                 openLabel={went ? undefined : [name, note].filter((p) => p).join(', ')}
+                // A thing still to give ends with the give icon, a sent one keeps its arrow (fx3-14; 77-E1).
+                {...(went ? {} : { openIcon: 'open-palm' as const })}
                 onOpen={() => onRow(r)}
               />
             );
@@ -502,11 +506,13 @@ export function FoundThingSheet({
   onTakeBack,
   onEdit,
   onClose,
-  side = false,
+  cannotSend,
   preview = false,
 }: {
   hoard: Hoard;
   over?: string;
+  /** Why it can't be sent, said in place of where it goes (coin a send can't carry; #805 round 2, ruled (a)). */
+  cannotSend?: string;
   /** Where it went, in words, once sent; null while it waits to be sent. */
   went: string | null;
   onCharacter: () => void;
@@ -514,17 +520,20 @@ export function FoundThingSheet({
   onTakeBack: () => void;
   onEdit?: () => void;
   onClose: () => void;
-  side?: boolean;
   preview?: boolean;
 }) {
+  const blocked = went === null && cannotSend !== undefined;
   return (
-    <Dialog label={hoard.name ?? 'Treasure'} over={over} side={side} onClose={onClose} preview={preview}>
+    <Dialog label={hoard.name ?? 'Treasure'} over={over} onClose={onClose} preview={preview}>
       <div className="hoard-sheet" data-toast-above>
         {hoard.words && <p className="hoard-sheet__words">{hoard.words}</p>}
         {/* Plain, not bold, on the thing's own sheet (page 50, 50-1; page 44, TR2; sitting C of loop 4, C9). */}
         {went !== null && <SentLine text={went} tick plain />}
+        {/* Nothing it could be sent as: the reason in place of the two rows, and no list left empty (ruled (a), 9 Dec). */}
+        {blocked && <p className="hoard-sheet__words">{cannotSend}</p>}
+        {(!blocked || onEdit) && (
         <RowList label={went === null ? 'Where it goes' : 'Where it went'} dotted>
-          {went === null ? (
+          {blocked ? null : went === null ? (
             <>
               <ListRow lead={<Icon name="open-palm" size={24} />} title="To a character" onOpen={onCharacter} />
               <ListRow lead={<Icon name="swap-bag" size={24} />} title="To the party stash" onOpen={onStash} />
@@ -534,15 +543,16 @@ export function FoundThingSheet({
           )}
           {onEdit && <EditWordsRow onEdit={onEdit} />}
         </RowList>
+        )}
       </div>
     </Dialog>
   );
 }
 
 /** "Send" (PK5): what is sent, said once, and the two equal answers; the way back to the hoard. */
-export function SendSheet({ back, words, onBack, onCharacter, onStash, onClose, side = false, preview = false }: { back: string; words: string; onBack: () => void; onCharacter: () => void; onStash: () => void; onClose: () => void; side?: boolean; preview?: boolean }) {
+export function SendSheet({ back, words, onBack, onCharacter, onStash, onClose, preview = false }: { back: string; words: string; onBack: () => void; onCharacter: () => void; onStash: () => void; onClose: () => void; preview?: boolean }) {
   return (
-    <Dialog label="Send" over={back} onBack={onBack} onClose={onClose} side={side} preview={preview}>
+    <Dialog label="Send" over={back} onBack={onBack} onClose={onClose} preview={preview}>
       <div className="hoard-sheet">
         <p>{words ? `${words[0]!.toUpperCase()}${words.slice(1)}.` : ''}</p>
         <div className="hoard-sheet__answers">
@@ -555,9 +565,9 @@ export function SendSheet({ back, words, onBack, onCharacter, onStash, onClose, 
 }
 
 /** "Send to" (PK5b): the characters by name; a tap sends. */
-export function WhichCharacter({ characters, onBack, onPick, onClose, side = false, preview = false }: { characters: readonly NamedCarrier[]; onBack: () => void; onPick: (actorId: string) => void; onClose: () => void; side?: boolean; preview?: boolean }) {
+export function WhichCharacter({ characters, onBack, onPick, onClose, preview = false }: { characters: readonly NamedCarrier[]; onBack: () => void; onPick: (actorId: string) => void; onClose: () => void; preview?: boolean }) {
   return (
-    <Dialog label="Send to" onBack={onBack} onClose={onClose} side={side} preview={preview}>
+    <Dialog label="Send to" onBack={onBack} onClose={onClose} preview={preview}>
       <div className="hoard-sheet">
         {characters.length === 0 ? (
           <p>No character can take it yet. Send it to the party stash instead.</p>

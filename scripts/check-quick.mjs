@@ -1,7 +1,9 @@
 // The quick check (npm run check:quick): a few minutes' run a builder makes before queueing for the full check.
 // In order, stopping at the first failure: the type check; eslint on the files changed against origin/main
 // (committed, staged, unstaged and new); the changed test files and the test files that import a changed file
-// directly, with no time budget; then `vitest related` on the changed source and test files, on one worker and
+// directly, with no time budget (but a changed file that more than 40 test files import directly, such as
+// src/testing/fakeDb.ts, gives its importers to the budgeted step instead: about 400 took 28 minutes; retro of
+// encounter loop B, finding 5); then `vitest related` on the changed source and test files, on one worker and
 // within a time budget (OGHAM_QUICK_TEST_SECS, default 150): a change to a widely used file can pull in hundreds of
 // test files, and those are left to the full check. It runs outside the check slot, so it can run while a full check
 // holds it (docs/testing.md, "The quick check"; docs/09-decisions-log.md, [process], 27 Nov). It is not the full
@@ -9,7 +11,8 @@
 // so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec). The verdict is its last
 // line, so a builder reading the tail sees it (retro of loop 7b, change 1). After the type check, the migration stamp
 // order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4) and the migration writes to realtime
-// tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1).
+// tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1); then the twins a change
+// touches on one side only (scripts/twin-check.mjs; retro of fixes loop 2, finding 1a), listed, never failing.
 // "Changed" is against OGHAM_QUICK_BASE when it is set; else, on a ticket or fix branch (`<spec-name>-<suffix>`), the
 // integration branch it was cut from; else origin/main. Against origin/main a ticket branch carried every other
 // ticket's files too, and took 15 minutes (retro of the player-pack loop, finding 6). The paths go to each command in
@@ -23,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import { configDefaults as vitestDefaults } from 'vitest/config';
 import { run as realtimeWrites } from './migration-realtime-writes.mjs';
 import { run as stampOrder } from './migration-stamp-order.mjs';
+import { run as twinCheck } from './twin-check.mjs';
 
 const LINTED = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const TESTED = /\.(ts|tsx|js|jsx|mjs)$/;
@@ -134,14 +138,38 @@ export function coveringDbTests(changed, tests) {
     .sort();
 }
 
+/** Above this many direct test importers, a changed file's importers go to the budgeted step, not the unbudgeted one. */
+export const WIDE_IMPORTERS = 40;
+
+/**
+ * The changed code files that more than `limit` files in `tests` ({ path, text }) import directly, and those
+ * importers: { wide: string[], importers: string[] }, both sorted. A changed file such as fakeDb.ts,
+ * imported by about 400 test files, made the unbudgeted step run for 28 minutes (retro of encounter loop B, finding 5).
+ */
+export function widelyImported(changed, tests, limit = WIDE_IMPORTERS) {
+  const wide = [];
+  const all = new Set();
+  for (const path of changed.filter((p) => CODE_EXT.test(p)).sort()) {
+    const importers = coveringDbTests([path], tests);
+    if (importers.length > limit) {
+      wide.push(path);
+      for (const importer of importers) all.add(importer);
+    }
+  }
+  return { wide, importers: [...all].sort() };
+}
+
 /**
  * The unit test files to run first, with no budget: each changed test file, and each test file in `tests`
- * ({ path, text }) that imports a changed file directly. A changed test file no longer on disk (`git rm`) is left out
- * by `exists`. Returns their paths, sorted.
+ * ({ path, text }) that imports a changed file directly, unless more than `limit` test files import that changed file
+ * (widelyImported: those importers are left to the budgeted step). A changed test file no longer on disk (`git rm`)
+ * is left out by `exists`. Returns their paths, sorted.
  */
-export function directTests(changed, tests, exists = existsSync) {
+export function directTests(changed, tests, exists = existsSync, limit = WIDE_IMPORTERS) {
   const own = changed.filter((path) => UNIT_TEST.test(path) && exists(path));
-  return [...new Set([...own, ...coveringDbTests(changed, tests)])].sort();
+  const { wide } = widelyImported(changed, tests, limit);
+  const narrow = changed.filter((path) => !wide.includes(path));
+  return [...new Set([...own, ...coveringDbTests(narrow, tests)])].sort();
 }
 
 /**
@@ -237,6 +265,8 @@ async function main() {
   if (stampOrder() !== 0) fail('the migration stamp order');
   console.log('\ncheck:quick: migration writes to realtime tables (scripts/migration-realtime-writes.mjs)');
   if (realtimeWrites() !== 0) fail('the migration writes to realtime tables');
+  console.log('\ncheck:quick: twins changed on one side only (scripts/twin-check.mjs; lists, never fails)');
+  twinCheck([], { base: gitLines(['merge-base', 'HEAD', base]).trim() || base });
   const limit = argChars(process.env.OGHAM_QUICK_ARG_CHARS);
   const inParts = (name, list, chars) => {
     const parts = chunkPaths(list, chars);
@@ -247,7 +277,12 @@ async function main() {
   for (const { part, name } of inParts(`lint (${lint.length} changed files)`, lint, pathChars(limit, lintArgs))) {
     if (!step(name, 'npx', [...lintArgs, ...part])) fail('lint');
   }
-  const direct = directTests(paths, [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)]);
+  const unitTests = [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)];
+  const direct = directTests(paths, unitTests);
+  const { wide, importers } = widelyImported(paths, unitTests);
+  // Only those not already run above are left to the budgeted step (review of #922: the count took them all).
+  const deferred = importers.filter((path) => !direct.includes(path)).length;
+  for (const path of wide) console.log(`\ncheck:quick: ${path} has more than ${WIDE_IMPORTERS} direct test importers: they go to the budgeted step`);
   const directArgs = ['vitest', 'run', '--maxWorkers=1'];
   const directName = `tests that import a changed file, or changed (${direct.length} files, no time limit)`;
   for (const { part, name } of inParts(directName, direct, pathChars(limit, directArgs))) {
@@ -294,7 +329,9 @@ async function main() {
     console.log('\nDatabase tests that cover your change (CI runs them; read their assertions):');
     for (const path of covering) console.log(`  ${path}`);
   }
-  const done = `types, lint on ${lint.length} files, ${direct.length} test files that import a changed file, tests related to ${related.length} files`;
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  const wideWords = deferred > 0 ? `, ${plural(deferred, 'test file')} of ${plural(wide.length, 'widely imported file')} left to the budgeted step` : '';
+  const done = `types, lint on ${lint.length} files, ${direct.length} test files that import a changed file${wideWords}, tests related to ${related.length} files`;
   console.log(`\n${verdict({ tests, secs: secs(), done, missed, budget, unstarted })}`);
 }
 

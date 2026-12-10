@@ -2,7 +2,7 @@
 // no words of its own for a level (fx2-17): a level reads its own label when named; else the name at its place in a
 // pack's `levelNames` (the setting's own first, then the highest pack in the campaign that gives a list as long as the
 // levels), and the pop-up says which pack gave them; else as built. The heading is the highest pack's `heading`, else
-// "Encumbrance". Pure functions; `nameLevels` applies them to the campaign's combined rules (campaignSetting.ts).
+// "Encumbrance". Pure functions; `nameLevels` applies them to the campaign's combined rules (settingInPlay.ts).
 import type { EncumbranceRules, Tier } from './encumbrance.ts';
 
 /** The heading where no pack gives one (fx2-15). */
@@ -74,6 +74,7 @@ function levelsPack(sources: readonly BurdenSource[], mode: 'coin' | 'slot'): st
 /** A level with its new word; its label as the pack wrote it stays in `rawLabel`, the database's word (#764). */
 const renamed = (tier: Tier, word: string): Tier => (word === tier.label ? tier : { ...tier, label: word, rawLabel: tier.rawLabel ?? tier.label });
 
+// twin: private.load_tier_words (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 /** The campaign's combined rules with the burden's heading and each level's word (fx2-15, fx2-17). `sources` lowest first. */
 export function nameLevels(rules: EncumbranceRules, sources: readonly BurdenSource[]): EncumbranceRules {
   const named = <T extends { tiers: Tier[] }>(part: T | null, mode: 'coin' | 'slot'): (T & { namesFrom: string | null }) | null => {

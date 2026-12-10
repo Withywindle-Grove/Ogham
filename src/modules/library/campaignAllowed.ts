@@ -9,7 +9,7 @@
 // marked `startsOn`, a setting's own pick-many members and an adventure pack's, which are allowed until "off" is stored
 // (lb-3, lb-12; 62-3; CL-1 B, cl-17). A supplement's member in a required pack's group (cl-2) reads its own pack's rule. Allowing an adventure turns its
 // own rules on in the same change (sp-4); switching it off leaves their choices stored, and the campaign reads them at
-// their defaults while it is off (campaignSetting.ts choicesInPlay). Pure.
+// their defaults while it is off (settingChoices.ts `choicesInPlay`). Pure.
 
 import type { Choices } from './optionGate.ts';
 import { gateAllows, startingChoices, type PickGate, type SupplementGroup } from './supplementGroups.ts';

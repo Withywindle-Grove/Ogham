@@ -12,6 +12,7 @@
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath, splitPackPicturePath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
 import type { Place } from './placePlay.ts';
 
@@ -54,6 +55,8 @@ export const setPlaceMap = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; place: Pick<Place, 'id' | 'version'>; assetId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // The place's row (FX3-15, #938): the tie is a field of it.
+  wrote: (input) => ({ table: 'places', id: input.place.id }),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     const written = fromWrite(await db.from('places').update({ map_asset_id: input.assetId, version: input.place.version }).eq('id', input.place.id).select('id'));
     if (!written.ok) return written;
@@ -74,6 +77,8 @@ export const shareMap = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; assetId: string; shown: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // The copy's own row (FX3-15, #938): its visibility is a field of it.
+  wrote: (input) => ({ table: 'assets', id: input.assetId }),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     const written = fromWrite(await db.from('assets').update({ visibility: input.shown ? 'all' : 'gm' }).eq('id', input.assetId).eq('campaign_id', input.campaignId).eq('kind', 'map').select('id'));
     return written.ok ? ok(null) : written;
@@ -180,9 +185,10 @@ export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place
   const self = places.find((p) => p.id === place.id) ?? { id: place.id, packId: place.pack?.packId ?? null, entryId: place.pack?.entryId ?? null, mapAssetId: null };
   let maps: PackMap[] = [];
   if (self.packId) {
-    const entries = await db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', self.packId).eq('kind', 'map').order('pack_entry_id');
-    if (entries.error) return null;
-    maps = (entries.data ?? []).map((e) => readStoredMap({ packEntryId: String(e.pack_entry_id), name: String(e.name ?? ''), data: e.data }));
+    // In the database's order of the entries' ids, as before the shared read (it decides which map comes first for a place with several).
+    const entries = rowsOf(await readEntries(db, { packIds: [self.packId], kinds: ['map'], order: 'packEntryId' }));
+    if (!entries) return null;
+    maps = entries.map((e) => readStoredMap({ packEntryId: e.packEntryId, name: e.name, data: e.data }));
   }
   const state = resolvePlaceMap(self, maps, places, new Map(), upTrail);
   // The pack's picture is offered only for a place that is a row of the campaign (the tie is written on that row).

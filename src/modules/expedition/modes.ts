@@ -244,7 +244,17 @@ export interface Mode {
   distanceUnit?: string;
   /** The roll that gives an encounter's distance, as written (07 `distanceRoll`, G-292); read by encounterSequence.ts. */
   distanceRoll?: string;
+  /**
+   * The kind of Area this mode is the way to play (07 `forArea`, EB1; Francis kept the name at sitting B, 8 Dec 2026):
+   * `dungeon` or `pointToPoint`; absent when the pack marks none, or writes another word (pack:check names it). Read by
+   * `methodOfArea` (areas.ts).
+   */
+  forArea?: ForArea;
 }
+
+/** The kinds of Area a mode may be marked for (07 `forArea`, EB1). */
+export const FOR_AREA = ['dungeon', 'pointToPoint'] as const;
+export type ForArea = (typeof FOR_AREA)[number];
 
 export interface SpecialSeason {
   id: string;
@@ -550,6 +560,7 @@ export function readMode(data: Record<string, unknown>): Mode | null {
     wild: readWild(data),
     ...(text(data.distanceUnit) ? { distanceUnit: (data.distanceUnit as string).trim() } : {}),
     ...(text(data.distanceRoll) ? { distanceRoll: (data.distanceRoll as string).trim() } : {}),
+    ...((FOR_AREA as readonly unknown[]).includes(data.forArea) ? { forArea: data.forArea as ForArea } : {}),
   };
 }
 

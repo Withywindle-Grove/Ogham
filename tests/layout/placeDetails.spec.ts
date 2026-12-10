@@ -4,8 +4,10 @@
 // Test pictures under test-results/layout-screens/details-*.png, to be set beside frames 44-5 and 44-6. Purposes:
 //   DT1 B, DT2 B. Each piece that names a creature or a thing carries its full row under it, under no label, shown or
 //        hidden (fxl-2; page 67, 67-4); a tap on a row opens its one pop-up.
-//   DT1 A, DT2 A. The fold opened: the book's words, then "Stat lines" with the Eel and Old Harl's short row ("Same stat
-//        line as the Ferryman."), then the quiet line; no eye on it.
+//   DT1 A, DT2 A, as 77-H1 changes them (fx3-10). The fold opened: "Stat lines" with the Eel and Old Harl's short row
+//        ("Same stat line as the Ferryman."), no book words and no quiet line; no eye on it.
+//   77-H1 (fx3-10; page 77, approved 2026-12-09), at 1180 x 820 and 375, light and dark: folded, the row names the fold's
+//        rows ("Eel, Old Harl") in place of the book's first line; opened, only the rows. Pictures fx3-77-H1-*.png.
 //   DT1 C, DT2 C. Old Harl with a block of his own keeps his own line.
 //   44-5 B, 44-7. With &sf8, the hoards: the Crate carries "Lamp oil ×8", the Bronze ring its row; no "Items" in the fold.
 //   Messy: a long name, ×999 and a creature no pack has ("Not in your packs: a creature ×2"), with nothing cut.
@@ -55,7 +57,8 @@ for (const size of SIZES) {
         await expect(page.getByRole('dialog', { name: 'Ferryman' }).getByText('How many: 3')).toBeVisible();
       });
 
-      // Purpose: DT1 A and DT2 A, the fold ends with only the rows no piece names and the quiet line.
+      // Purpose: DT1 A and DT2 A as 77-H1 changes them (fx3-10): the fold holds only the rows no piece names, with no
+      // book words and no quiet line.
       test('the fold keeps only the rows no piece names', async ({ page }) => {
         await open(page, scheme, '1');
         await foldRow(page).click();
@@ -63,7 +66,8 @@ for (const size of SIZES) {
         await expect(fold.getByRole('heading', { name: 'Stat lines' })).toBeVisible();
         await expect(fold.getByRole('button', { name: 'Eel: read it' })).toBeVisible();
         await expect(fold.getByText('Same stat line as the Ferryman.')).toBeVisible();
-        await expect(fold.getByText('The other stat lines and the items are on their own rows.')).toBeVisible();
+        await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
+        await expect(fold.getByText(/A cog on her side/)).toHaveCount(0);
         await expect(fold.getByRole('button', { name: /Show players|Hide from players/ })).toHaveCount(0);
         await fold.getByRole('button', { name: 'Old Harl: read it' }).scrollIntoViewIfNeeded();
         expect(await layoutProblems(page)).toEqual([]);
@@ -113,6 +117,45 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await layoutProblems(page)).toEqual([]);
       await long.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/layout-screens/details-messy${larger ? '-larger' : ''}-375-${scheme}.png`, fullPage: true });
+    });
+  }
+}
+
+// 77-H1 (fx3-10; page 77, approved 2026-12-09: tablet by Francis, phone by Claude), on the wreck, whose pieces say the
+// book's words: folded, the row names the rows left for it; opened, it holds only them.
+for (const size of [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'phone', width: 375, height: 812 },
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`77-H1, the book fold names its rows (${size.name}, ${size.width} px, ${scheme})`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
+
+      // Purpose: folded, the row reads "From the book, for the GM" over the rows' names, not the book's first line, and
+      // keeps its 44 px target; opened, only the rows stand under it; nothing scrolls sideways and axe finds no problem.
+      test('folded it names its rows; opened it holds only them', async ({ page }) => {
+        await open(page, scheme, '1');
+        const row = foldRow(page);
+        await expect(row).toContainText('Eel, Old Harl');
+        await expect(row).not.toContainText('A cog on her side');
+        expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/fx3-77-H1-folded-${size.width}-${scheme}.png` });
+        await row.click();
+        const fold = page.getByRole('region', { name: 'From the book, for the GM' });
+        await expect(fold.getByRole('button', { name: 'Eel: read it' })).toBeVisible();
+        await expect(fold.getByText(/A cog on her side/)).toHaveCount(0);
+        await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
+        await expect(row).not.toContainText('Eel, Old Harl');
+        // As 77-H1 draws it: the row near the top, its rows under it.
+        await row.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await page.mouse.wheel(0, -120);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/fx3-77-H1-open-${size.width}-${scheme}.png` });
+      });
     });
   }
 }

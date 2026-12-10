@@ -1,8 +1,12 @@
 // Posts a pull request's or an issue's text after the pull request text scan (retro of 6 Dec): one command in place
 // of scan-then-post, so a text that fails the scan never reaches GitHub. Ogham is public (scripts/pr-text-scan.mjs).
 //
-// Usage: npm run pr-text:post -- <number> <file> [--append <heading>]
-// - Plain: the file becomes the body.
+// Usage: npm run pr-text:post -- <number> <file> [--append <heading> | --replace]
+// - Plain: the file becomes the body, unless the body on GitHub holds an appended section (a "## #<n>" heading, as
+//   `--append "#<n>"` writes, or "## Open flags") that the file does not: then it refuses and posts nothing, since the
+//   post would wipe a ticket's status (retro of encounter loop B, finding 7: a spec's text was blank for a minute at
+//   sitting C). A file that keeps every such heading (the whole body, edited) posts as before.
+// - --replace: the file becomes the body, whatever the body holds.
 // - --append <heading>: the current body is fetched, "## <heading>" and the file are added at its end, and every
 //   "Gallery pictures expected to change:" line is joined into one on the first one's place (the CI reads one;
 //   scripts/ci-redraws.mjs). The section goes before the body's first footer line, and the file's own footer is
@@ -23,7 +27,7 @@ import { pathToFileURL } from 'node:url';
 import { ANNOUNCE_LINE, PICTURE, announcedPictures } from './ci-redraws.mjs';
 import { formatProblem, isFooterLine, loadNames, scanText } from './pr-text-scan.mjs';
 
-const USAGE = 'Usage: npm run pr-text:post -- <number> <file> [--append <heading>]   (the file must exist)';
+const USAGE = 'Usage: npm run pr-text:post -- <number> <file> [--append <heading> | --replace]   (the file must exist)';
 
 /** The one place this script calls `gh`: its arguments, and text for its standard input. Returns its output. */
 function realGh(args, input) {
@@ -166,13 +170,28 @@ export function appendSection(body, heading, text) {
   return footer ? `${main}\n${footer}` : main;
 }
 
-/** Reads the arguments: { number, file, heading } (heading undefined without --append), or null on a wrong call. */
+/**
+ * The headings of a body's appended sections: "## #<n>…" (as `--append "#<n>"` writes them) and "## Open flags".
+ * A plain post refuses to drop one (retro of encounter loop B, finding 7).
+ */
+export function appendedSections(body) {
+  return String(body ?? '')
+    .split(/\r?\n/)
+    .filter((line) => /^##\s+(?:#\d+|Open flags\s*$)/i.test(line))
+    .map((line) => line.trim());
+}
+
+/**
+ * Reads the arguments: { number, file, heading, replace } (heading undefined without --append, replace true with
+ * --replace), or null on a wrong call.
+ */
 function parseArgs(argv) {
   const [number, file, flag, heading, ...rest] = argv;
   if (!/^\d+$/.test(number ?? '') || !file || !existsSync(file) || rest.length > 0) return null;
-  if (flag === undefined) return { number, file };
+  if (flag === undefined) return { number, file, replace: false };
+  if (flag === '--replace' && heading === undefined) return { number, file, replace: true };
   if (flag !== '--append' || !heading?.trim()) return null;
-  return { number, file, heading: heading.trim() };
+  return { number, file, heading: heading.trim(), replace: false };
 }
 
 /**
@@ -218,6 +237,15 @@ export function run(argv, deps = {}) {
       for (const problem of problems) error(formatProblem(label, problem));
       error('Fix these before posting; nothing was posted.');
       return 1;
+    }
+    if (args.heading === undefined && !args.replace) {
+      const kept = new Set(appendedSections(text));
+      const sections = appendedSections(gh(['api', endpoint, '--jq', '.body // ""'])).filter((heading) => !kept.has(heading));
+      if (sections.length > 0) {
+        error(`pr-text:post: the body of #${args.number} holds appended sections the file drops (${sections.join(', ')}); a plain post would wipe them.`);
+        error('Add a section with --append <heading>, or give --replace to replace the whole body; nothing was posted.');
+        return 1;
+      }
     }
     gh(['api', '-X', 'PATCH', endpoint, '--input', '-'], JSON.stringify({ body }));
     log(`pr-text:post: clean, posted to #${args.number}.`);

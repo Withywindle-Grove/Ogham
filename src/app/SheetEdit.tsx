@@ -20,7 +20,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, ScoreRow, Stepper } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { CampaignFields } from './CampaignFields.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterFigures } from './fromSetting.ts';
 import { kindredOfCharacter, NameRoll } from './KindredTables.tsx';
 import { registry } from './services.ts';

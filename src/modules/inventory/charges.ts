@@ -10,7 +10,7 @@
 // first use the version they read, so two taps at once can't both spend the same charge.
 import { defineCommand, failed, fromWrite, isGm, ok, requestIdOf, type CommandResult } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { changeLine, mayChangeCarrier, type InventoryLine, type LineRef } from './inventory.ts';
+import { changeLine, mayChangeCarrier, onLine, type InventoryLine, type LineRef } from './inventory.ts';
 
 /** What the setting rules say about charges (rulesSets[].magicItems.charges, the part players receive). */
 export interface ChargeRules {
@@ -93,6 +93,7 @@ export const useCharge = defineCommand({
   name: 'inventory.useCharge',
   target: (input: { line: LineRef; hidden: boolean }) => input.line.carrier,
   allowed: mayChangeCarrier,
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
     // Read fresh, and saved only if nothing changed in between (two taps at once spend two charges, never one).
     const found = fromWrite(await db.from('inventory_lines').select('charges_left, charges_used, version').eq('id', input.line.id));
@@ -115,6 +116,9 @@ export const recharge = defineCommand({
   name: 'inventory.recharge',
   target: (input: { line: LineRef; amount: number; hidden: boolean; roll?: string }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  // Hidden charges are counted on the line's secret row (same id): the line itself changes only when it showed as spent,
+  // and the database logs no change that changes nothing (review of #784, finding 2).
+  wrote: (input) => (input.hidden ? { table: 'inventory_line_secrets', id: input.line.id } : onLine(input.line.id)),
   run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
     if (!Number.isInteger(input.amount) || input.amount < 1) return failed('Add a whole number of charges, 1 or more.');
     if (!input.hidden) {

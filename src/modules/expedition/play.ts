@@ -6,7 +6,7 @@
 // its end keeps how long it took; a full rest gives back the ability uses that come back on a rest or a day.
 // Each command is an intent with a request id, and names the copy it was made from, so two devices can't
 // overwrite each other (supabase/migrations/…_m5_clock.sql). Every one undoes from the log.
-import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { DEFAULT_TIME } from '../../core/campaignSettings.ts';
 import { taggedDb } from '../../core/eventTags.ts';
@@ -15,10 +15,12 @@ import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
 import { limitedAbilities } from '../characters/playState.ts';
-import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type TimeUnits } from './clock.ts';
+import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
+import type { TurnClock } from './placeKnowledge.ts';
+import { campaignRow } from './townPlay.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -49,6 +51,11 @@ export interface Expedition {
   mode: string;
   /** On the campaign clock. */
   startedAt: number;
+  /**
+   * Where the step count starts (EB7; Francis, sitting B, 8 Dec 2026): the campaign clock at the last change of
+   * method, so the band reads "turn 1" after a crossing. Absent: no change yet, the count reads from `startedAt`.
+   */
+  stepsFrom?: number;
   endedAt: number | null;
   /** The approved, active characters when it started (a snapshot, E36). */
   whoWent: string[];
@@ -119,6 +126,7 @@ export function toExpedition(row: Record<string, unknown>): Expedition {
     campaignId: String(row.campaign_id),
     mode: String(row.mode ?? ''),
     startedAt: num(row.started_at),
+    ...(typeof row.steps_from === 'number' ? { stepsFrom: row.steps_from } : {}),
     endedAt: typeof row.ended_at === 'number' ? row.ended_at : null,
     whoWent: Array.isArray(row.who_went) ? row.who_went.map(String) : [],
     summary: summary ? { seconds: typeof summary.seconds === 'number' ? summary.seconds : null, fullRest: summary.fullRest === true } : null,
@@ -426,6 +434,13 @@ export function wentCharacterOf(r: Record<string, unknown>): WentCharacter {
 type CampaignTarget = { campaignId: string };
 const gmOnly = (user: CurrentUser, target: CampaignTarget) => isGm(user, target.campaignId);
 
+// The row each command's change is on, for its toast's Undo (FX3-15, #937): a session or an expedition its own row, a
+// move of the clock the campaign's clock, and Start time and downtime's start and end the campaign's own row (its
+// settings, its mode). Each is the row the database's log trigger names (target_table, target_id).
+const sessionRow = (session: { id: string }): ChangeTarget => ({ table: 'sessions', id: session.id });
+const expeditionRow = (expedition: { id: string }): ChangeTarget => ({ table: 'expeditions', id: expedition.id });
+const clockRow = (clock: { id: string }): ChangeTarget => ({ table: 'campaign_clocks', id: clock.id });
+
 async function rpcRow<T>(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>, read: (row: Record<string, unknown>) => T): Promise<CommandResult<T>> {
   const { data, error } = await call;
   if (error) return fromError(error);
@@ -454,6 +469,7 @@ export const startSession = defineCommand({
   name: 'session.start',
   target: (input: { campaignId: string }) => input,
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('start_session', { campaign: input.campaignId }), toSession),
 });
 
@@ -462,6 +478,7 @@ export const endSession = defineCommand({
   name: 'session.end',
   target: (input: { campaignId: string; session: Session }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('end_session', { session: input.session.id, seen_version: input.session.version }), toSession),
 });
 
@@ -474,6 +491,7 @@ export const setSessionNumber = defineCommand({
   name: 'session.setNumber',
   target: (input: { campaignId: string; number: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, session: Session) => sessionRow(session),
   run: (db, _user, input) => rpcRow(db.rpc('set_session_number', { campaign: input.campaignId, new_number: input.number }), toSession),
 });
 
@@ -511,6 +529,7 @@ export const startExpedition = defineCommand({
   name: 'expedition.start',
   target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
     const place = input.place?.trim() ?? '';
     // A place picked from a pack (pull request 2): made (or found) in this same request, one line and one Undo.
@@ -557,6 +576,7 @@ export const endExpedition = defineCommand({
   name: 'expedition.end',
   target: (input: { campaignId: string; expedition: Expedition }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, ended: Expedition) => expeditionRow(ended),
   run: (db, _user, input) => rpcRow(db.rpc('end_expedition', { expedition: input.expedition.id, seen_version: input.expedition.version }), toExpedition),
 });
 
@@ -576,7 +596,22 @@ export const leaveBySafePaths = defineCommand({
   name: 'expedition.safePaths',
   target: (input: { campaignId: string; expedition: Expedition }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, expedition: Expedition) => expeditionRow(expedition),
   run: (db, _user, input) => rpcRow(db.rpc('use_safe_paths', { expedition: input.expedition.id }), toExpedition),
+});
+
+/**
+ * The exploration method by hand (EB7, elb-13 A; frames 69-18 E, 69-19 D): "Exploration method…" in the band's ⋯ picks
+ * another method for the expedition under way, at once. One Simple line, the GM's, with Undo (the generic undo puts the
+ * method and where its count starts back). The same method again changes nothing. No time passes; the step count starts
+ * again at 1 (`stepsFrom`). A crossing changes it in Move on's own request instead (`moveOn`'s `method`).
+ */
+export const changeMethod = defineCommand({
+  name: 'expedition.method',
+  target: (input: { campaignId: string; expedition: Pick<Expedition, 'id'>; mode: string }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  wrote: (_input, expedition: Expedition) => expeditionRow(expedition),
+  run: (db, _user, input) => rpcRow(db.rpc('change_expedition_method', { expedition: input.expedition.id, mode_id: input.mode }), toExpedition),
 });
 
 /**
@@ -624,6 +659,7 @@ export const advanceTime = defineCommand({
   log: 'verbose',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => advance(db, input),
 });
 
@@ -635,6 +671,7 @@ export const nextPartOfDay = defineCommand({
   name: 'time.partOfDay',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => advance(db, input),
 });
 
@@ -647,6 +684,7 @@ export const startDowntime = defineCommand({
   name: 'downtime.start',
   target: (input: { campaignId: string; refills: Record<string, string[]> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<'downtime'>> => {
     const { error } = await db.rpc('start_downtime', { campaign: input.campaignId, refills: input.refills as unknown as Json });
     return error ? fromError(error) : ok('downtime');
@@ -658,6 +696,7 @@ export const endDowntime = defineCommand({
   name: 'downtime.end',
   target: (input: { campaignId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<'adventure'>> => {
     const { error } = await db.rpc('end_downtime', { campaign: input.campaignId });
     return error ? fromError(error) : ok('adventure');
@@ -669,6 +708,7 @@ export const advanceTimeBy = defineCommand({
   name: 'time.advanceBy',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => advance(db, input),
 });
 
@@ -677,6 +717,7 @@ export const passDowntime = defineCommand({
   name: 'time.downtime',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => advance(db, input),
 });
 
@@ -685,6 +726,7 @@ export const setTime = defineCommand({
   name: 'time.set',
   target: (input: { campaignId: string; clock: Clock; to: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input) => rpcRow(db.rpc('set_clock', { campaign: input.campaignId, to_seconds: input.to, seen_version: input.clock.version }), toClock),
 });
 
@@ -759,6 +801,8 @@ export const setStartTime = defineCommand({
     campaignId: input.campaignId,
   }),
   allowed: gmOnly,
+  // The settings always change; the clock only while it stands at another time on Day 1.
+  wrote: (input) => campaignRow(input),
   run: async (db, _user, input): Promise<CommandResult<Clock>> => {
     const to = startSeconds(input.start, input.units);
     if (to === null) return { ok: false, reason: 'failed', message: `The start time is a time of day, from 00:00 to ${two(Math.floor(input.units.day! / input.units.hour!) - 1)}:${two(Math.floor(input.units.hour! / 60) - 1)}.` };
@@ -776,7 +820,7 @@ export const setStartTime = defineCommand({
   },
 });
 
-export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
+export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
 
 // Reading the time ---------------------------------------------------------------------------------------------------
 
@@ -841,11 +885,29 @@ export function betweenLine(mode: Mode, now: number, units: TimeUnits): string {
   return isPartOfDay(mode.step.unit) ? `${mode.name}, ${partOfDay(now, units)}` : mode.name;
 }
 
-/** "Delve · turn 3": the mode's name and the expedition's step count, from 1. */
-export function expeditionLine(mode: Mode, expedition: Pick<Expedition, 'startedAt'>, now: number, units: TimeUnits): string {
+/**
+ * Where an expedition's step count starts (EB7): the last change of method, else its start. Every reader that prints a
+ * step number ("turn 3") counts from here; what keys stored rows or a schedule (a travel day, a camp, a check's or the
+ * weather's cadence, the rest count, elb-12 A) stays on `startedAt`. Pure.
+ */
+export function stepsFromOf(expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>): number {
+  return expedition.stepsFrom ?? expedition.startedAt;
+}
+
+/**
+ * What a shared section's "turn 9" (and a send's) is counted with: the expedition's step on the clock, from the last
+ * change of method (`stepsFromOf`, EB7), as the band counts it; a share from before the change has no step to name.
+ * Pure.
+ */
+export function turnClockOf(expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>, step: Amount, units: TimeUnits): TurnClock {
+  return { startedAt: stepsFromOf(expedition), step, units };
+}
+
+/** "Delve · turn 3": the mode's name and the expedition's step count, from 1 (from the last change of method, EB7). */
+export function expeditionLine(mode: Mode, expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>, now: number, units: TimeUnits): string {
   // A town mode's step is a part of the day (ST1): the strip shows the part, "Settlement · afternoon".
   if (isPartOfDay(mode.step.unit)) return `${mode.name}, ${partOfDay(now, units)}`;
-  const shown = clockShown(now, units, { expedition: { startedAt: expedition.startedAt, step: mode.step } });
+  const shown = clockShown(now, units, { expedition: { startedAt: stepsFromOf(expedition), step: mode.step } });
   return shown.step ? `${mode.name}, ${shown.step.unit} ${shown.step.number}` : mode.name;
 }
 

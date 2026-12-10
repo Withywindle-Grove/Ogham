@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 83, secret conditions (keep pack gaps, sitting A). Drawn 2026-12-10; approved 2026-12-10 (tablet by Francis, phone by Claude).</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The only sizes that are
+     not tokens are the drawing's own frames (--crop-*), as on pages 77 to 82. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700; --line-hair:1px; --line-control:1.5px; --line-body:1.5;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --tap:44px; --tap-row:56px;
+    --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --crop-popup-w:560px; --crop-phone-w:375px;
+  }
+  .light, :root { --info:#2F5D7C; --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --danger:#9B1C1C; --warning:#7A4A00; --tint:#EDEAE3; --button-fill:#FFFFFF; }
+  .dark { --info:#8DB4D0; --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --danger:#F08A7E; --warning:#F2D46B; --tint:#4A3A22; --button-fill:#1E1A16; }
+
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:var(--on-accent); }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:1180px; background:var(--sheet); color:var(--ink); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:var(--on-accent); margin:0 0 var(--space-1); }
+  .pair { display:flex; gap:var(--space-5); flex-wrap:wrap; align-items:flex-start; margin-top:var(--space-3); }
+  .flag { color:var(--warning); font-weight:var(--weight-bold); }
+
+  /* a pop-up as the app draws one (Dialog, centred card on a tablet) */
+  .crop { width:var(--crop-popup-w); background:var(--page); padding:var(--space-4); box-sizing:border-box; border-radius:var(--radius-card); }
+  .crop.phone { width:var(--crop-phone-w); padding:0; border-radius:0; }
+  .popup { background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-5); }
+  .phone .popup { border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-4); min-height:600px; box-sizing:border-box; }
+  .ptitle { display:flex; justify-content:space-between; align-items:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-24); margin:0 0 var(--space-3); }
+  .x { width:var(--tap); height:var(--tap); border:var(--line-control) solid var(--rule); border-radius:999px; display:grid; place-items:center; font-family:var(--font-body); font-size:var(--text-20); color:var(--muted); background:var(--button-fill); }
+  .head { display:flex; gap:var(--space-4); align-items:center; margin-bottom:var(--space-3); }
+  .ring { width:52px; height:52px; border-radius:999px; border:5px solid var(--rule); box-sizing:border-box; display:grid; place-items:center; font-weight:var(--weight-bold); font-size:var(--text-20); flex:none; }
+  .ring.harm { border-color:var(--danger); color:var(--danger); }
+  .ring.ink { border-color:var(--rule); color:var(--ink); }
+  .meta { color:var(--muted); font-size:var(--text-14); margin:0; }
+  .line { margin:0; }
+  .rules { margin:var(--space-3) 0; }
+  .rows { list-style:none; margin:var(--space-3) 0 0; padding:0; border-top:var(--line-hair) solid var(--rule); }
+  .rows li { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap-row); border-bottom:var(--line-hair) solid var(--rule); padding:var(--space-2) 0; }
+  .rows .t { flex:1; } .rows .t b { display:block; font-weight:var(--weight-bold); } .rows .t span { color:var(--muted); font-size:var(--text-14); display:block; }
+  .ic { width:24px; height:24px; flex:none; color:var(--muted); }
+  .chev { color:var(--muted); font-size:var(--text-20); }
+  .hidden { margin-top:var(--space-3); border:var(--line-hair) dashed var(--rule); border-radius:var(--radius-card); padding:var(--space-3); }
+  .hidden .label { font-size:var(--text-14); font-weight:var(--weight-bold); color:var(--muted); display:block; margin-bottom:var(--space-1); }
+  .hidden p { margin:var(--space-1) 0; }
+  .btn { min-height:var(--tap); padding:0 var(--space-4); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--button-fill); color:var(--ink); font:inherit; display:inline-flex; align-items:center; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:var(--weight-bold); }
+  .actions { display:flex; gap:var(--space-2); justify-content:flex-end; margin-top:var(--space-4); flex-wrap:wrap; }
+  .tell { color:var(--accent); font-weight:var(--weight-bold); min-width:var(--tap); text-align:right; }
+  .told { color:var(--muted); }
+  .eyebtn { width:var(--tap); height:var(--tap); display:grid; place-items:center; flex:none; color:var(--ink); }
+  .eyebtn.on { color:var(--accent); }
+  .eyebtn svg { width:28px; height:28px; }
+  .group { font-size:var(--text-14); font-weight:var(--weight-bold); color:var(--muted); margin:var(--space-3) 0 0; }
+  .chips { display:flex; gap:var(--space-2); flex-wrap:wrap; margin:var(--space-2) 0 var(--space-3); }
+  .chip { min-height:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--rule); border-radius:999px; display:inline-flex; align-items:center; font-size:var(--text-14); }
+  .search { min-height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius); padding:0 var(--space-3); display:flex; align-items:center; color:var(--muted); }
+  .toast { margin-top:var(--space-4); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); padding:var(--space-3) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); min-height:60px; box-sizing:border-box; box-shadow:var(--shadow-popup); }
+  .toast .u { border:var(--line-control) solid var(--page); border-radius:var(--radius); padding:var(--space-2) var(--space-3); font-weight:var(--weight-bold); }
+  .crit { counter-reset:f; } .crit li { margin:var(--space-2) 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="eye-closed" viewBox="0 0 24 24"><path d="M3 12c2.5-4 5.5-6 9-6s6.5 2 9 6c-2.5 4-5.5 6-9 6s-6.5-2-9-6z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="eye-shut" viewBox="0 0 24 24"><path d="M3 10c2.5 3.5 5.5 5 9 5s6.5-1.5 9-5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 13.5l-1.5 2.5M10 15l-.5 3M14 15l.5 3M18 13.5l1.5 2.5" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="eye-open" viewBox="0 0 24 24"><path d="M3 12c2.5-4 5.5-6 9-6s6.5 2 9 6c-2.5 4-5.5 6-9 6s-6.5-2-9-6z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+</svg>
+
+<h1>Page 83 · Secret conditions (keep pack gaps, sitting A)</h1>
+<div class="note">
+  <p><b>Intent:</b> <code>../../../intents/keep-pack-gaps-2026-12-10.md</code>. <b>Rulings:</b> <code>../../rulings/keep-pack-gaps-a-2026-12-10.md</code> (kpg-2 is Francis's: "Pack marks secret parts").</p>
+  <p><b>Status:</b> drawn 2026-12-10, redrawn the same day to Francis's comments on 83-2 and 83-3. <b>Approved 2026-12-10:</b> the tablet by Francis ("approve"), the phone by Claude after the audit below. The PC does not differ.</p>
+  <p>Every name is invented: the condition "Fen lure" (players see "Restless"), the character Wren. The parts drawn are the built status sheet, + Status and the eye toggle (06, Components); nothing new is drawn, only what they show for a secret condition.</p>
+</div>
+
+<h2>83-1 · The GM's + Status: a secret condition says what players will see</h2>
+<div class="note"><p>A condition with secret parts keeps its row. Under its brief effect, a closed eye and "Players see “Restless”." The GM knows before putting it on that the player will not read it all. Players never open + Status (B6, C1), and the secret condition is in no list a player reads (kpg-2).</p></div>
+<div class="pair">
+  <div><p class="cap">83-1 · tablet, light</p>
+  <div class="crop light"><div class="popup">
+    <div class="ptitle">Add a status · Wren <span class="x">✕</span></div>
+    <div class="search">Find a status</div>
+    <ul class="rows">
+      <li><span class="ring ink" style="width:36px;height:36px;border-width:3px;font-size:var(--text-16)">D</span><span class="t"><b>Dazed</b><span>Acts last this round</span></span><span class="chev">›</span></li>
+      <li><span class="ring harm" style="width:36px;height:36px;border-width:3px;font-size:var(--text-16)">F</span><span class="t"><b>Fen lure</b><span>Must follow the marsh lights at night</span><span><svg class="ic" style="width:16px;height:16px;vertical-align:-3px"><use href="#eye-closed"/></svg> Players see “Restless”.</span></span><span class="chev">›</span></li>
+      <li><span class="ring ink" style="width:36px;height:36px;border-width:3px;font-size:var(--text-16)">R</span><span class="t"><b>Reed-pollen sneeze</b><span>Can't keep quiet</span></span><span class="chev">›</span></li>
+    </ul>
+  </div></div></div>
+  <div><p class="cap">83-1 · tablet, dark</p>
+  <div class="crop dark"><div class="popup">
+    <div class="ptitle">Add a status · Wren <span class="x">✕</span></div>
+    <div class="search">Find a status</div>
+    <ul class="rows">
+      <li><span class="ring ink" style="width:36px;height:36px;border-width:3px;font-size:var(--text-16)">D</span><span class="t"><b>Dazed</b><span>Acts last this round</span></span><span class="chev">›</span></li>
+      <li><span class="ring harm" style="width:36px;height:36px;border-width:3px;font-size:var(--text-16)">F</span><span class="t"><b>Fen lure</b><span>Must follow the marsh lights at night</span><span><svg class="ic" style="width:16px;height:16px;vertical-align:-3px"><use href="#eye-closed"/></svg> Players see “Restless”.</span></span><span class="chev">›</span></li>
+      <li><span class="ring ink" style="width:36px;height:36px;border-width:3px;font-size:var(--text-16)">R</span><span class="t"><b>Reed-pollen sneeze</b><span>Can't keep quiet</span></span><span class="chev">›</span></li>
+    </ul>
+  </div></div></div>
+</div>
+
+<h2>83-2 · The player's status sheet: only the parts not marked secret</h2>
+<div class="note"><p>The pack hides the name, the effect and the length. The player reads the name the pack gives for players ("Restless"), the condition's own ring: its tone's colour and its symbol (Francis, ⚑ 2: "The condition's own look"); a condition with no symbol shows the first letter of the name players see, never of the true name, and who set it. No effect line and no time line: not even "time hidden" (Francis, comment on 83-2: "they can ask the DM"). The ring has no arc. Nothing says that something is hidden. Every player who sees Wren's statuses (marching order, the card) sees the same (<span class="flag">⚑ 3</span>).</p></div>
+<div class="pair">
+  <div><p class="cap">83-2 · tablet, light</p>
+  <div class="crop light"><div class="popup">
+    <div class="ptitle">Restless <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">R</span><div><p class="line">Wren</p></div></div>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>The GM put Restless on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+  </div></div></div>
+  <div><p class="cap">83-2 · tablet, dark</p>
+  <div class="crop dark"><div class="popup">
+    <div class="ptitle">Restless <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">R</span><div><p class="line">Wren</p></div></div>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>The GM put Restless on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+  </div></div></div>
+</div>
+
+<h2>83-3 · The GM's status sheet: each secret part on its own row, with its eye</h2>
+<div class="note"><p>Francis, comment on 83-3 (10 Dec): "use the formatting we have for locations". Each secret part is a row: what it is, its words, and the eye toggle at the right (06, Eye toggle): the closed eye with lashes while players do not see it, the open eye once they do. One tap shows it at once, with the toast and Undo; a second tap hides it again. No Reveal… row and no Reveal pop-up. Parts the pack does not mark secret have no row here: players always see them.</p></div>
+<div class="pair">
+  <div><p class="cap">83-3 · tablet, light (nothing shown yet)</p>
+  <div class="crop light"><div class="popup">
+    <div class="ptitle">Fen lure <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">F</span><div><p class="line">Wren</p><p class="meta">3 days left</p></div></div>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure · players see “Restless”</span></span><span class="eyebtn " aria-label="Name: hidden"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+    </ul>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <div class="actions"><span class="btn">End it now</span></div>
+  </div></div></div>
+  <div><p class="cap">83-3 · tablet, dark (nothing shown yet)</p>
+  <div class="crop dark"><div class="popup">
+    <div class="ptitle">Fen lure <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">F</span><div><p class="line">Wren</p><p class="meta">3 days left</p></div></div>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure · players see “Restless”</span></span><span class="eyebtn " aria-label="Name: hidden"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+    </ul>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <div class="actions"><span class="btn">End it now</span></div>
+  </div></div></div>
+</div>
+
+<h2>83-4 · After one tap: the name is shown</h2>
+<div class="note"><p>The GM taps the name's eye. The eye opens, the toast says what was shown, with Undo. Players now see "Fen lure" on the sheet and the ring; the rest stays hidden.</p></div>
+<div class="pair">
+  <div><p class="cap">83-4 · tablet, light</p>
+  <div class="crop light"><div class="popup">
+    <div class="ptitle">Fen lure <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">F</span><div><p class="line">Wren</p><p class="meta">3 days left</p></div></div>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure</span></span><span class="eyebtn on" aria-label="Name: shown"><svg><use href="#eye-open"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+    </ul>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <div class="actions"><span class="btn">End it now</span></div><div class="toast"><span>Shown to the party: Restless is Fen lure.</span><span class="u">Undo</span></div>
+  </div></div></div>
+  <div><p class="cap">83-4 · tablet, dark</p>
+  <div class="crop dark"><div class="popup">
+    <div class="ptitle">Fen lure <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">F</span><div><p class="line">Wren</p><p class="meta">3 days left</p></div></div>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure</span></span><span class="eyebtn on" aria-label="Name: shown"><svg><use href="#eye-open"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+    </ul>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <div class="actions"><span class="btn">End it now</span></div><div class="toast"><span>Shown to the party: Restless is Fen lure.</span><span class="u">Undo</span></div>
+  </div></div></div>
+</div>
+
+<h2>83-P · Phone, 375 px (Claude's to approve)</h2>
+<div class="pair">
+  <div><p class="cap">83-P1 · the player's sheet, 375 px light</p>
+  <div class="crop phone light"><div class="popup">
+    <div class="ptitle">Restless <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">R</span><div><p class="line">Wren of the Lantern Wardens, the long-named</p></div></div>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>The GM put Restless on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+  </div></div></div>
+  <div><p class="cap">83-P2 · the GM's sheet, 375 px dark</p>
+  <div class="crop phone dark"><div class="popup">
+    <div class="ptitle">Fen lure <span class="x">✕</span></div>
+    <div class="head"><span class="ring harm">F</span><div><p class="line">Wren of the Lantern Wardens</p><p class="meta">3 days left</p></div></div>
+    <p class="group">What players see</p>
+    <ul class="rows" style="margin-top:var(--space-1)">
+      <li><span class="t"><b>Name</b><span>Fen lure · players see “Restless”</span></span><span class="eyebtn " aria-label="Name: hidden"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>What it does</b><span>Must follow the marsh lights at night, and walks toward the nearest still water until someone holds them back.</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+      <li><span class="t"><b>How long it lasts</b><span>3 days left</span></span><span class="eyebtn"><svg><use href="#eye-shut"/></svg></span></li>
+    </ul>
+    <ul class="rows"><li><span class="t"><b>Source</b><span>The GM</span></span></li><li><span class="t"><b>Log</b><span>You put Fen lure on Wren, turn 4.</span></span><span class="chev">›</span></li></ul>
+    <div class="actions"><span class="btn">End it now</span></div>
+  </div></div></div>
+</div>
+
+<h2>Critique (impeccable critique) and the phone audit</h2>
+<div class="note">
+  <p><b>Critique of the tablet frames</b>, for Francis to pick by number:</p>
+  <ol class="crit">
+    <li><b>The player cannot tell that anything is secret (83-2).</b> That is the point for a curse, but a player may think the app is broken when "Restless" has no effect line. Option: a quiet line "The GM knows more." Recommended: no line; the GM tells at the table.</li>
+    <li><b>The GM's eye mark in + Status (83-1) is a third line on the row.</b> At 999 conditions it makes the list longer. Option: the closed eye alone at the row's right. Recommended: keep the words, they say what the player will read.</li>
+    <li><b>"Shown to the party" (83-4).</b> A status is seen by the whole table (marching order), so the party is shown (⚑ 3). If ⚑ 3 goes the other way, the toast says "Shown to Wren".</li>
+    <li><b>The ring (83-2)</b> keeps the condition's own colour and symbol (⚑ 2 ruled "The condition's own look"): a pack that wants the secret kept picks a symbol that does not tell it. Redrawn after the approval to that ruling.</li>
+    <li><b>Items still use Reveal… (k22-8).</b> A status now shows its parts with eyes, an item with the Reveal pop-up: two ways for one idea. Option: a later loop moves items to eyes too. Recommended: note it, change nothing for items now. No accent on the sheet: the eyes are plain.</li>
+  </ol>
+  <p><b>Phone audit</b> (impeccable audit, 375 px; Hallmark where it fits): every row is at least 56 px and every tap 44 px, 8 px apart; the long name wraps to two lines and the ring keeps its size; the long effect wraps under its label and the eye stays at the right; the title and ✕ never meet. Contrast, measured on the page's tokens: muted on popup 7.1:1 light and 6.8:1 dark; the open eye in the accent 10.4:1 and 5.3:1; the dashed group's border is decoration only, its label carries the meaning. Not checked: a screen reader pass, and the real Dialog's scroll with a long list (the built Reveal pop-up scrolls between title and foot).</p>
+  <p><b>Self-review</b> (Nielsen, states): empty (no secret part: the sheet is today's), all shown (every eye open; the rows stay so the GM can hide again), offline (a tap fails: the eye toggle's own failed state), messy data (long names and effects above). No disabled button; Undo over confirm (the toast).</p>
+</div>
+</body>
+</html>

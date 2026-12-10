@@ -6,7 +6,10 @@
 // `surprise`, `encounter` and `encounters` sections stay reference text (the GM reference screen); `wildEncounters`
 // is untouched. And one function for the other side's name. Nothing is written and nothing is rolled. Pure.
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
-import { isPointToPoint, type Mode } from './modes.ts';
+import { ofKindByRef } from '../library/stack.ts';
+import { methodOfArea, type AreaFields } from './areas.ts';
+import { isPartOfDay } from './clock.ts';
+import { isPointToPoint, modeById, type Mode } from './modes.ts';
 import { readRow, rowLabel } from './tables.ts';
 
 /** The step kinds the app has a sheet for (enc-13). */
@@ -111,7 +114,7 @@ function reactionRows(data: Record<string, unknown>): ReactionRow[] {
  * table whose uses include `encounters.reaction`, top pack first. Null with none that has a readable row.
  */
 function reactionOf(tableId: string | null, tables: readonly EncounterTable[]): { table: { id: string; name: string }; rows: ReactionRow[] } | null {
-  const named = tableId ? tables.find((t) => t.packEntryId === tableId) : undefined;
+  const named = ofKindByRef(tables, 'table', tableId);
   const table = named ?? tables.find((t) => usesOf(t.data).includes(REACTION_USE));
   const rows = table ? reactionRows(table.data) : [];
   return table && rows.length > 0 ? { table: { id: table.packEntryId, name: table.name }, rows } : null;
@@ -139,12 +142,29 @@ export function readDistanceRoll(value: unknown): DistanceRoll | null {
 /**
  * The distance's unit and numbers for the mode in play (enc-15, enc-23). The unit: the mode's `distanceUnit` as
  * written; else feet where the mode's step is a turn or shorter, yards where it is longer; the app's point to point
- * feet (until G-254). The opening number is the roll's average and a step its multiplier; no readable roll, empty and 1.
+ * feet (in an Area, `distanceModeOf` hands this the Area's mode, EB3). The opening number is the roll's average and a
+ * step its multiplier; no readable roll, empty and 1.
  */
 export function distanceOf(mode: Mode): DistanceNumbers {
   const unit = mode.distanceUnit ?? (isPointToPoint(mode) || mode.pace === 'turn' ? 'feet' : 'yards');
   const roll = readDistanceRoll(mode.distanceRoll);
   return { unit, average: roll?.average ?? null, step: roll?.multiplier ?? 1 };
+}
+
+/**
+ * The mode whose unit and roll the distance reads (EB3; spec encounter-loop-b, "The distance's unit"; elb-5, 69-7).
+ * Where the party plays the app's Point to point and stands in an Area, the Area decides: the mode the Area is played by
+ * (`methodOfArea`, EB1) where that is one of the setting's; else a `dungeon` Area keeps point to point's (the setting
+ * has no turn-by-turn way), and any other Area takes the setting's longer way: its first mode stepped by more than a
+ * turn, never a town's part of the day. With no such mode, or no Area, or a setting's own mode in play: `mode`, as built.
+ * `modes` are the campaign's (`readExploration`). Pure.
+ */
+export function distanceModeOf(mode: Mode, area: Pick<AreaFields, 'mode'> | null, modes: readonly Mode[]): Mode {
+  if (!isPointToPoint(mode) || !area) return mode;
+  const method = methodOfArea(area.mode, modes);
+  if (!isPointToPoint(method)) return modeById(modes, method) ?? mode;
+  if (area.mode === 'dungeon') return mode;
+  return modes.find((m) => !isPointToPoint(m) && m.pace === 'day' && !isPartOfDay(m.step.unit)) ?? mode;
 }
 
 /** One step as the sheets read it; null when it has nothing to show. */

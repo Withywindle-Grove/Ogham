@@ -291,6 +291,18 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
 
   // Purpose (⚑ C-3): an Update from a .zip with a picture missing opens IM1b, "Updated", with the same Undo at its
   // foot's start, "Add it…" kept as the accent; tapped, the Update is undone and the toast says so.
+  // Purpose (FX3-3, #813; fx3-7): an imported pack's card opens as the centred card on a tablet and the PC, never the
+  // Side panel at the right; it is the Sheet, so on a phone it rises from the foot and its foot asks for the toast above
+  // it, as every sheet's does.
+  it('IM1b opens as the centred card, the sheet from the foot on a phone', async () => {
+    await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
+    const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
+    expect(panel.className).toContain('dialog--centred');
+    expect(panel.className).toContain('dialog--sheet');
+    expect(panel.className).not.toContain('dialog--side');
+    expect(within(panel).getByRole('button', { name: 'Undo' }).parentElement!.getAttribute('data-toast-above')).toBe('');
+  });
+
   it('IM1b after an Update has the same Undo', async () => {
     const user = await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
     const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
@@ -298,8 +310,8 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     const undo = within(panel).getByRole('button', { name: 'Undo' });
     expect(undo.className).toContain('button-secondary--small');
     expect(undo.parentElement!.className).toContain('sheet-foot--split');
-    // On a phone the panel asks for a toast above its top edge (67-19 A), by name, as a Side sheet must.
-    expect(undo.parentElement!.getAttribute('data-toast-above')).toBe('side');
+    // On a phone the sheet asks for a toast above its top edge (67-19 A), as every sheet's foot does (FX3-3).
+    expect(undo.parentElement!.getAttribute('data-toast-above')).toBe('');
     expect(undo.compareDocumentPosition(within(panel).getByRole('button', { name: 'Add it…' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(version()).toBe('2');
     await user.click(undo);

@@ -10,6 +10,7 @@
 // trigger, a stat line, a page) goes into the piece's gm_* columns or the notes, never into a body.
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readablePart } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
 import { PLACE_TYPES } from './placeTree.ts';
@@ -66,6 +67,12 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const words = (value: unknown): string => (typeof value === 'number' && Number.isFinite(value) ? String(value) : text(value));
+
+/**
+ * A creature's stat line as a piece stores it from a `contents` line: "<stat block id> ×<count> (<note>)", "a creature"
+ * for a line that names no same-pack block. The GM's screens find the piece a contents line made by these words (EB5).
+ */
+export const creatureWordsOf = (c: Record<string, unknown>): string => [text(c.statBlockId) || 'a creature', words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
 
 /** A treasure's value as words ("40 gp, 7 cp"; coin keys as written, whole numbers; 07, ruled 2026-10-24). */
 export function valueWords(value: unknown): string {
@@ -179,7 +186,10 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
  * into the notes, in the pack's order, split across the headings when long (⚑ 11), never cut.
  */
 export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>): { ok: true; parts: PackPlaceParts } | { ok: false; message: string } {
-  const data = entry.data;
+  // A place is made from the part players may read (review of #848, I1): the GM's read lays the hidden part over, but
+  // the place's details reach players (its number, its parent), and the read-ahead and the Update's refresh must agree
+  // with what was made.
+  const data = readablePart(entry.data);
   const view = isObject(data.playerView) ? data.playerView : {};
   const gm = isObject(data.gm) ? data.gm : {};
   const pieces: PackPiece[] = [];
@@ -243,13 +253,12 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
     piece('treasure', text(treasure.text), { gm_value: [valueWords(treasure.value), text(treasure.itemId) ? `Item: ${text(treasure.itemId)}` : ''].filter(Boolean).join(', ') });
     truthPiece(treasure);
   });
-  const creatureWords = (c: Record<string, unknown>) => [text(c.statBlockId) || 'a creature', words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
   const hazardWords = (h: Record<string, unknown>) => [text(h.name), [text(h.trigger), text(h.effect)].filter(Boolean).join(' → ')].filter(Boolean).join(' — ');
   const creaturesUnshown: string[] = [];
   for (const creature of list(data.contents)) {
     if (!isObject(creature)) continue;
-    if (text(creature.appearance)) piece('person', text(creature.appearance), { gm_stat_line: creatureWords(creature) });
-    else creaturesUnshown.push(creatureWords(creature));
+    if (text(creature.appearance)) piece('person', text(creature.appearance), { gm_stat_line: creatureWordsOf(creature) });
+    else creaturesUnshown.push(creatureWordsOf(creature));
   }
   const hazardsUnshown: string[] = [];
   for (const hazard of list(data.hazards)) {

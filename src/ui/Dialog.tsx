@@ -194,13 +194,9 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
   }, [card]);
 }
 
-/**
- * Whether a pop-up's words are longer than it (FX2-7, #748; frame 72-B3): the part that scrolls (the card, or Side's
- * body) holds more than it shows.
- */
+/** Whether a pop-up's words are longer than it (FX2-7, #748; frame 72-B3): the card holds more than it shows. */
 function overflows(card: HTMLElement): boolean {
-  const scroller = card.querySelector<HTMLElement>(':scope > .dialog__side-body') ?? card;
-  return scroller.scrollHeight > scroller.clientHeight + 1;
+  return card.scrollHeight > card.clientHeight + 1;
 }
 
 /**
@@ -260,7 +256,6 @@ export function Dialog({
   onBack,
   onEscape,
   drawer = false,
-  side = false,
   table = false,
   headAction,
   bookHeading = false,
@@ -300,15 +295,6 @@ export function Dialog({
    * page; the title and ✕ at its top. A tap outside, ✕ or Escape closes it, as every pop-up does.
    */
   drawer?: boolean;
-  /**
-   * Variant "Side" (plan dec-9 piece B, ds-6a; pictures december/08-01 to 08-03): the drawer's twin at the right, the
-   * whole height over the dimmed page on a tablet, the whole screen on a phone; its head and ✕ stay in view while what
-   * is under them scrolls in its own body (`.dialog__side-body`; content that fills it may scroll a part of itself, as
-   * "About this app" does). Notes reuse it. A tap outside, ✕ or Escape closes it. Variant **"Side, wide"** (`side="wide"`;
-   * town-rest piece G, TC3; page 19 TW2, TW2 at 375, TW3, approved ap-8): a place opened from the town's list, beside
-   * the folded rail from 1,024 px (`--rail-edge`), at most the widest card (`--card-widest`), the whole screen under that.
-   */
-  side?: boolean | 'wide';
   /**
    * Variant "Table" (T4, retest 4): a table sheet (a describing table, names, a kit's rolls) takes the screen's width
    * on a tablet, up to the page's; on a phone it is the sheet from the bottom.
@@ -367,12 +353,13 @@ export function Dialog({
   useStackedFeet(card);
   const long = useFit(card);
   // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
-  const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !side;
+  const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture;
   // One rule off the phone (pw-1 to pw-4, loop 6): every card on every screen opens in the middle (the dimmed page
   // centres it; nothing places it beside its button) and fits its content, 440 to 720 px (`.dialog--centred`, from
   // 700 px). Wide keeps its own 720 px (and the phone's whole screen), centred but never fitted to its content; Full,
-  // Side, Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css).
-  const centred = !full && !preview && !drawer && !picture && !side && !table && !wide;
+  // Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css). The Side
+  // panel at the right is retired (fx3-7, #813): what opened there opens here.
+  const centred = !full && !preview && !drawer && !picture && !table && !wide;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
   // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar), and
@@ -443,24 +430,15 @@ export function Dialog({
   // The "preview" variant (the component gallery): the open card in place, without the dimmed page or the focus trap.
   if (preview) {
     return (
-      <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
+      <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
           <Title label={label} over={over} bookHeading={titled} plain={plainTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
         </div>
-        {side ? (
-          <div className="dialog__side-body">
-            {children}
-            {gotIt}
-          </div>
-        ) : (
-          <>
-            {children}
-            {gotIt}
-          </>
-        )}
+        {children}
+        {gotIt}
       </div>
     );
   }
@@ -492,7 +470,7 @@ export function Dialog({
     // there to take that click and the tap never also lands on what lies under it; a mouse closes it on the press, as
     // before (its click doesn't fall through).
     <div
-      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${side ? ' dialog__backdrop--side' : ''}${side === 'wide' ? ' dialog__backdrop--side-wide' : ''}${book}`}
+      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${book}`}
       onPointerDown={(event) => {
         const outside = event.target === event.currentTarget;
         const finger = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -515,7 +493,7 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={over ? `${over}: ${label}` : label}
@@ -561,17 +539,8 @@ export function Dialog({
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
         </div>
-        {side ? (
-          <div className="dialog__side-body">
-            {children}
-            {gotIt}
-          </div>
-        ) : (
-          <>
-            {children}
-            {gotIt}
-          </>
-        )}
+        {children}
+        {gotIt}
       </div>
     </div>,
     document.body,

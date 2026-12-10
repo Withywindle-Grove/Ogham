@@ -3,6 +3,7 @@
 // `known` to a class that lacks `spellcasting`, ZS-T1's third form). Such a class picks its minor spells from the
 // list `known.listId` names, and has no slots, no spell book and no casting status. Pure: read by the first spells
 // plan, the sheet's Magic section, the casting status and the class's entry at creation.
+import { ofKindByRef } from './stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -34,5 +35,5 @@ export function castingTypeOf(klass: unknown, lists: readonly { packEntryId: str
   const own = text(klass.spellcasting.castingType);
   if (own || !isMinorCaster(klass)) return own;
   const listId = knownListId(klass.spellcasting);
-  return text(lists.find((l) => l.packEntryId === listId)?.data.castingType) || 'arcane';
+  return text(ofKindByRef(lists, 'spellList', listId)?.data.castingType) || 'arcane';
 }

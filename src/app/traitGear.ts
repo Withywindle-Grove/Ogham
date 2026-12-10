@@ -11,7 +11,7 @@ import { addItem, loadInventory, removeItem, type CarrierRef } from '../modules/
 import { piecesOf } from '../modules/characters/startingGear.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
 import { sameRolledSpell, withRolledSpell, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { resolveReplaced } from '../modules/library/stack.ts';

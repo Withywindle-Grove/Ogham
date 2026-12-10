@@ -87,6 +87,32 @@ describe("the Area's card (the right column)", () => {
     expect(container.textContent).toBe('');
   });
 
+  // Purpose (fx3-5, F-006; 77-B1): the Area shown but no other Location known yet: no card under the map, not even
+  // its heading, which only repeats the map's title.
+  it('draws nothing while the card has no row, even with the Area shown', () => {
+    const headed = card([
+      { group_number: 1, kind: 'trail', at: 1, name: 'Saltwick Island' },
+      { group_number: 1, kind: 'area', at: 0, name: 'Saltwick Island' },
+    ]);
+    expect(areaCardShows(headed)).toBe(false);
+    const { container } = render(<PlayersAreaCard db={db} campaignId="c1" card={headed} />);
+    expect(container.textContent).toBe('');
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  // Purpose (fx3-5; 77-B1): from its first row the card shows as today, headed by the Area's name, the row under it.
+  it('shows the card, heading and row, from its first row', () => {
+    const one = card([
+      { group_number: 1, kind: 'area', at: 0, name: 'Saltwick Island' },
+      { group_number: 1, kind: 'known', at: 1, place_id: 'q2', key: '2', name: 'The Wreck', line: '' },
+    ]);
+    expect(areaCardShows(one)).toBe(true);
+    render(<PlayersAreaCard db={db} campaignId="c1" card={one} />);
+    const section = screen.getByRole('region', { name: 'Saltwick Island' });
+    expect(within(section).getByRole('heading', { name: 'Saltwick Island' })).toBeTruthy();
+    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['2. The Wreck']);
+  });
+
   // Purpose (p4s-4): a tap on a known Location opens the standard sheet titled with its numbered name, holding only its
   // shown pieces, each once, the description first with the shown piece's word marked, and nothing of another place.
   it("opens a known Location's shown pieces in the book's format", async () => {

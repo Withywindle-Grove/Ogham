@@ -10,7 +10,7 @@
 //   Two tracks (the `classes` list holds one entry per class): each class gets its own minimum from its own table.
 //   The table is read as the campaign plays it: another pack's patch, its own byOption, and an option switching it off.
 import { describe, expect, it } from 'vitest';
-import { settingFrom } from '../../app/campaignSetting.ts';
+import { settingInPlay } from '../library/settingInPlay.ts';
 import type { CampaignEntry, CampaignPack } from '../library/campaignPacks.ts';
 import type { EntryKind } from '../library/packFile.ts';
 import { classLevelTable, classXpTable, startingXp } from './startingXp.ts';
@@ -66,7 +66,7 @@ describe('classXpTable', () => {
     entry('fen-book', 'class', 'moss-friar', { name: 'Moss Friar', xpTableId: 'friar-xp' }),
     entry('fen-book', 'class', 'peat-monk', { name: 'Peat Monk' }),
   ];
-  const setting = settingFrom(packs, entries, {});
+  const setting = settingInPlay(packs, entries, {});
   const klass = (id: string) => setting.all.find((e) => e.kind === 'class' && e.packEntryId === id)!;
   const minimum = (id: string, level: number) => startingXp(level, classXpTable(klass(id), setting.xpTables ?? [], setting.packs));
 
@@ -117,7 +117,7 @@ describe('classXpTable', () => {
   it('the nearest pack below wins, and a homebrew class leans on the setting packs under it', () => {
     const brew: CampaignPack = { ...link('my-brew', 0), kind: 'homebrew' };
     const three = [link('fen-book', 1), link('mire-zine', 2), brew];
-    const stacked = settingFrom(three, [
+    const stacked = settingInPlay(three, [
       entry('my-brew', 'class', 'lamp-keeper-brew', { name: 'Lamp Keeper', xpTableId: 'keeper-xp' }),
       entry('fen-book', 'xpTable', 'keeper-xp', table(0, 1500)),
       entry('mire-zine', 'xpTable', 'keeper-xp', table(0, 2200)),
@@ -143,7 +143,7 @@ describe('classXpTable: the table as the campaign plays it', () => {
     entry('fen-book', 'xpTable', 'reader-xp', table(0, 1900)),
   ];
   const minimum = (choice: string, id: string, level = 2) => {
-    const setting = settingFrom(ink(choice), entries, {});
+    const setting = settingInPlay(ink(choice), entries, {});
     const klass = setting.all.find((e) => e.kind === 'class' && e.packEntryId === id)!;
     return startingXp(level, classXpTable(klass, setting.xpTables ?? [], setting.packs));
   };

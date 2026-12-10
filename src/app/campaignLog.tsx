@@ -15,7 +15,7 @@ import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
-import { forgetCampaignSetting } from './campaignSetting.ts';
+import { checkCampaignSetting, forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
 import './campaignLog.css';
 
@@ -36,6 +36,7 @@ const Context = createContext<CampaignLogValue | null>(null);
 
 export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode }) {
   const [version, setVersion] = useState(0);
+  const userId = user.id;
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   // Changes made on other devices (and this one) show without reloading the page.
   useEffect(() => {
@@ -72,7 +73,9 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       if (document.visibilityState !== 'visible') return;
       stop();
       stop = listen();
-      forgetCampaignSetting(campaignId);
+      // The setting rules are kept unless what they were read under moved meanwhile (#815): then they are forgotten,
+      // and the screens read again for them.
+      void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
     };
     document.addEventListener('visibilitychange', back);
@@ -86,7 +89,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       window.removeEventListener('focus', back);
       window.removeEventListener('online', back);
     };
-  }, [db, campaignId]);
+  }, [db, userId, campaignId]);
   const value = useMemo(() => ({ db, user, campaignId, version, changed }), [db, user, campaignId, version, changed]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

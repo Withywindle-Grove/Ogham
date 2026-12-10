@@ -5,7 +5,7 @@
 // (and stored) coin. Invented packs and names only (hard rule 2).
 import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
-import { settingFrom } from './campaignSetting.ts';
+import { settingInPlay } from '../modules/library/settingInPlay.ts';
 
 const link = (packId: string, name: string, priority: number, kind: 'homebrew' | 'setting' | 'adventure', optionChoices: Record<string, string> = {}): CampaignPack => ({
   id: `link-${packId}`,
@@ -47,7 +47,7 @@ function stack(rulesSetId: (pack: string) => string) {
     entry('classic', 'rulesSet', rulesSetId('classic'), { encumbrance: { mode: 'none', byOption: { 'burden-rules=detailed': { mode: 'coin', coin: coinLevels } } } }),
     entry('classic', 'option', 'burden-rules', { choices: [{ id: 'basic', name: 'Basic' }, { id: 'detailed', name: 'Detailed' }], default: 'basic' }),
   ];
-  return settingFrom(packs, entries, { encumbrance: { mode: 'coin' } });
+  return settingInPlay(packs, entries, { encumbrance: { mode: 'coin' } });
 }
 
 describe("the burden from a lower pack's rules set", () => {

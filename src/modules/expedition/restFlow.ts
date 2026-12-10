@@ -6,9 +6,10 @@
 // restarts the countdown and writes one log line. A character who pushed on keeps "Rest due · you pushed on" on their
 // strip until they rest. The pure part (who is in which flow, the marker's words, what Next turn sends) and the two
 // commands (answer, call) live here.
-import { defineCommand, fromError, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { mayChangeStatus, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
+import { dueStep } from './clock.ts';
 
 /** What a character answered for the rest under way. */
 export type RestAnswer = 'resting' | 'pushing' | 'waiting';
@@ -127,6 +128,23 @@ export interface NextDue {
   number: number;
 }
 
+/** A step count: where it starts on the clock, its step's seconds and its word ("turn"). */
+export interface StepCount {
+  from: number;
+  seconds: number;
+  unit: string;
+}
+
+/**
+ * The next rest's due time and its step as the band will count it ("next rest due turn 20"): `count` is the band's
+ * count now (`stepsFromOf`); `crossing` (EB7) the count a move that changes the method starts, where the party arrives,
+ * in the new method's step. Pure.
+ */
+export function nextRestDue(due: StepCount & { at: number; crossing: StepCount | null }): NextDue {
+  const count = due.crossing ?? due;
+  return { at: due.at, unit: count.unit, number: dueStep(due.at, count.from, count.seconds) };
+}
+
 export function restToApply(flows: readonly RestFlow[], condition: Condition | null, nextDue: NextDue | null = null): RestApply | null {
   const actors = flows.filter((f) => f.open).flatMap((f) => f.members);
   if (actors.length === 0) return null;
@@ -178,6 +196,12 @@ export const callRest = defineCommand({
   log: 'simple',
   target: (input: { character: Character }) => input.character,
   allowed: mayChangeStatus,
+  // Its row (FX3-15, #849): the caller's own rest row, one of the group's rows call_rest marks (each logged); the first
+  // it gives back where the caller's is not among them; null when it marked none.
+  wrote: (input, rests: CharacterRest[]): ChangeTarget | null => {
+    const row = rests.find((r) => r.actorId === input.character.id) ?? rests[0];
+    return row ? { table: 'character_rests', id: row.id } : null;
+  },
   run: (db, _user, input) => restRows(db.rpc('call_rest', { actor: input.character.id })),
 });
 

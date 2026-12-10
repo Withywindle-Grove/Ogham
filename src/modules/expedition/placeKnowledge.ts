@@ -65,6 +65,7 @@ export const setKnowledgeShare = defineCommand({
   name: 'placeKnowledge.eye',
   target: (input: { campaignId: string; group: number; packId: string; entryId: string; sectionAt: number; share: boolean }) => ({ campaignId: input.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),
+  wrote: (_input, shareId: string | null) => (shareId ? { table: 'knowledge_shares', id: shareId } : null),
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     const { data, error } = await db.rpc('set_knowledge_share', { campaign: input.campaignId, group_no: input.group, pack: input.packId, entry_id: input.entryId, section_at: input.sectionAt, share: input.share });
     const row = data as { id?: unknown } | null;
@@ -74,8 +75,9 @@ export const setKnowledgeShare = defineCommand({
 
 export const PLACE_KNOWLEDGE_COMMANDS = [setKnowledgeShare] as const;
 
-/** What the "turn N" words need: the expedition's start and step on the clock, and the campaign's units. */
+/** What the "turn N" words need: where the step count starts and the step on the clock, and the campaign's units. */
 export interface TurnClock {
+  /** Where the count starts: the last change of method, else the expedition's start (`turnClockOf`, EB7). */
   startedAt: number;
   step: Amount;
   units: TimeUnits;

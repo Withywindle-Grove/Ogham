@@ -6,7 +6,7 @@
 //   `byOption` { "<option id>=<choice id>": { ...fields } }: its fields under that choice, merged over its own in the
 //              file's order; a field set to `null` is off (absent) while the choice is made (of-10). A key may list
 //              several choices, comma-separated ("energy=exceptional,energy=artefacts"): any of them (of-12).
-// `optionGate` answers both questions for one entry, once, when the campaign's setting is read (campaignSetting.ts),
+// `optionGate` answers both questions for one entry, once, when the campaign's setting is read (settingInPlay.ts),
 // so every screen that lists entries (Add item, the shop, creation, the rules browser, the GM reference) keeps only
 // those in play (`entriesInPlay`), and every screen that reads one (the sheet, the Player screen, the equip check)
 // reads its fields as they are now. Entries switched off stay in the setting, marked, so a character who already has
@@ -64,7 +64,7 @@ export function specParts(spec: unknown): SpecPart[] {
 
 /**
  * The key under which the campaign's choices hold one pack's option's choice in play (cl-1): the setting reader adds
- * one for each attached pack's option (campaignSetting.ts `withPackChoices`), so a cross-pack key reads that pack's
+ * one for each attached pack's option (settingChoices.ts `withPackChoices`), so a cross-pack key reads that pack's
  * switch. A pack not attached, or an option it lacks, has none: the key is off.
  */
 export const packChoiceKey = (packId: string, optionId: string): string => `${packId}:${optionId}`;
@@ -324,7 +324,7 @@ export function withFieldsAdded(notes: string, fields: readonly string[]): strin
 
 /**
  * Who a sheet field is for (07 `fields[].forClasses`, `fields[].forRaces`; cs-3, of-3, bq3-11): the class and kindred
- * ids a layout field names. A field naming neither isn't listed. Read once with the setting (campaignSetting.ts).
+ * ids a layout field names. A field naming neither isn't listed. Read once with the setting (settingInPlay.ts).
  */
 export interface FieldFor {
   classes: string[];

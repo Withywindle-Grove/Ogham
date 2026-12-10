@@ -15,13 +15,15 @@ import { Dialog } from '../../ui/Dialog.tsx';
 import { atTimesHeard, ListRow, RowList, StatRow, StatTile } from '../../ui/parts.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { BaseArmourChoice } from '../BaseArmour.tsx';
-import { loadCampaignSetting, type CampaignSetting } from '../campaignSetting.ts';
+import { loadCampaignSetting } from '../campaignSetting.ts';
+import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { figureSourceOf } from '../CharacterSheet.tsx';
 import type { characterFigures } from '../fromSetting.ts';
 import { HpInPlace, type ShownHp } from '../HpInPlace.tsx';
 import { useSeesAsGm } from '../playerView.ts';
 import { lineNow, pickBaseArmour } from '../pickBase.ts';
 import { registry } from '../services.ts';
+import { answeredRow, undoAnswered } from '../undoWords.ts';
 
 /** A caption's parts joined by commas, never a middle dot (plan m5b-players-screens-standard A2): "Melee +1, Missile +0". */
 const commas = (text: string) => text.replace(/ · /g, ', ');
@@ -147,7 +149,7 @@ export function PlayerVitals({
     toast({
       text: result.value.cameOff ?? `${choosingFor.name}: ${figures.baseArmour(id)?.name ?? id}`,
       onUndo: async () => {
-        await undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour', { table: 'inventory_lines', id: now.id });
+        await undoAnswered((on) => undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour', on), answeredRow(result));
         onAcSaved?.();
       },
     });

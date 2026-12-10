@@ -413,6 +413,26 @@ describe("the band's icon buttons (S2)", () => {
     expect(world.tables.camps.filter((c) => !c.undone)).toHaveLength(1);
   });
 
+  // Purpose (FX3-15, #939): Undo in Make camp's toast takes back the camp just made, on the row its command answered;
+  // an older camp of the same expedition, still open, stays.
+  it("Make camp's Undo takes back the camp just made, and leaves an older one", async () => {
+    const t = table();
+    await underWay(t.gm, t.campaign);
+    partyAt(t.gm, t.campaign, 'the-jetty');
+    const trip = world.tables.expeditions.find((x) => x.campaign_id === t.campaign && !x.undone)!;
+    world.tables.camps.push({
+      id: 'camp-older', campaign_id: t.campaign, expedition_id: trip.id, group_number: 1, day: 99, quick: false, fire_type_id: null, fire_name: null, fuel_item: null,
+      applied_at: null, created_by: t.gm, undone: false, version: 1, created_at: '2026-12-01T19:00:00Z', updated_at: '2026-12-01T19:00:00Z',
+    });
+    const user = await openGm(t.gm);
+    const tent = await screen.findByRole('button', { name: 'Make camp' });
+    await campReadsLanded();
+    await user.click(tent);
+    const toast = (await screen.findByText('Camp made')).closest('[role="status"], .toast') as HTMLElement;
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.camps.filter((c) => !c.undone).map((c) => c.id)).toEqual(['camp-older']));
+  });
+
   // Purpose: Encounter check runs today's command: with no wandering check it says why in a pop-up (never a button that does nothing).
   it('Encounter check says why when the mode has no wandering check', async () => {
     const t = table();
@@ -528,8 +548,8 @@ describe("the band's menu (S3)", () => {
     await screen.findByRole('group', { name: 'Quick actions' });
     const panel = await openMenu(user);
     expect(within(panel).getByRole('switch', { name: /Travelling in darkness/ }).getAttribute('aria-checked')).toBe('false');
-    // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A).
-    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Advance by…', 'Reminders', 'End expedition', 'End session']);
+    // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method…" (EB7, elb-13 A).
+    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method…', 'Advance by…', 'Reminders', 'End expedition', 'End session']);
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
 

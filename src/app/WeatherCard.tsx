@@ -12,11 +12,11 @@
 //     both, for everyone (the log's live updates reload it).
 // The entrant's Undo is in the toast (6 seconds); after that only the GM changes it (the sheet, logged as a correction).
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, modeById, readExploration, type Mode } from '../modules/expedition/modes.ts';
 import { campaignUnits, loadScene, type SceneState } from '../modules/expedition/play.ts';
@@ -38,7 +38,8 @@ import { DieGlyph, RollRow, dieOf } from '../ui/dice.tsx';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
-import { choicesInPlay, loadCampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { settledChoices } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
@@ -110,7 +111,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     const units = campaignUnits(settings, rulesSets);
     const exploration = readExploration(rulesSets);
     const mode: Mode = modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode) ?? FALLBACK_MODES[0]!;
-    const choices = choicesInPlay(setting);
+    const choices = settledChoices(setting);
     const months = monthsOf(setting.calendar);
     const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
     const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
@@ -154,9 +155,9 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
   const show = useToast();
   const busy = useRef(false);
 
-  async function undo(campaignId: string, type: string) {
-    // Any row (#711): the day's weather is one thing for the whole campaign, so the newest change of it is this one.
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type, null));
+  async function undo(campaignId: string, type: string, on: ChangeTarget | null) {
+    // On the weather roll the command answered (#711, FX3-15): this day's weather, not another's.
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaignId, type, row), on));
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   }
@@ -179,7 +180,7 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Today's weather: ${result.value.result}`, onUndo: () => void undo(view.campaignId, enterWeather.name) });
+    show({ text: `Today's weather: ${result.value.result}`, onUndo: () => void undo(view.campaignId, enterWeather.name, answeredRow(result)) });
     return true;
   }
 
@@ -193,7 +194,7 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
       show({ text: result.message, error: true });
       return false;
     }
-    show({ text: `Changed today's weather to ${result.value.result}`, onUndo: () => void undo(view.campaignId, correctWeather.name) });
+    show({ text: `Changed today's weather to ${result.value.result}`, onUndo: () => void undo(view.campaignId, correctWeather.name, answeredRow(result)) });
     return true;
   }
 

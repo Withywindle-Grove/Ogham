@@ -5,7 +5,9 @@
 //   * per card, where its Detail rows name someone (`encounterPiecesOf`): the results line from the newest run with an
 //     answer standing, and Start encounter or Again, each opening the next run (a complete do-over, SB-1);
 //   * the run's steps (the sequence reader, EN1), the other side's name, and the party for the Actions sheet's Modifier
-//     lines (SB-6): the encounter's group's characters with their filled values, and the caller.
+//     lines (SB-6): the encounter's group's characters with their filled values, and the caller;
+//   * while the party plays Point to point, the Area it stands in, read again after each change, so the Distance sheet's
+//     unit and roll follow the Area (EB3, `distanceModeOf`; 69-7).
 // Start encounter writes nothing by itself (EN2): it opens the first sheet.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
@@ -14,13 +16,15 @@ import { loadRestActors } from '../modules/characters/restLoad.ts';
 import type { MetCard, WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import type { ReactionCharacter } from '../modules/expedition/encounterModifiers.ts';
 import { loadEncounterAnswers, nextRun, resultsLine } from '../modules/expedition/encounterResults.ts';
-import { encounterSequence, otherSideName, type EncounterPiece, type EncounterStep, type EncounterTable } from '../modules/expedition/encounterSequence.ts';
+import { readArea, type AreaFields } from '../modules/expedition/areas.ts';
+import { distanceModeOf, encounterSequence, otherSideName, type EncounterPiece, type EncounterStep, type EncounterTable } from '../modules/expedition/encounterSequence.ts';
 import type { EncounterAnswer, EncounterStepKind } from '../modules/expedition/encounterSteps.ts';
-import type { Mode } from '../modules/expedition/modes.ts';
+import { isPointToPoint, readExploration, type Mode } from '../modules/expedition/modes.ts';
+import { readPlaceRulesNow, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { stackOrder } from '../modules/library/stack.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { EncounterRun } from './EncounterRun.tsx';
 import { encounterPiecesOf, type EncounterCardLoop, type StatBlockRef } from './EncounterWaiting.tsx';
 import { characterFigures } from './fromSetting.ts';
@@ -37,6 +41,20 @@ export function encounterTablesOf(setting: CampaignSetting | null): EncounterTab
     .sort((a, b) => (rank.get(a.packId) ?? rank.size) - (rank.get(b.packId) ?? rank.size))
     .map((e) => ({ packEntryId: e.packEntryId, name: e.name, data: e.data as Record<string, unknown> }));
 }
+
+/**
+ * The Area the party stands in, from the place chain the GM's device reads (the place, then the places it sits in):
+ * the nearest Area's own fields; null where no place of the chain is an Area. The chain's types are already in the new
+ * words (`withPlaceType`), so they are read as the newest format version.
+ */
+export function areaOfChain(chain: readonly Pick<ChainEntry, 'data'>[]): AreaFields | null {
+  for (const entry of chain) {
+    const area = readArea(entry.data, NEW_WORDS_VERSION);
+    if (area) return area;
+  }
+  return null;
+}
+const NEW_WORDS_VERSION = 4;
 
 /** The steps' kinds in the run's order, as the answers name them (the actions step's answer is the reaction). */
 const answerOrder = (steps: readonly EncounterStep[]): EncounterStepKind[] =>
@@ -88,7 +106,7 @@ export function EncounterLoop({
   tables: ReadonlyMap<string, ReadTable>;
   statBlock: (id: string) => StatBlockRef | null;
   setting: CampaignSetting | null;
-  /** The mode in play (the distance's unit and roll); null outside an expedition. */
+  /** The mode in play (the distance's unit and roll; at Point to point, the Area's, EB3); null outside an expedition. */
   mode: Mode | null;
   /** The campaign's settings (the caller). */
   settings: unknown;
@@ -115,7 +133,32 @@ export function EncounterLoop({
     // `ids` is read through its key, so a new array of the same cards reads nothing again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, campaignId, idsKey, refresh, read]);
-  const steps = useMemo(() => (mode ? encounterSequence({ rulesSets: setting?.rulesSets ?? [], mode, tables: encounterTablesOf(setting) }) : []), [setting, mode]);
+  // The Area the party stands in, while it plays Point to point (EB3): read on the expedition's first card, again after
+  // each change (a move). Until the read for the newest change lands, the last Area read stands (most changes are not a
+  // move) and an asked run waits, as for who they meet, so a card made on arrival never opens with the last Area's unit;
+  // a failed read keeps the last one read.
+  const expeditionId = (cards ?? []).find((c) => c.encounter.expeditionId)?.encounter.expeditionId ?? null;
+  const pointToPointNow = isPointToPoint(mode);
+  const areaKey = `${expeditionId ?? ''}:${String(refresh)}`;
+  const [areaRead, setAreaRead] = useState<{ key: string; area: AreaFields | null } | null>(null);
+  useEffect(() => {
+    if (!expeditionId || !pointToPointNow) return;
+    let current = true;
+    void readPlaceRulesNow(db, campaignId, expeditionId).then((read) => {
+      if (current) setAreaRead((last) => ({ key: areaKey, area: read === 'unread' ? (last?.area ?? null) : areaOfChain(read?.chain ?? []) }));
+    });
+    return () => {
+      current = false;
+    };
+  }, [db, campaignId, expeditionId, pointToPointNow, areaKey]);
+  const areaHeld = pointToPointNow && expeditionId !== null && areaRead?.key !== areaKey;
+  const area = pointToPointNow ? (areaRead?.area ?? null) : null;
+  const steps = useMemo(() => {
+    if (!mode) return [];
+    const rulesSets = setting?.rulesSets ?? [];
+    const distanceMode = distanceModeOf(mode, area, readExploration(rulesSets).modes);
+    return encounterSequence({ rulesSets, mode: distanceMode, tables: encounterTablesOf(setting) });
+  }, [setting, mode, area]);
   const order = useMemo(() => answerOrder(steps), [steps]);
 
   const openRun = (card: WaitingCard, otherName: string) => {
@@ -140,8 +183,8 @@ export function EncounterLoop({
   const ask = useAskRun();
   const panel = useWaitingState();
   const askedCard = asked ? (cards ?? []).find((c) => c.encounter.id === asked) : undefined;
-  const askedLoop = askedCard ? loopFor(askedCard) : null;
-  // The ask is kept until the card's loop is read (who they meet, the mode), so the sheet opens then, not never.
+  const askedLoop = askedCard && !areaHeld ? loopFor(askedCard) : null;
+  // The ask is kept until the card's loop is read (who they meet, the mode, the Area), so the sheet opens then, not never.
   const askedReady = askedLoop !== null;
   useEffect(() => {
     if (!askedCard || !askedLoop) return;

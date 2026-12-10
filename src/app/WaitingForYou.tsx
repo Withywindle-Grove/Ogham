@@ -28,7 +28,8 @@ import { homebrewItem } from './PackScreen.tsx';
 import { registry } from './services.ts';
 import './PackScreen.css';
 import './WaitingForYou.css';
-import { choicesInPlay, loadCampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { settledChoices } from '../modules/library/settingInPlay.ts';
 import { useLogVersion } from './campaignLog.tsx';
 import { GmBasePickCard, GmRequestCard, LostBelowDialog, TableDialog } from './RequestCard.tsx';
 import { baseArmourChoices } from '../modules/characters/play.ts';
@@ -47,6 +48,7 @@ import { StackedButton } from '../ui/parts.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
 import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /**
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
@@ -155,11 +157,11 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
     const ids = [...new Set(list.flatMap((r) => [r.actorId, ...(r.kind === 'secretActivity' ? (readSecretActivityPrompt(r.prompt)?.actorIds ?? []) : [])]).filter((id): id is string => id !== null))];
     const [names, setting] = await Promise.all([loadRequestNames(db, ids), list.length ? loadCampaignSetting(db, user.id, campaign.id) : Promise.resolve(null)]);
     // The doom table a failed escape roll opens: from the pack's rule, on the GM's side (never in the request).
-    const choices = setting ? choicesInPlay(setting) : {};
+    const choices = setting ? settledChoices(setting) : {};
     const rule = readDungeonExit(setting?.rulesSets ?? [], choices);
     let doomTable: ReadTable | 'missing' | null = null;
     if (rule?.onFailTable) {
-      const entry = (setting?.all ?? []).find((e) => e.kind === 'table' && e.packEntryId === rule.onFailTable);
+      const entry = entryByRef(setting?.all, 'table', rule.onFailTable);
       doomTable = (entry && readTable(entry.packEntryId, entry.name, entry.data)) || 'missing';
     }
     // C6 (M5 gate): a hireling leaves with its employer and shares their result; the hirelings by their player.

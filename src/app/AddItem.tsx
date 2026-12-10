@@ -10,16 +10,16 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
 import { addItem, equipItem, type HowGot, type InventoryLine, type ItemCopy, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { baseArmourChoices } from '../modules/characters/play.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import { findHomebrewItem, saveHomebrewEntry } from '../modules/library/homebrew.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
+import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { homebrewItem } from './PackScreen.tsx';
 import { registry } from './services.ts';
@@ -35,6 +35,7 @@ import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
+import { answeredRow } from './undoWords.ts';
 import { possessive } from '../core/nameWords.ts';
 
 /** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
@@ -92,7 +93,7 @@ export function AddItem({
    * written, and whether it joined a stack already carried (then the generic Undo can take it back off).
    */
   /** `stopped`: put on at once and it stops casting (B25), its toast words and the Undo that takes it off. */
-  onAdded: (bought: boolean, added?: InventoryLine, made?: { qty: number; cost: string; joined: boolean; stopped?: { short: string; undo: () => void } }) => void;
+  onAdded: (bought: boolean, added?: InventoryLine, made?: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
   /** The creation variant: the Gear step's shop. */
   shop?: ShopMode;
 }) {
@@ -141,7 +142,7 @@ export function AddItem({
   const howWords = `How ${carrier.actorId ? `does ${carrier.name} get it` : 'is it got'}?`;
   const bundle = picked ? bundleOf(picked) : 1;
   const bases = picked ? baseArmourChoices(picked.data.armour) : null;
-  const itemName = (id: string) => setting.items.find((e) => e.packEntryId === id)?.name ?? id;
+  const itemName = (id: string) => entryByRef(setting.items, 'item', id)?.name ?? id;
   // A sub-form opens scrolled to its first field (ruled 2026-10-24).
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -266,7 +267,7 @@ export function AddItem({
     if (stopped && (gm || shop)) toast({ text: stopped.short, onUndo: stopped.undo });
     // A player's add says what it made (K7): how many things, the cost as written, and whether it joined a stack.
     const bought = !gm && howGot === 'bought';
-    onAdded(bought, added.value, gm ? undefined : { qty: qty * bundle, cost: bought ? cost : '', joined: lines.some((l) => l.id === added.value.id), stopped });
+    onAdded(bought, added.value, gm ? undefined : { qty: qty * bundle, cost: bought ? cost : '', joined: lines.some((l) => l.id === added.value.id), on: answeredRow(added), stopped });
   }
 
   /** The shop's Add on a single item: bought at once, carried (how many is asked only for a stackable one). */
