@@ -1,0 +1,1 @@
+- 2026-12-10 — [items] Pack tab redesign: four loops, one sitting (pt-2); dividing the stash is the simple equal kind now, the rest of Split Loot goes to the money loop (pt-1); `design/rulings/pack-tab-a-2026-12-10.md`, page 85 — Francis's cards in the "Redesign the Pack tab" thread
