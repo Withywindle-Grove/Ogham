@@ -81,7 +81,7 @@ describe('a class given known by a patch (pp-13)', () => {
   it('gets no Magic tab and no slots', () => {
     const filled = {};
     expect(slotsOf(filled)).toEqual([]);
-    expect(hasSpells({ klass: patched().data, filled } as never, { prepared: [] })).toBe(false);
+    expect(hasSpells({ klass: patched().data, filled } as never, { prepared: [] }, 1)).toBe(false);
   });
 
   // Purpose: no casting status, even when the patch also writes gear that stops casting: the class has nothing to stop.

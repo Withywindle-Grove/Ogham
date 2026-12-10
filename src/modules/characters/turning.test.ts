@@ -1,0 +1,126 @@
+// Turning, read from the class's turning ability and its table (turning.ts; spec magic-tab-read-and-cast, The readers,
+// seam A; mp-11 to mp-13, G-138). Invented class and table: a Lantern Warden who "sends back the restless", a table by
+// the warden's level and the restless's Hit Dice.
+import { describe, expect, it } from 'vitest';
+import { turningOf, turnsAt } from './turning.ts';
+
+const TABLE = {
+  name: 'Sending back the restless',
+  data: {
+    kind: 'matrix',
+    description: 'Roll d20 and reach the number for the restless one’s Hit Dice.',
+    columns: ['1 HD', '2 HD', '3 HD', '4 HD', '5 HD'],
+    rows: [
+      { level: 1, results: ['7', '10', '13', '16', '—'] },
+      { level: '2-3', results: ['4', '7+', '10', '13', '19'] },
+      { level: '4+', results: ['S', 'S', '4', '7', '10'] },
+    ],
+  },
+};
+const tables = (id: string) => (id === 'tbl-sending' ? TABLE : null);
+
+const warden = (ability: Record<string, unknown>) => ({ name: 'Lantern Warden', abilities: [{ name: 'Wardlight', note: 'A small lamp.' }, ability] });
+const SEND = { name: 'Send back the restless', note: 'Hold up the lantern and roll.', fromLevel: 1, turningTableId: 'tbl-sending', turning: { outcomes: ['sent back', 'unmade'] } };
+
+describe('turning, read from the class (seam A)', () => {
+  // Purpose: at level 1 the targets are the level-1 row's numbers, one per Hit Dice column, and a cell with no chance
+  // ("—") is left out.
+  it('targets at the turner’s level, a number per Hit Dice, no chance left out', () => {
+    const t = turningOf(warden(SEND), 1, tables)!;
+    expect(t.targets).toEqual([
+      { column: '1 HD', roll: 7 },
+      { column: '2 HD', roll: 10 },
+      { column: '3 HD', roll: 13 },
+      { column: '4 HD', roll: 16 },
+    ]);
+  });
+
+  // Purpose: a row written for a range of levels ("2-3", "4+") is the turner's at any level in it; a "7+" cell reads 7;
+  // a letter is the pack's automatic result, kept as written.
+  it('a range of levels, "7+" and an automatic result', () => {
+    expect(turningOf(warden(SEND), 3, tables)!.targets).toEqual([
+      { column: '1 HD', roll: 4 },
+      { column: '2 HD', roll: 7 },
+      { column: '3 HD', roll: 10 },
+      { column: '4 HD', roll: 13 },
+      { column: '5 HD', roll: 19 },
+    ]);
+    expect(turningOf(warden(SEND), 9, tables)!.targets).toEqual([
+      { column: '1 HD', auto: 'S' },
+      { column: '2 HD', auto: 'S' },
+      { column: '3 HD', roll: 4 },
+      { column: '4 HD', roll: 7 },
+      { column: '5 HD', roll: 10 },
+    ]);
+  });
+
+  // Purpose: the tile's value is the Hit Dice the turner can affect at all: the first to the last column with a target.
+  it('the Hit Dice reached, first to last', () => {
+    expect(turningOf(warden(SEND), 1, tables)!.reach).toEqual({ from: '1 HD', to: '4 HD' });
+    expect(turningOf(warden(SEND), 4, tables)!.reach).toEqual({ from: '1 HD', to: '5 HD' });
+  });
+
+  // Purpose: the ability's name (its pin key and use key), its words, the outcome words and the note come through.
+  it('names, words and outcomes', () => {
+    const t = turningOf(warden({ ...SEND, turning: { outcomes: ['sent back', 'unmade'], note: 'A restless one bound to a lord counts one column tougher.' } }), 1, tables)!;
+    expect([t.name, t.words, t.outcomes, t.note]).toEqual(['Send back the restless', 'Hold up the lantern and roll.', ['sent back', 'unmade'], 'A restless one bound to a lord counts one column tougher.']);
+  });
+
+  // Purpose: the die is the one the table's description names (a turning matrix carries no `die`, ds4-Fa).
+  it('the die from the table’s words', () => {
+    expect(turningOf(warden(SEND), 1, tables)!.die).toBe('d20');
+  });
+
+  // Purpose: words naming two different dice, or none, give no die: the reader never guesses which is the roll.
+  it('two dice named, or none: no die', () => {
+    const two = (id: string) => (id === 'tbl-sending' ? { ...TABLE, data: { ...TABLE.data, description: 'Roll d20; 2d6 of them flee.' } } : null);
+    expect(turningOf(warden(SEND), 1, two)!.die).toBeNull();
+    const none = (id: string) => (id === 'tbl-sending' ? { ...TABLE, data: { ...TABLE.data, description: 'Reach the number.' } } : null);
+    expect(turningOf(warden({ ...SEND, note: 'Hold up the lantern.' }), 1, none)!.die).toBeNull();
+  });
+
+  // Purpose: with no table (the result-band shape, G-138) the reader gives the ability's words and its die only: no
+  // targets, nothing reached.
+  it('no table: words and die only', () => {
+    const t = turningOf(warden({ name: 'Hush the restless', note: 'Roll d12 and tell the GM.', turning: { outcomes: ['hushed'] } }), 1, tables)!;
+    expect([t.words, t.die, t.targets, t.reach]).toEqual(['Roll d12 and tell the GM.', 'd12', null, null]);
+  });
+
+  // Purpose: a band table (rows by roll, with its own die) is not a matrix: no targets, its die read as written.
+  it('a band table: its own die, no targets', () => {
+    const bands = () => ({ name: 'Hushing', data: { die: 'd12', rows: [{ min: 1, max: 6, result: 'Nothing' }, { min: 7, max: 12, result: 'Hushed' }] } });
+    const t = turningOf(warden({ ...SEND, note: 'Hum low.' }), 1, bands)!;
+    expect([t.die, t.targets]).toEqual(['d12', null]);
+  });
+
+  // Purpose: a table id the setting lacks reads as no table, never an error.
+  it('a missing table: words and die only', () => {
+    expect(turningOf(warden(SEND), 1, () => null)!.targets).toBeNull();
+  });
+
+  // Purpose: a turner below the table's first row has the ability but no targets yet: an empty list, nothing reached.
+  it('no row for the level: no targets', () => {
+    const later = (id: string) => (id === 'tbl-sending' ? { ...TABLE, data: { ...TABLE.data, rows: TABLE.data.rows.slice(1) } } : null);
+    const t = turningOf(warden(SEND), 1, later)!;
+    expect([t.targets, t.reach]).toEqual([[], null]);
+  });
+
+  // Purpose: uses come from `turning.uses` (`per` may be `turn`, mp-13), else from the ability's own `uses`; none
+  // without either.
+  it('uses: the turning block’s, else the ability’s, else none', () => {
+    expect(turningOf(warden({ ...SEND, turning: { outcomes: ['sent back'], uses: { count: 3, per: 'turn' } } }), 1, tables)!.uses).toEqual({ count: 3, per: 'turn' });
+    expect(turningOf(warden({ ...SEND, uses: { count: 2, per: 'day' } }), 1, tables)!.uses).toEqual({ count: 2, per: 'day' });
+    expect(turningOf(warden(SEND), 1, tables)!.uses).toBeNull();
+  });
+
+  // Purpose: a class that turns only from a later level has no turning before it (story 35), and one at that level.
+  it('from a later level only', () => {
+    const late = warden({ ...SEND, fromLevel: 3 });
+    expect([turningOf(late, 2, tables), turnsAt(late, 2), turnsAt(late, 3)]).toEqual([null, false, true]);
+  });
+
+  // Purpose: a class with no turning ability, or none at all, does not turn.
+  it('no turning ability: none', () => {
+    expect([turningOf(warden({ name: 'Lamp craft', note: 'Trims wicks.' }), 5, tables), turnsAt(null, 5)]).toEqual([null, false]);
+  });
+});
