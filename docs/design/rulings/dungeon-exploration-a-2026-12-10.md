@@ -46,7 +46,7 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 | dxa-22 | **Picture comments, third round:** no explanatory text under the small map; the Players' view switch sits in the big map's foot row; Key and Reveal… sit right after the level buttons; the player's sheet is titled "What do you do?"; a hidden thing in "Hidden here" uses the app's eye (closed eye = hidden from players, a tap opens it and shows it, ds-2). 82-11 approved. | Comments on 82-1, 82-2, 82-3, 82-11 (10 Dec 14:32-14:33 UTC): "We dont need this explanatory text"; "shift toggle here"; "key and reveal here"; ""What do you do?""; "we have a standard open/closed eye icon to reveal hidden information. use that system"; "approve" (82-11) | 82-1, 82-2, 82-3, 82-11 |
 | dxa-23 | **Picture comments, fourth round:** Key and Reveal… sit at the right of the level row, in line with the map's right edge; the eye in "Hidden here" is a bare icon, with no box (its tap target stays 44 px). 82-3 approved with this. | "right justify key and reveal so they sit aligned with the rightmost portion of the map"; "no box around eye icon, otherwise approved" (10 Dec 14:57-14:58 UTC) | 82-2, 82-3 |
 
-## Proposed (each waits for Francis)
+## Proposed, approved as drawn (Francis's card "Approve all as drawn", 10 Dec 15:02 UTC)
 
 | # | Proposal | Frame |
 |---|---|---|
