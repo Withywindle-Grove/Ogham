@@ -2156,6 +2156,8 @@ if (p1Page && p1Head) {
 //   &shared=1|2  with spot: one or two sections of the jetty's knowledge shared with group 1 (sf-10: the players'
 //               "What everyone knows").
 //   &ids=1  with spot: the jetty's pieces name the pack's entries by id (Q7: the GM's small line names them).
+//   &bare=1  with spot: the jetty made with no words for the players and no treasure, so it has no pieces and its fold
+//               keeps the book's words (fx3-10; page 77, 77-H: a place with pieces drops them).
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
@@ -2753,7 +2755,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     }
   }
   if (placePageFlag === 'spots' || placePageFlag === 'spot') {
-    const data = placePageFlag === 'spots' ? harbour : spots[0]!;
+    const bare = placePageFlag === 'spot' && new URLSearchParams(window.location.search).get('bare') === '1';
+    const data = placePageFlag === 'spots' ? harbour : bare ? { ...spots[0]!, playerView: {}, treasure: [] } : spots[0]!;
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: data.id, name: data.name, data } });
     const row = started.data ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : undefined;
     if (placePageFlag === 'spots' && row) for (const piece of row.pieces.slice(0, 2)) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece });
