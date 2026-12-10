@@ -49,10 +49,12 @@ supersedes: none. Builds on la-10 (79-9 D, the Magic tab's bento), mg-2 (cantrip
 | mt-22 | 84-K, K5 embers: "show me this side by side with glowing diamonds, glowing suns, glowing moons" | Frame 84-L: L1 embers, L2 glowing diamonds, L3 glowing suns, L4 glowing moons |
 | mt-23 | 84-L, L1 embers: "use this" | What is left today is a glowing ember a casting, a cold dashed ring when cast: in "In memory today" and on each spell row (84-A1, 84-B1, 84-P1). Closes ⚑ 6 |
 | mt-24 | 84-B1 (the divine tab, with the embers): "approved" | 84-B1 approved 2026-12-10 |
+| mt-25 | 84-L, on L1: "show me blue glowing ember for arcane and gold glowing for divine" (84-M), then "blue gold yes" | An arcane caster's embers glow blue, a divine caster's gold, as their chips; a cast ember is the same cold dashed ring for both (84-A1, 84-P1 blue; 84-B1 gold) |
+| mt-26 | ⚑ 1: "deity and patron are equivalent yes. in some supplements demons are patrons and so patron is the parent class, demons/deities are two examples of child class" | One part, the patron; a deity and a demon are two kinds of patron (the pack names the kind). A divine caster serves a patron; disfavour sits on the patron. Closes ⚑ 1 |
 
 ## ⚑ Open
 
-1. Is a divine caster's deity the same part as a patron (G-204)? Lean: yes.
+1. Closed by mt-26 (the patron is the parent; deity and demon are kinds of patron).
 2. Disfavour: the GM sets it with a reason and the levels it withholds, until the GM lifts it. Lean: yes.
 3. Turn the undead: the player taps Turn and reads the roll; the GM says what is turned, until the combat loop. Lean: yes.
 4. Spell effects before combat: on a party member at once, on anyone else as words to the GM. Lean: yes.
