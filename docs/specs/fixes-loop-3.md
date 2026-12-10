@@ -64,7 +64,7 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 
 **The GM gives what a person carries** (FX3-11, fx3-12, fx3-14; 77-E, 77-I). A piece that names a thing carries Give… where its arrow stands. A person's sheet gets Send all, its one accent, into the built Send step. In Give's sheets and a person's sheet, each thing's row ends with the open-palm give icon.
 
-**Two weapons in hand** (FX3-12, #822, fx3-11). Wield on a second weapon keeps the first in hand while both fit two hands. A two-handed weapon puts the other away. At hand shows each weapon in hand.
+**Two weapons in hand** (FX3-12, #822, fx3-11, sc-3, sc-4). Wield on a second weapon keeps the first in hand while both fit two hands. A two-handed weapon puts the other away. The item sheet's Hold and the equip warning's "anyway" and offer follow the same rule. The toast and the log's line name the weapon put away. At hand shows each weapon in hand.
 
 **A heal never lowers hit points** (FX3-13, #835). A good rest at camp heals as the scene's rest pad does: with no maximum it adds the amount; it never lowers HP above the maximum.
 
@@ -251,6 +251,7 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 **FX3-10. The book fold (F-016, fx3-10; 77-H)**
 - On a place with one or more pieces, "From the book, for the GM" (`PlaceFacts.tsx`) holds only `linesAtHand`'s fold rows (the stat lines and items no piece names); the book's words leave it. Its folded line names those rows, comma-joined, in place of the book's first line. With no fold rows, no fold. A place with no pieces keeps the book's words as today.
 - `ON_THEIR_ROWS` (`placeLinesAtHand.ts`), the fold's quiet line where pieces carry lines, is replaced by the names line.
+- Opened, the fold has no quiet line at its foot, as built (sc-2; frame 77-H1 drew the old one).
 
 **FX3-11. Giving what a person carries (fx3-12, fx3-14; 77-E, 77-I)**
 - A piece that names a thing (its GM facts name an item, `idsInFacts`, not a person) carries Give… where its arrow stands, opening the find's Give flow for that thing, as on a Treasure piece (fxl-1). A person's piece keeps its arrow.
@@ -263,6 +264,8 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 - Wield on a weapon: the weapons in hand stay while the hands of all of them, the new one included, are two or fewer (an item's `hands`, 1 when not given); otherwise every other weapon in hand is put away. The rule is pure, in the inventory module, with a test table.
 - The put-aways and the Wield are one change with one Undo that brings back what was in hand. The builder first checks whether the built line changes, under one request id, undo together; if they cannot without a new database function, the row stops and reports (a database function is a migration: Home One).
 - At hand shows each weapon in hand, in its built rows. The cause of "neither" is found and named first (the fake database or `packView.ts`).
+- Sitting C (sc-3): the item sheet's Hold and Wear, and the equip warning's "anyway" and its offer, call the same rule (`putAwayOnWield`), never a copy; armour, a shield or a worn weapon put on puts nothing away. `inventory.equipAnyway` takes the same `putAway` list.
+- Sitting C (sc-4): the toast reads "Eel knife in hand; Boat hook put away", and the log's line "You equipped Eel knife; Boat hook put away." A put-on from the item sheet that puts nothing away keeps its old toast.
 
 **FX3-13. A heal never lowers hit points (#835; no screen change)**
 - One function in `src/modules/characters/hp.ts`: hit points after a heal or damage of N, given current, maximum and bonus HP. A heal with no maximum adds N; a heal never lowers HP above the maximum; damage takes bonus HP first (as `splitHpChange`).

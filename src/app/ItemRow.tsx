@@ -14,7 +14,7 @@ import { useSpendCharge } from './spendCharge.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { equipItem, noteRuleSkipped, setWeaponMode, useItem } from '../modules/inventory/inventory.ts';
-import { putAwayOnWield } from '../modules/inventory/wieldHands.ts';
+import { inHandWords, putAwayOnWield } from '../modules/inventory/wieldHands.ts';
 import { drawnLines, hasModeButton, modeLine, modeVerb, MODE_BUTTON_WORDS, type InflictedCondition, type ModeState, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { checkEquip } from './EquipWarning.tsx';
@@ -317,11 +317,13 @@ export function ItemRow({
       return;
     }
     // Two weapons in hand while they fit two hands (fx3-11); otherwise the others are put away in the same change.
-    const putAway = putAwayOnWield(line, lines).map((l) => ({ id: l.id, version: l.version }));
+    // The toast names each one put away (sc-4).
+    const away = putAwayOnWield(line, lines);
+    const putAway = away.map((l) => ({ id: l.id, version: l.version }));
     const equipped = keepingRow(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }));
     const done = await run(equipped.write);
     if (!done) return;
-    toast({ text: [`${shownName(line.name)} in hand`, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest(equipItem.name, equipped.row()) });
+    toast({ text: [inHandWords(line, away), check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest(equipItem.name, equipped.row()) });
   }
   // The Player tab's At hand (tfh-1 to tfh-5, page M2): a row's name opens the short At hand pop-up, not the item's
   // sheet with its details; a weapon's name and its Attack open the same one. The Pack tab keeps the item's sheet and

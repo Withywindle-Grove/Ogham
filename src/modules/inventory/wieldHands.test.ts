@@ -4,9 +4,11 @@
 //      other weapon in hand away: a table of 1 + 1, 1 + 2, 2 + 1, a weapon with no Hands, and three one-handed.
 //   2. Only weapons in hand count: a weapon carried, one worn ready (natural horns), a shield and a torch in hand stay.
 //   3. An item's Hands is its pack's `hands`, a whole number of 1 or more, else 1.
+//   4. The item sheet's Hold and Wear share the rule (sc-3): armour, a shield or a worn weapon put on puts nothing away.
+//   5. The toast names each weapon put away (sc-4): "Eel knife in hand; Boat hook put away".
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from './inventory.ts';
-import { handsOf, putAwayOnWield } from './wieldHands.ts';
+import { handsOf, inHandWords, putAwayOnWield } from './wieldHands.ts';
 
 let next = 0;
 const line = (name: string, extra: Partial<InventoryLine> = {}): InventoryLine => ({
@@ -44,6 +46,24 @@ describe('Wield and two hands (fx3-11)', () => {
     const torch = line('Reed torch', { category: 'light', equipped: true, details: { lightTypeId: 'reed-torch' } });
     const maul = weapon('Bog maul', 2, false);
     expect(putAwayOnWield(maul, [carried, horns, shield, torch, maul])).toEqual([]);
+  });
+
+  // Purpose 4.
+  it('puts nothing away for what is not a weapon going into the hands', () => {
+    const held = [weapon('Held 1', 1, true), weapon('Held 2', 1, true)];
+    const coat = line('Waxed coat', { category: 'armour', details: { slot: 'armour' } });
+    const shield = line('Reed shield', { category: 'armour', details: { slot: 'shield' } });
+    const horns = line('Horns', { details: { slot: 'worn', weapon: { damage: '1d4' } } });
+    for (const on of [coat, shield, horns]) expect(putAwayOnWield(on, [...held, on])).toEqual([]);
+  });
+
+  // Purpose 5.
+  it.each([
+    { away: [], said: 'Eel knife in hand' },
+    { away: ['Boat hook'], said: 'Eel knife in hand; Boat hook put away' },
+    { away: ['Boat hook', 'Reed spear'], said: 'Eel knife in hand; Boat hook and Reed spear put away' },
+  ])('says $said', ({ away, said }) => {
+    expect(inHandWords({ name: 'Eel knife' }, away.map((name) => ({ name })))).toBe(said);
   });
 
   // Purpose 3.
