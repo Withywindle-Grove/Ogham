@@ -77,6 +77,25 @@ for (const size of SIZES) {
       });
     }
 
+    // Purpose (KG-6, P-7): a hoard row of one bundle of ten arrows, sent by the hoard's own rows (`hoardRows`, `sendOf`),
+    // arrives as ten single pieces: the card names "Arrow ×10", with the screen's checks; its picture is kept for sitting C.
+    test.fails('a hoard’s bundle arrives as its pieces: “Arrow ×10” (light)', async ({ page }) => {
+      await openPack(page, 'bundle', 'light');
+      await expect(card(page).locator('.find-card__name', { hasText: 'Arrow ×10' })).toBeVisible();
+      await page.screenshot({ path: `test-results/layout-screens/kg6-bundle-find-light-${size.width}.png`, fullPage: true });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
+    // Purpose (KG-6, P-7): the same card in dark.
+    test.fails('a hoard’s bundle arrives as its pieces: “Arrow ×10” (dark)', async ({ page }) => {
+      await openPack(page, 'bundle', 'dark');
+      await expect(card(page).locator('.find-card__name', { hasText: 'Arrow ×10' })).toBeVisible();
+      await page.screenshot({ path: `test-results/layout-screens/kg6-bundle-find-dark-${size.width}.png`, fullPage: true });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
     // Purpose 3.
     test('"Got it" takes the card and every tag away at once, with no toast', async ({ page }) => {
       await openPack(page, 'many');

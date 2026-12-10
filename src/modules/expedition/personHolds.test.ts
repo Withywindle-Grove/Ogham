@@ -484,3 +484,40 @@ describe('Send all (FX3-11; fx3-12, fx3-14, elb-8)', () => {
     expect(heldAllSentWords([lantern], null, wren)).toBe('Put in the party stash: Warden’s lantern.');
   });
 });
+
+// KG-6 (spec keep-pack-gaps, P-7; 07 items, `bundle`: "A `qty` counts bundles"): a person's held thing counts as a hoard's
+// row does. Invented items only: reed arrows ten to a bundle, a coil of rope one to a bundle.
+describe('her held bundles (KG-6, P-7)', () => {
+  // Purpose: a held line's `qty` of a bundled item sends `qty × bundle` single pieces, its `units` that many (units wins
+  // over qty), a bundle of 1 its `qty`, and a `qty` of 0 one bundle; her row keeps the pack's words, with no "×10".
+  it.fails('sends a held bundle as its single pieces', () => {
+    const arrows: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'reed-arrow', name: 'Reed arrows', data: { bundle: 10 }, entryId: 'lib-reed-arrow' };
+    const rope: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'rope', name: 'Rope', data: { bundle: 1 }, entryId: 'lib-rope' };
+    const sent = (line: Record<string, unknown>) => {
+      const holds = personHolds(sedge([line]), [arrows, rope], ORDER);
+      return heldSendOf(holds!.things).things;
+    };
+    expect(sent({ itemId: 'reed-arrow' })).toEqual([{ libraryEntryId: 'lib-reed-arrow', qty: 10 }]);
+    expect(sent({ itemId: 'reed-arrow', qty: 2 })).toEqual([{ libraryEntryId: 'lib-reed-arrow', qty: 20 }]);
+    expect(sent({ itemId: 'reed-arrow', units: 3 })).toEqual([{ libraryEntryId: 'lib-reed-arrow', qty: 3 }]);
+    expect(sent({ itemId: 'reed-arrow', qty: 2, units: 3 })).toEqual([{ libraryEntryId: 'lib-reed-arrow', qty: 3 }]);
+    expect(sent({ itemId: 'reed-arrow', qty: 0 })).toEqual([{ libraryEntryId: 'lib-reed-arrow', qty: 10 }]);
+    expect(sent({ itemId: 'rope', qty: 4 })).toEqual([{ libraryEntryId: 'lib-rope', qty: 4 }]);
+    const holds = personHolds(sedge([{ itemId: 'reed-arrow' }]), [arrows], ORDER)!;
+    expect(heldThingWords(holds.things[0]!)).toBe('Reed arrows');
+  });
+
+  // Purpose (messy data): beside her coin in a key the setting doesn't list ("7 zz"), her bundle still sends ten and no
+  // coin goes; a holding with nothing to carry (no lines, or only an item no pack has) sends nothing.
+  it.fails('reads her messy holdings: a coin the setting lacks, nothing to carry', () => {
+    const arrows: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'reed-arrow', name: 'Reed arrows', data: { bundle: 10 }, entryId: 'lib-reed-arrow' };
+    const herons = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' }];
+    const holds = personHolds(sedge([{ itemId: 'reed-arrow' }, { text: 'A pouch of odd coin', coins: { zz: 7 } }]), [arrows], ORDER)!;
+    const rows = heldStates(holds, new Map(), herons);
+    expect(heldSendOf(rows)).toEqual({ things: [{ libraryEntryId: 'lib-reed-arrow', qty: 10 }], coins: {}, rows: rows.map((r) => r.key) });
+    expect(personHolds(sedge([]), [arrows], ORDER)).toBeNull();
+    const nothing = personHolds(sedge([{ itemId: 'lost-oar' }]), [arrows], ORDER)!;
+    expect(carriesAnything(nothing)).toBe(false);
+    expect(heldSendOf(nothing.things).things).toEqual([]);
+  });
+});
