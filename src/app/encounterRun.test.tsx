@@ -11,7 +11,8 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import type { EncounterRules } from '../modules/library/encounterRules.ts';
-import { DISTANCE_AT_ZERO, DISTANCE_AVERAGE_LINE, EncounterRun, type EncounterRunProps } from './EncounterRun.tsx';
+import { DISTANCE_AT_ZERO, DISTANCE_AVERAGE_LINE, DISTANCE_SURPRISED_LINE } from './EncounterDistance.tsx';
+import { EncounterRun, type EncounterRunProps } from './EncounterRun.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -417,6 +418,88 @@ describe('Distance (EN3b)', () => {
     expect(await screen.findByText('The distance is a whole number, 0 or more.')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Encounter, stage 1 of 2: How far' })).toBeTruthy();
     expect(answers()).toEqual([]);
+  });
+});
+
+/** Distance with a surprised roll (es-1): 1d6 × 10 when someone is surprised, beside the mode's own roll. */
+const DISTANCE_S: EncounterStep = { ...DISTANCE, distance: { unit: 'feet', average: 45, step: 10, whenSurprised: { average: 30, step: 10 } } };
+
+describe('Distance after a surprise (ET4; es-1; 78-2)', () => {
+  /** Answers Surprise with the given button and waits for the Distance sheet. */
+  async function surprisedBy(tap: ReturnType<typeof userEvent.setup>, button: string, n = 2, of = 3) {
+    await tap.click(within(sheet()).getByRole('button', { name: button }));
+    await screen.findByRole('dialog', { name: `Encounter, stage ${n} of ${of}: How far` });
+  }
+
+  // Purpose (es-1): after "Party surprised", the other side's or Both, the field opens at the surprised roll's average,
+  // steps by its multiplier, and the quiet line says it is the surprised roll's.
+  it.each([['Party'], ['Lurkers'], ['Both']])('opens at the surprised roll after %s', async (button) => {
+    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
+    await surprisedBy(tap, button);
+    expect(field().value).toBe('30');
+    expect(within(sheet()).getByText(DISTANCE_SURPRISED_LINE)).toBeTruthy();
+    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
+    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
+    expect(field().value).toBe('40');
+  });
+
+  // Purpose (es-1): with Neither, with Surprise skipped, or with Surprise after Distance, the field opens as built.
+  it('opens as built after Neither, a skipped Surprise, or a Surprise still to come', async () => {
+    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
+    await surprisedBy(tap, 'Neither');
+    expect(field().value).toBe('45');
+    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
+    cleanup();
+    const skipped = run([SURPRISE, DISTANCE_S, INITIATIVE]);
+    await surprisedBy(skipped.user, 'Close');
+    expect(field().value).toBe('45');
+    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
+    cleanup();
+    run([DISTANCE_S, SURPRISE]);
+    expect(field().value).toBe('45');
+    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
+  });
+
+  // Purpose (es-1): with no surprised roll in the pack, "Party surprised" leaves the field as built.
+  it('opens as built after Party with no surprised roll', async () => {
+    const { user: tap } = run([SURPRISE, DISTANCE, INITIATIVE]);
+    await surprisedBy(tap, 'Party');
+    expect(field().value).toBe('45');
+    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
+  });
+
+  // Purpose (critique finding 2): Back to Surprise and a changed answer reopen Distance at the other roll's average.
+  it('reopens at the other average when Back changes the surprise answer', async () => {
+    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
+    await surprisedBy(tap, 'Party');
+    expect(field().value).toBe('30');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
+    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
+    await surprisedBy(tap, 'Neither');
+    expect(field().value).toBe('45');
+    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
+    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
+    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
+    await surprisedBy(tap, 'Both');
+    expect(field().value).toBe('30');
+    expect(within(sheet()).getByText(DISTANCE_SURPRISED_LINE)).toBeTruthy();
+  });
+
+  // Purpose (critique finding 2): a number the GM typed is kept when Back changes the surprise answer, and logged.
+  it('keeps a typed number when Back changes the surprise answer', async () => {
+    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
+    await surprisedBy(tap, 'Party');
+    await tap.clear(field());
+    await tap.type(field(), '70');
+    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
+    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
+    await surprisedBy(tap, 'Neither');
+    expect(field().value).toBe('70');
+    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
+    expect(within(sheet()).queryByText(DISTANCE_SURPRISED_LINE)).toBeNull();
+    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await screen.findByRole('dialog', { name: 'Encounter, stage 3 of 3: Who goes first' });
+    expect(distanceAnswers()).toEqual([[70, 'feet', false]]);
   });
 });
 
