@@ -32,6 +32,8 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 | dxa-8 | **One sitting for the dungeon turn and the maps**; two specs follow. | Card, 10 Dec 03:43 UTC | — |
 | dxa-9 | **The GM can move the party to any place from any place**: any square of any level, any room, any place of any Area, explored or not. Drawn (proposal for the sitting): hold the marker and drop it anywhere, or pick a place in Move on's Somewhere else…; it moves at once with Undo, spends no feet and passes no time unless the GM adds it. | "gm needs to be able move the party to any location from any location" (10 Dec 12:16 UTC) | 82-9 |
 | dxa-10 | **How the fog clears (⚑ 1):** in corridors and open ground the party sees only as far as its light or dark sight reaches, and the file's walls block sight; a room clears whole as soon as the party enters it, whatever its size (they search it and see every corner at once). So the pack marks each room's outline on its level's map (the Pack Creator's side file until the format is ruled). | "in hallways they see only as far as light/darkvision allows. in a room, they can see the room no matter the size (assume they are searching the room and quickly see every corner" (10 Dec 13:16 UTC, on the card) | 82-2, 82-6 |
+| dxa-11 | **The raiding-keep adventure is the test dungeon:** the Pack Creator turns its level maps into VTT files with side files (doors, secret doors, windows, stairs, rooms) and finishes the pack; no new pack field until this sitting rules. The method was approved on level 3's overlay. | "adjust the pack creator skill to make vtt from dungeon maps (square grids) and to complete the [raiding-keep adventure] pack to use it as our test" (10 Dec 03:45 UTC); "It can start now" (03:48 UTC) | — |
+| dxa-12 | **Who moves the party:** the GM can always move the party marker. The caller may drag a path on the players' map and tap "Ask the GM"; the GM's card offers Move, Not now and Show on map; nothing moves until the GM taps Move (as sl-1). Frame 82-10. | "gm can always move the party, caller can drag the path and prompt gm for approval" (10 Dec, sitting A) | — |
 
 ## Proposed (each waits for Francis)
 
@@ -53,9 +55,9 @@ Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/m
 | # | Question | Recommended |
 |---|---|---|
 | ⚑ 1 | Ruled: dxa-10 | — |
-| ⚑ 2 | Who moves the marker: the GM only, or the caller too (as sl-1, an ask the GM accepts) | The GM only, for now |
+| ⚑ 2 | Ruled: dxa-12 | — |
 | ⚑ 3 | Search uses the turn (the GM taps Next turn after) or costs nothing on the clock | Uses the turn, as the book says |
-| ⚑ 4 | The Pack Creator converts the raiding-keep adventure's level maps first, as the test dungeon | Yes, after the format ruling |
+| ⚑ 4 | Ruled: dxa-11 | — |
 | ⚑ 5 | Each finding of the `impeccable critique` on page 82, by number | On the page |
 
 Docs to update (after the rulings): 03 (who moves, who reveals), 04 (the party's square, explored squares, revealed areas, tries per door), 05 (Expeditions: the dungeon turn, maps, Activities), 06 (the GM's place page, the map pop-up, the players' map, Components), 07 (a map's VTT file, levels, ways on a map, secret ways, a mode's door, listen, search and trap rules, a place's traps), 11 (G-235, G-31), 09 (lines in `docs/09-new/claude-project-thread-ryx031.md`).
