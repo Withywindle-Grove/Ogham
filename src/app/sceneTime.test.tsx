@@ -26,6 +26,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
+import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -589,6 +590,54 @@ describe('the time strip (M5 step 5)', () => {
     await waitFor(() => expect(clock().seconds).toBe(0));
     expect(await screen.findByText('Put the clock back')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  // Purpose (dc-3, DC4 #887; review S4; 80-C1, C2): in a mode that steps by the day, with a camp up and its night
+  // check answered, Next day shows the new day at the tap (the heading, the date line, and the toast in the heading's
+  // words) after one read of the night checks and before the database answers; the travel day it starts is sent with
+  // the move, so when the database answers the clock is a day on, the camp applied, and the group's new travel day
+  // started.
+  it("shows Next day's new day at the tap, and the travel day and the camp follow with the answer", async () => {
+    const { gm, campaign, clock } = table();
+    const pack = JSON.parse(fenTrek) as Record<string, Record<string, unknown>[]>;
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-11-03T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
+    for (const [list, kind] of [['rulesSets', 'rulesSet'], ['items', 'item'], ['lightTypes', 'lightType'], ['tables', 'table']] as const) {
+      for (const data of pack[list] ?? []) world.tables.library_entries.push({ id: `entry-${kind}-${String(data.id)}`, pack_id: 'pack-fen', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
+    }
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
+    const live = <T extends { undone?: unknown }>(rows: T[]) => rows.filter((r) => r.undone !== true);
+    const user = await openGmScene(gm);
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+    await waitFor(() => expect(live(world.tables.travel_groups).map((r) => r.day)).toEqual([0]));
+    const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
+    await user.click(await quick('Make camp'));
+    await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
+    await user.click(await quick('Encounter check'));
+    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Prowlers, now' }));
+    await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    const reads: string[] = [];
+    vi.spyOn(world.db, 'from').mockImplementation(((name: string) => {
+      reads.push(name);
+      return from(name);
+    }) as never);
+    const release = holdRpc('advance_clock');
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(await screen.findByRole('heading', { name: /^The Mustering Field, day 2/ })).toBeTruthy();
+    expect(screen.getByText('Day 2')).toBeTruthy();
+    expect(await toastUndo('The Mustering Field, day 2.')).toBeTruthy();
+    expect(screen.queryByText('The night check first, then Next day again')).toBeNull();
+    expect(reads.filter((t) => t === 'check_results')).toHaveLength(1);
+    expect(clock().seconds).toBe(0);
+    expect(live(world.tables.camps)[0]!.applied_at).toBeNull();
+    release();
+    await waitFor(() => expect(clock().seconds).toBe(24 * 3600));
+    await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).not.toBeNull());
+    await waitFor(() => expect(live(world.tables.travel_groups).map((r) => r.day)).toEqual([1]));
+    expect(screen.getByRole('heading', { name: /^The Mustering Field, day 2/ })).toBeTruthy();
     vi.restoreAllMocks();
   });
 });
