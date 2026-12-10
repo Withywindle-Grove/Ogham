@@ -9,3 +9,5 @@
 - 2026-12-10 — [adventure] Move on in a dungeon mode opens the big map for drag and drop (dxa-16) — Francis, sitting A.
 - 2026-12-10 — [adventure] Players choose their own turn action; This turn pops up for the GM when all are ready, and a button shows it filling in; the place page's left column keeps the words, as in the point crawl (dxa-17) — Francis, sitting A.
 - 2026-12-10 — [ui] The dungeon place page shows the marching order (dxa-18); a Key button pops up the map key (dxa-19) — Francis, sitting A.
+- 2026-12-10 — [ui] Dungeon page names and layout (dxa-20): the GM's tile is "Player Actions"; the marching order uses the standard card (la-13); Key and Reveal… are icon buttons in the map's level row; Next turn at the sheet's right; the player's action sheet asks only for the action and a description to the GM; all design standards apply to the final page — Francis, comments on page 82.
+- 2026-12-10 — [adventure] Players can view other dungeon floors, each only after the party's first visit or the GM's reveal of it (dxa-21) — Francis, comment on page 82.
