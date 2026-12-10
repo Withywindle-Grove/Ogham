@@ -12,7 +12,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { rowOf, whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { setHp, splitHpChange } from '../modules/characters/hp.ts';
 import { wentBackWords } from './tapShown.tsx';
 import { addStatus } from '../modules/expedition/statusPlay.ts';
 import { loadMarchingOrders } from '../modules/expedition/marchingPlay.ts';
@@ -257,10 +257,14 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     }
   }
 
-  /** A good rest's heal (D19: offered, one confirm): each ticked character's HP up by the amount, to their most. */
+  /**
+   * A good rest's heal (D19: offered, one confirm): each ticked character's HP up by the amount, to their most, by the
+   * one rule (FX3-13): with no maximum the whole amount, and never lower than it was.
+   */
   async function healAll(healed: CampMember[], amount: number) {
     for (const m of healed) {
-      const to = Math.min(m.hpMax ?? 0, (m.hpCurrent ?? 0) + amount);
+      const max = m.hpMax ?? null;
+      const to = splitHpChange({ hp: m.hpCurrent ?? max ?? 0, max, bonus: 0, change: amount }).hp;
       const character = { id: m.id, campaignId: campaign.id, ownerType: 'user' as const, ownerUserId: m.ownerUserId, approval: 'approved' as const, archived: false };
       const result = await runCommand(registry, db, user, setHp, { character, hpCurrent: to });
       // Ruling 1's sentences, once the answer is in (P7b ⚑ 4).

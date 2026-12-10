@@ -31,7 +31,7 @@ import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoChange, undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { rowOf, whyNotUndone } from './undoWords.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
 import { wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
@@ -3673,10 +3673,13 @@ function FullRestPanel({
             start={1}
             healing
             onConfirm={async (amount, heal) => {
-              const was = healing.hpCurrent ?? healing.hpMax ?? 0;
-              const hp = heal ? (healing.hpMax === null ? was + amount : Math.max(was, Math.min(healing.hpMax, was + amount))) : was - amount;
+              // The one rule (FX3-13): a heal stops at the most and never lowers; damage takes bonus hit points first.
+              const held = bonusHpNow(healing.bonusHp, clockNow)?.amount ?? 0;
+              const after = splitHpChange({ hp: healing.hpCurrent ?? healing.hpMax ?? 0, max: healing.hpMax, bonus: held, change: heal ? amount : -amount });
+              const hp = after.hp;
               setHealing(null);
-              const saved = await runCommand(registry, db, user, setHp, { character: healing.ref, hpCurrent: hp });
+              const bonusLeft = after.fromBonus > 0 ? { bonusLeft: after.bonus } : {};
+              const saved = await runCommand(registry, db, user, setHp, { character: healing.ref, hpCurrent: hp, ...bonusLeft });
               // Ruling 1's sentences, once the answer is in (P7b ⚑ 4).
               if (!saved.ok) show({ text: wentBackWords(saved), error: true });
               else
