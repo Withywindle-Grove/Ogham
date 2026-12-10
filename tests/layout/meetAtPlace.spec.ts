@@ -72,7 +72,7 @@ for (const size of [
       test('one person: the card and the first sheet', async ({ page }) => {
         await openWreck(page, 'carries');
         await start(page).click();
-        const sheet = page.getByRole('dialog', { name: /An encounter, 1 of / });
+        const sheet = page.getByRole('dialog', { name: /Encounter, stage 1 of / });
         await expect(sheet).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-sheet-${size.width}-${scheme}.png` });
         await page.keyboard.press('Escape');

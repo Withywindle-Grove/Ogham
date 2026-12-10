@@ -101,9 +101,10 @@
   margin: 0;
 }
 
-/* The foot: the page count at its left, the pop-up's own button at its right (B6: "Page 1 of 3"; P3: ‹ 1 of 4 ›). */
+/* The foot: the page count at its left, the pop-up's own button at its right (B6: "Page 1 of 3"; P3: ‹ 1 of 4 ›); with
+   one page, the button alone at the right (cef-7; 78-3), the count's own margin keeping it at the left otherwise. */
 .spread-pages__foot {
-  justify-content: space-between;
+  justify-content: flex-end;
 }
 
 .spread-pages__count {
