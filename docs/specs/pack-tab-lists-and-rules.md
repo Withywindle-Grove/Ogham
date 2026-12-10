@@ -7,12 +7,12 @@ intents: docs/intents/pack-tab-2026-12-10.md
 tickets: (filed after `/to-tickets`)
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10: the tablet frames by Francis (85-G1 pt-22; 85-P2 pt-47; 85-B1, 85-C1 pt-52; the page pt-53), the phone frames 85-P1 and 85-P2 by Claude after the audit. This loop builds 85-A1, 85-A2, 85-B1, 85-B2, 85-C1, 85-G1, 85-G2, 85-G3, 85-N, 85-P1, 85-P2, and the picks 85-J (J2), 85-K (K1), 85-M (M1). The PC does not differ from the tablet
 when: written now; **no ticket thread starts until the Magic tab loop (9a) is merged to `main`** (Francis's order of 8 Dec: 9 the Magic tab, then 10 the Pack tab); the bento also waits for the look of the app loop (#896 to #898) on `main`
-migrations: one (Home One): the pins column takes a third kind, `item` (pin-2's check widened; nothing dropped)
+migrations: none (item pins are built: `inventory.pin`, `pinItem` in `src/modules/inventory/inventory.ts`, the line's `pinned`)
 ---
 
 # Spec: the Pack tab, lists and rules (loop 10a)
 
-The Pack tab today is one long list: the load and its bar first, the groups by where things are carried, the Party stash as a row, the items waiting for the GM as a card, and Add item on the foot (`src/app/PackScreen.tsx`, `PackTab`). It cannot sort. A container cannot fold. Nothing can be pinned but spells and traits. A player cannot read the setting's equipment chapter in the app, or browse an equipment list. This loop rebuilds the tab as page 85 draws it: the list at the left with column heads that sort, each container its own box that folds, a pin star on every row, tiles at the right, the item's sheet with Move to as a button group, Add item from every loaded pack, and the equipment rules and lists word for word. Making items, giving, revealing magic, dividing the stash and the purse are loop 10b; the load in detail is 10c; item condition is 10d.
+The Pack tab today is one long list: the load and its bar first, the groups by where things are carried, the Party stash as a row, the items waiting for the GM as a card, and Add item on the foot (`src/app/PackScreen.tsx`, `PackTab`). It cannot sort. A container cannot fold. A thing can be pinned only from its sheet. A player cannot read the setting's equipment chapter in the app, or browse an equipment list. This loop rebuilds the tab as page 85 draws it: the list at the left with column heads that sort, each container its own box that folds, a pin star on every row, tiles at the right, the item's sheet with Move to as a button group, Add item from every loaded pack, and the equipment rules and lists word for word. Making items, giving, revealing magic, dividing the stash and the purse are loop 10b; the load in detail is 10c; item condition is 10d.
 
 Every example is invented (hard rule 2): Wenna Rook (magic-user, level 5), Saltmere Fen; a quilted coat, a fen cloak, a plain silver ring, a storm lantern, a willow wand, a copper ladle, a backpack, a belt pouch, reed arrows and silver-tipped arrows in a quiver, an eel knife, a flask of oil.
 
@@ -157,7 +157,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 - **A container's fold summary**: its count and its first names ("2 items: Chalk, Rushlights ×4"); its readers: the folded box (85-A1) and the phone (85-P1).
 - **The heaviest three**: the three heaviest things the character carries, a container weighed with all in it as one thing (B4, ruled), ties by name.
 - **A carrier limited by count and kind** (G-280): `container.capacityCount` and `container.holds` are read now, for the quiver's "arrows only, 22 of 24" and for Move to's "cannot take it" reason. G-280's row closes in part.
-- **Item pins.** A pin of kind `item`, keyed by the inventory line's key (B2, ruled: this one thing). `readPins` (`src/modules/characters/playState.ts`) and `PinKind` take the third kind; `pinToAtHand` (`src/modules/characters/pins.ts`) accepts it; a pin whose line is gone is ignored by the readers, as pin-2 rules. Its readers: the Pack tab's At hand group, the Player tab's At hand list, `livePins`.
+- **Item pins** are built: the line's `pinned`, set by `inventory.pin` (`pinItem`, `src/modules/inventory/inventory.ts`), with Undo, as the item's sheet does today (`src/app/ItemSheet.tsx`); a pin leaves with the item (B2, ruled: this one thing). This loop adds the star on every row, which runs the same command. Its readers: the Pack tab's At hand group and the Player tab's At hand (`PackScreen`'s At hand only view).
 - **Add item's table.** A pure reader of every attached pack's items that match the search, the packs ticked and the type: one row an item, its pack's name, its cost as words, its weight, and "you have N" from the character's lines. It replaces Add item's one-pack list; the creation variant (`ShopMode`, `src/app/StartingGear.tsx`) keeps its shop.
 - **The places an added thing can go**: At hand, Carried loose, Worn where the item has a worn slot, each container that can take it. The one chosen first (B5, ruled) is the first container whose `holds` takes the item's type, else Worn for an item with an armour or worn slot, else Carried loose.
 - **The equipment chapter.** A pure reader over the built chapter tree (`src/modules/library/settingChapters.ts`) and rule text (`readRuleText`): every rule a pack marks as gear's rules (B1), the setting's first, then other packs' under their names; headings as contents.
@@ -176,10 +176,6 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 - **Words** follow the voice guide (06): "Name", "Weight", "At hand", "Worn and in hand", "Carried loose", "Tiny things", "In use", "Holds 63 of 400", "Load and movement", "Heaviest", "Purse", "Party stash", "Stash", "Made by you", "1 waiting", "Equipment rules", "Equipment lists", "Move to", "Empty", "All packs ▾", "Into the backpack ▾", "Not here? Make an item…", "You have 1". The pack's words stay the pack's.
 - **Sizes** (mt-35): the sheets of this loop take the larger reading size; the final draft's impeccable audit checks them.
 
-### The database (seam D; Home One)
-
-- **One migration**: `character_play.pins`'s check (pin-2, `20261115170000_dec13_c8_pins.sql`) takes `item` as a third kind; nothing else changes, nothing is dropped. The command `pinToAtHand` and the permission cases (`src/testing/permissionCases.ts`) gain the item case. The ticket that writes it goes to Home One.
-
 ### Pack format (07) and the pack checker (none: data and logic only)
 
 - One new optional mark (B1): on any rule text (a chapter, a rules part, a rules set's section), naming it as gear's rules. `pack:check` notes an unknown value. Pack pass 2 sets it in every live pack.
@@ -191,10 +187,9 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 ## Testing Decisions
 
 - A good test reads what a person sees (words, roles, order, measured boxes in a real browser), never how a part is built inside. Each test's purpose is written first as a plain sentence. No real book's words, names or numbers (hard rule 2): invented packs only.
-- **Seam A, the pure readers** (Vitest, in `src/modules/inventory/`, beside `carrierLoad.test.ts`): the view model's groups in order with pins, containers, a quiver of two kinds, tiny things; sorting by name and weight both ways, "small" and stacks; a fold summary; the heaviest three with ties; `capacityCount` and `holds`; item pins read and a gone line ignored; Add item's rows across three packs with "you have N"; the places for an added thing; the equipment chapter's sections in order with another pack's after; the lists by type. Prior art: `packHelpers.test.ts`, `packTiny.test.tsx`, `loadSummary.test.tsx`, `src/modules/library/gmReference.test.ts`, `src/modules/characters/pins.test.ts`.
-- **Seam B, the drawn screens** (Testing Library): the head; the column heads sort and keep; a container folds and keeps; the pin star pins and the thing shows At hand on both tabs; the quiver's In use; each tile's value and tap; Move to's group, the marked place, Undo, a place that says why; the leaving fill's buttons; Empty with Undo; Add item's search, packs, type, table, "You have 1", the foot's place, no coin taken; the Equipment rules contents; the lists and the packs sheet; the Player tab's Load tile. Prior art: `src/app/packTabStore.test.tsx`, `itemPopup.test.tsx`, `packCount.test.tsx`, `burdenTile.test.tsx`, `src/app/magicTabPin.test.tsx`.
+- **Seam A, the pure readers** (Vitest, in `src/modules/inventory/`, beside `carrierLoad.test.ts`): the view model's groups in order with pins, containers, a quiver of two kinds, tiny things; sorting by name and weight both ways, "small" and stacks; a fold summary; the heaviest three with ties; `capacityCount` and `holds`; Add item's rows across three packs with "you have N"; the places for an added thing; the equipment chapter's sections in order with another pack's after; the lists by type. Prior art: `packHelpers.test.ts`, `packTiny.test.tsx`, `loadSummary.test.tsx`, `src/modules/library/gmReference.test.ts`, `src/modules/characters/pins.test.ts`.
+- **Seam B, the drawn screens** (Testing Library): the head; the column heads sort and keep; a container folds and keeps; the row's pin star pins (the built `inventory.pin`) and the thing shows At hand on both tabs; the quiver's In use; each tile's value and tap; Move to's group, the marked place, Undo, a place that says why; the leaving fill's buttons; Empty with Undo; Add item's search, packs, type, table, "You have 1", the foot's place, no coin taken; the Equipment rules contents; the lists and the packs sheet; the Player tab's Load tile. Prior art: `src/app/packTabStore.test.tsx`, `itemPopup.test.tsx`, `packCount.test.tsx`, `burdenTile.test.tsx`, `src/app/magicTabPin.test.tsx`.
 - **Seam C, the layout suite** (real browser, WebKit): page 85's built frames at 1180 and 375 px, light and dark, with a 45-letter item name, a backpack of 20 things, 999 arrows and an empty pack; the tiles in view while the list scrolls; 44 px targets; the load bar's four blocks and the leaving fill visible in both modes. Prior art: `tests/layout/k29-pack-rows.spec.ts`, `tests/layout/gm-view-pack.spec.ts`, `tests/layout/packCount.spec.ts`, `tests/layout/gallery.spec.ts`.
-- **Seam D, the database** (Home One, `npm run test:db`): an `item` pin is kept; a fourth kind is refused; the limit of 24 holds. Prior art: the pins tests of pin-2.
 
 ## Out of Scope
 
@@ -209,7 +204,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 
 ## Further Notes
 
-**Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): four existing seams, no new one: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (one migration, Home One).
+**Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): A the pure readers, B the drawn screens, C the real-browser layout suite. Seam D (the database) was agreed for an item-pin migration; the pin turned out to be built (`inventory.pin`), so this loop writes no migration and D has no test.
 
 **Sitting B** (ruled by Francis 2026-12-10, 21:24 to 21:26 UTC, one card each):
 
@@ -220,6 +215,6 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 - **B5, where an added thing goes first.** RULED by Francis 2026-12-10, 21:25 UTC (card "Where the pack suggests", against the lean): the pack's data decides: a container whose `holds` takes the item's type (arrows to the quiver), then Worn for armour and worn things (the item's slot), else Carried loose.
 - **B6, the load bar's other readers.** RULED by Francis 2026-12-10, 21:26 UTC (card "Yes, everywhere"): the bar is one part, so creation's Gear step and the full sheet take the M1 look too; the ticket shows each moved picture.
 
-**Order** (for `/to-tickets`): the migration and item pins first (Home One), then the readers (view model, sort, folds, G-280, Add item's table, chapter, lists), then the parts (load bar, J2 group, leaving fill), then the tab, then the sheets (item, container, Add item, rules, lists, packs), then the Player tab's Load tile. The bento uses the look of the app loop's tile parts, so it waits for that loop on `main`.
+**Order** (for `/to-tickets`): the readers (view model, sort, folds, G-280, Add item's table, chapter, lists), then the parts (load bar, J2 group, leaving fill), then the tab, then the sheets (item, container, Add item, rules, lists, packs), then the Player tab's Load tile. The bento uses the look of the app loop's tile parts, so it waits for that loop on `main`.
 
 **Fragile.** The load bar part is read on five screens: their pictures move together. `ItemSheet` is read At hand too. The ticket that changes either lists every moved picture.
