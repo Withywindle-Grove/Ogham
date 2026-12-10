@@ -47,19 +47,14 @@ export function countedName(name: string, count?: string | null): string {
   return /\d*d\d/i.test(count) ? `${name}, ${count}` : `${name} ×${count}`;
 }
 
-/** The count alone, where the row drops its name (fxl-6): "×12"; a dice count as it is, "1d4". */
-const countAlone = (count: string): string => (/\d*d\d/i.test(count) ? count : `×${count}`);
-
 /**
  * One detail row: the whole row is one button, "<name>: read it", that opens the detail's pop-up. `short` draws the
  * short form: the name and that one quiet line, no stat line (finding 9). A character the packs give no stat block
  * shows the name alone; the pop-up says why (Francis, 2026-11-26, PR #111). An item's line is its weapon's figures,
- * then its rule; with no rule, its own fields' line as before (fxl-7). `alone` draws the Count alone variant (fxl-6;
- * page 67, 67-3 B): the name dropped, the count and the line kept ("×12"), its spoken name still the thing's ("Lamp
- * oil, 12: read it"); with no count, the rule alone; with no count and no rule, the name stays (over the figures,
- * if any), so the row says what it is.
+ * then its rule; with no rule, its own fields' line as before (fxl-7). The row always reads its name and count, under
+ * a piece whose words are only its name too ("Lamp oil ×12"; fx3-13, page 77, 77-G1, replacing 67-3 B's count alone).
  */
-export function BookDetailRow({ detail, short, under, alone = false }: { detail: BookDetail; short?: string; under?: ReactNode; alone?: boolean }) {
+export function BookDetailRow({ detail, short, under }: { detail: BookDetail; short?: string; under?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { uses } = detail;
   const figures = [...(detail.figures ?? []), ...(detail.rule ? [] : detail.shown.line)];
@@ -73,21 +68,14 @@ export function BookDetailRow({ detail, short, under, alone = false }: { detail:
       {detail.rule && <span className="book-detail__rule">{detail.rule}</span>}
     </>
   );
-  // No count and no rule: the name stays, even over a weapon's figures (fxl-6; spec fixes-loop, FX1).
-  const dropName = alone && !short && uses === undefined && (!!detail.count || !!detail.rule);
-  const spoken = dropName && detail.count ? `${detail.name}, ${detail.count}` : detail.name;
   return (
     <>
-      <button type="button" className="book-detail" aria-haspopup="dialog" aria-label={`${spoken}: read it`} onClick={() => setOpen(true)}>
+      <button type="button" className="book-detail" aria-haspopup="dialog" aria-label={`${detail.name}: read it`} onClick={() => setOpen(true)}>
         <span className="book-detail__text">
-          {!dropName ? (
-            <span>
-              <span className="book-detail__name">{countedName(detail.name, detail.count)}</span>
-              {detail.kind && <span className="book-detail__quiet">{`, ${detail.kind}`}</span>}
-            </span>
-          ) : (
-            detail.count && <span className="book-detail__name">{countAlone(detail.count)}</span>
-          )}
+          <span>
+            <span className="book-detail__name">{countedName(detail.name, detail.count)}</span>
+            {detail.kind && <span className="book-detail__quiet">{`, ${detail.kind}`}</span>}
+          </span>
           {under}
           {line}
         </span>
@@ -101,11 +89,11 @@ export function BookDetailRow({ detail, short, under, alone = false }: { detail:
 /**
  * One row of a place's card as piece A places it (sf-6b; page 44, DT1): a full row, the short row (the name and its
  * quiet line), or a line the packs lack, said in its place with the count and no tap. `under`: a line under the name
- * (a person's Carries line on a phone, page 50, finding 5). `alone`: a full row in the Count alone variant (fxl-6).
+ * (a person's Carries line on a phone, page 50, finding 5).
  */
-export function BookHandRow({ row, under, alone = false }: { row: HandRow<BookDetail>; under?: ReactNode; alone?: boolean }) {
+export function BookHandRow({ row, under }: { row: HandRow<BookDetail>; under?: ReactNode }) {
   if (row.form === 'missing') return <span className="book-detail__missing">{countedName(row.words, row.count)}</span>;
-  return <BookDetailRow detail={{ ...row.detail, count: row.count }} short={row.form === 'short' ? row.words : undefined} under={under} alone={alone && row.form === 'full'} />;
+  return <BookDetailRow detail={{ ...row.detail, count: row.count }} short={row.form === 'short' ? row.words : undefined} under={under} />;
 }
 
 /**

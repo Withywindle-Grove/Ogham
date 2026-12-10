@@ -2193,9 +2193,10 @@ if (p1Page && p1Head) {
 //                ×999 and a creature no attached pack has. The crate is shown (no label over its row since fxl-2).
 //                With &sf8 too, the Crate's lamp oil ×8 and the Bronze ring are the pack's items, on their hoards' pieces.
 //   &fx1=1       with details=1 (fixes loop FX1, #655; page 67, 67-3, 67-4, 67-10, 67-11 B): in the crate's place a
-//                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row drops the name,
-//                fxl-6), and a Crate of six flasks of marsh-fire, a weapon with Damage and Range and its words in
-//                `notes` (fxl-7); both shown. `&fx1=messy`: the lamp oil ×999, and the flask a long name and long notes.
+//                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row keeps the name,
+//                "Lamp oil ×12", fx3-13), and a Crate of six flasks of marsh-fire, a weapon with a bonus of +1 (77-G1's
+//                stand-in, fx3-9), Damage and Range and its words in `notes` (fxl-7); both shown. `&fx1=messy`: the
+//                lamp oil ×999, and the flask a bonus of +999, a long name and long notes.
 //   &eb5=1|messy with details=1 (EB5, #802; 69-14 B and D): the hold's creature, a coil of rope and Old Harl's block
 //                named from the setting ("river-rules:…"); the hold's line with its own hit points (9; `messy`: a long
 //                name, ×999 and 999); a Loft whose creature is of a pack not attached, which draws no row.
@@ -2459,7 +2460,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           'reed-marsh-fire',
           fx1Messy ? 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick' : 'Flask of marsh-fire',
           {
-            weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'] },
+            weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'], magicBonus: fx1Messy ? 999 : 1 },
             notes: fx1Messy
               ? 'Thrown and lit, it bursts where it lands and burns for two rounds; water does not put it out, and anyone standing in the burning ground at the start of their turn takes the damage again until they leave it or the fire dies.'
               : 'Thrown and lit, it bursts where it lands and burns for two rounds.',
