@@ -1,0 +1,59 @@
+---
+status: pending
+milestone: Dungeon exploration (loop 11; DX-1 the dungeon turn and DX-4 maps to VTT, one sitting)
+absorbed-into: —
+supersedes: —
+---
+
+# Dungeon exploration, sitting A (2026-12-10)
+
+Intent: `docs/intents/dungeon-exploration-2026-12-10.md`. Mockup: `docs/design/mockups/december/82-dungeon-exploration-sitting-a.html`. Notes of the sweep and the proposed loops: the private notes repository, `scratch/dungeon-exploration/loop-proposal.md`. Read with: s17 (dungeon movement as information), DG4, DG12, DG13 (`m5-dungeon-2026-10-30.md`), pg-1 (the map card, page 11), fx3-6 (the GM's map key, page 77-C), la-7 and la-13 (page 79, the Scene's tiles), sl-1 (a player's Move on asks the GM), elb-6 and the encounter loop B ways (`locked`, `onlyAfter`, hidden ways), G-235, G-05, G-25, G-31, ha-4.
+
+## Facts checked (10 Dec)
+
+- A map is the pack's picture with numbered key points (`images[].keys`); `pins` are reserved; no grid, walls or doors (G-235; `src/modules/expedition/placeMap.ts`, `src/ui/MapParts.tsx`). `partyView` in `src/modules/expedition/mapView.ts` (open on the party's point) is used nowhere.
+- An Area's levels are child places, each with its own map (07, Adventure packs); ways between places carry `locked`, `onlyAfter` and hidden states (encounter loop B; `src/modules/expedition/moveOnWays.ts`).
+- The setting's dungeon mode in `classic-advanced-2` 0.7.2 has the four steps of the turn, its wandering check, and `movement` per turn with a familiar formula. Nothing in `src/` reads `movement.perStep` or `familiarFormula` (only `src/modules/expedition/fixtures.ts`).
+- Doors, listening, searching and traps are reference text (the GM reference's Dungeons panel; the players' Activities card). Turn activities ("Act…") are parked (DG12).
+- A virtual-tabletop map file (`.uvtt`, `.dd2vtt`, `.df2vtt`: one format, named for the tool) is JSON: the picture as base64, the grid's size in pixels, the map's size in squares, walls (lines that block sight), doors (portals, open or closed) and lights. It has no field for a secret door. Reading it needs no new package.
+- Francis, 4 Dec, on the raiding-keep adventure: its maps are to scale, 5 ft a square; its levels go up; inside it "switches from point crawl to dungeon crawl".
+
+## Ruled
+
+| # | Ruling | Francis | Frame |
+|---|---|---|---|
+| dxa-1 | **A dungeon map comes as a VTT file.** The Pack Creator turns each book map into one (picture, grid, walls, doors); the pack names the file per level, as it names a map's picture today; the GM adds it once from the device; the same reader takes a file made in a map tool. | Card, 10 Dec 03:37 UTC: "Book maps made into VTT files" | 82-7 |
+| dxa-2 | **Players see only what the party has explored**, plus what the GM reveals (a found map, a view from a tower, any story reason). | "Only what party explored plus option for gm to reveal additional areas (party finds a map, other areas are visible, tons of narrative reasons)." (10 Dec 03:41 UTC) | 82-2, 82-4, 82-6 |
+| dxa-3 | **Levels and the ways between them are modelled; "dungeon" is any such place.** A level may be above or below another; several ways may join two levels. | "We need to model different dungeon levels and the connections between them. Dungeon is a catch all term - the [raiding-keep adventure]'s levels go up not down and there are many ways between them." (10 Dec 03:41 UTC) | 82-2, 82-5 |
+| dxa-4 | **Secret doors and passages are hidden until found or revealed.** | "We need to consider how to reveal secret doors and passages as well." (10 Dec 03:41 UTC) | 82-3 |
+| dxa-5 | **One marker per group** on the map; a split party has one per group; marching order stays a list. | Card, 10 Dec 03:41 UTC | 82-1, 82-2 |
+| dxa-6 | **The map shows the feet left this turn and warns past them; time moves only on the GM's Next turn.** A move past the turn's feet is never blocked (hard rule 10). | Card, 10 Dec 03:42 UTC | 82-1, 82-2 |
+| dxa-7 | **Doors, listening, searching and traps join the dungeon turn** as GM prompts with the pack's chances. Unparks DG12 for these four. | Card, 10 Dec 03:42 UTC | 82-3, 82-8 |
+| dxa-8 | **One sitting for the dungeon turn and the maps**; two specs follow. | Card, 10 Dec 03:43 UTC | — |
+
+## Proposed (each waits for Francis)
+
+| # | Proposal | Frame |
+|---|---|---|
+| P-1 | **The turn tile reads the movement:** "Turn 14 · 60 of 100 ft left", from the group's slowest member at the pack's rate; the "Familiar" switch on the tile uses the pack's familiar rate for this turn. With no map the line still shows (the GM counts). | 82-1 |
+| P-2 | **The GM moves the marker in the map pop-up** (77-C grown): drag, or tap a square to walk there by the shortest open path; the path's feet show as it goes; Undo puts the marker back. The tile on the place page shows the marker; a tap opens the pop-up. | 82-1, 82-2 |
+| P-3 | **The marker sets the place:** a marker that stops inside a numbered room's square of the key makes that room the party's place (the left column follows), as Move on does today; corridors keep the level as the place. | 82-2 |
+| P-4 | **A secret door is a hidden way in the pack**, tied to a door of the VTT file; a Search that finds it, or the GM's eye, shows the door on every map and the way on Move on. | 82-3 |
+| P-5 | **The GM's Reveal…** in the map pop-up: reveal a room (by its number), a whole level, or what a found map shows; Hide again takes it back. Logged, with Undo. | 82-4 |
+| P-6 | **Stairs, ladders, shafts and lifts are ways on both maps:** the marker on one offers "Up to <level>" or "Down to <level>" in one tap; the map switches level with the marker. | 82-5 |
+| P-7 | **Listen, Search, Force, Pick a lock** are the turn's prompts: the GM picks who, the app shows the pack's chance and remembers each character's one try at each door or square; Hit / Miss as checks today. Search marks the turn as used (the pack's cost). | 82-3, 82-8 |
+| P-8 | **A trapped room asks when the party enters:** "The pit in 4 · springs on 1–3 on d8" with Sprung / Not sprung; the trap's words open from the line. | 82-8 |
+| P-9 | **Players' map:** the fog dark, the explored part and the marker; no key (fx3-6); no doors not found; their tile on the Scene opens it. | 82-6 |
+| P-10 | **Adding the file:** the GM picks the level's file; the app reads it and says what it found ("Grid 5 ft · 40 by 30 squares · 14 doors · 2 hidden by the pack") before it is saved. | 82-7 |
+
+## ⚑ To rule, one at a time
+
+| # | Question | Recommended |
+|---|---|---|
+| ⚑ 1 | How the fog clears: by the party's light and line of sight (the file's walls), room by room, or only by the GM | Light and line of sight (asked 10 Dec 03:45 UTC) |
+| ⚑ 2 | Who moves the marker: the GM only, or the caller too (as sl-1, an ask the GM accepts) | The GM only, for now |
+| ⚑ 3 | Search uses the turn (the GM taps Next turn after) or costs nothing on the clock | Uses the turn, as the book says |
+| ⚑ 4 | The Pack Creator converts the raiding-keep adventure's level maps first, as the test dungeon | Yes, after the format ruling |
+| ⚑ 5 | Each finding of the `impeccable critique` on page 82, by number | On the page |
+
+Docs to update (after the rulings): 03 (who moves, who reveals), 04 (the party's square, explored squares, revealed areas, tries per door), 05 (Expeditions: the dungeon turn, maps, Activities), 06 (the GM's place page, the map pop-up, the players' map, Components), 07 (a map's VTT file, levels, ways on a map, secret ways, a mode's door, listen, search and trap rules, a place's traps), 11 (G-235, G-31), 09 (lines in `docs/09-new/claude-project-thread-ryx031.md`).
