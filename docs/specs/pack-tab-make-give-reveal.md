@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams and sitting B wait for Francis (Further Notes)
+status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed; sitting B waits for Francis (Further Notes)
 loop: the Pack tab, loop 10b of four (pt-2): make, give, reveal, divide and the purse. Before it 10a the tab, lists and rules; after it 10c encumbrance in detail, 10d item condition
 parent: #1012
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1, pt-10, pt-25, pt-30, pt-38, pt-39, pt-46, pt-48 (⚑ 5, ⚑ 6), pt-53). Read with them: K22 (the Reveal pop-up, k22-4), pk-2, pk-3 (Take from the stash), the one-off rulings of 2026-10-23 and 2026-10-24 (a player's one-off waits for the GM; the GM may edit it first), the deletion exceptions (09, Standing rulings), ds-2 (the eye toggle), mt-37 (the plain ✕)
@@ -7,7 +7,7 @@ intents: docs/intents/pack-tab-2026-12-10.md
 tickets: (filed after `/to-tickets`)
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10 (pt-53): 85-D1, 85-D2, 85-E1, 85-F1, 85-F1b, 85-F2, with the picks of 85-J (J2) and 85-K (K1). The PC does not differ from the tablet; the phone keeps the tablet's sheets one column wide (06, 375 px rules)
 when: written now; builds after spec 10a's tickets on its integration branch (this loop reads 10a's tiles and button group)
-migrations: one (Home One), if sitting B takes ⚑ B1's and ⚑ B3's leans: a one-off's "sent back" state with the GM's word, Divide as one database step, and a told fact hidden again
+migrations: one (Home One): Divide as one database step, and (if sitting B takes ⚑ B3's lean) a told fact hidden again
 ---
 
 # Spec: the Pack tab, make, give, reveal and divide (loop 10b)
@@ -29,9 +29,9 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 - The foot: where it goes ("Put in: Belt pouch", the same place button as Add item's, spec 10a) and **Send to the GM** (the accent). The GM's own goes in at once, into the campaign's homebrew as built.
 - A Notice at the top: "Your GM sees it first. Until then it waits under "Made by you" and counts in nothing." A waiting thing counts in no load, no list and no total (⚑ 5, ruled: as built).
 
-**The GM's sheet for a made thing** (pt-10; 85-D2). From the GM's Waiting for you and from the player's pack: the name, "Made by Wenna Rook, today. Waiting for you.", the facts line, the words, and three buttons: **Edit…** (the same form), **Send back…** (an optional word; ⚑ B1), **Approve** (the accent; it goes where the player chose). Undo on each.
+**The GM's sheet for a made thing** (pt-10; 85-D2). From the GM's Waiting for you and from the player's pack: the name, "Made by Wenna Rook, today. Waiting for you.", the facts line, the words, and three buttons: **Edit…** (the same form), **Send back…** (an optional word; it removes the thing, with Undo, B1), **Approve** (the accent; it goes where the player chose). Undo on each.
 
-**Made by you** (spec 10a's tile) lists what waits; a thing sent back shows there with the GM's word (⚑ B1).
+**Made by you** (spec 10a's tile) lists what waits. A thing sent back is gone; its player sees the GM's word once in a toast (B1).
 
 **Give** (the built Give to…, `inventory.move` and `inventory.giveAway`) keeps its sheet and takes the leaving fill (K1 Rose, spec 10a). Its list of who can take: the party's characters and the Party stash, as built. Retainers, followers and pack animals come later (Francis's goal 7).
 
@@ -70,8 +70,8 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 17. As a GM, I want my own made things to go in at once, so that I am not waiting on myself.
 18. As a GM, I want one sheet for a made thing with Edit, Send back and Approve, so that I decide in one place.
 19. As a GM, I want to edit a made thing before I approve it, so that I can fix its weight or value.
-20. As a GM, I want to send a made thing back with a word, so that the player knows why and can change it.
-21. As a player, I want to read the GM's word on a thing sent back, so that I can fix it.
+20. As a GM, I want to send a made thing back with a word, so that the player knows why.
+21. As a player, I want to read the GM's word once when a thing is sent back, so that I can make it again better.
 22. As a GM, I want Approve to put the thing where the player chose, so that nobody moves it after.
 23. As a GM, I want Undo on Approve and Send back, so that a wrong tap costs nothing.
 24. As a player, I want Give to list my party and the stash, so that I can hand a thing over in one tap.
@@ -123,7 +123,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 - **Make** uses the built `inventory.add` with a one-off (approval `pending` for a player; the GM's into the homebrew, as built). The new fields (value, the type's fields) ride the line's built item data.
 - **Approve** and **Edit** use the built `inventory.approve` (with its `edits`, widened to the form's fields).
-- **Send back** (⚑ B1): lean: a third approval state, `sent back`, with the GM's word, keeping the line (it counts in nothing, as `pending`); the player edits and sends again, or removes it. Needs the approval check widened (migration) and a command; its Undo puts it back to `pending`. The built Decline stays for the GM's console.
+- **Send back** (B1, ruled) is the built `inventory.decline`, which gains an optional word (the GM's reason) in its logged change; the player's device shows it once as a toast ("Your GM sent back Bone whistle: too light for a whistle that loud."). Undo is the built one (`UNDOABLE_DELETIONS`, `src/core/undo.ts`). No new state.
 - **Show a fact** uses the built `inventory.tell`. **Hide a told fact again** (⚑ B3) needs a command and its database twin of `tell_item` (migration): it takes the fact off `revealedFields`, logged; Undo shows it again.
 - **Divide** is one command, `stash.divide`, logged as one event, its Undo one reversing event (hard rule 4). It moves each thing to its person (as `inventory.move`) and each share of coin to each purse (as `purse.give`) in one database step (a function, migration), so a half-done division never shows. Permission: any member of the party on the party's stash, as Take (pk-2); the GM. A new row in `src/testing/permissionCases.ts` and in `public.logged_commands`.
 - Offline, Send, Approve and Divide wait in the built command queue and say so, as Take does (`stashToast.ts`).
@@ -146,7 +146,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 - **Seam A, the pure readers** (Vitest, in `src/modules/inventory/`): the form's fields by type and its checks; Copy from…; the spark for a hidden item before and after `magic` is told, a never-hidden magic item, the GM; the reveal rows' states; the division with 4 sharers, a Down one, a left one, a remainder, no coin, one thing to each, all to the stash. Prior art: `hiddenFacts.test.ts`, `itemTruths.test.ts`, `coinWords.test.ts`.
 - **Seam B, the drawn screens** (Testing Library): the make sheet from both doors, the type's fields, Send to the GM, the waiting tile; the GM's sheet's Edit, Send back with a word, Approve and Undo; the spark on the row and sheet before and after; the eye rows, a tap each way and Undo; Divide's groups, table, defaults and one Undo. Prior art: `src/app/k22Reveal.test.tsx`, `revealedCard.test.tsx`, `waitingPanel.test.tsx`, `stashToast.test.tsx`, `packCoin.test.tsx`.
 - **Seam C, the layout suite** (real browser, WebKit): 85-D1, 85-D2, 85-E1, 85-F1, 85-F1b, 85-F2 at 1180 and 375 px, light and dark, with a 45-letter name, ten sharers, 999 things; 44 px targets. Prior art: the pack layout specs under `tests/layout/` (`k29-pack-rows.spec.ts`, `packCoin.spec.ts`).
-- **Seam D, the database** (Home One, `npm run test:db`): Divide moves all or nothing and its Undo puts all back; a stranger cannot divide; hiding a told fact takes it from the player's copy (hard rule 5); a sent-back one-off counts in nothing and only its owner and the GM see the word. Prior art: the K22 tell tests, `supabase/tests/m3-health.test.ts` (logged commands).
+- **Seam D, the database** (Home One, `npm run test:db`): Divide moves all or nothing and its Undo puts all back; a stranger cannot divide; hiding a told fact takes it from the player's copy (hard rule 5); a sent-back one-off's word reaches only its owner and the GM. Prior art: the K22 tell tests, `supabase/tests/m3-health.test.ts` (logged commands).
 
 ## Out of Scope
 
@@ -158,15 +158,15 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 ## Further Notes
 
-**Seams** (to agree with Francis): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (Divide, Send back and hiding a fact again need database steps; Home One).
+**Seams** (agreed by Francis 2026-12-10, card "Yes, the four seams"): four existing seams: A the pure readers, B the drawn screens, C the real-browser layout suite, D the database (Divide and hiding a fact again need database steps; Home One).
 
 **Sitting B** (for Francis; one question at a time, each with a lean):
 
-- **B1, Send back.** Today the GM's Decline deletes a made thing. Lean: Send back keeps it, marked "sent back" with the GM's word on the Made by you tile; the player edits and sends again or removes it (a migration).
+- **B1, Send back.** RULED by Francis 2026-12-10, 21:34 UTC (card "Delete it, as Decline does", against the lean): Send back is the built Decline (`inventory.decline`): the made thing goes, its log keeps a full copy, Undo puts it back (a deletion exception, as built); the GM's optional word rides the change and the player sees it once in a toast.
 - **B2, a made thing's value.** Lean: the value is for the GM's eyes and the money loop; it shows on the item's sheet ("Value 2 silver") and counts in no total now.
 - **B3, closing an eye again.** Page 85 draws the eye toggle, which opens and shuts. Lean: the GM can shut a told fact again; the player's copy loses it (a migration for the database's twin of the tell).
 - **B4, Divide's leftover things.** Lean: a thing nobody is given stays in the stash (as drawn); no "deal them out" button now.
 
-**Order** (for `/to-tickets`): the database steps first (Home One: Divide, Send back, hide again), then the readers (form, spark, reveal rows, division), then the make sheet and the GM's sheet, then the spark's readers, then the eye rows, then Divide. It waits for spec 10a's button group and tiles on the integration branch.
+**Order** (for `/to-tickets`): the database steps first (Home One: Divide, hide again), then the readers (form, spark, reveal rows, division), then the make sheet and the GM's sheet, then the spark's readers, then the eye rows, then Divide. It waits for spec 10a's button group and tiles on the integration branch.
 
 **Fragile.** `markerOf` is read on five screens; `RevealPopup` on three. The tickets that change them list every moved picture.
