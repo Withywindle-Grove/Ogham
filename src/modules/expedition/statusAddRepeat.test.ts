@@ -22,7 +22,7 @@ async function add(w: RowWorld, characters: { id: string; campaignId: string; ow
 
 describe('+ Status, sent again with the same request id', () => {
   // Purpose: a retried + Status answers the status its first run put on, so the toast's Undo still has its row.
-  it.fails('answers the status the first run put on', async () => {
+  it('answers the status the first run put on', async () => {
     const w = rowWorld();
     w.fake.signInAs(w.gm.id);
     const requestId = crypto.randomUUID();
@@ -34,7 +34,7 @@ describe('+ Status, sent again with the same request id', () => {
 
   // Purpose: a retried add that stacked onto a running status answers that status, as its first run did, and adds
   // nothing more.
-  it.fails('answers the status the first run stacked onto', async () => {
+  it('answers the status the first run stacked onto', async () => {
     const w = rowWorld();
     w.fake.signInAs(w.gm.id);
     const stacking: NewStatus = { ...soaked, stacks: true };
@@ -47,7 +47,7 @@ describe('+ Status, sent again with the same request id', () => {
 
   // Purpose: on a retry too, a status a character had from an earlier request, left as it was, stays out of the
   // answer: only the other character's new one comes back.
-  it.fails("leaves out a status kept from before, on the first run and the repeat", async () => {
+  it("leaves out a status kept from before, on the first run and the repeat", async () => {
     const w = rowWorld();
     w.fake.signInAs(w.gm.id);
     await add(w, [wren(w)], soaked, crypto.randomUUID());
