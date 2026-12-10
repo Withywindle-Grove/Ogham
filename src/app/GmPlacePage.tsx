@@ -713,8 +713,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       )}
       {/* The foot: "+ Piece" and "+ Picture" at the left (the form in their place while open), the count and Hide all
           at the right; the form takes the whole line, so they stay in view under it. */}
-      {/* With Start encounter, on a phone the three stacked buttons share one row and the count has its own line (65-11 C). */}
-      <div className={`place-page__foot${meeting.button ? ' place-page__foot--meet' : ''}`}>
+      {/* Start encounter on a full row of its own above the foot, in the shape of Knowledge and Rules (fx3-4; 77-A1). */}
+      {meeting.button && <div className="place-page__meet">{meeting.button}</div>}
+      <div className="place-page__foot">
         {editing ? (
           <AddPiece
             key={`edit:${editing.id}:${editing.version}`}
@@ -734,12 +735,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             page
             first={!pieces.some((p) => p.kind === 'description')}
             onAdd={actions.add}
-            beside={
-              <>
-                <PictureSection key={`add:${place.id}`} page="add" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />
-                {meeting.button}
-              </>
-            }
+            beside={<PictureSection key={`add:${place.id}`} page="add" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />}
           />
         )}
         {footEnd}
