@@ -1318,11 +1318,12 @@ export function SceneTime({
     // "Check again" (a check already run this period) is logged as checking again, in the Verbose log; Check now (DG3)
     // as checking now.
     const command = line.check.now ? recordCheckNow : line.check.again ? recordCheckAgain : recordCheck;
-    const result = await act(command, {
+    const recorded = await actOn(command, {
       campaignId: campaign.id,
       record: { checkKey: line.key, name: line.name, source: line.check.source, outcome, modifiers: line.check.modifiers, note: null, secret: line.check.secret },
     });
-    if (!result) return;
+    if (!recorded) return;
+    const result = recorded.value;
     // D11 (M5b step 2): an encounter check's hit queues its Encounter waiting card on the console (no extra tap).
     if (outcome === 'hit' && hitQueuesEncounter(line.check, reminders)) await act(queueEncounter, { campaignId: campaign.id, result });
     setCard((c) => takeOne(c, line.key));
@@ -1334,7 +1335,7 @@ export function SceneTime({
     show({
       text: `${line.name}: ${outcome === 'miss' ? 'a miss' : rollsTable(line) ? 'to roll on its table' : 'a hit'}${next ? `, ${next}` : ''}${result.revealed ? ', players see it' : ''}`,
       onUndo: () =>
-        void undoNewest(command.name, { table: 'check_results', id: result.id }, () => {
+        void undoNewest(command.name, recorded.on, () => {
           setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
           setHit(null);
           setTablesOpen(null);
@@ -1349,14 +1350,15 @@ export function SceneTime({
   async function tapRow(tap: TableTap, unlight: () => void) {
     if (tablesOpen === 'hit' && hit) {
       const before = hit.result;
-      const saved = await act(setCheckRoll, { campaignId: campaign.id, result: before, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
-      if (!saved) return unlight();
+      const set = await actOn(setCheckRoll, { campaignId: campaign.id, result: before, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+      if (!set) return unlight();
+      const saved = set.value;
       setHit({ line: hit.line, result: saved });
       setRecorded((m) => new Map(m).set(hit.line.key, `Hit: ${tap.rowText}`));
       show({
         text: tapToast(tap),
         onUndo: () =>
-          void undoNewest('check.setRoll', { table: 'check_results', id: saved.id }, () => {
+          void undoNewest('check.setRoll', set.on, () => {
             unlight();
             setHit((h) => (h ? { ...h, result: { ...before, version: saved.version + 1 } } : h));
             setRecorded((m) => new Map(m).set(hit.line.key, before.rowText ? `Hit: ${before.rowText}` : 'Hit'));
@@ -1388,10 +1390,10 @@ export function SceneTime({
   /** Reveal (ruled 2026-10-29): the GM shows one secret result to the players now; logged, with Undo. */
   async function reveal() {
     if (!hit) return;
-    const shown = await act(revealCheck, { campaignId: campaign.id, result: hit.result });
+    const shown = await actOn(revealCheck, { campaignId: campaign.id, result: hit.result });
     if (!shown) return;
-    setHit({ line: hit.line, result: shown });
-    show({ text: `Showed the players ${hit.line.name}`, onUndo: () => void undoNewest('check.reveal', { table: 'check_results', id: hit.result.id }, () => setHit((h) => (h ? { ...h, result: { ...h.result, revealed: false, version: h.result.version + 1 } } : h))) });
+    setHit({ line: hit.line, result: shown.value });
+    show({ text: `Showed the players ${hit.line.name}`, onUndo: () => void undoNewest('check.reveal', shown.on, () => setHit((h) => (h ? { ...h, result: { ...h.result, revealed: false, version: h.result.version + 1 } } : h))) });
   }
 
   /**
@@ -1404,13 +1406,13 @@ export function SceneTime({
   async function doneWaiting(card: WaitingCard) {
     // A card made at a place (EN5) has no hit, and so no reveal.
     const shown = card.hit ? revealOf(card) : null;
-    const done = await act(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
+    const done = await actOn(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return;
     if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
-      onUndo: () => void undoNewest('encounter.start', { table: 'waiting_encounters', id: card.encounter.id }, taken.length > 0 ? () => void showAgain(taken) : undefined),
+      onUndo: () => void undoNewest('encounter.start', done.on, taken.length > 0 ? () => void showAgain(taken) : undefined),
     });
   }
 
@@ -1421,13 +1423,14 @@ export function SceneTime({
    */
   async function changeRoll(card: EncounterCard, tap: TableTap) {
     const shown = revealOf(card);
-    const saved = await act(setCheckRoll, { campaignId: campaign.id, result: card.hit, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
-    if (!saved) return;
+    const set = await actOn(setCheckRoll, { campaignId: campaign.id, result: card.hit, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+    if (!set) return;
+    const saved = set.value;
     const before = card.hit;
     setHit((h) => (h && h.result.id === saved.id ? { ...h, result: saved } : h));
     show({
       text: `${tap.roll}: ${tap.words}${shown ? '. Players still see the earlier words.' : ''}`,
-      onUndo: () => void undoNewest('check.setRoll', { table: 'check_results', id: saved.id }, () => setHit((h) => (h && h.result.id === before.id ? { ...h, result: { ...before, version: saved.version + 1 } } : h))),
+      onUndo: () => void undoNewest('check.setRoll', set.on, () => setHit((h) => (h && h.result.id === before.id ? { ...h, result: { ...before, version: saved.version + 1 } } : h))),
     });
   }
 
@@ -1493,13 +1496,13 @@ export function SceneTime({
    * the undone dismissal is read back (below). Refused, the line comes back at once with the reason.
    */
   async function dismissEncounterCheckNow(line: CardLine) {
-    const made = await act(dismissEncounterCheck, { campaignId: campaign.id, checkKey: line.key, name: line.name });
+    const made = await actOn(dismissEncounterCheck, { campaignId: campaign.id, checkKey: line.key, name: line.name });
     if (!made) {
       setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
       return;
     }
-    setDismissedHere((was) => ({ ...was, [made.id]: line }));
-    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss', rowOf('check_dismissals', made)) });
+    setDismissedHere((was) => ({ ...was, [made.value.id]: line }));
+    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss', made.on) });
   }
 
   async function rechargeNow(line: CardLine, item: RechargeItem, amount: number, roll?: string) {
@@ -1947,11 +1950,12 @@ export function SceneTime({
   /** Leave the dungeon: one escape roll request per character (or one for the party), with the depth worked out. */
   async function askForRolls(rule: RolledExit, levelsDown: number) {
     // Only what players need goes in the prompt; the doom table stays with the rule on the GM's side.
-    const asked = await act(askRequests, { campaignId: campaign.id, kind: 'escapeRoll', who: rule.who, prompt: escapePromptOf(rule, levelsDown) as unknown as Record<string, unknown> });
-    if (!asked) return;
+    const askedFor = await actOn(askRequests, { campaignId: campaign.id, kind: 'escapeRoll', who: rule.who, prompt: escapePromptOf(rule, levelsDown) as unknown as Record<string, unknown> });
+    if (!askedFor) return;
+    const asked = askedFor.value;
     setAsking(null);
     setAskedRolls(true);
-    show({ text: asked.length === 1 ? 'Asked for the escape roll, answer it under Players' : `Asked for ${asked.length} escape rolls, answer them under Players`, onUndo: () => void undoNewest('request.ask', rowOf('requests', asked), () => setAskedRolls(false)) });
+    show({ text: asked.length === 1 ? 'Asked for the escape roll, answer it under Players' : `Asked for ${asked.length} escape rolls, answer them under Players`, onUndo: () => void undoNewest('request.ask', askedFor.on, () => setAskedRolls(false)) });
   }
   // Travelling in darkness (S2-7): a switch in day-by-day modes (turn modes are dark without a light anyway).
   const travellingInDarkness = settings?.travellingInDarkness === true;
@@ -1993,8 +1997,8 @@ export function SceneTime({
     return camp ? watchesOf(camp.entries).map((w, i) => `${ordinal(i + 1)} watch${STORED_SEPARATOR}${w.map(nameOf).join(', ')}`) : null;
   };
   async function setWatch(card: EncounterCard, watch: string) {
-    const done = await act(setEncounterWatch, { campaignId: campaign.id, encounter: card.encounter, watch });
-    if (done) show({ text: `Awake: ${shownWatch(watch)}`, onUndo: () => void undoNewest('encounter.watch', { table: 'waiting_encounters', id: card.encounter.id }) });
+    const done = await actOn(setEncounterWatch, { campaignId: campaign.id, encounter: card.encounter, watch });
+    if (done) show({ text: `Awake: ${shownWatch(watch)}`, onUndo: () => void undoNewest('encounter.watch', done.on) });
   }
   // The band's heading (S1), also the over-line of the sheets the band opens (T6b).
   const bandHeadingNow = bandHeading({ state: sessionNow, place: startPlace?.name ?? null, modeName: expedition && mode ? mode.name : null, step: expedition && mode ? stepOfLine(title, mode.name) : null, fallback: title });
@@ -2430,7 +2434,7 @@ export function SceneTime({
     }
     try {
       const command = line.check.now ? recordCheckNow : line.check.again ? recordCheckAgain : recordCheck;
-      const result = await act(
+      const recorded = await actOn(
         command,
         {
           campaignId: campaign.id,
@@ -2438,9 +2442,11 @@ export function SceneTime({
         },
         unsaved,
       );
-      if (!result) return;
+      if (!recorded) return;
+      const result = recorded.value;
       if (hitQueuesEncounter(line.check, reminders)) await act(queueEncounter, { campaignId: campaign.id, result });
-      const saved = await act(setCheckRoll, { campaignId: campaign.id, result, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+      const set = await actOn(setCheckRoll, { campaignId: campaign.id, result, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+      const saved = set?.value ?? null;
       setCard((c) => takeOne(c, line.key));
       setRecorded((m) => new Map(m).set(line.key, saved ? `Rolled: ${tap.rowText}` : 'Rolled'));
       setHit({ line, result: saved ?? result });
@@ -2451,7 +2457,7 @@ export function SceneTime({
       };
       show({
         text: `${saved ? `${tap.roll}: ${tap.words}` : `${line.name}: the row wasn't saved`}${(saved ?? result).revealed ? ', players see it' : ''}`,
-        onUndo: () => void (saved ? undoNewest('check.setRoll', { table: 'check_results', id: saved.id }, () => void undoNewest(command.name, { table: 'check_results', id: result.id }, restore)) : undoNewest(command.name, { table: 'check_results', id: result.id }, restore)),
+        onUndo: () => void (set ? undoNewest('check.setRoll', set.on, () => void undoNewest(command.name, recorded.on, restore)) : undoNewest(command.name, recorded.on, restore)),
       });
     } finally {
       rollingRow.current = false;
