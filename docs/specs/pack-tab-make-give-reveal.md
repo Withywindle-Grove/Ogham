@@ -24,7 +24,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 **Make an item** (pt-10, pt-23, pt-48 ⚑ 5; 85-D1). From the Pack tab's foot (**Make an item…**, spec 10a) and from Add item's "Not here? Make an item…". A sheet, a plain ✕:
 
-- Name; **Type** as a button group (J2) with each type's icon; **Weight in coins** as a stepper, or **small**; **How many**; **What it is** (no Value field: B2, ruled; 85-D1's Value field is not built) (the words); **Copy from an item in the lists…** (fills the form from an item of the Equipment lists, spec 10a, for the player to change).
+- Name; **Type** as a button group (J2) with each type's icon; **Weight in coins** as a stepper, or **small**; **How many**; **Value** (optional; shown on the item's sheet, counted in no total until the money loop, B2); **What it is** (the words); **Copy from an item in the lists…** (fills the form from an item of the Equipment lists, spec 10a, for the player to change).
 - A weapon, armour or container shows its own few fields when its type is picked (damage; armour class; how much it holds).
 - The foot: where it goes ("Put in: Belt pouch", the same place button as Add item's, spec 10a) and **Send to the GM** (the accent). The GM's own goes in at once, into the campaign's homebrew as built.
 - A Notice at the top: "Your GM sees it first. Until then it waits under "Made by you" and counts in nothing." A waiting thing counts in no load, no list and no total (⚑ 5, ruled: as built).
@@ -60,52 +60,53 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 7. As a player, I want a container to ask how much it holds, so that I can put things in it.
 8. As a player, I want to give a weight in coins, or say it is small, so that my load stays true.
 9. As a player, I want to say how many, so that I can make six arrows at once.
-10. As a player, I want to write what it is, so that the table knows what I carry.
-11. As a player, I want to copy an item from the lists and change it, so that a "dented helmet" takes a helmet's numbers.
-12. As a player, I want to choose where it goes before I send it, so that it lands in the right place when approved.
-13. As a player, I want a notice that the GM sees it first, so that I know why it does not count yet.
-14. As a player, I want a thing I made to count in nothing until approved, so that nobody can carry a made-up thing for free.
-15. As a player, I want the Made by you tile to show what waits, so that I remember it.
-16. As a GM, I want my own made things to go in at once, so that I am not waiting on myself.
-17. As a GM, I want one sheet for a made thing with Edit, Send back and Approve, so that I decide in one place.
-18. As a GM, I want to edit a made thing before I approve it, so that I can fix its weight or value.
-19. As a GM, I want to send a made thing back with a word, so that the player knows why.
-20. As a player, I want to read the GM's word once when a thing is sent back, so that I can make it again better.
-21. As a GM, I want Approve to put the thing where the player chose, so that nobody moves it after.
-22. As a GM, I want Undo on Approve and Send back, so that a wrong tap costs nothing.
-23. As a player, I want Give to list my party and the stash, so that I can hand a thing over in one tap.
-24. As a player, I want Give in the leaving fill, so that I see it takes the thing out of my pack.
-25. As a player, I want a hidden magic item to look plain until the GM says, so that the find is not spoiled.
-26. As a player, I want the spark to show once the GM says it is magic, so that I know it is special.
-27. As a player, I want the spark to stay for good, so that I never lose track of my magic things.
-28. As a player, I want the true name and words to show once the GM tells them, so that I know what it does.
-29. As a GM, I want to see the spark on a hidden magic item always, so that I know which things are magic.
-30. As a GM, I want each hidden fact as a row with an eye, so that I can see at a glance what the player knows.
-31. As a GM, I want a tap on an eye to show a fact at once, so that I can reveal in play without a dialog.
-32. As a GM, I want to shut an eye again with Undo, so that a fact shown by mistake can be taken back.
-33. As a GM, I want "It is magic" apart from the true name, so that a player can know it is magic before they know what it is.
-34. As a GM, I want the bonus, a curse, charges and each power as their own rows, so that I reveal them one by one.
-35. As a player, I want to divide the stash from its screen, so that sharing the haul takes one sheet.
-36. As a player, I want to choose who shares with a button group, so that someone who left early is out.
-37. As a player, I want a Down character to share by default, so that a fallen friend still gets their share.
-38. As a player, I want a character who left the campaign not to show, so that the list is only the party.
-39. As a player, I want to see each share of each coin before I divide, so that I know what I get.
-40. As a player, I want what does not divide evenly to stay in the stash, so that nothing is lost or made up.
-41. As a player, I want coin not changed into other coins, so that the division is plain.
-42. As a player, I want a small table of coin in the stash, each share and what is left, so that the sum is easy to check.
-43. As a player, I want each thing to go to one person or stay in the stash, so that we can share the candlestick and the vial.
-44. As a player, I want things to stay in the stash by default, so that nothing moves unless we say.
-45. As a player, I want Divide to happen in one change, so that it is quick at the end of a session.
-46. As a player, I want one Undo for the whole division, so that a mistake is easy to put right.
-47. As a player, I want the toast to say what was divided, so that I know it worked.
-48. As a player, I want my share to land in my purse, so that I can spend it.
-49. As a player, I want the purse sheet as it is, so that Spend and Give still work.
-50. As a GM, I want Give coin and Take coin on the purse, as built, so that I can pay or fine a character.
-51. As a player on a phone, I want each sheet one column wide, so that it fits 375 px.
-52. As a player in dark mode, I want the eye toggles, the spark and the leaving fill to read in dark, so that the screen works at night.
-53. As a player with a 45-letter name for a made thing, I want it to wrap, so that nothing is cut off.
-54. As a player dividing 999 things, I want the list to run on below, so that the sheet stays usable.
-55. As a player offline, I want Divide and Send to say why they wait, so that I know they will go when I am back.
+10. As a player, I want to give a value if I know it, so that the GM can check it.
+11. As a player, I want to write what it is, so that the table knows what I carry.
+12. As a player, I want to copy an item from the lists and change it, so that a "dented helmet" takes a helmet's numbers.
+13. As a player, I want to choose where it goes before I send it, so that it lands in the right place when approved.
+14. As a player, I want a notice that the GM sees it first, so that I know why it does not count yet.
+15. As a player, I want a thing I made to count in nothing until approved, so that nobody can carry a made-up thing for free.
+16. As a player, I want the Made by you tile to show what waits, so that I remember it.
+17. As a GM, I want my own made things to go in at once, so that I am not waiting on myself.
+18. As a GM, I want one sheet for a made thing with Edit, Send back and Approve, so that I decide in one place.
+19. As a GM, I want to edit a made thing before I approve it, so that I can fix its weight or value.
+20. As a GM, I want to send a made thing back with a word, so that the player knows why.
+21. As a player, I want to read the GM's word once when a thing is sent back, so that I can make it again better.
+22. As a GM, I want Approve to put the thing where the player chose, so that nobody moves it after.
+23. As a GM, I want Undo on Approve and Send back, so that a wrong tap costs nothing.
+24. As a player, I want Give to list my party and the stash, so that I can hand a thing over in one tap.
+25. As a player, I want Give in the leaving fill, so that I see it takes the thing out of my pack.
+26. As a player, I want a hidden magic item to look plain until the GM says, so that the find is not spoiled.
+27. As a player, I want the spark to show once the GM says it is magic, so that I know it is special.
+28. As a player, I want the spark to stay for good, so that I never lose track of my magic things.
+29. As a player, I want the true name and words to show once the GM tells them, so that I know what it does.
+30. As a GM, I want to see the spark on a hidden magic item always, so that I know which things are magic.
+31. As a GM, I want each hidden fact as a row with an eye, so that I can see at a glance what the player knows.
+32. As a GM, I want a tap on an eye to show a fact at once, so that I can reveal in play without a dialog.
+33. As a GM, I want to shut an eye again with Undo, so that a fact shown by mistake can be taken back.
+34. As a GM, I want "It is magic" apart from the true name, so that a player can know it is magic before they know what it is.
+35. As a GM, I want the bonus, a curse, charges and each power as their own rows, so that I reveal them one by one.
+36. As a player, I want to divide the stash from its screen, so that sharing the haul takes one sheet.
+37. As a player, I want to choose who shares with a button group, so that someone who left early is out.
+38. As a player, I want a Down character to share by default, so that a fallen friend still gets their share.
+39. As a player, I want a character who left the campaign not to show, so that the list is only the party.
+40. As a player, I want to see each share of each coin before I divide, so that I know what I get.
+41. As a player, I want what does not divide evenly to stay in the stash, so that nothing is lost or made up.
+42. As a player, I want coin not changed into other coins, so that the division is plain.
+43. As a player, I want a small table of coin in the stash, each share and what is left, so that the sum is easy to check.
+44. As a player, I want each thing to go to one person or stay in the stash, so that we can share the candlestick and the vial.
+45. As a player, I want things to stay in the stash by default, so that nothing moves unless we say.
+46. As a player, I want Divide to happen in one change, so that it is quick at the end of a session.
+47. As a player, I want one Undo for the whole division, so that a mistake is easy to put right.
+48. As a player, I want the toast to say what was divided, so that I know it worked.
+49. As a player, I want my share to land in my purse, so that I can spend it.
+50. As a player, I want the purse sheet as it is, so that Spend and Give still work.
+51. As a GM, I want Give coin and Take coin on the purse, as built, so that I can pay or fine a character.
+52. As a player on a phone, I want each sheet one column wide, so that it fits 375 px.
+53. As a player in dark mode, I want the eye toggles, the spark and the leaving fill to read in dark, so that the screen works at night.
+54. As a player with a 45-letter name for a made thing, I want it to wrap, so that nothing is cut off.
+55. As a player dividing 999 things, I want the list to run on below, so that the sheet stays usable.
+56. As a player offline, I want Divide and Send to say why they wait, so that I know they will go when I am back.
 
 ## Implementation Decisions
 
@@ -120,7 +121,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 ### The commands and the database (seams B and D)
 
-- **Make** uses the built `inventory.add` with a one-off (approval `pending` for a player; the GM's into the homebrew, as built). The new fields (the type's fields) ride the line's built item data.
+- **Make** uses the built `inventory.add` with a one-off (approval `pending` for a player; the GM's into the homebrew, as built). The new fields (the value, the type's fields) ride the line's built item data.
 - **Approve** and **Edit** use the built `inventory.approve` (with its `edits`, widened to the form's fields).
 - **Send back** (B1, ruled) is the built `inventory.decline`, which gains an optional word (the GM's reason) in its logged change; the player's device shows it once as a toast ("Your GM sent back Bone whistle: too light for a whistle that loud."). Undo is the built one (`UNDOABLE_DELETIONS`, `src/core/undo.ts`). No new state.
 - **Show a fact** uses the built `inventory.tell`. **Hide a told fact again** (⚑ B3) needs a command and its database twin of `tell_item` (migration): it takes the fact off `revealedFields`, logged; Undo shows it again.
@@ -133,7 +134,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 - **The GM's made-thing sheet** is new; the GM console's Waiting for you (`WaitingForYou`) opens it.
 - **The item's sheet** (`src/app/ItemSheet.tsx`) shows the spark by the new rule; the GM's view of a hidden item becomes 85-F2's eye rows in place of the Reveal pop-up's buttons (`RevealPopup`'s readers: the item's sheet, the hoard sheet (`src/app/HoardSheet.tsx`), the scene's reveal (`RevealToPlayers`)); each reader is listed in the ticket, and the ones page 85 does not draw keep the pop-up.
 - **The divide sheet** is new, from `StashScreen`.
-- **Words** follow the voice guide (06): "Make an item", "Type", "Weight in coins", "small", "How many", "What it is", "Copy from an item in the lists…", "Send to the GM", "Made by … today. Waiting for you.", "Edit…", "Send back…", "Approve", "It is magic", "Players see the spark", "Truly: …", "Divide the stash", "Who shares", "Coin", "Things", "each", "left over stays in the stash", "Divide". The pack's words stay the pack's.
+- **Words** follow the voice guide (06): "Make an item", "Type", "Weight in coins", "small", "How many", "Value (optional)", "What it is", "Copy from an item in the lists…", "Send to the GM", "Made by … today. Waiting for you.", "Edit…", "Send back…", "Approve", "It is magic", "Players see the spark", "Truly: …", "Divide the stash", "Who shares", "Coin", "Things", "each", "left over stays in the stash", "Divide". The pack's words stay the pack's.
 
 ### Not changed
 
@@ -162,7 +163,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 **Sitting B** (for Francis; one question at a time, each with a lean):
 
 - **B1, Send back.** RULED by Francis 2026-12-10, 21:34 UTC (card "Delete it, as Decline does", against the lean): Send back is the built Decline (`inventory.decline`): the made thing goes, its log keeps a full copy, Undo puts it back (a deletion exception, as built); the GM's optional word rides the change and the player sees it once in a toast.
-- **B2, a made thing's value.** RULED by Francis 2026-12-10, 21:35 UTC (card "Leave value off the form", against the lean): no Value field now; the money loop adds it when it values things. 85-D1 draws the field: the build leaves it out (this line is the ruling for that difference).
+- **B2, a made thing's value.** RULED by Francis 2026-12-10, 21:35 UTC ("b2-a", his correction of the card he tapped): the form keeps **Value** (optional), as 85-D1 draws it; the item's sheet shows it ("Value 2 silver"); it counts in no total until the money loop.
 - **B3, closing an eye again.** Page 85 draws the eye toggle, which opens and shuts. Lean: the GM can shut a told fact again; the player's copy loses it (a migration for the database's twin of the tell).
 - **B4, Divide's leftover things.** Lean: a thing nobody is given stays in the stash (as drawn); no "deal them out" button now.
 
