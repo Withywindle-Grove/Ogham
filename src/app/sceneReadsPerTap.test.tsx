@@ -37,17 +37,34 @@ afterEach(() => {
 const LAG = 40;
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 600)));
 
-/** A request (or its chain) whose answer comes LAG ms late, so the reads sent in one moment are out together. */
-const late = (target: unknown): unknown =>
+/**
+ * A request (or its chain) whose answer comes LAG ms late, so the reads sent in one moment are out together.
+ * `answered` runs once when the answer is handed back (the request is no longer in flight).
+ */
+const late = (target: unknown, answered?: () => void): unknown =>
   target && (typeof target === 'object' || typeof target === 'function')
     ? new Proxy(target as object, {
         get(obj, name) {
           const value = Reflect.get(obj, name) as unknown;
           if (name === 'then' && typeof value === 'function') {
             return (ok?: (v: unknown) => unknown, bad?: (e: unknown) => unknown) =>
-              (value as (a: unknown, b: unknown) => Promise<unknown>).call(obj, (v: unknown) => new Promise((done) => setTimeout(() => done(ok ? ok(v) : v), LAG)), bad);
+              (value as (a: unknown, b: unknown) => Promise<unknown>).call(
+                obj,
+                (v: unknown) =>
+                  new Promise((done) =>
+                    setTimeout(() => {
+                      answered?.();
+                      done(ok ? ok(v) : v);
+                    }, LAG),
+                  ),
+                (e: unknown) => {
+                  answered?.();
+                  if (bad) return bad(e);
+                  throw e;
+                },
+              );
           }
-          if (typeof value === 'function') return (...args: unknown[]) => late((value as (...a: unknown[]) => unknown).apply(obj, args));
+          if (typeof value === 'function') return (...args: unknown[]) => late((value as (...a: unknown[]) => unknown).apply(obj, args), answered);
           return value;
         },
       })
@@ -55,24 +72,32 @@ const late = (target: unknown): unknown =>
 
 /**
  * The app's requests for the campaign's row, counted as the connection sends them (readFetch.ts): a read joins the one
- * out (sent less than LAG ago) unless a database function was sent since. The stand-in's own reads are not counted.
+ * still in flight (sent, its answer not yet back) unless a database function was sent since. The stand-in's own reads
+ * are not counted. In flight is counted by the answer, not by the clock, so a busy machine that spreads the reads out
+ * does not count one shared request twice.
  */
 function countCampaignRequests() {
   const from = world.db.from.bind(world.db) as (table: string) => unknown;
   const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
   const own = () => (new Error().stack ?? '').includes('fakeDb.ts');
   let requests = 0;
-  let outUntil = 0;
+  let inFlight = 0;
   let functionsSent = 0;
   let outAt = -1;
   vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
     if (own()) return from(table);
-    if (table === 'campaigns' && (Date.now() >= outUntil || functionsSent !== outAt)) {
+    if (table !== 'campaigns') return late(from(table));
+    if (inFlight === 0 || functionsSent !== outAt) {
       requests += 1;
-      outUntil = Date.now() + LAG;
       outAt = functionsSent;
     }
-    return late(from(table));
+    inFlight += 1;
+    let done = false;
+    return late(from(table), () => {
+      if (done) return;
+      done = true;
+      inFlight -= 1;
+    });
   }) as never);
   vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
     if (own()) return rpc(name, args);

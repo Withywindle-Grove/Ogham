@@ -1,0 +1,2 @@
+- 2026-12-11 — [core] The log words trial (spec `docs/specs/log-words-trial.md`) moves the messages module's sentences, not the requests module's as arch1-7 named — The scene loop edits `src/modules/requests` now; no open branch edits messages, which has three cases and a sentence that reads a row's shape.
+- 2026-12-11 — [core] `describeEntry` takes the registry as an optional third part and asks it first; core holds no module state — Hard rule 6 holds, and the test files that call it with two parts stay untouched.
