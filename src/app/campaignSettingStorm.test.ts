@@ -65,7 +65,7 @@ afterEach(() => {
 describe('a storm of forgets of the setting rules', () => {
   // Purpose (review of PR 906, finding 2): a storm of forgets spaced in time (a GM changing the rules line by line)
   // costs the database its first read and its last, not one whole-library read per forget, and the last answer wins.
-  it.fails('ten forgets 5 ms apart send at most three reads, and every screen gets the last answer', async () => {
+  it('ten forgets 5 ms apart send at most three reads, and every screen gets the last answer', async () => {
     const answers = [loadCampaignPacksAndEntries(world.db, userId, campaignId)];
     await vi.advanceTimersByTimeAsync(1);
     expect(rulesReads).toBe(1);

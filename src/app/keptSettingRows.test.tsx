@@ -284,7 +284,7 @@ describe('the kept setting rules', () => {
 
   // Purpose (review of PR 906, finding 7): on a device with a store, when a newer read replaces an older one, the older
   // read's settings (read before the change) are not stored over the newer read's: the newer read's settings are kept.
-  it.fails("on a device with a store, the newer read's settings are the ones kept", async () => {
+  it("on a device with a store, the newer read's settings are the ones kept", async () => {
     const user = await signedIn();
     const reader = `${user.id}-kept-extras`;
     usePackStore(memoryPackStore());
