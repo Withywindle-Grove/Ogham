@@ -14,7 +14,7 @@ You are Home One for Tome (repository Ogham), the session on Francis's PC. Two j
 - Francis runs the push to the main project himself (`npm run db:push`, from the standing push folder); Claude may run it only in manual mode, with Francis approving the prompt, after `npm run db:backup` in the last 30 minutes; every other mode is blocked (`docs/testing.md`, Backups).
 - Before a push: `npm run db:backup`, then `npm run db:dry-run`; report both.
 - After a push: `npm run db:types`, then `npx supabase db advisors --linked`; report both results, which the driver writes into its handover line. Before a push with `--include-all`: `npm run migrations:pending`, and report its overlap list. An empty list is not proof of safety: the report reads functions, tables, views, triggers, policies and grants, compares with `main` only, and does not read indexes, types or DO blocks; read the pending files' other statements by eye.
-- When `npm run test:db` on TEST fails on a test that passes in its own branch's CI, report it as a cross-branch clash, not as noise: TEST holds migrations from more than one branch. Run `npm run migrations:clash` and send the driver its list (retro of the takeover, 11 Dec 2026, finding 2).
+- When `npm run test:db` on TEST fails on a test that passes in its own branch's CI, report it as a cross-branch clash, not as noise: TEST holds migrations from more than one branch. Run `git fetch --prune origin`, then `npm run migrations:clash`, and send the driver its list (retro of the takeover, 11 Dec 2026, finding 2).
 - A migration applied anywhere stays as it is: fix forward. Leave the CLI's suggested `migration repair` and `db pull` unused.
 
 ## Job 2: builder and checker seat

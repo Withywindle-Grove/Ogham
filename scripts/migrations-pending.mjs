@@ -157,9 +157,13 @@ export function callsFunction(sql, qualified) {
   const text = sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').toLowerCase();
   const [schema, name] = qualified.split('.');
   const escape = (s) => s.replace(/[^\w]/g, '\\$&');
-  const call = new RegExp(`(?:\\b${escape(schema)}\\.|(?<![\\w."]))"?${escape(name)}"?\\s*\\(`);
-  // A "create or replace function x(" or "drop function x(" is a definition, not a call.
-  const defined = new RegExp(`\\b(?:function|procedure)\\s+(?:if\\s+exists\\s+)?(?:${escape(schema)}\\.)?"?${escape(name)}"?\\s*\\(`, 'g');
+  const call = new RegExp(`(?:\\b"?${escape(schema)}"?\\.|(?<![\\w."]))"?${escape(name)}"?\\s*\\(`);
+  // A "create or replace function x(" or "drop function x(" is a definition, not a call; a trigger's
+  // "execute function x(" is a call.
+  const defined = new RegExp(
+    `(?<!\\bexecute\\s+)\\b(?:function|procedure)\\s+(?:if\\s+exists\\s+)?(?:"?${escape(schema)}"?\\.)?"?${escape(name)}"?\\s*\\(`,
+    'g',
+  );
   return call.test(text.replace(defined, ' '));
 }
 
@@ -176,14 +180,17 @@ export function clashBranches(pending, named = []) {
   if (named.length > 0) {
     const unknown = named.filter((b) => !files.has(b));
     if (unknown.length > 0) return { error: `No pending migration on origin/${unknown.join(', origin/')}.` };
-    return { branches: [...new Set(named)] };
+    return { branches: [...new Set(named)], dropped: [] };
   }
   const all = [...files.keys()].sort();
   const covered = (a, b) => [...files.get(a)].every((f) => files.get(b).has(f));
   const kept = all.filter(
     (a) => !all.some((b) => b !== a && covered(a, b) && (!covered(b, a) || b < a)),
   );
-  return { branches: kept };
+  const dropped = all
+    .filter((a) => !kept.includes(a))
+    .map((a) => ({ branch: a, heldBy: kept.find((b) => covered(a, b)) }));
+  return { branches: kept, dropped };
 }
 
 /**
@@ -222,7 +229,8 @@ export function clashes(pending, branches, { cwd = process.cwd(), sqlOf } = {}) 
       for (const object of objects) found.push({ object, a: { file: fa, branches: ha }, b: { file: fb, branches: hb } });
     }
   }
-  return found.sort((x, y) => (x.object < y.object ? -1 : x.object > y.object ? 1 : 0) || (x.a.file < y.a.file ? -1 : 1));
+  const order = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  return found.sort((x, y) => order(x.object, y.object) || order(x.a.file, y.a.file) || order(x.b.file, y.b.file));
 }
 
 /** Runs npm run migrations:clash; returns the exit code (0 no clash, 1 clash, 2 bad argument). */
@@ -237,8 +245,11 @@ export function runClash(argv, { cwd = process.cwd(), log = console.log, error =
     error(picked.error);
     return 2;
   }
-  const { branches } = picked;
+  const { branches, dropped } = picked;
   log(`Compared ${branches.length} branch(es) with pending migrations: ${branches.join(', ') || 'none'}.`);
+  // A branch left out, or two files held together on one branch, silences a pair: say which, so a stale branch
+  // (not pruned, or an abandoned trial merge) that hides a clash can be seen.
+  for (const { branch, heldBy } of dropped) log(`Left out: ${branch} (its pending files are all on ${heldBy}).`);
   const found = clashes(pending, branches, { cwd });
   if (found.length === 0) {
     log('Clash: none. No two pending migrations on different branches touch the same object.');

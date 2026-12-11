@@ -7,6 +7,8 @@
 // - Each file in the report names every remote branch that holds it.
 // - With no clash, it says so and exits 0; an unknown branch or a flag exits 2.
 // - A function's own definition is not read as a call of it; a comment is not read at all.
+// - A trigger's "execute function x()" is a call of x, and a quoted schema or name is read as the same function.
+// - Each branch left out of the comparison is named with the branch that holds its pending files.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -76,13 +78,17 @@ afterAll(() => {
 
 describe('clashBranches', () => {
   it('leaves out a branch whose pending files another branch holds; keeps the first by name on a tie', () => {
-    const { branches } = clashBranches(pendingMigrations({ cwd: repo }));
+    const { branches, dropped } = clashBranches(pendingMigrations({ cwd: repo }));
     expect(branches).toEqual(['moss-loop', 'oil-loop', 'smoke-loop', 'wick-ticket-next']);
+    expect(dropped).toEqual([
+      { branch: 'wick-loop', heldBy: 'wick-ticket-next' },
+      { branch: 'wick-ticket-done', heldBy: 'wick-ticket-next' },
+    ]);
   });
 
   it('takes the named branches, and refuses a branch with no pending migration', () => {
     const pending = pendingMigrations({ cwd: repo });
-    expect(clashBranches(pending, ['wick-loop', 'oil-loop'])).toEqual({ branches: ['wick-loop', 'oil-loop'] });
+    expect(clashBranches(pending, ['wick-loop', 'oil-loop'])).toEqual({ branches: ['wick-loop', 'oil-loop'], dropped: [] });
     expect(clashBranches(pending, ['no-such-loop'])).toHaveProperty('error');
   });
 });
@@ -122,6 +128,15 @@ describe('callsFunction', () => {
     expect(callsFunction('select other.oil_secret(1);', 'private.oil_secret')).toBe(false);
     expect(callsFunction('-- private.oil_secret(1)\nselect 1;', 'private.oil_secret')).toBe(false);
   });
+
+  it("reads a trigger's execute function as a call, and a quoted schema or name as the same function", () => {
+    expect(
+      callsFunction('create trigger burn after insert on public.lanterns for each row execute function private.oil_secret();', 'private.oil_secret'),
+    ).toBe(true);
+    expect(callsFunction('select "private".oil_secret(1);', 'private.oil_secret')).toBe(true);
+    expect(callsFunction('select "private"."oil_secret"(1);', 'private.oil_secret')).toBe(true);
+    expect(callsFunction('drop function if exists "private"."oil_secret"(int);', 'private.oil_secret')).toBe(false);
+  });
 });
 
 describe('runClash', () => {
@@ -129,6 +144,7 @@ describe('runClash', () => {
     const lines = [];
     expect(runClash([], { cwd: repo, log: (l) => lines.push(l) })).toBe(1);
     expect(lines[0]).toBe('Compared 4 branch(es) with pending migrations: moss-loop, oil-loop, smoke-loop, wick-ticket-next.');
+    expect(lines[1]).toBe('Left out: wick-loop (its pending files are all on wick-ticket-next).');
     expect(lines.join('\n')).toContain(
       'function public.lantern_library\n  20261110000000_wick_reads.sql  wick-loop, wick-ticket-done, wick-ticket-next\n  20261111000000_oil_reads.sql  oil-loop',
     );

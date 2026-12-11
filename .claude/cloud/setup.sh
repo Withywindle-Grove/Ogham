@@ -46,12 +46,16 @@ cat > "$H/.claude/settings.json" <<EOF
 EOF
 # Checks (v2). Any failure exits 1, so the environment shows the setup failed.
 for f in "$H/.claude/settings.json" "$G"; do
-  sed -i 's/\xC2\xA0/ /g' "$f"
+  LC_ALL=C sed -i 's/\xC2\xA0/ /g' "$f"
   if LC_ALL=C grep -n '[^[:print:][:space:]]' "$f" >/dev/null; then
     echo "ogham-guard: $f holds a byte outside printable ASCII; retype the setup script." >&2
     exit 1
   fi
 done
+if [ ! -x "$G" ] || ! bash -n "$G"; then
+  echo "ogham-guard: $G is not an executable bash script; the guards are off." >&2
+  exit 1
+fi
 if command -v node >/dev/null 2>&1; then
   node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$H/.claude/settings.json" || {
     echo "ogham-guard: $H/.claude/settings.json is not valid JSON; the guards are off." >&2
