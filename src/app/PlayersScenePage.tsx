@@ -23,10 +23,12 @@ import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { SkeletonRows } from '../ui/parts.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { SkeletonRows, StackedButton, WarningSign } from '../ui/parts.tsx';
 import { RuleSheet } from './PlaceRules.tsx';
+import { useCampaignRules } from './shellMenu.tsx';
 import { FactTile, factName } from './SceneBand.tsx';
 import './PlayersScenePage.css';
 
@@ -110,6 +112,8 @@ export interface PlayersSceneFactsView {
   onOpen: (id: Fact['id']) => void;
   /** Said by the page while it shows the tiles, so the band leaves its own row of facts out. */
   claim: (on: boolean) => void;
+  /** Rest (sl-2; 81-1 R): due for the player's group; otherwise the tile is as la-7 draws it. */
+  restDue?: boolean;
 }
 
 /** "Turn 14" from the mode's count ("turn 14"); the mode's name where it has none. */
@@ -120,7 +124,8 @@ export function stepFigure(step: string | null, modeName: string): string {
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
 export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
 
-export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null }) {
+/** `rest`: the turn tile's Rest button (the Scene's `restButton(group, true)`), drawn while `restDue`. */
+export function PlayersSceneFacts({ view, rest = null }: { view: PlayersSceneFactsView | null; rest?: ReactNode }) {
   const claim = view?.claim;
   useLayoutEffect(() => {
     if (!claim) return;
@@ -128,10 +133,12 @@ export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null
     return () => claim(false);
   }, [claim]);
   if (!view) return null;
-  const { time, facts, onOpen } = view;
+  const { time, facts, onOpen, restDue: due = false } = view;
   const weather = facts.find((f) => f.id === 'weather');
   const light = facts.find((f) => f.id === 'light');
-  const lines = facts.filter((f) => f !== weather && f !== light);
+  // While rest is due, its line becomes the warning sign, "Rest due now" and the Rest button, at the tile's foot (81-1 R).
+  const restDue = due && rest && time ? facts.find((f) => f.id === 'rest') : undefined;
+  const lines = facts.filter((f) => f !== weather && f !== light && f !== restDue);
   const factTile = (f: Fact, cols: 2 | 4, className: string) => (
     <Tile key={f.id} cols={cols} phone={cols === 4 ? 'full' : 'half'} flush className={`players-facts__fact ${className}`}>
       <FactTile fact={f} onOpen={() => onOpen(f.id)} />
@@ -149,6 +156,18 @@ export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null
               {f.sub ? `, ${f.sub.charAt(0).toLowerCase()}${f.sub.slice(1)}` : ''}
             </button>
           ))}
+          {restDue && (
+            <div className="players-facts__rest">
+              <button type="button" className="players-facts__line players-facts__rest-due" aria-label={factName(restDue)} onClick={() => onOpen(restDue.id)}>
+                {/* The warning sign, never a plain ▲ (06 rule 12), in the warning colour as 81-1 R draws it. */}
+                <span className="players-facts__warn">
+                  <WarningSign />
+                </span>{' '}
+                Rest due now
+              </button>
+              {rest}
+            </div>
+          )}
         </Tile>
       ) : (
         lines.map((f) => factTile(f, 2, 'players-facts__other'))
@@ -251,5 +270,25 @@ export function PlayersSceneLoading() {
         </PlayersSceneCard>
       }
     />
+  );
+}
+
+/** Why Campaign Rules opens nothing in the GM's view as a player (hard rule 10: it stays tappable and says why). */
+export const CAMPAIGN_RULES_GM_VIEW = 'The player opens the campaign\'s rules from their own Scene. Yours are in the Rules tab.';
+
+/**
+ * Campaign Rules (sl-12, sb-3; 81-1): the tile beside the caller's holds only this button, the scales beside its word,
+ * worded apart from the place's Area Rules (sl-10). A tap opens the player's read-only rules browser for the whole
+ * campaign, the ⋯'s own Setting rules screen, as built (05 "Browsing setting rules"). Where no player's menu stands
+ * (the GM's view as a player) it stays tappable and says why.
+ */
+export function CampaignRulesButton() {
+  const open = useCampaignRules();
+  const blocked = useBlockedSheet();
+  return (
+    <>
+      <StackedButton icon="scales" label="Campaign Rules" wide className="players-rules__campaign" onClick={() => (open ? open() : blocked.explain("Can't open the rules here", CAMPAIGN_RULES_GM_VIEW))} />
+      {blocked.sheet}
+    </>
   );
 }

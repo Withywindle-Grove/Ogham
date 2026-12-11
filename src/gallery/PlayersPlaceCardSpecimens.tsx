@@ -53,7 +53,7 @@ const TURNS: TurnClock = { startedAt: 0, step: { value: 1, unit: 'turn' }, units
 const KNOWN = readSharedKnowledge([
   { group_number: 1, share_id: 's1', place_name: AREA, heading: 'What everyone knows', body: 'The harbour silted in a single winter.\nNobody crosses at slack water.', shared_clock: 8 * 600 },
 ]);
-/** Two sections shared (sf-13's Area and the place's own): "What everyone knows" opens their list. */
+/** Two sections shared (sf-13's Area and the place's own): Knowledge opens their list (sl-11). */
 const KNOWN_TWO = [
   ...KNOWN,
   ...readSharedKnowledge([{ group_number: 1, share_id: 's2', place_name: 'The Jetty', heading: 'The jetty', body: 'The piles were driven by the old ferry guild.', shared_clock: 11 * 600 }]),
@@ -81,7 +81,7 @@ const SHARING: KnowledgeSharing = { sharedLine: (s) => (s.at === 0 ? SHARED_LINE
 export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <BookFaces>
-      <Specimen name="The Location's card (PL1b; sf-10, PS1): the trail, 1. The Jetty, What everyone knows and Rules under the name, the description with only a shown piece's word marked, the shown piece led by its own word">
+      <Specimen name="The Location's card (PL1b; sf-10, PS1): the trail, 1. The Jetty, Knowledge and Area Rules under the name (sl-10, sl-11), the description with only a shown piece's word marked, the shown piece led by its own word">
         <PlayersLocationCard card={HARBOUR} pieces={[DESCRIPTION, RING]} rules={RULES} knowledge={KNOWN_TWO} turns={TURNS} />
       </Specimen>
       <Specimen name="The Location's card (PL1c; sb4-5): only the description shown, nothing marked, one rule alone at half the row; and messy: a long name, 999, nothing shared and no rule (no pair)">

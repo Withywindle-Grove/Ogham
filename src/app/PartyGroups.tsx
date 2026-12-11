@@ -59,7 +59,7 @@ import { registry } from './services.ts';
 import { usePhone } from './useWide.ts';
 import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { useLastGoodRules } from './PlaceRules.tsx';
-import { NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
+import { CampaignRulesButton, NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
 import { activitiesWithRules } from '../modules/expedition/playerActions.ts';
 import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
@@ -231,7 +231,7 @@ export function PartyGroups({
   user: CurrentUser;
   campaign: OpenCampaign;
   /** The players' Rest button under a group's marching order (B5, B18), from the time strip's rest flow. */
-  restButton?: (group: number) => ReactNode;
+  restButton?: (group: number, tile?: boolean) => ReactNode;
   /** Whether a group is in darkness (no light lit in a dark mode), from the time strip: its tiles read "◑ No light". */
   dark?: (group: number) => boolean;
   /** The players' screen's own character (M5b step 3): what they may do; their activity buttons join Force march's group. */
@@ -543,8 +543,9 @@ export function PartyGroups({
     </>
   );
   // `ownGroup`: a player's own group alone on their page (PL6), its line naming who is elsewhere.
-  // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12).
-  const marchingOf = (n: number, ownGroup = false, tiles = false) => (
+  // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12), with no Rest under
+  // it (sl-2: Rest is on the turn tile while due) and `beside` by the caller's tile (sl-12: Campaign Rules).
+  const marchingOf = (n: number, ownGroup = false, tiles = false, beside?: ReactNode) => (
     <MarchingOrder
       db={db}
       user={user}
@@ -552,10 +553,11 @@ export function PartyGroups({
       group={n}
       split={split}
       ownGroup={ownGroup}
-      footer={!gm && expedition ? restButton?.(n) : undefined}
+      footer={!gm && expedition && !tiles ? restButton?.(n) : undefined}
       dark={!gm && expedition ? (dark?.(n) ?? false) : false}
       player={player}
       tiles={tiles}
+      beside={beside}
     />
   );
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
@@ -689,7 +691,8 @@ export function PartyGroups({
             );
           })}
           {/* The time and the weather side by side, then the player's own light (la-7; 79-12): the band's facts, as tiles. */}
-          <PlayersSceneFacts view={pageFacts} />
+          {/* Rest on the turn tile while due (sl-2; 81-1 R), for the player's own group. */}
+          <PlayersSceneFacts view={pageFacts} rest={pageFacts?.restDue ? restButton?.(mine[0]?.number ?? shown[0] ?? 1, true) : null} />
           {/* "In town" (K2, l5b-4; 54-1, 54-7): a card under the town's card, its three tiles the town's actions. */}
           {shown.map((n) =>
             actor && adventure && townsHere.has(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
@@ -753,8 +756,9 @@ export function PartyGroups({
               a player with one group sees it as PL6 draws: their group alone, and who is elsewhere (P8). With a card
               for each of their groups each order keeps its group's name and no such line (no frame draws that). A
               player with no character marching is shown the first group, which is not theirs: no such line either. */}
-          {shown.map((n) => (
-            <Fragment key={n}>{marchingOf(n, mine.length === 1, true)}</Fragment>
+          {/* Campaign Rules beside the caller (sl-12; 81-1), once for the page: the rules are the campaign's, not a group's. */}
+          {shown.map((n, i) => (
+            <Fragment key={n}>{marchingOf(n, mine.length === 1, true, i === 0 ? <CampaignRulesButton /> : undefined)}</Fragment>
           ))}
           {marchers.length > 0 && <div className="players-page__across">{groupActions}</div>}
         </>
