@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-11 from Francis's `/to-spec` in the project thread "/to-spec" (architecture pass 5, candidate 4). Seams: Further Notes, "Seams" (to Francis on a card). Tickets: after sitting B
+status: written 2026-12-11 from Francis's `/to-spec` in the project thread "/to-spec" (architecture pass 5, candidate 4). Seams: A and B agreed by Francis (card, 11 Dec 10:33 UTC). Tickets: after sitting B
 loop: architecture pass 5, candidate 4: log words with their module, the trial (arch1-5, arch1-6, arch1-7 of 28 Nov, never specced until now)
 rulings: docs/design/rulings/arch-pass-1-2026-11-28.md (arch1-5, arch1-6, arch1-7). Technical change to arch1-7: the trial module is messages, not requests (09-new, this branch)
 intents: docs/intents/log-words-trial-2026-12-11.md
@@ -120,7 +120,7 @@ From the merge, a new command writes its sentence in its own module. Old cases s
 
 ## Further Notes
 
-**Seams** (to Francis on a card): A, the record of every case through `describeEntry` with the app's registry (new table, beside the permission cases); B, the registry's own tests (existing, `src/core/commands.test.ts`). The fewer the better: A carries all three tickets; B only checks the registry's new parts.
+**Seams** (agreed by Francis, card, 11 Dec): A, the record of every case through `describeEntry` with the app's registry (new table, beside the permission cases); B, the registry's own tests (existing, `src/core/commands.test.ts`). The fewer the better: A carries all three tickets; B only checks the registry's new parts.
 
 **Sitting B questions:** none expected. The words do not change and nothing is drawn. Claude's technical choices are in Implementation Decisions.
 
