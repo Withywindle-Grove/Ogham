@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+// The level notice on the Player tab, its screen half (the level-up loop, LU9, #831; Seam 3; page 75, frames 75-C1,
+// C2, C3 and G4). Invented names and packs only (hard rule 2). In plain words:
+//   1. A character short of the next level's XP has no notice, and nothing is read for it.
+//   2. With the XP and no gate: "Ready for level 4", its pop-up one line and Level up, which says it comes next.
+//   3. Held by downtime and training: "Level 4 waits", the needs ticked or not, Rules › opening the rule's words over
+//      the pop-up, the training rule's words and page, and Got it; in downtime, Plan training (which says it comes next).
+//   4. A level the GM gave: "Level 4", the GM's reason, and Level up.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Db } from '../core/supabase.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { createFakeDb } from '../testing/fakeDb.ts';
+import { useLevelNotice } from './LevelNotice.tsx';
+
+afterEach(cleanup);
+
+const TABLE = { levels: [{ level: 1, xp: 0 }, { level: 2, xp: 2000 }, { level: 3, xp: 4000 }, { level: 4, xp: 6400 }] };
+const GATES = [
+  { kind: 'time', note: 'Wardens rise only between journeys.', source: 'p. 40' },
+  { kind: 'requirement', id: 'training', name: 'Training', note: 'No warden rises a level untrained.', source: 'p. 44', weeks: { set: 3 }, alone: { weeksTimes: 2, costTimes: 1 } },
+];
+const settingWith = (gates: unknown[]) =>
+  ({ rulesSets: [{ levelUp: { gates } }], rulesSetsByPack: [{ packId: 'p', rules: { levelUp: { gates } } }], packs: [{ packId: 'p', shortName: 'Fen Almanac' }], choices: {} }) as unknown as CampaignSetting;
+
+function world({ xp, mode = 'adventure', given }: { xp: number; mode?: 'adventure' | 'downtime'; given?: string }) {
+  const fake = createFakeDb();
+  const gmId = fake.addPerson('gm@example.test');
+  const playerId = fake.addPerson('player@example.test');
+  const camp = fake.addCampaign('The Reed Marches', gmId);
+  const wren = fake.addCharacter(camp, 'Wren', { ownerId: playerId });
+  fake.addMember(camp, playerId, 'player', wren);
+  Object.assign(fake.tables.campaigns.find((c) => c.id === camp)!, { mode });
+  if (given) fake.tables.given_levels.push({ id: 'g1', campaign_id: camp, actor_id: wren, class_index: 0, level: 4, reason: given, undone: false, version: 1 });
+  fake.signInAs(playerId);
+  const from = vi.spyOn(fake.db as unknown as { from: (t: string) => unknown }, 'from');
+  return { db: fake.db as unknown as Db, camp, wren, from, character: { id: wren, campaignId: camp, name: 'Wren', level: 3, xp } };
+}
+
+function Harness({ db, character, setting }: { db: Db; character: { id: string; campaignId: string; name: string; level: number; xp: number }; setting: CampaignSetting }) {
+  const { notice, popUp } = useLevelNotice({ db, character, setting, xpTable: TABLE, weekSeconds: 7, active: true, readKey: 0 });
+  return (
+    <>
+      {notice?.quick && (
+        <button type="button" onClick={notice.quick.run}>
+          {`${String(notice.title)}, ${notice.quick.words}`}
+        </button>
+      )}
+      {popUp}
+    </>
+  );
+}
+
+describe('the level notice (75-C1 to C3, G4)', () => {
+  // Purpose (story 34): no notice before the XP is there, and no read for it (the Player tab's read target).
+  it('has no notice, and reads nothing for it, while the XP is short', async () => {
+    const w = world({ xp: 6399 });
+    render(<Harness db={w.db} character={w.character} setting={settingWith(GATES)} />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(w.from.mock.calls.map((c) => c[0])).not.toContain('given_levels');
+  });
+
+  // Purpose (story 35; 75-C2): no gate, one tap to the pop-up, Level up stays tappable and says it comes next.
+  it('says Ready for level 4, and Level up says it comes next', async () => {
+    const w = world({ xp: 6457 });
+    const user = userEvent.setup();
+    render(<Harness db={w.db} character={w.character} setting={settingWith([])} />);
+    await user.click(await screen.findByRole('button', { name: 'Ready for level 4, Level up' }));
+    const pop = screen.getByRole('dialog', { name: 'Ready for level 4' });
+    expect(within(pop).getByText('Wren has the XP for level 4: 6,457 of 6,400. Nothing else is needed in this campaign.')).toBeTruthy();
+    await user.click(within(pop).getByRole('button', { name: 'Level up' }));
+    expect(await screen.findByText('Level up comes next')).toBeTruthy();
+  });
+
+  // Purpose (stories 36, 37; 75-C1): the needs ticked or not, Rules › opens the rule, the training's words, Got it.
+  it('lists what Level 4 waits on, with Rules ›, and ends on Got it in an adventure', async () => {
+    const w = world({ xp: 6457 });
+    const user = userEvent.setup();
+    render(<Harness db={w.db} character={w.character} setting={settingWith(GATES)} />);
+    await user.click(await screen.findByRole('button', { name: 'Level 4 waits, Training' }));
+    const pop = screen.getByRole('dialog', { name: 'Level 4 waits' });
+    const rows = within(pop).getAllByRole('listitem');
+    expect(rows.map((r) => [within(r).getByRole('img').getAttribute('aria-label'), r.textContent?.replace('Rules ›', '')])).toEqual([
+      ['Done', '6,400 XPWren has 6,457'],
+      ['Still needed', 'DowntimeNow: an adventure. The GM starts downtime'],
+      ['Still needed', 'Training, alone or with a mentor3 weeks'],
+    ]);
+    expect(within(pop).getByText('No warden rises a level untrained.')).toBeTruthy();
+    expect(within(pop).getByText('From your setting: Fen Almanac, p. 44')).toBeTruthy();
+    expect(within(pop).getByRole('button', { name: 'Got it' })).toBeTruthy();
+    expect(pop.querySelectorAll('.button-primary')).toHaveLength(0);
+    await user.click(within(pop).getByRole('button', { name: 'Rules for downtime' }));
+    const rules = screen.getByRole('dialog', { name: 'Downtime' });
+    expect(within(rules).getByText('Wardens rise only between journeys.')).toBeTruthy();
+    expect(within(rules).getByText('From your setting: Fen Almanac, p. 40')).toBeTruthy();
+  });
+
+  // Purpose (story 38; 75-C3): in downtime, downtime is ticked and the accent is Plan training.
+  it('offers Plan training in downtime', async () => {
+    const w = world({ xp: 6457, mode: 'downtime' });
+    const user = userEvent.setup();
+    render(<Harness db={w.db} character={w.character} setting={settingWith(GATES)} />);
+    await user.click(await screen.findByRole('button', { name: 'Level 4 waits, Training' }));
+    const pop = screen.getByRole('dialog', { name: 'Level 4 waits' });
+    expect(within(pop).getAllByRole('listitem')[1]!.querySelector('[aria-label="Done"]')).toBeTruthy();
+    await user.click(within(pop).getByRole('button', { name: 'Plan training' }));
+    expect(await screen.findByText('Planning training comes next')).toBeTruthy();
+  });
+
+  // Purpose (stories 77, 78; 75-G4): a level the GM gave: the reason in its own words, and Level up at once.
+  it('says Level 4, from the GM, with the reason', async () => {
+    const w = world({ xp: 6400, given: 'At the keep’s door' });
+    const user = userEvent.setup();
+    render(<Harness db={w.db} character={w.character} setting={settingWith(GATES)} />);
+    await user.click(await screen.findByRole('button', { name: 'Level 4, From the GM' }));
+    const pop = screen.getByRole('dialog', { name: 'Level 4, from the GM' });
+    expect(within(pop).getByText('At the keep’s door.')).toBeTruthy();
+    expect(within(pop).getByText('Your XP rises to 6,400, the start of level 4. No training needed for this one.')).toBeTruthy();
+    await waitFor(() => expect(within(pop).getByRole('button', { name: 'Level up' }).className).toContain('button-primary'));
+  });
+});

@@ -1831,6 +1831,12 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
         .map((e) => `${named(names.characters, e.targetId, 'a character')} +${(xpOf(e.after) - xpOf(e.before)).toLocaleString('en')}`);
       return by(`gave XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
     }
+    // A level the GM gave (LU9, lu-28 to lu-30): whose and which, from its given level's row (the reason is the fiat
+    // line's own, under it).
+    case 'level.give': {
+      const given = entry.events.find((e) => e.targetTable === 'given_levels' && e.after && !e.before)?.after;
+      return given ? by(`gave ${named(names.characters, given.actor_id, 'a character')} level ${String(given.level)}`) : by('gave a level');
+    }
     case 'check.setRoll':
       return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${String(after.row_text)}`) : by('changed what a hit rolled');
     case 'note.add':

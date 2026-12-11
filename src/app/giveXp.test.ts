@@ -6,7 +6,7 @@
 //   4. XP to characters goes through the split: each gets how much each, plus their bonuses by name.
 //   5. XP into party XP is one line with the reason as its words.
 import { describe, expect, it } from 'vitest';
-import { circleWords, giveInput, givenWords, giveWords, startChosen, toWords } from './giveXp.ts';
+import { circleWords, giveInput, giveLevelInputs, giveLevelWords, givenLevelWords, givenWords, giveWords, startChosen, toWords } from './giveXp.ts';
 import type { ShareFolk } from './shareXp.ts';
 
 const folk = (id: string, name: string, extra: Partial<ShareFolk> = {}): ShareFolk => ({
@@ -60,5 +60,30 @@ describe('Give XP (LU6, #829)', () => {
   // Purpose (lu-29): XP into party XP waits for safety, one line whose words are the reason.
   it('puts XP into party XP as one line with the reason', () => {
     expect(giveInput({ campaignId: 'c', amount: 25, why: 'Saved the ferryman', to: 'party', rules: RULES })).toEqual({ campaignId: 'c', to: 'party', amount: 25, what: 'Saved the ferryman' });
+  });
+});
+
+describe('Give a level (LU9, #831)', () => {
+  const TABLE = [{ level: 1, xp: 0 }, { level: 2, xp: 2000 }, { level: 3, xp: 4000 }, { level: 4, xp: 6400 }];
+
+  // Purpose (75-G3): the accent names what and how many; the toast says who got which level.
+  it('says "Give a level to 3", and the toast who got which level', () => {
+    const three = [folk('w', 'Wren', { level: 3 }), folk('o', 'Odo', { level: 2 }), folk('s', 'Sister Hale', { level: 9 })];
+    expect(giveLevelWords(three)).toBe('Give a level to 3');
+    expect(giveLevelWords([three[0]!])).toBe('Give a level to Wren');
+    expect(giveLevelWords([])).toBe('Give a level');
+    expect(givenLevelWords([three[0]!])).toBe('Gave Wren level 4');
+    expect(givenLevelWords(three)).toBe('Gave a level each to 3');
+  });
+
+  // Purpose (lu-30, story 77): each character's next level, the XP raised to its start when below, left when above.
+  it('gives each their next level, raising XP below the level’s start to it', () => {
+    const to = [folk('w', 'Wren', { level: 3, xp: 5210, xpLevels: TABLE }), folk('o', 'Odo', { level: 2, xp: 4500, xpLevels: TABLE }), folk('s', 'Sister Hale', { level: 4, xp: 9000, xpLevels: TABLE })];
+    expect(giveLevelInputs({ campaignId: 'c', why: 'At the keep’s door', to })).toEqual([
+      { character: { id: 'w', campaignId: 'c', ownerUserId: null }, classIndex: 0, level: 4, reason: 'At the keep’s door', gains: [1190] },
+      { character: { id: 'o', campaignId: 'c', ownerUserId: null }, classIndex: 0, level: 3, reason: 'At the keep’s door', gains: [0] },
+      // Past the table's top: the level is given, the XP left as it is.
+      { character: { id: 's', campaignId: 'c', ownerUserId: null }, classIndex: 0, level: 5, reason: 'At the keep’s door', gains: [0] },
+    ]);
   });
 });

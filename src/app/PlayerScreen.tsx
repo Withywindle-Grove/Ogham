@@ -62,6 +62,7 @@ import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { usePartyXp } from './usePartyXp.ts';
 import { useLastShare } from './useLastShare.ts';
+import { useLevelNotice } from './LevelNotice.tsx';
 import { useXpGivenToast } from './ShareXp.tsx';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
@@ -417,6 +418,10 @@ export function PlayerScreen({
 
   // No light (DG7): read here for the Player tab, where it is a notice in the box (row C1, tfn-2); the Scene has its
   // own, in the prompt slot. Not shown on the Pack and Magic tabs (d5-20, ruled 2026-11-20).
+  // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
+  // The class's XP table, as the sheet reads it (the figures are worked out again only when the setting or the character changes).
+  const levelXpTable = useMemo(() => characterFigures(setting, character, fieldDefs).explaining.xpTable, [setting, character, fieldDefs]);
+  const level = useLevelNotice({ db, character, setting, xpTable: levelXpTable, weekSeconds: lightView.units.week ?? null, active: tab === 'player', readKey: `${logVersion}:${readAgain}` });
   const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting: tab === 'scene' ? null : setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
@@ -774,7 +779,7 @@ export function PlayerScreen({
               user={user}
               characterId={character.id}
               campaignId={character.campaignId}
-              notices={noLight ? [noLightNotice(noLight)] : []}
+              notices={[...(noLight ? [noLightNotice(noLight)] : []), ...(level.notice ? [level.notice] : [])]}
               refreshKey={sheetRefresh}
               // Off the store (`storedSheet` undefined: off the store, or Magic left open for a character with no spells)
               // the sheet reads none of the store's slices, so its save asks for them as the sheet beside Magic does.
@@ -788,6 +793,7 @@ export function PlayerScreen({
               partyXp={partyXp}
               lastShare={lastShare}
             />
+            {level.popUp}
           </TabPopUps>
           </div>
           </>

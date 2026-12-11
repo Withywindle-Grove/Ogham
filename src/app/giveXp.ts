@@ -4,10 +4,14 @@
 // the split (`splitOf`, the same reader as Share party XP): each person a full share of "how much each", their bonuses
 // and the pack's one-level cap added as the split adds them. XP into party XP is one line, the GM's source.
 import type { GiveXpInput } from '../modules/characters/partyXp.ts';
+import type { giveLevel } from '../modules/characters/levelUpData.ts';
 import { splitOf, type SplitRules } from '../modules/characters/split.ts';
 import type { ShareFolk } from './shareXp.ts';
 
 const figure = (n: number) => n.toLocaleString('en');
+
+/** What level.give takes. */
+export type GiveLevelInput = Parameters<typeof giveLevel.run>[2];
 
 /** Who gets the XP: Party XP, or these people (none picked yet: an empty list). */
 export type GiveTo = 'party' | readonly ShareFolk[];
@@ -50,4 +54,28 @@ export function giveInput({ campaignId, amount, why, to, rules }: { campaignId: 
   if (to === 'party') return { campaignId, to: 'party', amount, what: why };
   const split = splitOf({ total: amount * to.length, people: to.map((p) => ({ ...p, kind: 'character' as const, chosen: true })), rules });
   return { campaignId, to: 'characters', gives: split.rows.map((r) => ({ actorId: r.id, gains: [r.gets] })) };
+}
+
+// A level (LU9, #831; 75-G3; lu-28 to lu-30) ----------------------------------------------------------------------------
+
+/** The one accent (75-G3): "Give a level to 3", "Give a level to Wren"; "Give a level" before anyone is picked. */
+export function giveLevelWords(to: readonly ShareFolk[]): string {
+  if (to.length === 1) return `Give a level to ${to[0]!.name}`;
+  return to.length === 0 ? 'Give a level' : `Give a level to ${to.length}`;
+}
+
+/** The toast once given: "Gave Wren level 4", "Gave a level each to 3". */
+export function givenLevelWords(to: readonly ShareFolk[]): string {
+  return to.length === 1 ? `Gave ${to[0]!.name} level ${to[0]!.level + 1}` : `Gave a level each to ${to.length}`;
+}
+
+/**
+ * level.give's inputs, one a character (each its own request, logged with the reason): the next level of the first
+ * class, the XP raised to that level's start when below it (lu-30); past the table's top, or with none, left as it is.
+ */
+export function giveLevelInputs({ campaignId, why, to }: { campaignId: string; why: string; to: readonly ShareFolk[] }): GiveLevelInput[] {
+  return to.map((p) => {
+    const start = p.xpLevels?.find((r) => r.level === p.level + 1)?.xp ?? null;
+    return { character: { id: p.id, campaignId, ownerUserId: null }, classIndex: 0, level: p.level + 1, reason: why, gains: [start === null ? 0 : Math.max(0, start - p.xp)] };
+  });
 }

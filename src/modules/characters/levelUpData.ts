@@ -13,6 +13,7 @@
 // that gives one a toast adds it, with its case in src/testing/answeredRows/.
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import type { Db } from '../../core/supabase.ts';
 
 /** The state of a training: asked (waiting for the GM, or answered Not yet), allowed (its weeks running), done. */
 export type TrainingState = 'asked' | 'allowed' | 'done';
@@ -204,6 +205,8 @@ export const giveLevel = defineCommand({
   target: (input: { character: LevellingCharacter; classIndex: number; level: number; reason: string; gains: number[] }) => ({ campaignId: input.character.campaignId }),
   allowed: gmOnly,
   fiat: () => true,
+  // Its toast's Undo (LU9, #831): the level it gave; the Undo takes the whole request back, the XP raised with it.
+  wrote: (_input, given: GivenLevel) => ({ table: 'given_levels', id: given.id }),
   run: (db, _user, input) =>
     firstRow(
       db.rpc('give_level', {
@@ -217,6 +220,42 @@ export const giveLevel = defineCommand({
       toGivenLevel,
     ),
 });
+
+/** What the gate reader needs beyond the sheet (LU9): the character's given levels and trainings, the campaign's mode,
+ * its switch for the time gate (04 `levelUpWhen`) and its clock. */
+export interface LevelFacts {
+  given: GivenLevel[];
+  trainings: Training[];
+  phase: 'adventure' | 'downtime';
+  levelUpWhen: 'downtime' | 'anyTime' | null;
+  /** The campaign clock (seconds); null with none yet. */
+  now: number | null;
+}
+
+/**
+ * The gate reader's facts for one character (LU9, #831): four small reads, made only while the character has the XP
+ * for a level or was given one (the Player tab's caller decides). Null when any can't be read.
+ */
+export async function loadLevelFacts(db: Db, campaignId: string, actorId: string): Promise<LevelFacts | null> {
+  const [given, trainings, campaign, clock] = await Promise.all([
+    db.from('given_levels').select('*').eq('actor_id', actorId),
+    db.from('trainings').select('*').eq('actor_id', actorId),
+    db.from('campaigns').select('mode, settings').eq('id', campaignId).maybeSingle(),
+    db.from('campaign_clocks').select('seconds').eq('campaign_id', campaignId).maybeSingle(),
+  ]);
+  if (given.error || trainings.error || campaign.error || clock.error) return null;
+  const row: Record<string, unknown> = isRecord(campaign.data) ? campaign.data : {};
+  const settings = isRecord(row.settings) ? row.settings : {};
+  const when = settings.levelUpWhen;
+  return {
+    given: (given.data ?? []).filter(isRecord).map(toGivenLevel).filter((g) => !g.undone),
+    trainings: (trainings.data ?? []).filter(isRecord).map(toTraining).filter((t) => !t.undone),
+    // As the scene reads it (play.ts readScene): anything but an adventure is downtime.
+    phase: row.mode === 'adventure' ? 'adventure' : 'downtime',
+    levelUpWhen: when === 'downtime' || when === 'anyTime' ? when : null,
+    now: isRecord(clock.data) && typeof clock.data.seconds === 'number' ? clock.data.seconds : null,
+  };
+}
 
 /** What training.ask asks for. */
 export interface TrainingAsk {

@@ -1,0 +1,194 @@
+// The level notice on the Player tab (the level-up loop, LU9, #831; docs/specs/level-up-loop.md, "The screens", LU9;
+// page 75, frames 75-C1, C2, C3 and G4, approved 2026-12-08; rulings lu-13 to lu-15, lu-29):
+//   useLevelNotice: the notice for the Notices box, from the gate reader (`levelGateOf`), and its pop-up. The facts the
+//     sheet doesn't hold (the given levels, the trainings, the campaign's mode, switch and clock) are read only while the
+//     character has the XP for its next level (a given level raises the XP to it), so a tap on the Player tab of a
+//     character who isn't ready sends no request for it (scripts/perf-count.mjs).
+//   LevelPopUp: the notice's book pop-up. Ready (75-C2): one line and Level up. Held (75-C1): a row a need, ticked or
+//     empty, with Rules › where the gate has words, the rule's own words and page, Got it; in downtime with the training
+//     still to plan, Plan training (75-C3). Given (75-G4): the GM's reason in italics, the XP line, Level up.
+// Level up opens the level-up preview once LU11 builds it, and Plan training the training sheet once LU10 does; until
+// then each stays tappable and says so in a pop-up (hard rule 10). Pop-ups opened from inside keep their own form.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { MyCharacter } from '../core/myCharacters.ts';
+import type { Db } from '../core/supabase.ts';
+import { levelGateOf } from '../modules/characters/levelGate.ts';
+import { loadLevelFacts, type LevelFacts } from '../modules/characters/levelUpData.ts';
+import { levelGatesOf } from '../modules/library/levelUpRules.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { packAndPage } from '../modules/library/sourceTitles.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { SourceLine } from '../ui/parts.tsx';
+import { levelNoticeOf, type LevelNotice, type NeedRow } from './levelNotice.ts';
+import type { Notice } from './player/NoticesSheet.tsx';
+import { xpPackName } from './usePartyXp.ts';
+import './LevelNotice.css';
+
+/** What Level up and Plan training say until LU11 and LU10 build them (hard rule 10: tappable, says why). */
+export const LEVEL_UP_LATER = { title: 'Level up comes next', why: 'The preview that shows and applies everything the level brings is on its way. Until then the level waits here, and nothing is lost.' };
+export const PLAN_TRAINING_LATER = { title: 'Planning training comes next', why: 'Choosing a mentor and asking the GM from here is on its way. Until then, ask your GM at the table.' };
+
+/** A class's XP table's rows (`levels: [{ level, xp }]`), whole numbers only; null without a table. */
+function xpLevelsOf(table: unknown): { level: number; xp: number }[] | null {
+  const levels = typeof table === 'object' && table !== null ? (table as { levels?: unknown }).levels : undefined;
+  if (!Array.isArray(levels)) return null;
+  return levels.flatMap((r: unknown) => {
+    const row = r as { level?: unknown; xp?: unknown } | null;
+    return row && typeof row.level === 'number' && typeof row.xp === 'number' ? [{ level: row.level, xp: row.xp }] : [];
+  });
+}
+
+/**
+ * The level notice and the pop-up its one tap opens, or none: while the character isn't ready, the facts are unread or
+ * couldn't be read, or `active` is false (the Player tab isn't showing). `readKey` changes when they should be read
+ * again (the log moved, Try again).
+ */
+export function useLevelNotice({
+  db,
+  character,
+  setting,
+  xpTable,
+  weekSeconds,
+  active,
+  readKey,
+}: {
+  db: Db;
+  character: Pick<MyCharacter, 'id' | 'campaignId' | 'name' | 'level' | 'xp'>;
+  setting: CampaignSetting | null;
+  xpTable: unknown;
+  weekSeconds: number | null;
+  active: boolean;
+  readKey: unknown;
+}): { notice: Notice | null; popUp: ReactNode } {
+  const xpLevels = useMemo(() => xpLevelsOf(xpTable), [xpTable]);
+  const nextXp = xpLevels?.find((r) => r.level === character.level + 1)?.xp ?? null;
+  const xp = character.xp ?? 0;
+  const enough = active && nextXp !== null && xp >= nextXp;
+  const [facts, setFacts] = useState<LevelFacts | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!enough) return;
+    let current = true;
+    void loadLevelFacts(db, character.campaignId, character.id).then(
+      (read) => current && setFacts(read),
+      () => current && setFacts(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, character.campaignId, character.id, enough, readKey]);
+  const view = useMemo(() => {
+    if (!enough || !facts || !setting) return null;
+    const read = levelGateOf({
+      level: character.level,
+      xp,
+      xpLevels,
+      gates: levelGatesOf(setting.rulesSets).gates,
+      choices: setting.choices ?? {},
+      levelUpWhen: facts.levelUpWhen,
+      phase: facts.phase,
+      trainings: facts.trainings,
+      given: facts.given,
+      now: facts.now,
+      weekSeconds,
+    });
+    return read ? levelNoticeOf(read, character.name) : null;
+  }, [enough, facts, setting, character.level, character.name, xp, xpLevels, weekSeconds]);
+  if (!view) return { notice: null, popUp: null };
+  const sourceOf = (source: string | null) => (source && setting ? packAndPage(xpPackName(setting), source) : null);
+  const notice: Notice = {
+    key: 'level-up',
+    title: view.title,
+    body: view.lead,
+    quick: { words: view.action, heard: `${view.action}, open it`, run: () => setOpen(true) },
+    action: <LevelNoticeAction view={view} sourceOf={sourceOf} />,
+  };
+  return { notice, popUp: open ? <LevelPopUp view={view} sourceOf={sourceOf} onClose={() => setOpen(false)} /> : null };
+}
+
+/** The notice's button inside the Notices sheet: its pop-up opens over the sheet, in its own form. */
+function LevelNoticeAction({ view, sourceOf }: { view: LevelNotice; sourceOf: (source: string | null) => string | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="button-secondary" onClick={() => setOpen(true)}>
+        {view.action}
+      </button>
+      {open && (
+        <SheetScope.Provider value={false}>
+          <LevelPopUp view={view} sourceOf={sourceOf} onClose={() => setOpen(false)} />
+        </SheetScope.Provider>
+      )}
+    </>
+  );
+}
+
+/** One need (75-C1): ticked or empty, its words and where it stands, Rules › where the gate has words. */
+function NeedLine({ need, onRules }: { need: NeedRow; onRules: () => void }) {
+  return (
+    <li className="level-need">
+      <span className={`level-need__mark${need.met ? ' level-need__mark--met' : ''}`} role="img" aria-label={need.met ? 'Done' : 'Still needed'}>
+        {need.met && <Icon name="tick" size={16} />}
+      </span>
+      <span className="level-need__words">
+        <span>{need.words}</span>
+        {need.sub && <span className="level-need__sub">{need.sub}</span>}
+      </span>
+      {need.rules ? (
+        <button type="button" className="button-quiet button-quiet--inline level-need__rules" aria-label={`Rules for ${need.rules.title.toLowerCase()}`} onClick={onRules}>
+          Rules ›
+        </button>
+      ) : (
+        <span />
+      )}
+    </li>
+  );
+}
+
+/** The notice's pop-up (75-C1, C2, C3, G4). `preview`: drawn in place, for the gallery. */
+export function LevelPopUp({ view, sourceOf, onClose, preview = false }: { view: LevelNotice; sourceOf: (source: string | null) => string | null; onClose: () => void; preview?: boolean }) {
+  const [rules, setRules] = useState<NeedRow['rules']>(null);
+  const blocked = useBlockedSheet();
+  const source = view.rule ? sourceOf(view.rule.source) : null;
+  const accent =
+    view.accent === 'level-up' ? (
+      <button type="button" className="button-primary" onClick={() => blocked.explain(LEVEL_UP_LATER.title, LEVEL_UP_LATER.why)}>
+        Level up
+      </button>
+    ) : view.accent === 'plan-training' ? (
+      <button type="button" className="button-primary" onClick={() => blocked.explain(PLAN_TRAINING_LATER.title, PLAN_TRAINING_LATER.why)}>
+        Plan training
+      </button>
+    ) : null;
+  const rulesSource = rules ? sourceOf(rules.source) : null;
+  return (
+    <Dialog label={view.popTitle} bookHeading onClose={onClose} preview={preview} reading={accent === null}>
+      <div className="level-notice">
+        {view.quote && <p className="reading level-notice__quote">{view.quote}</p>}
+        <p className="reading">{view.lead}</p>
+        {view.needs.length > 0 && (
+          <ul className="level-notice__needs" aria-label="What the level needs">
+            {view.needs.map((need) => (
+              <NeedLine key={need.key} need={need} onRules={() => setRules(need.rules)} />
+            ))}
+          </ul>
+        )}
+        {view.rule && <p className="reading level-notice__quote">{view.rule.note}</p>}
+        {source && <SourceLine>From your setting: {source}</SourceLine>}
+      </div>
+      {accent && <div className="dialog__actions">{accent}</div>}
+      {/* Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877). */}
+      <SheetScope.Provider value={false}>
+        {blocked.sheet}
+        {rules && (
+          <Dialog label={rules.title} bookHeading onClose={() => setRules(null)} reading>
+            <p className="reading level-notice__quote">{rules.note}</p>
+            {rulesSource && <SourceLine>From your setting: {rulesSource}</SourceLine>}
+          </Dialog>
+        )}
+      </SheetScope.Provider>
+    </Dialog>
+  );
+}
