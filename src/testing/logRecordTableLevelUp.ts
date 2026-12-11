@@ -1,7 +1,7 @@
-// The log's record, the level-up loop's rows (spec log-words-trial, LW1): one row for each case label of
-// describeEntry's main switch that the level-up loop adds (party XP, the share-out, the GM's XP and levels), in the
-// switch's order. Each sentence is copied as describeEntry reads it today, never edited to pass. Invented names only
-// (hard rule 2).
+// The log's record, the level-up loop's rows (spec log-words-trial, LW1): one row for each kind the level-up loop adds
+// (party XP, the share-out, the GM's XP and levels), whose sentences its modules now give (`describe` on each command:
+// partyXp.ts, levelUpData.ts), read through the app's registry. Each sentence is copied as describeEntry read it, never
+// edited to pass. Invented names only (hard rule 2).
 import { bySam, event, gmReads, playerReads, type LogRecordRow } from './logRecordParts.ts';
 import type { LogEvent, LogNames } from '../core/events.ts';
 
@@ -29,3 +29,10 @@ export const LOG_RECORD: LogRecordRow[] = [
   row('level.give', playerReads, 'Priya gave Sedge level 3.',
     event('level.give', 'given_levels', 'given-1', null, { actor_id: 'actor-sedge', level: 3 }, fiat)),
 ];
+
+/**
+ * xp.give's other branch, XP into party XP (LU6, lu-29): a second row of one label, so it stays out of LOG_RECORD
+ * (one row a label) and logRecordReads.test.ts reads it on its own.
+ */
+export const XP_GIVE_INTO_PARTY: LogRecordRow = row('xp.give', gmReads, 'You gave 250 XP into party XP.',
+  event('xp.give', 'party_xp_lines', 'xp-line-2', null, { amount: 250, what: 'For the bridge at Fenwick' }, fiat));

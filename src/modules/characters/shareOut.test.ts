@@ -70,7 +70,7 @@ describe('xp.shareOut (LU4, #827)', () => {
     const none = new Map<string, string>();
     const entries = groupEntries((await loadLog(w.db, w.camp))!.events).filter((e) => e.main.type === 'xp.shareOut');
     expect(entries).toHaveLength(1);
-    expect(describeEntry(entries[0]!, { me: w.gmId, people: none, characters: names, companies: none, fields: none, packs: none, items: none, places: none })).toBe(
+    expect(describeEntry(entries[0]!, { me: w.gmId, people: none, characters: names, companies: none, fields: none, packs: none, items: none, places: none }, registry)).toBe(
       'You shared out party XP (Wren +31, Odo +28).',
     );
     expect((await undoLatest(registry, w.db, w.gm, w.camp, shareOutPartyXp.name, null)).kind).toBe('undone');
@@ -101,7 +101,7 @@ describe('xp.shareOut (LU4, #827)', () => {
     expect((data ?? []).map((r) => (r as { actor_id: string }).actor_id)).toEqual([w.wren]);
     const none = new Map<string, string>();
     const entries = groupEntries((await loadLog(w.db, w.camp))!.events).filter((e) => e.main.type === 'xp.shareOut');
-    expect(describeEntry(entries[0]!, { me: w.playerId, people: new Map([[w.gmId, 'The GM']]), characters: new Map([[w.wren, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none })).toBe(
+    expect(describeEntry(entries[0]!, { me: w.playerId, people: new Map([[w.gmId, 'The GM']]), characters: new Map([[w.wren, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none }, registry)).toBe(
       'The GM shared out party XP (Wren +31).',
     );
   });
@@ -158,7 +158,7 @@ describe('xp.shareOut (LU4, #827)', () => {
     expect(w.fake.tables.xp_shares[0]!.parts).toMatchObject({ capLost: 0, capKept: 141 });
     const none = new Map<string, string>();
     const entries = groupEntries((await loadLog(w.db, w.camp))!.events).filter((e) => e.main.type === 'xp.shareOut');
-    expect(describeEntry(entries[0]!, { me: w.gmId, people: none, characters: new Map([[w.wren, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none })).toBe(
+    expect(describeEntry(entries[0]!, { me: w.gmId, people: none, characters: new Map([[w.wren, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none }, registry)).toBe(
       'You shared out party XP (Wren +300 kept past the one-level limit).',
     );
   });

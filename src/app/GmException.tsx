@@ -1,6 +1,7 @@
 // One exception on the GM's approval card (final drafts D, mockup creation/final/07): the sign and "Needs your special
 // approval", the pick's name with the reason the creation record keeps, then Allow it and Take it off (a language
 // only) or, once allowed, the line saying so. Drawn by `ApprovalRow` (GmCampaign.tsx) and the gallery's patron section.
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import './GmCampaign.css';
 
@@ -19,6 +20,11 @@ export interface GmExceptionProps {
 
 export function GmException({ exception: e, settled, onAllow, takeOff, specialising = false, cost = '' }: GmExceptionProps) {
   const named = `${e.name}${specialising ? ', to specialise in' : ''}`;
+  const allow = (
+    <button type="button" className="button-secondary" onClick={onAllow}>
+      Allow it
+    </button>
+  );
   return (
     <div className="gm__block gm__exception" role="group" aria-label={`Needs your special approval: ${e.name}`}>
       <p className="gm__row-name">
@@ -32,15 +38,19 @@ export function GmException({ exception: e, settled, onAllow, takeOff, specialis
         </p>
       ) : (
         <div className="gm__actions">
-          <button type="button" className="button-secondary" onClick={onAllow}>
-            Allow it
-          </button>
+          {/* Allow it and Take it off are one group (la-4; page 79, 79-4 G2); Allow it alone keeps its note beside it. */}
           {takeOff ? (
-            <button type="button" className="button-secondary" onClick={takeOff.onTap}>
-              {takeOff.busy ? 'Taking it off…' : 'Take it off'}
-            </button>
+            <ButtonGroup>
+              {allow}
+              <button type="button" className="button-secondary" onClick={takeOff.onTap}>
+                {takeOff.busy ? 'Taking it off…' : 'Take it off'}
+              </button>
+            </ButtonGroup>
           ) : (
-            <span className="gm__meta">To change it, send it back with a note.</span>
+            <>
+              {allow}
+              <span className="gm__meta">To change it, send it back with a note.</span>
+            </>
           )}
         </div>
       )}
