@@ -23,6 +23,7 @@ import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
+import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { FindCardSpecimens } from './FindCardSpecimens.tsx';
 import { TraitListSpecimens } from './TraitListSpecimens.tsx';
 import { GmAttentionSpecimens } from './GmAttentionSpecimens.tsx';
@@ -971,6 +972,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (spec adventure-format, #374 T-1, for sitting C): new pictures. */}
       <Section id="source-list" title="A creature printed twice: its list of pages as one source line">
         <SourceListSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (la-4, 79-4 G2); new pictures. */}
+      <Section id="button-group" title="The button group: one height, equal widths, the icon beside the word">
+        <ButtonGroupSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
