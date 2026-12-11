@@ -88,8 +88,10 @@ const RESET_PART = 100;
  */
 export async function resetInStep(db: Db, campaignId: string, meta: RunMeta | undefined): Promise<{ code?: string; message: string } | null> {
   const tagged = taggedDb(db, { type: resetTownSwitches.name, level: 'simple', requestId: requestIdOf(meta), part: RESET_PART });
-  const { error } = await tagged.from('campaigns').update({ out_day: false, active_night: false }).eq('id', campaignId).select('id');
-  return error;
+  // As the reset on its own (`fromWrite`): a write that matched no row is a refusal, not done (review of #1101, nit 2).
+  const { data, error } = await tagged.from('campaigns').update({ out_day: false, active_night: false }).eq('id', campaignId).select('id');
+  if (error) return error;
+  return data?.length ? null : { code: '42501', message: '' };
 }
 
 export const TOWN_COMMANDS = [setOutDay, setActiveNight, resetTownSwitches] as const;
