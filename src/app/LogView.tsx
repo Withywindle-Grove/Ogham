@@ -184,7 +184,7 @@ export function LogView({
             {lines.map((entry) => (
               <li key={entry.main.id} className="log__entry">
                 <p className="log__line">
-                  {describeEntry(entry, named ?? names)}
+                  {describeEntry(entry, named ?? names, registry)}
                   {ONLY_YOU.has(entry.main.type) && (
                     <>
                       {' '}
@@ -255,7 +255,7 @@ export function LogView({
             <LogLine
               key={entry.main.id}
               entry={entry}
-              line={describeEntry(entry, named ?? names)}
+              line={describeEntry(entry, named ?? names, registry)}
               open={open === entry.main.id}
               onToggle={() => setOpen(open === entry.main.id ? null : entry.main.id)}
               note={entry.main.targetTable === 'notes' ? noteById.get(entry.main.targetId ?? '') : undefined}
