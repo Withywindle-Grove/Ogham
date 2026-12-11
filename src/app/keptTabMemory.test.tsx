@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// What a kept tab remembers across a tab change (SB-5, #883; the review of PR 906's second fix round, findings 1 and 2).
+// What a kept tab remembers across a tab change (SB-5, #883; the review of the first fix round, findings 1 and 2;
+// the review of PR 906's second fix round, finding 1).
 // A tab kept drawn must behave as main's tab did when a tab change unmounted it. Invented names only (hard rule 2).
 // What it checks, in plain words:
 //   1. The GM's own character, in his view (off the store): a sheet change answered while he is on the Pack tab shows
