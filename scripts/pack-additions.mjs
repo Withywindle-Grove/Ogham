@@ -8,6 +8,7 @@
 import { APP_MODE_PREFIX } from '../src/modules/expedition/modes.ts';
 import { ROUTE_UNITS } from '../src/modules/library/routes.ts';
 import { PLACE_TYPES, isArea, placeTypeOf } from '../src/modules/expedition/placeTree.ts';
+import { readDie } from '../src/modules/library/monsterBlock.ts';
 import { isPanelText } from './pack-reference.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -516,6 +517,59 @@ function statBlockNotes(file) {
   return notes;
 }
 
+/**
+ * Monsters at the table (spec monsters-at-the-table, piece A, MT-1): a row naming a family (`statBlockOneOf`), a range
+ * line's `hitDiceChoices` and the setting's `monsterHitDie`. Notes: a row naming its creatures more than one way; a
+ * `statBlockOneOf` that isn't a list of ids, or names an id this file lacks (unless it needs other packs, whose id it may
+ * be; a "<meta.id>:<id>" naming this file is checked too); a `hitDiceChoices` entry that isn't { count, add? } with count
+ * a whole number of 1 or more; `hitDiceChoices` in a file that names no `monsterHitDie` and needs no other pack; and a
+ * `monsterHitDie` that isn't one die. A stat block's `spread` goes through the rule text checks (pack-rule-text.mjs).
+ */
+function monsterNotes(file) {
+  const notes = [];
+  const blocks = idsOf(file, 'statBlocks');
+  const ownId = isObject(file.meta) && isText(file.meta.id) ? file.meta.id.trim() : null;
+  const lenient = hasRequires(file);
+  for (const table of entriesOf(file, 'tables')) {
+    (Array.isArray(table.rows) ? table.rows : []).filter(isObject).forEach((row, i) => {
+      const at = `tables: "${label(table)}", row ${i + 1}`;
+      const ways = [row.statBlockId !== undefined || row.statBlockRef !== undefined ? 'statBlockId' : null, row.statBlockIds !== undefined ? 'statBlockIds' : null, row.statBlockOneOf !== undefined ? 'statBlockOneOf' : null].filter(Boolean);
+      if (ways.length > 1) notes.push(`${at} gives ${ways.join(' and ')}; a row names its creatures one way: statBlockId (one), statBlockIds (all of them) or statBlockOneOf (one of a family).`);
+      if (row.statBlockOneOf === undefined) return;
+      if (!Array.isArray(row.statBlockOneOf) || row.statBlockOneOf.length === 0 || !row.statBlockOneOf.every(isText)) {
+        notes.push(`${at}: statBlockOneOf should be a list of stat block ids ("reed-drake-young"), one per kind of the family.`);
+        return;
+      }
+      for (const ref of row.statBlockOneOf.map((r) => r.trim())) {
+        const colon = ref.indexOf(':');
+        const id = colon < 0 ? ref : ref.slice(colon + 1).trim();
+        const here = colon < 0 ? !lenient : ref.slice(0, colon).trim() === ownId;
+        if (here && !blocks.has(id)) notes.push(`${at}: statBlockOneOf names "${ref}", which isn't a stat block of this pack; the card shows it as Not in your packs.`);
+      }
+    });
+  }
+  const dieNamed = entriesOf(file, 'rulesSets').some((r) => r.monsterHitDie !== undefined);
+  for (const rules of entriesOf(file, 'rulesSets')) {
+    if (rules.monsterHitDie !== undefined && !readDie(rules.monsterHitDie)) notes.push(`rulesSets: "${label(rules)}": monsterHitDie should be one die ("d8").`);
+  }
+  for (const block of entriesOf(file, 'statBlocks')) {
+    if (block.hitDiceChoices === undefined) continue;
+    const where = `statBlocks: "${label(block)}"`;
+    if (!Array.isArray(block.hitDiceChoices) || block.hitDiceChoices.length === 0) {
+      notes.push(`${where}: hitDiceChoices should be a list like [{ "count": 4 }, { "count": 8, "add": 2 }].`);
+      continue;
+    }
+    block.hitDiceChoices.forEach((choice, j) => {
+      const at = `${where}, hitDiceChoices ${j + 1}`;
+      if (!isObject(choice)) return notes.push(`${at} should be { "count", "add"? }; the app leaves it out.`);
+      if (!(isWhole(choice.count) && choice.count >= 1)) notes.push(`${at}: count ${JSON.stringify(choice.count)} isn't a whole number of 1 or more; the app leaves it out.`);
+      if (choice.add !== undefined && !isWhole(choice.add)) notes.push(`${at}: add ${JSON.stringify(choice.add)} isn't a whole number; the app leaves it out.`);
+    });
+    if (!dieNamed && !lenient) notes.push(`${where} has hitDiceChoices, but no rules set of this pack names a monsterHitDie ("d8"), so the app can give no dice for them.`);
+  }
+  return notes;
+}
+
 /** The coin keys this file's own rules sets name (`currency[].key`); empty for a pack with none of its own (an adventure). */
 function currencyKeys(file) {
   return [...new Set(entriesOf(file, 'rulesSets').flatMap((r) => (Array.isArray(r.currency) ? r.currency : [])).filter((c) => isObject(c) && isText(c.key)).map((c) => c.key.trim()))];
@@ -830,7 +884,7 @@ function rulesSetNotes(file) {
 /** The format notes for the 2026-11-01 additions: a list of plain lines, empty when all is as 07 says. Never throws. */
 export function additionNotes(file) {
   if (!isObject(file)) return [];
-  return [...metaNotes(file), ...rowTableNotes(file), ...gearAndSpellNotes(file), ...spellLightNotes(file), ...classNotes(file), ...itemNotes(file), ...conditionNotes(file), ...statBlockNotes(file), ...locationNotes(file), ...routeNotes(file), ...topPanelNotes(file), ...rulesSetNotes(file)];
+  return [...metaNotes(file), ...rowTableNotes(file), ...gearAndSpellNotes(file), ...spellLightNotes(file), ...classNotes(file), ...itemNotes(file), ...conditionNotes(file), ...statBlockNotes(file), ...monsterNotes(file), ...locationNotes(file), ...routeNotes(file), ...topPanelNotes(file), ...rulesSetNotes(file)];
 }
 
 /** How many of each addition a pack holds, for the checker's summary (only parts that are there). */
