@@ -41,8 +41,9 @@ const FORCE: PlayerAction = {
   text: 'A stuck door may be forced by one character at a time.\n\nEach try takes a turn and is loud.',
   blocks: null,
   source: 'Fen Rules, p. 88',
+  chance: null,
 };
-const LISTEN: PlayerAction = { id: 'listen', name: 'Listen', group: 'Doors', text: 'Hold still and listen at the door.', blocks: null, source: null };
+const LISTEN: PlayerAction = { id: 'listen', name: 'Listen', group: 'Doors', text: 'Hold still and listen at the door.', blocks: null, source: null, chance: null };
 
 describe('which actions are Activities (mc-45a)', () => {
   // Purpose: an action the pack names without rule text is not listed; the rest keep the pack's order and words.

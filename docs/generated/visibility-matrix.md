@@ -38,6 +38,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `field_definitions` | members read | GM adds | GM edits | GM deletes unused |
 | `finds_seen` | the character's player and the GM read | — | — | — |
 | `gm_messages` | the GM, and its recipients | the GM sends | the GM sends, again | — |
+| `grid_moves` | the GM reads | — | an undo by the GM | — |
+| `grid_reveals` | the GM reads | — | an undo by the GM | — |
 | `group_lost` | the GM, and players for their own group while Getting lost is Open | the GM marks it | the GM resolves it | — |
 | `group_place_signals` | the GM, and the group's players | — | — | — |
 | `group_places` | the GM, and players their group's shown place | the GM keeps them | the GM keeps them, again | — |
@@ -47,6 +49,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `invites` | GM reads | GM creates | GM updates | — |
 | `knowledge_shares` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `known_items` | campaign members read | — | — | — |
+| `level_grids` | the GM reads | — | an undo by the GM | — |
 | `library_entries` | owner or campaigns using the pack read | owner adds | owner changes | owner deletes |
 | `library_entry_secrets` | owner or the campaign's GM read | — | the homebrew's GM changes | — |
 | `locations` | members read | — | — | — |

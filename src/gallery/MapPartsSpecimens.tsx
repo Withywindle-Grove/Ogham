@@ -3,7 +3,7 @@
 // an invented harbour drawn by hand for these pages (invented-harbour-map.svg), never a pack's map. The eye here is the
 // gallery's own: no screen uses these parts yet, and no command shares a map yet. New pictures for Design.
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { MapCard, MapPopup, MapWanted, type MapSource } from '../ui/MapParts.tsx';
+import { LevelFileFound, LevelFileTile, MapCard, MapPopup, MapWanted, type MapSource } from '../ui/MapParts.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
 import harbourMap from './invented-harbour-map.svg';
 
@@ -111,6 +111,28 @@ export function MapPartsLayoutPage({ state, open }: { state: string; open: boole
           onAdd={() => undefined}
           onChoose={state === 'fetchFailed' ? () => undefined : undefined}
         />
+      </main>
+    );
+  }
+  // A level's map file (DM-D #956; frame 82-7): `levelFile` the tile (`levelFileLong`: a long file name),
+  // `levelFileFound` what a file with a grid holds, `levelFilePicture` a file with no grid. Invented: The Gull Tower.
+  if (state.startsWith('levelFile')) {
+    const file = state === 'levelFileLong' ? 'gull-tower-ground-floor-with-the-old-cistern-and-the-landing.uvtt' : 'gull-ground.uvtt';
+    return (
+      <main className="gallery__map-page">
+        <h1>Ground floor</h1>
+        <p>The tower's lowest floor, its gate hall and guard rooms.</p>
+        <LevelFileTile file={file} sending={false} onAdd={() => undefined} />
+        {state === 'levelFileFound' && (
+          <LevelFileFound
+            fileName={file}
+            found={{ kind: 'map', rooms: true, lines: ['A grid of 24 by 16 squares, 5 ft each', 'Walls that block sight: 38', 'Doors: 6, of them 1 secret (the pack’s list)', 'A picture, 2400 by 1600'] }}
+            onPickAnother={() => undefined}
+            onUse={() => undefined}
+            onClose={() => undefined}
+          />
+        )}
+        {state === 'levelFilePicture' && <LevelFileFound fileName="gull-cellar.png" found={{ kind: 'picture' }} onPickAnother={() => undefined} onUse={() => undefined} onClose={() => undefined} />}
       </main>
     );
   }

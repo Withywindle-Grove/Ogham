@@ -623,3 +623,81 @@ export function MapWanted({
     </div>
   );
 }
+
+/**
+ * A level's map file (dungeon-maps DM1, P-10; frame 82-7, approved 2026-12-10): where the level's map stands while the
+ * pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", the pack's file named, and
+ * "Add the map file…" (small); while the file is read and sent, one line in the button's place.
+ */
+export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…', onAdd }: { file: string; sending: boolean; sendingWords?: string; onAdd: () => void }) {
+  return (
+    <div className="level-file">
+      <b>This level’s map file</b>
+      <span className="level-file__words">The pack names {file}. Add it once from this device; it stays with the campaign.</span>
+      {sending ? (
+        <p className="level-file__sending" role="status">
+          {sendingWords}
+        </p>
+      ) : (
+        <button type="button" className="button-secondary button-secondary--small level-file__add" onClick={onAdd}>
+          Add the map file…
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What a picked map file holds (frame 82-7), before it is kept: over the title, the file's name. A file with a grid:
+ * "What the file holds", its lines, the note, then "Pick another file" and "Use this map" (the accent), with ✕. A
+ * picture with no grid: "This file has no grid", one line, then "Pick another file" and "Use it as a picture", no ✕
+ * (as 82-7 draws it; Escape and a tap outside still close it).
+ */
+export function LevelFileFound({
+  fileName,
+  found,
+  onPickAnother,
+  onUse,
+  onClose,
+}: {
+  fileName: string;
+  found: { kind: 'map'; lines: readonly string[]; rooms: boolean } | { kind: 'picture' };
+  onPickAnother: () => void;
+  onUse: () => void;
+  onClose: () => void;
+}) {
+  if (found.kind === 'picture')
+    return (
+      <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose plainTitle>
+        <p>It is a picture only. It shows as today’s map, with no squares, walls or marker.</p>
+        <div className="dialog__actions">
+          <button type="button" className="button-secondary" onClick={onPickAnother}>
+            Pick another file
+          </button>
+          <button type="button" className="button-secondary" onClick={onUse}>
+            Use it as a picture
+          </button>
+        </div>
+      </Dialog>
+    );
+  return (
+    <Dialog label="What the file holds" over={fileName} onClose={onClose} plainTitle>
+      <ul className="level-file__found">
+        {found.lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="level-file__note">
+        {found.rooms ? 'The pack’s room numbers sit on the map’s squares. ' : ''}Nothing reaches players until the party explores or you reveal.
+      </p>
+      <div className="dialog__actions">
+        <button type="button" className="button-secondary" onClick={onPickAnother}>
+          Pick another file
+        </button>
+        <button type="button" className="button-primary" onClick={onUse}>
+          Use this map
+        </button>
+      </div>
+    </Dialog>
+  );
+}
