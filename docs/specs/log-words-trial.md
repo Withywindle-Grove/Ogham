@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-11 from Francis's `/to-spec` in the project thread "/to-spec" (architecture pass 5, candidate 4). Seams: A and B agreed by Francis (card, 11 Dec 10:33 UTC). Tickets: after sitting B
+status: written 2026-12-11 from Francis's `/to-spec` in the project thread "/to-spec" (architecture pass 5, candidate 4). Seams: A and B agreed by Francis (card, 11 Dec 10:33 UTC). Tickets: parent #1081; LW1a #1085, LW1b #1086 (blocked by #1085), LW2 #1087 (blocked by #1086), LW3 #1088 (blocked by #1087)
 loop: architecture pass 5, candidate 4: log words with their module, the trial (arch1-5, arch1-6, arch1-7 of 28 Nov, never specced until now)
 rulings: docs/design/rulings/arch-pass-1-2026-11-28.md (arch1-5, arch1-6, arch1-7). Technical change to arch1-7: the trial module is messages, not requests (09-new, this branch)
 intents: docs/intents/log-words-trial-2026-12-11.md
