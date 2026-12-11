@@ -186,7 +186,7 @@ export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place
   let maps: PackMap[] = [];
   if (self.packId) {
     // In the database's order of the entries' ids, as before the shared read (it decides which map comes first for a place with several).
-    const entries = rowsOf(await readEntries(db, { packIds: [self.packId], kinds: ['map'], order: 'packEntryId' }));
+    const entries = rowsOf(await readEntries(db, { packIds: [self.packId], kinds: ['map'], order: 'packEntryId', hidden: true }));
     if (!entries) return null;
     maps = entries.map((e) => readStoredMap({ packEntryId: e.packEntryId, name: e.name, data: e.data }));
   }

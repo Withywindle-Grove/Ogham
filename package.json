@@ -30,6 +30,7 @@
     "test:layout": "playwright test",
     "layout:affected": "node scripts/layout-affected.mjs",
     "tooling:behind": "node scripts/tooling-behind.mjs",
+    "tip:green": "node scripts/tip-green.mjs",
     "screens:affected": "node scripts/screens-affected.mjs",
     "gallery:changed": "node scripts/gallery-changed.mjs",
     "db:backup": "node scripts/db-backup.mjs",

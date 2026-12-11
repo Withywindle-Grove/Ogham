@@ -25,7 +25,7 @@
 // top right). The empty state is "Where are we? · Set place" (not "Somewhere unnamed"); Set place opens Where now?.
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName } from '../modules/expedition/placePlay.ts';
-import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import type { WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { idsInFacts, namedFacts, pieceNamesFrom, type HandRow, type PieceNames } from '../modules/expedition/pieceNames.ts';
 import { BookHandRow, type BookDetail } from './BookDetail.tsx';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
@@ -125,7 +125,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
   // December piece 2c: what the pack's entry says about the place (the GM's: identity, facts, headed prose, tables,
   // the watch), read on the GM's device; null while it loads or for a typed place, and a pack without it reads as before.
   const packKey = place?.pack ? `${place.pack.packId}/${place.pack.entryId}` : '';
-  const [entry, setEntry] = useState<{ key: string; entry: PackPlaceEntry | null } | null>(null);
+  const [entry, setEntry] = useState<{ key: string; entry: WholePlaceEntry | null } | null>(null);
   useEffect(() => {
     if (!packKey || !place?.pack) return;
     let live = true;

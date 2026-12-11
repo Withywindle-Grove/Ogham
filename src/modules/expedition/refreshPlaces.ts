@@ -39,7 +39,7 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
   const [links, gmOf, stored] = await Promise.all([
     db.from('campaign_packs').select('campaign_id, campaigns(name, retired_at)').eq('pack_id', packId),
     db.from('members').select('campaign_id').eq('user_id', userId).eq('base_role', 'gm'),
-    readEntries(db, { packIds: [packId], kinds: ['location'] , order: 'id' }).then(rowsOf),
+    readEntries(db, { packIds: [packId], kinds: ['location'], order: 'id', hidden: true }).then(rowsOf),
   ]);
   if (links.error || gmOf.error || !stored) return null;
   const before = stored.map((e): PackEntry => ({ kind: 'location', packEntryId: e.packEntryId, name: e.name, data: e.data }));

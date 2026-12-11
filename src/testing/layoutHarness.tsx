@@ -46,7 +46,8 @@
 //               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
 //               `none` nothing yet; with &coin=1 (K21b), `coin` 240 herons alone (FD4),
 //               `cap` 3 crowns and 999,999,969 herons in one send, her herons at their cap (FD4b B), `hoard` 240
-//               herons, two moon opals, four boat hooks and a hooded lantern in one send (FD5b). The page then offers
+//               herons, two moon opals, four boat hooks and a hooded lantern in one send (FD5b); `bundle` a hoard row
+//               of one bundle of ten arrows, sent by the hoard's own rows (KG-6, P-7: "Arrow ×10"). The page then offers
 //               `window.__findArrives(name)`, `window.__stashArrives(name, qty)` (K18e: the GM's send to the party
 //               stash, told by a toast) and
 //               `window.__gmUndoesFind()`, the GM's send and its Undo while the page is open
@@ -880,7 +881,17 @@ if (findsFlag) {
     hoard: { things: [{ name: 'Moon opals', qty: 2 }, { name: 'Boat hooks', qty: 4 }, { name: 'Hooded lantern', qty: 1 }], coins: { heron: 240 } },
   };
   const coinSend = coinSends[findsFlag];
-  if (coinSend) {
+  if (findsFlag === 'bundle') {
+    // KG-6 (P-7): a hoard row of one bundle of the setting's arrows, ten to a bundle, through the hoard's own rows and send.
+    const { hoardRows } = await import('../modules/expedition/hoard.ts');
+    const { sendOf } = await import('../modules/expedition/findSend.ts');
+    world.tables.library_entries.push({ id: 'entry-reed-arrow', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'reed-arrow', name: 'Arrow', data: { id: 'reed-arrow', name: 'Arrow', category: 'gear', bundle: 10 } });
+    const quiver = { text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 1 };
+    const hoard = hoardRows({ kind: 'treasure', text: quiver.text }, { treasure: [quiver] }, [], new Set(['reed-arrow']), new Map([['reed-arrow', 10]]));
+    world.signInAs(gm);
+    const done = await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: wren, placeId: 'place-drowned-shrine', ...sendOf(hoard.rows, new Map([['reed-arrow', 'entry-reed-arrow']])) });
+    if (done.ok) sent.push(done.value.eventId);
+  } else if (coinSend) {
     world.signInAs(gm);
     const done = await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: wren, placeId: 'place-drowned-shrine', ...coinSend, rows: [] });
     if (done.ok) sent.push(done.value.eventId);

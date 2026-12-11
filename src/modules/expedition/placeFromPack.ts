@@ -10,18 +10,29 @@
 // trigger, a stat line, a page) goes into the piece's gm_* columns or the notes, never into a body.
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { readablePart } from '../library/entryRead.ts';
+import { readablePart, type ReadableData, type WholeData } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
 import { PLACE_TYPES } from './placeTree.ts';
 
-/** A pack's location as the campaign's library holds it (a CampaignEntry of kind `location`). */
+/**
+ * A pack's location as players may read it (a CampaignEntry of kind `location`): what a place is made from, read ahead
+ * and refreshed by (#965: the type check refuses a `WholePlaceEntry` here; `readablePlaceEntry` turns one into this).
+ */
 export interface PackPlaceEntry {
   packId: string;
   packEntryId: string;
   name: string;
   /** The entry's data, its `type` in the new words: `loadPackPlaceEntry` reads it by its pack's version (E-D2). */
-  data: Record<string, unknown>;
+  data: ReadableData;
+}
+
+/** A pack's location with the GM's hidden part laid over (the GM's place page and place card): never what a place is made from. */
+export type WholePlaceEntry = Omit<PackPlaceEntry, 'data'> & { data: WholeData };
+
+/** A location as players may read it: its data's readable part (`readablePart`), as a place is made from it. */
+export function readablePlaceEntry(entry: WholePlaceEntry): PackPlaceEntry {
+  return { ...entry, data: readablePart(entry.data) };
 }
 
 /** The kinds a piece made from a pack can be (07 "Pieces for Show players"). */
@@ -186,9 +197,9 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
  * into the notes, in the pack's order, split across the headings when long (⚑ 11), never cut.
  */
 export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>): { ok: true; parts: PackPlaceParts } | { ok: false; message: string } {
-  // A place is made from the part players may read (review of #848, I1): the GM's read lays the hidden part over, but
-  // the place's details reach players (its number, its parent), and the read-ahead and the Update's refresh must agree
-  // with what was made.
+  // A place is made from the part players may read (review of #848, I1): the place's details reach players (its number,
+  // its parent), and the read-ahead and the Update's refresh must agree with what was made. The type takes the readable
+  // part only (#965); cutting it again here keeps a hand-built entry with a gmOnly list from leaking.
   const data = readablePart(entry.data);
   const view = isObject(data.playerView) ? data.playerView : {};
   const gm = isObject(data.gm) ? data.gm : {};

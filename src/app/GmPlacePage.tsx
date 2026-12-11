@@ -51,7 +51,7 @@ import { isEncounterCheck } from '../modules/expedition/checks.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
 import { knowledgeSourceLine, readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
-import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, shownCount, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import { checkChanceWords, checkWhenWords, loadPlaceChain, oldIdsOf, placeRulesOf, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
@@ -226,13 +226,14 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The place read ahead: its pack entry, and its page (the campaign's place for it, else composed from the pack).
   const aheadKey = reading ? `${reading.packId}/${reading.entryId}` : '';
   const [aheadTry, setAheadTry] = useState(0);
-  const [ahead, setAhead] = useState<{ key: string; entry: PackPlaceEntry | null; page: ReadAhead | null } | null>(null);
+  const [ahead, setAhead] = useState<{ key: string; entry: WholePlaceEntry | null; page: ReadAhead | null } | null>(null);
   useEffect(() => {
     if (!reading) return;
     let live = true;
     void (async () => {
       const found = await loadPackPlaceEntry(db, reading.packId, reading.entryId);
-      const page = found ? await loadReadAhead(db, campaign.id, found) : null;
+      // The page is composed from what players may read, as a place made from it is; the card shows the GM the whole entry.
+      const page = found ? await loadReadAhead(db, campaign.id, readablePlaceEntry(found)) : null;
       if (live) setAhead({ key: `${aheadKey}#${aheadTry}`, entry: found, page });
     })();
     return () => {
@@ -266,7 +267,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // The pack's entry: the place's line, its Knowledge, its tables, its page.
   const packKey = place?.pack ? `${place.pack.packId}/${place.pack.entryId}` : '';
-  const [entry, setEntry] = useState<{ key: string; entry: PackPlaceEntry | null } | null>(null);
+  const [entry, setEntry] = useState<{ key: string; entry: WholePlaceEntry | null } | null>(null);
   useEffect(() => {
     if (!packKey || !place?.pack) return;
     let live = true;
