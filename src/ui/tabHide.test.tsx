@@ -8,13 +8,16 @@
 //   3. A value held while hidden draws once when it moves while shown; hidden, it holds; shown again, it moves on.
 //   4. A part's own fold left open on a tab ("N more" on a spell level) is folded again when the tab shows again, as
 //      when a tab change unmounted the tab.
+//   5. A remembered value that decides what a part shows (the Pack's load tier, for its "is now" toast) is forgotten
+//      when the tab hides, so a change made on another tab shows no "is now" on return, as when a tab change
+//      unmounted the tab (the delta review of PR 906, finding 1).
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dialog } from './Dialog.tsx';
 import { SpellLevel, type ReadySpellRow } from './parts.tsx';
-import { TabShown, useHeldWhileHidden } from './tabShown.ts';
+import { TabShown, useHeldWhileHidden, useTabRef } from './tabShown.ts';
 import { ToastHost, useToast } from './ToastHost.tsx';
 
 afterEach(() => {
@@ -119,5 +122,37 @@ describe('a tab that hides', () => {
     view.rerender(at(false));
     view.rerender(at(true));
     expect(screen.getByRole('button', { name: '1 more' })).toBeTruthy();
+  });
+
+  // Purpose 5.
+  it('forgets the load tier it last saw when its tab hides, so a change made elsewhere shows no "is now"', () => {
+    // The Pack's pattern (PackScreen.tsx): a tier read while its tab is hidden is held, and shows on return.
+    function Tier({ tier }: { tier: string }) {
+      const shownTier = useHeldWhileHidden(tier);
+      const lastTierRef = useTabRef<string | null>(null);
+      const [toast, setToast] = useState<string | null>(null);
+      useEffect(() => {
+        const was = lastTierRef.current;
+        lastTierRef.current = shownTier;
+        if (was !== null && was !== shownTier) setToast(`Wren is now ${shownTier}`);
+      }, [shownTier, lastTierRef]);
+      return <p data-testid="toast">{toast ?? ''}</p>;
+    }
+    const at = (shown: boolean, tier: string) => (
+      <TabShown.Provider value={shown}>
+        <Tier tier={tier} />
+      </TabShown.Provider>
+    );
+    const view = render(at(true, 'Light'));
+    // Shown, a change of tier says so.
+    view.rerender(at(true, 'Laden'));
+    expect(screen.getByTestId('toast').textContent).toBe('Wren is now Laden');
+    view.unmount();
+    // Hidden, the tier changes on another tab; shown again, nothing says "is now".
+    const quiet = render(at(true, 'Light'));
+    quiet.rerender(at(false, 'Light'));
+    quiet.rerender(at(false, 'Burdened'));
+    quiet.rerender(at(true, 'Burdened'));
+    expect(screen.getByTestId('toast').textContent).toBe('');
   });
 });
