@@ -24,6 +24,7 @@ import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
+import { TileGridSpecimens } from './TileGridSpecimens.tsx';
 import { FindCardSpecimens } from './FindCardSpecimens.tsx';
 import { TraitListSpecimens } from './TraitListSpecimens.tsx';
 import { GmAttentionSpecimens } from './GmAttentionSpecimens.tsx';
@@ -994,6 +995,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (la-4, 79-4 G2); new pictures. */}
       <Section id="button-group" title="The button group: one height, equal widths, the icon beside the word">
         <ButtonGroupSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (la-5, 79-7 B1, 79-11); new pictures. */}
+      <Section id="tile-grid" title="The tile grid: four columns, static and outlined tiles">
+        <TileGridSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

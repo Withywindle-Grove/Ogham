@@ -117,7 +117,8 @@ test.describe('the left column, sideways', () => {
     const hit = await column.evaluate((el, fade) => {
       const foot = el.getBoundingClientRect().bottom;
       if (foot > innerHeight) return { found: false, landsOnIt: false, inFade: false };
-      const button = [...el.querySelectorAll('button')].find((b) => b.getBoundingClientRect().top > foot + 40);
+      // A button wholly below the foot (the tiles of 79-11 leave about 60 px of this column below it at 820 px high).
+      const button = [...el.querySelectorAll('button')].find((b) => b.getBoundingClientRect().top > foot);
       if (!button) return { found: false, landsOnIt: false, inFade: false };
       const box = button.getBoundingClientRect();
       el.scrollTop += box.top + box.height / 2 - (foot - fade / 2);

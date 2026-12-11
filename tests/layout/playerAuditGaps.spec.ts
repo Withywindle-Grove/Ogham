@@ -17,11 +17,11 @@
 //   4c. Scores, Saves and Movement keep bare headings: no double rule under them.
 // 4a to 4c on a tablet and at 375 px (one column), light and dark. With no traits at all the section isn't drawn
 // (`PlayerTraits` returns nothing), so there is no heading to rule.
-// Row 9 (frame 38-9), "Hit points" in the headings' hand:
-//   9a. On the Player tab the hit points box's label has a section heading's face, weight, size, small capitals, spacing
-//       and case (text-transform).
+// Row 9 (frame 38-9, replaced on the Player tab by 79-11, la-5: "Hit points" is a tile's label):
+//   9a. On the Player tab the hit points box's label has the tiles' label look, as the Armour class tile beside it:
+//       face, weight, size, small capitals (none), spacing and case.
 //   9b. Nothing in it is under 14 px, at 0 and at 999 hit points too, and the page never scrolls sideways.
-//   9c. At Larger text it still matches the headings.
+//   9c. At Larger text it still matches the tiles' labels.
 //   9d. The hit points box elsewhere (the gallery; the full sheet on its own page) keeps its own small, spaced-out label.
 //       (The full sheet beside the Magic tab draws no hit points box.)
 // 9a and 9b on a tablet and at 375 px, light and dark.
@@ -49,7 +49,8 @@ async function hpAndHeading(page: Page) {
     });
   return {
     hp: await pick(page.locator('.player__pane--play .hp-box > .stat-tile__label')),
-    heading: await pick(page.getByRole('region', { name: 'Scores', exact: true }).getByRole('heading', { name: 'Scores' })),
+    // The tiles' own label (79-11, la-5): the Armour class tile's, beside it.
+    heading: await pick(page.locator('.vitals__tiles .tile:not(.vitals__hp) .stat-tile__label')),
   };
 }
 
@@ -112,14 +113,14 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await next.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('double');
       });
 
-      test(`9a/9b. "Hit points" in the headings' hand, at 11, 0 and 999 (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`9a/9b. "Hit points" as the tiles' label, at 11, 0 and 999 (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         for (const p1 of ['1', 'bare', 'packless']) {
           await openPlayerAs(page, p1);
           const { hp, heading } = await hpAndHeading(page);
           expect(hp, p1).toEqual(heading);
           expect(hp.transform, p1).toBe(heading.transform);
-          expect(hp.variant).toBe('small-caps');
+          expect(hp.variant).toBe('normal');
           expect(parseFloat(hp.size)).toBeGreaterThanOrEqual(14);
           const sizes = await page.locator('.player .hp-box').evaluate((box) =>
             Array.from(box.querySelectorAll<HTMLElement>('*'))
@@ -207,7 +208,7 @@ test(`2e. at Larger text both gaps hold: the weapon's buttons and the ⓘ 8 px c
   expect(first.y - (info.y + info.height)).toBeGreaterThanOrEqual(8 - 0.5);
 });
 
-test(`9c. at Larger text "Hit points" still matches the headings (phone, light)`, async ({ page }) => {
+test(`9c. at Larger text "Hit points" still matches the tiles' labels (phone, light)`, async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.setViewportSize({ width: 375, height: 812 });
   await openPlayerAs(page, '1');

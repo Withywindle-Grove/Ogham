@@ -58,13 +58,15 @@ async function fiveAcross(page: Page) {
 async function rowsOneHeight(page: Page) {
   const tiles = await page.locator('.save-tiles .stat-tile').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
   for (const t of tiles) for (const u of tiles) if (Math.abs(t.top - u.top) <= 0.5) expect(Math.abs(t.height - u.height)).toBeLessThanOrEqual(0.5);
-  const ac = await page.locator('.vitals .stat-tile').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-  for (const h of ac) expect(Math.abs(h - ac[0]!)).toBeLessThanOrEqual(0.5);
+  // The Armour class and Attack tiles (la-5): stacked beside the hit points on a tablet, side by side on a phone, where
+  // the two in one row keep one height.
+  const ac = await page.locator('.vitals__tiles > .tile:not(.vitals__hp)').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  for (const t of ac) for (const u of ac) if (Math.abs(t.top - u.top) <= 0.5) expect(Math.abs(t.height - u.height)).toBeLessThanOrEqual(0.5);
 }
 
 /** The two pictures for sitting C: the Armour class and Attack tiles, and the Saves section, each on its own. */
 async function tilesPictures(page: Page, name: string) {
-  await page.locator('.vitals .stat-row').screenshot({ path: shot(`${name}-armour-class`) });
+  await page.locator('.vitals__tiles').screenshot({ path: shot(`${name}-armour-class`) });
   // Scrolled to the top first, so a phone's tab bar never stands over the tiles.
   const saves = page.getByRole('region', { name: 'Saves' });
   await saves.evaluate((el) => el.scrollIntoView({ block: 'start' }));
