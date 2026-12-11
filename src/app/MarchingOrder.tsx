@@ -18,9 +18,10 @@
 // a player) "Front → Rear" shares the title line, one column per rank, front first, and the one to three characters
 // of a rank stacked in its column, each circle with the name and hit points beside it (under it below 600 px). Hold a
 // rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom.
-// In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as three tiles of the right column's grid:
-// the caller (its banner, group 1 only) and "Marching" (Rest and Saved orders as a button group) side by side, then the
-// order itself across.
+// In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as tiles of the right column's grid: the
+// caller (its banner, group 1 only) and the tile beside it (`beside`: Campaign Rules, sl-12) side by side, then the
+// order itself across. No "Marching" tile and no Saved orders there (sl-2, sl-4; 81-1): the Rest button moved to the
+// turn tile, shown only while rest is due.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
@@ -50,7 +51,6 @@ import {
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { groupName, groupOf, type GroupOf } from '../core/partyGroups.ts';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
@@ -93,6 +93,7 @@ export function MarchingOrder({
   dark = false,
   player,
   tiles = false,
+  beside,
 }: {
   db: Db;
   user: CurrentUser;
@@ -116,10 +117,12 @@ export function MarchingOrder({
    */
   player?: string;
   /**
-   * The players' Scene (la-7; 79-12): the card as tiles of its column's grid, the caller and "Marching" (`footer` and
-   * Saved orders as one group) side by side, then the order across. Only where the ranks run across (not the GM's own).
+   * The players' Scene (la-7; 79-12; 81-1): the card as tiles of its column's grid, the caller and `beside` side by
+   * side, then the order across, with no Saved orders and no `footer`. Only where the ranks run across (not the GM's own).
    */
   tiles?: boolean;
+  /** In tiles: the tile beside the caller's (sl-12: Campaign Rules), across where the caller has none. */
+  beside?: ReactNode;
 }) {
   const show = useToast();
   const blocked = useBlockedSheet();
@@ -532,20 +535,19 @@ export function MarchingOrder({
     </section>
   );
   if (!inTiles) return card;
-  // la-7 (79-12): the caller and "Marching" side by side (each across when alone), then the order across.
+  // la-7 (81-1): the caller and the tile beside it side by side (each across when alone), then the order across.
   return (
     <>
       {callerBanner && (
-        <Tile look="outlined" cols={2} flush className="players-marching__caller">
+        <Tile look="outlined" cols={beside ? 2 : 4} phone={beside ? 'half' : 'full'} flush className="players-marching__caller">
           {callerBanner}
         </Tile>
       )}
-      <Tile look="outlined" cols={callerBanner ? 2 : 4} phone={callerBanner ? 'half' : 'full'} label="Marching" className="players-marching__buttons">
-        <ButtonGroup>
-          {footer}
-          {savedButton}
-        </ButtonGroup>
-      </Tile>
+      {beside && (
+        <Tile look="outlined" cols={callerBanner ? 2 : 4} phone={callerBanner ? 'half' : 'full'} className="players-marching__beside">
+          {beside}
+        </Tile>
+      )}
       <Tile cols={4} phone="full" flush className="players-marching__order">
         {card}
       </Tile>

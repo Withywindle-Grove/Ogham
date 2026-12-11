@@ -606,15 +606,15 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The player's table view during an expedition with a rest rule (B18, B5): the Rest fact in the players' top (S15,
-    // where the time band's rest marker was) and the Rest button under the marching tiles.
+    // The player's table view during an expedition with a rest rule (B18, B5): the Rest fact on the players' turn tile
+    // (S15, la-7) and, while the rest is due, "Rest due now" and the Rest button on that tile (sl-2; 81-1 R).
     name: 'player-scene-rest',
     open: async (page) => {
-      await page.goto('/layout.html?as=player');
+      await page.goto('/layout.html?as=player&restDue=1');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
-      await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Rest: (In \d+|Rest due)/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Rest: Rest due/ })).toBeVisible();
+      await expect(page.locator('.players-facts__time').getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
       // SC-g6-2 (2026-11-03): the group has no light, so each circle (S12) reads "◑ No light" (symbol and words), inside its circle.
       const tiles = page.getByRole('list', { name: 'Marching order, front to back' }).getByRole('button');
       await expect(tiles.first()).toContainText('◑ No light');

@@ -362,6 +362,12 @@
   gap: var(--space-2);
 }
 
+/* Each part of the row on its middle line: the secondary button's own flex-start put Push on above the ⓘ's middle
+   (the layout check's "buttons out of line", found by #913's rest-due check). */
+.rest-prompt__row > * {
+  align-self: center;
+}
+
 .rest-prompt__note {
   margin: 0;
   overflow-wrap: anywhere;
