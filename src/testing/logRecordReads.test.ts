@@ -19,13 +19,19 @@ function switchLabels(source: string): string[] {
   return [...source.slice(open, close).matchAll(/^ {4}case '([^']+)':/gm)].map((match) => match[1]!);
 }
 
-/** The switch's labels with no row, the rows whose label is not in the switch (the fallback row aside), and the fallback rows. */
-function labelGaps(labels: string[], rows: LogRecordRow[]) {
+/**
+ * The switch's labels with no row; the rows whose label is neither in the switch nor given by a module (the fallback
+ * row aside); the rows given by a module (LW3); the labels both in the switch and given by a module (a case never
+ * reached); and the fallback rows. `byModule` says whether a module gives a kind's sentence (the registry).
+ */
+function labelGaps(labels: string[], rows: LogRecordRow[], byModule: (label: string) => boolean = () => false) {
   const rowLabels = new Set(rows.map((row) => row.label));
   const known = new Set(labels);
   return {
     missing: labels.filter((label) => !rowLabels.has(label)),
-    unknown: rows.filter((row) => !row.fallback && !known.has(row.label)).map((row) => row.label),
+    unknown: rows.filter((row) => !row.fallback && !known.has(row.label) && !byModule(row.label)).map((row) => row.label),
+    givenByModule: rows.filter((row) => !known.has(row.label) && byModule(row.label)).map((row) => row.label),
+    inBoth: labels.filter(byModule),
     fallbacks: rows.filter((row) => row.fallback && !known.has(row.label)).length,
   };
 }
@@ -51,9 +57,17 @@ describe('the log’s record', () => {
 
   it('has a row for every case label of the switch, and no row for a label that is not there', () => {
     // A case added without a row, or a row left behind by a case taken out, would leave a sentence unproved (LW1b).
+    // A label a module gives (LW3) is known too, and must have left the switch.
     const labels = switchLabels(eventsSource);
     expect(labels.length, 'the switch was found in src/core/events.ts').toBeGreaterThan(0);
-    expect(labelGaps(labels, rows)).toEqual({ missing: [], unknown: [], fallbacks: 1 });
+    const byModule = (label: string) => registry.sentenceOf(label) !== undefined;
+    expect(labelGaps(labels, rows, byModule)).toEqual({
+      missing: [],
+      unknown: [],
+      givenByModule: ['message.send', 'message.close', 'message.read'],
+      inBoth: [],
+      fallbacks: 1,
+    });
   });
 
   it.each(rows.map((row) => [row.label, row] as const))('%s reads as it does today', (label, row) => {
@@ -93,13 +107,20 @@ describe('the record’s label check', () => {
 
   it('finds a label with no row', () => {
     // A new case written without its row fails the record.
-    expect(labelGaps(switchLabels(source), [rowFor('lamp.light'), rowFor('lamp.fallback', true)])).toEqual({ missing: ['lamp.douse'], unknown: [], fallbacks: 1 });
+    expect(labelGaps(switchLabels(source), [rowFor('lamp.light'), rowFor('lamp.fallback', true)])).toEqual({ missing: ['lamp.douse'], unknown: [], givenByModule: [], inBoth: [], fallbacks: 1 });
   });
 
   it('finds a row whose label is not in the switch', () => {
     // A row left behind (or misspelt) fails the record, unless it is the one fallback row.
     const gaps = labelGaps(switchLabels(source), [rowFor('lamp.light'), rowFor('lamp.douse'), rowFor('lamp.relight'), rowFor('lamp.fallback', true)]);
-    expect(gaps).toEqual({ missing: [], unknown: ['lamp.relight'], fallbacks: 1 });
+    expect(gaps).toEqual({ missing: [], unknown: ['lamp.relight'], givenByModule: [], inBoth: [], fallbacks: 1 });
+  });
+
+  it('counts a row a module gives as given, not unknown, and finds a label still in the switch too', () => {
+    // A sentence moved to a module (LW3) keeps its row; a case left behind in the switch as well would never be read.
+    const byModule = (label: string) => label === 'lamp.relight' || label === 'lamp.douse';
+    const gaps = labelGaps(switchLabels(source), [rowFor('lamp.light'), rowFor('lamp.douse'), rowFor('lamp.relight'), rowFor('lamp.fallback', true)], byModule);
+    expect(gaps).toEqual({ missing: [], unknown: [], givenByModule: ['lamp.relight'], inBoth: ['lamp.douse'], fallbacks: 1 });
   });
 
   it('counts the fallback rows', () => {

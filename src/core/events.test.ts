@@ -864,14 +864,7 @@ describe('places and messages in plain words (M5 step 11)', () => {
     expect(say(event('place.shareMap', { targetTable: 'assets', targetId: 'asset-chart', before: { visibility: 'all' }, after: { visibility: 'gm' } }))).toBe('Priya took a map back from the players.');
   });
 
-  it("the GM's Send line keeps the text and says who and how; a player's line is the short one", () => {
-    const sent = (burn: boolean) =>
-      event('message.send', { targetTable: 'gm_messages', targetId: 'msg-1', before: null, after: { body: 'Bring the lantern.', everyone: true, burn, keep: false } });
-    expect(sayP(sent(true))).toBe('Priya sent everyone (burn after reading): “Bring the lantern.”.');
-    expect(sayP(sent(false))).toBe('Priya sent everyone: “Bring the lantern.”.');
-    const mine = event('message.send', { targetTable: 'message_recipients', targetId: 'rec-1', before: null, after: { message_id: 'msg-1', user_id: 'user-sam' } });
-    expect(sayP(mine)).toBe('The GM sent you a message: “Bring the lantern.”.');
-  });
+  // The Send line's test moved to the messages module's tests with its sentence (LW3).
 });
 
 describe('sheet changes in plain words (plan m5b-sheet-revised B)', () => {

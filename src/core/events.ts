@@ -1683,32 +1683,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return by(`entered the recovery roll for ${travelGroup(after)}: ${String(after.roll ?? '')}`);
     case 'travel.lost.resolve':
       return by(after.found_day !== null && after.found_day !== undefined ? `said ${travelGroup(after)} found the way` : `said ${travelGroup(after)} is still lost`);
-    // Messaging (M5b g4, B3): one line per send, naming the characters written to (the GM) or "the GM" (a player);
-    // the text stays in the line (a disappearing one's line is the GM's alone). Old Send lines (M5 step 11, D26)
-    // read as before.
-    case 'message.send': {
-      const written = entry.events.filter((e) => e.targetTable === 'messages' && e.before === null).map((e) => e.after ?? {});
-      if (written.length > 0) {
-        const first = written[0]!;
-        const to = first.from_gm === true ? written.map((m) => named(names.characters, m.actor_id, 'a character')).join(', ') : 'the GM';
-        const how = first.disappears === true ? ' (disappears once read)' : '';
-        const what = [String(first.body ?? '').trim() ? `“${String(first.body)}”` : '', first.attachment_name ? `a picture (${String(first.attachment_name)})` : ''].filter(Boolean).join(' and ');
-        return by(`wrote to ${to}${how}: ${what}`);
-      }
-      const sent = entry.events.find((e) => e.targetTable === 'gm_messages' && e.before === null)?.after;
-      if (sent) {
-        const count = entry.events.filter((e) => e.targetTable === 'message_recipients' && e.before === null).length;
-        const to = sent.everyone === true ? 'everyone' : count === 1 ? '1 character' : `${count} characters`;
-        const how = sent.burn === true ? ' (burn after reading)' : sent.keep === true ? ' (kept in Handouts)' : '';
-        return by(`sent ${to}${how}: “${String(sent.body ?? '')}”`);
-      }
-      const body = named(names.messages ?? new Map(), after.message_id, '');
-      return `The GM sent you a message${body ? `: “${body}”` : ''}.`;
-    }
-    case 'message.close':
-      return by('read a message from the GM');
-    case 'message.read':
-      return by('read a message');
     // Got it (K20, pk-13): a verbose line, read by the character's player and the GM alone, in the Pack's voice (the
     // character's name, never the player's). Words not given in the brief: the status file's question.
     // Got it on a call (P7, p7-1): a verbose line, its player's and the GM's alone. Words of the builder's, for Francis.
