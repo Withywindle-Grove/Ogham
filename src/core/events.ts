@@ -954,6 +954,12 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
               ? 'an encounter’s answer'
             : main.targetTable === 'check_dismissals'
               ? 'a dismissed check'
+            : main.targetTable === 'level_grids'
+              ? 'a map’s grid'
+            : main.targetTable === 'grid_moves'
+              ? 'a move on the map'
+            : main.targetTable === 'grid_reveals'
+              ? 'a reveal on the map'
             : main.targetTable === 'companies'
               ? `the company ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'
@@ -1795,6 +1801,27 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // Open the way (EB8, elb-7 A; 69-12 C): the GM's line alone, by where the way leads.
     case 'way.open':
       return by(WAY_LOG_WORDS.gmOpened(typeof after.label === 'string' ? after.label : null));
+    // The dungeon maps (DM-C, #955): the GM's lines alone (they hold squares). The words of the screens' own tickets
+    // (DM-D to DM-G) may refine these.
+    case 'place.addGrid': {
+      const made = entry.events.find((e) => e.targetTable === 'level_grids' && e.before === null)?.after ?? after;
+      return by(`added the map file’s grid to ${named(names.placeNames ?? new Map(), made.place_id, 'a place')}`);
+    }
+    case 'map.setView':
+      return by(after.view_asset_id ? 'sent players a new view of a level’s map' : 'took the players’ view off a level’s map');
+    case 'party.step':
+    case 'party.place': {
+      const group = travelGroup(after, main);
+      if (main.type === 'party.place') return by(`placed ${group} on the map`);
+      return by(`moved ${group} ${typeof after.feet === 'number' ? after.feet : 0} ft on the map`);
+    }
+    case 'map.reveal': {
+      const what = typeof after.label === 'string' && after.label ? after.label : after.squares == null ? 'a whole level' : 'a room';
+      return by(`revealed ${what} to players`);
+    }
+    case 'map.hide':
+      // A change logs only what changed (`hidden`): the line can't name what was revealed.
+      return by('hid a revealed part of the map from players again');
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);

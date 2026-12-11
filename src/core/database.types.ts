@@ -14,6 +14,245 @@ export type Database = {
   }
   public: {
     Tables: {
+      grid_moves: {
+        Row: {
+          at_col: number
+          at_row: number
+          campaign_id: string
+          clock_seconds: number
+          created_at: string
+          created_by: string | null
+          explored: Json
+          feet: number
+          grid_id: string
+          group_number: number
+          id: string
+          kind: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          at_col: number
+          at_row: number
+          campaign_id: string
+          clock_seconds: number
+          created_at?: string
+          created_by?: string | null
+          explored: Json
+          feet: number
+          grid_id: string
+          group_number: number
+          id?: string
+          kind: string
+          path: Json
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          at_col?: number
+          at_row?: number
+          campaign_id?: string
+          clock_seconds?: number
+          created_at?: string
+          created_by?: string | null
+          explored?: Json
+          feet?: number
+          grid_id?: string
+          group_number?: number
+          id?: string
+          kind?: string
+          path?: Json
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grid_moves_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grid_moves_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grid_moves_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      grid_reveals: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          grid_id: string
+          hidden: boolean
+          id: string
+          label: string | null
+          squares: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          grid_id: string
+          hidden?: boolean
+          id?: string
+          label?: string | null
+          squares?: Json | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          grid_id?: string
+          hidden?: boolean
+          id?: string
+          label?: string | null
+          squares?: Json | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grid_reveals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grid_reveals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grid_reveals_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      level_grids: {
+        Row: {
+          asset_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          doors: Json
+          feet: number
+          height: number
+          id: string
+          pixels: number
+          place_id: string
+          replaced: boolean
+          undone: boolean
+          updated_at: string
+          version: number
+          view_asset_id: string | null
+          walls: Json
+          width: number
+        }
+        Insert: {
+          asset_id: string
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          doors?: Json
+          feet: number
+          height: number
+          id?: string
+          pixels: number
+          place_id: string
+          replaced?: boolean
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          view_asset_id?: string | null
+          walls?: Json
+          width: number
+        }
+        Update: {
+          asset_id?: string
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          doors?: Json
+          feet?: number
+          height?: number
+          id?: string
+          pixels?: number
+          place_id?: string
+          replaced?: boolean
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          view_asset_id?: string | null
+          walls?: Json
+          width?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "level_grids_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_grids_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_grids_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_grids_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_grids_view_asset_id_fkey"
+            columns: ["view_asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       activity_runs: {
         Row: {
           activity_id: string
@@ -5145,6 +5384,173 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_level_grid: {
+        Args: { asset: string; doors?: Json; feet: number; height: number; pixels: number; place: string; walls?: Json; width: number }
+        Returns: {
+          asset_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          doors: Json
+          feet: number
+          height: number
+          id: string
+          pixels: number
+          place_id: string
+          replaced: boolean
+          undone: boolean
+          updated_at: string
+          version: number
+          view_asset_id: string | null
+          walls: Json
+          width: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "level_grids"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      hide_grid_reveal: {
+        Args: { reveal: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          grid_id: string
+          hidden: boolean
+          id: string
+          label: string | null
+          squares: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "grid_reveals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      level_for_players: {
+        Args: { grid: string; party_group?: number }
+        Returns: Json
+      }
+      levels_for_players: {
+        Args: { campaign: string; party_group?: number }
+        Returns: {
+          grid_id: string
+          place_id: string
+          revealed: boolean
+          visited: boolean
+        }[]
+      }
+      place_party: {
+        Args: { campaign: string; explored?: Json; grid: string; party_group: number; x: number; y: number }
+        Returns: {
+          at_col: number
+          at_row: number
+          campaign_id: string
+          clock_seconds: number
+          created_at: string
+          created_by: string | null
+          explored: Json
+          feet: number
+          grid_id: string
+          group_number: number
+          id: string
+          kind: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "grid_moves"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      reveal_grid: {
+        Args: { grid: string; label?: string; squares?: Json }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          grid_id: string
+          hidden: boolean
+          id: string
+          label: string | null
+          squares: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "grid_reveals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_level_view: {
+        Args: { asset: string; grid: string }
+        Returns: {
+          asset_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          doors: Json
+          feet: number
+          height: number
+          id: string
+          pixels: number
+          place_id: string
+          replaced: boolean
+          undone: boolean
+          updated_at: string
+          version: number
+          view_asset_id: string | null
+          walls: Json
+          width: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "level_grids"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      step_party: {
+        Args: { campaign: string; explored?: Json; grid: string; party_group: number; path: Json }
+        Returns: {
+          at_col: number
+          at_row: number
+          campaign_id: string
+          clock_seconds: number
+          created_at: string
+          created_by: string | null
+          explored: Json
+          feet: number
+          grid_id: string
+          group_number: number
+          id: string
+          kind: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "grid_moves"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       add_camp_fuel: {
         Args: {
           actor: string

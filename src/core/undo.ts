@@ -107,6 +107,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // EB8 (elb-7 A): Open the way makes the way's state row (Undo marks it undone, and the way closes again). A lock's
   // Yes makes its row inside place.moveOn, listed above.
   'way.open',
+  // The dungeon maps (DM-C, #955): a level's grid, a group's move on it and a reveal each make a row (Undo marks it
+  // undone: the old grid back, the marker back and only that move's explored squares gone, the reveal hidden).
+  'place.addGrid', 'party.step', 'party.place', 'map.reveal',
 ];
 
 /**
