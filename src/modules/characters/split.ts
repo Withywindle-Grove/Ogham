@@ -29,6 +29,11 @@ export interface SharePerson {
   xpLevels: { level: number; xp: number }[] | null;
   /** In training where the pack says XP is lost meanwhile (lu-18). */
   inTraining?: boolean;
+  /**
+   * XP given by earlier share-outs in the campaign's session (B3, LU5): the cap counts from the level the character had
+   * at the session's start. Absent or 0: the level the character has now.
+   */
+  sessionXp?: number;
 }
 
 /** The pack's share rules the split reads (`xpRulesOf`), and whether training loses XP (a requirement gate's `xpWhile`). */
@@ -56,11 +61,16 @@ export interface SplitRow {
   /** "Wren"; "Pip, half" for a part share. */
   label: string;
   share: number;
-  bonuses: { name: string; amount: number }[];
+  /** Each bonus by name, with the percent it came from (where-from's "Steady hand: +5%"). */
+  bonuses: { name: string; amount: number; percent: number }[];
   /** The bonuses together. */
   bonus: number;
   /** What the one-level cap took (lu-12). */
   capLost: number;
+  /** What the cap would have taken, kept by the GM's Keep for this share-out (lu-12, 75-M1). */
+  capKept: number;
+  /** Where the cap stops this person ("stops at 12,999, one short of level 5"), when it touches them; else null. */
+  cap: { stopsAt: number; level: number } | null;
   /** What training took (lu-18). */
   trainingLost: number;
   /** The XP the person gets. */
@@ -72,6 +82,8 @@ export interface Split {
   rows: SplitRow[];
   /** The table's All row. */
   all: { share: number; bonus: number; gets: number };
+  /** The XP the cap and training took from everyone (the foot's "1,781 lost"). */
+  lost: number;
   /** "3 full shares and a half: 255 ÷ 3½ = 73 a full share, 36 a half. Whole numbers, halves up." */
   sumLine: string;
 }
@@ -136,10 +148,22 @@ function wordsOf(p: SharePerson, fraction: number): string {
   return shareWord(fraction);
 }
 
-/** The most XP a person may hold after one share-out under the one-level cap: one short of the level after next. */
-function capOf(p: SharePerson): number | null {
-  const next = p.xpLevels?.find((row) => row.level === p.level + 2);
-  return next ? next.xp - 1 : null;
+/** The level a class's XP table gives an XP figure; null without a table. */
+function levelAt(xp: number, xpLevels: SharePerson['xpLevels']): number | null {
+  if (!xpLevels || xpLevels.length === 0) return null;
+  return xpLevels.filter((row) => row.xp <= xp).reduce((top, row) => Math.max(top, row.level), xpLevels.reduce((low, row) => Math.min(low, row.level), Infinity));
+}
+
+/**
+ * The most XP a person may hold under the one-level cap: one short of the level after next, counted from the level at
+ * the session's start (B3): with XP given earlier this session, the table's level for the XP before it, never above the
+ * sheet's level; with none, the sheet's level.
+ */
+function capOf(p: SharePerson): { stopsAt: number; level: number } | null {
+  const given = Math.max(0, p.sessionXp ?? 0);
+  const start = given > 0 ? Math.min(p.level, levelAt(p.xp - given, p.xpLevels) ?? p.level) : p.level;
+  const next = p.xpLevels?.find((row) => row.level === start + 2);
+  return next ? { stopsAt: next.xp - 1, level: next.level } : null;
 }
 
 /**
@@ -150,7 +174,7 @@ function capOf(p: SharePerson): number | null {
  * rest lost), what would take a person past one level stops one XP short of the level after it (lu-12). Training
  * where the pack loses XP takes the whole of it (lu-18).
  */
-export function splitOf({ total, people, rules }: { total: number; people: readonly SharePerson[]; rules: SplitRules }): Split {
+export function splitOf({ total, people, rules, kept }: { total: number; people: readonly SharePerson[]; rules: SplitRules; kept?: ReadonlySet<string> }): Split {
   const shares: PersonShare[] = people.map((p) => {
     const fraction = Math.max(0, fractionOf(p, rules));
     const canShare = fraction > 0 && p.hasClass;
@@ -159,24 +183,30 @@ export function splitOf({ total, people, rules }: { total: number; people: reado
   const sharing = people.filter((_, i) => shares[i]!.chosen);
   const fractions = sharing.map((p) => fractionOf(p, rules));
   const units = fractions.reduce((sum, f) => sum + f, 0);
-  if (units <= 0) return { people: shares, rows: [], all: { share: 0, bonus: 0, gets: 0 }, sumLine: 'Nobody shares yet. Tap a person to put them in.' };
+  if (units <= 0) return { people: shares, rows: [], all: { share: 0, bonus: 0, gets: 0 }, lost: 0, sumLine: 'Nobody shares yet. Tap a person to put them in.' };
   const exact = total / units;
   const capped = rules.maxOneLevelPerSession && rules.excess === 'lost';
   const rows = sharing.map((p, i): SplitRow => {
     const fraction = fractions[i]!;
     const share = rounded(exact * fraction, rules.rounding);
-    const bonuses = p.bonuses.filter((b) => Number.isInteger(b.percent) && b.percent !== 0).map((b) => ({ name: b.name, amount: rounded((share * b.percent) / 100, rules.rounding) }));
+    const bonuses = p.bonuses.filter((b) => Number.isInteger(b.percent) && b.percent !== 0).map((b) => ({ name: b.name, amount: rounded((share * b.percent) / 100, rules.rounding), percent: b.percent }));
     const bonus = bonuses.reduce((sum, b) => sum + b.amount, 0);
     let gets = Math.max(0, share + bonus);
     const most = capped ? capOf(p) : null;
-    const capLost = most !== null && p.xp + gets > most ? Math.min(gets, p.xp + gets - Math.max(most, p.xp)) : 0;
+    const over = most !== null && p.xp + gets > most.stopsAt ? Math.min(gets, p.xp + gets - Math.max(most.stopsAt, p.xp)) : 0;
+    // The GM's Keep (a house rule) overrules the cap for this share-out alone: the XP stays, and the record says so.
+    const keep = over > 0 && kept?.has(p.id) === true;
+    const capLost = keep ? 0 : over;
+    const capKept = keep ? over : 0;
     gets -= capLost;
     const trainingLost = rules.trainingLoses && p.inTraining ? gets : 0;
     gets -= trainingLost;
-    return { id: p.id, name: p.name, label: fraction === 1 ? p.name : `${p.name}, ${rowWord(fraction)}`, share, bonuses, bonus, capLost, trainingLost, gets };
+    const label = fraction === 1 ? p.name : `${p.name}, ${rowWord(fraction)}`;
+    return { id: p.id, name: p.name, label, share, bonuses, bonus, capLost, capKept, cap: over > 0 ? most : null, trainingLost, gets };
   });
   const all = rows.reduce((sum, r) => ({ share: sum.share + r.share, bonus: sum.bonus + r.bonus, gets: sum.gets + r.gets }), { share: 0, bonus: 0, gets: 0 });
-  return { people: shares, rows, all, sumLine: sumLineOf(total, fractions, exact, rules) };
+  const lost = rows.reduce((sum, r) => sum + r.capLost + r.trainingLost, 0);
+  return { people: shares, rows, all, lost, sumLine: sumLineOf(total, fractions, exact, rules) };
 }
 
 /** "3 full shares and a half: 255 ÷ 3½ = 73 a full share, 36 a half. Whole numbers, halves up." */
@@ -203,7 +233,7 @@ function sumLineOf(total: number, fractions: readonly number[], exact: number, r
  * Each row's part of each source (lu-10, for where-from): its share spread over the sources in proportion to what each
  * holds, whole numbers that add up to the share (the largest remainders take the odd XP).
  */
-function sourceParts(share: number, sums: readonly { source: string; amount: number }[]): { source: string; amount: number }[] {
+function sourceParts(share: number, sums: readonly { source: string; amount: number }[]): { source: string; amount: number; of: number }[] {
   const total = sums.reduce((sum, s) => sum + s.amount, 0);
   if (total <= 0 || share <= 0) return [];
   const exact = sums.map((s) => (share * s.amount) / total);
@@ -215,14 +245,28 @@ function sourceParts(share: number, sums: readonly { source: string; amount: num
     parts[i]! += 1;
     left -= 1;
   }
-  return sums.map((s, i) => ({ source: s.source, amount: parts[i]! })).filter((p) => p.amount > 0);
+  return sums.map((s, i) => ({ source: s.source, amount: parts[i]!, of: s.amount })).filter((p) => p.amount > 0);
+}
+
+/**
+ * A share-out record's parts (xp_shares.parts, LU2; docs/04-data-model.md, "XP share"), as the split writes them and
+ * where-from reads them: each source's part with the source's whole (`of`), each bonus by name with its percent, the
+ * cap's loss, the XP the GM's Keep kept past the cap (LU5), and training's loss. Older records may lack any of them.
+ */
+export interface ShareParts {
+  sources?: { source: string; amount: number; of?: number }[];
+  bonuses?: { name: string; amount: number; percent?: number }[];
+  capLost?: number;
+  capKept?: number;
+  trainingLost?: number;
 }
 
 /**
  * The share-out's shares (xp.shareOut), one a row: the XP all to the character's first class (05: characters store a
- * list of classes; R1 shows one), and its parts: each source's part, each bonus by name, what the cap and training took.
+ * list of classes; R1 shows one), and its parts: each source's part, each bonus by name, what the cap took or Keep kept,
+ * and what training took.
  */
-export function sharesOf(split: Split, lines: readonly { source: string; amount: number }[]): { actorId: string; gains: number[]; parts: { sources: { source: string; amount: number }[]; bonuses: { name: string; amount: number }[]; capLost: number; trainingLost: number } }[] {
+export function sharesOf(split: Split, lines: readonly { source: string; amount: number }[]): { actorId: string; gains: number[]; parts: ShareParts }[] {
   const sums: { source: string; amount: number }[] = [];
   for (const line of lines) {
     const had = sums.find((s) => s.source === line.source);
@@ -232,6 +276,35 @@ export function sharesOf(split: Split, lines: readonly { source: string; amount:
   return split.rows.map((r) => ({
     actorId: r.id,
     gains: [r.gets],
-    parts: { sources: sourceParts(r.share, sums), bonuses: r.bonuses, capLost: r.capLost, trainingLost: r.trainingLost },
+    parts: { sources: sourceParts(r.share, sums), bonuses: r.bonuses, capLost: r.capLost, ...(r.capKept > 0 ? { capKept: r.capKept } : {}), trainingLost: r.trainingLost },
   }));
+}
+
+/** Where-from's table (75-B3): its rows (words, XP), the total, and any line under it. */
+export interface WhereFrom {
+  rows: [string, string][];
+  total: string;
+  notes: string[];
+}
+
+const minus = (n: number) => `−${figure(n)}`;
+
+/**
+ * whereFromOf (seam 1; lu-10, 75-B3): a share's record read as where-from's rows: each source's part ("Foes: share of
+ * 35", 10), each bonus by name ("Steady hand: +5%", 4), the cap's loss and training's loss as losses, the XP given as
+ * the total; a cap the GM kept is said under the table. The same rows before the share-out (the sheet's split, through
+ * `sharesOf`) and after it (the stored record). A record with no parts reads as party XP, whole.
+ */
+export function whereFromOf(share: { given: number; parts: ShareParts }, sourceName: (id: string) => string): WhereFrom {
+  const { parts } = share;
+  const rows: [string, string][] = [
+    ...(parts.sources ?? []).map((s): [string, string] => [typeof s.of === 'number' ? `${sourceName(s.source)}: share of ${figure(s.of)}` : sourceName(s.source), figure(s.amount)]),
+    ...(parts.bonuses ?? [])
+      .filter((b) => b.amount !== 0)
+      .map((b): [string, string] => [typeof b.percent === 'number' ? `${b.name}: ${b.percent < 0 ? '−' : '+'}${Math.abs(b.percent)}%` : b.name, b.amount < 0 ? minus(-b.amount) : figure(b.amount)]),
+    ...((parts.capLost ?? 0) > 0 ? [['Capped: one level at a time', minus(parts.capLost!)] as [string, string]] : []),
+    ...((parts.trainingLost ?? 0) > 0 ? [['Lost while training', minus(parts.trainingLost!)] as [string, string]] : []),
+  ];
+  const notes = (parts.capKept ?? 0) > 0 ? [`Kept past the one-level limit by the GM: ${figure(parts.capKept!)} XP.`] : [];
+  return { rows: rows.length > 0 ? rows : [['Party XP', figure(share.given)]], total: figure(share.given), notes };
 }

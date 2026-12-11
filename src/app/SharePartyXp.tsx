@@ -4,7 +4,8 @@
 import { useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import type { PartyXpView } from '../modules/characters/partyXpRead.ts';
-import type { Split } from '../modules/characters/split.ts';
+import { possessive } from '../core/nameWords.ts';
+import { sharesOf, whereFromOf, type Split, type SplitRow } from '../modules/characters/split.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { BookTable } from '../ui/creation.tsx';
@@ -29,6 +30,7 @@ export function SharePartyXp({
   folk,
   onTryAgain,
   onToggle,
+  onKeep,
   onAdd,
   onGiveOut,
   onClose,
@@ -42,6 +44,8 @@ export function SharePartyXp({
   folk: readonly { id: string; name: string; portraitAssetId: string | null }[] | null | 'failed';
   onTryAgain: () => void;
   onToggle: (id: string) => void;
+  /** Keep on a capped row (LU5, lu-12, 75-M1): the cap overruled for this share-out, or put back. */
+  onKeep: (id: string) => void;
   onAdd: () => void;
   onGiveOut: () => void;
   onClose: () => void;
@@ -50,11 +54,13 @@ export function SharePartyXp({
 }) {
   const blocked = useBlockedSheet();
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [fromId, setFromId] = useState<string | null>(null);
   const nothing = view.total <= 0;
+  const from = fromId === null ? null : (split.rows.find((r) => r.id === fromId) ?? null);
   const sources = view.buckets.filter((b) => b.lines.length > 0).map((b) => [b.source.name, b.lines.map((l) => l.what).join(', '), figure(b.sum)]);
   const initials = circleInitials(Array.isArray(folk) ? folk : []);
   const portraits = new Map((Array.isArray(folk) ? folk : []).map((f) => [f.id, f.portraitAssetId]));
-  const say = nothing ? 'Nothing to give out' : split.all.bonus !== 0 ? `${figure(split.all.share)} party XP and ${figure(split.all.bonus)} from bonuses` : `${figure(split.all.share)} party XP`;
+  const say = nothing ? 'Nothing to give out' : footWords(split);
   const left = (
     <div className="share-xp__left">
       {nothing ? (
@@ -118,13 +124,24 @@ export function SharePartyXp({
         <BookTable
           title="The split"
           head={['Who', 'Share', 'Bonus', 'Gets']}
-          rows={[...split.rows.map((r) => [r.label, figure(r.share), signed(r.bonus), figure(r.gets)]), ['All', figure(split.all.share), signed(split.all.bonus), figure(split.all.gets)]]}
+          rows={[
+            ...split.rows.map((r) => [<SplitWho key="who" row={r} onOpen={() => setFromId(r.id)} />, figure(r.share), signed(r.bonus), <SplitGets key="gets" row={r} onKeep={() => onKeep(r.id)} />]),
+            ['All', figure(split.all.share), signed(split.all.bonus), figure(split.all.gets)],
+          ]}
           marked={split.rows.length}
           wordsColumn={0}
           titleStart
+          className="share-xp__split"
         />
       )}
       <p className="reading share-xp__sum">{split.sumLine}</p>
+      {split.rows
+        .filter((r) => r.cap && r.capLost > 0)
+        .map((r) => (
+          <p key={r.id} className="share-xp__hint">
+            {`Capped: one level at a time. ${r.name} stops at ${figure(r.cap!.stopsAt)}, one short of level ${r.cap!.level}.`}
+          </p>
+        ))}
     </div>
   );
   return (
@@ -151,11 +168,83 @@ export function SharePartyXp({
       <SheetScope.Provider value={false}>
         {blocked.sheet}
         {rulesOpen && <ShareRules split={split} onClose={() => setRulesOpen(false)} />}
+        {from && <WhereFromSheet row={from} split={split} view={view} onClose={() => setFromId(null)} />}
         {children}
       </SheetScope.Provider>
     </Dialog>
   );
 }
+
+/** The foot's words: "255 party XP and 4 from bonuses"; with a loss, "28,000 party XP, 400 from bonuses, 1,781 lost". */
+function footWords(split: Split): string {
+  const parts = [`${figure(split.all.share)} party XP`, ...(split.all.bonus !== 0 ? [`${figure(split.all.bonus)} from bonuses`] : []), ...(split.lost > 0 ? [`${figure(split.lost)} lost`] : [])];
+  return split.lost > 0 ? parts.join(', ') : parts.join(' and ');
+}
+
+/**
+ * The split's Who cell (LU5; critique finding 1 of page 75): the whole row opens where-from. The cell's button carries
+ * the row's name and, stretched over the row (`.share-xp__row-open::after`), takes a tap anywhere on it; under a capped
+ * name, "Capped, 1,781 lost" (75-M1; a comma for the drawn middle dot, words rule 11), or what Keep kept.
+ */
+function SplitWho({ row, onOpen }: { row: SplitRow; onOpen: () => void }) {
+  return (
+    <button type="button" className="share-xp__row-open" aria-label={`${row.label}: where ${possessive(row.name)} ${figure(row.gets)} XP comes from`} onClick={onOpen}>
+      <span className="share-xp__row-name">{row.label}</span>
+      {row.capLost > 0 && <span className="share-xp__capped">{`Capped, ${figure(row.capLost)} lost`}</span>}
+      {row.capKept > 0 && <span className="share-xp__capped share-xp__capped--kept">{`Kept past the limit, ${figure(row.capKept)}`}</span>}
+    </button>
+  );
+}
+
+/** The split's Gets cell: the figure, and on a capped row Keep (a house rule), pressed while kept (75-M1). */
+function SplitGets({ row, onKeep }: { row: SplitRow; onKeep: () => void }) {
+  return (
+    <span className="share-xp__gets">
+      <span className="share-xp__gets-figure">{figure(row.gets)}</span>
+      {row.cap && (
+        <button
+          type="button"
+          className="button-secondary button-secondary--small share-xp__keep"
+          aria-pressed={row.capKept > 0}
+          aria-label={row.capKept > 0 ? `Kept: ${row.name} keeps ${figure(row.capKept)} XP past the one-level limit. Tap to cap it` : `Keep: ${row.name} keeps the ${figure(row.capLost)} XP the one-level limit would take`}
+          onClick={onKeep}
+        >
+          {row.capKept > 0 ? 'Kept' : 'Keep'}
+        </button>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Where-from (LU5, lu-10; 75-B3): "Wren’s 77 XP", the share's table "Wren’s share" (each source's part, each bonus by
+ * name, the cap's loss, "Wren gets"), and what Keep kept, under it. Read through `whereFromOf` from the record the
+ * share-out writes (`sharesOf`), so it reads the same before Give out as the record will after it.
+ */
+function WhereFromSheet({ row, split, view, onClose }: { row: SplitRow; split: Split; view: Props['view']; onClose: () => void }) {
+  const share = sharesOf(split, view.buckets.flatMap((b) => b.lines)).find((s) => s.actorId === row.id);
+  const names = new Map(view.buckets.map((b) => [b.source.id, b.source.name]));
+  const read = whereFromOf({ given: row.gets, parts: share?.parts ?? {} }, (id) => names.get(id) ?? id);
+  return <WhereFromPopUp name={row.name} given={row.gets} read={read} onClose={onClose} />;
+}
+
+/** The where-from pop-up itself (75-B3), drawn from `whereFromOf`'s rows; the same for a record read later. */
+export function WhereFromPopUp({ name, given, read, onClose, preview = false }: { name: string; given: number; read: ReturnType<typeof whereFromOf>; onClose: () => void; preview?: boolean }) {
+  return (
+    <BreakdownSheet title={`${possessive(name)} ${figure(given)} XP`} onClose={onClose} preview={preview}>
+      <div className="share-xp__from">
+        <BookTable title={`${possessive(name)} share`} head={['From', 'XP']} rows={[...read.rows, [`${name} gets`, read.total]]} marked={read.rows.length} wordsColumn={0} titleStart />
+        {read.notes.map((note) => (
+          <p key={note} className="reading">
+            {note}
+          </p>
+        ))}
+      </div>
+    </BreakdownSheet>
+  );
+}
+
+type Props = Parameters<typeof SharePartyXp>[0];
 
 /** "Rules ›" under Who shares: how this setting shares party XP, in the app's words from the pack's figures. */
 function ShareRules({ split, onClose }: { split: Split; onClose: () => void }) {

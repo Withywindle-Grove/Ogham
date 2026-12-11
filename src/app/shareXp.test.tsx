@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
 import type { PartyXpLine } from '../modules/characters/partyXp.ts';
 import { partyXpOf } from '../modules/characters/partyXpRead.ts';
-import { splitOf, type SharePerson } from '../modules/characters/split.ts';
+import { splitOf, type SharePerson, type SplitRules } from '../modules/characters/split.ts';
 import { xpSourcesOf } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { SharePartyXp } from './SharePartyXp.tsx';
@@ -34,9 +34,10 @@ const PARTY = [person('Wren', { bonuses: [{ name: 'Prime requisite', percent: 5 
 const RULES = { retainerShare: 0.5, hirelingShare: 0, rounding: 'nearest' as const, maxOneLevelPerSession: false, excess: 'lost' as const };
 
 /** The sheet over the party, its circles toggled as the GM taps them. */
-function Sheet({ people = PARTY, view = VIEW, onGiveOut = () => {}, onAdd = () => {} }: { people?: SharePerson[]; view?: typeof VIEW; onGiveOut?: () => void; onAdd?: () => void }) {
+function Sheet({ people = PARTY, view = VIEW, onGiveOut = () => {}, onAdd = () => {}, rules = RULES }: { people?: SharePerson[]; view?: typeof VIEW; onGiveOut?: () => void; onAdd?: () => void; rules?: SplitRules }) {
   const [out, setOut] = useState<Set<string>>(new Set());
-  const split = splitOf({ total: view.total, people: people.map((p) => (out.has(p.id) ? { ...p, chosen: false } : p)), rules: RULES });
+  const [kept, setKept] = useState<Set<string>>(new Set());
+  const split = splitOf({ total: view.total, people: people.map((p) => (out.has(p.id) ? { ...p, chosen: false } : p)), rules, kept });
   return (
     <SharePartyXp
       db={{} as Db}
@@ -46,6 +47,14 @@ function Sheet({ people = PARTY, view = VIEW, onGiveOut = () => {}, onAdd = () =
       folk={people.map((p) => ({ id: p.id, name: p.name, portraitAssetId: null }))}
       onTryAgain={() => {}}
       onToggle={(id) => setOut((s) => new Set(s).add(id))}
+      onKeep={(id) =>
+        setKept((s) => {
+          const next = new Set(s);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        })
+      }
       onAdd={onAdd}
       onGiveOut={onGiveOut}
       onClose={() => {}}
@@ -143,5 +152,71 @@ describe('the Share party XP sheet (75-B2, M2, P1)', () => {
     render(<Sheet people={[person(long)]} view={partyXpOf([line(1, 'foes', 99999, 'The drowned king')], xpSourcesOf(RULES_SETS))} />);
     expect(screen.getByRole('button', { name: `${long}, Full share` }).textContent).toContain(long);
     expect(screen.getByRole('button', { name: 'Give out 99,999 XP' })).toBeTruthy();
+  });
+});
+
+describe('where-from and the one-level cap (LU5, #828; 75-B3, 75-M1)', () => {
+  const XP_LEVELS = [
+    { level: 1, xp: 0 },
+    { level: 3, xp: 4000 },
+    { level: 4, xp: 8000 },
+    { level: 5, xp: 13000 },
+  ];
+  const LONG = 'Bartholomew Reedwater-Finch of the Lower Fens';
+  const BIG = partyXpOf([line(1, 'foes', 6000, 'The drowned king and 40 others'), line(2, 'treasure', 22000, 'The drowned hoard, counted in Brindle')], xpSourcesOf(RULES_SETS));
+  const BIG_PARTY = [person('Wren', { level: 3, xp: 6380, xpLevels: XP_LEVELS, bonuses: [{ name: 'Steady hand', percent: 5 }] }), person('Odo'), person(LONG), person('Pip', { kind: 'retainer', whose: 'Odo' })];
+  const CAPPED = { ...RULES, maxOneLevelPerSession: true };
+
+  // Purpose (story 28; 75-B3; critique finding 1): a tap on a person's row, not only on the figure, opens where-from:
+  // each source's part of its whole, each bonus by name with its percent, and what the person gets.
+  it('opens where-from from anywhere on a row of the split', async () => {
+    const user = userEvent.setup();
+    render(<Sheet rules={{ ...RULES, maxOneLevelPerSession: false }} people={[person('Wren', { bonuses: [{ name: 'Steady hand', percent: 5 }] }), person('Odo'), person('Sister Hale'), person('Pip', { kind: 'retainer', whose: 'Odo' })]} />);
+    await user.click(screen.getByRole('button', { name: 'Wren: where Wren’s 77 XP comes from' }));
+    const pop = screen.getByRole('dialog', { name: 'Wren’s 77 XP' });
+    const table = within(pop).getByRole('region', { name: 'Wren’s share' });
+    expect(within(table).getAllByRole('row').map((r) => r.textContent)).toEqual(['FromXP', 'Foes: share of 3510', 'Treasure: share of 20057', 'Exploration: share of 206', 'Steady hand: +5%4', 'Wren gets77']);
+  });
+
+  // Purpose (story 29; 75-M1): a share past the one-level limit reads "Capped, 1,781 lost" under the name, says where
+  // it stops under the sum, and counts the loss in the foot; a long name and five-digit figures stay whole.
+  it('caps a big share-out and says what is lost', () => {
+    render(<Sheet rules={CAPPED} people={BIG_PARTY} view={BIG} />);
+    const split = screen.getByRole('region', { name: 'The split' });
+    expect(within(split).getAllByRole('row').map((r) => r.textContent)).toEqual([
+      'WhoShareBonusGets',
+      'WrenCapped, 1,781 lost8,000+4006,619Keep',
+      'Odo8,0008,000',
+      `${LONG}8,0008,000`,
+      'Pip, half4,0004,000',
+      'All28,000+40026,619',
+    ]);
+    expect(screen.getByText('Capped: one level at a time. Wren stops at 12,999, one short of level 5.')).toBeTruthy();
+    expect(screen.getByText('28,000 party XP, 400 from bonuses, 1,781 lost')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Give out 26,619 XP' })).toBeTruthy();
+  });
+
+  // Purpose (lu-12; hard rule 10): Keep overrules the cap for this share-out, is pressed while kept, and a second tap
+  // caps it again; where-from then says what was kept.
+  it('keeps a capped share on Keep, and caps it again on a second tap', async () => {
+    const user = userEvent.setup();
+    render(<Sheet rules={CAPPED} people={BIG_PARTY} view={BIG} />);
+    await user.click(screen.getByRole('button', { name: /^Keep: Wren keeps the 1,781 XP/ }));
+    const kept = screen.getByRole('button', { name: /^Kept: Wren keeps 1,781 XP/ });
+    expect(kept.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Give out 28,400 XP' })).toBeTruthy();
+    expect(screen.queryByText(/lost/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Wren: where Wren’s 8,400 XP comes from' }));
+    expect(within(screen.getByRole('dialog', { name: 'Wren’s 8,400 XP' })).getByText('Kept past the one-level limit by the GM: 1,781 XP.')).toBeTruthy();
+    await user.click(within(screen.getByRole('dialog', { name: 'Wren’s 8,400 XP' })).getByRole('button', { name: 'Got it' }));
+    await user.click(kept);
+    expect(screen.getByRole('button', { name: 'Give out 26,619 XP' })).toBeTruthy();
+  });
+
+  // Purpose (lu-12): where the pack keeps the rest (`xp.excess: kept`), nothing is capped and no Keep shows.
+  it('caps nothing where the pack keeps the rest', () => {
+    render(<Sheet rules={{ ...CAPPED, excess: 'kept' }} people={BIG_PARTY} view={BIG} />);
+    expect(screen.queryByRole('button', { name: /^Keep/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Give out 28,400 XP' })).toBeTruthy();
   });
 });
