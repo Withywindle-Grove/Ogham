@@ -1,0 +1,1 @@
+- 2026-12-11 — [items] Shutting "It is magic" on an item while other facts are told hides only the spark; the true name, bonus and other told facts stay told (pack tab 10b sitting B, B5; MG-1b #1061 changes the built hide-again step) — Francis's card "Shut only the spark", MG-1's ⚑ 1.
