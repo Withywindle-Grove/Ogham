@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-11 from the `/to-spec` step (Francis typed it in the sitting's thread, after he approved page 87 at 19:49 UTC and ruled ts-56 to ts-60). No interview: everything below was ruled at sitting A, or is listed under Further Notes, "For sitting B". The test seams: proposed to Francis on a card on 2026-12-11; his answer is recorded under Further Notes, "Seams"
+status: written 2026-12-11 from the `/to-spec` step (Francis typed it in the sitting's thread, after he approved page 87 at 19:49 UTC and ruled ts-56 to ts-60). No interview: everything below was ruled at sitting A, or is listed under Further Notes, "For sitting B". The test seams agreed by Francis on 2026-12-11 (card: "The four existing test places"; Further Notes, "Seams")
 loop: the town and settlement redesign (normal settlement play; downtime follows in loop 11e)
 parent: #1136
 rulings: docs/design/rulings/town-settlement-a-2026-12-11.md (ts-1 to ts-60); 09 lines in docs/09-new/claude-project-thread-7bnvzk.md. Earlier rulings read with them: ST1 to ST12 (05 Settlements); dt-2, dt-9 (the split of End expedition and Start downtime; the arrival card); tn-1 (Buy it, then Spend N; replaced by ts-17); l5b-3 (the town on the players' Scene tab; replaced by ts-3); la-5 to la-10 (the bento rules of pages 79, 84, 85); fx3-7 (pop-ups); hr10-1 (a blocked button stays tappable)
@@ -212,7 +212,7 @@ Each visible piece shows its built screen beside its frame of page 87 in its `pr
 
 ## Further Notes
 
-- **Seams.** The four seams above are the ones every earlier spec uses. Francis's answer to the card of 2026-12-11 is recorded here when it arrives; a different answer changes Testing Decisions before `/to-tickets`.
+- **Seams.** The four seams above are the ones every earlier spec uses. Francis agreed them on a card on 2026-12-11 ("The four existing test places"). No new seam.
 - **For sitting B** (each is visible or changes a rule, so it is Francis's; the lean is the design agent's):
   1. *A block and Advance time.* The spec reads "Advance time" as one block (4 hours), from his words "advance time to the next block", and 87-G2's six cells. 87-B1's strip shows the four named parts. Lean: as written.
   2. *Frames owed.* The "who has not acted" pop-up (ts-56, ruled "not drawn"); the sum asked at Start expedition for a room paid afterwards. No ticket builds either screen before its frame is approved.
