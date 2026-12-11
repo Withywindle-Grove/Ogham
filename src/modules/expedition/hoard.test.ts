@@ -8,6 +8,7 @@ import { readPackFile } from '../library/packMarkdown.ts';
 import type { Denomination } from '../inventory/coinWords.ts';
 import { sendOf } from './findSend.ts';
 import { hoardRows, rowTreasure, thingWorth, treasureValueOf, type HoardRow, type ThingRow } from './hoard.ts';
+import { oneThing, thingPieceHoard, thingWords, type Hoard } from './hoard.ts';
 import { composePackPlace } from './placeFromPack.ts';
 import { showPiece } from './placePlay.ts';
 import { startExpedition } from './play.ts';
@@ -306,5 +307,75 @@ describe("a hoard keeps the pack's printed order (A-F5, #376)", () => {
       ['thing', 'Two moon opals'],
       ['thing', 'An amber bead'],
     ]);
+  });
+});
+
+// KG-6 (spec keep-pack-gaps, P-7; 07 items, `bundle`: "A `qty` counts bundles"): a hoard hands out what the pack counts.
+// A thing row's `qty` of a bundled item sends `qty × bundle` single pieces; its `units` sends that many (and wins over
+// `qty`); the row's words stay the pack's. Invented items only (reed arrows ten to a bundle, a coil of rope).
+describe('a hoard hands out whole bundles (KG-6, P-7)', () => {
+  /** The setting's items and their bundles: reed arrows come ten to a bundle, rope one to a bundle. */
+  const ITEMS_HERE = new Set(['reed-arrow', 'rope']);
+  const BUNDLES = new Map([['reed-arrow', 10], ['rope', 1]]);
+  /** `hoardRows` with the setting's bundles (KG-6's fifth argument). */
+  const rowsWith = hoardRows as (p: { kind: string; text: string; lead?: string | null }, place: Record<string, unknown>, coins: readonly Denomination[], items: ReadonlySet<string>, bundles: ReadonlyMap<string, number>) => Hoard;
+  /** What a hoard of these entries sends, its first entry's piece tapped. */
+  const sendFrom = (entries: Record<string, unknown>[]) => sendOf(rowsWith(piece(String(entries[0]!.text)), { treasure: entries }, COINS, ITEMS_HERE, BUNDLES).rows, new Map());
+
+  // Purpose: one bundle of ten arrows (a `qty` of 1, the item's `bundle` 10) sends ten arrows; two bundles send twenty.
+  it('one bundle of ten sends ten', () => {
+    expect(sendFrom([{ text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 1 }]).things).toEqual([{ name: 'A quiver of reed arrows', qty: 10 }]);
+    expect(sendFrom([{ text: 'Two quivers of reed arrows', itemId: 'reed-arrow', qty: 2 }]).things).toEqual([{ name: 'Two quivers of reed arrows', qty: 20 }]);
+    expect(sendFrom([{ text: 'A quiver of reed arrows', itemId: 'reed-arrow' }]).things).toEqual([{ name: 'A quiver of reed arrows', qty: 10 }]);
+  });
+
+  // Purpose: a row's `units` counts single pieces, so `units: 3` sends three arrows, not three bundles.
+  it('units: 3 sends three', () => {
+    expect(sendFrom([{ text: 'Three reed arrows', itemId: 'reed-arrow', units: 3 }]).things).toEqual([{ name: 'Three reed arrows', qty: 3 }]);
+  });
+
+  // Purpose: an item with a bundle of 1, or a one-off the setting doesn't have, sends its `qty`, as before. (Passes
+  // before the fix too; marked to fail only so this commit's new tests are all `.fails`: the fix's commit holds it.)
+  it('a bundle of 1 sends qty', () => {
+    expect(sendFrom([{ text: 'Coils of rope', itemId: 'rope', qty: 4 }]).things).toEqual([{ name: 'Coils of rope', qty: 4 }]);
+    expect(sendFrom([{ text: 'Wax candles', qty: 3 }]).things).toEqual([{ name: 'Wax candles', qty: 3 }]);
+    expect(sendFrom([{ text: 'A quiver of reed arrows', itemId: 'reed-arrow' }]).things).toEqual([{ name: 'A quiver of reed arrows', qty: 10 }]);
+  });
+
+  // Purpose (messy data): a `qty` of 0 is read as 1 (the checker's note says so), so it sends one bundle; a row with
+  // both `units` and `qty` sends its `units` (units wins); a coin key the setting doesn't list ("7 zz") sends no coin and
+  // leaves the bundle's count alone.
+  it('reads messy rows: a qty of 0, units beside qty, a coin the setting lacks', () => {
+    expect(sendFrom([{ text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 0 }]).things).toEqual([{ name: 'A quiver of reed arrows', qty: 10 }]);
+    expect(sendFrom([{ text: 'Some reed arrows', itemId: 'reed-arrow', qty: 2, units: 3 }]).things).toEqual([{ name: 'Some reed arrows', qty: 3 }]);
+    const mixed = sendFrom([
+      { text: 'A quiver of reed arrows', itemId: 'reed-arrow', hoard: 'Quiver' },
+      { text: '7 zz', coins: { zz: 7 }, hoard: 'Quiver' },
+    ]);
+    expect(mixed.things).toEqual([{ name: 'A quiver of reed arrows', qty: 10 }]);
+    expect(mixed.coins).toEqual({});
+  });
+
+  // Purpose: the row's words stay the pack's ("A quiver of reed arrows", no "×10"), and a bundled row reads as a count,
+  // never as one thing (TR1's "One thing"); a single arrow by `units: 1`, and one coil of rope, are one thing.
+  it("keeps the pack's words and reads a bundled row as a count", () => {
+    const quiver = rowsWith(piece('A quiver of reed arrows'), { treasure: [{ text: 'A quiver of reed arrows', itemId: 'reed-arrow' }] }, COINS, ITEMS_HERE, BUNDLES);
+    expect(thingWords(quiver.rows[0] as ThingRow)).toBe('A quiver of reed arrows');
+    expect(oneThing(quiver)).toBeNull();
+    const one = rowsWith(piece('A reed arrow'), { treasure: [{ text: 'A reed arrow', itemId: 'reed-arrow', units: 1 }] }, COINS, ITEMS_HERE, BUNDLES);
+    expect(oneThing(one)).not.toBeNull();
+    const rope = rowsWith(piece('A coil of rope'), { treasure: [{ text: 'A coil of rope', itemId: 'rope' }] }, COINS, ITEMS_HERE, BUNDLES);
+    expect(oneThing(rope)).not.toBeNull();
+  });
+
+  // Purpose: a piece that names the thing (FX3-11) and a table row's treasure (F7) count bundles the same way.
+  it("counts bundles on a thing's piece and a table row's treasure", () => {
+    const pieceHoard = thingPieceHoard as (p: Parameters<typeof thingPieceHoard>[0], place: Record<string, unknown>, coins: readonly Denomination[], items: ReadonlySet<string>, bundles: ReadonlyMap<string, number>) => Hoard;
+    const rowWith = rowTreasure as (row: unknown, coins: readonly Denomination[], items: ReadonlySet<string>, bundles: ReadonlyMap<string, number>) => HoardRow[];
+    const place = { treasure: [{ text: 'A quiver of reed arrows', itemId: 'reed-arrow', magicItem: { name: 'Quiver of the Heron', text: 'Its arrows fly true.' } }] };
+    const named = pieceHoard({ kind: 'other', lead: 'Quiver of the Heron' }, place, COINS, ITEMS_HERE, BUNDLES);
+    expect(sendOf(named.rows, new Map()).things).toEqual([{ name: 'A quiver of reed arrows', qty: 10 }]);
+    const table = rowWith({ treasure: [{ text: 'Two quivers', itemId: 'reed-arrow', qty: 2 }] }, COINS, ITEMS_HERE, BUNDLES);
+    expect(sendOf(table, new Map()).things).toEqual([{ name: 'Two quivers', qty: 20 }]);
   });
 });
