@@ -43,7 +43,7 @@ import { countWords, shownName } from '../modules/inventory/packView.ts';
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
-import { inHandWords, putAwayOnWield } from '../modules/inventory/wieldHands.ts';
+import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { Breakdown, ListRow, PinStar, RowList, WarningSign } from '../ui/parts.tsx';
@@ -387,15 +387,16 @@ export function ItemSheet(props: ItemSheetProps) {
     toast({ text: check.stopsCasting.short, onUndo: () => void run(() => runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier }, equipped: false })) });
   }
   /**
-   * Puts it on with At hand's Wield's hands rule (sc-3, fx3-11): what `putAwayOnWield` puts away goes in the same request.
-   * With something put away, the toast names it (sc-4) and its Undo is the log's Undo of the put-on, which brings it back;
-   * with nothing, as before (the stops-casting toast only). `first`: what the warning's offer takes off first.
+   * Puts it on with At hand's Wield's hands rule (sc-3, fx3-11): the command works out from the lines what it puts away,
+   * in the same request (LR-12, `equipPlan`). With something put away, the toast names it (sc-4) and its Undo is the
+   * log's Undo of the put-on, which brings it back; with nothing, as before (the stops-casting toast only). `first`: what
+   * the warning's offer takes off first.
    */
   async function putOn(anyway: boolean, check: EquipCheck, first: readonly InventoryLine[] = []) {
-    const away = putAwayOnWield(line, lines).filter((l) => !first.some((f) => f.id === l.id));
-    const putAway = away.map((l) => ({ id: l.id, version: l.version }));
+    const beside = { lines, first: first.map((f) => f.id) };
+    const plan = equipPlan(line, lines, beside.first);
     const on = keepingRow(() =>
-      anyway ? runCommand(registry, db, user, equipAnyway, { line: ref, putAway }) : runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }),
+      anyway ? runCommand(registry, db, user, equipAnyway, { line: ref, ...beside }) : runCommand(registry, db, user, equipItem, { line: ref, equipped: true, ...beside }),
     );
     const done = await run(async () => {
       for (const other of first) {
@@ -404,8 +405,8 @@ export function ItemSheet(props: ItemSheetProps) {
       }
       return on.write();
     }, true);
-    if (!done || away.length === 0) return afterOn(check, done);
-    toast({ text: [inHandWords(line, away), check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
+    if (!done || plan.putAway.length === 0) return afterOn(check, done);
+    toast({ text: [plan.words, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
   }
   async function putOnOrOff() {
     if (line.equipped || !carrier.actorId) return run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: !line.equipped }), true);

@@ -10,7 +10,8 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { ANY_PLACE, departModes, startExpedition } from '../testing/depart.ts';
+import { ANY_PLACE, departModes, openDepart, startExpedition } from '../testing/depart.ts';
+import { pickListedPlace } from '../testing/pickPlace.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -73,6 +74,37 @@ describe('the band heading at Start', () => {
     try {
       await startExpedition(user);
       await screen.findByRole('heading', { name: new RegExp(`${ANY_PLACE}, day 1`) });
+      note();
+    } finally {
+      watch.disconnect();
+    }
+    expect([...seen].filter((t) => /In the quay, day 1/.test(t))).toEqual([]);
+  });
+
+  // Purpose (#1064, review nit 6): a place picked from the list, not typed, names the heading from the first frame too.
+  it('reads a place picked from Recently visited at once, never the mode name first', async () => {
+    const { gm } = table();
+    const campaign = String(world.tables.campaigns.at(-1)!.id);
+    world.tables.expeditions.push({ id: 'old-trip', campaign_id: campaign, session_id: null, mode: 'quay', started_at: 0, ended_at: 3600, who_went: [], summary: null, started_by: gm, undone: false, version: 2 });
+    world.tables.places.push({ id: 'moth', campaign_id: campaign, name: 'The Moth Gallery', description: '', version: 1, undone: false });
+    world.tables.place_notes.push({ id: 'moth', campaign_id: campaign, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', version: 1 });
+    world.tables.group_places.push({ id: 'old-visit', campaign_id: campaign, expedition_id: 'old-trip', group_number: 1, place_id: 'moth', shown: false, moved_on: false, undone: false, created_at: '2026-11-01T12:00:00Z' });
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await screen.findByText('Session 1.');
+    await user.click((await departModes(user)).getByRole('button', { name: 'In the quay' }));
+    await pickListedPlace(user, /The Moth Gallery/, /^Where\?:/, await openDepart(user));
+    const seen = new Set<string>();
+    const note = () => document.querySelectorAll('h1, h2, h3').forEach((h) => seen.add(h.textContent ?? ''));
+    const watch = new MutationObserver(note);
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    try {
+      await startExpedition(user);
+      await screen.findByRole('heading', { name: /The Moth Gallery, day 1/ });
       note();
     } finally {
       watch.disconnect();

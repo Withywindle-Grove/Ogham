@@ -901,6 +901,10 @@ export function CharacterSheet({
       canChangeLevel={gm || sheetOf.approval !== "approved"}
       ruling={gmRuling(user, sheetOf)}
       waiting={waiting}
+      worn={worn}
+      acOverride={acOverride}
+      seesHidden={seesAsGm}
+      speedLoad={load ? loadSpeed(load) : null}
       onDetailSaved={() => {
         setVersion((v) => v + 1);
         onSaved?.();

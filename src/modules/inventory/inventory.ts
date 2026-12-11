@@ -31,6 +31,7 @@ import { encumbranceModeOf, rechargeDefaultOf, type EncumbranceMode } from '../.
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { FactId } from './hiddenFacts.ts';
+import { equipPlan } from './wieldHands.ts';
 
 /** Where items are carried: a character, or the Party stash (a location). */
 export interface CarrierRef {
@@ -397,6 +398,8 @@ export const removeItem = defineCommand({
 export interface EquipChange {
   lineId: string;
   equipped: boolean;
+  /** The lines a Wield puts away in the same request (fx3-11): shown out of hand with it, and undone with it (#1064). */
+  putAway?: string[];
 }
 export interface AtHandChange {
   lineId: string;
@@ -511,29 +514,57 @@ export const setItemQty = defineCommand({
 });
 
 /**
- * Worn or in hand, or not. `putAway`: the same carrier's lines taken out of hand in the same request (Wield's, fx3-11,
- * `putAwayOnWield`), after the line itself, so the log's line names the Wield and one Undo brings back what was in hand
- * (the database's Undo reverses every line of one request by one person).
+ * What a put-on is given beside its line (LR-12, #1083): the carrier's `lines` as the screen shows them, and `first`, the
+ * ids the equip warning's offer took off before it. The command works out from them what goes out of hand.
+ */
+interface EquipBeside {
+  lines?: readonly InventoryLine[];
+  first?: readonly string[];
+}
+
+/**
+ * The lines a put-on takes out of hand (the equip plan, `equipPlan`; fx3-11, sc-3), each with the version the screen's
+ * copy shows: none for a take-off, or when the screen gave no lines or its lines miss the line itself.
+ */
+function putAwayOf(input: { line: LineRef; equipped?: boolean } & EquipBeside): { id: string; version: number }[] {
+  const own = input.equipped === false ? undefined : input.lines?.find((l) => l.id === input.line.id);
+  if (!own || !input.lines) return [];
+  return equipPlan(own, input.lines, input.first).putAway.map((l) => ({ id: l.id, version: l.version }));
+}
+
+/**
+ * Worn or in hand, or not. Put on with the carrier's `lines`, it works out its own plan (LR-12, `equipPlan`): the lines
+ * taken out of hand in the same request (Wield's, fx3-11), after the line itself, so the log's line names the Wield and
+ * one Undo brings back what was in hand (the database's Undo reverses every line of one request by one person). The
+ * same plan names them in the change, so the prediction shows them out of hand at once and its Undo brings them back
+ * (#1064).
  */
 export const equipItem = defineCommand({
   name: 'inventory.equip',
-  target: (input: { line: LineRef; equipped: boolean; putAway?: { id: string; version?: number }[] }) => input.line.carrier,
+  target: (input: { line: LineRef; equipped: boolean } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
-  change: (input) => lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped }),
+  change: (input) => {
+    const putAway = putAwayOf(input).map((other) => other.id);
+    return lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
+  },
   wrote: (input) => onLine(input.line.id),
   run: async (db, _user, given, meta): Promise<CommandResult<boolean>> => {
     const input = atSend(given, meta);
     const requestId = requestIdOf(meta);
     const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
     if (!saved.ok) return saved;
-    const away = await putAwayAll(db, input.line, input.putAway, requestId);
+    // The put-away's versions taken at send time too, where newer than its copy's (#1064; `meta.seenVersions`). One with
+    // none taken at send time (a line the slice does not hold) keeps its copy's, as before.
+    const seen = meta?.seenVersions;
+    const putAway = putAwayOf(input).map((other) => (seen && (seen[other.id] ?? 0) > other.version ? { ...other, version: seen[other.id]! } : other));
+    const away = await putAwayAll(db, input.line, putAway, requestId);
     return away.ok ? ok(saved.value.equipped) : away;
   },
 });
 
 /** Takes `putAway` out of hand under the put-on's request, after it (fx3-11, sc-3): one Undo brings them back. */
-async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string; version?: number }[] | undefined, requestId: string): Promise<CommandResult<null>> {
-  for (const other of putAway ?? []) {
+async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string; version?: number }[], requestId: string): Promise<CommandResult<null>> {
+  for (const other of putAway) {
     if (other.id === line.id) continue;
     const off = await changeLine<{ equipped: boolean }>(db, other, { equipped: false }, 'equipped', requestId);
     if (!off.ok) return off;
@@ -542,19 +573,19 @@ async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string;
 }
 
 /**
- * Put an item on despite a setting's warning (ruled 2026-10-21): the same change, logged as an override. `putAway` as
- * `inventory.equip`'s: the hands rule holds here too (sc-3).
+ * Put an item on despite a setting's warning (ruled 2026-10-21): the same change, logged as an override. Its plan as
+ * `inventory.equip`'s, from the same `lines`: the hands rule holds here too (sc-3).
  */
 export const equipAnyway = defineCommand({
   name: 'inventory.equipAnyway',
-  target: (input: { line: LineRef; putAway?: { id: string; version?: number }[] }) => input.line.carrier,
+  target: (input: { line: LineRef } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
   wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
     const requestId = requestIdOf(meta);
     const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: true, container_line_id: null }, 'equipped', requestId);
     if (!saved.ok) return saved;
-    const away = await putAwayAll(db, input.line, input.putAway, requestId);
+    const away = await putAwayAll(db, input.line, putAwayOf(input), requestId);
     return away.ok ? ok(saved.value.equipped) : away;
   },
 });

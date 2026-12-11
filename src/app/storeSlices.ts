@@ -22,7 +22,7 @@ export interface TapPrediction {
   /** Each slice the tap shows on, and the change made on its value. */
   slices(change: StoreChange): SlicePrediction[];
   /** A versioned tap: the slice its row's version is read from, and the version in its value (undefined: not there). */
-  version?(change: StoreChange): { screen: string; read: (value: unknown) => number | undefined } | null;
+  version?(change: StoreChange): { screen: string; read: (value: unknown) => number | undefined; versions?: (value: unknown) => Record<string, number> } | null;
   /**
    * Its Undo shown at once: on each slice, the values the tap set put back as they were before the tap (`was`: each
    * slice's value then, by screen). Left out: the tap's Undo waits for the database, as before.
