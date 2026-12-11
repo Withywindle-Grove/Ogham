@@ -55,3 +55,17 @@
   color: var(--muted);
   font-size: var(--text-14);
 }
+
+/* A stacked button (`StackedButton`, its icon over its word) takes the group's one shape too (la-4: the icon beside the
+   word, never over it). Two classes, so it wins whichever stylesheet loads last. */
+.button-group > .stacked-button {
+  flex-direction: row;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* One button left standing (the others not shown in this state) is no group (la-4: a row of two or more): it keeps its
+   own width at the row's start. */
+.button-group:has(> :only-child) {
+  display: flex;
+}

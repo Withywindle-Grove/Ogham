@@ -11,6 +11,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import { whenWords } from './SheetParts.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** One change waiting: the character's and player's names come from the Players list. */
 export interface WaitingChange {
@@ -73,22 +74,26 @@ export function SheetChangeCard({ db, user, waiting, onAnswered }: { db: Db; use
             />
           </div>
           <div className="gm__actions">
-            <button type="submit" className="button-secondary" aria-busy={busy}>
-              {busy ? 'Refusing…' : 'Refuse'}
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setRefusing(false)}>
-              Cancel
-            </button>
+            <ButtonGroup>
+              <button type="submit" className="button-secondary" aria-busy={busy}>
+                {busy ? 'Refusing…' : 'Refuse'}
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setRefusing(false)}>
+                Cancel
+              </button>
+            </ButtonGroup>
           </div>
         </form>
       ) : (
         <div className="gm__actions">
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void approve()}>
-            {busy ? 'Approving…' : 'Approve'}
-          </button>
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setRefusing(true)}>
-            Refuse
-          </button>
+          <ButtonGroup>
+            <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void approve()}>
+              {busy ? 'Approving…' : 'Approve'}
+            </button>
+            <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setRefusing(true)}>
+              Refuse
+            </button>
+          </ButtonGroup>
         </div>
       )}
       {error && (

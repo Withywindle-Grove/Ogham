@@ -42,6 +42,7 @@ import './SettingRules.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 // GM: Campaign → Setting rules. The packs this campaign uses (newest on top, one SettingRulesPack each: its
 // optional rules, updating from a newer file, removing it from the campaign); adding more from your library or by
@@ -366,22 +367,24 @@ export function SettingRules({
             {afterEdit.higher.name} also has <strong>{afterEdit.name}</strong> and sits higher, so its version is the one used. Put yours on top?
           </p>
           <div className="setting-rules__actions">
-            <button
-              type="button"
-              className="button-secondary"
-              aria-busy={busy}
-              onClick={() => {
-                const home = attached.find((pack) => pack.campaignHomebrew);
-                const order = stackOrder(attached);
-                if (home) void moveTo(home, order.indexOf(home), order.indexOf(afterEdit.higher!));
-                setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null);
-              }}
-            >
-              Put yours on top
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null)}>
-              Keep the order
-            </button>
+            <ButtonGroup>
+              <button
+                type="button"
+                className="button-secondary"
+                aria-busy={busy}
+                onClick={() => {
+                  const home = attached.find((pack) => pack.campaignHomebrew);
+                  const order = stackOrder(attached);
+                  if (home) void moveTo(home, order.indexOf(home), order.indexOf(afterEdit.higher!));
+                  setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null);
+                }}
+              >
+                Put yours on top
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null)}>
+                Keep the order
+              </button>
+            </ButtonGroup>
           </div>
         </>
       ) : afterEdit.exception ? (
@@ -390,21 +393,23 @@ export function SettingRules({
             An exception uses {possessive(afterEdit.exception.name)} version of <strong>{afterEdit.name}</strong>. Use your edit instead?
           </p>
           <div className="setting-rules__actions">
-            <button
-              type="button"
-              className="button-secondary"
-              aria-busy={busy}
-              onClick={() => {
-                const home = attached.find((pack) => pack.campaignHomebrew);
-                void prefer({ key: afterEdit.key, name: afterEdit.name }, home?.id ?? null);
-                setAfterEdit(null);
-              }}
-            >
-              Use your edit
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(null)}>
-              Keep the exception
-            </button>
+            <ButtonGroup>
+              <button
+                type="button"
+                className="button-secondary"
+                aria-busy={busy}
+                onClick={() => {
+                  const home = attached.find((pack) => pack.campaignHomebrew);
+                  void prefer({ key: afterEdit.key, name: afterEdit.name }, home?.id ?? null);
+                  setAfterEdit(null);
+                }}
+              >
+                Use your edit
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(null)}>
+                Keep the exception
+              </button>
+            </ButtonGroup>
           </div>
         </>
       ) : null}
@@ -573,44 +578,48 @@ export function SettingRules({
         ))}
 
       <div className="setting-rules__actions">
-        {entries.some((entry) => entry.kind !== 'option') && (
-          <button
-            type="button"
-            className="button-secondary button-secondary--small"
-            onClick={() => {
-              setReselect(undefined);
-              setBrowsing(true);
-            }}
-          >
-            Browse these rules
-          </button>
-        )}
-        {!campaign.retiredAt && !picking && (
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(true)}>
-            + New homebrew entry
-          </button>
-        )}
+        <ButtonGroup>
+          {entries.some((entry) => entry.kind !== 'option') && (
+            <button
+              type="button"
+              className="button-secondary button-secondary--small"
+              onClick={() => {
+                setReselect(undefined);
+                setBrowsing(true);
+              }}
+            >
+              Browse these rules
+            </button>
+          )}
+          {!campaign.retiredAt && !picking && (
+            <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(true)}>
+              + New homebrew entry
+            </button>
+          )}
+        </ButtonGroup>
       </div>
       {picking && (
         <div className="setting-rules__confirm" role="group" aria-label="New homebrew entry">
           <p>What would you like to make? It’s saved in this campaign’s homebrew.</p>
           <div className="setting-rules__actions">
-            {EDITABLE.map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                className="button-secondary"
-                onClick={() => {
-                  setPicking(false);
-                  setEditing({ kind, fromBrowser: false });
-                }}
-              >
-                {KIND_WORDS[kind][0].charAt(0).toUpperCase() + KIND_WORDS[kind][0].slice(1)}
+            <ButtonGroup>
+              {EDITABLE.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="button-secondary"
+                  onClick={() => {
+                    setPicking(false);
+                    setEditing({ kind, fromBrowser: false });
+                  }}
+                >
+                  {KIND_WORDS[kind][0].charAt(0).toUpperCase() + KIND_WORDS[kind][0].slice(1)}
+                </button>
+              ))}
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(false)}>
+                Cancel
               </button>
-            ))}
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(false)}>
-              Cancel
-            </button>
+            </ButtonGroup>
           </div>
         </div>
       )}

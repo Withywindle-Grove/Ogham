@@ -9,6 +9,7 @@ import { useErrorToast } from '../ui/ToastHost.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { StatusIcon } from '../ui/icons.tsx';
 import { StackedButton } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 const longDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -167,13 +168,15 @@ export function RetireCampaign({
             change and nobody can join. You can bring it back.
           </p>
           <div className="retire__actions">
-            {/* Never disabled (06): a second tap while it saves does nothing. */}
-            <button type="button" className="button-secondary" onClick={() => !busy && void retire()}>
-              {busy ? 'Retiring…' : 'Retire'}
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => !busy && setConfirming(false)}>
-              Cancel
-            </button>
+            <ButtonGroup>
+              {/* Never disabled (06): a second tap while it saves does nothing. */}
+              <button type="button" className="button-secondary" onClick={() => !busy && void retire()}>
+                {busy ? 'Retiring…' : 'Retire'}
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => !busy && setConfirming(false)}>
+                Cancel
+              </button>
+            </ButtonGroup>
           </div>
         </div>
       ) : (

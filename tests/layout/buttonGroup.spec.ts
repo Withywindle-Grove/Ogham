@@ -121,6 +121,33 @@ for (const size of [
         });
       });
 
+      // Purpose: a stacked button in a group takes the group's shape, its icon beside its word, never over it (la-4).
+      test('a stacked button in a group: the icon beside its word', async ({ page }) => {
+        const caption = "Stacked buttons take the group's shape: the icon beside the word";
+        const group = specimen(page, caption).locator('.button-group').first();
+        const listed = await group.evaluate((el) => el.classList.contains('button-group--list'));
+        for (const button of await group.locator('button').all()) {
+          const icon = (await button.locator('svg').first().boundingBox())!;
+          const words = (await button.locator('span').first().boundingBox())!;
+          expect(icon.x + icon.width).toBeLessThanOrEqual(words.x + 0.5);
+          const iconMiddle = icon.y + icon.height / 2;
+          expect(iconMiddle).toBeGreaterThan(words.y);
+          expect(iconMiddle).toBeLessThan(words.y + words.height);
+        }
+        const b = await boxes(page, caption);
+        if (!listed) expect(Math.abs(b[0]!.width - b[1]!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(b[0]!.height - b[1]!.height)).toBeLessThanOrEqual(0.5);
+      });
+
+      // Purpose: one button left standing is no group (la-4: two or more): it keeps its own width at the row's start.
+      test('one button alone keeps its own width', async ({ page }) => {
+        const row = specimen(page, 'One button left standing keeps its own width');
+        const stage = (await row.locator('.gallery__stage').boundingBox())!;
+        const [b] = await boxes(page, 'One button left standing keeps its own width');
+        expect(b!.width).toBeGreaterThanOrEqual(44);
+        expect(b!.width).toBeLessThan(stage.width / 2);
+      });
+
       // Purpose: the group's specimens as one named picture per width and theme, for sitting C beside 79-4 G2.
       test('the picture', async ({ page }) => {
         await page.locator('#button-group').screenshot({
