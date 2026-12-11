@@ -227,7 +227,7 @@
   min-height: var(--tap-step);
   border: var(--line-control) solid var(--control);
   border-radius: var(--radius);
-  background: var(--sheet);
+  background: var(--button-fill);
   font-size: var(--text-24);
   line-height: 1;
   cursor: pointer;
@@ -1674,7 +1674,7 @@ details[open] > summary > .disclosure::before {
   min-height: var(--tap-step);
   border: var(--line-control) solid var(--control);
   border-radius: var(--radius);
-  background: var(--sheet);
+  background: var(--button-fill);
   color: var(--ink);
   font-size: var(--text-20);
   line-height: 1;

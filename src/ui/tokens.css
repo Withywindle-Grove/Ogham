@@ -29,6 +29,8 @@
   --popup: #ffffff; /* pop-ups: the lightest surface in dark mode */
   --selected: #f3e7e3; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
   --selected-edge: #6e2a1f; /* the Accent */
+  --button-fill: #eee8dc; /* an ordinary button's own fill: Linen (la-2), and button-like controls (la-3) */
+  --button-press: #e1d9c9; /* the same, pressed */
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
   --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
@@ -205,6 +207,8 @@
     --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
     --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
     --selected-edge: #c9875a; /* Copper */
+    --button-fill: #3f3423; /* an ordinary button's own fill: Vellum (la-1), and button-like controls (la-3) */
+    --button-press: #504129; /* the same, pressed */
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--muted);
     --book-band: #36312a;
@@ -268,6 +272,8 @@
   --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
   --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
   --selected-edge: #c9875a; /* Copper */
+  --button-fill: #3f3423; /* an ordinary button's own fill: Vellum (la-1), and button-like controls (la-3) */
+  --button-press: #504129; /* the same, pressed */
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--muted);
   --book-band: #36312a;
