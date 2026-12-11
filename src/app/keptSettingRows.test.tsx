@@ -12,6 +12,7 @@ import { CampaignLog } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { forgetCampaignSetting, loadCampaignPacksAndEntries, loadCampaignSetting } from './campaignSetting.ts';
 import { GmReference } from './GmReference.tsx';
+import { readStoredCampaign } from './packCache.ts';
 import { CampaignRules } from './RulesBrowser.tsx';
 import { SettingRules } from './SettingRules.tsx';
 
@@ -278,6 +279,45 @@ describe('the kept setting rules', () => {
     expect(Date.now() - asked).toBeLessThan(1000);
     expect(aborted).toBe(1);
     expect((await hung)?.entries).toHaveLength(2);
+  });
+
+  // Purpose (review of PR 906, finding 2): a storm of forgets spaced in time (a GM changing the rules line by line)
+  // costs the database its first read and its last, not one whole-library read per forget; the last answer wins.
+  it.fails('a storm of spaced forgets sends at most three reads, and every screen gets the last answer', async () => {
+    const user = await signedIn();
+    const reader = `${user.id}-storm`;
+    // Each read takes 20 ms and the forgets come every 5 ms, so without a settle the reads overlap at the database.
+    entriesSlow = true;
+    const answers = [loadCampaignPacksAndEntries(world.db, reader, campaignId)];
+    await waitFor(() => expect(entryReads).toBe(1), { interval: 1 });
+    for (let i = 0; i < 8; i += 1) {
+      await new Promise((done) => setTimeout(done, 5));
+      if (i === 7) world.tables.library_entries.push({ id: 'e-witch', pack_id: 'pack-mire', kind: 'monster', pack_entry_id: 'reed-witch', name: 'Reed Witch', data: { id: 'reed-witch' } });
+      forgetCampaignSetting(campaignId);
+      answers.push(loadCampaignPacksAndEntries(world.db, reader, campaignId));
+    }
+    const got = await Promise.all(answers);
+    expect(entryReads).toBeGreaterThan(1);
+    expect(entryReads).toBeLessThanOrEqual(3);
+    for (const answer of got) expect(answer?.entries.map((e) => e.name)).toContain('Reed Witch');
+  });
+
+  // Purpose (review of PR 906, finding 7): when a newer read replaces an older one, the older read's settings, read
+  // before the change, are not stored over the newer ones on the device.
+  it.fails("a replaced read does not store its older settings over the newer read's", async () => {
+    const user = await signedIn();
+    const reader = `${user.id}-extras`;
+    entriesSlow = true;
+    const row = world.tables.campaigns.find((c) => c.id === campaignId);
+    if (!row) throw new Error('no campaign');
+    row.settings = { marker: 'old' };
+    const older = loadCampaignSetting(world.db, reader, campaignId);
+    await waitFor(() => expect(entryReads).toBe(1), { interval: 1 });
+    row.settings = { marker: 'new' };
+    forgetCampaignSetting(campaignId);
+    const newer = loadCampaignSetting(world.db, reader, campaignId);
+    await Promise.all([older, newer]);
+    expect((await readStoredCampaign(reader, campaignId))?.settings).toEqual({ marker: 'new' });
   });
 
   // Purpose: a read that fails, with no copy stored on the device, gives nothing and is not kept: the next screen tries again.
