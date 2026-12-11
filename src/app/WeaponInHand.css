@@ -40,14 +40,14 @@
 }
 
 /* The row's buttons, at the right of the name; two of them take their own line under it, at the right (P1: Grip and
-   Attack). The place C6's stacked buttons go. */
+   Attack), as a Stacked group, one width (ItemRow). The place C6's stacked buttons go. */
 .weapon-in-hand__actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
 }
 
-.weapon-in-hand__actions:has(> :nth-child(2)) {
+.weapon-in-hand__actions:has(> :nth-child(2), > .stacked-group) {
   grid-column: 1 / -1;
 }
 
