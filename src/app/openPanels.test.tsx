@@ -36,7 +36,8 @@ const OPEN = [OPEN_GEAR, OPEN_OVERRIDE, OPEN_TOP];
 // A mark that is neither true nor false keeps a panel the GM's (read fail-closed).
 const ODD = 'The toll-keeper can be paid in eels';
 const ODD_TOP = 'The fourth causeway is not on any map';
-const SECRETS = [SECRET_GEAR, SECRET_OVERRIDE, SECRET_TOP, LISTED, LISTED_OVERRIDE, ODD, ODD_TOP];
+const WHO = 'Written up by a friend of the table';
+const SECRETS = [SECRET_GEAR, SECRET_OVERRIDE, SECRET_TOP, LISTED, LISTED_OVERRIDE, ODD, ODD_TOP, WHO];
 
 const entry = (heading: string, text: string) => ({ heading, text });
 const pack = JSON.stringify({
@@ -49,7 +50,8 @@ const pack = JSON.stringify({
       name: 'Fen rules',
       initiative: { note: 'Each side rolls.' },
       gmReference: [
-        { id: 'gear', title: 'Gear and coin', rulesFor: 'gear', entries: [entry('Reeds', OPEN_GEAR)] },
+        // Open, with a provenance: the panel reaches players, its provenance never does (F14).
+        { id: 'gear', title: 'Gear and coin', rulesFor: 'gear', provenance: WHO, entries: [entry('Reeds', OPEN_GEAR)] },
         { id: 'stock', title: 'Hidden stock', rulesFor: 'gear', gmOnly: true, entries: [entry('Eel-sellers', SECRET_GEAR)] },
         { id: 'toll', title: 'Tolls', gmOnly: 'yes', entries: [entry('Paying', ODD)] },
       ],

@@ -48,7 +48,9 @@ const packFile = JSON.stringify({
       name: 'Fen rules',
       initiative: { note: 'Each side rolls.' },
       gmReference: [
-        { id: 'gear', title: 'Gear and coin', entries: [entry('Reeds', OPEN_GEAR)] },
+        // Open, with a provenance: the panel reaches players, its provenance never does (F14; the fix-forward migration
+        // 20261211021000_lr10_1054_panel_provenance.sql).
+        { id: 'gear', title: 'Gear and coin', provenance: WHO, entries: [entry('Reeds', OPEN_GEAR)] },
         { id: 'stock', title: 'Hidden stock', gmOnly: true, entries: [entry('Eel-sellers', SECRET_GEAR)] },
         { id: 'toll', title: 'Tolls', gmOnly: 'yes', entries: [entry('Paying', ODD)] },
       ],

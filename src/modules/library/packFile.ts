@@ -104,11 +104,15 @@ export function panelOpenToPlayers(panel: unknown): boolean {
 }
 
 /**
- * A rules set's `gmReference` as players read it (private.gm_reference_for_players): its open panels in order. Null
- * when it isn't a list, which keeps it the GM's whole.
+ * A rules set's `gmReference` as players read it (private.gm_reference_for_players): its open panels in order, each
+ * without a `provenance` (the GM's, F14; a top-level panel's goes to its hidden part on import). Null when it isn't a
+ * list, which keeps it the GM's whole.
  */
 export function gmReferenceForPlayers(panels: unknown): Record<string, unknown>[] | null {
-  return Array.isArray(panels) ? panels.filter((panel): panel is Record<string, unknown> => panelOpenToPlayers(panel)) : null;
+  if (!Array.isArray(panels)) return null;
+  return panels
+    .filter((panel): panel is Record<string, unknown> => panelOpenToPlayers(panel))
+    .map((panel) => Object.fromEntries(Object.entries(panel).filter(([key]) => key !== 'provenance')));
 }
 
 /** A patron's fields that never reach a player (hard rule 5; private.hidden_keys in the database): its cult and its lord's stat block. */
