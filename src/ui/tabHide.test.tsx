@@ -125,17 +125,17 @@ describe('a tab that hides', () => {
   });
 
   // Purpose 5.
-  it.fails('forgets the load tier it last saw when its tab hides, so a change made elsewhere shows no "is now"', () => {
+  it('forgets the load tier it last saw when its tab hides, so a change made elsewhere shows no "is now"', () => {
     // The Pack's pattern (PackScreen.tsx): a tier read while its tab is hidden is held, and shows on return.
     function Tier({ tier }: { tier: string }) {
       const shownTier = useHeldWhileHidden(tier);
-      const lastTier = useTabRef<string | null>(null);
+      const lastTierRef = useTabRef<string | null>(null);
       const [toast, setToast] = useState<string | null>(null);
       useEffect(() => {
-        const was = lastTier.current;
-        lastTier.current = shownTier;
+        const was = lastTierRef.current;
+        lastTierRef.current = shownTier;
         if (was !== null && was !== shownTier) setToast(`Wren is now ${shownTier}`);
-      }, [shownTier, lastTier]);
+      }, [shownTier, lastTierRef]);
       return <p data-testid="toast">{toast ?? ''}</p>;
     }
     const at = (shown: boolean, tier: string) => (

@@ -6,7 +6,7 @@
 //   * The log's version holds in a hidden tab, so its parts do not read on each tick; they read once when shown.
 //   * What a part shows of its own that is not a pop-up (an open panel, a typed entry, a note, an error line, a fold)
 //     goes back to where it starts when the tab hides (useTabState), as it did when a tab change unmounted the tab.
-import { createContext, useContext, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 /** True unless the part is inside a tab kept drawn while another tab shows. */
 export const TabShown = createContext(true);
@@ -52,5 +52,13 @@ export function useTabState<T>(initial: T | (() => T)): [T, Dispatch<SetStateAct
  * review of PR 906, finding 1). Outside a kept tab it is useRef.
  */
 export function useTabRef<T>(initial: T): RefObject<T> {
-  return useRef(initial);
+  const shown = useContext(TabShown);
+  const ref = useRef(initial);
+  const [start] = useState(initial);
+  // Cleared after the hide is drawn: a hidden tab's reads hold (useHeldWhileHidden, the store, the log's version), so
+  // what the part shows next is read as the tab shows again, against the value it starts with.
+  useEffect(() => {
+    if (!shown) ref.current = start;
+  }, [shown, start]);
+  return ref;
 }

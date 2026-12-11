@@ -33,9 +33,10 @@ export const MEASURED_PER_TAP = {
 export const perTapTarget = (screen, tap) => MEASURED_PER_TAP[screen]?.[tap] ?? TARGETS.perTap;
 
 /**
- * The chain depth each moved screen is held to, per phase ('open', 'turn', 'move'): the depth measured on main, which
- * may go down, never up (#879, SB-1; spec speed-batch). The highest depth seen per screen over three CI runs (database
- * shard 1/3 at 3a79776a, c947988d and 1c1ea676, 11 Dec 2026), because one screen's devices differ within a run
+ * The chain depth each moved screen is held to, per phase ('open', 'turn', 'move'): the depth measured on this branch
+ * (speed-batch, not main), which may go down, never up (#879, SB-1; spec speed-batch). The highest depth seen per
+ * screen over three CI runs of this branch (database shard 1/3 at 3a79776a, c947988d and 1c1ea676, 11 Dec 2026), with
+ * one step of jitter on top (DEPTH_JITTER, below), because one screen's devices differ within a run
  * (docs/09-new/sb-review-depth-baseline.md). The GM's scene is not a moved screen and is left out; a screen or phase
  * not named here is reported, not gated.
  */

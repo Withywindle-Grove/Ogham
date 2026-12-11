@@ -44,7 +44,7 @@ import { useWide } from './useWide.ts';
 import { ErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { useOnline } from '../ui/creation.tsx';
-import { useTabState } from '../ui/tabShown.ts';
+import { useTabRef, useTabState } from '../ui/tabShown.ts';
 import { itemCount } from './packHelpers.ts';
 import { CoinLine, PackDress, PackFoot, StashRow, WaitingCard } from './PackParts.tsx';
 import { StashScreen } from './StashScreen.tsx';
@@ -304,7 +304,9 @@ function PackTab({
   // The character's purse (K9, K15): read for its own player and for the GM; null until read, or when nothing came back.
   const [read, setRead] = useState<{ of: string; coins: Coins } | null>(null);
   const [purseVersion, setPurseVersion] = useState(0);
-  const lastTier = useRef<string | null>(null);
+  // Forgotten as the kept tab hides (useTabRef), so a tier changed on another tab shows no "is now" on return, as
+  // when a tab change unmounted the Pack (the delta review of PR 906, finding 1).
+  const lastTierRef = useTabRef<string | null>(null);
   const show = useToast();
   // Landscape tablet (ruled 2026-10-24): a list on the left, the load summary (or the chosen pack) on the right,
   // never an empty side; item details open as a centred card.
@@ -451,14 +453,14 @@ function PackTab({
   }, [db, campaign.id, stashCoinOf, logVersion, purseVersion, onPackStore]);
   useEffect(() => {
     if (!loaded || loaded === 'error' || !main) return;
-    const [was, wasRank, wasTier] = (lastTier.current ?? '').split('|');
-    lastTier.current = `${main.actorId ?? 'stash'}|${rank}|${tier}`;
+    const [was, wasRank, wasTier] = (lastTierRef.current ?? '').split('|');
+    lastTierRef.current = `${main.actorId ?? 'stash'}|${rank}|${tier}`;
     if (was !== (main.actorId ?? 'stash') || wasTier === tier || !tier || !main.actorId) return;
     if (!own) return;
     setToast({ text: `${main.name} is now ${tier}`, warn: rank > Number(wasRank) });
     const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
-  }, [tierKey, tier, rank, own, loaded, main]);
+  }, [tierKey, tier, rank, own, loaded, main, lastTierRef]);
 
   // New until Got it (K20b). After a tap on "Got it" offline, FD9's box explains under the card until she is back
   // online (FD9b C), and nothing is written.
