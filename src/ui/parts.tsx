@@ -1103,12 +1103,33 @@ export function ValueReturn({ at, className, children }: { at: number; /** The v
   );
 }
 
-/** How long a toast lasts, app-wide (ruled mm-6, 2026-11-10; was 8). Keep `--toast-time` in tokens.css the same. */
-export const TOAST_SECONDS = 6;
+/** How long a toast lasts, app-wide (tr-2, 2026-11-25; was 6, mm-6). Keep `--toast-time` in tokens.css the same. */
+export const TOAST_SECONDS = 5;
 
 /**
- * The toast (one at a time, above the tab bar): past tense, what moved, and Undo for 6 seconds with a draining bar.
- * Under reduced motion the bar holds still.
+ * An error toast's seconds (tr-8 capped by tr-15): its ordinary time, and one second more when its words take more than
+ * two lines, never more. Every other toast keeps its time whatever its length. `lines` is read once, when it appears (tr-16).
+ */
+export function toastSeconds({ lines, error, seconds = TOAST_SECONDS }: { lines: number; error: boolean; seconds?: number }): number {
+  return error && lines > 2 ? seconds + 1 : seconds;
+}
+
+/** How many lines the toast's words take as laid out now: their height over their line height (0 where nothing is laid out). */
+function linesOf(words: HTMLElement): number {
+  const style = window.getComputedStyle(words);
+  const line = parseFloat(style.lineHeight);
+  const height = words.getBoundingClientRect().height - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0);
+  return line > 0 ? Math.round(height / line) : 0;
+}
+
+type Hold = 'pointer' | 'finger' | 'focus';
+
+/**
+ * The toast (one at a time, above the tab bar; la-6, 79-8 T1): a light card, a mark in a small disc, what happened in
+ * bold and a muted line under it, Undo or the toast's action as a small button, and a draining bar. It lasts 5 seconds
+ * (an error over two lines 6, never more) and holds while a mouse pointer is over it, a finger is down on its body, or
+ * focus is inside it, going on with the time left (tr-2, tr-15, tr-22). No close ✕ (tr-8). Under reduced motion the
+ * bar holds still and fades over the toast's time (tr-10).
  */
 export function Toast({
   text,
@@ -1118,17 +1139,11 @@ export function Toast({
   seconds = TOAST_SECONDS,
   error = false,
   warning,
-  undoIcon = false,
   detail,
 }: {
   text: string;
-  /** The **second line** variant (pp-33; page 66, 66-D1): a plain line of its own under the words (the split after damage). */
+  /** The **second line** (pp-33; la-6): a muted line under the words, saying where or to whom (the split after damage). */
   detail?: string;
-  /**
-   * The **icon Undo** variant (K12, the lead's ruling on ⚑ 6 of #66, 24 Nov): Undo as a small stacked button, the set's
-   * turned-back arrow (ic-2) above the word, never underlined (fl-1). The stash's Take uses it.
-   */
-  undoIcon?: boolean;
   /** The **warning** variant (K12, PK4b): a line of its own under the words, the warning sign first ("Over the limit: …"). */
   warning?: string;
   onUndo?: () => void;
@@ -1140,17 +1155,69 @@ export function Toast({
   action?: { label: string; run: () => void };
   onDone: () => void;
   seconds?: number;
-  /** Something went wrong or can't be done: announced at once. */
+  /** Something went wrong or can't be done: announced at once, "Problem" first, the ✕ on a disc. */
   error?: boolean;
 }) {
+  const words = useRef<HTMLSpanElement>(null);
+  // The seconds are fixed when the toast appears (tr-16): the lines are counted once, before the timer starts.
+  const [time, setTime] = useState<number | null>(null);
+  const [holds, setHolds] = useState<ReadonlySet<Hold>>(() => new Set());
+  const held = holds.size > 0;
+  const left = useRef(0);
+  useLayoutEffect(() => {
+    const total = toastSeconds({ lines: words.current ? linesOf(words.current) : 0, error, seconds });
+    left.current = total * 1000;
+    setTime(total);
+    // Counted once: a later change of words or width does not count again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
-    const timer = window.setTimeout(onDone, seconds * 1000);
-    return () => window.clearTimeout(timer);
-  }, [onDone, seconds]);
+    if (time === null || held) return;
+    const started = Date.now();
+    // A pause, or a new onDone, stops this run and keeps the time left; the next run goes on from there.
+    const timer = window.setTimeout(onDone, left.current);
+    return () => {
+      window.clearTimeout(timer);
+      left.current = Math.max(0, left.current - (Date.now() - started));
+    };
+  }, [time, held, onDone]);
+  const hold = (by: Hold, on: boolean) =>
+    setHolds((was) => {
+      if (was.has(by) === on) return was;
+      const next = new Set(was);
+      if (on) next.add(by);
+      else next.delete(by);
+      return next;
+    });
+  const onButton = (target: EventTarget) => target instanceof Element && target.closest('button') !== null;
+  const style = time === null ? undefined : ({ '--toast-time': `${time}s` } as CSSProperties);
+  const mark = error ? 'error' : warning ? 'warning' : 'done';
+  const button = 'button-secondary button-secondary--small toast__undo';
   return (
-    <div className="toast" role={error ? 'alert' : 'status'}>
-      <span className="toast__text">
-        {text}
+    <div
+      className={`toast${error ? ' toast--error' : ''}${held ? ' toast--held' : ''}`}
+      role={error ? 'alert' : 'status'}
+      style={style}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && hold('pointer', true)}
+      onPointerLeave={() => {
+        hold('pointer', false);
+        hold('finger', false);
+      }}
+      // A finger on the toast's body holds it (tr-15); on Undo or the action it is that button's own press (tr-22).
+      onPointerDown={(e) => e.pointerType !== 'mouse' && !onButton(e.target) && hold('finger', true)}
+      onPointerUp={() => hold('finger', false)}
+      onPointerCancel={() => hold('finger', false)}
+      onFocus={() => hold('focus', true)}
+      onBlur={(e) => {
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) hold('focus', false);
+      }}
+    >
+      <span className="toast__words" ref={words}>
+        <span className={`toast__mark toast__mark--${mark}`} aria-hidden="true">
+          {mark === 'error' ? <Icon name="cross" size={14} /> : mark === 'warning' ? <WarningSign size={20} /> : <Icon name="tick" size={14} />}
+        </span>
+        {error && <span className="visually-hidden">Problem: </span>}
+        <span className="toast__text">{text}</span>
         {detail && <span className="toast__detail">{detail}</span>}
         {warning && (
           <span className="toast__warning">
@@ -1159,24 +1226,22 @@ export function Toast({
         )}
       </span>
       {onUndo && action && (
-        <button type="button" className="toast__undo toast__action" onClick={action.run}>
+        <button type="button" className={`${button} toast__action`} onClick={action.run}>
           {action.label}
         </button>
       )}
-      {onUndo && undoIcon ? (
-        <StackedButton icon="anticlockwise-rotation" label="Undo" className="toast__undo-icon" onClick={onUndo} />
-      ) : onUndo ? (
-        <button type="button" className="toast__undo" onClick={onUndo}>
+      {onUndo ? (
+        <button type="button" className={button} onClick={onUndo}>
           Undo
         </button>
       ) : (
         action && (
-          <button type="button" className="toast__undo" onClick={action.run}>
+          <button type="button" className={button} onClick={action.run}>
             {action.label}
           </button>
         )
       )}
-      <span className="toast__bar" style={{ animationDuration: `${seconds}s` }} aria-hidden="true" />
+      <span className="toast__bar" aria-hidden="true" />
     </div>
   );
 }

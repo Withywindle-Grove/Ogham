@@ -40,7 +40,8 @@ for (const size of SIZES) {
     // Purpose 1.
     test(`At hand's light pop-up: its labelled lines 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
-      await page.getByRole('region', { name: 'At hand' }).getByRole('button', { name: 'Storm lantern', exact: true }).click();
+      // The light's own tile, beside the level (79-11, la-5).
+      await page.locator('.player-tiles__light').getByRole('button', { name: 'Storm lantern', exact: true }).click();
       const pop = page.getByRole('dialog').last();
       await expect(pop.locator('.at-hand-sheet .book-line')).toHaveCount(2);
       expect(await gaps(pop.locator('.at-hand-sheet'))).toEqual([8]);

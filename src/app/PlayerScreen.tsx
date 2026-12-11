@@ -50,6 +50,7 @@ import { BookType, useOnline } from '../ui/creation.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
+import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
 import { EntryPinStar, movePinTo, PinMoves, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
 import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
 import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
@@ -317,6 +318,9 @@ export function PlayerScreen({
   const [topSlot, setTopSlot] = useState<HTMLElement | null>(null);
   const [moreSlot, setMoreSlot] = useState<HTMLElement | null>(null);
   const [traitsSlot, setTraitsSlot] = useState<HTMLElement | null>(null);
+  // The weapon in hand's and the light's tiles (la-5, 79-11): At hand draws them there, above itself.
+  const [inHandPlace, setInHandPlace] = useState<HTMLElement | null>(null);
+  const [lightPlace, setLightPlace] = useState<HTMLElement | null>(null);
   const toastMove = useToast();
   // The notices box's place (row C1): the right column's top beside, under the head's line in one column.
   const [noticesSlot, setNoticesSlot] = useState<HTMLElement | null>(null);
@@ -637,14 +641,37 @@ export function PlayerScreen({
       }
     : undefined;
 
+  // The head (dec-13 C2, ps-5): in one column it tops the left; on a landscape tablet it heads the band above both
+  // columns, the notices box opposite it (la-12, 79-11).
+  const head = (
+      <PlayerHead
+        db={db}
+        user={user}
+        character={character}
+        line={headLine}
+        fixed={wide && !headLine}
+        phone={phone}
+        book={statuses.book}
+        onStatusesChanged={statuses.reload}
+        casting={casting}
+        onPortraitSaved={sheetChanged}
+        onOpenLog={() => select('log')}
+        // In one column the head keeps its layout (the rings on their own row); the box sits under its line on an
+        // upright tablet, and on a phone under the hit points (72-P1, finding 17), so the head holds none there.
+        notices={wide ? undefined : phone ? null : <div className="player-head__notices" ref={setNoticesSlot} />}
+        hp={hpShown[0]}
+        downAt={downAt}
+      />
+  );
+
   // The right column (dec-13 C1, ps-2): the sheet's scores, saves (beside only), movement and load; the traits with
   // uses; the sheet's skills and languages; then the rest of the sheet's rows, on a phone too (tfr-5).
   const rightColumn = (
     <>
-      {/* Beside, the find card first (l4-5, 51-2 A), then the notices box, over Scores (frame M1a). */}
+      {/* Beside, the find card first (l4-5, 51-2 A), over Scores; the notices box is the band's (la-12, 79-11). */}
       {wide && tabCard}
-      {wide && <div className="player__notices" ref={setNoticesSlot} />}
-      <div className="player__slot" ref={setTopSlot} />
+      {/* Scores, Saves (beside), Movement and load as tiles (la-11, 79-9 E); the first level with hit points. */}
+      <PlayerSheetTiles place={setTopSlot} />
       <div className="player__slot" ref={setTraitsSlot} />
       <div className="player__slot" ref={setMoreSlot} />
     </>
@@ -684,6 +711,21 @@ export function PlayerScreen({
           {openLine}
         </div>
       )}
+      {/* The head band across both columns (la-12, 79-11): the head at the left, the notices box opposite. Hidden with
+          the columns until the first open (C11). The GM's flag is its first row, across both, above the name (#329;
+          56-4's third pair). */}
+      {/* Kept drawn with the Player tab (SB-5), outside its pane: its own kept part, as the right column is. */}
+      {wide && drawn.has('player') && (
+        <KeptTab shown={current === 'player'} className="player__band">
+          {view?.flag && <div className="player__flag">{view.flag}</div>}
+          <div className="player__opened" hidden={!opened}>
+            <TabPopUps>
+              {head}
+              <div className="player__notices" ref={setNoticesSlot} />
+            </TabPopUps>
+          </div>
+        </KeptTab>
+      )}
       <div
         ref={wide && current === 'player' ? setPlayColumn : undefined}
         className={
@@ -699,8 +741,8 @@ export function PlayerScreen({
         {/* Each tab stays drawn after its first draw, hidden while another shows (SB-5). */}
         {drawn.has('player') && (
           <KeptTab shown={current === 'player'}>
-          {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair). */}
-          {view?.flag}
+          {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair); on a landscape tablet, the band's. */}
+          {!wide && view?.flag}
           {/* The left column (dec-13 C1, ps-2): the head, hit points, armour class and attack, At hand (the weapon in
               hand first), the level block, Details. In one column (a phone, a portrait tablet) the saves sit directly
               under hit points and armour class (ps-2a), and the right column follows. No party list here (ps-4). */}
@@ -715,24 +757,11 @@ export function PlayerScreen({
           {/* Offline on the device's stored copy of the rules (ruled 2026-11-07, ⚑ 4 B). */}
           {setting?.asOf && <PlayerStateLine state={{ kind: 'offline', asOf: setting.asOf }} />}
           <TabPopUps>
-            <PlayerHead
-              db={db}
-              user={user}
-              character={character}
-              line={headLine}
-              fixed={wide && !headLine}
-              phone={phone}
-              book={statuses.book}
-              onStatusesChanged={statuses.reload}
-              casting={casting}
-              onPortraitSaved={sheetChanged}
-              onOpenLog={() => select('log')}
-              // In one column the head keeps its layout (the rings on their own row); the box sits under its line on an
-              // upright tablet, and on a phone under the hit points (72-P1, finding 17), so the head holds none there.
-              notices={wide ? undefined : phone ? null : <div className="player-head__notices" ref={setNoticesSlot} />}
-              hp={hpShown[0]}
-              downAt={downAt}
-            />
+            {/* On a landscape tablet the head is the band's, across both columns (la-12, 79-11). */}
+            {!wide && head}
+            {/* On a phone the notices box comes right after the head (la-12, 79-11 phone): name and statuses, Notices,
+                then the tiles. */}
+            {!wide && phone && <div className="player__notices player__notices--phone" ref={setNoticesSlot} />}
             <PlayerVitals
               db={db}
               user={user}
@@ -750,9 +779,10 @@ export function PlayerScreen({
               onMaxSaved={sheetChanged}
               onAcSaved={() => playChanged()}
               units={lightView.units}
-              {...(!wide && phone ? { underHp: <div className="player__notices player__notices--under-hp" ref={setNoticesSlot} /> } : {})}
             />
-            {!wide && <div className="player__slot" ref={setSavesSlot} />}
+            {!wide && <PlayerSheetTiles place={setSavesSlot} />}
+            {/* The weapon in hand across, then the light and the level side by side (la-5, 79-11); At hand under them. */}
+            <PlayerTiles inHand={setInHandPlace} light={setLightPlace} level={setLevelSlot} />
             <PlayerAtHand
               key={`at-hand-${readAgain}`}
               db={db}
@@ -767,8 +797,8 @@ export function PlayerScreen({
               spells={play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null}
               onRead={onPackRead}
               stored={storedPack}
+              apart={{ inHand: inHandPlace, light: lightPlace }}
             />
-            <div className="player__slot" ref={setLevelSlot} />
             <div className="player__slot" ref={setDetailsSlot} />
             {!wide && rightColumn}
             <PlayerSheetParts

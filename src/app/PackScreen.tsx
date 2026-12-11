@@ -123,6 +123,15 @@ const sameCarrier = (line: InventoryLine, carrier: NamedCarrier) =>
   carrier.actorId !== null ? line.actorId === carrier.actorId : line.locationId === carrier.locationId;
 
 /**
+ * A part drawn where it stands (`place` undefined), or into a place another part gives (la-5, At hand's `apart`): only
+ * once that place exists, so it is never drawn twice.
+ */
+function placed(place: HTMLElement | null | undefined, node: ReactNode): ReactNode {
+  if (place === undefined) return node;
+  return place ? createPortal(node, place) : null;
+}
+
+/**
  * The Pack tab (and At hand on the Player screen). The tab is drawn in its approved dress (K29, `PackDress`); At hand
  * keeps the Player tab's own book type, which it sits inside.
  */
@@ -162,7 +171,15 @@ function PackTab({
   toNew = false,
   onToNew,
   stored,
+  apart = null,
 }: {
+  /**
+   * At hand only (la-5; page 79, 79-11): places outside At hand for the weapon in hand and the light, given by the
+   * Player tab, which draws them as tiles above At hand. `inHand` takes the weapon in hand's block; `light` the
+   * light's rows with the lit line's sheet (and its row, should it draw one). Each is drawn once its place exists.
+   * Left out (the Pack tab, the full sheet), both stay where they are today: the block above At hand, the light in it.
+   */
+  apart?: { inHand: HTMLElement | null; light: HTMLElement | null } | null;
   /**
    * At hand on a player's own Player tab (perf P4, #728), and the whole Pack tab on a player's own screen (perf P5,
    * #729): the campaign's lines, its carriers and the Carrying treasure switches from the campaign store, and on the
@@ -625,8 +642,32 @@ function PackTab({
     // A lit light whose line is At hand itself with Use a charge (piece 9, frame 47-3; pss-17, C2): one row, the light's,
     // carrying Use (`LitLightUse`), where the light goes, after the items (pss-16); the line keeps its sheet only.
     const lightUse = !!ready && !!litLight?.lit && lightCarriesUse(litLine, true, rest, ready.loaded.setting.charges, ready.loaded.rechargeDefault);
-    const atHandShown = rest.length > 0 || !!litLight || !!extra || !!first;
-    if (inHand.length === 0 && !atHandShown) return null;
+    // With the light apart (la-5), the lit line goes with the light's rows, so At hand shows only for what is left.
+    const restHere = apart && litLine ? rest.filter((l) => l !== litLine) : rest;
+    const atHandShown = restHere.length > 0 || (!apart && !!litLight) || !!extra || !!first;
+    const lightApart = !!apart && !!litLight;
+    if (inHand.length === 0 && !atHandShown && !lightApart) return null;
+    // The light's rows, lit with its own item's Use a charge (piece 9), or as it is.
+    const lightPart = litLight &&
+      (lightUse && ready && litLine ? (
+        <LitLightUse
+          rows={(use) => litLight.rows(() => setOpen(litLine.id), use)}
+          line={litLine}
+          carrier={ready.mine}
+          setting={ready.loaded.setting}
+          hidden={ready.loaded.hidden}
+          charges={ready.loaded.setting.charges}
+          rechargeDefault={ready.loaded.rechargeDefault}
+          db={db}
+          user={user}
+          campaign={campaign}
+          busy={busy}
+          run={run}
+          onNote={(text) => show({ text })}
+        />
+      ) : (
+        litLight.rows(litLine ? () => setOpen(litLine.id) : null)
+      ));
     const items = (lines: InventoryLine[], only: { inHand?: boolean; sheetOnly?: string | null; sheetAlone?: boolean }) =>
       ready && (
         <CarrierItems
@@ -673,10 +714,11 @@ function PackTab({
       // Every pop-up here is a Sheet (plan m5b-players-screens-standard A4): the item's sheet slides up on a phone.
       <SheetScope.Provider value>
       <ErrorToast message={problem} />
-      {inHand.length > 0 && (
+      {inHand.length > 0 && placed(
+        apart ? apart.inHand : undefined,
         <section className="pack pack--in-hand" aria-label="Weapon in hand">
           {items(inHand, { inHand: true })}
-        </section>
+        </section>,
       )}
       {atHandShown && (
         <section className="pack pack--at-hand" aria-label="At hand">
@@ -684,7 +726,8 @@ function PackTab({
           {/* The pinned spells first, then the items, then the light (pg28-2, frame M4g). */}
           {first}
           {/* No item list when nothing is left for it: the lit line drawn as the weapon in hand has its sheet there. */}
-          {(rest.length > 0 || (litLine && litAlone)) &&
+          {apart && restHere.length > 0 && items(restHere, {})}
+          {!apart && (rest.length > 0 || (litLine && litAlone)) &&
             items(litLine && (litAlone || lightUse) ? [...rest.filter((l) => l !== litLine), litLine] : rest, {
               // The lit light's line: its sheet only, no row (the light's rows stand for it), unless it is At hand
               // itself and has Use a charge: lit, its row is the light's, with Use (`LitLightUse`); not lit, its own.
@@ -692,29 +735,20 @@ function PackTab({
               sheetAlone: litAlone || lightUse,
             })}
           {/* The light, drawn here once: lit with its own item's Use a charge (piece 9), or as it is. */}
-          {litLight &&
-            (lightUse && ready && litLine ? (
-              <LitLightUse
-                rows={(use) => litLight.rows(() => setOpen(litLine.id), use)}
-                line={litLine}
-                carrier={ready.mine}
-                setting={ready.loaded.setting}
-                hidden={ready.loaded.hidden}
-                charges={ready.loaded.setting.charges}
-                rechargeDefault={ready.loaded.rechargeDefault}
-                db={db}
-                user={user}
-                campaign={campaign}
-                busy={busy}
-                run={run}
-                onNote={(text) => show({ text })}
-              />
-            ) : (
-              litLight.rows(litLine ? () => setOpen(litLine.id) : null)
-            ))}
+          {!apart && lightPart}
           {extra}
         </section>
       )}
+      {/* Apart (la-5): the lit line, for its sheet (and a row of its own, should it draw one), then the light's rows. */}
+      {apart &&
+        litLight &&
+        placed(
+          apart.light,
+          <>
+            {litLine && !inHand.includes(litLine) && items([litLine], { sheetOnly: litLine.id, sheetAlone: litAlone || lightUse })}
+            {lightPart}
+          </>,
+        )}
       </SheetScope.Provider>
     );
   }
@@ -927,7 +961,7 @@ function PackTab({
       onChanged?.();
       const said = takeToast(taker.name, line, qty, loadOf(taker, fresh ?? loaded));
       // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
-      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake(answeredRow(done)) });
+      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: undoTake(answeredRow(done)) });
     };
     /**
      * Take on the store, shown at once (perf P7b; pa-4; frame 71-A3): the stash's line drops at once and the toast says
@@ -941,7 +975,7 @@ function PackTab({
       const said = takeToast(taker.name, line, qty, loadOf(taker, after));
       const tap = runCommand(registry, db, user, moveItem, { line: { id: line.id, carrier: stash, version: line.version }, to: taker, qty, of: line.qty });
       const keys = [lineKey(line.id), ...(stash.locationId ? [carrierKey(stash.locationId)] : [])];
-      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: () => void tap.then((done) => undoTake(answeredRow(done))()) }, { db, campaignId: campaign.id, keys }).then((done) => {
+      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: () => void tap.then((done) => undoTake(answeredRow(done))()) }, { db, campaignId: campaign.id, keys }).then((done) => {
         setStashVersion((v) => v + 1);
         if (done.ok) onChanged?.();
       });

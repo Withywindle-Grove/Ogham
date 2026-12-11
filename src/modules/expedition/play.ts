@@ -20,7 +20,7 @@ import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
 import type { TurnClock } from './placeKnowledge.ts';
-import { campaignRow } from './townPlay.ts';
+import { campaignRow, resetInStep } from './townPlay.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -660,7 +660,9 @@ export interface TravelDayStart {
 }
 // `days` may still be reading when the command is made (DC4, #887): the GM's Next day shows its new time at the tap,
 // and the request waits for the travel days at its send, so the move and its days stay one request and one Undo.
-type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]> };
+// `resetTown` (CS2, ap5-2; #1070): the step plan says the move reaches the morning with a town switch on (sw-3); both
+// switches turn off in the same request, after the clock has moved, so the move's one Undo puts them back too.
+type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
 const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
   // Read before the send on Next day (Command.ready below): here at once.
   const days = await input.days;
@@ -668,12 +670,16 @@ const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
     db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) }),
     toClock,
   );
-  if (!moved.ok || !input.camps?.length) return moved;
-  // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps is "may have
-  // changed" (the clock is read again), not a refusal.
+  if (!moved.ok || (!input.camps?.length && !input.resetTown)) return moved;
+  // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps or the
+  // reset is "may have changed" (the clock is read again), not a refusal.
   meta?.landed?.();
-  const { error } = await db.rpc('apply_camps', { campaign: input.campaignId, camps: input.camps });
-  return error ? fromError(error) : moved;
+  if (input.camps?.length) {
+    const { error } = await db.rpc('apply_camps', { campaign: input.campaignId, camps: input.camps });
+    if (error) return fromError(error);
+  }
+  const reset = input.resetTown ? await resetInStep(db, input.campaignId, meta) : null;
+  return reset ? fromError(reset) : moved;
 };
 
 /** The key the campaign's clock is known by while a tap on it waits or goes back (DC4, #887). */
@@ -750,7 +756,7 @@ export const advanceTimeBy = defineCommand({
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
-  run: (db, _user, input) => advance(db, input),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /** Downtime's +1 day, +1 week or a later day (D32: only the GM moves game time; real time isn't counted). */
@@ -759,7 +765,7 @@ export const passDowntime = defineCommand({
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
-  run: (db, _user, input) => advance(db, input),
+  run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
 /** Set time… (genuine corrections only): the clock jumps, and nothing in the procedure runs. */

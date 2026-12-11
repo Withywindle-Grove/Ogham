@@ -352,7 +352,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     world.tables.inventory_lines.find((l) => l.id === 'line-ewer')!.version = 2;
     await user.click(stash.getByRole('button', { name: 'Take Silver ewer' }));
     const refusal = await screen.findByRole('alert');
-    expect(refusal.textContent).toBe('Someone changed this first.');
+    expect(refusal.textContent).toBe('Problem: Someone changed this first.');
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(await stash.findByRole('button', { name: 'Take Silver ewer' })).toBeTruthy();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-ewer')?.actor_id).toBeNull();

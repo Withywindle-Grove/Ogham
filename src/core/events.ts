@@ -424,11 +424,33 @@ function joinOf(e: LogEvent): { howGot: string; cost: string; note: string } | n
   }
 }
 
+/**
+ * Event types that stand as a line of their own inside another command's request: one log line each, though their
+ * Undo, like any, puts back the whole request (the step's one Undo, ap5-2), sent through the request's lead
+ * (`undoTarget`).
+ */
+export const OWN_LINE_TYPES: ReadonlySet<string> = new Set(['town.reset']);
+
+/**
+ * The event a line's Undo sends. An own line inside another command's request (a step's morning reset) sends the
+ * request's lead, the clock's move where there is one, else its first other event: the database decides what a request
+ * may put back (a visit made, a line used up) from the type of the event picked, and a reset alone may put back
+ * neither (review of #1101, finding 1). Any other line, or a request that can't be read: its own main event.
+ */
+export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): Promise<string> {
+  const { main } = entry;
+  if (!main.requestId || !OWN_LINE_TYPES.has(main.type)) return main.id;
+  const found = await db.from('events').select('id, type, target_table, seq').eq('campaign_id', campaignId).eq('request_id', main.requestId).order('seq', { ascending: true });
+  const others = ((found.data ?? []) as { id: string; type: string; target_table: string }[]).filter((e) => !OWN_LINE_TYPES.has(e.type));
+  return (others.find((e) => e.target_table === 'campaign_clocks') ?? others[0])?.id ?? main.id;
+}
+
 /** Groups events into lines (one per action), newest first. */
 export function groupEntries(events: LogEvent[]): LogEntry[] {
   const groups = new Map<string, LogEvent[]>();
   for (const event of events) {
-    const key = event.requestId ?? event.id;
+    // The morning's reset is written inside a step of time's request (CS2, #1097) but keeps its own line (sw-3).
+    const key = event.requestId && OWN_LINE_TYPES.has(event.type) ? `${event.requestId}:${event.type}` : (event.requestId ?? event.id);
     const group = groups.get(key);
     if (group) group.push(event);
     else groups.set(key, [event]);

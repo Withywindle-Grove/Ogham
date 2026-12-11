@@ -116,8 +116,9 @@ describe('Where? (DG1)', () => {
     await typePlace(user, '  The Drowned Stair ', /^Where\?:/, await openDepart(user));
     await startExpedition(user);
     expect(await screen.findByText('Started an expedition: Dungeon, The Drowned Stair')).toBeTruthy();
-    // Purpose (st-1): the band's heading names where it started; the separate "Started at …" line is gone.
-    expect(await screen.findByRole('heading', { name: 'The Drowned Stair, turn 1' })).toBeTruthy();
+    // Purpose (st-1, la-15): the start's toast names where it started, the band's heading the mode and its count
+    // (never the place); the separate "Started at …" line is gone.
+    expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
     expect(screen.queryByText('Started at The Drowned Stair')).toBeNull();
     expect(world.tables.expedition_places).toMatchObject([{ campaign_id: campaign, name: 'The Drowned Stair', mode: 'dungeon', undone: false }]);
     // The place's log line is the GM's alone (hidden means hidden).
@@ -147,7 +148,7 @@ describe('Where? (DG1)', () => {
     await user.click((await modes()).getByRole('button', { name: 'Roaming' }));
     await typePlace(user, 'Reed Hollow', /^Where\?:/, await openDepart(user));
     await startExpedition(user);
-    expect(await screen.findByRole('heading', { name: 'Reed Hollow, day 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Roaming, day 1' })).toBeTruthy();
     expect(world.tables.expeditions.at(-1)!.mode).toBe('roam');
     await menuItem(user, 'End expedition');
     await user.click(await screen.findByRole('button', { name: 'Done' }));
@@ -179,7 +180,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await quickAction(user, 'Encounter check');
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
@@ -188,10 +189,10 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     expect(world.tables.events.find((e) => e.target_table === 'check_results')?.type).toBe('check.now');
     // The regular check still falls due at the end of turn 2.
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     expect(card()).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 3' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     expect(within(card()!).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
   });
 
@@ -202,7 +203,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     await quickAction(user, 'Encounter check');
     expect(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things, now' })).toBeTruthy();
@@ -214,7 +215,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await quickAction(user, 'Encounter check');
     expect(await screen.findByText('Wandering check on the card')).toBeTruthy();
     // The second tap from the band too (S7: the hour track's marker went).
@@ -230,7 +231,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await quickAction(user, 'Encounter check');
     await user.click(within((await screen.findByText('Wandering check on the card')).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Hit, Wandering things, now' })).toBeNull());
@@ -242,7 +243,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     const { gm } = table();
     const user = await openGm(gm);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     await quickAction(user, 'Encounter check');
     const dialog = within(await screen.findByRole('dialog', { name: 'Encounter check' }));
     expect(dialog.getByText(/This mode has no wandering check/)).toBeTruthy();
@@ -261,7 +262,7 @@ describe('the Compact time strip (DG2)', () => {
     expect(screen.queryByRole('region', { name: 'Time' })).toBeNull();
     await user.click(sections().getByRole('button', { name: 'Scene' }));
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
 
     await user.click(sections().getByRole('button', { name: 'Players' }));
     const compact = within(await screen.findByRole('region', { name: 'Time' }));
@@ -274,7 +275,7 @@ describe('the Compact time strip (DG2)', () => {
     expect(clock().seconds).toBe(1200);
     await user.click(await compact.findByRole('button', { name: '1 on the card, Scene ›' }));
     // Scene: the whole strip, with the same card.
-    expect(await screen.findByRole('heading', { name: 'The Mustering Field, turn 3' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Creeping, turn 3' })).toBeTruthy();
     expect(within(card()!).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
     expect(screen.getAllByRole('region', { name: 'Time' })).toHaveLength(1);
   });
@@ -292,7 +293,7 @@ describe("the Compact time strip at a place whose own check stands in (dec-7 pie
     const user = await openGm(gm);
     const sections = () => within(screen.getByRole('navigation', { name: 'Campaign sections' }));
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     const moved = await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-fen', packEntryId: 'the-jetty', name: '1 The jetty', data: jetty } });
     expect(moved.ok).toBe(true);
 
@@ -314,7 +315,7 @@ describe('Travelling in darkness and the daylight hint (S2-7)', () => {
     const user = await openGm(gm);
     await user.click((await departModes(user)).getByRole('button', { name: 'Wilderness' }));
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, day 1' });
+    await screen.findByRole('heading', { name: 'Wilderness, day 1' });
     expect(world.tables.expeditions.at(-1)!.mode).toBe('wilderness');
     // S2/S3: the ⋯ item is a switch now (role "switch", aria-checked), not "Travelling in darkness: Off".
     await user.click(screen.getByRole('button', { name: 'Time options' }));
@@ -337,14 +338,14 @@ describe('Travelling in darkness and the daylight hint (S2-7)', () => {
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('switch', { name: /Travelling in darkness/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Travelling in darkness/ })).toBeNull();
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 3' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     expect(strip().queryByText('Sunset around now')).toBeNull();
   });
 });

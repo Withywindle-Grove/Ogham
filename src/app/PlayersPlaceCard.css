@@ -79,6 +79,11 @@
   min-width: 0;
 }
 
+/* Both standing: one button group (la-4; page 79, 79-4 G2), which sets its own columns. */
+.players-place__pair--group {
+  display: block;
+}
+
 .players-place__pair > .stacked-button {
   inline-size: 100%;
   min-inline-size: 0;

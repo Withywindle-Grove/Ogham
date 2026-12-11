@@ -1,8 +1,7 @@
 // dec-13 C3 (docs/plans/dec-13-the-player-screen.md; ps-8, ps-10; frame P1 and P2, approved ps-9 2026-11-14): the level
 // block on the Player screen's left, and every score box one size, on the shared P1-like character
 // (`layout.html?as=player&p1=1`, src/testing/layoutP1Character.ts, Brannoch Fenward).
-// Also: the experience sits on the title's line from a tablet's width up (P1) and under it on a phone (P2); the lead's
-// ruling, 2026-11-15.
+// Also: the experience sits under the title, in the level's tile on a tablet as on a phone (79-11, la-5).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -36,18 +35,11 @@ for (const size of SIZES) {
     // A 44 px target at least (t44-1).
     const box = await row.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-    // It sits on the left, directly above Details (ps-8): the level block's place is followed by Details' place (each
-    // part is drawn into its own slot; the Details region is "Details" or, before C4, "Details and backstory").
-    const order = await page.evaluate(() => {
-      const slot = document.querySelector('.player-level')?.closest('.player__slot');
-      const details = document.querySelector('.player__pane--play [aria-label^="Details"]');
-      if (!slot || !details) return 'missing';
-      let next = slot.nextElementSibling;
-      // Slots draw no box of their own (display: contents), so an empty one is skipped by its having no words.
-      while (next && !next.contains(details) && !next.textContent?.trim()) next = next.nextElementSibling;
-      return next === details || next?.contains(details) ? 'directly above' : `then ${next?.className ?? 'nothing'}`;
-    });
-    expect(order).toBe('directly above');
+    // It sits on the left in its own tile, beside the light (79-11, la-5), above At hand and Details.
+    const tile = (await page.locator('.player-tiles__level').boundingBox())!;
+    expect(await page.locator('.player-tiles__level .player-level').count()).toBe(1);
+    const details = (await page.locator('.player__pane--play [aria-label^="Details"]').first().boundingBox())!;
+    expect(details.y).toBeGreaterThanOrEqual(tile.y + tile.height - 0.5);
 
     // Every score box one size (ps-10), with or without a modifier under its number.
     const sizes = await page.evaluate(() =>
@@ -67,11 +59,11 @@ for (const size of SIZES) {
   });
 }
 
-// Purpose: from a tablet's width up the experience reads on the title's line, after it, with the bar under them and the
-// company under the bar (frame P1); on a phone the experience sits under the title (frame P2). The lead's ruling,
-// 2026-11-15.
+// Purpose: the experience sits under the title, with the bar under them and the company under the bar: on a phone (frame
+// P2), and on a tablet too, now the level block is a tile half the column wide (79-11, la-5; frame P1's one line was
+// the lead's ruling of 2026-11-15, for a column-wide block).
 for (const size of [
-  { ...SIZES[0], inline: true },
+  { ...SIZES[0], inline: false },
   { ...SIZES[1], inline: false },
 ]) {
   test(`the experience is ${size.inline ? "on the title's line" : 'under the title'} (${size.name}, ${size.width} px)`, async ({ page }) => {
