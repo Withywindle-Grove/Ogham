@@ -77,8 +77,11 @@ function withLinks(row: TableRow, sources: LinkIndex): TableRow {
   // Several creatures on the row (pf-2, December 5b): each resolved the same way.
   const creatures = (row.creatures ?? []).map((c) => ({ ...c, statBlockId: resolveLink(c.ref, 'statBlock', sources) }));
   for (const c of creatures) if (!c.statBlockId) missing.push(c.ref);
+  // A row naming a family (statBlockOneOf, MT-1): each kind resolved the same way. A kind the packs lack is left
+  // with no id and kept off `missing`: the card says so in that kind's place (spec monsters-at-the-table, B).
+  const oneOf = (row.oneOf ?? []).map((k) => ({ ...k, statBlockId: resolveLink(k.ref, 'statBlock', sources) }));
   // A link named twice is said once.
-  return { ...row, statBlockId, tableLink, missing: [...new Set(missing)], creatures };
+  return { ...row, statBlockId, tableLink, missing: [...new Set(missing)], creatures, oneOf };
 }
 
 /** The tables with every row's links resolved against the campaign's packs (a new map; the tables read are kept). */

@@ -82,6 +82,12 @@ const slotWord = (slot: string) => SLOT_WORDS[slot] ?? `${slot.charAt(0).toUpper
  */
 export const STAT_BLOCK_BEHAVIOUR_KEYS: readonly string[] = ['profile', 'nudges', 'triggers', 'actionMenu', 'tables'];
 
+/**
+ * A stat block's fields the table reads (spec monsters-at-the-table, MT-1): its book entry (`spread`, shown as From the
+ * book, mdc-17) and its Hit Dice choices (asked as "How many Hit Dice?"), never a row of the block's details.
+ */
+export const STAT_BLOCK_TABLE_KEYS: readonly string[] = ['spread', 'hitDiceChoices'];
+
 /** A class's and a kindred's spread fields (fx2-19, fx2-23; FX2-10, B12): read as the entry's pages, never a row. */
 export const SPREAD_KEYS: readonly string[] = ['spread', 'afterLevel'];
 
@@ -273,7 +279,7 @@ export function describeEntry(
   const notes = ['description', 'notes'].map((key) => data[key]).filter((value): value is string => typeof value === 'string' && value.trim() !== '');
   const shown =
     entry.kind === 'statBlock'
-      ? Object.fromEntries(Object.entries(data).filter(([key]) => !STAT_BLOCK_BEHAVIOUR_KEYS.includes(key)))
+      ? Object.fromEntries(Object.entries(data).filter(([key]) => !STAT_BLOCK_BEHAVIOUR_KEYS.includes(key) && !STAT_BLOCK_TABLE_KEYS.includes(key)))
       : // A rules set's pursuit parts are read but shown on no screen yet (A-D5, ⚑ A-2).
         entry.kind === 'rulesSet' && isRecord(data.pursuit)
         ? { ...data, pursuit: pursuitWithoutParts(data.pursuit) }

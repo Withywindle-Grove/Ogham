@@ -41,6 +41,12 @@ export interface TableRow {
    * in the pack's order: the stat block as the pack names it, its id once resolved (rowLinks.ts), and how many.
    */
   creatures?: RowCreature[];
+  /**
+   * The kinds a row names one of (07 `statBlockOneOf`, S6-F1 A; spec monsters-at-the-table, MT-1): one of these came
+   * and the GM taps which. In the pack's order, each as the pack names it and its id once resolved (rowLinks.ts). The
+   * row's `count` stays the row's. Empty when the row names no family.
+   */
+  oneOf?: RowKind[];
   /** The table this row opens next by terrain (07 `next: { byTerrain, default }`, ga-2); null for a plain row. */
   next: RowNext | null;
 }
@@ -58,6 +64,14 @@ export interface RowCreature {
   count: string | null;
   /** The count is the creature's own (not the row's). */
   ownCount: boolean;
+}
+
+/** One kind of a row's `statBlockOneOf`: an id, or "<meta.id>:<id>". */
+export interface RowKind {
+  /** As the pack names it. */
+  ref: string;
+  /** The stat block's id once resolved against the campaign's packs (rowLinks.ts); the plain id until then, null when it isn't found. */
+  statBlockId: string | null;
 }
 
 /** A row's next table by terrain (ga-2): a terrain's id or class id → table id, in the pack's order; and the default. */
@@ -146,6 +160,16 @@ function readCreatures(value: unknown, rowCount: string | null): RowCreature[] {
   });
 }
 
+/**
+ * A row's `statBlockOneOf` (S6-F1 A): a list of stat block ids or "<meta.id>:<id>" refs; anything that isn't words is
+ * left out, and a kind named twice is kept once. A ref's id is found by rowLinks.ts.
+ */
+function readOneOf(value: unknown): RowKind[] {
+  if (!Array.isArray(value)) return [];
+  const refs = [...new Set(value.flatMap((entry) => (typeof entry === 'string' && entry.trim() ? [entry.trim()] : [])))];
+  return refs.map((ref) => ({ ref, statBlockId: ref.includes(':') ? null : ref }));
+}
+
 /** A row's `items`, read leniently: each line's `name`, else its `itemId`; a count that isn't a whole number is 1. */
 function readItems(value: unknown): { name: string; qty: number }[] {
   if (!Array.isArray(value)) return [];
@@ -172,7 +196,7 @@ export function readRow(data: Record<string, unknown>): TableRow | null {
   const result = text(data.result) ?? text(data.value);
   if (!range && !key && !label) return null;
   if (result === null && results.length === 0 && !cells.some(Boolean) && items.length === 0) return null;
-  return { min: range?.min ?? null, max: range?.max ?? null, key, label, result, results, cells, items, count: text(data.count), note: text(data.note) ?? text(data.notes), statBlockId: text(data.statBlockId), statBlockRef: text(data.statBlockRef), link: text(data.tableRef) ?? text(data.tableId), tableLink: text(data.tableId), creatures: readCreatures(data.statBlockIds, text(data.count)), next: readNext(data.next) };
+  return { min: range?.min ?? null, max: range?.max ?? null, key, label, result, results, cells, items, count: text(data.count), note: text(data.note) ?? text(data.notes), statBlockId: text(data.statBlockId), statBlockRef: text(data.statBlockRef), link: text(data.tableRef) ?? text(data.tableId), tableLink: text(data.tableId), creatures: readCreatures(data.statBlockIds, text(data.count)), oneOf: readOneOf(data.statBlockOneOf), next: readNext(data.next) };
 }
 
 /** A table entry's data, read leniently; null when it has no rows that can be read. */
