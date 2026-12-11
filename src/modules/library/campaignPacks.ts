@@ -318,8 +318,8 @@ interface RulesAnswer {
  * exceptions, the seen stamp, the entries (with the hidden parts this person may read) of every pack the device does not
  * hold under the same stamps, and the calendar rows, in place of the chain of `loadCampaignPacks` and `loadSeenRev`,
  * then `loadCampaignEntries`, then `loadCalendarRows`. The database function sends what that chain sent, under the
- * reader's own rights (hard rule 5). A read the database gave up on, or that never reached it, is asked for again as a
- * page of the library was (`worthAnotherTry`); an aborted one is not. `unreached` when no answer came from the
+ * reader's own rights (hard rule 5). A read the database (or a server in front of it) gave up on is asked for again as
+ * a page of the library was (`worthAnotherTry`); one that got no answer, or was aborted, is not. `unreached` when no answer came from the
  * database (offline: the request never reached it, as a failed stamp read was), null when the database refused or gave
  * up on it (as a failed library page was), or when it was aborted.
  */
@@ -336,16 +336,18 @@ export async function loadCampaignRules(
     const call = db.rpc('campaign_rules', args);
     return signal ? call.abortSignal(signal) : call;
   };
+  // No code and no status: the request never got an answer (offline). Not asked again: the stored copy serves at once,
+  // as it did when the stamp reads failed (they had no second try).
+  const unreached = (answer: { error: unknown; status?: number }) => codeOf(answer.error) === '' && !answer.status;
   let answer: { data: Json | null; error: unknown; status?: number } = await ask();
-  for (let tried = 1; answer.error && !signal?.aborted && tried < triesFor(answer.error) && worthAnotherTry(answer.error, answer.status); tried += 1) {
+  for (let tried = 1; answer.error && !signal?.aborted && !unreached(answer) && tried < triesFor(answer.error) && worthAnotherTry(answer.error, answer.status); tried += 1) {
     const ms = LIBRARY_WAITS[Math.min(tried - 1, LIBRARY_WAITS.length - 1)]!;
     await wait(ms + Math.floor(Math.random() * ms));
     if (signal?.aborted) break;
     answer = await ask();
   }
   if (signal?.aborted) return null;
-  // No code and no status of the database's own: the request never got an answer from it.
-  if (answer.error) return codeOf(answer.error) === '' && !answer.status ? 'unreached' : null;
+  if (answer.error) return unreached(answer) ? 'unreached' : null;
   if (!answer.data) return null;
   // The function's own answer (supabase/migrations/…_sb2_880_campaign_rules.sql): its keys are always there.
   const rules = answer.data as unknown as RulesAnswer;
