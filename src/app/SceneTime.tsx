@@ -515,7 +515,7 @@ export function SceneTime({
   // On the store (perf P3a): its last answer's, during an expedition only, as the players' own read below.
   const shownPlaces = storeTime ? (expeditionId ? storeTime.lastShown : new Map<number, string>()) : shownRead.trip === expeditionId ? shownRead.places : new Map<number, string>();
   const playersChecks = storeTime ? (expeditionId ? storeTime.checks : []) : shownRead.trip === expeditionId ? shownRead.checks : [];
-  // Starts empty on each mount (no expedition shown yet) and as a kept tab hides (useTabRef), so one already in play when
+  // Starts empty on each mount (no expedition shown yet) and as a kept tab shows (useTabRef), so one already in play when
   // the strip is drawn or shown again counts.
   const shownExpeditionRef = useTabRef<string | null>(null);
   useEffect(() => {

@@ -11,6 +11,8 @@
 //   5. A remembered value that decides what a part shows (the Pack's load tier, for its "is now" toast) is forgotten
 //      when the tab hides, so a change made on another tab shows no "is now" on return, as when a tab change
 //      unmounted the tab (the delta review of PR 906, finding 1).
+//   6. Back on the tab with nothing changed meanwhile, that remembered value is read again, so the next real change
+//      shows its "is now" (the review of PR 906's second fix round, finding 1: off the store, the GM's own character).
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -154,5 +156,33 @@ describe('a tab that hides', () => {
     quiet.rerender(at(false, 'Burdened'));
     quiet.rerender(at(true, 'Burdened'));
     expect(screen.getByTestId('toast').textContent).toBe('');
+  });
+
+  // Purpose 6.
+  it('reads the load tier again when its tab shows unchanged, so the next real change shows "is now"', () => {
+    // The Pack's pattern again (PackScreen.tsx): the remembered tier is in the effect's deps, as the lint asks.
+    function Tier({ tier }: { tier: string }) {
+      const shownTier = useHeldWhileHidden(tier);
+      const lastTierRef = useTabRef<string | null>(null);
+      const [toast, setToast] = useState<string | null>(null);
+      useEffect(() => {
+        const was = lastTierRef.current;
+        lastTierRef.current = shownTier;
+        if (was !== null && was !== shownTier) setToast(`Wren is now ${shownTier}`);
+      }, [shownTier, lastTierRef]);
+      return <p data-testid="toast">{toast ?? ''}</p>;
+    }
+    const at = (shown: boolean, tier: string) => (
+      <TabShown.Provider value={shown}>
+        <Tier tier={tier} />
+      </TabShown.Provider>
+    );
+    const view = render(at(true, 'Light'));
+    view.rerender(at(false, 'Light'));
+    view.rerender(at(true, 'Light'));
+    expect(screen.getByTestId('toast').textContent).toBe('');
+    // Shown again, the tier changes on this tab: it says so.
+    view.rerender(at(true, 'Laden'));
+    expect(screen.getByTestId('toast').textContent).toBe('Wren is now Laden');
   });
 });
