@@ -44,6 +44,10 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | Manage party treasure (Treasury screen) | ✅ | — | Treasurer (from M8) | — |
 | Party XP: add, edit and take out a line, share it out, give XP (`xp.addToParty`, `xp.editPartyLine`, `xp.removePartyLine`, `xp.shareOut`, `xp.give`; the level-up loop, LU2) | ✅ | — | — | — (every member reads party XP, lu-1; a player reads their own character's share-out record, lu-10) |
 | Level up (in a Downtime-only campaign during an adventure: Ask the GM, who allows it) | ✅ | ✅ own | — | — |
+| Take a level (`level.confirm`; the level-up loop, LU7; enforced by the database: the character's own player, or the GM; the record and the training are read by the GM and the character's player); Undo of it: the player's own, the GM's any (lu-32) | ✅ | ✅ own | — | — |
+| Give a level, with a reason (`level.give`, lu-28 to lu-30) | ✅ | — | — | — |
+| Ask to train for a level (`training.ask`, lu-17), alone or with a mentor the GM has shown; allow it (the cost leaves the purse) or say Not yet (`training.allow`, `training.notYet`) | ✅ allow, not yet | ✅ own: ask | — | — |
+| The mentor list: mark a person a mentor, take the mark off, show a mentor to players, hide one (`mentor.mark`, `mentor.unmark`, `mentor.show`, `mentor.hide`; lu-16, lu-19) | ✅ | — | — | — (a mentor and where to find them are read by players only once shown; hard rule 5) |
 | Refresh an ability's uses by hand | ✅ | — | — | — |
 | Restore a character from a file (arrives waiting for approval) | ✅ approves | ✅ | — | — |
 | Give an approved character to a player of the campaign, or take it back as the GM's own (`character.reassign`, plan dec-give-a-character-to-a-player, gp-1 to gp-6; enforced by the database): at once, with Undo; it stays approved, is in play for a player who has none, and leaves play for whoever had it. Undo of an older give is refused once the GM has given the character to someone else ("That's changed since. Undo the later change first."), and neither give is reverted (gp-8, `design/rulings/dec-scene-whole-2026-11-14.md`) | ✅ | — (not even their own) | — | — |

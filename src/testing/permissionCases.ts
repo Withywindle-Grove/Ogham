@@ -91,6 +91,7 @@ import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules
 import { dismissEncounter, meetEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
 import { answerDistance, answerInitiative, answerReaction, answerSurprise, dismissCheck } from '../modules/expedition/encounterSteps.ts';
 import { addToPartyXp, editPartyXpLine, giveXp, removePartyXpLine, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
+import { allowTraining, askTraining, confirmLevel, giveLevel, hideMentor, markMentor, notYetTraining, showMentor, unmarkMentor, type Mentor, type Training } from '../modules/characters/levelUpData.ts';
 import { applyActivity, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { addCampFuel, applyCamps, campSleep, campTalk, cookAtCamp, eatAtCamp, openCamp, setCampWatches } from '../modules/expedition/campPlay.ts';
 import { enterLostRoll, forceMarch, resolveLost, setLost, setTravelBudget, spendTravelDay, startTravelDay, travelMove, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
@@ -250,6 +251,12 @@ export interface CaseWorld {
   freshWaitingEncounter(campaignId: string): Promise<WaitingEncounter>;
   /** A line of party XP in the campaign, waiting to be shared (the level-up loop, LU2): 12 XP for a Bog lurker. */
   freshPartyXpLine(campaignId: string): Promise<PartyXpLine>;
+  /** A new approved character of this player's in play, with one class at level 1 (the level-up loop, LU7). */
+  freshClassedCharacter(owner: 'playerA' | 'playerB'): Promise<CharacterRef>;
+  /** A training Player A just asked for a fresh classed character of theirs (alone, free, 2 weeks), waiting (LU7). */
+  freshTraining(): Promise<Training>;
+  /** A person (a fresh character of the campaign) the GM just marked a mentor, shown to players if asked (LU7). */
+  freshMentor(shown: boolean): Promise<Mentor>;
   /** The party's travel row (M5b step 1) in a fresh expedition under way in the campaign: day 0, 8 points, nothing spent. */
   freshTravel(group?: number): Promise<TravelGroup>;
   /**
@@ -1664,4 +1671,35 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can give XP into party XP', 'gm', giveXp, (w) => ({ campaignId: w.campaignId, to: 'party' as const, amount: 20, what: 'Held the keep door' }), true),
   rule("a player can't give XP to a character", 'playerA', giveXp, (w) => ({ campaignId: w.campaignId, to: 'characters' as const, gives: [{ actorId: w.wren.id, gains: [50] }] }), false),
   rule("an outsider can't give XP into party XP", 'outsider', giveXp, (w) => ({ campaignId: w.campaignId, to: 'party' as const, amount: 20, what: 'Held the keep door' }), false),
+
+  // The level-up loop, LU7 (#830): a given level, training, mentors and Confirm. Giving a level, answering a training
+  // and the mentor list are the GM's; a player asks for training and confirms a level for their own character (03).
+  rule('the GM can give a character a level', 'gm', giveLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, reason: 'Held the keep door', gains: [] }), true),
+  rule("a player can't give a level", 'playerA', giveLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, reason: 'Me', gains: [] }), false),
+  rule("an outsider can't give a level", 'outsider', giveLevel, async (w) => ({ character: await w.freshClassedCharacter('playerB'), classIndex: 0, level: 2, reason: 'Me', gains: [] }), false),
+  rule('a player can ask to train their own character', 'playerA', askTraining, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 2, weeks: 2, cost: {} }), true),
+  rule("a player can't ask to train another player's character", 'playerB', askTraining, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 2, weeks: 2, cost: {} }), false),
+  rule("the GM can't ask to train a player's character", 'gm', askTraining, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 2, weeks: 2, cost: {} }), false),
+  rule('the GM can allow a training', 'gm', allowTraining, async (w) => ({ training: await w.freshTraining() }), true),
+  rule("a player can't allow their own training", 'playerA', allowTraining, async (w) => ({ training: await w.freshTraining() }), false),
+  rule('the GM can say not yet to a training', 'gm', notYetTraining, async (w) => ({ training: await w.freshTraining() }), true),
+  rule("a player can't say not yet to a training", 'playerB', notYetTraining, async (w) => ({ training: await w.freshTraining() }), false),
+  rule('the GM can mark a person a mentor', 'gm', markMentor, async (w) => ({ campaignId: w.campaignId, person: { actorId: (await w.freshCharacter('playerB', 'approved')).id }, words: { name: 'Dame Orrin', classes: ['lantern-warden'], level: 7, trainsTo: 6, place: 'The Fenwatch keep' } }), true),
+  rule("a player can't mark a person a mentor", 'playerA', markMentor, async (w) => ({ campaignId: w.campaignId, person: { actorId: (await w.freshCharacter('playerB', 'approved')).id }, words: { name: 'Me', classes: 'any' as const, level: 9, trainsTo: null, place: '' } }), false),
+  rule('the GM can take a mentor mark off', 'gm', unmarkMentor, async (w) => ({ mentor: await w.freshMentor(false) }), true),
+  rule("a player can't take a mentor mark off", 'playerA', unmarkMentor, async (w) => ({ mentor: await w.freshMentor(true) }), false),
+  rule('the GM can show a mentor to players', 'gm', showMentor, async (w) => {
+    const mentor = await w.freshMentor(false);
+    return { campaignId: mentor.campaignId, person: mentor.person, words: mentor };
+  }, true),
+  rule("a player can't show a mentor", 'playerA', showMentor, async (w) => {
+    const mentor = await w.freshMentor(false);
+    return { campaignId: mentor.campaignId, person: mentor.person, words: mentor };
+  }, false),
+  rule('the GM can hide a mentor from players', 'gm', hideMentor, async (w) => ({ mentor: await w.freshMentor(true) }), true),
+  rule("a player can't hide a mentor", 'playerB', hideMentor, async (w) => ({ mentor: await w.freshMentor(true) }), false),
+  rule('a player can take a level for their own character', 'playerA', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4, hpRoll: 4, picks: {} }), true),
+  rule('the GM can take a level for a character', 'gm', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerB'), classIndex: 0, level: 2, hpGain: 3 }), true),
+  rule("a player can't take a level for another player's character", 'playerB', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4 }), false),
+  rule("an outsider can't take a level", 'outsider', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4 }), false),
 ];

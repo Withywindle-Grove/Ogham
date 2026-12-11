@@ -9,6 +9,7 @@ import type { Db } from '../../src/core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { setHp } from '../../src/modules/characters/hp.ts';
 import { toPartyXpLine } from '../../src/modules/characters/partyXp.ts';
+import { toMentor, toTraining } from '../../src/modules/characters/levelUpData.ts';
 import { toClock, toExpedition, toSession } from '../../src/modules/expedition/play.ts';
 import { toCheckResult, toCheckReveal, toReminder } from '../../src/modules/expedition/reminderPlay.ts';
 import { toTablePin } from '../../src/modules/expedition/tablePins.ts';
@@ -158,6 +159,26 @@ beforeAll(async () => {
     async freshWaitingEncounter(campaignId) {
       const hit = await this.freshCheckResult(campaignId);
       return toWaitingEncounter(must(await world.admin.from('waiting_encounters').insert({ campaign_id: campaignId, check_result_id: hit.id }).select().single()));
+    },
+    async freshClassedCharacter(owner) {
+      const row = must(
+        await world.admin
+          .from('actors')
+          .insert({ campaign_id: world.campaignId, kind: 'pc', name: 'A fresh warden', owner_type: 'user', owner_user_id: person(owner).id, approval: 'approved', status: 'active', level: 1, classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }] })
+          .select()
+          .single(),
+      );
+      return toCharacterRef(row);
+    },
+    async freshTraining() {
+      const character = await this.freshClassedCharacter('playerA');
+      return toTraining(must(await world.playerA.db.rpc('ask_training', { campaign: world.campaignId, actor: character.id, to_level: 2, weeks_count: 2, coins: {} })));
+    },
+    async freshMentor(shown) {
+      const person = await this.freshCharacter('playerB', 'approved');
+      const words = { actorId: person.id, name: 'Dame Orrin', classes: ['lantern-warden'], level: 7, trainsTo: 6, place: 'The Fenwatch keep' };
+      const marked = toMentor(must(await world.gm.db.rpc('mark_mentor', { campaign: world.campaignId, mentor: words })));
+      return shown ? toMentor(must(await world.gm.db.rpc('show_mentor', { campaign: world.campaignId, mentor: words }))) : marked;
     },
     async freshPartyXpLine(campaignId) {
       return toPartyXpLine(must(await world.admin.from('party_xp_lines').insert({ campaign_id: campaignId, source: 'foes', amount: 12, what: 'Bog lurker' }).select().single()));
