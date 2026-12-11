@@ -12,7 +12,8 @@
 //      or more and 8 px apart; one accent button, Add Mire-sleep.
 //   4. 64-C7: in grey, each ring still carries its symbol and its words (nothing rests on colour alone).
 //   The roll's ask (no frame; pp-27) is pictured for sitting C: Reed-pollen sneeze's "Roll 1d6".
-//   5. A tablet held upright (820 × 1180), one column: the three rings on their own row as tiles, as at 375.
+//   5. A tablet held upright (820 × 1180), one column: the three rings bare in the head's row, at the right of the
+//      notices box (Francis, 11 Dec 2026, "Status circles here"; was their own row as tiles until round 4).
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
 // test-results/layout-screens/ for sitting C.
 import { expect, type Page } from '@playwright/test';
@@ -138,9 +139,10 @@ for (const size of SIZES) {
 
 test.describe("a condition's length, a tablet held upright", () => {
   test.use({ viewport: { width: 820, height: 1180 }, colorScheme: 'light' });
-  test('one column: the three rings on their own row, each with its name and time left under it', async ({ page }) => {
+  test('one column: the three rings bare in the head\'s row, at the right of the notices box (Francis, 11 Dec 2026)', async ({ page }) => {
     await openTimed(page);
-    await expect(page.locator('.player-head .status-ring__words')).toHaveText(['1 turn left', '2 days left', 'until you rest']);
+    await expect(page.locator('.player-head .status-ring--bare')).toHaveCount(3);
+    await expect(page.locator('.player-head .status-ring__words')).toHaveCount(0);
     const hpBox = (await page.locator('.hp-box').first().boundingBox())!;
     for (const b of await page.locator('.player-head .status-ring').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
       expect(b.bottom).toBeLessThanOrEqual(hpBox.y + 0.5);

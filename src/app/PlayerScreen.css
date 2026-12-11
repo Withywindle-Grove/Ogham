@@ -143,7 +143,8 @@
   block-size: 96px;
 }
 
-/* In one column (frames M1c, M1f): the line and the notices box beside the portrait; the rings their own row under. */
+/* In one column (frames M1c, M1f): the line and the notices box beside the portrait; on a phone the rings their own
+   row under. */
 .player-head__notices {
   display: flex;
 }
@@ -151,6 +152,22 @@
 .player-head__rings {
   grid-column: 1 / -1;
   min-inline-size: 0;
+}
+
+/* A tablet held upright (Francis, 11 Dec 2026, on the 820 px picture: "Status circles here"): the rings stand at the
+   right of the line and the notices box, in the head's row, bare as in two columns, against the head's right edge.
+   Past four the "+N" ring takes the rest; their column takes at most half the head, and past that (the narrowest
+   upright tablet) the row wraps rather than run over the edge. */
+.player-head--upright {
+  grid-template-columns: 96px minmax(0, 1fr) fit-content(50%);
+}
+
+.player-head__rings--beside {
+  grid-column: auto;
+}
+
+.player-head__rings--beside .char-statuses--head .status-ring-row {
+  justify-content: flex-end;
 }
 
 .player-head__side {
@@ -202,9 +219,9 @@
   gap: var(--space-2);
 }
 
-/* On their own row (one column: a phone, a tablet held upright), three or more are tiles with their words under the
-   ring (64-C1, pp-16): the tiles, their rings and "+N" level at the top. */
-.player-head__rings .char-statuses--head .status-ring-row {
+/* On their own row (a phone), three or more are tiles with their words under the ring (64-C1, pp-16): the tiles,
+   their rings and "+N" level at the top. */
+.player-head__rings:not(.player-head__rings--beside) .char-statuses--head .status-ring-row {
   align-items: flex-start;
 }
 

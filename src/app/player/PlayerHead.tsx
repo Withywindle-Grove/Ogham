@@ -39,7 +39,9 @@ function nameSeparator(words: string): string {
  * right, one row 96 px tall, so the first row of score boxes at the right can start level with the hit points box (the
  * aligned top); the name, "the" kindred and the title are the bar's. In one column (a phone, a portrait tablet) the
  * bar keeps a name that fits (a cut one leads the head's line instead); beside the portrait the head's first line, `line`, gives the rest ("the Hornkin,
- * Shieldbearer") with the notices box under it, and the rings take their own row under the portrait (frame M1c).
+ * Shieldbearer") with the notices box under it. On a tablet held upright the rings stand at the right of the line and
+ * the box, bare, in the head's row (Francis, 11 Dec 2026); on a phone they take their own row under the portrait, as
+ * tiles with their words (frame M1c; 64-C1).
  */
 export function PlayerHead({
   db,
@@ -73,8 +75,9 @@ export function PlayerHead({
   onOpenLog: () => void;
   /**
    * In one column (a phone, a portrait tablet), the place for the notices box, under the head's line (row C1; frames
-   * M1c, M1f); the rings then take their own row under the portrait. `null`: one column with the box elsewhere (a
-   * phone, where it sits under the hit points: 72-P1, finding 17). Beside (undefined), the box is the right column's.
+   * M1c, M1f), on a tablet held upright; the rings then stand at the box's right. `null`: one column with the box elsewhere (a
+   * phone, where it sits under the hit points: 72-P1, finding 17), and the rings take their own row under the
+   * portrait. Beside (undefined), the box is the right column's.
    */
   notices?: ReactNode | null;
   /** The hit points the box shows (null: not set), for Down (pss-7). */
@@ -83,6 +86,10 @@ export function PlayerHead({
   downAt: number | null;
 }): ReactNode {
   const column = notices !== undefined;
+  // A tablet held upright (one column with the notices box in the head): the rings stand at the right of the line and
+  // the box, in the head's row, bare as in two columns (Francis, 11 Dec 2026, on the 820 px picture: "Status circles
+  // here"). A phone keeps them on their own row under the head, as tiles with their words (64-C1, pp-16).
+  const upright = column && notices !== null;
   const rings = (
     <CharacterStatuses
       db={db}
@@ -92,14 +99,14 @@ export function PlayerHead({
       onChanged={onStatusesChanged}
       rings
       inView={phone ? 3 : 4}
-      crowded={column ? 'tile' : 'bare'}
+      crowded={column && !upright ? 'tile' : 'bare'}
       extra={casting ? (layout) => <CastingStatusView status={casting} ring layout={layout} /> : undefined}
       onOpenLog={onOpenLog}
       hp={{ current: hp, downAt }}
     />
   );
   return (
-    <div className={fixed ? 'player-head player-head--fixed' : 'player-head'}>
+    <div className={fixed ? 'player-head player-head--fixed' : upright ? 'player-head player-head--upright' : 'player-head'}>
       <PortraitTap db={db} user={user} character={character} onSaved={onPortraitSaved} size="head" />
       <div className="player-head__side">
         {column ? (
@@ -127,7 +134,7 @@ export function PlayerHead({
         )}
         {column ? notices : rings}
       </div>
-      {column && <div className="player-head__rings">{rings}</div>}
+      {upright ? <div className="player-head__rings player-head__rings--beside">{rings}</div> : column && <div className="player-head__rings">{rings}</div>}
     </div>
   );
 }
