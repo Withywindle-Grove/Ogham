@@ -1,0 +1,40 @@
+/* The GM's Mentors list (LU10, #832; page 75, 75-D4): a card as Waiting for you's, beside it in downtime. Tokens only. */
+.gm-mentors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--sheet);
+}
+
+.gm-mentors__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+
+/* The heading as Waiting for you's. */
+.gm-mentors__title {
+  margin: 0;
+  color: var(--book-subhead);
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+.gm-mentors__say {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.gm-mentors__mark {
+  align-self: flex-start;
+  min-height: var(--tap);
+}

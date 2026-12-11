@@ -37,7 +37,8 @@ const RULES = { retainerShare: 0.5, hirelingShare: 0, rounding: 'nearest' as con
 function Sheet({ people = PARTY, view = VIEW, onGiveOut = () => {}, onAdd = () => {}, rules = RULES }: { people?: SharePerson[]; view?: typeof VIEW; onGiveOut?: () => void; onAdd?: () => void; rules?: SplitRules }) {
   const [out, setOut] = useState<Set<string>>(new Set());
   const [kept, setKept] = useState<Set<string>>(new Set());
-  const split = splitOf({ total: view.total, people: people.map((p) => (out.has(p.id) ? { ...p, chosen: false } : p)), rules, kept });
+  const [trainingKept, setTrainingKept] = useState<Set<string>>(new Set());
+  const split = splitOf({ total: view.total, people: people.map((p) => (out.has(p.id) ? { ...p, chosen: false } : p)), rules, kept, trainingKept });
   return (
     <SharePartyXp
       db={{} as Db}
@@ -49,6 +50,14 @@ function Sheet({ people = PARTY, view = VIEW, onGiveOut = () => {}, onAdd = () =
       onToggle={(id) => setOut((s) => new Set(s).add(id))}
       onKeep={(id) =>
         setKept((s) => {
+          const next = new Set(s);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        })
+      }
+      onKeepTraining={(id) =>
+        setTrainingKept((s) => {
           const next = new Set(s);
           if (next.has(id)) next.delete(id);
           else next.add(id);
@@ -211,6 +220,21 @@ describe('where-from and the one-level cap (LU5, #828; 75-B3, 75-M1)', () => {
     await user.click(within(screen.getByRole('dialog', { name: 'Wren’s 8,400 XP' })).getByRole('button', { name: 'Got it' }));
     await user.click(kept);
     expect(screen.getByRole('button', { name: 'Give out 26,619 XP' })).toBeTruthy();
+  });
+
+  // Purpose (LU10, lu-18, story 55): a character in training loses the share where the pack says so, shown under the
+  // name; Keep overrules it for this share-out, and where-from says what was kept.
+  it('shows a training loss with Keep, and keeps it on a tap', async () => {
+    const user = userEvent.setup();
+    render(<Sheet rules={{ ...RULES, trainingLoses: true }} people={[person('Wren', { inTraining: true }), person('Odo')]} />);
+    expect(screen.getByText('In training, 128 lost')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Give out 128 XP' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Keep: Wren keeps the 128 XP training would take/ }));
+    expect(screen.getByRole('button', { name: /^Kept: Wren keeps 128 XP while training/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Kept while training, 128')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Give out 256 XP' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Wren: where Wren’s 128 XP comes from' }));
+    expect(within(screen.getByRole('dialog', { name: 'Wren’s 128 XP' })).getByText('Kept while training by the GM: 128 XP.')).toBeTruthy();
   });
 
   // Purpose (lu-12): where the pack keeps the rest (`xp.excess: kept`), nothing is capped and no Keep shows.

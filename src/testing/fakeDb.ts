@@ -113,7 +113,8 @@ export interface FakeWorld {
     | 'party_xp_lines'
     | 'xp_shares'
     | 'given_levels'
-    | 'trainings',
+    | 'trainings'
+    | 'mentors',
     Row[]
   >;
   /** Stored files by path (<campaign id>/<asset id>). */
@@ -222,6 +223,8 @@ export function createFakeDb(): FakeWorld {
     given_levels: [],
     // Trainings (LU7): read by the GM and the character's owner; LU9 reads them, LU10 writes them.
     trainings: [],
+    // The GM's mentor list (LU7; LU10 reads and writes it): the GM reads every row, a member a mentor shown (lu-16).
+    mentors: [],
     // A way's state for the campaign (EB8, …_eb8_805_way_states.sql): a lock left open, a way opened; the GM's alone.
     way_states: [],
     // An encounter's answers (the encounter loop, EN2): one record a step answered in a run, the GM's alone.
@@ -791,7 +794,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -4054,6 +4057,83 @@ export function createFakeDb(): FakeWorld {
       }
       return copy(row);
     },
+    // Like public.ask_training (LU7, …_lu7_830_training_data.sql; training.ask, lu-17): the owner asks to train for a
+    // level, alone or with a mentor the GM has shown; the training (asked) and its request (kind `training`) in one go.
+    ask_training: ({ campaign, actor, to_level, weeks_count, coins, mentor, body }, tag) => {
+      const made = madeBy('trainings', tag);
+      if (made) return copy(tables.trainings.find((t) => t.id === made.target_id));
+      const hero = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
+      if (!hero || !isMemberOf(campaign) || hero.owner_user_id !== me()) return refused("You don't have permission to do that.");
+      if (hero.approval !== 'approved' || hero.status === 'archived') return raised('Only a character in play can ask.');
+      if (typeof weeks_count !== 'number' || weeks_count < 1 || weeks_count > 520) return raised('Training takes 1 to 520 weeks.');
+      const chosen = mentor ? tables.mentors.find((m) => m.id === mentor && m.campaign_id === campaign && m.shown && !m.undone) : undefined;
+      if (mentor && !chosen) return raised("That mentor isn't one your GM has shown.");
+      const busy = tables.trainings.some((t) => {
+        if (t.actor_id !== actor || t.undone) return false;
+        const r = tables.requests.find((q) => q.id === t.request_id);
+        return t.state === 'allowed' || (t.state === 'asked' && r?.status === 'waiting' && !r.undone);
+      });
+      if (busy) return raised('A training is already asked for or under way.');
+      const trainingId = newId('training');
+      const request: Row = {
+        id: newId('request'), campaign_id: campaign, expedition_id: null, group_number: null, requester_id: me(), actor_id: actor, kind: 'training', direction: 'playerAsks',
+        text: typeof body === 'string' ? body.trim() : '', cost_text: '',
+        prompt: { training: trainingId, level: to_level, weeks: weeks_count, cost: coins ?? {}, mentor: chosen?.id ?? null, mentorName: chosen?.name ?? null },
+        entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: me(), created_at: new Date(Date.now() + nextId).toISOString(),
+      };
+      tables.requests.push(request);
+      log('requests', null, structuredClone(request), tag);
+      const row: Row = { id: trainingId, campaign_id: campaign, actor_id: actor, level: to_level, mentor_id: chosen?.id ?? null, mentor_name: chosen?.name ?? null, weeks: weeks_count, cost: coins ?? {}, started_clock: null, state: 'asked', request_id: request.id, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+      tables.trainings.push(row);
+      log('trainings', null, structuredClone(row), tag);
+      return copy(row);
+    },
+    // Like public.allow_training (LU7): the GM allows it; the cost leaves the purse on a purse.remove line of its own
+    // (its own request id, "Training for level N"), the weeks start on the campaign clock, the request is answered Yes.
+    allow_training: ({ training, seen_version }, tag) => {
+      const found = tables.trainings.find((t) => t.id === training);
+      if (!found || !isGmOf(found.campaign_id)) return refused("You don't have permission to do that.");
+      if (found.state !== 'asked' && !found.undone) return copy(found);
+      if (found.undone) return raised('That training was undone.');
+      const asked = tables.requests.find((r) => r.id === found.request_id);
+      if (!asked || asked.undone || asked.status !== 'waiting') return raised('That request was already answered.');
+      if (isStale(found, seen_version)) return staleResult;
+      const cost = (found.cost ?? {}) as Record<string, number>;
+      if (Object.keys(cost).length > 0) {
+        const p = purseOf(found.campaign_id, found.actor_id, null);
+        if (!p) return raised('That character has no purse.');
+        const next = changedCoins(p, cost, -1);
+        if ('refusal' in next) return next.refusal;
+        writePurse(p, next.coins, { type: 'purse.remove', level: 'simple', requestId: crypto.randomUUID() }, `Training for level ${String(found.level)}`);
+      }
+      const clock = Number(tables.campaign_clocks.find((c) => c.campaign_id === found.campaign_id)?.seconds ?? 0);
+      const was = structuredClone(found);
+      Object.assign(found, { state: 'allowed', started_clock: clock, version: Number(found.version) + 1 });
+      log('trainings', was, structuredClone(found), tag);
+      const before = structuredClone(asked);
+      Object.assign(asked, { status: 'answered', answer: { kind: 'yesNo', yes: true, turns: 0, note: '' }, answered_at: new Date().toISOString(), version: Number(asked.version) + 1 });
+      log('requests', before, structuredClone(asked), tag);
+      return copy(found);
+    },
+    // Like public.not_yet_training (LU7): the GM says Not yet; the request is answered No; the training stays asked.
+    not_yet_training: ({ training, note, seen_version }, tag) => {
+      const found = tables.trainings.find((t) => t.id === training);
+      if (!found || !isGmOf(found.campaign_id)) return refused("You don't have permission to do that.");
+      const asked = tables.requests.find((r) => r.id === found.request_id);
+      if (found.state !== 'asked' || !asked || asked.undone || asked.status !== 'waiting') return raised('That request was already answered.');
+      if (isStale(found, seen_version)) return staleResult;
+      const before = structuredClone(asked);
+      Object.assign(asked, { status: 'answered', answer: { kind: 'yesNo', yes: false, turns: 0, note: typeof note === 'string' ? note.trim() : '' }, answered_at: new Date().toISOString(), version: Number(asked.version) + 1 });
+      log('requests', before, structuredClone(asked), tag);
+      return copy(asked);
+    },
+    // Like public.show_mentor and public.mark_mentor (LU7, lu-16, lu-19): the GM's mentor for a person, made if new
+    // (with its words), then shown or marked. A repeat changes nothing.
+    show_mentor: (args, tag) => mentorOn(args, tag, { shown: true }),
+    mark_mentor: (args, tag) => mentorOn(args, tag, { marked: true }),
+    // Like public.hide_mentor and public.unmark_mentor: the GM takes the show or the mark off (a mark off hides it too).
+    hide_mentor: (args, tag) => mentorOff(args, tag, { shown: false }),
+    unmark_mentor: (args, tag) => mentorOff(args, tag, { marked: false, shown: false }),
     // Like public.give_xp (LU2; xp.give to characters, lu-29): each character's XP raised class by class at once, with no
     // gate (private.add_class_xp); checked whole first. A repeat of the request gives back the characters it raised.
     give_xp: ({ campaign, gives }, tag) => {
@@ -5163,6 +5243,39 @@ export function createFakeDb(): FakeWorld {
       log('purses', was, structuredClone(purse), action.tag, coinLine);
     }
     return { data: null, error: null };
+  };
+  // The GM's mentor list (LU7's mentor functions, LU10): a person (a pack's, or a character of the campaign) and words.
+  const mentorOn = ({ campaign, mentor }: Row, tag: Tag, patch: Row): Result => {
+    if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+    const m = (mentor ?? {}) as Row;
+    const same = (r: Row) => r.campaign_id === campaign && !r.undone && (r.actor_id ?? null) === (m.actorId ?? null) && (r.pack_id ?? null) === (m.packId ?? null) && (r.entry_id ?? null) === (m.entryId ?? null);
+    const standing = tables.mentors.find(same);
+    if (standing) {
+      if (Object.entries(patch).every(([k, v]) => standing[k] === v)) return copy(standing);
+      const was = structuredClone(standing);
+      Object.assign(standing, patch, { version: Number(standing.version) + 1 });
+      log('mentors', was, structuredClone(standing), tag);
+      return copy(standing);
+    }
+    const name = typeof m.name === 'string' ? m.name.trim() : '';
+    if (!name) return raised("Say the mentor's name, in 200 characters or fewer.");
+    const row: Row = {
+      id: newId('mentor'), campaign_id: campaign, pack_id: m.packId ?? null, entry_id: m.entryId ?? null, actor_id: m.actorId ?? null, from_pack: !!m.packId, marked: false, shown: false,
+      name, classes: m.classes ?? 'any', level: m.level ?? 1, trains_to: m.trainsTo ?? null, place: m.place ?? '', undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), ...patch,
+    };
+    tables.mentors.push(row);
+    log('mentors', null, structuredClone(row), tag);
+    return copy(row);
+  };
+  const mentorOff = ({ mentor, seen_version }: Row, tag: Tag, patch: Row): Result => {
+    const found = tables.mentors.find((r) => r.id === mentor);
+    if (!found || !isGmOf(found.campaign_id)) return refused("You don't have permission to do that.");
+    if (isStale(found, seen_version)) return staleResult;
+    if (Object.entries(patch).every(([k, v]) => found[k] === v)) return copy(found);
+    const was = structuredClone(found);
+    Object.assign(found, patch, { version: Number(found.version) + 1 });
+    log('mentors', was, structuredClone(found), tag);
+    return copy(found);
   };
   const purseRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     give_find: giveFind,
@@ -6848,6 +6961,8 @@ class Query implements PromiseLike<Result> {
         return this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && actor?.owner_type === 'user' && actor.owner_user_id === this.me());
       });
     }
+    // Like the access rule (LU7, lu-16; hard rule 5): the GM reads every mentor; a member only one shown and not undone.
+    if (this.table === 'mentors') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.shown === true && row.undone !== true));
     if (this.table === 'xp_shares') {
       rows = rows.filter((row) => {
         const actor = this.tables.actors.find((a) => a.id === row.actor_id);
@@ -7251,6 +7366,8 @@ const LOGGED = [
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
+  // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
+  'trainings', 'mentors',
 ] as const;
 
 /**

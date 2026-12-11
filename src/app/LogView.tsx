@@ -15,6 +15,7 @@ import { addNote, editNote, loadNotes, type Note } from '../core/notes.ts';
 import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '../core/undo.ts';
+import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
 import { runOfEntry, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
@@ -282,6 +283,8 @@ export function LogView({
                         outcome?.error ? { ok: false as const, message: outcome.text, changed: true } : { ok: true as const, value: null },
                       );
                     }
+                    // The GM's Allow of a training (LU10, #832): one Undo returns the coin too, as the Allow's toast does.
+                    if (entry.main.type === 'training.allow') return undoAllowedTraining(registry, db, user, campaignId, entry.main.id, entry.main.actorUserId);
                     return runCommand(registry, db, user, undoChange, { campaignId, eventId: entry.main.id, authorUserId: entry.main.actorUserId });
                   },
                   // A give some of which was used: what's left came back, and how much was used (5b).

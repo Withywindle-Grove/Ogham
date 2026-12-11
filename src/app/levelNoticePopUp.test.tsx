@@ -9,6 +9,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
@@ -35,11 +36,21 @@ function world({ xp, mode = 'adventure', given }: { xp: number; mode?: 'adventur
   if (given) fake.tables.given_levels.push({ id: 'g1', campaign_id: camp, actor_id: wren, class_index: 0, level: 4, reason: given, undone: false, version: 1 });
   fake.signInAs(playerId);
   const from = vi.spyOn(fake.db as unknown as { from: (t: string) => unknown }, 'from');
-  return { db: fake.db as unknown as Db, camp, wren, from, character: { id: wren, campaignId: camp, name: 'Wren', level: 3, xp } };
+  return { db: fake.db as unknown as Db, camp, wren, from, playerId, character: { id: wren, campaignId: camp, name: 'Wren', level: 3, xp } };
 }
 
-function Harness({ db, character, setting }: { db: Db; character: { id: string; campaignId: string; name: string; level: number; xp: number }; setting: CampaignSetting }) {
-  const { notice, popUp } = useLevelNotice({ db, character, setting, xpTable: TABLE, weekSeconds: 7, active: true, readKey: 0 });
+function Harness({
+  db,
+  character,
+  setting,
+  user,
+}: {
+  db: Db;
+  character: { id: string; campaignId: string; name: string; level: number; xp: number; ownerUserId?: string | null };
+  setting: CampaignSetting;
+  user?: CurrentUser;
+}) {
+  const { notice, popUp } = useLevelNotice({ db, user, character, setting, xpTable: TABLE, weekSeconds: 7, active: true, readKey: 0 });
   return (
     <>
       {notice?.quick && (
@@ -97,16 +108,32 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     expect(within(rules).getByText('From your setting: Fen Almanac, p. 40')).toBeTruthy();
   });
 
-  // Purpose (story 38; 75-C3): in downtime, downtime is ticked and the accent is Plan training.
-  it('offers Plan training in downtime', async () => {
+  // Purpose (story 38; 75-C3; LU10): in downtime, downtime is ticked and the accent is Plan training, which opens the
+  // training sheet for the character's own player, and says why it can't for anyone else.
+  it('offers Plan training in downtime, opening the training sheet for the player', async () => {
     const w = world({ xp: 6457, mode: 'downtime' });
     const user = userEvent.setup();
-    render(<Harness db={w.db} character={w.character} setting={settingWith(GATES)} />);
+    const asPlayer = { id: w.playerId, roles: { [w.camp]: 'player' as const } };
+    render(<Harness db={w.db} character={{ ...w.character, ownerUserId: w.playerId }} setting={settingWith(GATES)} user={asPlayer} />);
     await user.click(await screen.findByRole('button', { name: 'Level 4 waits, Training' }));
     const pop = screen.getByRole('dialog', { name: 'Level 4 waits' });
     expect(within(pop).getAllByRole('listitem')[1]!.querySelector('[aria-label="Done"]')).toBeTruthy();
     await user.click(within(pop).getByRole('button', { name: 'Plan training' }));
-    expect(await screen.findByText('Planning training comes next')).toBeTruthy();
+    const sheet = await screen.findByRole('dialog', { name: 'Training for level 4' });
+    expect(within(sheet).getByRole('group', { name: 'Who trains Wren' })).toBeTruthy();
+    // ✕ comes back to the gate's pop-up.
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('dialog', { name: 'Level 4 waits' })).toBeTruthy();
+  });
+
+  // Purpose (LU10): Plan training on a character the viewer doesn't play stays tappable and says why in a pop-up.
+  it('says why Plan training can’t open for someone else', async () => {
+    const w = world({ xp: 6457, mode: 'downtime' });
+    const user = userEvent.setup();
+    render(<Harness db={w.db} character={{ ...w.character, ownerUserId: w.playerId }} setting={settingWith(GATES)} user={{ id: 'someone-else', roles: {} }} />);
+    await user.click(await screen.findByRole('button', { name: 'Level 4 waits, Training' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Level 4 waits' })).getByRole('button', { name: 'Plan training' }));
+    expect(await screen.findByText('Training can’t be planned here')).toBeTruthy();
   });
 
   // Purpose (stories 77, 78; 75-G4): a level the GM gave: the reason in its own words, and Level up at once.

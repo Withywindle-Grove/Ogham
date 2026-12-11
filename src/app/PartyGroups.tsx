@@ -23,6 +23,7 @@ import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/p
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { PlaceLine } from './PlaceCard.tsx';
+import { GmMentors } from './GmMentors.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
 import { TownLine } from './TownScreen.tsx';
@@ -557,6 +558,9 @@ export function PartyGroups({
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
   // the party stayed, its town's parts in the page's card (GmTownParts). The marching order is the last thing in its
   // right column.
+  // The GM's Mentors list (LU10, #832; 75-D4): in downtime, once, beside Waiting for you on the first group's place
+  // page, else under its marching order.
+  const mentorsOf = (n: number) => (gm && !adventure && n === shown[0] ? <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} /> : null);
   const pageOf = (n: number) => {
     if (!gm) return null;
     const last = lastPlaces.get(n) ?? null;
@@ -581,6 +585,7 @@ export function PartyGroups({
         turns={turns}
         townRules={townRules}
         town={townOf(row)}
+        beside={mentorsOf(n)}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );
@@ -590,6 +595,7 @@ export function PartyGroups({
     <>
       {/* B18: the players' table view puts the marching order (with Rest under it) above the place. */}
       {marchingOf(n)}
+      {mentorsOf(n)}
       {expedition && !gm && <PlaceLine place={scene.get(n) ?? null} db={db} campaignId={campaign.id} phone={sheet} rules={placeRules.filter((r) => r.group === n)} />}
       {!gm && <TownLine town={towns.get(n) ?? null} rules={townRules} named={!expedition || !placeLineShows(scene.get(n))} />}
       {!gm && actor && adventure && towns.get(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) && (

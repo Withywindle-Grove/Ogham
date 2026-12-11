@@ -2192,6 +2192,51 @@ if (p1Page && p1Head) {
       world.tables.given_levels.push({ id: 'p1-given-4', campaign_id: actor.campaign_id, actor_id: p1Id, class_index: 0, level: 4, reason: 'At the keep’s door', undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z' });
     }
   }
+  // &training=plan|short|running|gm (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
+  // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
+  // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
+  // cost is short (75-P4). `running`: the GM allowed it with Dame Orrin, week 1 of 3 (75-D5). `gm`: Wren asks the GM to
+  // train for level 4, waiting on the GM's Waiting for you, beside the Mentors list (75-D4). Invented names only.
+  const trainingFlag = new URLSearchParams(window.location.search).get('training');
+  if (trainingFlag) {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const campaignId = actor.campaign_id;
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
+    const data = rules.data as Record<string, unknown>;
+    const training = {
+      kind: 'requirement', id: 'training', name: 'Training', weeks: { roll: '1d4' }, cost: { coin: 50, perWeek: true, timesLevel: true },
+      by: { sameClass: true, levelAbove: true }, alone: { weeksTimes: 2, costTimes: 1 }, xpWhile: 'lost',
+      note: 'No warden rises a level untrained. Each must spend a week or more under a mentor of higher level, or train alone for twice as long.', source: 'p. 44',
+    };
+    rules.data = {
+      ...data,
+      currency: Array.isArray(data.currency) ? data.currency : [{ key: 'heron', label: 'herons', valueInBase: 1 }],
+      levelUp: { gates: [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }, training] },
+    };
+    world.tables.purses.push({ id: 'purse-p1-training', campaign_id: campaignId, actor_id: p1Id, location_id: null, coins: { heron: trainingFlag === 'short' ? 210 : 840 }, version: 1 });
+    const mentor = (id: string, name: string, classes: string[], level: number, place: string) => ({
+      id, campaign_id: campaignId, actor_id: null, pack_id: null, entry_id: null, from_pack: false, marked: true, shown: true, name, classes, level, trains_to: null, place, undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z',
+    });
+    world.tables.mentors.push(
+      mentor('mentor-orrin', 'Dame Orrin', ['lantern-warden'], 7, 'The Fenwatch keep'),
+      mentor('mentor-bartholomew', 'Bartholomew Reedwater-Finch of the Lower Fens', ['lantern-warden'], 5, 'A reed hut past the third causeway, where the eels sleep'),
+      mentor('mentor-fenn', 'Brother Fenn', ['hedge-caster'], 6, 'The Mill House'),
+    );
+    if (trainingFlag === 'running' || trainingFlag === 'gm') {
+      const requestId = 'request-p1-training';
+      const allowed = trainingFlag === 'running';
+      world.tables.requests.push({
+        id: requestId, campaign_id: campaignId, expedition_id: null, group_number: null, requester_id: sam, actor_id: p1Id, kind: 'training', direction: 'playerAsks', text: '', cost_text: '',
+        prompt: { training: 'training-p1', level: 4, weeks: 3, cost: { heron: 600 }, mentor: 'mentor-orrin', mentorName: 'Dame Orrin' }, entry: null,
+        status: allowed ? 'answered' : 'waiting', answer_kind: 'yesNo', answer: allowed ? { kind: 'yesNo', yes: true, turns: 0, note: '' } : null, answered_at: allowed ? '2026-12-11T08:05:00Z' : null,
+        reply: null, undone: false, version: 1, created_by: sam, created_at: '2026-12-11T08:00:00Z',
+      });
+      world.tables.trainings.push({
+        id: 'training-p1', campaign_id: campaignId, actor_id: p1Id, level: 4, mentor_id: 'mentor-orrin', mentor_name: 'Dame Orrin', weeks: 3, cost: { heron: 600 },
+        started_clock: allowed ? Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaignId)?.seconds ?? 0) : null, state: allowed ? 'allowed' : 'asked', request_id: requestId, undone: false, version: 1, created_by: sam, created_at: '2026-12-11T08:00:00Z',
+      });
+    }
+  }
   // &light=error: the character's own light can't be read (⚑ 6 of plan light-tap, B; page 37, 37C), as when offline.
   if (new URLSearchParams(window.location.search).get('light') === 'error') {
     const stand = world.db as unknown as { from: (table: string) => unknown };

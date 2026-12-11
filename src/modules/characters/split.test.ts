@@ -100,6 +100,27 @@ describe('splitOf (LU4, #827)', () => {
     expect(split.all.gets).toBe(50);
   });
 
+  // Purpose: the GM's Keep overrules the training loss for this share-out (LU10, lu-18): the share stays, the record
+  // says it was kept, and where-from says so under its table.
+  it('keeps a training share the GM keeps, and the record says so', () => {
+    const people = [person('Wren', { inTraining: true }), person('Odo', { inTraining: true })];
+    const split = splitOf({ total: 100, people, rules: { ...RULES, trainingLoses: true }, trainingKept: new Set(['Wren']) });
+    expect(split.rows.map((r) => [r.gets, r.trainingLost, r.trainingKept])).toEqual([
+      [50, 0, 50],
+      [0, 50, 0],
+    ]);
+    expect(split.lost).toBe(50);
+    const [wren] = sharesOf(split, [{ source: 'foes', amount: 100 }]);
+    expect(wren!.parts.trainingKept).toBe(50);
+    expect(whereFromOf({ given: 50, parts: wren!.parts }, (id) => id).notes).toEqual(['Kept while training by the GM: 50 XP.']);
+  });
+
+  // Purpose: training loses nothing where the pack keeps XP while training, Keep or no Keep.
+  it('loses nothing in training where the pack keeps XP', () => {
+    const split = splitOf({ total: 100, people: [person('Wren', { inTraining: true })], rules: { ...RULES, trainingLoses: false } });
+    expect([split.rows[0]!.gets, split.rows[0]!.trainingLost, split.rows[0]!.trainingKept]).toEqual([100, 0, 0]);
+  });
+
   // Purpose: nobody chosen and nothing waiting each have their own words, never a sum by nought.
   it('says when nobody shares, and splits nothing to nothing', () => {
     expect(splitOf({ total: 255, people: [person('Ash', { kind: 'hireling' })], rules: RULES }).sumLine).toBe('Nobody shares yet. Tap a person to put them in.');

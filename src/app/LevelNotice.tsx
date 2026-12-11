@@ -7,13 +7,17 @@
 //   LevelPopUp: the notice's book pop-up. Ready (75-C2): one line and Level up. Held (75-C1): a row a need, ticked or
 //     empty, with Rules › where the gate has words, the rule's own words and page, Got it; in downtime with the training
 //     still to plan, Plan training (75-C3). Given (75-G4): the GM's reason in italics, the XP line, Level up.
-// Level up opens the level-up preview once LU11 builds it, and Plan training the training sheet once LU10 does; until
-// then each stays tappable and says so in a pop-up (hard rule 10). Pop-ups opened from inside keep their own form.
+// Level up opens the level-up preview once LU11 builds it; until then it stays tappable and says so in a pop-up (hard
+// rule 10). Plan training opens the training sheet (LU10, #832; 75-D1 to D3) in the pop-up's place; ✕ there comes back.
+// While a training runs (LU10; 75-D5) the notice says the week, and its pop-up the weeks as segments. A training the GM
+// answered Not yet is read as none, so Plan training is offered again. Pop-ups opened from inside keep their own form.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { levelGateOf } from '../modules/characters/levelGate.ts';
 import { loadLevelFacts, type LevelFacts } from '../modules/characters/levelUpData.ts';
+import { loadClosedAsks, loadMentorPlace } from '../modules/characters/trainingData.ts';
 import { levelGatesOf } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
@@ -21,14 +25,16 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SourceLine } from '../ui/parts.tsx';
-import { levelNoticeOf, type LevelNotice, type NeedRow } from './levelNotice.ts';
+import { levelNoticeOf, type LevelNotice, type NeedRow, type RunningTraining } from './levelNotice.ts';
+import { TrainingPlanHost } from './TrainingPlan.tsx';
 import type { Notice } from './player/NoticesSheet.tsx';
 import { xpPackName } from './usePartyXp.ts';
 import './LevelNotice.css';
 
 /** What Level up and Plan training say until LU11 and LU10 build them (hard rule 10: tappable, says why). */
 export const LEVEL_UP_LATER = { title: 'Level up comes next', why: 'The preview that shows and applies everything the level brings is on its way. Until then the level waits here, and nothing is lost.' };
-export const PLAN_TRAINING_LATER = { title: 'Planning training comes next', why: 'Choosing a mentor and asking the GM from here is on its way. Until then, ask your GM at the table.' };
+/** What Plan training says where the sheet can't open (LU10): training is asked by the character's own player only. */
+export const PLAN_TRAINING_LATER = { title: 'Training can’t be planned here', why: 'Only the character’s own player plans training and asks the GM, from their Player tab.' };
 
 /** A class's XP table's rows (`levels: [{ level, xp }]`), whole numbers only; null without a table. */
 function xpLevelsOf(table: unknown): { level: number; xp: number }[] | null {
@@ -47,6 +53,7 @@ function xpLevelsOf(table: unknown): { level: number; xp: number }[] | null {
  */
 export function useLevelNotice({
   db,
+  user,
   character,
   setting,
   xpTable,
@@ -55,7 +62,9 @@ export function useLevelNotice({
   readKey,
 }: {
   db: Db;
-  character: Pick<MyCharacter, 'id' | 'campaignId' | 'name' | 'level' | 'xp'>;
+  /** Who asks, for Plan training's sheet (LU10); absent: Plan training says why it can't open. */
+  user?: CurrentUser;
+  character: Pick<MyCharacter, 'id' | 'campaignId' | 'name' | 'level' | 'xp'> & Partial<Pick<MyCharacter, 'ownerUserId' | 'classRef'>>;
   setting: CampaignSetting | null;
   xpTable: unknown;
   weekSeconds: number | null;
@@ -66,15 +75,17 @@ export function useLevelNotice({
   const nextXp = xpLevels?.find((r) => r.level === character.level + 1)?.xp ?? null;
   const xp = character.xp ?? 0;
   const enough = active && nextXp !== null && xp >= nextXp;
-  const [facts, setFacts] = useState<LevelFacts | null>(null);
+  const [facts, setFacts] = useState<NoticeFacts | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!enough) return;
     let current = true;
-    void loadLevelFacts(db, character.campaignId, character.id).then(
-      (read) => current && setFacts(read),
-      () => current && setFacts(null),
-    );
+    void loadLevelFacts(db, character.campaignId, character.id)
+      .then((read) => (read ? withAnswers(db, read) : null))
+      .then(
+        (read) => current && setFacts(read),
+        () => current && setFacts(null),
+      );
     return () => {
       current = false;
     };
@@ -94,22 +105,63 @@ export function useLevelNotice({
       now: facts.now,
       weekSeconds,
     });
-    return read ? levelNoticeOf(read, character.name) : null;
+    return read ? levelNoticeOf(read, character.name, facts.running) : null;
   }, [enough, facts, setting, character.level, character.name, xp, xpLevels, weekSeconds]);
   if (!view) return { notice: null, popUp: null };
   const sourceOf = (source: string | null) => (source && setting ? packAndPage(xpPackName(setting), source) : null);
+  // Plan training's sheet (LU10): the training still to plan, for a character the signed-in player can ask for.
+  const planRule = view.plan ?? null;
+  const trainingSheet =
+    planRule && user && setting && character.ownerUserId === user.id
+      ? (back: () => void, done: () => void) => (
+          <TrainingPlanHost
+            db={db}
+            user={user}
+            character={{ id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null }}
+            name={character.name}
+            classRef={character.classRef ?? null}
+            setting={setting}
+            rule={planRule}
+            level={character.level + 1}
+            source={sourceOf(planRule.source)}
+            onBack={back}
+            onDone={done}
+          />
+        )
+      : undefined;
   const notice: Notice = {
     key: 'level-up',
     title: view.title,
     body: view.lead,
     quick: { words: view.action, heard: `${view.action}, open it`, run: () => setOpen(true) },
-    action: <LevelNoticeAction view={view} sourceOf={sourceOf} />,
+    action: <LevelNoticeAction view={view} sourceOf={sourceOf} trainingSheet={trainingSheet} />,
   };
-  return { notice, popUp: open ? <LevelPopUp view={view} sourceOf={sourceOf} onClose={() => setOpen(false)} /> : null };
+  return { notice, popUp: open ? <LevelPopUp view={view} sourceOf={sourceOf} trainingSheet={trainingSheet} onClose={() => setOpen(false)} /> : null };
+}
+
+/** The facts the notice reads: the gate reader's, and the training under way's mentor (75-D5). */
+type NoticeFacts = LevelFacts & { running: RunningTraining | null };
+
+/** Plan training's sheet, drawn in the gate pop-up's place: `back` returns to the pop-up, `done` closes both. */
+type TrainingSheetOf = (back: () => void, done: () => void) => ReactNode;
+
+/**
+ * The facts with each asked training's answer read (LU10): one the GM answered Not yet, or whose request was withdrawn
+ * or undone, is no training (a new ask is let through, lu-17); and the running training's mentor, where to find them.
+ */
+async function withAnswers(db: Db, facts: LevelFacts): Promise<NoticeFacts> {
+  const asked = facts.trainings.filter((t) => t.state === 'asked' && t.requestId);
+  const running = facts.trainings.find((t) => t.state === 'allowed') ?? null;
+  const [closed, place] = await Promise.all([loadClosedAsks(db, asked.map((t) => t.requestId!)), running?.mentorId ? loadMentorPlace(db, running.mentorId) : Promise.resolve('')]);
+  return {
+    ...facts,
+    trainings: facts.trainings.filter((t) => !(t.state === 'asked' && t.requestId && closed.has(t.requestId))),
+    running: running ? { mentorName: running.mentorName, place } : null,
+  };
 }
 
 /** The notice's button inside the Notices sheet: its pop-up opens over the sheet, in its own form. */
-function LevelNoticeAction({ view, sourceOf }: { view: LevelNotice; sourceOf: (source: string | null) => string | null }) {
+function LevelNoticeAction({ view, sourceOf, trainingSheet }: { view: LevelNotice; sourceOf: (source: string | null) => string | null; trainingSheet?: TrainingSheetOf }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -118,7 +170,7 @@ function LevelNoticeAction({ view, sourceOf }: { view: LevelNotice; sourceOf: (s
       </button>
       {open && (
         <SheetScope.Provider value={false}>
-          <LevelPopUp view={view} sourceOf={sourceOf} onClose={() => setOpen(false)} />
+          <LevelPopUp view={view} sourceOf={sourceOf} trainingSheet={trainingSheet} onClose={() => setOpen(false)} />
         </SheetScope.Provider>
       )}
     </>
@@ -148,8 +200,22 @@ function NeedLine({ need, onRules }: { need: NeedRow; onRules: () => void }) {
 }
 
 /** The notice's pop-up (75-C1, C2, C3, G4). `preview`: drawn in place, for the gallery. */
-export function LevelPopUp({ view, sourceOf, onClose, preview = false }: { view: LevelNotice; sourceOf: (source: string | null) => string | null; onClose: () => void; preview?: boolean }) {
+export function LevelPopUp({
+  view,
+  sourceOf,
+  onClose,
+  preview = false,
+  trainingSheet,
+}: {
+  view: LevelNotice;
+  sourceOf: (source: string | null) => string | null;
+  onClose: () => void;
+  preview?: boolean;
+  /** Plan training's sheet (LU10); absent, Plan training says why it can't open. */
+  trainingSheet?: TrainingSheetOf;
+}) {
   const [rules, setRules] = useState<NeedRow['rules']>(null);
+  const [planning, setPlanning] = useState(false);
   const blocked = useBlockedSheet();
   const source = view.rule ? sourceOf(view.rule.source) : null;
   const accent =
@@ -158,16 +224,26 @@ export function LevelPopUp({ view, sourceOf, onClose, preview = false }: { view:
         Level up
       </button>
     ) : view.accent === 'plan-training' ? (
-      <button type="button" className="button-primary" onClick={() => blocked.explain(PLAN_TRAINING_LATER.title, PLAN_TRAINING_LATER.why)}>
+      <button type="button" className="button-primary" onClick={() => (trainingSheet ? setPlanning(true) : blocked.explain(PLAN_TRAINING_LATER.title, PLAN_TRAINING_LATER.why))}>
         Plan training
       </button>
     ) : null;
   const rulesSource = rules ? sourceOf(rules.source) : null;
+  // Plan training (LU10): the sheet in the pop-up's place; its ✕ comes back here, its ask closes both.
+  if (planning && trainingSheet) return <>{trainingSheet(() => setPlanning(false), onClose)}</>;
   return (
     <Dialog label={view.popTitle} bookHeading onClose={onClose} preview={preview} reading={accent === null}>
       <div className="level-notice">
         {view.quote && <p className="reading level-notice__quote">{view.quote}</p>}
         <p className="reading">{view.lead}</p>
+        {view.progress && (
+          <span className="level-notice__weeks" role="img" aria-label={`Week ${view.progress.week} of ${view.progress.of}`}>
+            {Array.from({ length: Math.min(view.progress.of, 52) }, (_, i) => (
+              <span key={i} className={`level-notice__week${i < view.progress!.week ? ' level-notice__week--on' : ''}`} />
+            ))}
+          </span>
+        )}
+        {view.after && <p className="reading">{view.after}</p>}
         {view.needs.length > 0 && (
           <ul className="level-notice__needs" aria-label="What the level needs">
             {view.needs.map((need) => (

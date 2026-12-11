@@ -73,6 +73,8 @@ export interface SplitRow {
   cap: { stopsAt: number; level: number } | null;
   /** What training took (lu-18). */
   trainingLost: number;
+  /** What training would have taken, kept by the GM's Keep for this share-out (lu-18, LU10). */
+  trainingKept: number;
   /** The XP the person gets. */
   gets: number;
 }
@@ -172,9 +174,22 @@ function capOf(p: SharePerson): { stopsAt: number; level: number } | null {
  * fraction), rounded as the pack says; a part share is that fraction of the full share before rounding, rounded the
  * same way. Each bonus is its percent of the share, rounded alike and named. With the pack's one-level cap (and the
  * rest lost), what would take a person past one level stops one XP short of the level after it (lu-12). Training
- * where the pack loses XP takes the whole of it (lu-18).
+ * where the pack loses XP takes the whole of it (lu-18), unless the GM's Keep overrules it for this share-out
+ * (`trainingKept`, LU10).
  */
-export function splitOf({ total, people, rules, kept }: { total: number; people: readonly SharePerson[]; rules: SplitRules; kept?: ReadonlySet<string> }): Split {
+export function splitOf({
+  total,
+  people,
+  rules,
+  kept,
+  trainingKept,
+}: {
+  total: number;
+  people: readonly SharePerson[];
+  rules: SplitRules;
+  kept?: ReadonlySet<string>;
+  trainingKept?: ReadonlySet<string>;
+}): Split {
   const shares: PersonShare[] = people.map((p) => {
     const fraction = Math.max(0, fractionOf(p, rules));
     const canShare = fraction > 0 && p.hasClass;
@@ -199,10 +214,14 @@ export function splitOf({ total, people, rules, kept }: { total: number; people:
     const capLost = keep ? 0 : over;
     const capKept = keep ? over : 0;
     gets -= capLost;
-    const trainingLost = rules.trainingLoses && p.inTraining ? gets : 0;
+    const training = rules.trainingLoses && p.inTraining ? gets : 0;
+    // The GM's Keep (a house rule) overrules the training loss for this share-out alone, as the cap's (lu-18, LU10).
+    const keepTraining = training > 0 && trainingKept?.has(p.id) === true;
+    const trainingLost = keepTraining ? 0 : training;
+    const trainingKeptXp = keepTraining ? training : 0;
     gets -= trainingLost;
     const label = fraction === 1 ? p.name : `${p.name}, ${rowWord(fraction)}`;
-    return { id: p.id, name: p.name, label, share, bonuses, bonus, capLost, capKept, cap: over > 0 ? most : null, trainingLost, gets };
+    return { id: p.id, name: p.name, label, share, bonuses, bonus, capLost, capKept, cap: over > 0 ? most : null, trainingLost, trainingKept: trainingKeptXp, gets };
   });
   const all = rows.reduce((sum, r) => ({ share: sum.share + r.share, bonus: sum.bonus + r.bonus, gets: sum.gets + r.gets }), { share: 0, bonus: 0, gets: 0 });
   const lost = rows.reduce((sum, r) => sum + r.capLost + r.trainingLost, 0);
@@ -259,6 +278,8 @@ export interface ShareParts {
   capLost?: number;
   capKept?: number;
   trainingLost?: number;
+  /** The XP the GM's Keep kept that training would have taken (LU10, lu-18). */
+  trainingKept?: number;
 }
 
 /**
@@ -276,7 +297,7 @@ export function sharesOf(split: Split, lines: readonly { source: string; amount:
   return split.rows.map((r) => ({
     actorId: r.id,
     gains: [r.gets],
-    parts: { sources: sourceParts(r.share, sums), bonuses: r.bonuses, capLost: r.capLost, ...(r.capKept > 0 ? { capKept: r.capKept } : {}), trainingLost: r.trainingLost },
+    parts: { sources: sourceParts(r.share, sums), bonuses: r.bonuses, capLost: r.capLost, ...(r.capKept > 0 ? { capKept: r.capKept } : {}), trainingLost: r.trainingLost, ...(r.trainingKept > 0 ? { trainingKept: r.trainingKept } : {}) },
   }));
 }
 
@@ -305,6 +326,9 @@ export function whereFromOf(share: { given: number; parts: ShareParts }, sourceN
     ...((parts.capLost ?? 0) > 0 ? [['Capped: one level at a time', minus(parts.capLost!)] as [string, string]] : []),
     ...((parts.trainingLost ?? 0) > 0 ? [['Lost while training', minus(parts.trainingLost!)] as [string, string]] : []),
   ];
-  const notes = (parts.capKept ?? 0) > 0 ? [`Kept past the one-level limit by the GM: ${figure(parts.capKept!)} XP.`] : [];
+  const notes = [
+    ...((parts.capKept ?? 0) > 0 ? [`Kept past the one-level limit by the GM: ${figure(parts.capKept!)} XP.`] : []),
+    ...((parts.trainingKept ?? 0) > 0 ? [`Kept while training by the GM: ${figure(parts.trainingKept!)} XP.`] : []),
+  ];
   return { rows: rows.length > 0 ? rows : [['Party XP', figure(share.given)]], total: figure(share.given), notes };
 }

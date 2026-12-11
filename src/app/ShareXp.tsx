@@ -19,7 +19,8 @@ import type { Db } from '../core/supabase.ts';
 import { addToPartyXp, loadNewestShare, loadPartyXpLines, SHARE_WHEN_MAX, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
 import { partyXpOf, standingLine, type PartyXpView } from '../modules/characters/partyXpRead.ts';
 import { sharesOf, splitOf } from '../modules/characters/split.ts';
-import { xpRulesOf, xpSourcesOf } from '../modules/library/levelUpRules.ts';
+import { levelGatesOf, xpRulesOf, xpSourcesOf } from '../modules/library/levelUpRules.ts';
+import { optionSpecOn } from '../modules/library/optionGate.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -142,6 +143,8 @@ function ShareXpSheet({
   const [chosen, setChosen] = useState<Map<string, boolean>>(new Map());
   // Keep on a capped row (LU5, lu-12): the people whose cap the GM overrules for this share-out.
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  // Keep on a row training takes (LU10, lu-18): the people whose training loss the GM overrules for this share-out.
+  const [trainingKept, setTrainingKept] = useState<ReadonlySet<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const show = useToast();
   useEffect(() => {
@@ -154,9 +157,9 @@ function ShareXpSheet({
       current = false;
     };
   }, [db, campaignId, setting, whoWent, tries]);
-  const rules = xpRulesOf(setting?.rulesSets ?? []);
+  const rules = { ...xpRulesOf(setting?.rulesSets ?? []), trainingLoses: trainingLosesXp(setting) };
   const people = Array.isArray(folk) ? folk.map((p) => ({ ...p, chosen: chosen.get(p.id) ?? p.chosen })) : [];
-  const split = splitOf({ total: view.total, people, rules, kept });
+  const split = splitOf({ total: view.total, people, rules, kept, trainingKept });
 
   async function giveOut() {
     // Each record keeps the day and place it was given out (LU13, lu-37), for the player's Last share-out row.
@@ -187,6 +190,14 @@ function ShareXpSheet({
           return next;
         })
       }
+      onKeepTraining={(id) =>
+        setTrainingKept((was) => {
+          const next = new Set(was);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        })
+      }
       onAdd={() => setAdding(true)}
       onGiveOut={() => void giveOut()}
       onClose={onClose}
@@ -203,6 +214,12 @@ function ShareXpSheet({
       )}
     </SharePartyXp>
   );
+}
+
+/** Whether the setting's training gate, in force, loses XP shared while training (lu-18; 07 `xpWhile: "lost"`). */
+export function trainingLosesXp(setting: CampaignSetting | null): boolean {
+  const choices = setting?.choices ?? {};
+  return levelGatesOf(setting?.rulesSets ?? []).gates.some((g) => g.kind === 'requirement' && g.xpWhile === 'lost' && (g.option === null || optionSpecOn(g.option, choices)));
 }
 
 /**

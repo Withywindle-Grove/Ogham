@@ -124,6 +124,8 @@ export interface GmPlacePageProps {
   townRules?: TownRules | null;
   /** In a town: its Places in town, Things to do and Safety and encounters (piece F, `GmTownParts`), after Overview. */
   town?: ReactNode;
+  /** Beside Waiting for you, under it (LU10, #832; 75-D4): the GM's Mentors list in downtime. */
+  beside?: ReactNode;
   onChanged: () => void;
 }
 
@@ -184,7 +186,7 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 /** The other pieces' own words, which the description marks. */
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, beside: besideWaiting = null, onChanged }: GmPlacePageProps) {
   const show = useToast();
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
@@ -850,6 +852,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         {single ? (
           <>
             {waiting}
+            {besideWaiting}
             {card}
             {tablesCard}
             {marching}
@@ -859,6 +862,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             {card}
             <div className="place-page__side">
               {waiting}
+              {besideWaiting}
               {(!mapInCard || reading) && mapPart}
               {spotsCard}
               {tablesCard}
