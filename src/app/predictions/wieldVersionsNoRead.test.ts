@@ -71,7 +71,7 @@ afterEach(() => {
 
 describe("a Wield's put-away versions never hold it back (PR #1076 at ready, Important 1)", () => {
   // Purpose 1.
-  it.fails('sends a Wield right after a tap on its own line at once, the read after that tap held, and saves it', async () => {
+  it('sends a Wield right after a tap on its own line at once, the read after that tap held, and saves it', async () => {
     held = true;
     const moved = await runCommand(registry, db(), sam, moveItem, { line: { id: 'spear', carrier: wren, version: 1 }, to: wren, containerLineId: 'sack', qty: 1, of: 1 });
     expect(moved).toMatchObject({ ok: true });

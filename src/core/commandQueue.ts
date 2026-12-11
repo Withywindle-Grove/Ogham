@@ -76,7 +76,7 @@ export interface QueuedCommand<O> {
   /**
    * Sends the command: cancelled with `signal`; with `version`, the seen version taken at send time; `landed`, which
    * its run calls once its first request has changed the database (RunMeta.landed); with `versions`, the other rows'
-   * versions taken at send time from the same read (RunMeta.seenVersions; a Wield's put-away, PR #1076).
+   * versions taken at send time from the same read (RunMeta.seenVersions; a Wield's put-away, #1064).
    */
   send: (signal: AbortSignal | undefined, version: number | undefined, landed?: () => void, versions?: Record<string, number>) => Promise<CommandResult<O>>;
   /** What the tap must have before its send (Command.ready): waited for in its turn, before its limit starts. */
@@ -255,12 +255,11 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       // Into an empty queue with nothing to wait for, the tap is sent now, in the tap's own moment.
       const wanted = versionAtSend(queue, job, change, map, controller.signal);
       const version = wanted instanceof Promise ? await Promise.race([wanted, deadline]) : wanted;
-      // The other rows' versions it sends (a Wield's put-away), from the same read (PR #1076).
-      const others = version === 'no answer' ? undefined : versionsAtSend(queue, job, change, map, controller.signal);
-      const versions = others instanceof Promise ? await Promise.race([others, deadline]) : others;
+      // The other rows' versions it sends (a Wield's put-away, #1064), from the read its own row's waited for.
+      const versions = version === 'no answer' ? undefined : versionsAtSend(queue, job, change, map);
       // The reads sent before the tap went out: a read sent after this, before the answer, was sent while it was out.
       const outFrom = store.readsSent();
-      const sent = version === 'no answer' || versions === 'no answer' ? null : job.send(controller.signal, version, () => (landed = true), versions);
+      const sent = version === 'no answer' ? null : job.send(controller.signal, version, () => (landed = true), versions);
       const result = sent === null ? 'no answer' : await Promise.race([sent, deadline.then<CommandResult<O> | 'no answer'>((none) => (landed ? sent : none))]);
       if (result === 'no answer') {
         controller.abort();
@@ -354,16 +353,19 @@ async function valueReadAfter(store: ReturnType<typeof campaignStore>, screen: s
   }
 }
 
-/** The other rows' versions a tap sends (`versions`: a Wield's put-away, PR #1076), taken at send time as its own row's is. */
-function versionsAtSend<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreChange, map: StoreMapping, signal: AbortSignal): Record<string, number> | undefined | Promise<Record<string, number> | undefined> {
+/**
+ * The other rows' versions a tap sends (`versions`: a Wield's put-away, #1064), from the slice once a read after the last
+ * answer is in. Never waited for on their own: without that read, the tap sends its copy's, as before.
+ */
+function versionsAtSend<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreChange, map: StoreMapping): Record<string, number> | undefined {
   const where = change.versioned === undefined ? null : map.version(change);
   const versions = where?.versions;
   const last = queue.last;
   const store = campaignStore(job.db, job.userId, change.campaignId);
   if (!where || !versions || !last || last.store !== store) return undefined;
-  // The read after the last answer is in already: the slice as it is now.
-  if (store.answeredSeq(where.screen) > last.mark) return store.snapshot(where.screen).status === 'read' ? versions(store.snapshot(where.screen).value) : undefined;
-  return valueReadAfter(store, where.screen, last.mark, signal).then((read) => (read === undefined ? undefined : versions(read.value)));
+  if (store.answeredSeq(where.screen) <= last.mark) return undefined;
+  const now = store.snapshot(where.screen);
+  return now.status === 'read' ? versions(now.value) : undefined;
 }
 
 /**

@@ -55,7 +55,7 @@ export interface RunMeta {
    * its input. Absent: the input's own.
    */
   seenVersion?: number;
-  /** A queued tap's other rows' versions, taken at send time from the same read (a Wield's put-away, PR #1076). */
+  /** A queued tap's other rows' versions, taken at send time from the same read (a Wield's put-away, #1064). */
   seenVersions?: Record<string, number>;
   /**
    * A tap shown at once that makes more than one request (review B1 of the device copy loop): called once its first
