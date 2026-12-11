@@ -246,7 +246,8 @@ describe('Depart fills in the method from the Area (EB2, 69-1, 69-16)', () => {
     expect(chosen(sheet)).toEqual(['Point to point']);
     expect(line()).toBe('Set by Port Saltwick.');
     await user.click(sheet.getByRole('button', { name: 'Start' }));
-    await screen.findByRole('heading', { name: /^The Quay/ });
+    // The band's heading (the place page's own "The Quay" can draw first now the GM's clock is on the store).
+    await screen.findByRole('heading', { name: /^The Quay, / });
     expect(world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode)).toEqual(['app:point-to-point']);
   });
 

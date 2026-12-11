@@ -95,7 +95,7 @@ Reworded 2026-11-27 (lp-11); the numbers 1 to 9 are unchanged, and code and test
 7. **Tokens only.** No raw spacing, type or colour values. Sizes, tap targets, contrast, the one accent button, and light and dark mode: `06-screens-and-design.md`, "Accessibility and calm" and "Design tokens".
 8. **Integers** for money, quantities, weights and slots.
 9. **No new dependency without a yes.** Those listed in `02-architecture.md` are allowed.
-10. **Undo over confirm.** A dialog only for an irreversible or high-cost action. Never a disabled button. (Part of rule 7 until 2026-11-27; older files cite it as rule 7.)
+10. **Undo over confirm.** A dialog only for an irreversible or high-cost action. Never a dead button: a blocked button may look unavailable (once its look is approved), but it stays tappable and says why in a pop-up (`aria-disabled`, never `disabled`; hr10-1, 2026-12-10). (Part of rule 7 until 2026-11-27; older files cite it as rule 7.)
 
 ## Agent skills
 

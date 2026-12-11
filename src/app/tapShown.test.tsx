@@ -53,12 +53,12 @@ describe('the words of a tap that went back', () => {
 });
 
 /** A screen that makes one tap whose answer the test gives, and can show another toast meanwhile. */
-function Tapper({ tap, onUndo }: { tap: Promise<CommandResult<null>>; onUndo: () => void }) {
+function Tapper({ tap, onUndo, atOnce = false }: { tap: Promise<CommandResult<null>>; onUndo: () => void; atOnce?: boolean }) {
   const tapToast = useTapToast();
   const show = useToast();
   return (
     <>
-      <button type="button" onClick={() => void tapToast(tap, { text: 'Wren spent 4 herons', onUndo }, of)}>
+      <button type="button" onClick={() => void tapToast(tap, { text: 'Wren spent 4 herons', onUndo }, atOnce ? { ...of, undoAtOnce: true } : of)}>
         Spend
       </button>
       <button type="button" onClick={() => show({ text: 'Wren lit a reed lamp' })}>
@@ -68,13 +68,13 @@ function Tapper({ tap, onUndo }: { tap: Promise<CommandResult<null>>; onUndo: ()
   );
 }
 
-function setUp() {
+function setUp(atOnce = false) {
   let answer: (result: CommandResult<null>) => void = () => undefined;
   const tap = new Promise<CommandResult<null>>((done) => (answer = done));
   const onUndo = vi.fn();
   render(
     <ToastHost>
-      <Tapper tap={tap} onUndo={onUndo} />
+      <Tapper tap={tap} onUndo={onUndo} atOnce={atOnce} />
     </ToastHost>,
   );
   return { answer: (result: CommandResult<null>) => act(async () => answer(result)), onUndo, user: userEvent.setup() };
@@ -121,6 +121,16 @@ describe("a tap's toast", () => {
     await refused.user.click(screen.getByRole('button', { name: 'Undo' }));
     await refused.answer(stale());
     expect(refused.onUndo).not.toHaveBeenCalled();
+  });
+
+  it('runs an Undo that shows at once itself at its tap, while the tap still waits (story 31; review S14)', async () => {
+    // Purpose: the light's and the coin's Undo shows the value back at once; it waits for the queue on its own.
+    const t = setUp(true);
+    await t.user.click(screen.getByRole('button', { name: 'Spend' }));
+    await t.user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(t.onUndo).toHaveBeenCalledTimes(1);
+    await t.answer(ok(null));
+    expect(t.onUndo).toHaveBeenCalledTimes(1);
   });
 });
 
