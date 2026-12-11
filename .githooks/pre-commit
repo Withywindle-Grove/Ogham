@@ -15,3 +15,12 @@ else
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
   npm run check || { echo "Nothing was committed: npm run check failed. Fix what it names above, then commit again."; exit 1; }
 fi
+# 3. A merge commit into a branch other than main, of a branch main does not hold (a ticket or fix branch into its
+#    integration branch; not a merge of main): the tests related to what the merge brings run 5 times, and one failure
+#    stops it (scripts/test-repeat.mjs; retro of the device copy loop, finding 3: a race CI had passed by luck failed
+#    5 of 15 runs). Fetch main before merging it in, or its newer commits count as a ticket's.
+if git rev-parse -q --verify MERGE_HEAD >/dev/null && [ "$(git symbolic-ref -q --short HEAD)" != "main" ] &&
+  ! git merge-base --is-ancestor MERGE_HEAD origin/main 2>/dev/null; then
+  node scripts/test-repeat.mjs --related --staged ||
+    { echo "Nothing was committed: a related test failed in a repeated run (a race). Fix it, then merge again."; exit 1; }
+fi

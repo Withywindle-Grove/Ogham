@@ -43,3 +43,7 @@ Thumbs.db
 
 # Python caches (converter scripts)
 __pycache__/
+
+# VTT map files made by the pack-creation skill (they hold a book's map) — never commit
+*.uvtt
+*.doors.json
