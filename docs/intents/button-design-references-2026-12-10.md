@@ -28,7 +28,7 @@ The designer checks Tome's button rules against these references in one sitting.
 06 (Buttons; States, variants and accessibility; Accessibility and calm; the Scene's accent owner, st-2); the look-of-the-app spec (`docs/specs/look-of-the-app.md`), which the start-session change must not clash with. No pack format change, no data change.
 
 ## Constraints
-Hard rule 7 (tokens only, one accent button, 44 px with 8 px between, contrast in both themes). Hard rule 10 holds until the sitting rules on ⚑ 8 and 9; a hard rule changes only on Francis's ruling, and a change goes into the root `CLAUDE.md` and a `09` line. Mockups first. Tablet landscape first. Reference screenshots from the articles are not committed (third-party pictures, public repository): sources are linked below.
+Hard rule 7 (tokens only, one accent button, 44 px with 8 px between, contrast in both themes). Hard rule 10 as reworded on 10 Dec (hr10-1, hr10-2): undo over confirm; a blocked button may look unavailable but always answers a tap. Mockups first. Tablet landscape first. Reference screenshots from the articles are not committed (third-party pictures, public repository): sources are linked below.
 
 ## Out of scope
 The button fill, button groups, bento tiles and the toast (look-of-the-app, sitting A, closed 9 Dec). Rewording existing button labels (a sweep, if any, is its own intent).
@@ -41,11 +41,11 @@ The button fill, button groups, bento tiles and the toast (look-of-the-app, sitt
 - ⚑ 5. Submit button beside search fields: add one, or keep search as you type?
 - ⚑ 6. Spacing between buttons: keep 8 px, or raise it for phones and older players?
 - ⚑ 7. Colour alone (dc-colour): keep the 2026-11-12 relaxation, or return to WCAG 1.4.1 (colour never the only signal)?
-- ⚑ 8. Hard rule 10, part 1, "never a disabled button" (reopened by Francis, 10 Dec): allow a disabled state, and if so, how does it say why on a tablet, where a tooltip cannot show (no hover)?
-- ⚑ 9. Hard rule 10, part 2, "undo over confirm" (reopened by Francis, 10 Dec): allow more confirm dialogs (for example, leaving with unsaved changes), or keep a dialog for irreversible or high-cost actions only?
+- 8. Hard rule 10, part 1, "never a disabled button": **ruled hr10-1** (10 Dec): a blocked button may look unavailable, stays tappable and says why on a tap. Its look is still open (⚑ 8a, 8b in the rulings file).
+- 9. Hard rule 10, part 2, "undo over confirm": **ruled hr10-2** (10 Dec): it stays.
 
 ## Sources
 Eleken, "Button UI design: examples, types, and best practices" (2026; the app examples and Reddit quotes) · Baymard Institute, "Button design" (guidelines #1125 sticky Apply, and on search Submit and Apply buttons) · Nielsen Norman Group, "Button states communicate interaction" · Toptal, "The principles of design" · Apple Human Interface Guidelines and Material Design (target sizes) · WCAG 2.1: 1.4.1, 1.4.3, 1.4.11, 2.5.8.
 
 ## Links (filled in later)
-Ruling: — · Mockup: — · Spec: — · Pull request: —
+Ruling: `../design/rulings/hard-rule-10-reopened-2026-12-10.md` (hr10-1, hr10-2; the rest waits for the sitting) · Mockup: — · Spec: — · Pull request: —
