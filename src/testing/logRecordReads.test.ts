@@ -2,7 +2,7 @@
 // is read through describeEntry with the app's registry, and must read its sentence word for word. Later tickets that
 // move a sentence out of describeEntry leave the tables unchanged, so a word that moved and changed fails here.
 import { describe, expect, it } from 'vitest';
-import { describeEntry, groupEntries, type LogEntry, type LogNames } from '../core/events.ts';
+import { describeEntry, groupEntries } from '../core/events.ts';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { playerReads, type LogRecordRow } from './logRecordParts.ts';
 import eventsSource from '../core/events.ts?raw';
@@ -35,9 +35,6 @@ const tables = Object.entries(import.meta.glob<LogRecordRow[]>('./logRecordTable
 const rows = tables.flatMap(([, table]) => table);
 
 const registry = createAppRegistry();
-// describeEntry takes the registry's sentences as its third part from LW2 (#1087); until then it reads two parts and
-// the third is not used.
-const read = describeEntry as (entry: LogEntry, names: LogNames, sentences: typeof registry) => string;
 
 describe('the log’s record', () => {
   it('finds the record tables, each with rows', () => {
@@ -65,7 +62,7 @@ describe('the log’s record', () => {
     expect(entries).toHaveLength(1);
     const [entry] = entries;
     expect(entry!.main.type).toBe(label);
-    expect(read(entry!, row.names, registry)).toBe(row.sentence);
+    expect(describeEntry(entry!, row.names, registry)).toBe(row.sentence);
   });
 });
 

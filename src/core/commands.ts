@@ -8,6 +8,7 @@ import { enqueueCommand, type StoreChange } from './commandQueue.ts';
 import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
 import type { Database } from './database.types.ts';
+import type { LogSentence, LogSentences } from './events.ts';
 
 export type BaseRole = 'gm' | 'player';
 
@@ -102,6 +103,11 @@ export interface Command<Input, Target, Output> {
    * runCommand puts it on the ok result as `target`, so a toast's Undo takes back this change, not another row's.
    */
   wrote?(input: Input, output: Output): ChangeTarget | null;
+  /**
+   * Its log line in words, written in its own module (LW2, arch1-5): the sentence, or null for "not mine, ask core"
+   * (describeEntry's own cases). Left out, core words the line as before.
+   */
+  describe?: LogSentence;
 }
 
 /** Helps TypeScript infer a command's types from its definition. */
@@ -114,8 +120,10 @@ export function defineCommand<Input, Target, Output>(
 // Commands of any type, as stored in the registry.
 type AnyCommand = Command<never, unknown, unknown>;
 
-export interface CommandRegistry {
+export interface CommandRegistry extends LogSentences {
   register(command: AnyCommand): void;
+  /** A log sentence for an older kind of entry that no command writes now, but old lines carry (LW2). */
+  registerOlderKind(kind: string, describe: LogSentence): void;
   has(name: string): boolean;
   names(): string[];
   /** A command's log level ("simple" unless it says otherwise); undefined if there's no such command. */
@@ -124,13 +132,30 @@ export interface CommandRegistry {
   can(user: CurrentUser | null, commandName: string, target: unknown): boolean;
 }
 
+/**
+ * What the registry keeps for one kind of entry, from the command of that name or an older-kind call: one record per
+ * kind, so a later part a command declares beside its sentence (ap5-14: its undo kind) is one more field here.
+ */
+interface KindParts {
+  sentence?: LogSentence;
+}
+
 export function createRegistry(): CommandRegistry {
   const commands = new Map<string, AnyCommand>();
+  const kinds = new Map<string, KindParts>();
+  const claimSentence = (kind: string, sentence: LogSentence) => {
+    const parts = kinds.get(kind) ?? {};
+    if (parts.sentence) throw new Error(`The kind "${kind}" already has a log sentence.`);
+    kinds.set(kind, { ...parts, sentence });
+  };
   return {
     register(command) {
       if (commands.has(command.name)) throw new Error(`Command "${command.name}" is already registered.`);
+      if (command.describe) claimSentence(command.name, command.describe);
       commands.set(command.name, command);
     },
+    registerOlderKind: claimSentence,
+    sentenceOf: (kind) => kinds.get(kind)?.sentence,
     has: (name) => commands.has(name),
     names: () => [...commands.keys()].sort(),
     logLevel: (name) => (commands.has(name) ? (commands.get(name)!.log ?? 'simple') : undefined),
