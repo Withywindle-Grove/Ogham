@@ -10,7 +10,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
-import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { createFakeDb, type FailingRead, type FakeWorld } from '../testing/fakeDb.ts';
 import { TownPlaceSheet, type SheetPlace } from './TownPlaceSheet.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -113,14 +113,13 @@ describe('the keeper’s box (piece H, TC4)', () => {
       const query = from(table as never);
       if (table !== 'library_entries' || !failing) return query;
       const select = query.select.bind(query);
-      // The shared read of library entries (entryRead.ts) names the kind with `in`: only the people's read fails.
-      const chain: Record<string, unknown> = {};
-      Object.assign(chain, { in: () => chain, eq: () => chain, order: () => chain, range: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) });
+      // The shared read of library entries (entryRead.ts) names the kind with `in`: only the people's read fails, by the
+      // stand-in's own failure (the one `failTable` uses; failTable itself would fail the place's words too).
       return Object.assign(query, {
         select: (columns: string) => {
-          const read = select(columns as never) as unknown as { in: (column: string, values: unknown[]) => unknown };
+          const read = select(columns as never) as unknown as FailingRead;
           const within = read.in.bind(read);
-          read.in = (column, values) => (column === 'kind' && values.includes('npc') ? chain : within(column, values));
+          read.in = (column, values) => (column === 'kind' && values.includes('npc') ? within(column, values).failing({ message: 'Failed to fetch' }) : within(column, values));
           return read;
         },
       });

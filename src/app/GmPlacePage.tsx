@@ -52,7 +52,7 @@ import type { Check } from '../modules/expedition/modes.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
 import { knowledgeSourceLine, readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
-import { isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, shownCount, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
+import { couldNotRead, isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, shownCount, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import { checkChanceWords, checkWhenWords, loadPlaceChain, oldIdsOf, placeRulesOf, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, childrenOf, isLocation, keyedName, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
@@ -77,7 +77,7 @@ import { knowledgeParts, type TurnClock } from '../modules/expedition/placeKnowl
 import { MoveOnWiring } from './MoveOn.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
-import { AddPiece, NotesFold, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
+import { AddPiece, NotesFold, PictureFailed, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
 import { BookTextFold, LeadText, PlaceTable, PlaceWatchBox } from './PlaceFacts.tsx';
 import { bookFoldOf, useCardLines } from './placeLinesAtHand.ts';
 import { meetablesAt } from './placeMeet.ts';
@@ -171,6 +171,10 @@ export const NOT_HERE = { title: "The party isn't here", why: "You're reading ah
  * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
  */
 export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works once the party departs: tap Depart.' } as const;
+/** The warning lines for a read of the pack that failed (#969): said so, never shown as "nothing". */
+export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
+export const TABLES_UNREAD = 'Couldn’t load the tables.';
+export const WATCH_UNREAD = 'Couldn’t load the watch’s stat block.';
 export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown things during an expedition. Tap Depart to set out.' } as const;
 
 /** The same place of the same pack. */
@@ -245,8 +249,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // Each row's one line in the Locations panel: the place's own and those of the places in it.
   const panelIds = panelOf && packPlaces ? [panelOf.entryId, ...childrenOf(packPlaces, panelOf).map((p) => p.entryId)] : [];
-  const panelKey = panelOf ? `${panelOf.packId}:${panelIds.join(',')}` : '';
-  const [panelLines, setPanelLines] = useState<{ key: string; lines: Map<string, string> } | null>(null);
+  // A read of the pack's lines, tables or watch that failed says so with Try again (#969): each try reads them again.
+  const [packTry, setPackTry] = useState(0);
+  const retryPack = () => setPackTry((n) => n + 1);
+  const panelKey = panelOf ? `${panelOf.packId}:${panelIds.join(',')}#${packTry}` : '';
+  const [panelLines, setPanelLines] = useState<{ key: string; lines: Map<string, string> | CouldNotRead } | null>(null);
   useEffect(() => {
     if (!panelKey || !panelOf) return;
     let live = true;
@@ -254,7 +261,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and the places
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack, the places and the try
   }, [db, panelKey]);
   // The map (S13): a spot no map names shows the map of the place it is in, named over the pop-up's title.
   const upTrail = (entryId: string) => {
@@ -281,8 +288,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const facts = readEntry ? readPlaceFacts(readEntry.data) : null;
 
   // The place's tables (the Tables card).
-  const tableKey = facts && place?.pack ? `${place.pack.packId}:${facts.tableIds.join(',')}` : '';
-  const [tables, setTables] = useState<{ key: string; tables: Map<string, ReadTable> } | null>(null);
+  const tableKey = facts && place?.pack ? `${place.pack.packId}:${facts.tableIds.join(',')}#${packTry}` : '';
+  const [tables, setTables] = useState<{ key: string; tables: Map<string, ReadTable> | CouldNotRead } | null>(null);
   useEffect(() => {
     if (!tableKey || !facts || !place?.pack) return;
     let live = true;
@@ -290,31 +297,33 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and the tables
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack, the tables and the try
   }, [db, tableKey]);
-  const loadedTables = tables?.key === tableKey ? tables.tables : null;
+  const tablesRead = tables?.key === tableKey ? tables.tables : null;
+  const loadedTables = couldNotRead(tablesRead) ? null : tablesRead;
 
   // The watch's stat block by name (trb-1: the box as the place facts draw it), for a town's card.
-  const watchKey = facts?.watch?.statBlockId && place?.pack ? `${place.pack.packId}:${facts.watch.statBlockId}` : '';
-  const [watchName, setWatchName] = useState<{ key: string; name: string } | null>(null);
+  const watchKey = facts?.watch?.statBlockId && place?.pack ? `${place.pack.packId}:${facts.watch.statBlockId}#${packTry}` : '';
+  const [watchName, setWatchName] = useState<{ key: string; name: string | CouldNotRead } | null>(null);
   useEffect(() => {
     if (!watchKey || !facts?.watch || !place?.pack) return;
     let live = true;
-    // A read that throws reads as one that failed: the box without the stat block's name, never waiting for it.
+    // A read that throws reads as one that failed: the box without the stat block's name and the warning line, never
+    // waiting for it.
     void loadStatBlockName(db, place.pack.packId, facts.watch.statBlockId).then(
       (name) => live && setWatchName({ key: watchKey, name }),
-      () => live && setWatchName({ key: watchKey, name: '' }),
+      () => live && setWatchName({ key: watchKey, name: { kind: 'couldNotRead' } }),
     );
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and the stat block
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack, the stat block and the try
   }, [db, watchKey]);
   const [openTable, setOpenTable] = useState<ReadTable | null>(null);
 
   // Each spot's one line ("Spots here").
-  const spotKey = current && spots.length > 0 ? `${current.packId}:${spots.map((s) => s.entryId).join(',')}` : '';
-  const [spotLines, setSpotLines] = useState<{ key: string; lines: Map<string, string> } | null>(null);
+  const spotKey = current && spots.length > 0 ? `${current.packId}:${spots.map((s) => s.entryId).join(',')}#${packTry}` : '';
+  const [spotLines, setSpotLines] = useState<{ key: string; lines: Map<string, string> | CouldNotRead } | null>(null);
   useEffect(() => {
     if (!spotKey || !current) return;
     let live = true;
@@ -326,9 +335,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and the spots
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack, the spots and the try
   }, [db, spotKey]);
-  const lines = spotLines?.key === spotKey ? spotLines.lines : null;
+  const spotRead = spotLines?.key === spotKey ? spotLines.lines : null;
+  const lines = couldNotRead(spotRead) ? null : spotRead;
 
   // The place's rules and its own check, and those of the places it sits in (rg-4, mc-51): the card's own place, so
   // reading ahead shows the read place's check and Rules (the head's rule buttons are the party's, and hidden then).
@@ -548,6 +558,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           </li>
         ))}
       </ul>
+      {couldNotRead(spotRead) && <PictureFailed words={LINES_UNREAD} onRetry={retryPack} />}
     </section>
   );
 
@@ -555,7 +566,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const tablesCard = facts && facts.tableIds.length > 0 && (
     <section className="place-page__box" aria-label="Tables">
       <h3 className="place-page__heading">Tables</h3>
-      {loadedTables === null ? (
+      {couldNotRead(tablesRead) ? (
+        <PictureFailed words={TABLES_UNREAD} onRetry={retryPack} />
+      ) : loadedTables === null ? (
         <SkeletonRows rows={Math.min(3, facts.tableIds.length)} label="Loading the tables" />
       ) : found.length === 0 ? (
         <p className="place-page__hint">The tables it names aren't in your packs.</p>
@@ -818,7 +831,13 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </div>
   );
   const watch = inTown ? (facts?.watch ?? null) : null;
-  const watchPart = watch && <PlaceWatchBox watch={watch} fightsAs={watchName?.key === watchKey ? watchName.name : ''} links={factLinks} />;
+  const watchRead = watchName?.key === watchKey ? watchName.name : '';
+  const watchPart = watch && (
+    <>
+      <PlaceWatchBox watch={watch} fightsAs={couldNotRead(watchRead) ? '' : watchRead} links={factLinks} />
+      {couldNotRead(watchRead) && <PictureFailed words={WATCH_UNREAD} onRetry={retryPack} />}
+    </>
+  );
 
   // The card in LA1's order: the trail and the head, the book's text for the GM (until B17), the map at a place that
   // holds Locations, Knowledge and Rules, then (one column) the map and the Locations, Checks here, the pieces, Notes.
@@ -881,7 +900,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         )}
       </div>
       {panelOf && packPlaces && (
-        <LocationsPanel of={panelOf} places={packPlaces} partyAt={current} lines={panelLines?.key === panelKey ? panelLines.lines : null} onRead={readAhead} onClose={() => setPanelOf(null)} />
+        <LocationsPanel of={panelOf} places={packPlaces} partyAt={current} lines={panelLines?.key === panelKey ? panelLines.lines : null} onRead={readAhead} onRetry={retryPack} onClose={() => setPanelOf(null)} />
       )}
       {blocked.sheet}
       {hoards.sheets}
@@ -954,20 +973,24 @@ export function LocationsPanel({
   partyAt,
   lines,
   onRead,
+  onRetry,
   onClose,
 }: {
   of: PackPlace;
   places: readonly PackPlace[];
   /** The party's place (its row is marked and not a tap), or null. */
   partyAt: PackPlace | null;
-  /** Each place's one line, by its pack id; null while they load. */
-  lines: ReadonlyMap<string, string> | null;
+  /** Each place's one line, by its pack id; null while they load; "could not read" when they couldn't be read (#969). */
+  lines: ReadonlyMap<string, string> | CouldNotRead | null;
   onRead: (place: PackPlace) => void;
+  /** Reads the lines again, after a read that failed. */
+  onRetry: () => void;
   onClose: () => void;
 }) {
   const inIt = spotsOf(places, of);
   const here = inIt.find((p) => samePlace(p, partyAt));
-  const row = (p: PackPlace) => <ListRow key={p.entryId} title={numberedName(p.key, p.name)} sub={lines?.get(p.entryId)} onOpen={() => onRead(p)} />;
+  const read = couldNotRead(lines) ? null : lines;
+  const row = (p: PackPlace) => <ListRow key={p.entryId} title={numberedName(p.key, p.name)} sub={read?.get(p.entryId)} onOpen={() => onRead(p)} />;
   return (
     <Dialog label="Locations" over={numberedName(of.key, of.name)} onClose={onClose}>
       <div className="place-page__panel">
@@ -988,6 +1011,7 @@ export function LocationsPanel({
           )}
           {inIt.filter((p) => p !== here).map(row)}
         </RowList>
+        {couldNotRead(lines) && <PictureFailed words={LINES_UNREAD} onRetry={onRetry} />}
       </div>
     </Dialog>
   );

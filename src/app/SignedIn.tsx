@@ -14,6 +14,7 @@ import type { LibraryScreen as LibraryScreenType } from './LibraryScreen.tsx';
 import { lazyScreen } from './lazyScreen.tsx';
 import { clearPendingInvite, pendingInvite } from './pendingInvite.ts';
 import { keptPlace, notePlace, placeRestored } from './placeOnReload.ts';
+import { rememberRoles } from './rolesKept.ts';
 import { registry } from './services.ts';
 import { CampaignLog } from './campaignLog.tsx';
 import { Messaging } from './Messages.tsx';
@@ -81,7 +82,10 @@ export function SignedIn({
     Promise.all([loadCurrentUser(db), loadMyProfile(db, userId)])
       .then(([user, profile]) => {
         if (!current) return;
-        if (user && profile) setLoaded({ user, profile });
+        if (user && profile) {
+          rememberRoles(user);
+          setLoaded({ user, profile });
+        }
         else setFailed(true);
       })
       .catch(() => {
@@ -186,14 +190,20 @@ function Home({
     // A campaign just created or joined isn't in the roles loaded at sign-in yet; commands need it there.
     if (user.roles[campaign.id] === undefined) {
       const fresh = await loadCurrentUser(db).catch(() => null);
-      if (fresh) setUser(fresh);
+      if (fresh) {
+        rememberRoles(fresh);
+        setUser(fresh);
+      }
     }
     setView({ kind: then, campaign });
   };
   // Retiring or bringing back a campaign: commands need the new state, and the campaign's screens show it.
   const retiredChanged = async (campaign: OpenCampaign, retiredAt: string | null) => {
     const fresh = await loadCurrentUser(db).catch(() => null);
-    if (fresh) setUser(fresh);
+    if (fresh) {
+      rememberRoles(fresh);
+      setUser(fresh);
+    }
     setView({ kind: 'campaign', campaign: { ...campaign, retiredAt } });
   };
 

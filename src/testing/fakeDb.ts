@@ -137,6 +137,15 @@ export interface FakeWorld {
   failTable(table: keyof FakeWorld['tables'], message: string | null): void;
 }
 
+/**
+ * A read of the stand-in in the middle of its chain, as a test that fails one read of a table (not the whole table, as
+ * `failTable` does) sees it: `failing` makes this request fail, the same failure `failTable` gives (#905's left-over lines).
+ */
+export interface FailingRead {
+  in(column: string, values: unknown[]): FailingRead;
+  failing(error: { message: string }): FailingRead;
+}
+
 export function createFakeDb(): FakeWorld {
   let nextId = 1;
   const newId = (prefix: string) => `${prefix}-${nextId++}`;

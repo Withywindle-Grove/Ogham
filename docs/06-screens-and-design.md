@@ -393,7 +393,7 @@ The app's own text for the M4b gate builds. `{braces}` are filled by the app; se
 | …when the pack blocks all casting | Chainmail stops your casting · Undo |
 | Light burnt out | Torch burnt out · Light another (no Undo: undo the turn from the log) |
 | Buy it, in town (tn-1, TW4a) | Wren bought a coil of rope. Its cost, 1 heron, is not spent yet. · Spend 1 heron · Undo (no Spend when the cost is not the setting's coins, or 0) |
-| A place's picture that fails to load (l5-4, l5-5; page 52; loop 5b, piece L, #270; built: `PictureFailed`, `src/app/PlaceCard.tsx:375`) | The picture couldn't load. · Try again (no Undo; the same line for a failed link and a failed file, for the GM and a player) |
+| A place's picture that fails to load (l5-4, l5-5; page 52; loop 5b, piece L, #270; built: `PictureFailed`, `src/app/PlaceCard.tsx:375`; its `words` also say a failed read of the pack on the GM's place page, #969: the places' lines in Locations and the Locations panel, the tables, the watch's stat block, `LINES_UNREAD`, `TABLES_UNREAD`, `WATCH_UNREAD` in `src/app/GmPlacePage.tsx`) | The picture couldn't load. · Try again (no Undo; the same line for a failed link and a failed file, for the GM and a player) |
 
 **Empty states (Ogham)**
 

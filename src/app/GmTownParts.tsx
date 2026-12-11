@@ -17,7 +17,7 @@ import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
-import { loadPackPlaces, loadReadablePlaceEntry, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
+import { couldNotRead, loadPackPlaces, loadReadablePlaceEntry, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
 import { placeOf, placesInTown, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { changedPlace, entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { loadShopPlaces, openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
@@ -82,7 +82,7 @@ function useTownList(db: Db, campaignId: string, place: Place, rules: TownRules 
       const shops = pack && inside.length > 0 ? await loadShopPlaces(db, link.packId) : new Set<string>();
       if (!pack || !shops) return live && setRead({ at, read: 'failed' });
       const lines = inside.length > 0 ? await loadPlaceLines(db, link.packId, inside.map((p) => p.entryId)) : new Map<string, string>();
-      if (live) setRead({ at, read: { places: inside.length > 0 ? packTownPlaces(inside, shops, lines) : townPlacesOf(rules), pack } });
+      if (live) setRead({ at, read: { places: inside.length > 0 ? packTownPlaces(inside, shops, couldNotRead(lines) ? new Map<string, string>() : lines) : townPlacesOf(rules), pack } });
     })();
     return () => {
       live = false;

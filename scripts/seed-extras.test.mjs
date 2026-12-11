@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { keyFromLabel } from '../src/modules/characters/fields.ts';
 import { readPackJson } from '../src/modules/library/packFile.ts';
+import { settingInPlay } from '../src/modules/library/settingInPlay.ts';
 import { layoutFields } from '../src/modules/library/sheetLayout.ts';
 import { placeLines, planExtras, resolveLines, startingMoneyText, typicalMoney } from './seed-extras.mjs';
 import { fieldValuesFor, planPack } from './seed-plan.mjs';
@@ -17,9 +18,14 @@ const pack = (() => {
   return read.pack;
 })();
 
-/** The campaign's setting as the screens read it, built from the pack's own entries. */
+/**
+ * The campaign's setting as the screens read it, built from the pack's own entries by the app's own reader (#969: no
+ * setting is built by hand), with these stored choices for the pack's options.
+ */
 const entries = pack.entries.map((e, i) => ({ ...e, entryId: `entry-${i}`, packId: 'pack-1' }));
-const setting = { all: entries, items: entries.filter((e) => e.kind === 'item'), rulesSets: entries.filter((e) => e.kind === 'rulesSet').map((e) => e.data) };
+const settingWith = (choices) =>
+  settingInPlay([{ id: 'link-1', campaignId: 'c', packId: 'pack-1', name: 'Fixture', shortName: 'Fixture', version: '1', kind: 'setting', optionChoices: choices, priority: 1, overrides: {}, campaignHomebrew: false }], entries, {});
+const setting = settingWith({});
 
 /** The campaign's fields as "Use this sheet layout" makes them (a list with no choices and no plain list id is text). */
 const fieldDefs = layoutFields(pack.entries).map((f, order) => {
@@ -31,7 +37,7 @@ const fieldDefs = layoutFields(pack.entries).map((f, order) => {
 
 const campaigns = planPack(pack).campaigns;
 /** The setting with the options this campaign has in play (weapon rules read them from the attached pack). */
-const settingFor = (campaign) => ({ ...setting, itemCategories: new Map(), packs: [{ packId: 'pack-1', optionChoices: campaign.choices }] });
+const settingFor = (campaign) => settingWith(campaign.choices);
 const planFor = (campaign, className) => {
   const character = campaign.characters.find((c) => c.className === className);
   const { values } = fieldValuesFor(pack.entries, character);

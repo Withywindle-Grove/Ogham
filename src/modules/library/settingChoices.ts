@@ -122,18 +122,17 @@ export function groupChoice(setting: { readonly ruleGroups: readonly RuleGroup[]
 
 /**
  * The settled choices a screen reads (spec setting-in-play, SP3): the setting's own `choices`, cross-pack keys included,
- * as every entry of `all` was read; for a setting built by hand without them, the same reading from its entries. No
- * screen settles the choices again on raw arrays.
+ * as every entry of `all` was read. Every setting has them, a fixture's too (#969: no reading again from its entries).
+ * No screen settles the choices again on raw arrays.
  */
-export const settledChoices = (setting: Parameters<typeof choicesInPlay>[0] & { readonly choices?: Readonly<Record<string, string>> }): Readonly<Record<string, string>> =>
-  setting.choices ?? choicesWithPackKeys(setting);
+export const settledChoices = (setting: { readonly choices: Readonly<Record<string, string>> }): Readonly<Record<string, string>> => setting.choices;
 
 /**
  * One attached pack's own option's choice in play, read from the settled choices (SP7, #845): under its bare id when
  * that pack's copy is the one the bare id reads, else under its pack's keys (`ruleChoiceKeys`, cl-1). Undefined when
  * the settled choices hold none for it (an option that extends another, a pack not attached).
  */
-export function packChoiceOf(setting: Parameters<typeof settledChoices>[0], optionId: string, packId: string): string | undefined {
+export function packChoiceOf(setting: Parameters<typeof settledChoices>[0] & Parameters<typeof ruleChoiceKeys>[0], optionId: string, packId: string): string | undefined {
   const settled = settledChoices(setting);
   return ruleChoiceKeys(setting, optionId, packId)
     .map((key) => settled[key])

@@ -206,10 +206,16 @@ async function hiddenParts(
 
 /**
  * Entries a database function sent (campaign_library) with their hidden part laid over, as `readEntries` does for its
- * own rows. Null if the hidden parts could not be read.
+ * own rows. Null if the hidden parts could not be read. For a reader who plays in the campaign read for (`asPlayer`),
+ * the hidden part is not asked for (#969): a player holds none, so the rows are whole as they came and the second
+ * request is skipped.
  */
-export async function withHiddenParts<T extends { id: string; packId: string; data: Record<string, unknown> }>(db: Db, rows: T[]): Promise<(Omit<T, 'data'> & { data: WholeData })[] | null> {
-  if (rows.length === 0) return rows;
+export async function withHiddenParts<T extends { id: string; packId: string; data: Record<string, unknown> }>(
+  db: Db,
+  rows: T[],
+  { asPlayer = false }: { asPlayer?: boolean } = {},
+): Promise<(Omit<T, 'data'> & { data: WholeData })[] | null> {
+  if (rows.length === 0 || asPlayer) return rows;
   const hidden = await hiddenParts(db, rows, undefined);
   if (hidden.kind === 'couldNotRead') return null;
   return laidOver(rows, hidden.parts);

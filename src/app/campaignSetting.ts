@@ -11,6 +11,7 @@ import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadSeenRev, 
 import { onPackUpdated } from '../modules/library/packUpdated.ts';
 import { settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
+import { playsIn } from './rolesKept.ts';
 
 const kept = new Map<string, Promise<CampaignSetting | null>>();
 /**
@@ -74,7 +75,7 @@ async function readThroughStore(db: Db, userId: string, campaignId: string): Pro
   const copies = await readStoredPacks(userId, campaignId);
   const current = (pack: CampaignPack) => copies.find((copy) => copy.packId === pack.packId && copy.contentRev === (pack.contentRev ?? 0) && copy.seenRev === seenRev);
   const stale = packs.filter((pack) => !current(pack)).map((pack) => pack.packId);
-  const downloaded = stale.length > 0 ? await loadCampaignEntries(db, campaignId, stale) : [];
+  const downloaded = stale.length > 0 ? await loadCampaignEntries(db, campaignId, stale, undefined, playsIn(userId, campaignId)) : [];
   if (!downloaded) return null;
   const savedAt = new Date().toISOString();
   // Stored as received, by pack, under the stamps read before the download (a change in between moves a stamp, so

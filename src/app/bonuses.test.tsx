@@ -14,11 +14,10 @@ import { explainFigure } from '../modules/characters/explain.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { traitEntry } from '../modules/characters/listEntries.ts';
 import { savesOf, type WornGear } from '../modules/characters/play.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterAcBonuses, characterFigures, creationAcParts, withCreationAc } from './fromSetting.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 
@@ -45,7 +44,6 @@ afterEach(() => {
 
 // An invented setting: ascending AC 10 unarmoured, two saves, a kindred with a coat that helps when lightly armoured
 // and a save bonus, a class whose AC bonus grows by level and that has its own save bonus.
-const resolved = (kind: string, data: Record<string, unknown>): ResolvedEntry => ({ kind, packEntryId: String(data.id), name: String(data.name ?? data.id), data, packId: 'pack-burr' }) as unknown as ResolvedEntry;
 const rules = { id: 'burr-rules', attack: { unarmouredAC: 10, style: 'ascending' }, saveCategories: [{ key: 'R', name: 'Rot' }, { key: 'M', name: 'Mire' }] };
 const thistleKin = {
   id: 'thistle-kin',
@@ -65,7 +63,9 @@ const hedgeAbbot = {
   abilities: [{ name: 'Armour of thorns', note: 'AC bonus by level.' }, { name: 'Vigil', note: 'Wakes at any sound.', fromLevel: 3 }, { name: 'Lantern rite', note: 'Only with the lantern option.', option: 'burr-lanterns' }],
 };
 const hook = { id: 'burr-saves', kind: 'fill', when: 'levelUp', from: 'classProgression', target: 'saves' };
-const setting = { packs: [], ruleGroups: [], rulesSets: [rules], all: [resolved('race', thistleKin), resolved('class', hedgeAbbot), resolved('hook', hook)] } as unknown as CampaignSetting;
+const settingOf = (rulesSet: Record<string, unknown>, race: Record<string, unknown>, klass: Record<string, unknown>) =>
+  settingOfEntries([entryOf('rulesSet', rulesSet), entryOf('race', race), entryOf('class', klass), entryOf('hook', hook)]);
+const setting = settingOf(rules, thistleKin, hedgeAbbot);
 const acField: FieldDefinition = { id: 'field-ac', campaignId: 'c', key: 'ac', label: 'AC', type: 'number', choices: [], group: 'Combat', order: 0, showOnCard: false, hidden: false, fill: 'ac', required: false, from: null };
 const character = (level: number) => ({ level, fields: {}, creation: { scores: {} }, classRef: 'hedge-abbot', raceRef: 'thistle-kin' });
 const wearing = (type: string | null): WornGear[] => [{ name: 'Bark coat', slot: 'armour', armour: type ? { base: 12, type } : { base: 12 } }];
@@ -125,7 +125,7 @@ describe('AC bonuses from the kindred and the class (cs-7)', () => {
 
   // Purpose: with descending AC the bonuses take AC down, as every other bonus does.
   it('takes the bonuses off with descending AC', () => {
-    const down = { ...setting, rulesSets: [{ ...rules, attack: { unarmouredAC: 9, style: 'descending' } }] } as CampaignSetting;
+    const down = settingOf({ ...rules, attack: { unarmouredAC: 9, style: 'descending' } }, thistleKin, hedgeAbbot);
     const worked = characterFigures(down, character(1), [acField]).ac([]);
     expect(worked.value).toBe(6);
     expect(worked.lines).toContain('Hedge Abbot at level 1: −2');
@@ -133,7 +133,7 @@ describe('AC bonuses from the kindred and the class (cs-7)', () => {
 
   // Purpose: a situational bonus is named in the breakdown but never counted.
   it('names a situational bonus without counting it', () => {
-    const vsLarge = { ...setting, all: [resolved('race', { ...thistleKin, acBonus: { value: 2, when: 'vs Large' } }), resolved('class', { ...hedgeAbbot, progression: [] }), resolved('hook', hook)] } as unknown as CampaignSetting;
+    const vsLarge = settingOf(rules, { ...thistleKin, acBonus: { value: 2, when: 'vs Large' } }, { ...hedgeAbbot, progression: [] });
     const worked = characterFigures(vsLarge, character(1), [acField]).ac([]);
     expect(worked.value).toBe(10);
     expect(worked.lines).toContain('Thistle kin: +2 vs Large, counted at the table');

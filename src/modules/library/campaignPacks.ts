@@ -211,6 +211,8 @@ export async function loadCampaignEntries(
   packIds?: readonly string[],
   /** The wait before another try of a page; the tests wait no time. */
   wait: (ms: number) => Promise<void> = sleep,
+  /** true when the reader plays in this campaign (#969): a player holds no hidden part, so none is asked for. */
+  asPlayer = false,
 ): Promise<CampaignEntry[] | null> {
   let ids = packIds ? [...packIds] : null;
   if (!ids) {
@@ -239,10 +241,11 @@ export async function loadCampaignEntries(
     if (page.data.length < LIBRARY_PAGE) break;
     after = page.data[page.data.length - 1]!.id;
   }
-  // The GM gets items' hidden fields back; players never receive them. Which entries are kept, marked removed (#316),
-  // comes with each row (spec review, finding 9): a plain read of the entries hides an item that starts unidentified
-  // from a player, whose face campaign_library sends, so its mark came from there or not at all.
-  const whole = await withHiddenParts(db, data.map((row) => ({ ...row, packId: row.pack_id, data: (row.data ?? {}) as Record<string, unknown> })));
+  // The GM gets items' hidden fields back; players never receive them, and a player's device doesn't ask (#969). Which
+  // entries are kept, marked removed (#316), comes with each row (spec review, finding 9): a plain read of the entries
+  // hides an item that starts unidentified from a player, whose face campaign_library sends, so its mark came from there
+  // or not at all.
+  const whole = await withHiddenParts(db, data.map((row) => ({ ...row, packId: row.pack_id, data: (row.data ?? {}) as Record<string, unknown> })), { asPlayer });
   if (!whole) return null;
   return whole.map((row) => ({
     entryId: row.id,
