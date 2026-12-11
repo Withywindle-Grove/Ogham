@@ -60,7 +60,8 @@ export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOff
   return {
     oneOffs: lines.filter((l) => l.approval === 'pending').length,
     bases: lines.filter((l) => l.approval !== 'pending' && waitingForBase(l)).length,
-    requests: requests?.length ?? 0,
+    // The caller's ask is answered on Scene, beside the time strip (CallerAsks.tsx; sl-1, #911).
+    requests: (requests ?? []).filter((r) => r.kind !== 'moveOn').length,
   };
 }
 
@@ -153,7 +154,8 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
   }, [db, user.id, campaign.id, logVersion]);
 
   const loadWaitingRequests = useCallback(async () => {
-    const list = (await loadRequests(db, campaign.id, { waiting: true })) ?? [];
+    // The caller's ask is its own item, on Scene beside the time strip (CallerAsks.tsx; sl-1, #911), never a request card.
+    const list = ((await loadRequests(db, campaign.id, { waiting: true })) ?? []).filter((r) => r.kind !== 'moveOn');
     const ids = [...new Set(list.flatMap((r) => [r.actorId, ...(r.kind === 'secretActivity' ? (readSecretActivityPrompt(r.prompt)?.actorIds ?? []) : [])]).filter((id): id is string => id !== null))];
     const [names, setting] = await Promise.all([loadRequestNames(db, ids), list.length ? loadCampaignSetting(db, user.id, campaign.id) : Promise.resolve(null)]);
     // The doom table a failed escape roll opens: from the pack's rule, on the GM's side (never in the request).

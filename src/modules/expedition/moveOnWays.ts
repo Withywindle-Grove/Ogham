@@ -226,6 +226,7 @@ export interface MoveOnRead {
    * the item's name and who in the party carries it (`loadKeysHeld`). A key no pack has is missing here.
    */
   keys: Map<string, KeyHeld>;
+  /** Each route's row id to its pack id: the caller's ask names its way by the players' row id (sl-1, #911). */ routeRows: Map<string, string>;
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -395,5 +396,5 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const farChains = chainOfId(farIds, throughIds.length);
   // No way back to a landing place (fx3-1): a far end that is its Area's arrival place, left, is not offered at all.
   for (const id of leftLandingsOf(farChains, left ?? new Set())) [farEnds, farChains, players].forEach((m) => m.delete(id));
-  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: ways.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys };
+  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: ways.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys, routeRows: new Map(whole.map((r) => [r.id, r.packEntryId])) };
 }
