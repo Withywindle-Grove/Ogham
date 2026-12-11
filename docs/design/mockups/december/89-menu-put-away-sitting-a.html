@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 89, the menu column put away (issue 1127), sitting A. Drawn 2026-12-11; not yet approved.</title>
+<style>
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight:600; }
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on page 79. The only
+     sizes that are not tokens are the drawn devices' own screens (--device-*), the drawing's frame. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px; --text-48:48px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --weight-heading:600; --weight-bold:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px; --line-body:1.5; --line-heading:1.2;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-hp:56px; --gutter:var(--space-4);
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%);
+    --device-tablet-w:1180px; --device-small-w:1024px; --device-h:760px;
+  }
+  .light, :root { --info:#2F5D7C; --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --danger:#9B1C1C; --warning:#7A4A00; --button-fill:#F3E6C9; }
+  .dark { --info:#8DB4D0; --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#807564; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --danger:#F08A7E; --warning:#F2D46B; --button-fill:#3F3423; }
+
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:1180px; background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); }
+  .frame { display:inline-block; margin-bottom:var(--space-5); }
+
+  .scr { box-sizing:border-box; width:var(--device-tablet-w); height:var(--device-h); overflow:hidden; background:var(--page); color:var(--ink); padding:var(--space-4) var(--space-5); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .scr.w1024 { width:var(--device-small-w); }
+  /* the top bar */
+  .topb { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); margin-bottom:var(--space-4); }
+  .bk { color:var(--accent); text-decoration:underline; font-size:var(--text-14); white-space:nowrap; }
+  .tt { flex:1; text-align:center; font-family:var(--font-heading); font-weight:var(--weight-heading); font-size:var(--text-20); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ico { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--ink); }
+  /* NEW: the tabs in the top bar while the menu is put away */
+  .bartabs { display:flex; align-items:center; gap:var(--space-2); padding-right:var(--space-3); margin-right:var(--space-1); border-right:var(--line-hair) solid var(--rule); }
+  .bartabs .gripzone { margin-right:var(--space-2); }
+  .tab { box-sizing:border-box; width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; border-radius:var(--radius); color:var(--muted); }
+  .tab.on { background:var(--selected); outline:var(--line-control) solid var(--selected-edge); color:var(--accent); }
+  /* the grip (lr-4's look: 24 by 44 lozenge, Surface fill, Control edge, arrow in Ink) inside a 44 by 44 tap zone */
+  .gripzone { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; position:relative; }
+  .grip { box-sizing:border-box; width:var(--space-5); height:var(--tap); border:var(--line-control) solid var(--control); border-radius:var(--radius-pill); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:var(--text-14); color:var(--ink); }
+  .ring44 { position:absolute; inset:0; outline:var(--line-hair) dashed var(--info); border-radius:var(--radius); }
+
+  /* the body: column + page */
+  .body { display:flex; gap:var(--space-5); height:calc(100% - var(--tap) - var(--space-4)); }
+  .col { position:relative; flex:none; display:flex; flex-direction:column; gap:var(--space-2); padding-right:var(--space-4); border-right:var(--line-hair) solid var(--rule); }
+  .col .row1 { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap); padding:0 var(--space-3); border-radius:var(--radius); color:var(--muted); }
+  .col .row1.on { background:var(--selected); outline:var(--line-control) solid var(--selected-edge); color:var(--accent); font-weight:var(--weight-bold); }
+  .col .handle { position:absolute; right:calc(var(--space-5) / -2); top:200px; }
+  .page { flex:1; min-width:0; display:grid; grid-template-columns:1fr 1fr; gap:var(--space-5); align-content:start; }
+  .pcol { display:flex; flex-direction:column; gap:var(--space-3); min-width:0; }
+  .head { grid-column:1 / 3; display:grid; grid-template-columns:1fr 1fr; gap:var(--space-5); align-items:center; }
+  .who { display:flex; align-items:center; gap:var(--space-3); }
+  .av { width:80px; height:80px; border-radius:50%; border:var(--line-hair) solid var(--ink); display:flex; align-items:center; justify-content:center; font-family:var(--font-heading); font-size:var(--text-30); color:var(--accent); background:var(--surface); flex:none; }
+  .cond { width:var(--space-7); height:var(--space-7); border-radius:50%; border:3px solid var(--control); flex:none; }
+  .notice { border:var(--line-hair) solid var(--rule); background:var(--sheet); border-radius:var(--radius); min-height:var(--space-7); display:flex; align-items:center; padding:0 var(--space-4); color:var(--muted); gap:var(--space-3); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3); }
+  .tile { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-3); display:flex; flex-direction:column; gap:var(--space-1); min-width:0; }
+  .tile.out { background:var(--sheet); outline:var(--line-hair) solid var(--ink); }
+  .tl { font-size:var(--text-14); color:var(--muted); }
+  .tv { font-family:var(--font-heading); font-size:var(--text-30); line-height:var(--line-heading); font-weight:var(--weight-heading); }
+  .tv.big { font-size:var(--text-48); }
+  .sub { font-size:var(--text-14); color:var(--muted); }
+  .hpr { display:flex; align-items:center; gap:var(--space-2); }
+  .btn { box-sizing:border-box; min-height:var(--tap); min-width:var(--tap-hp); padding:0 var(--space-3); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); background:var(--button-fill); border:var(--line-control) solid var(--control); border-radius:var(--radius); box-shadow:var(--shadow-button); font-weight:var(--weight-bold); font-size:var(--text-14); color:var(--ink); }
+  .btn.hp { width:var(--tap-hp); height:var(--tap-hp); font-size:var(--text-20); }
+  .seg { display:flex; gap:var(--space-1); }
+  .seg i { flex:1; height:var(--space-2); background:var(--ink); border-radius:2px; }
+  .seg i.off { background:var(--sheet); outline:var(--line-hair) solid var(--ink); }
+  .mini { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--space-2); }
+  .mini div { background:var(--sheet); border-radius:var(--radius); text-align:center; padding:var(--space-2); font-size:var(--text-14); }
+  .mini b { display:block; font-size:var(--text-20); }
+  .mini.five { grid-template-columns:repeat(5,1fr); }
+  .new { outline:var(--line-selected) dashed var(--info); outline-offset:var(--space-1); }
+  .meas { font-size:var(--text-14); color:var(--info); font-weight:var(--weight-bold); }
+  .scr.crop { height:auto; }
+  .tab.lit { color:var(--warning); background:radial-gradient(circle, color-mix(in srgb, var(--warning) 22%, transparent) 0 40%, transparent 70%); }
+  .retired { display:inline-flex; align-items:center; gap:var(--space-1); min-height:var(--tap); padding:0 var(--space-2); color:var(--warning); font-weight:var(--weight-bold); font-size:var(--text-14); }
+  .scenecard { background:var(--surface); border-radius:var(--radius-card); padding:var(--space-4); display:flex; align-items:flex-start; gap:var(--space-4); }
+  .eyebrow { font-family:var(--font-heading); font-size:var(--text-14); color:var(--muted); font-variant:small-caps; }
+  .btn.accent { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-size:var(--text-20); padding:0 var(--space-5); }
+</style>
+<script src="icons/icons.js"></script>
+</head>
+<body>
+<h1>Page 89: the menu put away (issue 1127)</h1>
+<div class="note">
+  <p><b>What Francis asked (sitting C of the look of the app, three times):</b> put the column of tab icons away completely, so the open tab has the full width.</p>
+  <p><b>The proposal:</b> the column has two states on a landscape tablet and a PC: <b>open</b> (icons and names) and <b>put away</b>. Put away, the column is gone; the tab icons move into the top bar, at the left. Changing tab is still one tap. The grip at the far left of the bar brings the column back. The choice is kept on the device, as the fold is today (mn-1: a new device starts put away).</p>
+  <p><b>Built today:</b> open, or folded to an icon column about 70 px wide with the grip on its edge (lr-4). Put away replaces the folded state. Blue dashed outlines mark what is new.</p>
+  <p><b>Phone and portrait tablet:</b> no change. They have tabs at the bottom or the top and no column.</p>
+</div>
+
+<h2>89-1: put away, tablet landscape 1180, light</h2>
+<div id="f1"></div>
+<h2>89-1-dark: the same, dark</h2>
+<div id="f1d"></div>
+<h2>89-2: the column brought back (one tap on the grip), tablet 1180, light</h2>
+<div id="f2"></div>
+<h2>89-3: put away at 1024: the hit points row now fits</h2>
+<div id="f3"></div>
+
+<h2>89-4: the GM's Scene, put away (tablet 1180, light), and a retired campaign</h2>
+<div id="f4"></div>
+<div class="note">
+  <p><b>The GM's folded column today</b> (layout harness, 1180) holds the campaign's sigil (a tap opens the column), then Scene, Players (glowing when something waits) and Rules. Put away: the sigil goes, because ▶ does the same job and the campaign's name heads the Scene card. Players keeps its glow in the bar. A retired campaign's mark (lock and "Retired", its pop-up with Bring back, mn-2) moves into the bar after the tabs.</p>
+</div>
+
+<h2>Critique (impeccable critique, Operate mode)</h2>
+<div class="note">
+  <p><b>Scores (0 to 4):</b> system status 3 · the player's words 3 · control and freedom 4 · consistency 3 · error prevention 4 · recognition over recall 3 · efficiency 4 · minimal design 4 · error recovery 4 · help 2. <b>Total 34 of 40.</b></p>
+  <p><b>What works:</b> the open tab gains the whole width; changing tab stays one tap; nothing new to learn for a phone player, whose tabs are icons too; putting it away is undone by one tap.</p>
+  <ol>
+    <li><b>The grip reads as a fourth tab</b> (89-1): it sits in the same row, same height. Fix, drawn: its lozenge shape and 8 px more space before the first tab. (polish)</li>
+    <li><b>Icons without names</b> in the bar: a first-time player may not know the crown is Player. The names are one tap away (the grip), and the phone already shows icons only. Fix if wanted: a long press shows the tab's name. (clarify)</li>
+    <li><b>The back link sits close to the tabs</b>: the hairline helps; at 1024 the title has less room. Fix, drawn: 16 px after the hairline. (layout)</li>
+    <li><b>The grip moves</b>: from the column's edge (open) to the bar's left end (put away). The arrow's direction tells which way it goes. Accept. (none)</li>
+    <li><b>Help</b>: no words say what the grip does; its screen-reader name does. No explainer text, by Francis's rule. Accept. (none)</li>
+  </ol>
+  <p><b>Personas walked:</b> GM at 1180 switching Scene and Players mid-fight (one tap, no change); first-time player at 1024 (finds tabs by icon; names via the grip); screen-reader user (grip named with aria-expanded; tabs named, aria-current).</p>
+</div>
+
+<h2>Self-review</h2>
+<div class="note">
+  <ul>
+    <li><b>Targets:</b> grip zone and each tab are 44 by 44, with 8 px between. The grip keeps lr-4's look (24 by 44 lozenge in a 44 px zone).</li>
+    <li><b>Names for screen readers:</b> the grip is "Show the menu" (aria-expanded false) when put away, "Put the menu away" (aria-expanded true) when open. Each bar tab keeps its name ("Player", "Scene", "Pack"); the open tab has aria-current="page"; a tab with something waiting keeps its badge and its words ("Players: 1 to approve").</li>
+    <li><b>Waiting marks:</b> a lit tab (the GM's Players glow) and a badge show on the bar icon as on the phone's tab bar. Not drawn here.</li>
+    <li><b>Most tabs:</b> four (Player, Scene, Magic, Pack). Four tabs plus the grip take about 230 px. At 1024 the bar still holds the back link and the title; a longer title cuts with an ellipsis.</li>
+    <li><b>Long names:</b> the title cuts with an ellipsis; the back link keeps its full text as today.</li>
+    <li><b>Contrast:</b> unchanged tokens. Measured: the open tab, Accent on Selected, 8.6 to 1 light, 4.6 to 1 dark. Muted icons on Page: 6.8 to 1 light, 8.3 to 1 dark. The grip edge, Control on Page, 3.6 to 1 light, 4.2 to 1 dark.</li>
+    <li><b>Colour alone:</b> the open tab also has an edge, not only a fill.</li>
+    <li><b>Not checked:</b> the GM's place page and Scene at 1024; the drag gesture (lr-4's sideways drag still opens and puts away).</li>
+  </ul>
+</div>
+
+<script>
+// The app's own tab icons (src/ui/icons.tsx: crown, scene, sack), stroked in the current colour.
+const svg = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const crown = () => svg('<path d="M4 17l1-10 4 4 3-6 3 6 4-4 1 10z"/><path d="M4 20h16"/>');
+const fire = () => svg('<path d="M12 3c2 3 4 4.5 4 7.5a4 4 0 0 1-8 0c0-1.6.8-2.8 1.8-3.8.2 1.4.9 2.3 1.7 2.8C11 7.5 11.2 5.2 12 3z"/><path d="M4 20l16-4M20 20L4 16"/>');
+const sack = () => svg('<path d="M9 8h6l3 4c2 3 1 8-6 8s-8-5-6-8z"/><path d="M9 8L8 4h8l-1 4"/>');
+const bookI = '<span class="ico">' + svg('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/>') + '</span>';
+const mailI = '<span class="ico">✉︎</span>';
+const moreI = '<span class="ico" aria-label="More">⋯</span>';
+const grip = (arrow, ring) => `<span class="gripzone" role="button" aria-label="${arrow === '▶︎' ? 'Show the menu' : 'Put the menu away'}"><span class="grip">${arrow}</span>${ring ? '<span class="ring44"></span>' : ''}</span>`;
+
+function topbar(putAway) {
+  const tabs = putAway
+    ? `<span class="bartabs new">${grip('▶︎', false)}<span class="tab on" aria-label="Player" aria-current="page">${crown()}</span><span class="tab" aria-label="Scene">${fire()}</span><span class="tab" aria-label="Pack">${sack()}</span></span>`
+    : '';
+  return `<div class="topb">${tabs}<span class="bk">‹ The Storm Lantern Road</span><span class="tt">Brannoch Fenward the Bog folk, Warden</span>${bookI}${mailI}${moreI}</div>`;
+}
+
+function page(narrow) {
+  return `<div class="page">
+    <div class="head">
+      <div class="who"><span class="av">B</span><span class="cond"></span><span class="cond" style="border-color:var(--danger)"></span><span class="cond" style="border-color:var(--info)"></span><span class="cond" style="border-color:var(--ink)"></span></div>
+      <div class="notice">${gi('knight-banner', 22)} No notices</div>
+    </div>
+    <div class="pcol">
+      <div class="grid2">
+        <div class="tile ${narrow ? 'new' : ''}"><span class="tl">Hit points</span><div class="hpr"><span class="tv big">11</span><span class="sub">of 16</span><span style="flex:1"></span><span class="btn hp">−</span><span class="btn hp">+</span></div><div class="seg"><i></i><i></i><i style="background:linear-gradient(90deg,var(--ink) 20%,var(--sheet) 20%);outline:var(--line-hair) solid var(--ink)"></i><i class="off"></i></div>${narrow ? '<span class="meas">Estimate: about 217 px of room, 211 needed for − and + beside the figure (today 186). A 6 px margin: the layout check confirms it.</span>' : ''}</div>
+        <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+          <div class="tile"><span class="tl">Armour class</span><span class="tv">13</span><span class="sub">Nimbleness +1</span></div>
+          <div class="tile"><span class="tl">Attack</span><span class="tv">+1</span><span class="sub">Melee +2, Missile +1</span></div>
+        </div>
+      </div>
+      <div class="tile out"><div class="hpr"><div style="flex:1"><span class="tv" style="font-size:var(--text-20)">Reed spear</span><div class="sub">In hand · <b>d20 +3</b> to hit · <b>d6</b> damage</div></div><span class="btn">${gi('broadsword', 20)} Attack</span></div></div>
+      <div class="grid2">
+        <div class="tile"><b>Storm lantern</b><span class="sub">Lit, 4 turns left. 3 refills left</span></div>
+        <div class="tile"><b>Lantern Warden, level 3</b><span class="sub">3,400 of 6,000 experience</span></div>
+      </div>
+    </div>
+    <div class="pcol">
+      <div class="tile"><span class="tl">Scores · Roll d20: your score or lower succeeds.</span><div class="mini"><div>Muscle<b>15</b>+2</div><div>Nimbleness<b>12</b>+1</div><div>Grit<b>13</b>+1</div><div>Wit<b>10</b>+1</div><div>Lore<b>9</b>+0</div><div>Charm<b>11</b>+3</div></div></div>
+      <div class="tile"><span class="tl">Saves · Roll d20: your save's number or higher succeeds.</span><div class="mini five"><div>Mire<b>11</b></div><div>Drowning<b>12</b></div><div>Fever<b>13</b></div><div>Wisps<b>14</b></div><div>Barrow<b>15</b></div></div></div>
+      <div class="grid2"><div class="tile"><span class="tl">Movement</span><b>120 paces</b><span class="sub">Speed, 40 paces in a fight</span></div><div class="tile"><span class="tl">Encumbrance</span><b>Light</b><span class="sub">260 of 1,200 coins' weight</span></div></div>
+    </div>
+  </div>`;
+}
+
+function column() {
+  return `<div class="col new"><span class="row1 on">${crown()} Player</span><span class="row1">${fire()} Scene</span><span class="row1">${sack()} Pack</span><span class="handle">${grip('◀︎', false)}</span></div>`;
+}
+
+function frame(id, mode, opts) {
+  const cls = `scr ${mode}${opts.narrow ? ' w1024' : ''}`;
+  const inner = opts.open
+    ? `${topbar(false)}<div class="body">${column()}${page(false)}</div>`
+    : `${topbar(true)}<div class="body">${page(opts.narrow)}</div>`;
+  return `<div class="frame" data-frame="${id}"><p class="cap">${id} · ${mode}${opts.narrow ? ' · 1024' : ' · 1180'}</p><div class="${cls}">${inner}</div></div>`;
+}
+
+document.getElementById('f1').innerHTML = frame('89-1', 'light', {});
+document.getElementById('f1d').innerHTML = frame('89-1-dark', 'dark', {});
+document.getElementById('f2').innerHTML = frame('89-2', 'light', { open: true });
+document.getElementById('f3').innerHTML = frame('89-3', 'light', { narrow: true });
+
+const players = () => svg('<circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 19c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M14 14.2c3 .1 6 1.6 6 4.8"/>');
+const scales = () => svg('<path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-3 6h6zM19 7l-3 6h6z"/>');
+const lock = () => svg('<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
+function gmFrame(id, retired) {
+  const bar = `<div class="topb"><span class="bartabs new">${grip('▶︎', false)}<span class="tab on" aria-label="Scene" aria-current="page">${fire()}</span><span class="tab lit" aria-label="Players, 1 waiting: 1 to approve">${players()}</span><span class="tab" aria-label="Rules">${scales()}</span></span>${retired ? `<span class="retired new" role="button">${lock()} Retired</span>` : ''}<span class="bk">‹ Your campaigns</span><span class="tt"></span><span class="ico">✉︎</span>${bookI}${moreI}</div>`;
+  const card = `<div class="scenecard"><div style="flex:1"><div class="eyebrow">The Drowned Marches of the Lantern Coast</div><div class="tv">No session yet</div><div class="sub"><b>Day 1</b>. Set the date</div></div>${retired ? '' : `<span class="btn accent">${fire()} Start</span>`}<span class="ico">⋯</span></div>`;
+  return `<div class="frame" data-frame="${id}"><p class="cap">${id} · light · 1180 · ${retired ? 'a retired campaign' : 'something waits on Players'}</p><div class="scr light crop">${bar}${card}</div></div>`;
+}
+document.getElementById('f4').innerHTML = gmFrame('89-4', false) + gmFrame('89-4-retired', true);
+</script>
+</body>
+</html>
