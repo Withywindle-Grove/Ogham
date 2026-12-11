@@ -200,7 +200,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await open(page, size, scheme, '&coin=1');
         await toPack(page);
         await giveAsh(page, 'refuse');
-        await expect(page.getByRole('alert')).toHaveText("You can't change this now.");
+        await expect(page.getByRole('alert')).toHaveText("Problem: You can't change this now.");
         await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ })).toBeVisible();
         await expect(page.locator('.pack__coin .value-return')).toBeAttached();
