@@ -10,7 +10,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { depthModifier, depthWords, type DungeonExit, type RolledExit } from '../expedition/dungeonExit.ts';
 
-export const REQUEST_KINDS = ['describe', 'escapeRoll', 'secretActivity', 'buy', 'sell', 'lodging', 'askGm'] as const;
+export const REQUEST_KINDS = ['describe', 'escapeRoll', 'secretActivity', 'buy', 'sell', 'lodging', 'askGm', 'moveOn'] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 export type Direction = 'playerAsks' | 'gmAsks';
 export type RequestStatus = 'waiting' | 'answered' | 'withdrawn';
@@ -194,9 +194,12 @@ export function isPartyRequest(r: { requesterId: string | null; direction: Direc
   return r.requesterId === null && r.direction === 'gmAsks' && (r.actorId ?? null) === null;
 }
 
-/** A player's own requests, and the party's: those to show on their Scene (waiting first, then answered, newest first). */
+/**
+ * A player's own requests, and the party's: those to show on their Scene (waiting first, then answered, newest first).
+ * The caller's ask to move on only while it waits: it disappears once the GM moves the party (sl-1, SC1 stories 11, 12).
+ */
 export function mine(requests: readonly Request[], userId: string): Request[] {
-  const own = requests.filter((r) => r.requesterId === userId || isPartyRequest(r));
+  const own = requests.filter((r) => (r.requesterId === userId || isPartyRequest(r)) && !(r.kind === 'moveOn' && r.status !== 'waiting'));
   return [...own.filter((r) => r.status === 'waiting'), ...own.filter((r) => r.status === 'answered')];
 }
 
@@ -274,11 +277,18 @@ export const sendRequest = defineCommand({
   name: 'request.send',
   wrote: (_input, request: Request) => ({ table: 'requests', id: request.id }),
   log: 'simple',
-  target: (input: { character: AskingCharacter; kind: RequestKind; text: string; costText?: string; prompt?: Record<string, unknown> }) => ({
+  target: (input: { character: AskingCharacter; kind: RequestKind; text: string; costText?: string; prompt?: Record<string, unknown>; callerId?: string | null }) => ({
     campaignId: input.character.campaignId,
     ownerUserId: input.character.ownerUserId,
+    kind: input.kind,
+    actorId: input.character.id,
+    callerId: input.callerId ?? null,
   }),
-  allowed: (user: CurrentUser, target: { campaignId: string; ownerUserId: string | null }) => isMember(user, target.campaignId) && target.ownerUserId === user.id,
+  // The caller's ask (sl-1, SC1): only the caller's own player asks to move on, never the GM. The database agrees.
+  allowed: (user: CurrentUser, target: { campaignId: string; ownerUserId: string | null; kind?: RequestKind; actorId?: string; callerId?: string | null }) =>
+    isMember(user, target.campaignId) &&
+    target.ownerUserId === user.id &&
+    (target.kind !== 'moveOn' || (!!target.callerId && target.callerId === target.actorId && !isGm(user, target.campaignId))),
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('send_request', {
