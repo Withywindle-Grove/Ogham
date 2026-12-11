@@ -3221,7 +3221,6 @@ export function SceneTime({
                   const standing = revealOf(card);
                   if (standing) void takeBack(standing);
                 }}
-                onMessage={messaging ? (_card, words) => messaging.open({ kind: 'new', text: words }) : undefined}
                 // A hit with no row picked yet opens its tables again, as the hit's own card did (B2).
                 rollFor={(card) => (hit?.result.id === card.hit.id && tables.size > 0 ? () => setTablesOpen('hit') : null)}
                 noteFor={(card) => (hit?.result.id === card.hit.id ? (hit.line.check?.hit.note ?? null) : null)}

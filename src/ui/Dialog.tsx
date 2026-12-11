@@ -261,6 +261,7 @@ export function Dialog({
   bookHeading = false,
   picture = false,
   over,
+  overNode,
   figure,
   reading = false,
   readingAction,
@@ -312,6 +313,11 @@ export function Dialog({
   picture?: boolean;
   /** A small line over the title, saying whose it is ("Reedmouth" over "The map"; mockup december/01, M3). */
   over?: string;
+  /**
+   * The line over the title drawn as a node, in place of `over`'s words (the encounter run's counter, "Encounter" a
+   * link to the setting's encounter rules; es-3, page 78, 78-1). `over` stays the words the pop-up is named by.
+   */
+  overNode?: ReactNode;
   /**
    * Variant "Figure head" (plan dec-player-figure-sheet, the lead's ruling on ⚑ 2; mockup december/14 frames P7, P7b):
    * a figure's sheet (a save, a score, armour class, attack) carries its number large at the right of the head, level
@@ -534,7 +540,7 @@ export function Dialog({
               </button>
             )
           )}
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} />
+          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
@@ -563,7 +569,7 @@ export function GotItFoot({ onClose, action }: { onClose: () => void; /** A plai
 }
 
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, bookHeading, plain = false }: { label: string; over?: string; bookHeading: boolean; plain?: boolean }) {
+function Title({ label, over, bookHeading, plain = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean }) {
   const title = <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}`}>{label}</h2>;
   if (!over) return title;
   return (
