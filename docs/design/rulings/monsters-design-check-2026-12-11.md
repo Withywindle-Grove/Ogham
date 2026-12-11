@@ -29,7 +29,7 @@ m63-1 to m63-12 stand. Nothing here changes a choice Francis made on 4 Dec.
 
 | Id | The question | Lean | Francis's answer |
 |---|---|---|---|
-| mdc-10 | On a row naming a family, when does Start encounter show? | After a kind is picked: the steps name the other side, and the card already hides Start encounter where the row names no one | pending |
+| mdc-10 | On a row naming a family, when does Start encounter show? | After a kind is picked: the steps name the other side, and the card already hides Start encounter where the row names no one | "After a kind is picked" (card, 11 Dec 03:25 UTC). Ruled: on a row naming a family, Start encounter shows once a kind is picked; before the pick Done is the accent (63-12 A, B) |
 | mdc-11 | Does Add foes… also stand on a card made at a place (EN5)? | Yes: that card has the same Detail rows | pending |
 | mdc-12 | Which pack pass writes `statBlockOneOf`, `hitDiceChoices` and `monsterHitDie` into the private pack? | Pack pass 2: pack pass 1's brief is final, and piece A must merge first | pending |
 | mdc-13 | The card on today's look (frame 63-12): approve? | — | pending |

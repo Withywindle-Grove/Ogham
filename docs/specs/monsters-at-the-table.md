@@ -45,6 +45,7 @@ This spec changes the database once (piece D: one migration, the foes on a card)
 10. As a GM, I want a family of 9 kinds listed in full, so that no kind hides behind "more" while I choose.
 11. As a GM, I want a kind my packs lack to say "Not in your packs: <id> (<pack>)" in its place, with no tap, so that I know why I cannot pick it.
 12. As a GM, I want a row whose kinds are all missing to show only the lines, without "Tap the kind that came.", so that the card does not ask for a tap that cannot work.
+12a. As a GM, I want Start encounter to show only once a kind is picked, so that the encounter's steps name the kind that came (mdc-10).
 13. As a GM, I want Reveal…, Again and Done to keep their places and never wait for a pick, so that the card works as before (mdc-1).
 14. As a GM, I want "Add foes…" under a creature's Detail row, so that I can add the foes from the encounter itself.
 15. As a GM, I want the Add foes sheet to open at its step after picking, so that I do not pick the creature twice.
