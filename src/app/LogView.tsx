@@ -6,6 +6,7 @@ import {
   loadLog,
   loadLogNames,
   packUpdateLists,
+  undoTarget,
   watchLog,
   type LogEntry,
   type LogEvent,
@@ -282,7 +283,8 @@ export function LogView({
                         outcome?.error ? { ok: false as const, message: outcome.text, changed: true } : { ok: true as const, value: null },
                       );
                     }
-                    return runCommand(registry, db, user, undoChange, { campaignId, eventId: entry.main.id, authorUserId: entry.main.actorUserId });
+                    // A step's morning reset (its own line, #1097) is undone through the step's own lead: one Undo for the step.
+                    return undoTarget(db, campaignId, entry).then((eventId) => runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: entry.main.actorUserId }));
                   },
                   // A give some of which was used: what's left came back, and how much was used (5b).
                   (back: CameBack | null | undefined) => cameBackText(back ?? null) ?? 'Undone.',
