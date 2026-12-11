@@ -82,6 +82,38 @@ describe('reading a pack file', () => {
     expect(read.ok && [read.pack.meta.name, read.pack.entries[0]?.name]).toEqual([name, name]);
   });
 
+  // Purpose: a patch whose option and kind alone leave no room for one id still gets a name that fits: the ids are counted
+  // ("N ids") and a name still too long is cut, so a patch is never left out for a name the pack didn't write.
+  it('counts the ids, and cuts the name, when the option alone is nearly too long', () => {
+    const ids = ['bog-shield', 'reed-shield'];
+    const byOption = (n: number) => Array.from({ length: n }, (_, i) => `metals=reed-bone-${i + 1}`).join(',');
+    const read = (option: string) => {
+      const result = readPackJson(pack({ patches: [{ byOption: option, match: { kind: 'item', ids }, option: null }] }));
+      return result.ok ? { name: result.pack.entries.find((e) => e.kind === 'patch')?.name ?? '', problems: result.pack.problems } : undefined;
+    };
+    const counted = `${byOption(9)},metals=reed`; // 182 characters: " · item 2 ids" fits, "bog-shield and 1 more" doesn't.
+    expect(read(counted)).toEqual({ name: `${counted} · item 2 ids`, problems: [] });
+    const cut = read(byOption(30));
+    expect(cut?.problems).toEqual([]);
+    expect([...(cut?.name ?? '')].length).toBe(NAME_MAX);
+    expect(cut?.name.endsWith('…')).toBe(true);
+  });
+
+  // Purpose: the limit is the database's: a name of 201 characters, and a GM reference panel's title over 200, are each
+  // left out and named.
+  it('leaves out a name of 201 characters and a reference panel title over 200', () => {
+    const read = readPackJson(
+      pack({
+        items: [{ id: 'lamp-201', name: 'L'.repeat(NAME_MAX + 1) }, { id: 'lamp', name: 'Lamp' }],
+        gmReference: [{ id: 'long-panel', title: 'T'.repeat(NAME_MAX + 5), body: 'Bog lurkers hide.' }],
+      }),
+    );
+    expect(read.ok && read.pack.problems.filter((p) => p.includes('characters long'))).toEqual([
+      `items: "lamp-201" has a name 201 characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`,
+      `gmReference: "long-panel" has a name 205 characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`,
+    ]);
+  });
+
   // Purpose: a pack name longer than the library keeps stops the import with a message that says so.
   it('refuses a pack name that is too long, and says why', () => {
     const read = readPackJson(pack({ meta: { name: 'R'.repeat(NAME_MAX + 1) } }));

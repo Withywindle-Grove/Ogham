@@ -23,11 +23,14 @@ describe('the pack checker on long names', () => {
     expect(run.stdout).toContain('items: "long-lamp" has a name 249 characters long');
   });
 
-  // Purpose: a patch naming many ids passes the check: its built name fits, so nothing is left out for it.
+  // Purpose: a patch naming many ids, under an option of many choices, passes the check: its built name always fits, so
+  // nothing is left out for it and the exit code is 0.
   it('passes a patch with many ids, since its built name fits', () => {
     const ids = Array.from({ length: 40 }, (_, i) => `bog-lurker-hide-${i + 1}`);
-    const run = check(fen({ patches: [{ byOption: 'metals=bone', match: { kind: 'item', ids }, option: null }] }));
-    expect(run.stdout).not.toContain('Left out');
+    const items = ids.map((id) => ({ id, name: `Bog lurker hide ${id.slice(16)}` }));
+    const byOption = Array.from({ length: 30 }, (_, i) => `metals=reed-bone-${i + 1}`).join(',');
+    const run = check(fen({ items, patches: [{ byOption, match: { kind: 'item', ids }, option: null }] }));
     expect(run.stdout).not.toContain('characters long');
+    expect(run.status).toBe(0);
   });
 });

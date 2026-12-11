@@ -6,4 +6,4 @@ Format: `- YYYY-MM-DD — #<issue or PR> — what differed (stand-in vs real) �
 
 ## Lines
 
-(none yet)
+- 2026-12-11 — #1109 — the stand-in's `import_pack` takes a pack or entry name of any length; the real tables refuse one over 200 characters, so no app test could show a long patch name failing the import — the local review of #1109
