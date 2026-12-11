@@ -84,14 +84,14 @@ describe('the timeline and premades are read and checked, not stored (07 §10, �
 
   // Purpose: 07's own shape for a premade's use is a list (AS-T2, `"use": ["replacement", "retainer"]`), so a list of
   // 07 §11's words draws no note (#1099).
-  it.fails("reads a premade's use written as a list of 07 §11's words with no note", () => {
+  it("reads a premade's use written as a list of 07 §11's words with no note", () => {
     const file = { ...adventure(), premades: [{ id: 'p1', name: 'Pell', use: ['replacement', 'retainer'] }] };
     expect(keptPartNotes(file).filter((n) => !n.includes('kept in the pack'))).toEqual([]);
   });
 
   // Purpose: one word still reads; a list or a word holding anything else is noted, naming the odd word, and an empty
   // list is noted (#1099).
-  it.fails("notes a premade's use list that holds an odd word or no word", () => {
+  it("notes a premade's use list that holds an odd word or no word", () => {
     const file = {
       ...adventure(),
       premades: [
