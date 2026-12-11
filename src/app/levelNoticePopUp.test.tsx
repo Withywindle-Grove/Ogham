@@ -2,7 +2,7 @@
 // The level notice on the Player tab, its screen half (the level-up loop, LU9, #831; Seam 3; page 75, frames 75-C1,
 // C2, C3 and G4). Invented names and packs only (hard rule 2). In plain words:
 //   1. A character short of the next level's XP has no notice, and nothing is read for it.
-//   2. With the XP and no gate: "Ready for level 4", its pop-up one line and Level up, which says it comes next.
+//   2. With the XP and no gate: "Ready for level 4", its pop-up one line and Level up, which opens the preview (LU11).
 //   3. Held by downtime and training: "Level 4 waits", the needs ticked or not, Rules › opening the rule's words over
 //      the pop-up, the training rule's words and page, and Got it; in downtime, Plan training (which says it comes next).
 //   4. A level the GM gave: "Level 4", the GM's reason, and Level up.
@@ -22,7 +22,17 @@ const GATES = [
   { kind: 'requirement', id: 'training', name: 'Training', note: 'No warden rises a level untrained.', source: 'p. 44', weeks: { set: 3 }, alone: { weeksTimes: 2, costTimes: 1 } },
 ];
 const settingWith = (gates: unknown[]) =>
-  ({ rulesSets: [{ levelUp: { gates } }], rulesSetsByPack: [{ packId: 'p', rules: { levelUp: { gates } } }], packs: [{ packId: 'p', shortName: 'Fen Almanac' }], choices: {} }) as unknown as CampaignSetting;
+  ({
+    rulesSets: [{ levelUp: { gates } }],
+    rulesSetsByPack: [{ packId: 'p', rules: { levelUp: { gates } } }],
+    packs: [{ packId: 'p', shortName: 'Fen Almanac' }],
+    choices: {},
+    // The class the level-up preview reads (LU11): a die, and nothing else to choose.
+    all: [{ kind: 'class', packId: 'p', packEntryId: 'lantern-warden', name: 'Lantern Warden', data: { id: 'lantern-warden', name: 'Lantern Warden', hitDie: 'd6' } }],
+    items: [],
+    ruleGroups: [],
+    patches: [],
+  }) as unknown as CampaignSetting;
 
 function world({ xp, mode = 'adventure', given }: { xp: number; mode?: 'adventure' | 'downtime'; given?: string }) {
   const fake = createFakeDb();
@@ -35,7 +45,7 @@ function world({ xp, mode = 'adventure', given }: { xp: number; mode?: 'adventur
   if (given) fake.tables.given_levels.push({ id: 'g1', campaign_id: camp, actor_id: wren, class_index: 0, level: 4, reason: given, undone: false, version: 1 });
   fake.signInAs(playerId);
   const from = vi.spyOn(fake.db as unknown as { from: (t: string) => unknown }, 'from');
-  return { db: fake.db as unknown as Db, camp, wren, from, character: { id: wren, campaignId: camp, name: 'Wren', level: 3, xp } };
+  return { db: fake.db as unknown as Db, camp, wren, from, character: { id: wren, campaignId: camp, name: 'Wren', level: 3, xp, classRef: 'lantern-warden', hpMax: 22 } };
 }
 
 function Harness({ db, character, setting }: { db: Db; character: { id: string; campaignId: string; name: string; level: number; xp: number }; setting: CampaignSetting }) {
@@ -62,8 +72,9 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     expect(w.from.mock.calls.map((c) => c[0])).not.toContain('given_levels');
   });
 
-  // Purpose (story 35; 75-C2): no gate, one tap to the pop-up, Level up stays tappable and says it comes next.
-  it('says Ready for level 4, and Level up says it comes next', async () => {
+  // Purpose (story 35; 75-C2; LU11): no gate, one tap to the pop-up, and Level up opens the level-up preview; closing
+  // it keeps the level waiting (the notice is still there).
+  it('says Ready for level 4, and Level up opens the preview', async () => {
     const w = world({ xp: 6457 });
     const user = userEvent.setup();
     render(<Harness db={w.db} character={w.character} setting={settingWith([])} />);
@@ -71,7 +82,11 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     const pop = screen.getByRole('dialog', { name: 'Ready for level 4' });
     expect(within(pop).getByText('Wren has the XP for level 4: 6,457 of 6,400. Nothing else is needed in this campaign.')).toBeTruthy();
     await user.click(within(pop).getByRole('button', { name: 'Level up' }));
-    expect(await screen.findByText('Level up comes next')).toBeTruthy();
+    const sheet = await screen.findByRole('dialog', { name: 'Wren reaches level 4' });
+    expect(screen.queryByRole('dialog', { name: 'Ready for level 4' })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: /Close/ }));
+    expect(screen.queryByRole('dialog', { name: 'Wren reaches level 4' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ready for level 4, Level up' })).toBeTruthy();
   });
 
   // Purpose (stories 36, 37; 75-C1): the needs ticked or not, Rules › opens the rule, the training's words, Got it.

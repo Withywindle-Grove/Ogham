@@ -2192,6 +2192,51 @@ if (p1Page && p1Head) {
       world.tables.given_levels.push({ id: 'p1-given-4', campaign_id: actor.campaign_id, actor_id: p1Id, class_index: 0, level: 4, reason: 'At the keep’s door', undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z' });
     }
   }
+  // &levelUp=preview|previewset|previewmessy (LU11, #833; page 75, 75-E1 to E3, P2): ready for level 4 with no gate, and
+  // the Warden's level 4 brings something to show: a row with new hit dice, attack and saves, Beacon call (New), Hark's
+  // chance (Changed) and a Fen knack pick (`atLevels`). `previewset`: level 4 gains a set 2 hit points, no roll, and
+  // nothing to choose (E3);
+  // `previewmessy`: a long-named new ability, and 12 What changes rows. Invented names and figures.
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy') {
+    const messy = levelUpFlag === 'previewmessy';
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
+    rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: [] } };
+    const warden = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
+    const data = warden.data as Record<string, unknown>;
+    const rows = data.progression as Record<string, unknown>[];
+    const row4 = {
+      level: 4, hitDice: '4d8', attack: 2, saves: { mire: 10, drown: 11, fever: 12, wisp: 13, barrow: 14 },
+      ...(levelUpFlag === 'previewset' ? { hpGain: { fixed: 2, addCon: false } } : {}),
+    };
+    const longName = 'The Lady of the Lanterns’ long-reaching beacon over the drowned stone';
+    warden.data = {
+      ...data,
+      progression: [...rows, row4],
+      // Messy: a long title at level 4 and four class skills that rise, so What changes has 12 rows.
+      ...(messy
+        ? {
+            levelTitles: [...(data.levelTitles as string[]), 'Lantern-keeper of the far reed marches'],
+            skills: { die: 'd6', names: { WL: 'Wade the long reed beds by night', HL: 'Hood a lantern', RF: 'Read fen signs', TR: 'Trim a wick' }, byLevel: [{ level: 1, WL: 1, HL: 1, RF: 1, TR: 1 }, { level: 4, WL: 2, HL: 2, RF: 2, TR: 2 }] },
+          }
+        : {}),
+      abilities: [
+        ...(data.abilities as unknown[]),
+        { name: messy ? longName : 'Beacon call', fromLevel: 4, uses: { count: 1, per: 'day' }, notes: 'Your lantern’s light reaches twice as far for a turn.' },
+        { name: 'Hark', notes: 'When wading.', byLevel: [{ level: 1, chance: '6+ on d6' }, { level: 4, chance: '5+ on d6' }] },
+      ],
+    };
+    if (levelUpFlag !== 'previewset') world.tables.library_entries.push({
+      id: 'entry-pack-p1-fen-traitList-fen-knack', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-knack', name: 'Fen knack',
+      data: {
+        id: 'fen-knack', name: 'Fen knack', atLevels: [1, 4, 8], forClasses: ['lantern-warden'], source: 'p. 22',
+        entries: [
+          { id: 'reed-step', name: 'Reed-step', blurb: 'Walk the soft fen at full speed.' },
+          { id: 'eel-grip', name: 'Eel grip', blurb: 'Hold what slips.' },
+          { id: 'mist-eye', name: 'Mist eye', blurb: 'See through fen mist.' },
+        ],
+      },
+    });
+  }
   // &light=error: the character's own light can't be read (⚑ 6 of plan light-tap, B; page 37, 37C), as when offline.
   if (new URLSearchParams(window.location.search).get('light') === 'error') {
     const stand = world.db as unknown as { from: (table: string) => unknown };
