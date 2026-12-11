@@ -4,7 +4,9 @@
 //   * A Dialog in a hidden tab closes, through its own onClose, as a tab change closed it when the tab was unmounted.
 //   * A store hook in a hidden tab does not show its slice: the slice is marked stale and reads when shown again.
 //   * The log's version holds in a hidden tab, so its parts do not read on each tick; they read once when shown.
-import { createContext, useContext, useState } from 'react';
+//   * What a part shows of its own that is not a pop-up (an open panel, a typed entry, a note, an error line, a fold)
+//     goes back to where it starts when the tab hides (useTabState), as it did when a tab change unmounted the tab.
+import { createContext, useContext, useState, type Dispatch, type SetStateAction } from 'react';
 
 /** True unless the part is inside a tab kept drawn while another tab shows. */
 export const TabShown = createContext(true);
@@ -14,11 +16,32 @@ export function useTabShown(): boolean {
   return useContext(TabShown);
 }
 
-/** `value` while the tab is shown; while it is hidden, the value it had when it was last shown. */
+/** `value` while the tab is shown; while it is hidden, the value it had as the tab hid. */
 export function useHeldWhileHidden<T>(value: T): T {
   const shown = useContext(TabShown);
-  const [held, setHeld] = useState(value);
-  // Kept while rendering (React's way to adjust state to what changed): the hidden tab keeps the last shown value.
-  if (shown && !Object.is(held, value)) setHeld(value);
-  return shown ? value : held;
+  // Set only as the tab hides and cleared as it shows (React's way to adjust state to what changed, while rendering):
+  // a value that moves while the tab shows draws once, not twice (the review of PR 906).
+  const [held, setHeld] = useState<{ value: T } | null>(null);
+  if (shown) {
+    if (held !== null) setHeld(null);
+    return value;
+  }
+  if (held === null) setHeld({ value });
+  return held === null ? value : held.value;
+}
+
+/**
+ * A part's own state that a person sees and that is not a pop-up (an open panel, a typed entry, a note, an error
+ * line, a fold): as useState, and back to `initial` when the tab it is drawn in hides, as when a tab change unmounted
+ * the tab (the review of PR 906, finding 1). Outside a kept tab it is useState.
+ */
+export function useTabState<T>(initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] {
+  const shown = useContext(TabShown);
+  const [state, setState] = useState(initial);
+  const [wasShown, setWasShown] = useState(shown);
+  if (wasShown !== shown) {
+    setWasShown(shown);
+    if (!shown) setState(initial);
+  }
+  return [state, setState];
 }

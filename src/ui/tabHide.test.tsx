@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe('a tab that hides', () => {
   // Purpose 1.
-  it.fails('leaves a pop-up through its own way out, never through a ✕ that is not "leave"', () => {
+  it('leaves a pop-up through its own way out, never through a ✕ that is not "leave"', () => {
     const close = vi.fn();
     const leave = vi.fn();
     const at = (shown: boolean) => (
@@ -41,7 +41,7 @@ describe('a tab that hides', () => {
   });
 
   // Purpose 2.
-  it.fails('keeps the toast clear of Add item when a tab change shows it', async () => {
+  it('keeps the toast clear of Add item when a tab change shows it', async () => {
     const toastBox = { top: 700, bottom: 760, left: 0, right: 400, height: 60, width: 400, x: 0, y: 700 };
     const addBox = { top: 720, bottom: 764, left: 10, right: 200, height: 44, width: 190, x: 10, y: 720 };
     const none = { top: 0, bottom: 0, left: 0, right: 0, height: 0, width: 0, x: 0, y: 0 };
@@ -81,7 +81,7 @@ describe('a tab that hides', () => {
   });
 
   // Purpose 3.
-  it.fails('draws once when a held value moves while shown; holds while hidden; moves on when shown again', () => {
+  it('draws once when a held value moves while shown; holds while hidden; moves on when shown again', () => {
     let draws = 0;
     function Held({ value }: { value: number }) {
       draws += 1;
@@ -105,7 +105,7 @@ describe('a tab that hides', () => {
   });
 
   // Purpose 4.
-  it.fails('folds a spell level’s "N more" again when its tab hides and shows', async () => {
+  it('folds a spell level’s "N more" again when its tab hides and shows', async () => {
     const row = (key: string, name: string): ReadySpellRow => ({ key, name, times: 1, left: 1 });
     const spells = [row('a', 'Mire lamp'), row('b', 'Reed ward')];
     const at = (shown: boolean) => (

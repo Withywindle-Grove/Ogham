@@ -2,6 +2,7 @@
 // group's heading carries its count ("Worn and in hand", "4 items"); the groups that fold (Gear, Tiny things) are fold
 // rows with a one-line summary (plan m5b-players-screens-standard C), N19's rule saying how they start.
 import { useEffect, useState, type ReactNode } from 'react';
+import { useTabState } from '../ui/tabShown.ts';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -127,7 +128,8 @@ export function modeFigureParts(state: ModeState | null): ModeFigureParts | unde
 
 /** A group's explanation, one tap away behind an ⓘ (ruled 2026-10-24: no explanations on screen). */
 function GroupNote({ title, note }: { title: string; note: string }) {
-  const [shown, setShown] = useState(false);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [shown, setShown] = useTabState(false);
   return (
     <>
       {' '}

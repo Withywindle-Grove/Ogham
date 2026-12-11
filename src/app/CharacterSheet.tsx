@@ -1,5 +1,6 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTabState } from "../ui/tabShown.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -534,8 +535,10 @@ export function CharacterSheet({
   const [version, setVersion] = useState(0);
   // An undo from the log reloads this in place.
   const logVersion = useLogVersion();
-  const [editing, setEditing] = useState(!!onEdited);
-  const [notice, setNotice] = useState<string | null>(null);
+  // The sheet's edit in place and its line: back to their start when the tab beside hides (useTabState; the review
+  // of PR 906, finding 1).
+  const [editing, setEditing] = useTabState(!!onEdited);
+  const [notice, setNotice] = useTabState<string | null>(null);
   // The sheet changes waiting for the GM, and a refusal not yet put away (plan B6): the GM and the player read them.
   const [changes, setChanges] = useState<SheetChange[]>([]);
   const [changesVersion, setChangesVersion] = useState(0);

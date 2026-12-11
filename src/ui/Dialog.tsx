@@ -426,11 +426,12 @@ export function Dialog({
     };
   }, [preview, openers]);
 
-  // A tab change hides the tab it was opened on (SB-5: the tabs stay drawn): it closes, through the same onClose as ✕,
-  // as it closed when the tab was unmounted. Outside a kept tab the tab is always shown.
+  // A tab change hides the tab it was opened on (SB-5: the tabs stay drawn): it leaves, as Escape and a tap outside do
+  // (`away`: its onLeave, else onClose), as it went when the tab was unmounted; never through a ✕ that is not "leave"
+  // (a run's ✕ skips a step; the review of PR 906, finding 3). Outside a kept tab the tab is always shown.
   const tabShown = useTabShown();
   useEffect(() => {
-    if (!tabShown && !preview) close.current();
+    if (!tabShown && !preview) (leave.current ?? close.current)();
   }, [tabShown, preview]);
 
   // The "preview" variant (the component gallery): the open card in place, without the dimmed page or the focus trap.

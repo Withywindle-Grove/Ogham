@@ -212,7 +212,7 @@ describe("a player's tabs stay drawn (SB-5)", () => {
   });
 
   // Purpose 5.
-  it.fails('closes the Pack’s Add item on a tab change: back on the Pack, the list shows', async () => {
+  it('closes the Pack’s Add item on a tab change: back on the Pack, the list shows', async () => {
     const user = await openAsSam();
     await user.click(tabButton(/^Pack\b/));
     await screen.findByRole('heading', { name: 'Wren’s pack' });
