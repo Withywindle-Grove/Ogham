@@ -238,46 +238,53 @@ describe('the GM’s own Move on (frames 11, 12, 13)', () => {
     expect(within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['2. The wreck', '4. The customs shed', '5. The sea cave']);
   });
 
-  // Purpose: a plain way opens its step, titled with the way and where to (page 24, WY1a), how long and then, with no
-  // Where line and no line about the log (p2p-17), and Move, the accent; Move names the way; Back returns.
-  it('a plain way: its step with Move, and Back to the list', async () => {
+  // Purpose (sl-9; 81-4, F-013): a tap on a plain way moves at once: Move gets the way, and no second step opens (no
+  // "Takes … Then …" summary, no Back, no Move button); the list stays until the caller closes it.
+  it('a plain way: one tap moves, with no second step', async () => {
     const onMove = vi.fn();
     render(sheet({ onMove }));
     await userEvent.click(screen.getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' }));
-    const dialog = screen.getByRole('dialog', { name: 'Move on: Rowing to 2. The wreck' });
-    expect(within(dialog).queryByText('Where')).toBeNull();
-    expect(within(dialog).getByText('Takes')).toBeTruthy();
-    expect(dialog.querySelector('.move-summary dt svg circle')).not.toBeNull();
-    expect(within(dialog).queryByText('Do they get through?')).toBeNull();
-    expect(dialog.textContent).not.toMatch(/in the log|Undo/);
-    const move = within(dialog).getByRole('button', { name: 'Move' });
-    expect(move.className).toContain('button-primary');
-    await userEvent.click(move);
     expect(onMove).toHaveBeenCalledWith('wreck', 'row');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('dialog', { name: 'Move on: Rowing to 2. The wreck' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Move on: From the jetty, where to?' })).toBeTruthy();
+    expect(document.querySelector('.move-summary')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
   });
 
-  // Purpose (sf-15; page 44, PU1 A): a plain way's step is the standard pop-up, not the wide one, with one foot row:
-  // Back at the left, then Move (the accent, with the footprints) at the right; nothing else stands in its foot.
-  it('a plain way’s step: one foot row, Back at the left and Move at the right (PU1 A)', async () => {
-    render(sheet());
-    await userEvent.click(screen.getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' }));
-    const dialog = screen.getByRole('dialog', { name: 'Move on: Rowing to 2. The wreck' });
-    expect(dialog.className).not.toContain('dialog--wide');
-    const foot = dialog.querySelector('.move-sheet__split')!;
-    expect(foot.classList.contains('dialog__actions')).toBe(true);
-    expect([...foot.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Back', 'Move']);
-    expect(foot.querySelector('.button-primary')!.querySelector('svg')).toBeTruthy();
-    expect(dialog.querySelectorAll('.button-primary')).toHaveLength(1);
-  });
-
-  // Purpose (sf-15): with an obstacle the GM decides, Back still stands at the foot's left, alone; Yes and No stay above.
-  it('a way the GM decides: Back alone at the foot’s left (PU1 A)', async () => {
-    render(sheet());
+  // Purpose (sl-9): an obstacle the GM does not decide (it adds time only) moves at once too; only a way the GM decides
+  // opens a step.
+  it('an obstacle the GM doesn’t decide: one tap moves', async () => {
+    const onMove = vi.fn();
+    render(sheet({ onMove, moveOf: () => ({ ...GAP, obstacle: { ...GAP.obstacle!, needsApproval: false } }) }));
     await userEvent.click(screen.getByRole('button', { name: 'Rowing, 2 turns, to 5. The sea cave' }));
+    expect(onMove).toHaveBeenCalledWith('cave', 'row');
+    expect(screen.queryByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' })).toBeNull();
+  });
+
+  // Purpose (sl-9; 81-4, 81-P3): the place's row carries "Then <what the move puts on the card>" where the move puts a
+  // check, and the crossing line where the step changes (elb-12's words), each one muted line without its full stop,
+  // and neither where it does not apply.
+  it('the row’s Then and crossing lines, only where they apply', () => {
+    const moveOf = (id: string): WayMove => (id === 'wreck' ? { ...PLAIN, then: 'a roll on Encounters in the fen.' } : id === 'shed' ? { ...PLAIN, then: null, changes: 'to Wilderness, as Saltmere Fen is played.' } : { ...GAP, then: null });
+    render(sheet({ moveOf }));
+    const lines = (name: string) => [...screen.getByRole('group', { name }).querySelectorAll('.destination-row__sub--then, .destination-row__sub--changes')].map((l) => l.textContent);
+    expect(lines('2. The wreck')).toEqual(['Then a roll on Encounters in the fen']);
+    expect(lines('4. The customs shed')).toEqual(['Changes to Wilderness, as Saltmere Fen is played']);
+    expect(lines('5. The sea cave')).toEqual([]);
+    expect(screen.getByRole('group', { name: '2. The wreck' }).querySelector('.destination-row__sub--then')!.className).toContain('destination-row__sub');
+  });
+
+  // Purpose (sf-15; elb-6, 81-4 L): with an obstacle the GM decides, the tap still opens its step, and nothing moves
+  // until the answer; Back stands at the foot's left, alone; Yes and No stay above.
+  it('a way the GM decides: its step first, Back alone at the foot’s left (PU1 A)', async () => {
+    const onMove = vi.fn();
+    render(sheet({ onMove }));
+    await userEvent.click(screen.getByRole('button', { name: 'Rowing, 2 turns, to 5. The sea cave' }));
+    expect(onMove).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
     expect([...dialog.querySelectorAll('.move-sheet__split button')].map((b) => b.textContent)).toEqual(['Back']);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('dialog', { name: 'Move on: From the jetty, where to?' })).toBeTruthy();
   });
 
   // Purpose (frame 13): a way with an obstacle the GM decides says the obstacle first, then asks "Do they get through?"
@@ -302,8 +309,8 @@ describe('the GM’s own Move on (frames 11, 12, 13)', () => {
   // step are pop-ups of their own), so Tab never leaves it for the page.
   it('keeps the focus inside the pop-up after a way and after Back', async () => {
     render(sheet());
-    await userEvent.click(screen.getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' }));
-    const step = screen.getByRole('dialog', { name: 'Move on: Rowing to 2. The wreck' });
+    await userEvent.click(screen.getByRole('button', { name: 'Rowing, 2 turns, to 5. The sea cave' }));
+    const step = screen.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
     expect(step.contains(document.activeElement)).toBe(true);
     await userEvent.tab();
     expect(step.contains(document.activeElement)).toBe(true);
@@ -407,16 +414,6 @@ describe('the focus through the queue (the re-review of #755)', () => {
 });
 
 describe('the rulings of 2026-11-13 on the layout page', () => {
-  // Purpose (pf-12f, needsApproval false): an obstacle with no name and no place it passes is headed "Obstacle" alone,
-  // and one the GM doesn't decide keeps the plain way's Move, with no question.
-  it('an unnamed obstacle the GM doesn’t decide: "Obstacle" alone, then Move', () => {
-    render(<MoveOnLayoutPage state="obstacle-plain" />);
-    const dialog = screen.getByRole('dialog', { name: 'Move on: Along the piles to 4. The customs shed' });
-    expect(within(dialog).getByRole('group', { name: 'Obstacle' }).textContent).toBe('Obstacle1 turn more. The piles are slick with weed.');
-    expect(within(dialog).queryByText('Do they get through?')).toBeNull();
-    expect(within(dialog).getByRole('button', { name: 'Move' })).toBeTruthy();
-  });
-
   // Purpose: the ✕ answers nothing and hides nothing: the proposals still wait, and the waiting card's tap (a stand-in
   // here) opens the sheet again at the first.
   it('the ✕ leaves the proposals waiting; the waiting card reopens at the first', async () => {
@@ -457,7 +454,7 @@ describe('the GM’s rows and the players’ headings (sf-9; page 44, WT1)', () 
     expect(line.textContent).toBe('4. Unexplored');
     expect(within(shed).getByRole('img', { name: 'Not shown yet. Players read:' }).querySelector('svg')).toBeTruthy();
     expect(within(screen.getByRole('group', { name: '0. The landing' })).getByText('Unexplored, under “Elsewhere”')).toBeTruthy();
-    expect(screen.getByRole('group', { name: '2. The wreck' }).querySelector('.destination-row__sub')).toBeNull();
+    expect(screen.getByRole('group', { name: '2. The wreck' }).querySelector('.destination-row__sub--unshown, .destination-row__sub--hidden')).toBeNull();
     expect(screen.queryByText(/Shown to the players|not yet explored/)).toBeNull();
   });
 

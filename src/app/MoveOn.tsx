@@ -33,7 +33,8 @@ export const MOVE_ON_NO_STRIP = 'Move on works on Scene, beside the time strip.'
 
 /**
  * The GM's Move on sheet for the expedition under way, read afresh each time it opens (and when the log changes).
- * Move, or Yes on a way whose obstacle the GM decides, makes the move; No closes the sheet and moves nothing (nothing
+ * A tap on a way makes the move at once (sl-9: no second step; the strip's toast carries its Undo), and Yes on a way
+ * whose obstacle the GM decides makes it after the question; No closes the sheet and moves nothing (nothing
  * is logged in this cut: what a No records is 4b's). While the party is split, a move is not sent: `onBlocked` gets the refusal's words.
  * At a Location the pack marks a way out, the list ends with "End expedition" (B10), which ends it through the strip.
  * A shut lock's Yes sends the move with the lock left open, in the same request (EB8, elb-6 A); Open the way on a way not

@@ -1,11 +1,11 @@
 // Moving on, as parts (December dec-7 piece 4a; mc-36, mc-36a, mc-41, mc-41a, mc-42, mc-42a), in a real browser on the
-// layout page (`?moveOn=gm`, `way`, `way-long`, `obstacle`, `obstacle-plain`, `proposal`, `proposal-plain`, `players`,
-// `players-other`, `queue`, `way-out`). What it checks, in plain words:
+// layout page (`?moveOn=gm`, `obstacle`, `proposal`, `proposal-plain`, `players`, `players-other`, `queue`, `way-out`).
+// What it checks, in plain words:
 //   * every way button is at least 44 px each way, the buttons of a row 8 px apart and all one size (width and height);
 //   * on a tablet a row's buttons sit at the right of its name, on one line; on a phone they take a line under it;
 //   * Yes and No sit side by side, equal; the obstacle block comes before the sheet's short lines;
-//   * a way's step (sf-15, PU1) is centred on a tablet and a sheet from the foot on a phone, Back at its foot's left and
-//     Move at its right; a long name wraps and 999 turns fits;
+//   * the step of a way the GM decides (sf-15, PU1; the only step left since sl-9) is centred on a tablet and a sheet
+//     from the foot on a phone, Back alone at its foot's left; a plain way has no step (moveOnOneTap.spec.ts);
 //   * the list has no foot line, and at a way out it ends with End expedition, a full-width 44 px row (B9, B10);
 //   * nothing scrolls sideways and axe finds no serious problem, in light and dark, on every state of the page.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -81,8 +81,8 @@ for (const size of [
       });
 
       // Purpose (B9, B10; page 24, WY1a and WY1d): the list has no foot line; at a Location the pack marks a way out it
-      // ends with End expedition, after Somewhere else…, as wide as the list and a 44 px target; a way's step has no Where
-      // line and no line about the log, its one foot row Back then Move (PU1 A).
+      // ends with End expedition, after Somewhere else…, as wide as the list and a 44 px target; a decided way's step has
+      // no Where line and no line about the log, its one foot row Back alone (PU1 A; sl-9 took Move away).
       test('no foot line; End expedition at a way out', async ({ page }) => {
         await page.goto('/layout.html?moveOn=way-out');
         const dialog = page.getByRole('dialog', { name: 'Move on: From the jetty, where to?' });
@@ -93,57 +93,37 @@ for (const size of [
         expect(await dialog.locator('.move-sheet__foot').count()).toBe(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        await page.goto('/layout.html?moveOn=way');
-        const step = page.getByRole('dialog', { name: 'Move on: Rowing to 2. The wreck' });
-        await step.getByRole('button', { name: 'Move' }).waitFor();
-        expect(await step.locator('.move-sheet__split button').allInnerTexts()).toEqual(['Back', 'Move']);
+        await page.goto('/layout.html?moveOn=obstacle');
+        const step = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
+        await step.getByRole('button', { name: 'Yes' }).waitFor();
+        expect(await step.locator('.move-sheet__split button').allInnerTexts()).toEqual(['Back']);
         expect(await step.locator('.move-summary dt').allInnerTexts()).toEqual(['Takes', 'Then']);
       });
 
-      // Purpose (sf-15; page 44, PU1 A and D; sf-28): a plain way's step is the standard pop-up, as tall as its words:
-      // centred on a tablet, a sheet from the foot on a phone, the screen's width; one foot row, Back at its left edge
-      // and Move (the accent) at its right, level, one height (review nit 1), each a 44 px target; the checks pass.
-      test('a way’s step: centred, or a sheet from the foot; Back left and Move right', async ({ page }) => {
-        await page.goto('/layout.html?moveOn=way');
-        const step = page.getByRole('dialog', { name: 'Move on: Rowing to 2. The wreck' });
-        await step.getByRole('button', { name: 'Move' }).waitFor();
+      // Purpose (sf-15; page 44, PU1 A and D; sf-28): a decided way's step is the standard pop-up, as tall as its words:
+      // centred on a tablet, a sheet from the foot on a phone, the screen's width; one foot row, Back at its left edge,
+      // a 44 px target, level with nothing else (sl-9 took Move away); the checks pass.
+      test('a way’s step: centred, or a sheet from the foot; Back at the left', async ({ page }) => {
+        await page.goto('/layout.html?moveOn=obstacle');
+        const step = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
+        await step.getByRole('button', { name: 'Yes' }).waitFor();
         await settled(step);
         await expect(step).not.toHaveClass(/dialog--wide/);
         const card = await box(step);
         if (size.name === 'tablet') {
           expect(Math.abs(card.x + card.width / 2 - size.width / 2)).toBeLessThanOrEqual(1);
           expect(Math.abs(card.y + card.height / 2 - size.height / 2)).toBeLessThanOrEqual(1);
-          expect(card.width).toBeLessThan(size.width / 2);
+          // The standard pop-up, never the screen's width (the obstacle's words make it wider than the plain step was).
+          expect(card.width).toBeLessThan(size.width * 0.75);
         } else {
           expect(Math.abs(card.y + card.height - size.height)).toBeLessThanOrEqual(1);
           expect(Math.abs(card.width - size.width)).toBeLessThanOrEqual(1);
         }
-        const [foot, back, move] = await Promise.all([box(step.locator('.move-sheet__split')), box(step.getByRole('button', { name: 'Back' })), box(step.getByRole('button', { name: 'Move' }))]);
+        const [foot, back] = await Promise.all([box(step.locator('.move-sheet__split')), box(step.getByRole('button', { name: 'Back' }))]);
         expect(Math.abs(back.x - foot.x)).toBeLessThanOrEqual(1);
-        expect(Math.abs(move.x + move.width - (foot.x + foot.width))).toBeLessThanOrEqual(1);
-        expect(Math.abs(back.y + back.height / 2 - (move.y + move.height / 2))).toBeLessThanOrEqual(1);
-        expect(Math.min(back.height, move.height)).toBeGreaterThanOrEqual(44);
-        expect(Math.abs(back.height - move.height)).toBeLessThanOrEqual(1);
+        expect(back.height).toBeGreaterThanOrEqual(44);
+        await expect(step.getByRole('button', { name: 'Move', exact: true })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/move-on-step-${size.name}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
-
-      // Purpose (sf-15; PU1 C): a long name wraps inside the step's title and 999 turns fits its line; the foot stays
-      // one row; nothing scrolls sideways.
-      test('a way’s step with a long name and 999 turns', async ({ page }) => {
-        await page.goto('/layout.html?moveOn=way-long');
-        const step = page.getByRole('dialog', { name: 'Move on: Climbing to 6. The Long Stair of the Drowned Customs House' });
-        await step.getByRole('button', { name: 'Move' }).waitFor();
-        await settled(step);
-        const [card, title, takes] = await Promise.all([box(step), box(step.locator('.dialog__title')), box(step.locator('.move-summary dd').first())]);
-        expect(title.x + title.width).toBeLessThanOrEqual(card.x + card.width);
-        expect(takes.x + takes.width).toBeLessThanOrEqual(card.x + card.width);
-        await expect(step.locator('.move-summary dd').first()).toContainText('999 turns');
-        const [back, move] = await Promise.all([box(step.getByRole('button', { name: 'Back' })), box(step.getByRole('button', { name: 'Move' }))]);
-        expect(Math.abs(back.y + back.height / 2 - (move.y + move.height / 2))).toBeLessThanOrEqual(1);
-        expect(Math.abs(back.height - move.height)).toBeLessThanOrEqual(1);
-        await page.screenshot({ path: `test-results/layout-screens/move-on-step-long-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
@@ -164,33 +144,24 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: a proposed way's sheet shows its count beside the ✕ and passes the checks; so does a plain way's step.
-      test('a proposed way, and a plain way’s step', async ({ page }) => {
+      // Purpose: a proposed way's sheet shows its count beside the ✕ and passes the checks.
+      test('a proposed way', async ({ page }) => {
         await page.goto('/layout.html?moveOn=proposal');
         const dialog = page.getByRole('dialog', { name: 'Wren proposes: Rowing to 5. The sea cave' });
         const [count, close] = await Promise.all([box(dialog.locator('.move-sheet__count')), box(dialog.getByRole('button', { name: 'Close' }))]);
         expect(count.x + count.width).toBeLessThanOrEqual(close.x + 1);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        await page.goto('/layout.html?moveOn=way');
-        await page.getByRole('dialog', { name: 'Move on: Rowing to 2. The wreck' }).getByRole('button', { name: 'Move' }).waitFor();
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
       });
 
       // Purpose (review of #755): every other state of the layout page passes the layout and accessibility checks too:
-      // an unnamed obstacle the GM doesn't decide, a proposal with no obstacle, another's proposal on the players' rows,
-      // and the queue with a proposal open over the page.
+      // a proposal with no obstacle, another's proposal on the players' rows, and the queue with a proposal open over the
+      // page.
       test('the other states: layout and accessibility', async ({ page }) => {
-        for (const [state, ready] of [
-          ['obstacle-plain', 'Move on: Along the piles to 4. The customs shed'],
-          ['proposal-plain', 'Ash proposes: Rowing to 2. The wreck'],
-        ] as const) {
-          await page.goto(`/layout.html?moveOn=${state}`);
-          await page.getByRole('dialog', { name: ready }).waitFor();
-          expect(await layoutProblems(page)).toEqual([]);
-          expect(await accessibilityProblems(page)).toEqual([]);
-        }
+        await page.goto('/layout.html?moveOn=proposal-plain');
+        await page.getByRole('dialog', { name: 'Ash proposes: Rowing to 2. The wreck' }).waitFor();
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
         await page.goto('/layout.html?moveOn=players-other');
         await page.getByText('Proposed by Wren.').waitFor();
         await rowButtons(page, '2. The wreck');
