@@ -8,7 +8,7 @@
 // approval, − and + free, Decide later), after approval (the owner only adds: "1 new point, for level 2", a card says
 // which points are new, − on a point spent before says why, Done), and the GM's Move points (− and + free, Done).
 // The figures and rules are the pure module's (src/modules/characters/expertise.ts).
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { atItsBest, classSkillCodes, mayTakeBack, pointsAllowed, pointsRule, pointsSpent, pointsToBest, readExpertise, skillDirection, skillFigure, type Direction, type Expertise, type PointsRule } from '../modules/characters/expertise.ts';
 import { skillOdds } from '../modules/characters/skillOdds.ts';
 import { classSkillScale } from '../modules/library/skillChance.ts';
@@ -156,6 +156,161 @@ export const sameExpertise = (a: Expertise, b: Expertise) => {
   return Object.keys(x).length === Object.keys(y).length && Object.entries(x).every(([code, n]) => y[code] === n);
 };
 
+/** The props of the expertise picker's body: the points in, the done callback out. */
+export type ExpertisePickerProps = {
+  setup: ExpertiseSetup;
+  level: number;
+  /** The points as saved on the character before this visit: after approval, the owner can't take these back. */
+  saved: Expertise;
+  /** The points the picker opens with (kept by Back, cr-2). */
+  chosen: Expertise;
+  /** Who is spending: the GM moves any point (Move points); after approval the owner only adds (ex-2). */
+  who: { gm: boolean; approved: boolean };
+  /** The list's name, read aloud. */
+  title: string;
+  /** The skills' pack and page, under a skill's words. */
+  source?: string;
+  /** Told of every change, so Back keeps the points (cr-2). */
+  onPicks?: (points: Expertise) => void;
+  /** Done: hands out the points; resolves false when it couldn't (the caller says why). */
+  onDone: (points: Expertise) => Promise<boolean>;
+  /** Decide later is offered, so done's line names it. */
+  mayLater?: boolean;
+};
+
+/**
+ * The expertise picker's body (LU8, #825; spec docs/specs/level-up-loop.md, "Creation's pickers outside the step
+ * shell"): the count, the range line, a card per skill and a skill's words, with no step shell around them, so the
+ * step below and any sheet (the level-up preview, LU11) draw the same body. `aside` is the skill's words when they sit
+ * in the pane beside the list (from 700 px); else they are in `body`. The caller draws the foot from `hint` and calls
+ * `done`; `unchanged` says nothing moved since it opened.
+ */
+export function useExpertisePicker({ setup, level, saved, chosen, who, title, source, onPicks, onDone, mayLater = false }: ExpertisePickerProps): {
+  body: ReactNode;
+  aside: ReactNode;
+  hint: string;
+  busy: boolean;
+  unchanged: boolean;
+  done: () => void;
+} {
+  const toast = useToast();
+  const wide = useCreationSplit();
+  const [points, setLocal] = useState<Expertise>(() => readExpertise(chosen));
+  const [openedWith] = useState(points);
+  const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  const { rule, skills } = setup;
+  const codes = skills.map((s) => s.code);
+  const allowed = pointsAllowed(rule, level);
+  const spent = pointsSpent(points, codes);
+  const left = Math.max(0, allowed - spent);
+  // After approval the owner's visit spends only the points not spent before (ex-5).
+  const afterApproval = who.approved && !who.gm;
+  const savedSpent = pointsSpent(readExpertise(saved), codes);
+  const toSpend = afterApproval ? Math.max(0, allowed - savedSpent) : allowed;
+  const spentHere = afterApproval ? Math.max(0, spent - savedSpent) : spent;
+  const { base, best } = baseAndBest(setup);
+  const setPoints = (next: Expertise) => {
+    const clean = cleanExpertise(next);
+    setLocal(clean);
+    onPicks?.(clean);
+  };
+
+  function raise(skill: ExpertiseSkill) {
+    const on = points[skill.code] ?? 0;
+    // Every limit says why (ex-3; X2, X3), and nothing changes.
+    if (atItsBest(rule, skill.direction, on)) return toast({ text: `${skill.name} is at its best: ${figureWords(rule, skill, on)}.` });
+    if (left < 1) return toast({ text: `All ${pointWords(allowed)} spent: take one back first.` });
+    setPoints({ ...points, [skill.code]: on + 1 });
+  }
+
+  function lower(skill: ExpertiseSkill) {
+    const on = points[skill.code] ?? 0;
+    if (on <= 0) return toast({ text: `${skill.name} has no points to take back.` });
+    // After approval a point spent before is the GM's to move (ex-2, ex-5).
+    if (!mayTakeBack(who, readExpertise(saved), points, skill.code)) return toast({ text: 'Spent before: ask your GM to move it.' });
+    setPoints({ ...points, [skill.code]: on - 1 });
+  }
+
+  async function done() {
+    if (busy) return;
+    // Next stays tappable and says what's missing (cr-2; X2: "Spend 3 points, or Decide later."). The GM's Move points
+    // and an owner's visit that spent a point save with points still unspent (ex-5, ex-6; #1093 review, 1).
+    const mayLeave = who.gm || (afterApproval && spentHere > 0);
+    if (left > 0 && !mayLeave) return toast({ text: `Spend ${pointWords(left)}${mayLater ? ', or Decide later' : ''}.` });
+    setBusy(true);
+    await onDone(points);
+    setBusy(false);
+  }
+
+  const open = opened ? skills.find((s) => s.code === opened) : undefined;
+  const ofOpen = open && skillBaseAndBest(rule, open);
+  // The skill's words (ex-3, X4): its figure now, where it starts and its best, the pack's text and the source; the
+  // stepper stays on the row, so the pane has no button of its own.
+  const panel = open && ofOpen ? (
+    <EntryPanel
+      name={open.name}
+      lead={`Now ${figureWords(rule, open, points[open.code] ?? 0)}. Starts at ${ofOpen.base}, at best ${ofOpen.best}.`}
+      description={open.text ? [open.text] : []}
+      headings={[]}
+      {...(source ? { meta: source } : {})}
+      onClose={() => setOpened(null)}
+      asSheet={!wide}
+    />
+  ) : null;
+
+  return {
+    body: (
+      <>
+        <h2 className="pick-group__head expertise__count">
+          <span className="pick-group__title">{expertiseHeading(allowed, toSpend, level, afterApproval)}</span>
+          <span className="visually-hidden">,</span>{' '}
+          <span className="pick-group__meta">
+            {spentHere} of {toSpend} spent
+          </span>
+        </h2>
+        <p className="expertise__range">
+          {setup.die && <DieGlyph die={setup.die} size={16} />}
+          <span>
+            Every skill starts at {base}; at best {best}.
+          </span>
+        </p>
+        <ul className="expertise__list" aria-label={title}>
+          {skills.map((skill) => {
+            const on = points[skill.code] ?? 0;
+            const fresh = afterApproval ? Math.max(0, on - (saved[skill.code] ?? 0)) : 0;
+            return (
+              <li key={skill.code} className={`expertise-row${on > 0 ? ' expertise-row--points' : ''}${opened === skill.code && wide ? ' expertise-row--open' : ''}`}>
+                <button type="button" className="expertise-row__name" aria-expanded={opened === skill.code} onClick={() => setOpened(opened === skill.code ? null : skill.code)}>
+                  {skill.name}
+                </button>
+                <div className="expertise-row__line">
+                  <span className="expertise-row__points">{pointsLine(on, fresh)}</span>
+                  <Stepper
+                    label={`points on ${skill.name}`}
+                    value={on}
+                    min={0}
+                    max={on + left}
+                    figure={figureWords(rule, skill, on)}
+                    onChange={(value) => (value > on ? raise(skill) : lower(skill))}
+                    onLimit={(side) => (side === 'max' ? raise(skill) : lower(skill))}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {!wide && panel}
+      </>
+    ),
+    aside: wide ? panel : null,
+    hint: expertiseHint(left),
+    busy,
+    unchanged: sameExpertise(points, openedWith),
+    done: () => void done(),
+  };
+}
+
 export function ExpertiseStep({
   setup,
   level,
@@ -198,72 +353,8 @@ export function ExpertiseStep({
   /** Back beside Done in a pop-up's foot (X5): it closes without saving, as the bar's ‹ does. */
   backInFoot?: boolean;
 }) {
-  const toast = useToast();
-  const wide = useCreationSplit();
-  const [points, setLocal] = useState<Expertise>(() => readExpertise(chosen));
-  const [openedWith] = useState(points);
-  const [busy, setBusy] = useState(false);
-  const [opened, setOpened] = useState<string | null>(null);
-  const { rule, skills } = setup;
-  const codes = skills.map((s) => s.code);
-  const allowed = pointsAllowed(rule, level);
-  const spent = pointsSpent(points, codes);
-  const left = Math.max(0, allowed - spent);
-  // After approval the owner's visit spends only the points not spent before (ex-5).
+  const picker = useExpertisePicker({ setup, level, saved, chosen, who, title, source, onPicks, onDone: onSave, mayLater: !!onLater });
   const afterApproval = who.approved && !who.gm;
-  const savedSpent = pointsSpent(readExpertise(saved), codes);
-  const toSpend = afterApproval ? Math.max(0, allowed - savedSpent) : allowed;
-  const spentHere = afterApproval ? Math.max(0, spent - savedSpent) : spent;
-  const { base, best } = baseAndBest(setup);
-  const setPoints = (next: Expertise) => {
-    const clean = cleanExpertise(next);
-    setLocal(clean);
-    onPicks?.(clean);
-  };
-
-  function raise(skill: ExpertiseSkill) {
-    const on = points[skill.code] ?? 0;
-    // Every limit says why (ex-3; X2, X3), and nothing changes.
-    if (atItsBest(rule, skill.direction, on)) return toast({ text: `${skill.name} is at its best: ${figureWords(rule, skill, on)}.` });
-    if (left < 1) return toast({ text: `All ${pointWords(allowed)} spent: take one back first.` });
-    setPoints({ ...points, [skill.code]: on + 1 });
-  }
-
-  function lower(skill: ExpertiseSkill) {
-    const on = points[skill.code] ?? 0;
-    if (on <= 0) return toast({ text: `${skill.name} has no points to take back.` });
-    // After approval a point spent before is the GM's to move (ex-2, ex-5).
-    if (!mayTakeBack(who, readExpertise(saved), points, skill.code)) return toast({ text: 'Spent before: ask your GM to move it.' });
-    setPoints({ ...points, [skill.code]: on - 1 });
-  }
-
-  async function next() {
-    if (busy) return;
-    // Next stays tappable and says what's missing (cr-2; X2: "Spend 3 points, or Decide later."). The GM's Move points
-    // and an owner's visit that spent a point save with points still unspent (ex-5, ex-6; #1093 review, 1).
-    const mayLeave = who.gm || (afterApproval && spentHere > 0);
-    if (left > 0 && !mayLeave) return toast({ text: `Spend ${pointWords(left)}${onLater ? ', or Decide later' : ''}.` });
-    setBusy(true);
-    await onSave(points);
-    setBusy(false);
-  }
-
-  const open = opened ? skills.find((s) => s.code === opened) : undefined;
-  const ofOpen = open && skillBaseAndBest(rule, open);
-  // The skill's words (ex-3, X4): its figure now, where it starts and its best, the pack's text and the source; the
-  // stepper stays on the row, so the pane has no button of its own.
-  const panel = open && ofOpen ? (
-    <EntryPanel
-      name={open.name}
-      lead={`Now ${figureWords(rule, open, points[open.code] ?? 0)}. Starts at ${ofOpen.base}, at best ${ofOpen.best}.`}
-      description={open.text ? [open.text] : []}
-      headings={[]}
-      {...(source ? { meta: source } : {})}
-      onClose={() => setOpened(null)}
-      asSheet={!wide}
-    />
-  ) : null;
-
   return (
     <CreationStep
       title={title}
@@ -271,57 +362,19 @@ export function ExpertiseStep({
       why={why}
       help={help}
       // After approval the step is the line and the list (X5): no Help me choose.
-      helpChoices={afterApproval ? undefined : skills.filter((s) => s.text).map((s) => ({ name: s.name, blurb: s.text }))}
+      helpChoices={afterApproval ? undefined : setup.skills.filter((s) => s.text).map((s) => ({ name: s.name, blurb: s.text }))}
       onBack={onBack}
       backInFoot={backInFoot}
-      panel={wide ? panel : undefined}
+      panel={picker.aside ?? undefined}
       decideLater={onLater ? { onPick: onLater } : undefined}
-      hint={expertiseHint(left)}
-      busy={busy}
+      hint={picker.hint}
+      busy={picker.busy}
       waitsOnline
       nextLabel={nextLabel}
-      unchanged={sameExpertise(points, openedWith)}
-      onNext={() => void next()}
+      unchanged={picker.unchanged}
+      onNext={picker.done}
     >
-      <h2 className="pick-group__head expertise__count">
-        <span className="pick-group__title">{expertiseHeading(allowed, toSpend, level, afterApproval)}</span>
-        <span className="visually-hidden">,</span>{' '}
-        <span className="pick-group__meta">
-          {spentHere} of {toSpend} spent
-        </span>
-      </h2>
-      <p className="expertise__range">
-        {setup.die && <DieGlyph die={setup.die} size={16} />}
-        <span>
-          Every skill starts at {base}; at best {best}.
-        </span>
-      </p>
-      <ul className="expertise__list" aria-label={title}>
-        {skills.map((skill) => {
-          const on = points[skill.code] ?? 0;
-          const fresh = afterApproval ? Math.max(0, on - (saved[skill.code] ?? 0)) : 0;
-          return (
-            <li key={skill.code} className={`expertise-row${on > 0 ? ' expertise-row--points' : ''}${opened === skill.code && wide ? ' expertise-row--open' : ''}`}>
-              <button type="button" className="expertise-row__name" aria-expanded={opened === skill.code} onClick={() => setOpened(opened === skill.code ? null : skill.code)}>
-                {skill.name}
-              </button>
-              <div className="expertise-row__line">
-                <span className="expertise-row__points">{pointsLine(on, fresh)}</span>
-                <Stepper
-                  label={`points on ${skill.name}`}
-                  value={on}
-                  min={0}
-                  max={on + left}
-                  figure={figureWords(rule, skill, on)}
-                  onChange={(value) => (value > on ? raise(skill) : lower(skill))}
-                  onLimit={(side) => (side === 'max' ? raise(skill) : lower(skill))}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {!wide && panel}
+      {picker.body}
     </CreationStep>
   );
 }
