@@ -58,8 +58,8 @@ async function freshTable(): Promise<Table> {
     await world.admin
       .from('actors')
       .insert([
-        { campaign_id: campaign.id, kind: 'pc', name: 'Odo', owner_type: 'user', owner_user_id: world.playerB.id, approval: 'approved', status: 'active', level: 3, classes: [{ classRef: 'hedge-caster', level: 3, xp: 5000 }], hp_max: 8, hp_current: 8, spell_book: ['glimmer'] },
-        { campaign_id: campaign.id, kind: 'npc', name: 'Dame Orrin', owner_type: 'gm', owner_user_id: null, approval: 'approved', status: 'active', level: 7, classes: [{ classRef: 'lantern-warden', level: 7, xp: 0 }], hp_max: null, hp_current: null, spell_book: [] },
+        { campaign_id: campaign.id, kind: 'pc', name: 'Odo', owner_type: 'user', owner_user_id: world.playerB.id, approval: 'approved', status: 'active', level: 3, classes: [{ classRef: 'hedge-caster', level: 3, xp: 5000 }], hp_max: 8, hp_current: 8, spell_book: ['glimmer'], creation: { method: 'rolled' }, expertise: { 'herb-lore': 2 } },
+        { campaign_id: campaign.id, kind: 'npc', name: 'Dame Orrin', owner_type: 'gm', owner_user_id: null, approval: 'approved', status: 'active', level: 7, classes: [{ classRef: 'lantern-warden', level: 7, xp: 0 }], hp_max: null, hp_current: null, spell_book: [], creation: {}, expertise: {} },
       ])
       .select('id, campaign_id, owner_user_id'),
   ) as { id: string; campaign_id: string; owner_user_id: string | null }[];
@@ -111,6 +111,39 @@ describe('1. the spell book (lu-22, lu-26, lu-31)', () => {
     expect(said(await as(world.playerB, confirmLevel, { character: t.odo, classIndex: 0, level: 4, hpGain: 3, picks: { spells: ['glimmer'] } }))).toBe('Each spell goes in the book once.');
     expect(said(await as(world.playerB, confirmLevel, { character: t.odo, classIndex: 0, level: 4, hpGain: 3, picks: { spells: 'mire-grip' } }))).toBe("The level's picks don't fit.");
     expect(await bookOf(t.odo.id)).toEqual({ level: 3, spell_book: ['glimmer'] });
+  });
+});
+
+describe("1b. a level's other picks: a trait's rolled spell and expertise (part 4)", () => {
+  const rolled = { 'fen-gifts': { listId: 'fen-gifts', spell: 'mire-grip', level: 1 } };
+  const picksOf = async (id: string) => must(await world.admin.from('actors').select('level, creation, expertise').eq('id', id).single());
+
+  // Purpose (lu-26, lu-31; 20261212030000_lu7b_834_creation_guard.sql): a player confirms a level whose trait rolled a
+  // spell and that adds expertise points: the creation record keeps the roll and the points are added, in the level's
+  // one change; the owner's Undo takes both back, and the GM's leaves the same state.
+  it("a level writes a trait's rolled spell and new expertise; either Undo takes them back", async () => {
+    const after: unknown[] = [];
+    for (const who of [world.playerB, world.gm]) {
+      const t = await freshTable();
+      await ok(as(world.playerB, confirmLevel, { character: t.odo, classIndex: 0, level: 4, hpGain: 3, picks: { traitSpells: rolled, expertise: { 'herb-lore': 3, 'reed-craft': 1 } } }));
+      expect(await picksOf(t.odo.id)).toEqual({ level: 4, creation: { method: 'rolled', traitSpells: rolled }, expertise: { 'herb-lore': 3, 'reed-craft': 1 } });
+      await ok(undo(who, t.campaignId, await latestEvent(t.campaignId, 'level.confirm'), world.playerB));
+      after.push(await picksOf(t.odo.id));
+    }
+    expect(after).toEqual([
+      { level: 3, creation: { method: 'rolled' }, expertise: { 'herb-lore': 2 } },
+      { level: 3, creation: { method: 'rolled' }, expertise: { 'herb-lore': 2 } },
+    ]);
+  });
+
+  // Purpose (ex-2, cr-13, hard rule 3): a level can't take expertise points away from a player's character, and outside a
+  // level-up a player still can't change an approved character's creation record.
+  it('a level that takes points away is refused, and a plain change of the record still is', async () => {
+    const t = await freshTable();
+    // The guard's refusal is a permission one (42501), which the app words as such.
+    expect(said(await as(world.playerB, confirmLevel, { character: t.odo, classIndex: 0, level: 4, hpGain: 3, picks: { expertise: { 'herb-lore': 1 } } }))).toBe("You don't have permission to do that.");
+    expect((await world.playerB.db.from('actors').update({ creation: { method: 'rolled', traitSpells: rolled } }).eq('id', t.odo.id).select('id')).error).toBeTruthy();
+    expect(await picksOf(t.odo.id)).toEqual({ level: 3, creation: { method: 'rolled' }, expertise: { 'herb-lore': 2 } });
   });
 });
 
