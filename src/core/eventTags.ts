@@ -15,7 +15,10 @@ export interface EventTag {
   level: LogLevel;
   /** Shared by every event one command writes. Made up if left out. */
   requestId?: string;
-  /** Which of the command's requests this is (0, 1, 2…); set by taggedDb for each request. */
+  /**
+   * Which of the command's requests this is (0, 1, 2…); set by taggedDb for each request. Given to taggedDb, the number
+   * its first request takes (a second tag inside the same request id counts on from there, never again from 0).
+   */
   part?: number;
   /** Only honoured for the GM (the database checks). */
   fiat?: boolean;
@@ -57,7 +60,7 @@ function withSignal(request: unknown, signal: AbortSignal | undefined): unknown 
  */
 export function taggedDb(db: Db, tag: EventTag, signal?: AbortSignal): Db {
   const fixed = { ...tag, requestId: tag.requestId ?? crypto.randomUUID() };
-  let part = 0;
+  let part = tag.part ?? 0;
   const next = () => encodeEventTag({ ...fixed, part: part++ });
   return new Proxy(db, {
     get(target, property, receiver) {
