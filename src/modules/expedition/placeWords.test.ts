@@ -15,7 +15,7 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { composePackPlace, placeFromPack } from './placeFromPack.ts';
 import { knowledgeParts } from './placeKnowledge.ts';
-import { forgetPackPlaces, loadPackPlaceEntry, loadPackPlaces } from './placePlay.ts';
+import { forgetPackPlaces, loadPackPlaces, loadReadablePlaceEntry } from './placePlay.ts';
 import { loadPlaceChain } from './placeRules.ts';
 import { holdersOfLocations, isArea, isLocation, typeWord, wordsFor } from './placeTree.ts';
 import { readPlaceFacts } from './placeFacts.ts';
@@ -93,7 +93,7 @@ describe('the place words, read by the pack’s version (lb-18, E-D2)', () => {
   it('gives one place’s entry and its chain in the new words', async () => {
     for (const version of [3, 4] as const) {
       const packId = seedMirefen(version, version);
-      const entry = await loadPackPlaceEntry(world.db, packId, 'weir-1');
+      const entry = await loadReadablePlaceEntry(world.db, packId, 'weir-1');
       expect(entry?.data.type).toBe('location');
       const composed = entry ? composePackPlace(entry) : null;
       expect(composed?.ok && composed.parts.details.pack_type).toBe('location');
@@ -118,7 +118,7 @@ describe('the place words, read by the pack’s version (lb-18, E-D2)', () => {
     const places = (await loadPackPlaces(world.db, campaign)) ?? [];
     expect(places.find((p) => p.entryId === 'eel-weirs')?.type).toBe('area');
     expect(places.find((p) => p.entryId === 'weir-1')?.type).toBe('location');
-    expect((await loadPackPlaceEntry(world.db, packId, 'eel-weirs'))?.data.type).toBe('area');
+    expect((await loadReadablePlaceEntry(world.db, packId, 'eel-weirs'))?.data.type).toBe('area');
     const chain = (await loadPlaceChain(world.db, packId, 'weir-1')) ?? [];
     expect(chain.map((e) => e.data.type)).toEqual(['location', 'area', 'region']);
   });
@@ -128,7 +128,7 @@ describe('the place words, read by the pack’s version (lb-18, E-D2)', () => {
   // version 3 Location) still stores `location`, and the app's tests see what the database would store.
   it('stores the type read from the entry, not the one the app sends', async () => {
     const packId = seedMirefen(3);
-    const entry = await loadPackPlaceEntry(world.db, packId, 'weir-1');
+    const entry = await loadReadablePlaceEntry(world.db, packId, 'weir-1');
     if (!entry) throw new Error('not read');
     const oldDevice = { ...entry, data: { ...entry.data, type: 'area' } };
     const gm = { id: gmId, roles: { [campaign]: 'gm' as const } };

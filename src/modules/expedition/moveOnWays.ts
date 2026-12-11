@@ -283,10 +283,10 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const madeAs = String(herePlace.data.pack_entry_id);
   let hereEntry = madeAs;
   const oldIdsReads: PackLocationReads = new Map();
-  const hereLocation = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id });
+  const hereLocation = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
 
   const [routeRead, firstHere, renames, states] = await Promise.all([
-    readEntries(db, { packIds: [packId], kinds: ['route'] }),
+    readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }),
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
     loadWayStates(db, campaignId, packId),
@@ -326,7 +326,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   let playersUnread = false;
   if (farIds.length > 0) {
     const [entryRead, places] = await Promise.all([
-      readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: farIds }),
+      readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: farIds, hidden: true }),
       db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', farIds),
     ]);
     const entries = rowsOf(entryRead);
