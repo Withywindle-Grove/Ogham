@@ -202,6 +202,51 @@ describe('the door pop-up (82-8)', () => {
   }, 30000);
 });
 
+// The review fix round of PR 973, purpose first:
+//   - The four actions sit in two equal columns, and the chance line starts with its die (82-8).
+//   - A locked door names its key and who in the party carries it, as Move on does (Francis, 11 Dec 2026); a locked
+//     door once open, and a stuck door, say nothing of a key.
+describe('the door pop-up after the review (82-8; Francis, 11 Dec 2026)', () => {
+  it.fails('sets the four actions in two equal columns, and starts the chance line with its die', async () => {
+    const t = await table();
+    render(<Page t={t} />);
+    const user = userEvent.setup();
+    const door = await popUp(/A locked door/);
+    expect(door.getByRole('group', { name: 'What they do' }).className).toContain('button-row--grid');
+    await user.click(door.getByRole('button', { name: 'Shoulder the door' }));
+    const line = chanceOf(door).querySelector('.roll-row');
+    expect(line?.firstElementChild?.matches('svg[data-die="8"]')).toBe(true);
+  }, 30000);
+
+  it.fails('names a locked door\'s key and that no one carries it; an open or stuck door says nothing of a key', async () => {
+    const t = await table();
+    const { unmount } = render(<Page t={t} />);
+    const door = await popUp(/A locked door/);
+    expect((await door.findByText('Brass key')).tagName).toBe('STRONG');
+    expect(door.getByText(/No one in the party carries it\./)).toBeTruthy();
+    unmount();
+    world.tables.way_states.push({ id: 'way-open', campaign_id: t.campaign, pack_id: 'pack-gull', route_entry_id: 'to-chapel', state: 'open', label: null, undone: false, version: 1, created_by: t.gm, created_at: '2026-12-11T00:00:00Z', updated_at: '2026-12-11T00:00:00Z' });
+    const second = render(<Page t={t} />);
+    expect((await popUp(/An open door/)).queryByText(/Opens with the/)).toBeNull();
+    second.unmount();
+    render(<Page t={t} route="to-vestry" there="4. Vestry" />);
+    expect((await popUp(/A stuck door/)).queryByText(/Opens with the/)).toBeNull();
+  }, 30000);
+
+  it.fails('names who in the party carries a locked door\'s key', async () => {
+    const t = await table();
+    const wenna = world.addCharacter(t.campaign, 'Wenna', {});
+    world.tables.inventory_lines.push({
+      id: 'line-brass-key', campaign_id: t.campaign, location_id: null, actor_id: wenna, library_entry_id: 'entry-item-brass-key', name: 'Brass key', category: 'gear', weight_coin: null, slots: null, stack: 1,
+      container_line_id: null, equipped: false, cost: '', notes: '', item_data: {}, source_pack_id: 'pack-gull', source_entry_id: 'brass-key', charges_left: null, charges_hidden: false, charges_used: 0,
+      spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: 1, how_got: 'found', created_at: '2026-12-11T00:00:00Z', version: 1,
+    });
+    render(<Page t={t} />);
+    const door = await popUp(/A locked door/);
+    expect(await door.findByText(/Wenna carries it\./)).toBeTruthy();
+  }, 30000);
+});
+
 describe('a lock is never only a key (elb-6)', () => {
   it('a locked door the pop-up opened asks Move on no more', async () => {
     const t = await table();
