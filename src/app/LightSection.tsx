@@ -11,7 +11,9 @@ import { runCommand, type ChangeTarget, type CurrentUser } from '../core/command
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { showUndo } from '../core/commandQueue.ts';
+import { dropUndo, undoGone } from '../core/tapUndo.ts';
+import { answeredRow, whyNotUndone } from './undoWords.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import {
   anotherLight,
@@ -24,7 +26,6 @@ import {
   lightAct,
   lightBlock,
   lightKey,
-  onLight,
   lightLight,
   lightOptions,
   lightState,
@@ -182,10 +183,11 @@ export function useCharacterLight({
   function atOnceTap<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I, toast: { text: string; type: string }): Promise<boolean> | null {
     // A tap with no change to show (a refill with no burn time kept) waits for its answer as before (review B10).
     if (!stored || !row || !command.change?.(input)) return null;
-    // Its Undo shows at once, before the answer names its row: the light row every light command answers (onLight).
-    const on = onLight(row);
+    // Its Undo shows at once, by the light's key; the row it undoes on is the one the tap's answer names (FX3-15), as
+    // the purse's: a tap that changed nothing answers none (keepLightLit's `wrote`).
     const tap = runCommand(registry, db, user, command, input);
-    return tapToast(tap, { text: toast.text, onUndo: () => void undoNewest(toast.type, on)() }, { db, campaignId: carrier.campaignId, keys: [lightKey(carrier.id)], undoAtOnce: true }).then((result) => {
+    const answered = tap.then(answeredRow);
+    return tapToast(tap, { text: toast.text, onUndo: () => void undoAtOnce(toast.type, answered) }, { db, campaignId: carrier.campaignId, keys: [lightKey(carrier.id)], undoAtOnce: true }).then((result) => {
       setVersion((v) => v + 1);
       stored.retry();
       return result.ok;
@@ -217,6 +219,17 @@ export function useCharacterLight({
     stored?.retry();
     if (notUndone) show({ text: notUndone, error: true });
   };
+
+  /** The Undo of a tap shown at once (DC7, #892): shown back at once by the light's key, undone on the row the answer names. */
+  async function undoAtOnce(type: string, answered: Promise<ChangeTarget | null>) {
+    const shown = showUndo(db, user.id, carrier.campaignId, type, { value: lightKey(carrier.id) });
+    const on = await answered;
+    if (!on && shown) dropUndo(shown, undoGone(shown) ? null : whyNotUndone({ kind: 'nothing' }));
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on, undefined, shown) : { kind: 'nothing' });
+    setVersion((v) => v + 1);
+    stored?.retry();
+    if (notUndone) show({ text: notUndone, error: true });
+  }
 
   const character = { id: carrier.id, campaignId: carrier.campaignId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };
 

@@ -3,7 +3,7 @@
 // campaign's lines, the Scene's (`shared.inventory.lines`), which the Pack, At hand and the stash read.
 //
 //   - Put on or take off (`inventory.equip`): the line's `equipped`; put on, it also leaves any container, as the
-//     command writes.
+//     command writes; a Wield's put-away (fx3-11) is taken out of hand with it (#1064).
 //   - Hide from At hand (`inventory.atHand`): the line's `atHandHidden`.
 //   - A stack's count (`inventory.setQty`): the line's `qty`.
 //   - Give away (`inventory.giveAway`) and use one up (`item.use`): the count left on the line, or the line gone when the
@@ -34,9 +34,12 @@ function onLines(ids: readonly string[], each: (line: InventoryLine) => Inventor
   };
 }
 
-/** Put on (out of any container) or taken off. */
+/** Put on (out of any container) or taken off; a Wield's put-away (fx3-11) taken out of hand with it (#1064). */
 export function equipOnScene(change: EquipChange): StorePrediction {
-  return onLines([change.lineId], (line) => ({ ...line, equipped: change.equipped, ...(change.equipped ? { containerLineId: null } : {}) }));
+  const away = change.putAway ?? [];
+  return onLines([change.lineId, ...away], (line) =>
+    line.id === change.lineId ? { ...line, equipped: change.equipped, ...(change.equipped ? { containerLineId: null } : {}) } : { ...line, equipped: false },
+  );
 }
 
 /** Hidden from At hand, or shown there again. */
@@ -99,6 +102,15 @@ function leaveBack(lineId: string, was: ReadonlyMap<string, unknown>): StorePred
   };
 }
 
+/** Each of the lines' versions in the Scene's value, by id; a line it does not hold, or holds with none, is left out. */
+const versionsOnScene = (ids: readonly string[]) => (value: unknown): Record<string, number> => {
+  const lines = (value as PlayersScene).shared?.inventory?.lines ?? [];
+  return Object.fromEntries(ids.flatMap((id) => {
+    const version = lines.find((line) => line.id === id)?.version;
+    return typeof version === 'number' ? [[id, version]] : [];
+  }));
+};
+
 const lineRow = (lineId: string) => ({ table: 'inventory_lines', id: lineId });
 const lineVersion = (change: StoreChange) => (change.versioned === undefined ? null : { screen: SCENE_SLICE, read: lineVersionOnScene(change.versioned) });
 
@@ -107,14 +119,23 @@ function onOneLine<P extends { lineId: string }>(shown: (payload: P) => StorePre
   const payload = (change: StoreChange) => change.payload as P;
   return {
     slices: (change) => [{ screen: SCENE_SLICE, apply: shown(payload(change)) }],
-    version: lineVersion,
+    version: (change) => {
+      const own = lineVersion(change);
+      const others = (payload(change) as { putAway?: string[] }).putAway ?? [];
+      // A Wield's put-away: their versions taken at send time from the same read (#1064).
+      return own && others.length > 0 ? { ...own, versions: versionsOnScene(others) } : own;
+    },
     undo: (change, was) => undo(payload(change), was),
     row: (change) => lineRow(payload(change).lineId),
   };
 }
 
 export const group: PredictionGroup = {
-  'inventory.equip': onOneLine<EquipChange>(equipOnScene, (change, was) => fieldsBack(change.lineId, change.equipped ? ['equipped', 'containerLineId'] : ['equipped'], was)),
+  'inventory.equip': onOneLine<EquipChange>(equipOnScene, (change, was) => {
+    // The Wield's line and each line it put away, in one Undo on the one slice.
+    const back = [...fieldsBack(change.lineId, change.equipped ? ['equipped', 'containerLineId'] : ['equipped'], was), ...(change.putAway ?? []).flatMap((id) => fieldsBack(id, ['equipped'], was))];
+    return back.length <= 1 ? back : [{ screen: SCENE_SLICE, apply: back.reduce<StorePrediction>((all, { apply }) => (value) => apply(all(value)), (value) => value) }];
+  }),
   'inventory.atHand': onOneLine<AtHandChange>(atHandOnScene, (change, was) => fieldsBack(change.lineId, ['atHandHidden'], was)),
   'inventory.setQty': onOneLine<QtyChange>(qtyOnScene, (change, was) => fieldsBack(change.lineId, ['qty'], was)),
   'inventory.giveAway': onOneLine<LeaveChange>(leaveOnScene, (change, was) => {

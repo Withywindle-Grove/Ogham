@@ -21,7 +21,9 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
@@ -508,6 +510,29 @@ describe('a light tap on the campaign store shows its toast at once (DC7, #892)'
     release();
     await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).toBeNull());
     expect(await screen.findByRole('button', { name: 'Light Rushlight' })).toBeTruthy();
+  });
+
+  it("undoes a Put out shown at once on the row its answer names, from the toast as from the log (#1064)", async () => {
+    // Purpose: review nit 3 of #1064: the toast's Undo looks on the row the tap's answer names, not one picked by hand;
+    // it brings the light back lit, and the log's Undo of the same tap leaves the same state.
+    const { t, release } = await litOnStore();
+    release();
+    const user = userEvent.setup();
+    const litAt = () => world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at;
+    await user.click(await screen.findByRole('button', { name: 'Put out Rushlight' }));
+    const toast = await toastOf('Put out Rushlight');
+    await waitFor(() => expect(litAt()).toBeNull());
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(litAt()).not.toBeNull());
+    expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
+    const byToast = litAt();
+    // The log's door, on the same tap made again.
+    await user.click(screen.getByRole('button', { name: 'Put out Rushlight' }));
+    await waitFor(() => expect(litAt()).toBeNull());
+    const event = world.tables.events.filter((e) => e.type === 'light.douse').at(-1)!;
+    const me: CurrentUser = { id: t.sam, roles: { [t.campaign]: 'player' } };
+    expect(await runCommand(createAppRegistry(), world.db, me, undoChange, { campaignId: t.campaign, eventId: event.id as string, authorUserId: t.sam })).toMatchObject({ ok: true });
+    expect(litAt()).toBe(byToast);
   });
 
   it('turns the toast into the error toast when the database refuses, and the light stays lit', async () => {
