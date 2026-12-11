@@ -1,0 +1,219 @@
+// Party XP and the share-out, as logged commands (the level-up loop, LU2: docs/specs/level-up-loop.md, "The data" and
+// "The commands"; supabase/migrations/20261211050000_lu2_824_party_xp.sql).
+//   * Party XP is one line a thing that fed it (lu-1, lu-5, lu-6): its source (`foes`, `treasure`, `gm`, or a pack's
+//     own), a whole number, what fed it in words, and what it came from. Every member reads it. A line is never
+//     deleted: an edit or a removal is a change, and Undo puts it back.
+//   * A treasure counted for XP is a `treasure` line naming the treasure (lu-3); the database keeps one a treasure.
+//   * The share-out (xp.shareOut) marks the lines the GM saw shared, writes one record a character (its XP given and
+//     its parts, for where-from, lu-10) and raises each character's XP (`actors.classes[].xp`), in one request.
+//   * xp.give raises characters' XP at once (lu-29), a GM ruling with its reason; or puts XP into party XP.
+// These are the commands' thin shells: each is the GM's alone and calls its database function. What feeds them, the
+// split and the screens are the later tickets' (LU3 to LU6). Their log lines' words are not written yet, and none
+// declares the row it wrote (`wrote`, for a toast's Undo) yet: the ticket that gives one a toast adds it, with its
+// case in src/testing/answeredRows/.
+import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import type { Db } from '../../core/supabase.ts';
+import type { Json } from '../../core/database.types.ts';
+
+/** The three sources every setting has (lu-5); a pack may add its own (lu-6). */
+export const CORE_XP_SOURCES = ['foes', 'treasure', 'gm'] as const;
+
+/** What a line of party XP came from: a kind ("fight", "encounter", "inventory_line", …) and that thing's id. */
+export interface PartyXpFrom {
+  kind: string;
+  ref: string;
+}
+
+/** One line of party XP. */
+export interface PartyXpLine {
+  id: string;
+  campaignId: string;
+  source: string;
+  amount: number;
+  /** What fed it, in words ("Bog lurker"). */
+  what: string;
+  from: PartyXpFrom | null;
+  /** The share-out it went out in; null while it waits. */
+  sharedIn: string | null;
+  /** Taken out by the GM before sharing. */
+  removed: boolean;
+  undone: boolean;
+  version: number;
+  createdAt: string;
+}
+
+/**
+ * The parts of one character's share (lu-10, where-from), as the split worked them out: each source's part, each bonus
+ * by name, and what the one-level cap and training took. Stored as given; the database reads none of it.
+ */
+export interface XpShareParts {
+  sources?: { source: string; amount: number }[];
+  bonuses?: { name: string; amount: number }[];
+  capLost?: number;
+  trainingLost?: number;
+}
+
+/** One character's record of one share-out. */
+export interface XpShare {
+  id: string;
+  campaignId: string;
+  shareOut: string;
+  actorId: string;
+  given: number;
+  parts: XpShareParts;
+  undone: boolean;
+  createdAt: string;
+}
+
+/** XP for one character: one whole number a class, in the order of the character's classes. */
+export interface XpGain {
+  actorId: string;
+  gains: number[];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export function toPartyXpLine(row: Record<string, unknown>): PartyXpLine {
+  return {
+    id: String(row.id),
+    campaignId: String(row.campaign_id),
+    source: String(row.source ?? ''),
+    amount: typeof row.amount === 'number' ? row.amount : 0,
+    what: String(row.what ?? ''),
+    from: typeof row.from_kind === 'string' && typeof row.from_ref === 'string' ? { kind: row.from_kind, ref: row.from_ref } : null,
+    sharedIn: typeof row.shared_in === 'string' ? row.shared_in : null,
+    removed: row.removed === true,
+    undone: row.undone === true,
+    version: typeof row.version === 'number' ? row.version : 1,
+    createdAt: String(row.created_at ?? ''),
+  };
+}
+
+export function toXpShare(row: Record<string, unknown>): XpShare {
+  return {
+    id: String(row.id),
+    campaignId: String(row.campaign_id),
+    shareOut: String(row.share_out),
+    actorId: String(row.actor_id),
+    given: typeof row.given === 'number' ? row.given : 0,
+    parts: isRecord(row.parts) ? (row.parts as XpShareParts) : {},
+    undone: row.undone === true,
+    createdAt: String(row.created_at ?? ''),
+  };
+}
+
+type CampaignTarget = { campaignId: string };
+const gmOnly = (user: CurrentUser, target: CampaignTarget) => isGm(user, target.campaignId);
+type RpcAnswer = PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>;
+
+async function firstRow<T>(call: RpcAnswer, read: (row: Record<string, unknown>) => T): Promise<CommandResult<T>> {
+  const { data, error } = await call;
+  if (error) return fromError(error);
+  const row = Array.isArray(data) ? data[0] : data;
+  return isRecord(row) ? ok(read(row)) : fromError({ code: '42501', message: '' });
+}
+
+const gainsJson = (gives: readonly XpGain[]): Json => gives.map((give) => ({ actor: give.actorId, gains: [...give.gains] }));
+
+/** What a new line of party XP holds. */
+interface NewLine {
+  campaignId: string;
+  source: string;
+  amount: number;
+  what: string;
+  from?: PartyXpFrom;
+}
+
+const addLine = (db: Db, input: NewLine) =>
+  firstRow(
+    db.rpc('add_party_xp', {
+      campaign: input.campaignId,
+      source: input.source,
+      amount: input.amount,
+      what: input.what,
+      from_kind: input.from?.kind,
+      from_ref: input.from?.ref,
+    }),
+    toPartyXpLine,
+  );
+
+/** xp.addToParty: a line of party XP (foes at a fight's or encounter's end, treasure at a settlement, the GM's). */
+export const addToPartyXp = defineCommand({
+  name: 'xp.addToParty',
+  target: (input: NewLine) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: (db, _user, input) => addLine(db, input),
+});
+
+/** xp.editPartyLine: a waiting line's amount and words. Refused once it is shared or taken out. */
+export const editPartyXpLine = defineCommand({
+  name: 'xp.editPartyLine',
+  target: (input: { campaignId: string; lineId: string; amount: number; what: string; seenVersion?: number }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: (db, _user, input, meta) =>
+    firstRow(
+      db.rpc('edit_party_xp_line', { line: input.lineId, amount: input.amount, what: input.what, seen_version: meta?.seenVersion ?? input.seenVersion }),
+      toPartyXpLine,
+    ),
+});
+
+/** xp.removePartyLine: a waiting line taken out. It stays, marked; Undo puts it back. */
+export const removePartyXpLine = defineCommand({
+  name: 'xp.removePartyLine',
+  target: (input: { campaignId: string; lineId: string; seenVersion?: number }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: (db, _user, input, meta) =>
+    firstRow(db.rpc('remove_party_xp_line', { line: input.lineId, seen_version: meta?.seenVersion ?? input.seenVersion }), toPartyXpLine),
+});
+
+/** One character's part of a share-out: the XP a class and its parts. */
+export interface ShareInput extends XpGain {
+  parts: XpShareParts;
+}
+
+/**
+ * xp.shareOut: the waiting lines the GM saw (`lineIds`) go out in one share-out; each character's record is written
+ * and its XP raised, in one request, one Undo. Refused when a line has changed since.
+ */
+export const shareOutPartyXp = defineCommand({
+  name: 'xp.shareOut',
+  target: (input: { campaignId: string; lineIds: string[]; shares: ShareInput[] }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  run: async (db, _user, input): Promise<CommandResult<XpShare[]>> => {
+    const { data, error } = await db.rpc('share_out_party_xp', {
+      campaign: input.campaignId,
+      lines: input.lineIds,
+      shares: input.shares.map((share) => ({ actor: share.actorId, gains: [...share.gains], parts: share.parts as Json })),
+    });
+    if (error) return fromError(error);
+    const rows = Array.isArray(data) ? data.filter(isRecord) : [];
+    return rows.length > 0 ? ok(rows.map(toXpShare)) : fromError({ code: '42501', message: '' });
+  },
+});
+
+/** What xp.give gives: XP straight to characters, or a line into party XP (lu-29). */
+export type GiveXpInput =
+  | { campaignId: string; to: 'characters'; gives: XpGain[] }
+  | { campaignId: string; to: 'party'; amount: number; what: string };
+
+/**
+ * xp.give (the GM's exception, lu-29): XP to characters, taken at once with no gate; or into party XP, where it waits
+ * for safety. A GM ruling: its reason rides on the log line (runCommand's `reason`).
+ */
+export const giveXp = defineCommand({
+  name: 'xp.give',
+  target: (input: GiveXpInput) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  fiat: () => true,
+  run: async (db, _user, input): Promise<CommandResult<{ actorIds: string[]; line: PartyXpLine | null }>> => {
+    if (input.to === 'party') {
+      const made = await addLine(db, { campaignId: input.campaignId, source: 'gm', amount: input.amount, what: input.what });
+      return made.ok ? ok({ actorIds: [], line: made.value }) : made;
+    }
+    const { data, error } = await db.rpc('give_xp', { campaign: input.campaignId, gives: gainsJson(input.gives) });
+    if (error) return fromError(error);
+    return ok({ actorIds: Array.isArray(data) ? data.map(String) : [], line: null });
+  },
+});
+
+export const PARTY_XP_COMMANDS = [addToPartyXp, editPartyXpLine, removePartyXpLine, shareOutPartyXp, giveXp] as const;

@@ -59,6 +59,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `packs` | owner or campaigns using it read | owner adds | owner changes | owner deletes |
 | `party_group_members` | members read | — | through the functions and Undo | — |
 | `party_groups` | members read | — | — | — |
+| `party_xp_lines` | members read | — | an undo by the GM | — |
 | `piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_moves` | the GM reads | — | only the GM's Undo marks one | — |
 | `place_notes` | the GM reads | the GM keeps them | the GM keeps them, again | — |
@@ -86,3 +87,4 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `waiting_encounters` | the GM reads | the GM queues one | the GM starts or dismisses one | — |
 | `way_states` | the GM reads | — | an undo by the GM | — |
 | `weather_rolls` | members read | a member enters one | the GM changes one, the entrant undoes it | — |
+| `xp_shares` | the GM and the character's owner read | — | an undo by the GM | — |
