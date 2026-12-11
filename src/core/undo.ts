@@ -110,6 +110,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // The level-up loop (LU2, #824): a party XP line added, a level or XP given, and a share-out's records (Undo marks
   // each undone; 20261211050000 lists them too).
   'xp.addToParty', 'xp.give', 'xp.shareOut',
+  // LU7 (#830): a given level, a training asked (and its request), a mentor marked or shown that was not on the list, and
+  // a level's record (Undo marks each undone; 20261211200000 lists them too).
+  'level.give', 'training.ask', 'mentor.mark', 'mentor.show', 'level.confirm',
 ];
 
 /**

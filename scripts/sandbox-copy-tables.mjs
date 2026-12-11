@@ -69,6 +69,12 @@ export const COPY_TABLES = [
   'notes',
   // The party XP not yet shared out, and each treasure's mark (LU2, #824): the pool the copy's GM shares next.
   'party_xp_lines',
+  // The GM's mentors (LU7, #830), then the trainings that name them and the levels the GM gave and not yet taken:
+  // the copy's characters keep a training under way and a given level (a training's request is not copied: its link
+  // empties).
+  'mentors',
+  'trainings',
+  'given_levels',
 ];
 
 /** Written by hand: the GM's row and the sandbox player's row, nobody else's. */
@@ -95,6 +101,8 @@ export const SKIP_TABLES = [
   'campaign_ticks',
   // The share-out records (LU2, #824): history; the XP they gave is already on the copied characters.
   'xp_shares',
+  // The level-up records (LU7, #830): history; the levels they took are already on the copied characters.
+  'level_ups',
 ];
 
 /**

@@ -124,6 +124,8 @@ Every change goes through one of these commands, which checks `can(user, command
 | `invite.revoke` | simple | GM: the GM can revoke an invite | Player A: a player can't revoke an invite |
 | `item.setMode` | simple | Player A: a player can choose their own weapon's mode (Quiver, Grip…)<br>GM: the GM can choose the mode of anyone's weapon | Player B: a player can't choose the mode of someone else's weapon<br>Outsider: an outsider can't choose a weapon's mode<br>Player A: a mode belongs to a character’s weapon: nothing in the Party stash has one |
 | `item.use` | simple | Player A: a player can use one of their own items up (Drink, Fire, Eat, Use)<br>GM: the GM can use up an item on anyone's character | Player B: a player can't use up someone else's items |
+| `level.confirm` | simple | Player A: a player can take a level for their own character<br>GM: the GM can take a level for a character | Player B: a player can't take a level for another player's character<br>Outsider: an outsider can't take a level |
+| `level.give` | simple | GM: the GM can give a character a level | Player A: a player can't give a level<br>Outsider: an outsider can't give a level |
 | `library.addPicture` | none | GM: you can keep a map's picture with your own pack | Player A: you can't keep a picture with someone else's pack |
 | `library.copyHomebrew` | none | GM: the GM can copy the campaign's homebrew to their Rules library | Outsider: an outsider can't copy a campaign's homebrew |
 | `library.delete` | simple | GM: you can delete your own setting rules, even ones a campaign uses (each campaign logs it) | Player A: you can't delete someone else's setting rules |
@@ -140,6 +142,10 @@ Every change goes through one of these commands, which checks `can(user, command
 | `marching.set` | simple | Player A: a player can move the marching order<br>GM: the GM can move the marching order<br>Player B: a player can still move it in a campaign locked before the lock went<br>GM: the GM can move it in a campaign locked before the lock went<br>GM: the GM can move it when players can't reorder it | Outsider: an outsider can't move the marching order<br>Player A: a player can't move it when players can't reorder it<br>Player B: a player can't move it when players can't reorder it, locked or not |
 | `marching.usePreset` | simple | Player B: a player can use a saved preset | Outsider: an outsider can't use a preset |
 | `member.setActiveCharacter` | simple | Player A: a player can make their own character active | Player A: a player can't make someone else's character active<br>Outsider: an outsider can't pick an active character<br>GM: the GM can't make a player's character that player's active one<br>Player A: a player can't make their waiting character active |
+| `mentor.hide` | simple | GM: the GM can hide a mentor from players | Player B: a player can't hide a mentor |
+| `mentor.mark` | simple | GM: the GM can mark a person a mentor | Player A: a player can't mark a person a mentor |
+| `mentor.show` | simple | GM: the GM can show a mentor to players | Player A: a player can't show a mentor |
+| `mentor.unmark` | simple | GM: the GM can take a mentor mark off | Player A: a player can't take a mentor mark off |
 | `message.read` | verbose | Player A: the recipient can read a message | Player B: a player it wasn't written to can't read it |
 | `message.send` | simple | GM: the GM can write to a character<br>Player A: a player can write to the GM as their own character | Player B: a player can't write as another player's character<br>Outsider: an outsider can't write to anyone |
 | `note.add` | simple | Player A: a player can write a note | Outsider: an outsider can't write a note |
@@ -226,6 +232,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `town.showPiece` | verbose | GM: the GM can show players a piece of a place in town | Player A: a player can't show a piece of a place in town |
 | `town.showPlace` | verbose | GM: the GM can show players a place in town | Player A: a player can't show a place in town |
 | `town.stay` | simple | Player A: a player can pick a lodging the GM shows for their own character | Player B: a player can't pick a lodging for another player's character<br>GM: the GM can't pick a lodging for a player's character |
+| `training.allow` | simple | GM: the GM can allow a training | Player A: a player can't allow their own training |
+| `training.ask` | simple | Player A: a player can ask to train their own character | Player B: a player can't ask to train another player's character<br>GM: the GM can't ask to train a player's character |
+| `training.notYet` | simple | GM: the GM can say not yet to a training | Player B: a player can't say not yet to a training |
 | `travel.dayStart` | simple | GM: the GM can start the day's budget | Player A: a player can't start the day's budget |
 | `travel.forceMarch` | simple | Player A: a player can force march their own group<br>GM: the GM can force march a group | Player B: a player can't force march a group they aren't in<br>Outsider: an outsider can't force march |
 | `travel.lost.resolve` | simple | GM: the GM can say Found the way | Player A: a player can't say Found the way, even while Open |
