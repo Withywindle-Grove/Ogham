@@ -10,7 +10,8 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { depthModifier, depthWords, type DungeonExit, type RolledExit } from '../expedition/dungeonExit.ts';
 
-export const REQUEST_KINDS = ['describe', 'escapeRoll', 'secretActivity', 'buy', 'sell', 'lodging', 'askGm'] as const;
+// `training` (the level-up loop, LU10, #832; lu-17): a player asks the GM to train for a level (training.ask makes it).
+export const REQUEST_KINDS = ['describe', 'escapeRoll', 'secretActivity', 'buy', 'sell', 'lodging', 'askGm', 'training'] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 export type Direction = 'playerAsks' | 'gmAsks';
 export type RequestStatus = 'waiting' | 'answered' | 'withdrawn';

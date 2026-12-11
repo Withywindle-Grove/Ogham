@@ -6,7 +6,9 @@ import type { Db } from '../core/supabase.ts';
 import { primeXpBonus } from '../modules/characters/creationSteps.ts';
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
 import { loadShareActors, loadSharesSince } from '../modules/characters/partyXp.ts';
-import { loadSessionNumbers } from '../modules/expedition/play.ts';
+import { campaignUnits, loadSessionNumbers } from '../modules/expedition/play.ts';
+import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import { loadInTraining } from '../modules/characters/trainingData.ts';
 import type { PartyXpView } from '../modules/characters/partyXpRead.ts';
 import type { SharePerson } from '../modules/characters/split.ts';
 import { levelGatesOf } from '../modules/library/levelUpRules.ts';
@@ -34,8 +36,8 @@ function xpLevelsOf(table: unknown): SharePerson['xpLevels'] {
  * for M9), so every hireling reads as one. Null when they can't be read.
  */
 export async function loadSharePeople(db: Db, campaignId: string, setting: CampaignSetting | null, whoWent: readonly string[]): Promise<ShareFolk[] | null> {
-  const [rows, fieldDefs, sessionXp] = await Promise.all([loadShareActors(db, campaignId), loadFieldDefinitions(db, campaignId), loadSessionXp(db, campaignId)]);
-  if (!rows || !fieldDefs || !sessionXp) return null;
+  const [rows, fieldDefs, sessionXp, training] = await Promise.all([loadShareActors(db, campaignId), loadFieldDefinitions(db, campaignId), loadSessionXp(db, campaignId), loadInTrainingNow(db, campaignId, setting)]);
+  if (!rows || !fieldDefs || !sessionXp || !training) return null;
   const folk = rows.map((r): ShareFolk => {
     const classes = Array.isArray(r.classes) ? r.classes.filter(isRecord) : [];
     const first = classes[0];
@@ -57,11 +59,18 @@ export async function loadSharePeople(db: Db, campaignId: string, setting: Campa
       level,
       xpLevels: xpLevelsOf(figures.explaining.xpTable),
       sessionXp: sessionXp.get(id) ?? 0,
+      inTraining: training.has(id),
       portraitAssetId: typeof r.portrait_asset_id === 'string' ? r.portrait_asset_id : null,
     };
   });
   const went = whoWent.flatMap((id) => folk.filter((f) => f.id === id));
   return [...went, ...folk.filter((f) => !whoWent.includes(f.id))];
+}
+
+/** The characters in training now (LU10, lu-18), a week as the campaign's calendar has it. Null when unread. */
+async function loadInTrainingNow(db: Db, campaignId: string, setting: CampaignSetting | null): Promise<Set<string> | null> {
+  const settings = await loadCampaignSettings(db, campaignId);
+  return loadInTraining(db, campaignId, campaignUnits(settings ?? null, setting?.rulesSets ?? []).week ?? 0);
 }
 
 /**

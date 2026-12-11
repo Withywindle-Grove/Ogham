@@ -287,6 +287,8 @@ export const askTraining = defineCommand({
       }),
       toTraining,
     ),
+  // The training row the ask wrote: its toast's Undo looks there (FX3-15; LU10).
+  wrote: (_input, training: Training) => ({ table: 'trainings', id: training.id }),
 });
 
 /** training.allow (lu-17): the GM allows it; the cost leaves the purse and the weeks start. */
@@ -295,6 +297,7 @@ export const allowTraining = defineCommand({
   target: (input: { training: Pick<Training, 'id' | 'campaignId' | 'version'> }) => ({ campaignId: input.training.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => firstRow(db.rpc('allow_training', { training: input.training.id, seen_version: input.training.version }), toTraining),
+  wrote: (input) => ({ table: 'trainings', id: input.training.id }),
 });
 
 /** training.notYet (lu-17): the GM says Not yet; the request is answered No. Returns the request's id. */
@@ -304,6 +307,7 @@ export const notYetTraining = defineCommand({
   allowed: gmOnly,
   run: (db, _user, input) =>
     firstRow(db.rpc('not_yet_training', { training: input.training.id, note: input.note ?? '', seen_version: input.training.version }), (row) => ({ requestId: String(row.id) })),
+  wrote: (_input, answered: { requestId: string }) => ({ table: 'requests', id: answered.requestId }),
 });
 
 /** A mentor as the database takes it: who, and their words. */

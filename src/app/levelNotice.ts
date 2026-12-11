@@ -2,7 +2,10 @@
 // frames 75-C1, C2, C3 and G4, approved 2026-12-08; rulings lu-13 to lu-15, lu-29). Pure: from the gate reader's
 // answer (`levelGateOf`), the notice's bold words and its one action, and its pop-up: the heading, the lead, a row a
 // need (ticked or not, with Rules › where the gate has words), the rule's own words and page, and which accent ends it.
+// LU10 (#832; 75-D5, lu-18): while a training runs, "Training · Week 1 of 3", its pop-up the mentor and the week, the
+// weeks as segments, and that no XP comes meanwhile where the pack says so, in the pack's words.
 import type { LevelGateRead, LevelNeed } from '../modules/characters/levelGate.ts';
+import type { RequirementGate } from '../modules/library/levelUpRules.ts';
 
 const figure = (n: number) => n.toLocaleString('en');
 
@@ -30,6 +33,18 @@ export interface LevelNotice {
   rule: { note: string; source: string | null } | null;
   /** The pop-up's last button: Level up (the accent), Plan training (the accent), or Got it. */
   accent: 'level-up' | 'plan-training' | 'got-it';
+  /** A training under way (75-D5): the week it is in, of how many; null otherwise. */
+  progress?: { week: number; of: number } | null;
+  /** The line under the weeks (75-D5): "No XP while training. Level 4 opens when the weeks end." */
+  after?: string | null;
+  /** The training still to plan, for Plan training's sheet (LU10); null when none is. */
+  plan?: RequirementGate | null;
+}
+
+/** The training under way, as the pop-up names it: its mentor and where to find them; none: alone. */
+export interface RunningTraining {
+  mentorName: string | null;
+  place: string;
 }
 
 /** A need's name: "Downtime"; a requirement's own ("Training"). */
@@ -54,8 +69,15 @@ function needRow(n: LevelNeed, i: number, read: LevelGateRead, name: string): Ne
   return { key: `requirement-${i}`, words, sub, met: n.met, rules };
 }
 
+/** "With Dame Orrin, at the Fenwatch keep. " (75-D5); "Alone. " */
+function withWhom(running: RunningTraining | null): string {
+  if (!running?.mentorName) return 'Alone. ';
+  const place = running.place.trim().replace(/^The\s/, 'the ');
+  return `With ${running.mentorName}${place ? `, at ${place}` : ''}. `;
+}
+
 /** The notice and its pop-up for a character (`name`) whose next level the reader has answered for. */
-export function levelNoticeOf(read: LevelGateRead, name: string): LevelNotice {
+export function levelNoticeOf(read: LevelGateRead, name: string, running: RunningTraining | null = null): LevelNotice {
   const level = read.level;
   if (read.given) {
     const reason = read.given.reason.trim();
@@ -83,10 +105,31 @@ export function levelNoticeOf(read: LevelGateRead, name: string): LevelNotice {
       accent: 'level-up',
     };
   }
+  // A training under way (75-D5): the week, and what training costs in XP where the pack says so (lu-18).
+  const runs = gates.find((n) => n.kind === 'requirement' && !n.met && n.training?.state === 'allowed' && n.training.week !== null);
+  if (runs?.training && runs.gate?.kind === 'requirement') {
+    const of = runs.training.of;
+    const week = Math.min(runs.training.week!, of);
+    const at = `Week ${week} of ${of}`;
+    return {
+      title: 'Training',
+      action: at,
+      popTitle: `Training for level ${level}`,
+      quote: null,
+      lead: `${withWhom(running)}${at}.`,
+      needs: [],
+      rule: runs.gate.note ? { note: runs.gate.note, source: runs.gate.source } : null,
+      accent: 'got-it',
+      progress: { week, of },
+      after: `${runs.gate.xpWhile === 'lost' ? 'No XP while training. ' : ''}Level ${level} opens when the weeks end.`,
+      plan: null,
+    };
+  }
   // The notice names what the level waits on: a requirement still unmet (training) first, else downtime.
   const waiting = gates.find((n) => !n.met && n.kind === 'requirement') ?? gates.find((n) => !n.met)!;
   const withWords = [...gates].reverse().find((n) => n.gate?.note);
-  const planning = gates.some((n) => n.kind === 'requirement' && !n.met && n.training === null);
+  const toPlan = gates.find((n) => n.kind === 'requirement' && !n.met && n.training === null);
+  const planning = toPlan !== undefined;
   return {
     title: `Level ${level} waits`,
     action: needName(waiting),
@@ -97,5 +140,6 @@ export function levelNoticeOf(read: LevelGateRead, name: string): LevelNotice {
     rule: withWords?.gate?.note ? { note: withWords.gate.note, source: withWords.gate.source } : null,
     // Plan training only in downtime (lu-17: training is asked for in downtime), and only while none is asked.
     accent: planning && read.phase === 'downtime' ? 'plan-training' : 'got-it',
+    plan: toPlan?.gate?.kind === 'requirement' ? toPlan.gate : null,
   };
 }

@@ -61,8 +61,26 @@ describe('the level notice (LU9)', () => {
     const asked = notice({ gates: [training], phase: 'downtime', trainings: [{ level: 4, state: 'asked', weeks: 3, startedClock: null, undone: false }] });
     expect(asked.needs[1]!.sub).toBe('Asked of the GM');
     expect(asked.accent).toBe('got-it');
+    // Running, the notice is LU10's "Training · Week 2 of 3" (75-D5), below.
     const running = notice({ gates: [training], trainings: [{ level: 4, state: 'allowed', weeks: 3, startedClock: 0, undone: false }], now: 7, weekSeconds: 7 });
-    expect(running.needs[1]!.sub).toBe('Week 2 of 3');
+    expect([running.title, running.action, running.accent]).toEqual(['Training', 'Week 2 of 3', 'got-it']);
+  });
+
+  // Purpose (LU10, #832; 75-D5, stories 53, 54): while a training runs the notice says the week; its pop-up names the
+  // mentor and where, the weeks as segments, that no XP comes meanwhile where the pack says so, and the pack's words.
+  it('says "Training · Week 1 of 3" while a training runs, and that no XP comes', () => {
+    const lost = { ...training, xpWhile: 'lost' as const };
+    const read = levelGateOf({ level: 3, xp: 6457, xpLevels: base.xpLevels, gates: [lost], choices: {}, phase: 'downtime', trainings: [{ level: 4, state: 'allowed', weeks: 3, startedClock: 0, undone: false }], given: [], now: 0, weekSeconds: 7 })!;
+    const n = levelNoticeOf(read, 'Wren', { mentorName: 'Dame Orrin', place: 'The Fenwatch keep' });
+    expect([n.title, n.action, n.popTitle]).toEqual(['Training', 'Week 1 of 3', 'Training for level 4']);
+    expect(n.lead).toBe('With Dame Orrin, at the Fenwatch keep. Week 1 of 3.');
+    expect(n.progress).toEqual({ week: 1, of: 3 });
+    expect(n.after).toBe('No XP while training. Level 4 opens when the weeks end.');
+    expect(n.rule?.note).toBe(training.note);
+    expect(n.needs).toEqual([]);
+    // Alone, and where the pack keeps XP while training.
+    const alone = levelNoticeOf(levelGateOf({ level: 3, xp: 6457, xpLevels: base.xpLevels, gates: [training], choices: {}, phase: 'downtime', trainings: [{ level: 4, state: 'allowed', weeks: 3, startedClock: 0, undone: false }], given: [], now: 0, weekSeconds: 7 })!, 'Wren');
+    expect([alone.lead, alone.after]).toEqual(['Alone. Week 1 of 3.', 'Level 4 opens when the weeks end.']);
   });
 
   // Purpose (lu-14): a time gate alone names Downtime on the notice.

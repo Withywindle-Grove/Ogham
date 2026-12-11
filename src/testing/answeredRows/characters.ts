@@ -8,6 +8,7 @@ import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
+import { allowTraining, askTraining, notYetTraining } from '../../modules/characters/levelUpData.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, removeStatus, setStatusTime, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -159,4 +160,19 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lantern-warden', level: 1, xp: 40 }] });
     return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, classIndex: 0, level: 2, reason: 'Held the keep door', gains: [160] };
   }),
+  // Training (LU10, #832): the ask's training row; the GM's Allow on that row; Not yet on its request's row.
+  rowCase('the player asks the GM to train Wren alone', askTraining, 'player', (w) => ({ character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, weeks: 2, cost: {}, text: 'Wren asks to train for level 2' })),
+  rowCase('the GM allows Wren’s training', allowTraining, 'gm', (w) => ({ training: askedTraining(w) })),
+  rowCase('the GM says Not yet to Wren’s training', notYetTraining, 'gm', (w) => ({ training: askedTraining(w) })),
 ];
+
+/** Wren's training asked for, waiting on the GM: its row and its request, as ask_training writes them. */
+function askedTraining(w: RowWorld) {
+  const id = 'training-wren';
+  w.fake.tables.requests.push({
+    id: 'request-training-wren', campaign_id: w.campaignId, expedition_id: null, group_number: null, requester_id: w.player.id, actor_id: w.wrenId, kind: 'training', direction: 'playerAsks', text: '', cost_text: '',
+    prompt: { training: id, level: 2, weeks: 2, cost: {}, mentor: null, mentorName: null }, entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: w.player.id, created_at: '2026-12-11T08:00:00Z',
+  });
+  w.fake.tables.trainings.push({ id, campaign_id: w.campaignId, actor_id: w.wrenId, level: 2, mentor_id: null, mentor_name: null, weeks: 2, cost: {}, started_clock: null, state: 'asked', request_id: 'request-training-wren', undone: false, version: 1, created_by: w.player.id, created_at: '2026-12-11T08:00:00Z' });
+  return { id, campaignId: w.campaignId, version: 1 };
+}

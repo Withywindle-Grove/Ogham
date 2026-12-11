@@ -421,7 +421,7 @@ export function PlayerScreen({
   // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
   // The class's XP table, as the sheet reads it (the figures are worked out again only when the setting or the character changes).
   const levelXpTable = useMemo(() => characterFigures(setting, character, fieldDefs).explaining.xpTable, [setting, character, fieldDefs]);
-  const level = useLevelNotice({ db, character, setting, xpTable: levelXpTable, weekSeconds: lightView.units.week ?? null, active: tab === 'player', readKey: `${logVersion}:${readAgain}` });
+  const level = useLevelNotice({ db, user, character, setting, xpTable: levelXpTable, weekSeconds: lightView.units.week ?? null, active: tab === 'player', readKey: `${logVersion}:${readAgain}` });
   const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting: tab === 'scene' ? null : setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.

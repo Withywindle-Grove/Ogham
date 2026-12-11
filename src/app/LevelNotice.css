@@ -59,3 +59,21 @@
 .level-need__rules {
   min-height: var(--tap);
 }
+
+/* A training's weeks as segments (LU10, #832; 75-D5): one a week, those passed filled in ink. */
+.level-notice__weeks {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.level-notice__week {
+  flex: 1;
+  min-width: 0;
+  height: var(--space-2);
+  border: var(--line-hair) solid var(--ink);
+  border-radius: var(--radius-pill);
+}
+
+.level-notice__week--on {
+  background: var(--ink);
+}

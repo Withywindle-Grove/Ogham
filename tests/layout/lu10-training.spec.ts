@@ -1,0 +1,142 @@
+// LU10 (#832; the level-up loop; frames 75-D1 to D5, P3 and P4 of
+// docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08): training and mentors.
+// The player's training sheet from Plan training (`layout.html?as=player&p1=1&levelUp=downtime&training=plan`), its
+// mentors pop-up opened from inside the sheet (its own form), the sheet with a mentor and the cost, the cost short
+// (`training=short`), the running training's pop-up (`training=running`), and the GM's training request on Waiting
+// for you beside the Mentors list (`as=gm…&training=gm`); src/testing/layoutHarness.tsx. Tablet 1180 × 820, the PC
+// 1440 × 900 and a phone 375 × 812, light and dark.
+// It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+
+type Scheme = 'light' | 'dark';
+
+const SIZES = [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'pc', width: 1440, height: 900 },
+  { name: 'phone', width: 375, height: 812 },
+] as const;
+
+const shot = (width: number) => (width === 375 ? '375' : String(width));
+
+async function opened(page: Page, width: number, height: number, scheme: Scheme, query: string) {
+  if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+  await page.setViewportSize({ width, height });
+  await page.goto(`/layout.html?${query}`);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The level notice's pop-up, from the Notices box: straight from it when it is the one notice, else from the sheet. */
+async function noticePopUp(page: Page, words: string, action: string, popTitle: string) {
+  const box = page.locator('.notices-box');
+  await expect(box).toBeVisible();
+  await expect(box).toContainText(new RegExp(`${words}|\\d+ notices`));
+  if (((await box.textContent()) ?? '').includes(action)) await box.click();
+  else {
+    await box.click();
+    const sheet = page.getByRole('dialog', { name: 'Notices' });
+    for (let i = 0; i < 10 && !(await sheet.getByText(words, { exact: true }).isVisible()); i++) await sheet.getByRole('button', { name: 'Next' }).click();
+    await sheet.getByRole('button', { name: action, exact: true }).click();
+  }
+  const pop = page.getByRole('dialog', { name: popTitle });
+  await expect(pop).toBeVisible();
+  return pop;
+}
+
+/** The training sheet, from Plan training on the gate's pop-up (75-C3 → 75-D1). */
+async function trainingSheet(page: Page) {
+  const pop = await noticePopUp(page, 'Level 4 waits', 'Training', 'Level 4 waits');
+  await pop.getByRole('button', { name: 'Plan training' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Training for level 4' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+async function checked(page: Page, name: string) {
+  await page.screenshot({ path: `test-results/layout-screens/${name}.png` });
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page)).toEqual([]);
+}
+
+async function wholeOnScreen(dialog: ReturnType<Page['getByRole']>, width: number, height: number) {
+  const box = (await dialog.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(-0.5);
+  expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+  expect(box.y).toBeGreaterThanOrEqual(-0.5);
+  expect(box.y + box.height).toBeLessThanOrEqual(height + 0.5);
+}
+
+for (const size of SIZES) {
+  for (const scheme of ['light', 'dark'] as const) {
+    const at = `${size.name} ${size.width}, ${scheme}`;
+
+    // Purpose (75-D1 to D3, P3): Plan training opens the training sheet: the rule's words, Alone and With a mentor, a
+    // hint; With a mentor opens the mentors pop-up in its own form over the sheet (the long name wraps, the other-class
+    // mentor named under it); picking Dame Orrin brings back the sheet with her, the weeks (1d4's average), the cost
+    // in words, the purse and Ask the GM. Every button 44 px; nothing overflows at 375.
+    test(`the training sheet and its mentors (${at})`, async ({ page }) => {
+      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=plan');
+      const sheet = await trainingSheet(page);
+      await expect(sheet.getByRole('button', { name: 'With a mentor' })).toBeVisible();
+      await expect(sheet).toContainText('Alone: the weeks come next.');
+      await checked(page, `75-D1-training-${shot(size.width)}-${scheme}`);
+
+      await sheet.getByRole('button', { name: 'With a mentor' }).click();
+      const mentors = page.getByRole('dialog', { name: 'Mentors' });
+      await expect(mentors).toBeVisible();
+      await expect(mentors).toContainText('Bartholomew Reedwater-Finch of the Lower Fens');
+      await expect(mentors).toContainText('Brother Fenn');
+      // Opened from inside the sheet, it keeps its own form (CLAUDE.md, SheetScope): whole on screen, the sheet under it.
+      await wholeOnScreen(mentors, size.width, size.height);
+      await expect(page.getByRole('dialog', { name: 'Training for level 4' })).toHaveCount(1);
+      await checked(page, `75-D2-mentors-${shot(size.width)}-${scheme}`);
+
+      await mentors.getByRole('button', { name: 'Pick Dame Orrin' }).click();
+      await expect(mentors).toHaveCount(0);
+      await expect(sheet.getByRole('button', { name: 'Mentor: Dame Orrin. Change' })).toBeVisible();
+      await expect(sheet).toContainText('herons');
+      await expect(sheet.getByRole('button', { name: 'Ask the GM' })).toBeVisible();
+      await checked(page, `75-D3-${size.name === 'phone' ? 'P3-' : ''}training-mentor-${shot(size.width)}-${scheme}`);
+    });
+
+    // Purpose (75-P4): with 210 herons in the purse the cost is short: the sheet says how short, in words, and still
+    // lets the player ask (the GM decides).
+    test(`the training sheet with the cost short (${at})`, async ({ page }) => {
+      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=short');
+      const sheet = await trainingSheet(page);
+      await sheet.getByRole('button', { name: 'Alone' }).click();
+      await expect(sheet).toContainText('short');
+      await checked(page, `75-P4-training-short-${shot(size.width)}-${scheme}`);
+    });
+
+    // Purpose (75-D5): a training the GM allowed shows as "Training · Week 1 of 3": its pop-up names the mentor and
+    // where she is, the weeks as segments, "No XP while training", and Got it.
+    test(`the running training's pop-up (${at})`, async ({ page }) => {
+      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=running');
+      const pop = await noticePopUp(page, 'Training', 'Week 1 of 3', 'Training for level 4');
+      await expect(pop).toContainText('Dame Orrin');
+      await expect(pop).toContainText('No XP while training.');
+      await expect(pop.getByRole('img', { name: 'Week 1 of 3' })).toBeVisible();
+      await checked(page, `75-D5-training-running-${shot(size.width)}-${scheme}`);
+    });
+
+    // Purpose (75-D4): in downtime the GM sees Wren's training request on Waiting for you (mentor, weeks, cost from
+    // her purse, Not yet and Allow) and the Mentors list with Shown and Show players beside it.
+    test(`the GM's training request and Mentors list (${at})`, async ({ page }) => {
+      await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm');
+      const mentors = page.getByRole('region', { name: 'Mentors' });
+      await expect(mentors).toBeVisible();
+      await expect(mentors).toContainText('Dame Orrin');
+      await mentors.scrollIntoViewIfNeeded();
+      await checked(page, `75-D4-gm-mentors-${shot(size.width)}-${scheme}`);
+      await page.getByRole('button', { name: /^Players/ }).click();
+      const ask = page.getByText(/asks to train for level 4/).first();
+      await expect(ask).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Allow' }).first()).toBeVisible();
+      await ask.scrollIntoViewIfNeeded();
+      await checked(page, `75-D4-gm-request-${shot(size.width)}-${scheme}`);
+    });
+  }
+}

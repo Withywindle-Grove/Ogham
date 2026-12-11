@@ -31,6 +31,7 @@ export function SharePartyXp({
   onTryAgain,
   onToggle,
   onKeep,
+  onKeepTraining = () => {},
   onAdd,
   onGiveOut,
   onClose,
@@ -46,6 +47,8 @@ export function SharePartyXp({
   onToggle: (id: string) => void;
   /** Keep on a capped row (LU5, lu-12, 75-M1): the cap overruled for this share-out, or put back. */
   onKeep: (id: string) => void;
+  /** Keep on a row training takes (LU10, lu-18): the loss overruled for this share-out, or put back. */
+  onKeepTraining?: (id: string) => void;
   onAdd: () => void;
   onGiveOut: () => void;
   onClose: () => void;
@@ -125,7 +128,7 @@ export function SharePartyXp({
           title="The split"
           head={['Who', 'Share', 'Bonus', 'Gets']}
           rows={[
-            ...split.rows.map((r) => [<SplitWho key="who" row={r} onOpen={() => setFromId(r.id)} />, figure(r.share), signed(r.bonus), <SplitGets key="gets" row={r} onKeep={() => onKeep(r.id)} />]),
+            ...split.rows.map((r) => [<SplitWho key="who" row={r} onOpen={() => setFromId(r.id)} />, figure(r.share), signed(r.bonus), <SplitGets key="gets" row={r} onKeep={() => onKeep(r.id)} onKeepTraining={() => onKeepTraining(r.id)} />]),
             ['All', figure(split.all.share), signed(split.all.bonus), figure(split.all.gets)],
           ]}
           marked={split.rows.length}
@@ -192,12 +195,18 @@ function SplitWho({ row, onOpen }: { row: SplitRow; onOpen: () => void }) {
       <span className="share-xp__row-name">{row.label}</span>
       {row.capLost > 0 && <span className="share-xp__capped">{`Capped, ${figure(row.capLost)} lost`}</span>}
       {row.capKept > 0 && <span className="share-xp__capped share-xp__capped--kept">{`Kept past the limit, ${figure(row.capKept)}`}</span>}
+      {/* Training (LU10, lu-18): the loss where the pack says so, said as the cap's is (75-M1's form), or what Keep kept. */}
+      {row.trainingLost > 0 && <span className="share-xp__capped">{`In training, ${figure(row.trainingLost)} lost`}</span>}
+      {row.trainingKept > 0 && <span className="share-xp__capped share-xp__capped--kept">{`Kept while training, ${figure(row.trainingKept)}`}</span>}
     </button>
   );
 }
 
-/** The split's Gets cell: the figure, and on a capped row Keep (a house rule), pressed while kept (75-M1). */
-function SplitGets({ row, onKeep }: { row: SplitRow; onKeep: () => void }) {
+/**
+ * The split's Gets cell: the figure, and on a capped row Keep (a house rule), pressed while kept (75-M1); on a row
+ * training takes (LU10, lu-18), its own Keep in the same form.
+ */
+function SplitGets({ row, onKeep, onKeepTraining }: { row: SplitRow; onKeep: () => void; onKeepTraining: () => void }) {
   return (
     <span className="share-xp__gets">
       <span className="share-xp__gets-figure">{figure(row.gets)}</span>
@@ -210,6 +219,17 @@ function SplitGets({ row, onKeep }: { row: SplitRow; onKeep: () => void }) {
           onClick={onKeep}
         >
           {row.capKept > 0 ? 'Kept' : 'Keep'}
+        </button>
+      )}
+      {!row.cap && (row.trainingLost > 0 || row.trainingKept > 0) && (
+        <button
+          type="button"
+          className="button-secondary button-secondary--small share-xp__keep"
+          aria-pressed={row.trainingKept > 0}
+          aria-label={row.trainingKept > 0 ? `Kept: ${row.name} keeps ${figure(row.trainingKept)} XP while training. Tap to lose it` : `Keep: ${row.name} keeps the ${figure(row.trainingLost)} XP training would take`}
+          onClick={onKeepTraining}
+        >
+          {row.trainingKept > 0 ? 'Kept' : 'Keep'}
         </button>
       )}
     </span>
