@@ -161,6 +161,25 @@ describe('the reset in the log, and when it does not run', () => {
     expect(lines).toHaveLength(2);
   });
 
+  // Purpose: Undo from the reset's own log line puts back the whole step, even a Move on that made a visit (review of
+  // #1101, finding 1: the reset's event picked alone is refused, "Making or deleting things can't be undone.").
+  it.fails("Undo from the reset's own line puts back a Move on, the place, the clock and the switches", async () => {
+    const t = await onTheRoad();
+    t.world.tables.places.push({
+      id: 'place-gallery', campaign_id: t.campaign, name: 'The Moth Gallery', description: '', version: 1, undone: false, created_by: t.gm.id,
+      pack_id: null, pack_entry_id: null, pack_type: null, pack_parent_id: null, pack_key: null, players_name: 'A hall of moths', region_id: null, terrain_id: null, safety: null, town: {},
+      created_at: '2026-11-11T10:00:00Z', updated_at: '2026-11-11T10:00:00Z',
+    });
+    const here = () => t.world.tables.group_places.find((g) => g.campaign_id === t.campaign && g.group_number === 1 && !g.moved_on && !g.undone)?.place_id;
+    const before = here();
+    await runCommand(registry, t.world.db, t.gm, moveOn, { campaignId: t.campaign, placeId: 'place-gallery', turns: 96, seconds: 16 * HOUR, clock: clockOf(t), way: { by: 'row', name: 'Rowing' }, resetTown: true });
+    const log = await loadLog(t.world.db, t.campaign);
+    const resetLine = groupEntries(log!.events).find((entry) => entry.main.type === 'town.reset')!;
+    // The log's Undo of that line, as it sends it today: the line's own event.
+    expect(await runCommand(registry, t.world.db, t.gm, undoChange, { campaignId: t.campaign, eventId: resetLine.main.id, authorUserId: t.gm.id })).toMatchObject({ ok: true });
+    expect([here(), clockOf(t).seconds, switches(t)]).toEqual([before, 14 * HOUR, { out_day: true, active_night: false }]);
+  });
+
   // Purpose: a move refused as stale changes nothing, the switches included.
   it('a stale move resets nothing', async () => {
     const t = table();
