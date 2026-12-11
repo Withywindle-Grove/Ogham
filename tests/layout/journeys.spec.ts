@@ -108,11 +108,11 @@ for (const size of [
       await gmScene(page, true);
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
@@ -123,7 +123,7 @@ for (const size of [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
@@ -209,7 +209,7 @@ for (const size of [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Time options' }));
@@ -273,7 +273,7 @@ for (const size of [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const miss = new Journey(page);
       await miss.start();
       await miss.tap(page.getByRole('button', { name: 'Next turn' }));
@@ -282,7 +282,7 @@ for (const size of [
       miss.expectWithin({ taps: 2, screens: 0 });
 
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 4' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 4' })).toBeVisible();
       const hit = new Journey(page);
       await hit.start();
       await hit.tap(page.getByRole('button', { name: 'Next turn' }));

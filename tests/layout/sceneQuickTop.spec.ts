@@ -154,7 +154,13 @@ for (const size of [
               await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
               await page.evaluate(() => document.fonts.ready);
             }
-            await expectCentredAtATrack(page, size.width, 2);
+            // On the players' page the facts stand as the page's tiles instead (LA-T6, #902; 79-12): the band has no row
+            // of them to centre, and playersSceneTiles.spec.ts holds the tiles.
+            if (who === 'gm') await expectCentredAtATrack(page, size.width, 2);
+            else {
+              await expect(page.locator('.scene-facts')).toHaveCount(0);
+              await expect(page.locator('.players-facts')).toBeVisible();
+            }
             await page.screenshot({ path: `test-results/layout-screens/scene-quick-facts-${who}-${text}-${size.width}-${scheme}.png` });
             expect(await layoutProblems(page)).toEqual([]);
             expect(await accessibilityProblems(page)).toEqual([]);

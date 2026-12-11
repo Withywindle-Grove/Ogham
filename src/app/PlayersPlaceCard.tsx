@@ -28,6 +28,7 @@ import { ListRow, OpenCard, RowList, StackedButton } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { namedParts, PictureFailed, PlacePicture, usePlacePicture } from './PlaceCard.tsx';
+import { PlayersTile } from './PlayersScenePage.tsx';
 import { SectionWords } from './PlaceFacts.tsx';
 import { PlaceRuleButtons, usePlayersRules } from './PlaceRules.tsx';
 import './PlayersPlaceCard.css';
@@ -117,21 +118,23 @@ export function PlayersLocationCard({
   // A picture that fails leaves the square out and says so under the head, with Try again (52-3, l5-5).
   const shown = usePlacePicture(picture);
   return (
-    <section className="players-page__card players-place" aria-label={group ? `${group}: where you are: ${name}` : `Where you are: ${name}`}>
-      {group && <p className="players-page__over">{group}</p>}
-      <PlayersTrail trail={card.trail} />
-      <div className="players-place__head">
-        <h3 className="players-place__name">{name}</h3>
-        <div className="players-place__tools">
-          <PlaceRuleButtons rules={rules} />
-          {picture && <PlacePicture load={shown} db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
+    <PlayersTile className="players-place__tile">
+      <section className="players-page__card players-place" aria-label={group ? `${group}: where you are: ${name}` : `Where you are: ${name}`}>
+        {group && <p className="players-page__over">{group}</p>}
+        <PlayersTrail trail={card.trail} />
+        <div className="players-place__head">
+          <h3 className="players-place__name">{name}</h3>
+          <div className="players-place__tools">
+            <PlaceRuleButtons rules={rules} />
+            {picture && <PlacePicture load={shown} db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
+          </div>
         </div>
-      </div>
-      {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}
-      <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
-      <ShownPiecesText pieces={pieces} />
-      {children}
-    </section>
+        {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}
+        <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
+        <ShownPiecesText pieces={pieces} />
+        {children}
+      </section>
+    </PlayersTile>
   );
 }
 
@@ -257,17 +260,19 @@ export function PlayersAreaCard({
   if (!areaCardShows(card)) return sheets;
   return (
     <>
-      <section className="players-page__card players-area" aria-label={group ? `${group}: ${label}` : label}>
-        {group && <p className="players-page__over">{group}</p>}
-        {card.area && <h3 className="players-page__heading">{card.area}</h3>}
-        {card.known.length > 0 && (
-          <RowList label={card.area ? `Other places of ${card.area}` : 'Other places you know here'} dotted>
-            {card.known.map((place) => (
-              <ListRow key={place.placeId} title={numbered(place)} sub={place.line || undefined} onOpen={() => setLocation(place)} />
-            ))}
-          </RowList>
-        )}
-      </section>
+      <PlayersTile className="players-area__tile">
+        <section className="players-page__card players-area" aria-label={group ? `${group}: ${label}` : label}>
+          {group && <p className="players-page__over">{group}</p>}
+          {card.area && <h3 className="players-page__heading">{card.area}</h3>}
+          {card.known.length > 0 && (
+            <RowList label={card.area ? `Other places of ${card.area}` : 'Other places you know here'} dotted>
+              {card.known.map((place) => (
+                <ListRow key={place.placeId} title={numbered(place)} sub={place.line || undefined} onOpen={() => setLocation(place)} />
+              ))}
+            </RowList>
+          )}
+        </section>
+      </PlayersTile>
       {sheets}
     </>
   );
