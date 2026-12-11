@@ -39,7 +39,7 @@ type Rows = Record<string, unknown>[];
 /** The parts, each named as the answer names it, and the key each is compared on (rows with no order of their own). */
 const KEYS: Record<string, string> = {
   members: 'user_id', actors: 'id', companies: 'id', field_definitions: 'id', campaign_packs: 'id', inventory_lines: 'id',
-  locations: 'id', character_lights: 'id', character_statuses: 'id', character_rests: 'id', places: 'id', group_places: 'id',
+  locations: 'id', character_lights: 'id', character_statuses: 'id', status_truths: 'id', character_rests: 'id', places: 'id', group_places: 'id',
   gm_messages: 'id', place_pieces: 'id', piece_shows: 'id', safe_ends: 'id', sheet_changes: 'id', purses: 'id',
   party_moves: 'clock_event_id', expedition_events: 'reverts_event_id',
 };
@@ -65,6 +65,8 @@ async function todaysReads(person: Person): Promise<Record<string, unknown>> {
     locations: await read(db.from('locations').select('id, name, kind').eq('campaign_id', c)),
     character_lights: await read(db.from('character_lights').select('id, actor_id, name').eq('campaign_id', c)),
     character_statuses: await read(db.from('character_statuses').select('id, actor_id, name, levels, level').eq('campaign_id', c)),
+    // KG-2 (#968): the truth of a status from a secret condition, under its table's own rule (the GM's alone).
+    status_truths: await read(db.from('status_hidden_parts').select('id, name, levels').eq('campaign_id', c)),
     character_rests: await read(db.from('character_rests').select('id, actor_id').eq('campaign_id', c)),
     places: await read(db.from('places').select('id, name').eq('campaign_id', c)),
     group_places: await read(db.from('group_places').select('id, place_id').eq('campaign_id', c)),

@@ -59,6 +59,11 @@ export interface CharacterStatus {
   lengthFigures?: LengthFigures | null;
   /** pp-26: the status whose adding ended this one (pp-17), or null. */
   endedFor?: string | null;
+  /**
+   * KG-2 (kpg-5): the ring's colour of a status from a secret condition, which players can't look up; null for every
+   * other status (its condition gives the colour).
+   */
+  tone?: string | null;
   endedAt: number | null;
   version: number;
 }
@@ -123,6 +128,7 @@ export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus
     casterId: textOrNull(row.caster_id),
     lengthFigures: readLengthFigures(row.length_figures),
     endedFor: textOrNull(row.ended_for),
+    tone: textOrNull(row.tone),
     endedAt: numOrNull(row.ended_at),
     version: numOrNull(row.version) ?? 1,
   };
@@ -182,6 +188,54 @@ export async function loadActorNames(db: Db, campaignId: string): Promise<Map<st
   const { data, error } = await db.from('actors').select('id, name').eq('campaign_id', campaignId);
   if (error) return null;
   return new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), String(r.name ?? '')]));
+}
+
+/**
+ * KG-2 (P-5, P-6): a part of a status from a secret condition that the GM can show or hide: its name, what it does
+ * (`notes`), how long it lasts (`duration`), or one level's name (`level:<its place from 0>`).
+ */
+export type StatusPart = 'name' | 'notes' | 'duration' | `level:${number}`;
+
+/**
+ * KG-2: the truth of a status put on from a secret condition (supabase/migrations/…_kg2_968_secret_statuses.sql), the
+ * GM's only: the status row holds only what players may read.
+ */
+export interface StatusTruth {
+  id: string;
+  conditionId: string;
+  name: string;
+  note: string | null;
+  levels: StatusLevel[] | null;
+  /** The name players see while the name is hidden. */
+  playersName: string;
+  /** The parts the pack keeps secret (gmOnly). */
+  parts: ('name' | 'notes' | 'duration' | 'levels')[];
+  /** The parts shown since. */
+  shown: StatusPart[];
+}
+
+const SECRET_PARTS = ['name', 'notes', 'duration', 'levels'] as const;
+const isStatusPart = (value: unknown): value is StatusPart => typeof value === 'string' && (['name', 'notes', 'duration'].includes(value) || /^level:\d{1,2}$/.test(value));
+
+export function toStatusTruth(row: Record<string, unknown>): StatusTruth {
+  const list = (value: unknown) => (Array.isArray(value) ? value : []);
+  return {
+    id: String(row.id),
+    conditionId: String(row.condition_id ?? ''),
+    name: typeof row.name === 'string' ? row.name : '',
+    note: textOrNull(row.note),
+    levels: levelsOf(row.levels),
+    playersName: typeof row.players_name === 'string' ? row.players_name : '',
+    parts: list(row.parts).filter((p): p is StatusTruth['parts'][number] => (SECRET_PARTS as readonly unknown[]).includes(p)),
+    shown: list(row.shown).filter(isStatusPart),
+  };
+}
+
+/** The truths of the campaign's statuses from secret conditions, by status id: the GM's only (a player gets none). Null on error. */
+export async function loadStatusTruths(db: Db, campaignId: string): Promise<Map<string, StatusTruth> | null> {
+  const { data, error } = await db.from('status_hidden_parts').select('*').eq('campaign_id', campaignId);
+  if (error) return null;
+  return new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), toStatusTruth(r)]));
 }
 
 /** The campaign's secret timers, by status id: the GM's only (a player's device gets none). Null on error. */
@@ -860,6 +914,28 @@ export const setStatusTime = defineCommand({
   run: (db, _user, input) => statusRow(db.rpc('set_status_time', { status: input.status.id, seconds_left: input.secondsLeft })),
 });
 
+/** Which part of which status the GM shows or hides (KG-2, P-6). */
+type StatusPartChange = StatusChange & { part: StatusPart };
+
+/**
+ * Show a part (KG-2, P-6): one secret part of a status from a secret condition, shown to the whole table at once:
+ * the database copies it onto the status every player reads. The GM's only. Logged (Simple); Undo hides it again.
+ */
+export const showStatusPart = defineCommand({
+  name: 'status.show',
+  target: (input: StatusPartChange) => input.character,
+  allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  run: (db, _user, input) => statusRow(db.rpc('show_status_part', { status: input.status.id, part: input.part })),
+});
+
+/** Hide a part again (KG-2, P-6): a shown part taken back off the status players read. The GM's only. Logged (Simple); Undo shows it again. */
+export const hideStatusPart = defineCommand({
+  name: 'status.hide',
+  target: (input: StatusPartChange) => input.character,
+  allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  run: (db, _user, input) => statusRow(db.rpc('hide_status_part', { status: input.status.id, part: input.part })),
+});
+
 /** Who a rest choice is for: the campaign and the characters (all this person's to play). */
 export interface RestTarget {
   campaignId: string;
@@ -902,4 +978,4 @@ export const chooseRest = defineCommand({
   },
 });
 
-export const STATUS_COMMANDS = [addStatus, pushOn, removeStatus, stepStatus, setStatusTime, chooseRest] as const;
+export const STATUS_COMMANDS = [addStatus, pushOn, removeStatus, stepStatus, setStatusTime, showStatusPart, hideStatusPart, chooseRest] as const;

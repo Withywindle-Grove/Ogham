@@ -77,6 +77,11 @@ export interface LogNames {
   lights?: Map<string, { who: string; name: string }>;
   /** Statuses by id (M5 step 9): whose it is and its name (its level's, for one with levels). */
   statuses?: Map<string, { who: string; name: string }>;
+  /**
+   * KG-2: the true name of a status from a secret condition, by id (its level's, for one with levels), so the GM's
+   * line names the truth; a player's device gets none, and its lines name the status as players see it.
+   */
+  statusTruths?: Map<string, string>;
   /** Rest rows by id (M5 step 9): whose they are. */
   rests?: Map<string, string>;
   /** Places by id (M5 step 11; the GM reads them all, a player only one shown to them). */
@@ -234,6 +239,7 @@ type LogNameRows = {
   locations: { id: string; name: string; kind: string }[];
   character_lights: { id: string; actor_id: string; name: string }[];
   character_statuses: { id: string; actor_id: string; name?: unknown; levels?: unknown; level?: unknown }[];
+  status_truths: { id: string; name?: unknown; levels?: unknown }[];
   character_rests: { id: string; actor_id: string }[];
   places: { id: string; name: string }[];
   group_places: { id: string; place_id: string | null }[];
@@ -276,6 +282,7 @@ export async function loadLogNames(db: Db, campaignId: string, me: string): Prom
     stashIds: new Set(rows('locations').filter((l) => l.kind === 'stash').map((l) => l.id)),
     lights: new Map(rows('character_lights').map((l) => [l.id, { who: characters.get(l.actor_id) ?? '', name: l.name }])),
     statuses: new Map(rows('character_statuses').map((st) => [st.id, { who: characters.get(st.actor_id) ?? '', name: statusRowName(st) }])),
+    statusTruths: statusTruthNames(rows('character_statuses'), rows('status_truths')),
     rests: new Map(rows('character_rests').map((r) => [r.id, characters.get(r.actor_id) ?? ''])),
     placeNames: new Map(rows('places').map((p) => [p.id, p.name])),
     groupPlaces: new Map(rows('group_places').flatMap((g) => (g.place_id ? [[g.id, g.place_id] as [string, string]] : []))),
@@ -315,6 +322,15 @@ export function itemLinesWithGone(current: readonly ItemLineNames[], gone: reado
   }
   for (const line of current) byId.set(line.id, line);
   return [...byId.values()];
+}
+
+/** KG-2: each status's true name (its true level's, at the level the status is at now), for the GM's lines. */
+function statusTruthNames(
+  statuses: readonly { id: string; level?: unknown }[],
+  truths: readonly { id: string; name?: unknown; levels?: unknown }[],
+): Map<string, string> {
+  const levelOf = new Map(statuses.map((s) => [s.id, s.level]));
+  return new Map(truths.map((t) => [t.id, statusRowName({ name: t.name, levels: t.levels, level: levelOf.get(t.id) })]));
 }
 
 /** A status row's name as shown: its level's, for one with levels. */
@@ -737,7 +753,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     const known = typeof e.targetId === 'string' ? names.statuses?.get(e.targetId) : undefined;
     const made = e.before === null && e.after ? statusRowName(e.after) : '';
     const who = known?.who || (typeof e.after?.actor_id === 'string' ? (names.characters.get(e.after.actor_id) ?? '') : '');
-    const what = made || known?.name || 'a status';
+    // KG-2: the GM's line names a secret status's truth; a player's names it as players see it (the row's own words).
+    const truth = typeof e.targetId === 'string' ? names.statusTruths?.get(e.targetId) : undefined;
+    const what = truth || made || known?.name || 'a status';
     return who ? `${what} ${joiner} ${who}` : what;
   };
   // What a time move ended (M5 step 9): statuses whose timers ran out, and who rested.
