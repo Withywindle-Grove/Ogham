@@ -1,8 +1,8 @@
 // A grip on a weapon both melee and missile shows one kind's lines (#1174, Francis 2026-12-11: "Melee, app adds a Thrown
 // grip"): a held grip ("One hand") the melee line alone, a throwing grip the missile line alone, and the app adds a
 // Thrown grip where the pack writes none. Plain functions; weaponModes.ts reads them.
-import type { WeaponMode } from './weaponModes.ts';
-import { APP_THROWN_ID, APP_THROWN_NAME } from '../../core/appGrip.ts';
+import type { WeaponMode, WeaponModes } from './weaponModes.ts';
+import { APP_HELD_ID, APP_HELD_NAME, APP_THROWN_ID, APP_THROWN_NAME } from '../../core/appGrip.ts';
 
 type Kind = 'melee' | 'missile';
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -48,8 +48,22 @@ export function gripKind(mode: WeaponMode): GripKind {
  */
 export function withThrownGrip(weapon: Record<string, unknown>, item: Record<string, unknown>, list: WeaponMode[]): WeaponMode[] {
   if (list.length < 2 || !bothKinds(item) || list.some((m) => gripKind(m) !== 'melee')) return list;
+  return [...list, thrownGrip(weapon)];
+}
+
+const thrownGrip = (weapon: Record<string, unknown>): WeaponMode => {
   const qualities = stringsOf(weapon.qualities).filter((q) => !namesKind(q, 'melee'));
-  return [...list, { id: APP_THROWN_ID, name: APP_THROWN_NAME, draws: null, qualities, damage: null, toHit: null, note: null, range: null }];
+  return { id: APP_THROWN_ID, name: APP_THROWN_NAME, draws: null, qualities, damage: null, toHit: null, note: null, range: null };
+};
+
+/**
+ * The app's grips for a weapon both melee and missile whose pack writes no modes at all (Francis 2026-12-11, "Add a Grip
+ * button to them"; only such weapons): Held first (the default, the melee line), then Thrown. Null for any other weapon.
+ */
+export function appGrips(weapon: Record<string, unknown>, item: Record<string, unknown>): WeaponModes | null {
+  if (!bothKinds(item)) return null;
+  const held: WeaponMode = { id: APP_HELD_ID, name: APP_HELD_NAME, draws: null, qualities: null, damage: null, toHit: null, note: null, range: null };
+  return { button: 'grip', list: [held, thrownGrip(weapon)] };
 }
 
 /**

@@ -8,7 +8,7 @@ import { countWords } from './packView.ts';
 import type { UseVerb } from '../../core/useWords.ts';
 import { withThe } from '../../core/nameWords.ts';
 import { APP_THROWN_ID } from '../../core/appGrip.ts';
-import { bothKinds, gripKind, gripNames, oneKind, withThrownGrip, type GripKind } from './gripKinds.ts';
+import { appGrips, bothKinds, gripKind, gripNames, oneKind, withThrownGrip, type GripKind } from './gripKinds.ts';
 
 export { APP_THROWN_ID };
 
@@ -120,7 +120,8 @@ export interface WeaponModes {
 export function weaponModesOf(item: Record<string, unknown> | null | undefined): WeaponModes | null {
   const weapon = item && isRecord(item.weapon) ? item.weapon : null;
   const block = weapon && isRecord(weapon.modes) ? weapon.modes : null;
-  if (!block) return null;
+  // A weapon both melee and missile whose pack writes no modes gets the app's grips, Held and Thrown (#1174).
+  if (!block) return weapon && weapon.modes === undefined ? appGrips(weapon, item!) : null;
   const word = text(block.button)?.toLowerCase();
   if (!word || !(word in MODE_BUTTON_WORDS)) return null;
   const list = (Array.isArray(block.list) ? block.list : []).filter(isRecord).flatMap((m): WeaponMode[] => {

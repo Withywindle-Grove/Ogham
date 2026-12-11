@@ -14,7 +14,7 @@ import { oneUpVerb, usedWords } from './useWords.ts';
 import { aUnit, chargeUnitOf, countOf } from './chargeUnit.ts';
 import { ENCUMBRANCE_WORDS, isEncumbranceMode } from './campaignSettings.ts';
 import { possessive, withThe } from './nameWords.ts';
-import { APP_THROWN_ID, APP_THROWN_NAME } from './appGrip.ts';
+import { APP_HELD_ID, APP_HELD_NAME, APP_THROWN_ID, APP_THROWN_NAME } from './appGrip.ts';
 
 export interface LogEvent {
   id: string;
@@ -640,8 +640,8 @@ function modeNameOf(details: Record<string, unknown>, id: string): string | null
   const modes = weapon.modes && typeof weapon.modes === 'object' ? (weapon.modes as Record<string, unknown>) : {};
   const found = (Array.isArray(modes.list) ? modes.list : []).find((m): m is Record<string, unknown> => !!m && typeof m === 'object' && (m as Record<string, unknown>).id === id);
   if (typeof found?.name === 'string' && found.name.trim()) return found.name.trim();
-  // The grip the app adds (#1174) is in no pack's list.
-  return id === APP_THROWN_ID ? APP_THROWN_NAME : null;
+  // The grips the app adds (#1174) are in no pack's list.
+  return id === APP_THROWN_ID ? APP_THROWN_NAME : id === APP_HELD_ID ? APP_HELD_NAME : null;
 }
 
 /**

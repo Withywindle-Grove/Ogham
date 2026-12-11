@@ -89,6 +89,23 @@ describe('a grip shows its own roll lines alone (C16, ⚑ 9)', () => {
     expect(weaponFigures(withMode(HOOKED, thrown), SCORES, WARDEN, 2)).toBe('+0, 2d4');
   });
 
+  // Purpose: a weapon both melee and missile whose pack writes no grip gets the app's Grip with Held (the default, the
+  // melee line) and Thrown (the missile line) (#1174, Francis 2026-12-11: "Add a Grip button to them"); a melee-only or
+  // missile-only weapon gets none ("only weapons that have both").
+  it('a weapon both melee and missile with no pack grip gets Held and Thrown', () => {
+    const loose = { weaponTags: ['Melee', 'Missile'], weapon: { damage: '1d4', qualities: ['Melee', 'Missile'] } };
+    const modes = weaponModesOf(loose)!;
+    expect(modes.button).toBe('grip');
+    expect(modes.list.map((m) => [m.id, m.name])).toEqual([['app-held', 'Held'], [APP_THROWN_ID, 'Thrown']]);
+    expect(modeState(modes, null, [], 'actor-1').mode?.name).toBe('Held');
+    expect(lines(withMode(loose, modes.list[0]!))).toEqual(['Roll 1d20 + 2 to hit', 'Roll 1d4 for damage']);
+    expect(lines(withMode(loose, modes.list[1]!))).toEqual(['Roll 1d20 to hit', 'Roll 1d4 for damage']);
+    expect(weaponModesOf(BOG_AXE)).toBeNull();
+    expect(weaponModesOf({ weaponTags: ['Missile'], weapon: { damage: '1d6', qualities: ['Missile'] } })).toBeNull();
+    // A pack block the app can't read stays no modes at all, as before.
+    expect(weaponModesOf({ ...loose, weapon: { ...loose.weapon, modes: { button: 'mode', list: [] } } })).toBeNull();
+  });
+
   // Purpose: the app's Thrown shows the missile line also on a weapon whose kinds are tags alone, with no qualities or
   // with qualities that name no kind (review of #1176, Important 1).
   it('the app’s Thrown shows the missile line when the kinds are tags alone', () => {
@@ -141,8 +158,6 @@ describe('a grip shows its own roll lines alone (C16, ⚑ 9)', () => {
     expect(lines(withMode(axe, weaponModesOf(axe)!.list[0]!))).toEqual(['Roll 1d20 + 2 to hit', 'Roll 1d8 for damage']);
     const staff = { ...HOOKED, weapon: { ...HOOKED.weapon, modes: { ...HOOKED.weapon.modes, button: 'stance' } } };
     expect(weaponModesOf(staff)!.list).toHaveLength(2);
-    const loose = { weaponTags: ['Melee', 'Missile'], weapon: { damage: '1d4', qualities: ['Melee', 'Missile'] } };
-    expect(weaponModesOf(loose)).toBeNull();
     // One pack grip has no button (ah-4), and the app gives it none.
     const single = { ...HOOKED, weapon: { ...HOOKED.weapon, modes: { button: 'grip', list: [{ id: 'one-hand', name: 'One hand' }] } } };
     expect(weaponModesOf(single)!.list).toHaveLength(1);

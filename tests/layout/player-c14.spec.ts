@@ -82,6 +82,13 @@ for (const size of SIZES) {
     // Two kinds, held in one hand: the melee line alone, then the damage (#1174; the app's Thrown grip shows the missile line).
     await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit$/, '2d4 damage']);
     await expect(region.getByText('In hand, Grip: One hand')).toBeVisible();
+    // From 600 px (#1174, alternative A) the rolls share the buttons' line, at their left; a phone keeps them under the buttons.
+    const rolls = (await region.locator('.weapon-in-hand__rolls').boundingBox())!;
+    if (size.width >= 600) {
+      expect(rolls.x + rolls.width).toBeLessThanOrEqual(grip.x + 0.5);
+      expect(rolls.y).toBeLessThan(attack.y + attack.height);
+      expect(rolls.y + rolls.height).toBeGreaterThan(attack.y);
+    } else expect(rolls.y).toBeGreaterThanOrEqual(attack.y + attack.height - 0.5);
     await staysInside(page);
   });
 
