@@ -1,0 +1,246 @@
+// Equipment rules and Equipment lists, read (spec pack-tab-lists-and-rules, Implementation Decisions, The readers; B1;
+// frames 85-G1 and 85-G2, approved 2026-12-10; ticket LR-3, #1024). Pure: what the two sheets set out, never how.
+//
+// The equipment chapter: every rule a pack marks as gear's rules (`rulesFor: "gear"`, rulesFor.ts), the setting's
+// first, then each other pack's under its own name. A pack's rules come in its chapter tree's order (settingChapters):
+// a marked chapter brings every rule in it, a marked part its own; a rule's words are its GM reference panels (each
+// naming its part) and an optional rule's notes. Then the panels and panel entries marked on their own, in the pack's
+// order. Each panel is a heading; an entry marked alone is a heading of its own. The headings are the contents. The
+// words are read by readRuleText, word for word. Until a pack carries a mark anywhere (B1), its chapter, part, panel
+// or entry named "Equipment" or "Encumbrance", and its optional rule on the encumbrance topic, stand in for the marks.
+//
+// The equipment lists: every item of the packs given, by type in the setting's `itemCategories` order and names (as the
+// GM reference's Equipment panel reads them, `itemCategoriesOf`, `byItemCategory`), each type with the columns its
+// items carry (as the item's sheet reads an item, `itemFields`).
+import { allowedParts } from './campaignAllowed.ts';
+import { rulesSetsLowestFirst } from './categoryWord.ts';
+import { byItemCategory, itemCategoriesOf } from './gmReference.ts';
+import { hiddenFields, itemFields, ownFigures, ownPowers, qualitiesOf } from './itemFields.ts';
+import type { PackEntry, PackKind } from './packFile.ts';
+import type { RuleSource } from './ruleGroups.ts';
+import { readRuleText, type RuleText } from './ruleText.ts';
+import { isGearRule } from './rulesFor.ts';
+import { settingChapters, type SettingRow } from './settingChapters.ts';
+import { entryByRef } from './stack.ts';
+import type { ListEntry } from './supplementList.ts';
+import { isSetting, type SupplementPart } from './supplementParts.ts';
+
+export { readRulesFor, RULES_FOR } from './rulesFor.ts';
+
+/** One rule's words under its heading: a panel's entry, or an optional rule's notes. */
+export interface GearRuleEntry {
+  key: string;
+  /** Its own heading under the section's; null where the section's title is its heading (an entry marked alone, a rule's notes). */
+  heading: string | null;
+  /** The pack's words as readRuleText reads them. */
+  text: RuleText;
+  /** Its page reference as the pack gives it, '' for none. */
+  source: string;
+}
+
+/** One heading of the contents and what is under it. */
+export interface GearRuleSection {
+  key: string;
+  title: string;
+  /** A panel the pack keeps for the GM (`gmOnly: true`); the database keeps it from players too (hard rule 5). */
+  gmOnly: boolean;
+  entries: GearRuleEntry[];
+}
+
+/** One pack's gear's rules; its sections' titles are its contents. */
+export interface GearRulesPack {
+  packId: string;
+  name: string;
+  /** The setting itself, which comes first. */
+  setting: boolean;
+  sections: GearRuleSection[];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/** A GM reference panel as the pack carries it: its key, its data, and the rules set it sits on ('' at the top level). */
+interface Panel {
+  key: string;
+  data: Record<string, unknown>;
+}
+
+/** Every panel of a pack in its order: each rules set's `gmReference`, then the top-level panels (as the GM reference reads them). */
+function panelsOf(entries: readonly ListEntry[]): Panel[] {
+  const onRules = entries
+    .filter((e) => e.kind === 'rulesSet')
+    .flatMap((rules) => (Array.isArray(rules.data.gmReference) ? rules.data.gmReference.filter(isRecord) : []).map((data, i) => ({ key: `${rules.packEntryId}:${words(data.id) || i}`, data })));
+  const top = entries.filter((e) => e.kind === 'gmReferencePanel').map((e) => ({ key: e.packEntryId, data: e.data }));
+  return [...onRules, ...top];
+}
+
+const panelEntries = (panel: Panel): Record<string, unknown>[] => (Array.isArray(panel.data.entries) ? panel.data.entries.filter(isRecord) : []);
+
+/** The words of one entry, or null where nothing in it can be read. */
+function entryOf(key: string, heading: string | null, raw: unknown, source: unknown): GearRuleEntry | null {
+  const { value } = readRuleText(raw);
+  if (value === null || (typeof value === 'string' && value.trim() === '')) return null;
+  return { key, heading, text: value, source: words(source) };
+}
+
+/** What B1's stand-in reads as marked in a pack with no mark: the names "Equipment" and "Encumbrance". */
+const STAND_IN = new Set(['equipment', 'encumbrance']);
+
+/** One pack's sections. */
+function packSections(sources: readonly RuleSource[], source: RuleSource, entries: readonly ListEntry[]): GearRuleSection[] {
+  const supplement = source.supplement;
+  const parts = supplement?.parts ?? [];
+  const groups = supplement?.groups ?? [];
+  const panels = panelsOf(entries);
+  const marked = [...groups, ...parts, ...panels.map((p) => p.data), ...panels.flatMap(panelEntries)].some(isGearRule);
+  const chosen = (data: unknown, name: string) => (marked ? isGearRule(data) : STAND_IN.has(name.trim().toLowerCase()));
+  const partNamed = (id: string) => parts.find((p) => p.id === id);
+  const groupNamed = (id: string) => groups.find((g) => g.id === id);
+  const groupChosen = (id: string | undefined): boolean => {
+    const group = id ? groupNamed(id) : undefined;
+    return !!group && (chosen(group, group.name) || groupChosen(group.parentId));
+  };
+  const partChosen = (part: SupplementPart | undefined) => !!part && (chosen(part, part.name) || groupChosen(part.group));
+  // A toolkit part only while the campaign allows it; an adventure's part never (its rules are its adventure's).
+  const allowed = allowedParts({ kind: source.kind, optionChoices: source.choices, parts });
+  const partOpen = (id: string) => {
+    const part = partNamed(id);
+    return !part || part.kind === 'rules' || (part.kind === 'toolkit' && allowed.includes(part.id));
+  };
+
+  const sections: GearRuleSection[] = [];
+  const used = new Set<string>();
+  const panelSection = (panel: Panel) => {
+    if (used.has(panel.key) || !partOpen(words(panel.data.part))) return;
+    used.add(panel.key);
+    const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source) ?? []);
+    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), gmOnly: panel.data.gmOnly === true, entries: list });
+  };
+
+  // The chapter tree's order first: a chosen chapter or part brings its panels, and its optional rules' notes.
+  const tree = supplement && parts.length > 0 ? settingChapters(sources, source.packId) : null;
+  const optionPart = (ruleId: string) => words(entryByRef(entries, 'option', ruleId)?.data.part);
+  const walk = (row: SettingRow, chapterOn: boolean): void => {
+    if (row.kind === 'fold') {
+      const foldOn = chapterOn || groupChosen(row.key) || partChosen(partNamed(row.key));
+      row.rows.forEach((r) => walk(r, foldOn));
+      return;
+    }
+    if (row.kind === 'core' || row.kind === 'toolkit') {
+      if (row.kind === 'toolkit' && !row.on) return;
+      if (chapterOn || partChosen(row.part)) panels.filter((p) => words(p.data.part) === row.part.id).forEach(panelSection);
+      return;
+    }
+    if (row.kind === 'pick') return;
+    const { rule } = row;
+    const standIn = !marked && rule.ruleKey.trim().toLowerCase() === 'encumbrance';
+    if (!(chapterOn || standIn || partChosen(partNamed(optionPart(rule.id))) || (!marked && chosen(null, rule.name)))) return;
+    const key = `option:${rule.id}`;
+    const said = entryOf(key, null, rule.notes, rule.source);
+    if (said && !used.has(key)) {
+      used.add(key);
+      sections.push({ key, title: rule.name, gmOnly: false, entries: [said] });
+    }
+  };
+  for (const chapter of tree?.chapters ?? []) {
+    const group = chapter.key.startsWith('category:') ? undefined : groupNamed(chapter.key);
+    const chapterOn = group ? groupChosen(group.id) : chosen(null, chapter.name);
+    chapter.rows.forEach((row) => walk(row, chapterOn));
+  }
+  tree?.loose.forEach((row) => walk(row, false));
+
+  // Then, in the pack's order, what is chosen on its own: a panel, or one entry of a panel as a heading of its own.
+  for (const panel of panels) {
+    if (used.has(panel.key) || !partOpen(words(panel.data.part))) continue;
+    if (chosen(panel.data, words(panel.data.title)) || partChosen(partNamed(words(panel.data.part)))) {
+      panelSection(panel);
+      continue;
+    }
+    panelEntries(panel).forEach((e, i) => {
+      const heading = words(e.heading);
+      const said = chosen(e, heading) ? entryOf(`${panel.key}:${i}`, null, e.text, e.source) : null;
+      if (said && heading) sections.push({ key: said.key, title: heading, gmOnly: panel.data.gmOnly === true, entries: [said] });
+    });
+  }
+  return sections;
+}
+
+/**
+ * The equipment chapter (85-G1): every attached pack's gear's rules, the setting's first, then the others in the order
+ * given, each under its own name. `sources` are the campaign's, as settingChapters takes them; `entriesOf` gives a
+ * pack's own entries (a pack with parts carries them; one without, from the library). A pack with none is left out.
+ */
+export function equipmentChapter(
+  sources: readonly RuleSource[],
+  entriesOf: (packId: string) => readonly ListEntry[] = (packId) => sources.find((s) => s.packId === packId)?.supplement?.entries ?? [],
+): GearRulesPack[] {
+  const ordered = [...sources.filter((s) => isSetting(s)), ...sources.filter((s) => !isSetting(s))];
+  return ordered.flatMap((source): GearRulesPack[] => {
+    const sections = packSections(sources, source, entriesOf(source.packId));
+    return sections.length > 0 ? [{ packId: source.packId, name: source.name, setting: isSetting(source), sections }] : [];
+  });
+}
+
+/** One item of a list: its pack, and its value in each of its type's columns ('' where it has none). */
+export interface ListRow {
+  key: string;
+  packId: string;
+  /** The pack's short name ("Setting", "Zine"). */
+  pack: string;
+  name: string;
+  entry: PackEntry & { packId: string };
+  cells: Record<string, string>;
+}
+
+/** One type's table (85-G2). */
+export interface ListType {
+  /** The category's id ('' for items with none). */
+  id: string;
+  name: string;
+  /** Its columns after the item's name: Cost (Value for treasure) and Weight, the kind's figures, Qualities, the pack's own. */
+  columns: string[];
+  rows: ListRow[];
+}
+
+/** The kind's own lines that are its name or its type, which the table already says. */
+const SAID_ALREADY = new Set(['Weapon', 'Gear', 'Treasure']);
+/** The figures' columns, in their order. */
+const FIGURES = ['Cost', 'Value', 'Weight'];
+
+/**
+ * The equipment lists (85-G2): `packs` top of the stack first (the campaign's order, as the GM reference takes them),
+ * `entries` every item and rules set of theirs in play. A type with no item is left out.
+ */
+export function equipmentLists(packs: readonly { packId: string; shortName: string; kind?: PackKind }[], entries: readonly (PackEntry & { packId: string })[]): ListType[] {
+  const rulesSets = rulesSetsLowestFirst(packs, entries);
+  const packName = new Map(packs.map((p) => [p.packId, p.shortName]));
+  const items = entries.filter((e) => e.kind === 'item' && packName.has(e.packId));
+  return byItemCategory(items, itemCategoriesOf(packs, entries)).map((type) => {
+    const read = type.items.map((entry) => {
+      const fields = itemFields(entry, { rulesSets });
+      const hidden = hiddenFields(entry.data);
+      const own = ownFigures(entry.data, hidden);
+      const apart = new Set([...own, ...ownPowers(entry.data, hidden)].map((l) => l.label));
+      const kind = fields.lines.filter((l) => !SAID_ALREADY.has(l.label) && !apart.has(l.label));
+      const qualities = qualitiesOf(entry.data);
+      return { entry, figures: fields.figures, kind, qualities: qualities.length > 0 ? [{ label: 'Qualities', value: qualities.join(', ') }] : [], own };
+    });
+    // Figures first (Cost or Value, then Weight), then the kind's own in the order they first come, Qualities, the pack's own.
+    const labels = (pick: (row: (typeof read)[number]) => readonly { label: string }[]) => [...new Set(read.flatMap((row) => pick(row).map((l) => l.label)))];
+    const figures = labels((r) => r.figures);
+    const columns = [...new Set([...FIGURES.filter((f) => figures.includes(f)), ...labels((r) => r.kind), ...labels((r) => r.qualities), ...labels((r) => r.own)])];
+    return {
+      id: type.id,
+      name: type.name,
+      columns,
+      rows: read.map(({ entry, figures: f, kind, qualities, own }) => ({
+        key: `${entry.packId}:${entry.packEntryId}`,
+        packId: entry.packId,
+        pack: packName.get(entry.packId) ?? '',
+        name: entry.name,
+        entry,
+        cells: Object.fromEntries(columns.map((c) => [c, [...f, ...kind, ...qualities, ...own].find((l) => l.label === c)?.value ?? ''])),
+      })),
+    };
+  });
+}
