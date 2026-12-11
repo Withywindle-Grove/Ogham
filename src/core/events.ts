@@ -646,8 +646,36 @@ export function encounterAnswerLine(type: string, after: Record<string, unknown>
   }
 }
 
-/** One log line in plain words, e.g. "Sam set Wren's HP to 9 (was 11)." */
-export function describeEntry(entry: LogEntry, names: LogNames): string {
+/**
+ * Core's helpers a command's log sentence words its line with (LW2, arch1-5), made once per entry by describeEntry so a
+ * module reads in the app's voice without a copy. Only what a moved sentence uses is here; more come as modules need them.
+ */
+export interface LogWords {
+  /** The names the reader may read. */
+  names: LogNames;
+  /** Who did it: "You" for the reader, a name, "Someone" for a name not loaded, or null when no one did (the app). */
+  who: string | null;
+  /** "Priya sent ….": the sentence after who did it, with a full stop. */
+  by(sentence: string): string;
+  /** The GM as the line names them: "You" on the GM's own line, else "Your GM" (dg-16). */
+  gm: 'You' | 'Your GM';
+  /** A name from one of the names' maps by id, or the fallback when it is not there. */
+  named(map: Map<string, string>, id: unknown, fallback: string): string;
+}
+
+/** A command's own log sentence (LW2): the line in words, or null for "not mine, ask core" (an Undo's line, say). */
+export type LogSentence = (entry: LogEntry, words: LogWords) => string | null;
+
+/** Where describeEntry finds a kind's sentence: the registry, passed in by the caller (core imports no module). */
+export interface LogSentences {
+  sentenceOf(kind: string): LogSentence | undefined;
+}
+
+/**
+ * One log line in plain words, e.g. "Sam set Wren's HP to 9 (was 11)." With `sentences` (the registry), a kind's own
+ * sentence is asked first; none, or null from it, reads through the cases below, as before.
+ */
+export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogSentences): string {
   const { main } = entry;
   const before = main.before ?? {};
   const after = main.after ?? {};
@@ -655,6 +683,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     main.actorUserId === null ? null : main.actorUserId === names.me ? 'You' : (names.people.get(main.actorUserId) ?? 'Someone');
   const named = (map: Map<string, string>, id: unknown, fallback: string) =>
     (typeof id === 'string' ? map.get(id) : undefined) ?? fallback;
+  const by = (sentence: string) => `${who ?? 'Someone'} ${sentence}.`;
+  // The GM's own lines on her own screen say "You" (dg-16; dgc-8 and sb4-14, #229); everyone else reads "Your GM".
+  const gm = who === 'You' ? 'You' : 'Your GM';
+  const own = sentences?.sentenceOf(main.type)?.(entry, { names, who, by, gm, named });
+  if (typeof own === 'string') return own;
   const thing = (map: Map<string, string>, fallback: string) =>
     String(after.name ?? before.name ?? '') || named(map, main.targetId, fallback);
   const character = () => named(names.characters, main.targetId, '') || String(after.name ?? before.name ?? 'a character');
@@ -670,7 +703,6 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     const fallback = main.targetTable === 'library_entry_secrets' ? 'the hidden details of an entry' : 'an entry';
     return String(after.name ?? inData(after) ?? before.name ?? inData(before) ?? fallback);
   };
-  const by = (sentence: string) => `${who ?? 'Someone'} ${sentence}.`;
   // Travel (M5b step 1): the group a travel row is for, and the pack's unit word ("points" unless the row says). A
   // change's values don't repeat the group, so the line's own group (fm-1) says which it was.
   const travelGroup = (row: Record<string, unknown>, event?: LogEvent) => {
@@ -814,8 +846,6 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
 
   // The purse lines in the approved words (Francis, 2026-11-13; plan dec-6-purse, "Piece c's pictures and words";
   // pu-7): characters' names, never players'; no closing full stop, as written there.
-  // The GM's own lines on her own screen say "You" (dg-16; dgc-8 and sb4-14, #229); everyone else reads "Your GM".
-  const gm = who === 'You' ? 'You' : 'Your GM';
   switch (main.type) {
     // A find (K28; its command is K16b's; "You" on the GM's own log, dgc-8): "Your GM gave <Name> <thing>, from <hoard> at <place>." or "Your GM put
     // <thing> in the party stash, …"; "…, at <place>." where the piece names no hoard. Coin names its amount only for a

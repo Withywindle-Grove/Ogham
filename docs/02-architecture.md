@@ -107,6 +107,7 @@ Rules data lives in **content packs** (items, classes, XP tables, rules settings
 A module registers:
 - data tables and actor fields
 - commands and event types (with log levels)
+- a command's log sentence (`describe` on the command; an older kind no command writes uses `registerOlderKind`): core's `describeEntry` asks the registry first, so a module's line is worded in the module, never in core (LW2)
 - screens/tabs for Adventure and/or Downtime mode
 - time triggers (things that happen when time advances)
 - settings panels
