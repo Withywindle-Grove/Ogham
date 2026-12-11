@@ -44,6 +44,7 @@ import { useWide } from './useWide.ts';
 import { ErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { useOnline } from '../ui/creation.tsx';
+import { useTabState } from '../ui/tabShown.ts';
 import { itemCount } from './packHelpers.ts';
 import { CoinLine, PackDress, PackFoot, StashRow, WaitingCard } from './PackParts.tsx';
 import { StashScreen } from './StashScreen.tsx';
@@ -270,8 +271,10 @@ function PackTab({
   useEffect(() => {
     if (answered) onRead?.();
   }, [answered, onRead]);
-  const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState<NamedCarrier | null>(null);
+  // What a person left open on the tab that is not a pop-up goes when the tab hides (useTabState), as when a tab change
+  // unmounted the tab: Add item, the stash's taker, the notes and the error line (the review of PR 906, finding 1).
+  const [open, setOpen] = useTabState<string | null>(null);
+  const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
   // How each folding group was left on this device (undefined until toggled here); until then they start as N19
   // says, from what's At hand (below, once the pack is loaded).
   const [gearSaved, setGearOpen] = useFoldOpen('gear');
@@ -281,18 +284,18 @@ function PackTab({
   const [ownStash, setOwnStash] = useState(false);
   const stashShown = stashOpen ?? ownStash;
   const setStash = onStash ?? setOwnStash;
-  const [takerId, setTakerId] = useState<string | null>(carrierId);
+  const [takerId, setTakerId] = useTabState<string | null>(carrierId);
   // Bumped by a take or its Undo, so the stash's history is read again (K12).
   const [stashVersion, setStashVersion] = useState(0);
   const online = useOnline();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ text: string; warn: boolean } | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [problem, setProblem] = useTabState<string | null>(null);
+  const [toast, setToast] = useTabState<{ text: string; warn: boolean } | null>(null);
+  const [note, setNote] = useTabState<string | null>(null);
   // The charges prompt for the GM, popped up when a charged item is first handed out (ruled 2026-10-24).
   const [askCharges, setAskCharges] = useState<InventoryLine | null>(null);
   // The GM's console opens the stash, and can switch to any character's pack (to reveal or set charges).
-  const [showing, setShowing] = useState<string | null>(carrierId);
+  const [showing, setShowing] = useTabState<string | null>(carrierId);
   // The coin's sheets (K10), opened from the coin line.
   const [coinOpen, setCoinOpen] = useState(false);
   // Opened from a purchase's toast (K7): Spend with the cost filled in, hosted above the tabs where there is a host, so
@@ -459,7 +462,7 @@ function PackTab({
 
   // New until Got it (K20b). After a tap on "Got it" offline, FD9's box explains under the card until she is back
   // online (FD9b C), and nothing is written.
-  const [boxAsked, setBoxAsked] = useState(false);
+  const [boxAsked, setBoxAsked] = useTabState(false);
   const [wasOnline, setWasOnline] = useState(online);
   if (online !== wasOnline) {
     setWasOnline(online);

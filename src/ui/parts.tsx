@@ -1,6 +1,7 @@
 // Small shared parts from the component inventory (docs/06 "Components"; conventions ruled 2026-10-25). Each is
 // built once here and composed by screens; the gallery (gallery.html) shows every one in every state.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useTabState } from './tabShown.ts';
 import { flushSync } from 'react-dom';
 import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
@@ -459,7 +460,8 @@ export function TraitChips({
   onOpen: (key: string) => void;
   fold?: number;
 }) {
-  const [all, setAll] = useState<string[]>([]);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [all, setAll] = useTabState<string[]>(() => []);
   return (
     <div className="trait-chips">
       {groups.map((group) => {
@@ -1769,7 +1771,8 @@ export function SpellLevel({
   onOpen: (key: string) => void;
   onCast: (key: string) => void;
 }) {
-  const [unfolded, setUnfolded] = useState(false);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [unfolded, setUnfolded] = useTabState(false);
   const all = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
   const folded = fold !== undefined && !unfolded && all.length > fold;
   const ordered = folded ? all.slice(0, fold) : all;
