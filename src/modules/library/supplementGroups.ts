@@ -9,6 +9,7 @@ import { ID } from './entryId.ts';
 import type { OptionalRule } from './options.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import { resolveReplaced } from './stack.ts';
+import { readRulesFor, type RulesFor } from './rulesFor.ts';
 import type { SupplementPart } from './supplementParts.ts';
 
 export type GroupMode = 'pickOne' | 'pickMany';
@@ -27,6 +28,8 @@ export interface SupplementGroup {
   of?: PickOf;
   /** The ids it had before (entry `replaces`, F4; spec setting-format A-D12, #365): a class or kindred naming one joins it. */
   replaces?: string[];
+  /** The gear mark (B1, rulesFor.ts): the chapter is gear's rules. Kept only when known. */
+  rulesFor?: RulesFor;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -52,6 +55,9 @@ export function readGroups(value: unknown): { groups: SupplementGroup[]; notes: 
     // Its old ids, as an entry's `replaces` (F4): the well-formed ones kept; resolveReplaced refuses the rest.
     const replaces = Array.isArray(raw.replaces) ? raw.replaces.map(text).filter((old) => ID.test(old) && old !== id) : [];
     if (replaces.length > 0) group.replaces = replaces;
+    const mark = readRulesFor(raw.rulesFor);
+    if (mark.value) group.rulesFor = mark.value;
+    if (mark.note) notes.push(`groups: "${group.name}": ${mark.note}`);
     if (raw.mode !== undefined) {
       const mode = MODES.find((m) => m === raw.mode);
       if (!mode) notes.push(`groups: "${group.name}" has mode ${JSON.stringify(raw.mode)}; the modes are pickOne and pickMany. It is read as a plain group.`);
@@ -73,9 +79,9 @@ export function readGroups(value: unknown): { groups: SupplementGroup[]; notes: 
     else if (parents.has(parent.id)) notes.push(`groups: "${group.name}" sits under "${parent.name}", which sits under another group: two levels at most. It is read as a heading.`);
     else group.parentId = parentId;
   }
-  // Keep each group's keys in the file's order of meaning: id, name, parentId, mode, of, replaces.
+  // Keep each group's keys in the file's order of meaning: id, name, parentId, mode, of, replaces, rulesFor.
   return {
-    groups: groups.map(({ id, name, parentId, mode, of, replaces }) => ({ id, name, ...(parentId ? { parentId } : {}), ...(mode ? { mode } : {}), ...(of ? { of } : {}), ...(replaces ? { replaces } : {}) })),
+    groups: groups.map(({ id, name, parentId, mode, of, replaces, rulesFor }) => ({ id, name, ...(parentId ? { parentId } : {}), ...(mode ? { mode } : {}), ...(of ? { of } : {}), ...(replaces ? { replaces } : {}), ...(rulesFor ? { rulesFor } : {}) })),
     notes,
   };
 }

@@ -46,6 +46,16 @@ describe('the gmReference checks', () => {
     expect(gmReferenceNotes(rules([panel('false')]))).toEqual([`rulesSets: "fen-rules": gmReference, panel "Tides": gmOnly should be true or false; it stays the GM's.`]);
   });
 
+  // Purpose (B1): a panel or an entry may carry the gear mark; "gear" draws no note, any other value is named.
+  it('notes a gear mark the app does not know, on a panel or an entry', () => {
+    const text = 'Markets close.';
+    expect(gmReferenceNotes(rules([{ id: 'kit', title: 'Kit', rulesFor: 'gear', entries: [{ heading: 'Packs', text, rulesFor: 'gear' }] }]))).toEqual([]);
+    expect(gmReferenceNotes(rules([{ id: 'kit', title: 'Kit', rulesFor: 'magic', entries: [{ heading: 'Packs', text, rulesFor: true }] }]))).toEqual([
+      'rulesSets: "fen-rules": gmReference, panel "Kit": rulesFor "magic" isn\'t a mark the app knows; the one mark is "gear". It is read as no mark.',
+      'rulesSets: "fen-rules": gmReference, panel "Kit", entry "Packs": rulesFor true isn\'t a mark the app knows; the one mark is "gear". It is read as no mark.',
+    ]);
+  });
+
   it('runs as part of the format checks', () => {
     expect(formatNotes(rules([{ id: 'empty', title: 'Nothing yet', entries: [] }]))).toContain('rulesSets: "fen-rules": gmReference, panel "Nothing yet" has no entries; it won\'t show.');
   });

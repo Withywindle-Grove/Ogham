@@ -1,0 +1,203 @@
+// Equipment rules and Equipment lists, read (spec pack-tab-lists-and-rules, The readers; B1; ticket LR-3, #1024). A pack
+// file in, what the two sheets set out. Invented packs only (hard rule 2): no real book's words, names or numbers.
+import { describe, expect, it } from 'vitest';
+import { equipmentChapter, equipmentLists, readRulesFor, RULES_FOR } from './gearRules.ts';
+import { readOptions } from './options.ts';
+import { readPackJson } from './packFile.ts';
+import type { RuleSource } from './ruleGroups.ts';
+import type { PackEntry } from './packFile.ts';
+import type { ReferencePackInput } from './gmReference.ts';
+
+/** A pack file as the screens' source: its options, parts, groups and own entries. */
+function source(packId: string, file: Record<string, unknown>, kind: RuleSource['kind'] = 'setting'): RuleSource {
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 3, ...file }));
+  if (!read.ok) throw new Error(read.message);
+  const { parts, groups, entries, meta } = read.pack;
+  return {
+    packId, name: meta.name, shortName: meta.name, kind, rules: readOptions(entries), choices: {},
+    // An add-on names the setting it needs (meta.requires), which the library keeps beside the pack.
+    supplement: { parts: parts ?? [], ...(groups ? { groups } : {}), entries, writtenFor: '', ...((file.meta as { requires?: string[] }).requires ? { requires: ['fen'] } : {}) },
+  };
+}
+const text = (words: string) => ({ blocks: [{ p: words }] });
+
+/** "Fen Rules": an Equipment chapter, an Adventuring chapter whose loads and treasure entries are gear's rules. */
+const FEN = {
+  meta: { id: 'fen', name: 'Fen Rules', kind: 'setting' },
+  groups: [{ id: 'equipment', name: 'Equipment', rulesFor: 'gear' }, { id: 'adventuring', name: 'Adventuring' }, { id: 'fights', name: 'Fights' }],
+  parts: [
+    { id: 'gear-part', name: 'Gear and coin', kind: 'rules', group: 'equipment' },
+    { id: 'roads', name: 'On the road', kind: 'rules', group: 'adventuring' },
+    { id: 'blows', name: 'Blows', kind: 'rules', group: 'fights' },
+  ],
+  options: [{ id: 'heavy-packs', name: 'Heavy packs', part: 'gear-part', notes: 'Packs weigh double in the wet.', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }],
+  gmReference: [
+    { id: 'buying', title: 'Equipment', part: 'gear-part', entries: [{ heading: 'Buying gear', text: text('Start with the coin you rolled.'), source: 'p. 40' }, { heading: 'Weight', text: 'Weight is in coins.' }] },
+    {
+      id: 'roads-text', title: 'Adventuring', part: 'roads',
+      entries: [
+        { heading: 'Marching', text: 'Walk in file on causeways.' },
+        { heading: 'Loads', text: text('A heavy pack slows the walker.'), rulesFor: 'gear' },
+        { heading: "Treasure's weight", text: 'A coin weighs one.', rulesFor: 'gear' },
+      ],
+    },
+    { id: 'blows-text', title: 'Fighting', part: 'blows', entries: [{ heading: 'Striking', text: 'Roll to hit.' }] },
+  ],
+};
+
+/** "Mire Zine": an add-on whose one panel is gear's rules, and one panel that is the GM's. */
+const ZINE = {
+  meta: { id: 'zine', name: 'Mire Zine', kind: 'setting', requires: ['fen'] },
+  parts: [{ id: 'zine-gear', name: 'More gear', kind: 'rules' }],
+  gmReference: [
+    { id: 'slots', title: 'Item-based loads', part: 'zine-gear', rulesFor: 'gear', entries: [{ heading: 'Counting', text: 'Each thing is one.' }] },
+    { id: 'secret-stock', title: 'Hidden stock', part: 'zine-gear', gmOnly: true, rulesFor: 'gear', entries: [{ heading: 'Smugglers', text: 'They sell at night.' }] },
+  ],
+};
+
+describe('the gear mark', () => {
+  // Purpose: "gear" is the one value the mark knows; anything else is named in a note and read as no mark (B1).
+  it('reads "gear" and notes any other value', () => {
+    expect(RULES_FOR).toEqual(['gear']);
+    expect(readRulesFor('gear')).toEqual({ value: 'gear', note: null });
+    expect(readRulesFor(undefined)).toEqual({ value: null, note: null });
+    expect(readRulesFor('magic').value).toBeNull();
+    expect(readRulesFor('magic').note).toBe('rulesFor "magic" isn\'t a mark the app knows; the one mark is "gear". It is read as no mark.');
+    expect(readRulesFor(true).note).toBe('rulesFor true isn\'t a mark the app knows; the one mark is "gear". It is read as no mark.');
+  });
+
+  // Purpose: a chapter's and a part's mark survive the pack reader, so a stored pack still knows its gear's rules.
+  it('is kept on groups and parts, and an unknown value is a reader note', () => {
+    const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 3, ...FEN, parts: [...FEN.parts, { id: 'odd', name: 'Odd', kind: 'rules', rulesFor: 'magic' }] }));
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.groups!.find((g) => g.id === 'equipment')!.rulesFor).toBe('gear');
+    expect(read.pack.groups!.find((g) => g.id === 'adventuring')!.rulesFor).toBeUndefined();
+    expect(read.pack.parts!.find((p) => p.id === 'odd')!.rulesFor).toBeUndefined();
+    expect(read.pack.warnings.join('\n')).toContain('parts: "Odd": rulesFor "magic" isn\'t a mark the app knows');
+  });
+});
+
+describe('the equipment chapter', () => {
+  const fen = source('fen', FEN);
+  const zine = source('zine', ZINE);
+
+  // Purpose: the setting's marked rules come first in the chapter tree's order, then each other pack's under its own
+  // name; the headings are the contents, and a marked entry of an unmarked panel stands as its own heading.
+  it("gives the setting's marked rules, then other packs' under their names", () => {
+    const packs = equipmentChapter([zine, fen]);
+    expect(packs.map((p) => [p.name, p.setting, p.sections.map((s) => s.title)])).toEqual([
+      ['Fen Rules', true, ['Equipment', 'Heavy packs', 'Loads', "Treasure's weight"]],
+      ['Mire Zine', false, ['Item-based loads', 'Hidden stock']],
+    ]);
+  });
+
+  // Purpose: the words are the pack's, read by readRuleText: blocks stay blocks, plain words stay words, the page with them.
+  it('keeps each rule word for word', () => {
+    const [setting] = equipmentChapter([fen]);
+    const [equipment, heavy, loads] = setting!.sections;
+    expect(equipment!.entries).toEqual([
+      { key: 'buying:0', heading: 'Buying gear', text: { blocks: [{ kind: 'p', text: 'Start with the coin you rolled.' }] }, source: 'p. 40' },
+      { key: 'buying:1', heading: 'Weight', text: 'Weight is in coins.', source: '' },
+    ]);
+    expect(heavy!.entries).toEqual([{ key: 'option:heavy-packs', heading: null, text: 'Packs weigh double in the wet.', source: '' }]);
+    expect(loads!.entries).toEqual([{ key: 'roads-text:1', heading: null, text: { blocks: [{ kind: 'p', text: 'A heavy pack slows the walker.' }] }, source: '' }]);
+  });
+
+  // Purpose: a part marked on its own, in a chapter that is not, brings its panels and the optional rules that change it.
+  it('reads a marked part in an unmarked chapter', () => {
+    const file = {
+      ...FEN,
+      groups: [{ id: 'equipment', name: 'Equipment' }, { id: 'adventuring', name: 'Adventuring' }, { id: 'fights', name: 'Fights' }],
+      parts: [{ ...FEN.parts[0], rulesFor: 'gear' }, FEN.parts[1], FEN.parts[2]],
+      gmReference: [FEN.gmReference[0], FEN.gmReference[2]],
+    };
+    const [setting] = equipmentChapter([source('fen', file)]);
+    expect(setting!.sections.map((s) => s.title)).toEqual(['Equipment', 'Heavy packs']);
+  });
+
+  // Purpose: a GM-only panel says so, so a screen can keep it from a player (hard rule 5 holds in the database too).
+  it("marks a GM's panel", () => {
+    const [, other] = equipmentChapter([fen, zine]);
+    expect(other!.sections.map((s) => [s.title, s.gmOnly])).toEqual([['Item-based loads', false], ['Hidden stock', true]]);
+  });
+
+  // Purpose (B1): until a pack is marked, the sheet shows its chapter named "Equipment" and its encumbrance rule.
+  it('falls back to the Equipment chapter and the encumbrance rule in an unmarked pack', () => {
+    const unmarked = {
+      meta: { id: 'fen', name: 'Fen Rules', kind: 'setting' },
+      groups: [{ id: 'equipment', name: 'Equipment' }, { id: 'adventuring', name: 'Adventuring' }],
+      parts: [{ id: 'gear-part', name: 'Gear and coin', kind: 'rules', group: 'equipment' }, { id: 'roads', name: 'On the road', kind: 'rules', group: 'adventuring' }],
+      options: [{ id: 'loads', name: 'Carrying', ruleKey: 'encumbrance', part: 'roads', notes: 'Count your load in coins.', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }],
+      gmReference: [
+        { id: 'buying', title: 'Gear', part: 'gear-part', entries: [{ heading: 'Buying gear', text: 'Buy from the lists.' }] },
+        { id: 'roads-text', title: 'Adventuring', part: 'roads', entries: [{ heading: 'Marching', text: 'Walk in file.' }, { heading: 'Encumbrance', text: 'Heavy packs slow you.' }] },
+      ],
+    };
+    const [setting] = equipmentChapter([source('fen', unmarked)]);
+    expect(setting!.sections.map((s) => s.title)).toEqual(['Gear', 'Carrying', 'Encumbrance']);
+  });
+
+  // Purpose: a toolkit part the GM switched off adds nothing, and a pack with no gear's rules is left out.
+  it('leaves out what is switched off and packs with nothing', () => {
+    const kit = {
+      meta: { id: 'kit', name: 'Kit Pack', kind: 'setting', requires: ['fen'] },
+      parts: [{ id: 'kit-part', name: 'Kit', kind: 'toolkit', rulesFor: 'gear' }],
+      gmReference: [{ id: 'kit-text', title: 'Kit rules', part: 'kit-part', entries: [{ heading: 'Kits', text: 'A kit is ten things.' }] }],
+    };
+    const off = source('kit', kit);
+    // An add-on's toolkit part starts off (sp-3), and nothing here switches it on.
+    expect(equipmentChapter([fen, off]).map((p) => p.name)).toEqual(['Fen Rules']);
+    const blank = source('blank', { meta: { id: 'blank', name: 'Blank', kind: 'setting', requires: ['fen'] }, parts: [{ id: 'p', name: 'Songs', kind: 'rules' }], gmReference: [{ id: 'songs', title: 'Songs', part: 'p', entries: [{ heading: 'Humming', text: 'Hum to keep warm.' }] }] });
+    expect(equipmentChapter([fen, blank]).map((p) => p.name)).toEqual(['Fen Rules']);
+  });
+
+  // Purpose: a pack without parts has no chapter tree; its marked panels still count, from its own entries.
+  it('reads a pack without parts from its panels', () => {
+    const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'home', name: 'Homebrew', kind: 'homebrew' }, gmReference: [{ id: 'h', title: 'Our gear', rulesFor: 'gear', entries: [{ heading: 'Lanterns', text: 'Lanterns smoke.' }] }] }));
+    if (!read.ok) throw new Error(read.message);
+    const home: RuleSource = { packId: 'home', name: 'Homebrew', shortName: 'Homebrew', kind: 'homebrew', rules: [], choices: {} };
+    const packs = equipmentChapter([fen, home], (id) => (id === 'home' ? read.pack.entries : (fen.supplement?.entries ?? [])));
+    expect(packs.map((p) => [p.name, p.sections.map((s) => s.title)])).toEqual([['Fen Rules', ['Equipment', 'Heavy packs', 'Loads', "Treasure's weight"]], ['Homebrew', ['Our gear']]]);
+  });
+});
+
+type Entry = PackEntry & { packId: string };
+const item = (packId: string, id: string, name: string, data: Record<string, unknown>): Entry => ({ packId, kind: 'item', packEntryId: id, name, data: { id, name, ...data } });
+const pack = (packId: string, shortName: string): ReferencePackInput => ({ packId, name: `${shortName} pack`, shortName, kind: 'setting' });
+
+describe('the equipment lists', () => {
+  const rules: Entry = {
+    packId: 'fen', kind: 'rulesSet', packEntryId: 'fen-rules', name: 'Fen rules',
+    data: { itemCategories: [{ id: 'weapon', name: 'Weapons', order: 1 }, { id: 'gear', name: 'Adventuring gear', order: 2 }], currency: [{ key: 'gp', label: 'gold', valueInBase: 1 }] },
+  };
+  const entries: Entry[] = [
+    rules,
+    item('fen', 'storm-lantern', 'Storm lantern', { category: 'gear', value: { gp: 10 }, weightCoin: 30, fields: { Burns: '4 turns' } }),
+    item('fen', 'eel-knife', 'Eel knife', { category: 'weapon', value: { gp: 3 }, weightCoin: 10, weapon: { damage: '1d4', qualities: ['Melee', 'Thrown'] } }),
+    item('zine', 'reed-bow', 'Reed bow', { category: 'weapon', weightCoin: 30, weapon: { damage: '1d6', qualities: ['Missile (5/10/15)'] }, hands: 2, fields: { Draw: 'slow' } }),
+    item('zine', 'bone-whistle', 'Bone whistle', { category: 'trinket', weightCoin: 1 }),
+  ];
+
+  // Purpose: the types come in the setting's itemCategories order and names, as the GM reference's Equipment panel reads
+  // them; a type no rules set names comes after, tidied; inside a type the items are A to Z across every pack.
+  it("orders the types as the setting's itemCategories, items A to Z", () => {
+    const lists = equipmentLists([pack('zine', 'Zine'), pack('fen', 'Setting')], entries);
+    expect(lists.map((t) => [t.name, t.rows.map((r) => `${r.name} (${r.pack})`)])).toEqual([
+      ['Weapons', ['Eel knife (Setting)', 'Reed bow (Zine)']],
+      ['Adventuring gear', ['Storm lantern (Setting)']],
+      ['Trinket', ['Bone whistle (Zine)']],
+    ]);
+  });
+
+  // Purpose: each type's columns come from the fields its items carry: Cost and Weight, the kind's own figures,
+  // Qualities as written, then the pack's own columns; a cell an item has no value for is empty.
+  it("gives each type the columns its items carry", () => {
+    const [weapons, gear] = equipmentLists([pack('zine', 'Zine'), pack('fen', 'Setting')], entries);
+    expect(weapons!.columns).toEqual(['Cost', 'Weight', 'Damage', 'Qualities', 'Draw']);
+    expect(weapons!.rows.map((r) => r.cells)).toEqual([
+      { Cost: '3 gold', Weight: '10 coins', Damage: '1d4', Qualities: 'Melee, Thrown', Draw: '' },
+      { Cost: '', Weight: '30 coins', Damage: '1d6', Qualities: 'Missile (5/10/15), Two-handed', Draw: 'slow' },
+    ]);
+    expect(gear!.columns).toEqual(['Cost', 'Weight', 'Burns']);
+  });
+});
