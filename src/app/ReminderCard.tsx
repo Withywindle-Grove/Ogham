@@ -18,6 +18,7 @@ import type { SetIconName } from '../ui/iconSet.ts';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
 import './SceneExplore.css';
+import './EncounterCard.css';
 
 /** What the GM did with one of a line's count. */
 export interface CardActions {
