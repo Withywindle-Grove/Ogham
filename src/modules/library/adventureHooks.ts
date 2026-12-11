@@ -117,9 +117,9 @@ function giverOf(file: Record<string, unknown>, npcId: string | null): HookGiver
 
 /**
  * The importer's entries for a pack's hooks (dec-12 piece B): one `adventureHook` entry each, its data the hook's
- * words and its part (#1100: the part notes read it there), its giver's (`giver`, found from the pack's npcs and locations as it is read) and its place in the book
- * (`order`; library entries keep no order of their own), both dropped again on export,
- * and the reader's notes for the import's warnings.
+ * words and its part (#1100: the part notes read it there); and, both dropped again on export, its giver's (`giver`,
+ * found from the pack's npcs and locations as it is read) and its place in the book (`order`; library entries keep no
+ * order of their own). Also the reader's notes for the import's warnings.
  */
 export function hookEntries(file: unknown): { entries: PackEntry[]; notes: string[] } {
   const { hooks, notes } = readAdventureHooks(file);

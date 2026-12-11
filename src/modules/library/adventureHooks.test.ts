@@ -179,6 +179,21 @@ describe('a link may name an adventure hook (pf-5a)', () => {
   });
 });
 
+describe("a hook's part that isn't words (#1100, review nit 1)", () => {
+  // Purpose: a hook whose part is not a part's id (a number, or empty words) reads as in no part, with a note naming
+  // the hook, as an odd givenAt does; its entry then carries no part.
+  it('reads an odd part as no part, with a note', () => {
+    const file = { ...adventure(), adventureHooks: [{ ...adventure().adventureHooks[0]!, part: 7 }, { ...adventure().adventureHooks[1]!, part: '' }] };
+    const { hooks, notes } = readAdventureHooks(file);
+    expect(hooks.every((h) => !('part' in h))).toBe(true);
+    expect(notes).toEqual([
+      'adventureHooks: "ew-lost-lantern": part should be a part\'s id; it reads as in no part.',
+      'adventureHooks: "ew-bog-bounty": part should be a part\'s id; it reads as in no part.',
+    ]);
+    expect(hookEntries(file).entries.every((e) => !('part' in (e.data as Record<string, unknown>)))).toBe(true);
+  });
+});
+
 describe('where a hook is given (givenAt; spec adventure-format, B2, #373)', () => {
   const given = () => ({ ...adventure(), adventureHooks: [{ ...adventure().adventureHooks[1]!, givenAt: ' ew-sluice ' }, { id: 'ew-odd', name: 'Odd', text: 'Words.', pays: 'Nothing', givenAt: 4 }] });
 

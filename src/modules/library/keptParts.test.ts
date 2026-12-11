@@ -99,12 +99,16 @@ describe('the timeline and premades are read and checked, not stored (07 ยง10, ย
         { id: 'p2', name: 'Hild', use: ['replacement', 'cook'] },
         { id: 'p3', name: 'Edda', use: 'cook' },
         { id: 'p4', name: 'Oswy', use: [] },
+        { id: 'p5', name: 'Wren', use: ['retainer'] },
+        { id: 'p6', name: 'Brin', use: [' replacement ', 'retainer'] },
+        { id: 'p7', name: 'Tarn', use: ['retainer', 3] },
       ],
     };
     expect(keptPartNotes(file).filter((n) => !n.includes('kept in the pack'))).toEqual([
       'premades: "p2": use "cook" isn\'t one of "replacement" or "retainer".',
       'premades: "p3": use "cook" isn\'t one of "replacement" or "retainer".',
       'premades: "p4": use [] names no use; write "replacement", "retainer" or both.',
+      'premades: "p7": use 3 isn\'t one of "replacement" or "retainer".',
     ]);
   });
 
