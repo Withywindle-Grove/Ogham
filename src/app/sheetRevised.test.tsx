@@ -758,6 +758,32 @@ describe("Edit", () => {
     expect(form.getByRole("button", { name: `Armour: ${shown}. Change it` })).toBeTruthy();
     expect(form.queryByRole("button", { name: /^Armour: not written yet/ })).toBeNull();
   });
+
+  // Purpose (#1050): the GM's Edit shows on each worked-out field's row (attack, movement, a save, the title, a skill)
+  // the figure the player's sheet shows, never "Not written yet" while the sheet works it out (nothing typed).
+  it.fails("shows the GM every worked-out figure on its row, as the player's sheet shows it", async () => {
+    const { me, gm } = fenWorld();
+    await openSheet(me);
+    const tile = [...document.querySelectorAll(".sheet__vitals .stat-tile")][1]!;
+    const attack = tile.querySelector(".stat-tile__value")!.textContent!;
+    expect(attack).toMatch(/^\d+$/);
+    const sheet = document.body.textContent!;
+    // The figures the sheet shows: its Movement, save, title and skill rows.
+    for (const shown of ["Movement30", "Save mire12", "Lamplighter", "Hark"]) expect(sheet).toContain(shown);
+    cleanup();
+    await openSheetAsGm(gm);
+    const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
+    for (const [label, shown] of [
+      ["Attack", attack],
+      ["Movement", "30"],
+      ["Save vs mire", "12"],
+      ["Title", "Lamplighter"],
+      ["Hark", "6+ on d6"],
+    ] as const) {
+      expect(form.getByRole("button", { name: `${label}: ${shown}. Change it` })).toBeTruthy();
+      expect(form.queryByRole("button", { name: `${label}: not written yet. Change it` })).toBeNull();
+    }
+  });
 });
 
 describe("a player's score change is a request", () => {
