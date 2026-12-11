@@ -62,7 +62,8 @@ describe('a give is one write (SB-6b)', () => {
     const twin = await wrenLine(1);
     const before = crypto.randomUUID();
     const old = taggedDb(asDb(world.playerA), { type: 'inventory.move', level: 'simple', requestId: before });
-    expect((await old.rpc('move_into_stack', { line: twin.id, how_many: 1, to_actor: world.ashId, to_location: null as never, to_container: null as never, seen_version: twin.version })).data).toBeNull();
+    // No stack to join: no answer, and no error (a failed call also gives no answer).
+    expect(await old.rpc('move_into_stack', { line: twin.id, how_many: 1, to_actor: world.ashId, to_location: null as never, to_container: null as never, seen_version: twin.version })).toMatchObject({ data: null, error: null });
     must(await old.from('inventory_lines').update({ actor_id: world.ashId, location_id: null, container_line_id: null, equipped: false, version: twin.version }).eq('id', twin.id).select('id'));
     const now = crypto.randomUUID();
     const gave = await as(world.playerA, moveItem, { line: { id: one.id, carrier: wren(), version: one.version }, to: ash(), qty: 1, of: 1 }, now);
@@ -79,7 +80,8 @@ describe('a give is one write (SB-6b)', () => {
     const twin = await wrenLine(5, one.name);
     const before = crypto.randomUUID();
     const old = taggedDb(asDb(world.playerA), { type: 'inventory.move', level: 'simple', requestId: before });
-    expect((await old.rpc('move_into_stack', { line: twin.id, how_many: 2, to_actor: world.ashId, to_location: null as never, to_container: null as never, seen_version: twin.version })).data).toBeNull();
+    // No stack to join: no answer, and no error (a failed call also gives no answer).
+    expect(await old.rpc('move_into_stack', { line: twin.id, how_many: 2, to_actor: world.ashId, to_location: null as never, to_container: null as never, seen_version: twin.version })).toMatchObject({ data: null, error: null });
     const copy = must(await old.rpc('split_inventory_line', { line: twin.id, how_many: 2, seen_version: twin.version })) as string;
     must(await old.from('inventory_lines').update({ actor_id: world.ashId, location_id: null, container_line_id: null, equipped: false }).eq('id', copy).select('id'));
     const now = crypto.randomUUID();

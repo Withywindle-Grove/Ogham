@@ -277,16 +277,15 @@ describe('offline', () => {
   });
 
   // Purpose (SB-2, #880): offline, the stored copy serves at once, as when the stamp reads failed: the one read is
-  // asked for once, with no waits for another try (those are for a database that answered).
+  // asked for once, with no waits for another try (those are for a database that answered). No clock in the assertion
+  // (cs-34): a wait comes only before another try, so one ask means none.
   it('offline with a stored copy, the rules are asked for once and the copy serves at once', async () => {
     await load();
     broken.add('campaign_packs');
     forgetCampaignSetting(campaignId);
     const asked = rulesAsked;
-    const started = Date.now();
     expect(typeof (await load())?.asOf).toBe('string');
     expect(rulesAsked).toBe(asked + 1);
-    expect(Date.now() - started).toBeLessThan(400);
   });
 
   // Purpose (SB-2, #880): the one read keeps the two failures apart as the chain did: a read the database answered
