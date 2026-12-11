@@ -323,7 +323,7 @@ function useOneLineFit(value: string) {
 }
 
 /** One fact: its icon, label, value and small line, each kept to one line (tv-1); the whole tile is the tap that opens it. */
-function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: Fact; onOpen: () => void; shift?: number; waiting?: boolean }) {
+export function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: Fact; onOpen: () => void; shift?: number; waiting?: boolean }) {
   const die = fact.die ? dieOf(fact.die) : null;
   const valueRef = useOneLineFit(fact.value);
   return (

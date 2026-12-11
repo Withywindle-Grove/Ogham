@@ -1654,7 +1654,7 @@ On an iPad first (the GM's and a player's), then a 375 px phone. No Send to play
 - [ ] **✉ in the top row (GM and players):** beside Log; a player with nothing unread sees no number.
 - [ ] **GM → Messages → New message:** pick Player A's character (there is no Everyone; picking two is allowed), type a line, Send: the toast says "Sent to <name>" with Undo; the Messages list shows that thread first with the line.
 - [ ] **Player A's phone:** ✉ shows **1**; Scene shows the silent card "✉ Message from the GM · Open" with no text of the message. Open: the thread shows it; the field has no cursor; back on Scene the card and the count are gone. **Player B** sees neither the card nor a count.
-- [ ] **Undo on the toast** (within 6 s): the message leaves Player A's thread and count.
+- [ ] **Undo on the toast** (within 5 s): the message leaves Player A's thread and count.
 - [ ] **Disappears once read:** send one with the switch on; Player A sees it with "Gone from this device once you close it." and Close; after Close it's gone from their thread; the GM's thread still shows it marked "Disappears once read · read"; the GM's log has the text; Player A's log never does.
 - [ ] **Attach → A file (GM):** a photo from the device: it shows as a thumbnail in both threads; tap it for the full size. A file over 10 MB is refused with "That picture is too large. Choose one under 10 MB." Attach → Handouts explains Handouts come with M8b.
 - [ ] **Player writes back:** Player A's thread (with the GM) has no Attach; type and Send: "Sent to the GM"; the GM's ✉ counts 1 and the thread shows it under the character's name.
@@ -1723,7 +1723,7 @@ On the preview: the GM on the iPad (Scene), two players on phones, one campaign 
 - [ ] Both phones: Scene shows "Weather due" with "Roll d<N> for the weather", and the Player screen's urgent strip shows "Weather due · Roll d<N>". The GM's card says "The players roll it; you can enter it instead." No phone ever shows the weather table's rows.
 - [ ] Player 1 enters a roll on the urgent strip: within a few seconds the prompt closes on both phones (card and strip) and on the GM's screen; everyone's card shows "Today's weather · <result>", each tag as its name and the pack's note ("Wet · …") and any travel change ("Mired · −2 travel points"), and "Entered by <name>". The Simple log has the line, with who.
 - [ ] Player 2 enters a different roll at the same moment: the second gets "Someone entered the weather first. It's on the card now." and the first result stays.
-- [ ] The entrant's toast has Undo (6 seconds): it makes the weather due again for everyone. Waiting 30 seconds and undoing from the log is refused for the player; the GM can still undo it.
+- [ ] The entrant's toast has Undo (5 seconds): it makes the weather due again for everyone. Waiting 30 seconds and undoing from the log is refused for the player; the GM can still undo it.
 - [ ] ~~The card folds into the icon beside the date after 8 seconds, or at once on a tap; the icon opens it again. After a reload the weather starts folded. With reduced motion on, nothing animates.~~ (removed: the 8-second fold, R3 audit 15; see "the R3 removals"))
 - [ ] The GM taps Change… on the card, picks another roll on the table: everyone sees the new weather; the log line shows the fiat seal; Undo puts the first result back.
 - [ ] The GM enters it instead (Enter roll… on the card, or Enter roll on the reminder card's weather line after Next day): the row lights, and it's entered for everyone at once.

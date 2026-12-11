@@ -242,7 +242,7 @@ describe("a good rest's heal refused (P7b ⚑4, Francis: A)", () => {
     };
     showNight([entry('sleep', { actorId: 'reed', outcome: 'good' })], gmUser, false, refusing);
     await userEvent.click(screen.getByRole('button', { name: 'Heal 1' }));
-    expect((await screen.findByRole('alert')).textContent).toBe("You can't change this now.");
+    expect((await screen.findByRole('alert')).textContent).toBe("Problem: You can't change this now.");
   });
 });
 

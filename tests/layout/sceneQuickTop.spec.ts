@@ -104,6 +104,9 @@ async function factsGeometry(page: Page) {
  */
 async function expectCentredAtATrack(page: Page, width: number, count: number) {
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
+  // A fact can arrive after the group shows (the weather's, after its rules are read): wait for the count before the
+  // measures. WebKit on the PC read two of three, on `main` too (11 Dec 2026; the review of #1051).
+  await expect.poll(async () => (await factsGeometry(page)).tiles.length, { timeout: 5000 }).toBe(count);
   const { row, tracks, gap, tiles } = await factsGeometry(page);
   expect(tiles.length).toBe(count);
   const track = tracks[0]!;
@@ -154,7 +157,13 @@ for (const size of [
               await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
               await page.evaluate(() => document.fonts.ready);
             }
-            await expectCentredAtATrack(page, size.width, 2);
+            // On the players' page the facts stand as the page's tiles instead (LA-T6, #902; 79-12): the band has no row
+            // of them to centre, and playersSceneTiles.spec.ts holds the tiles.
+            if (who === 'gm') await expectCentredAtATrack(page, size.width, 2);
+            else {
+              await expect(page.locator('.scene-facts')).toHaveCount(0);
+              await expect(page.locator('.players-facts')).toBeVisible();
+            }
             await page.screenshot({ path: `test-results/layout-screens/scene-quick-facts-${who}-${text}-${size.width}-${scheme}.png` });
             expect(await layoutProblems(page)).toEqual([]);
             expect(await accessibilityProblems(page)).toEqual([]);

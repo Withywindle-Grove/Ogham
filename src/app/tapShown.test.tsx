@@ -86,7 +86,7 @@ describe("a tap's toast", () => {
     await t.user.click(screen.getByRole('button', { name: 'Spend' }));
     expect(screen.getByRole('status').textContent).toContain('Wren spent 4 herons');
     await t.answer(notAllowed());
-    expect(screen.getByRole('alert').textContent).toBe(NOT_ALLOWED_WORDS);
+    expect(screen.getByRole('alert').textContent).toBe(`Problem: ${NOT_ALLOWED_WORDS}`);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByText('Wren spent 4 herons')).toBeNull();
   });
@@ -96,7 +96,7 @@ describe("a tap's toast", () => {
     await t.user.click(screen.getByRole('button', { name: 'Spend' }));
     await t.user.click(screen.getByRole('button', { name: 'Light' }));
     await t.answer({ reason: 'failed', message: NO_ANSWER, ok: false });
-    expect(screen.getByRole('alert').textContent).toBe(NO_ANSWER);
+    expect(screen.getByRole('alert').textContent).toBe(`Problem: ${NO_ANSWER}`);
   });
 
   it('shows no toast for a tap that went back silently (pst-5)', async () => {
