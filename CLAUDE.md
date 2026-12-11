@@ -113,12 +113,12 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Install: `npm install`
 - Run locally: `npm run dev` then open the URL it prints
 - Full check (before every commit): `npm run check` (type check, lint, tests, build; see `docs/testing.md`)
-- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
+- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, frame marks on changed mockup pages, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
 - Tests: `npm test`
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`
 - Database tests (test project only): `npm run test:db`; apply migrations with `npm run db:push:test` (it lists them and asks at a terminal, or applies nothing from an agent's shell; `-- --yes` applies the list), then `npm run db:push`, then `npm run db:types` (see `docs/testing.md`)
-- New command: register it in its module and add allowed/not-allowed cases to `src/testing/permissionCases.ts`; if it's logged, add its row to `public.logged_commands` in a new migration (`supabase/tests/m3-health.test.ts` checks they match)
+- New command: register it in its module, write its log sentence there (`describe`), not in `describeEntry`, and add allowed/not-allowed cases to `src/testing/permissionCases.ts`; if it's logged, add its row to `public.logged_commands` in a new migration (`supabase/tests/m3-health.test.ts` checks they match)
 - Layout and accessibility checks (real browser): `npm run test:layout`
 - Security advisor (main project): `npx supabase db advisors --linked`
 - Check a setting-rules pack: `npm run pack:check -- <file>`

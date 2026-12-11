@@ -7,6 +7,7 @@ import { downloadJson } from './download.ts';
 import { registry } from './services.ts';
 import './RemoveCharacter.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 type Kind = 'delete' | 'archive' | 'permanent';
 
@@ -143,28 +144,30 @@ export function RemoveCharacter({
         {kind === 'permanent' && "This can't be undone. Download a copy first if you might want them again."}
       </p>
       <div className="remove-panel__actions">
-        <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void download()}>
-          Download a copy
-        </button>
-        <button
-          type="button"
-          className="button-secondary button-secondary--warning"
-          aria-busy={busy}
-          onClick={() => void confirm()}
-        >
-          {busy ? 'Working…' : CONFIRM_LABEL[kind]}
-        </button>
-        <button
-          type="button"
-          className="button-secondary button-secondary--small"
-          aria-busy={busy}
-          onClick={() => {
-            setOpen(false);
-            setError(null);
-          }}
-        >
-          Cancel
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void download()}>
+            Download a copy
+          </button>
+          <button
+            type="button"
+            className="button-secondary button-secondary--warning"
+            aria-busy={busy}
+            onClick={() => void confirm()}
+          >
+            {busy ? 'Working…' : CONFIRM_LABEL[kind]}
+          </button>
+          <button
+            type="button"
+            className="button-secondary button-secondary--small"
+            aria-busy={busy}
+            onClick={() => {
+              setOpen(false);
+              setError(null);
+            }}
+          >
+            Cancel
+          </button>
+        </ButtonGroup>
       </div>
       {message && (
         <p className="auth__meta" role="status">

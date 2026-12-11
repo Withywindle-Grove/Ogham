@@ -2,7 +2,7 @@
 // on the real tokens, in both themes, at phone and tablet widths and at the largest text. Each run checks:
 //   * no sideways scrolling, targets at least 44px, text at least 14px (body 16);
 //   * no serious accessibility problems, colour contrast included (axe, WCAG 2 AA);
-//   * nothing in the gallery animates under reduced motion (skeletons and the toast bar hold still);
+//   * nothing in the gallery moves under reduced motion (skeletons hold still; the toast bar only fades, tr-10);
 // and saves a screenshot of each in test-results/gallery for review (compared pixel by pixel once approved).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -234,12 +234,34 @@ test.describe('larger text', () => {
 
 test.describe('reduced motion', () => {
   test.use({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' });
+  // Purpose: skeletons hold still; the toast bar does not move either (its only animation is the fade over the toast's
+  // time, tr-10): its width is the same at the start and a moment later, and it is already fainter then.
   test('skeletons and the toast bar hold still', async ({ page }) => {
     await page.goto('/gallery.html?theme=light');
     const moving = await page.evaluate(() =>
-      [...document.querySelectorAll('.skeleton__row, .toast__bar')].filter((el) => getComputedStyle(el).animationName !== 'none').length,
+      [...document.querySelectorAll('.skeleton__row, .toast__bar')].filter((el) => !['none', 'toast-fade'].includes(getComputedStyle(el).animationName)).length,
     );
     expect(moving).toBe(0);
+    // A toast of 3 seconds in the page, so its fade can be read within the test.
+    const read = () =>
+      page.evaluate(() => {
+        const bar = document.querySelector('.toast .toast__bar')!;
+        return { width: bar.getBoundingClientRect().width, opacity: Number(getComputedStyle(bar).opacity), name: getComputedStyle(bar).animationName };
+      });
+    await page.evaluate(() => {
+      const toast = document.querySelector('.toast') as HTMLElement;
+      toast.style.setProperty('--toast-time', '3s');
+      const bar = toast.querySelector('.toast__bar') as HTMLElement;
+      bar.style.animation = 'none';
+      void bar.offsetWidth;
+      bar.style.animation = '';
+    });
+    const first = await read();
+    expect(first.name).toBe('toast-fade');
+    await page.waitForTimeout(1500);
+    const later = await read();
+    expect(later.width).toBe(first.width);
+    expect(later.opacity).toBeLessThan(first.opacity);
   });
 
   // Purpose (plan m5b-sheet-revised PR 2, step 9): a lit tab's glow holds still under reduced motion, still glowing.

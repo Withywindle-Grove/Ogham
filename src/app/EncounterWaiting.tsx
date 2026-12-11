@@ -30,6 +30,7 @@ import { Icon } from '../ui/icons.tsx';
 import { Chip, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { RevealToPlayers } from './RevealToPlayers.tsx';
 import './SceneExplore.css';
+import './EncounterCard.css';
 import { useWaitingAccentItem, useWaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 export { creatureDetail, creatureLines, CreatureRows, encounterPiecesOf, type CreatureLine } from './EncounterCreatures.tsx';
 

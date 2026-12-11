@@ -230,7 +230,8 @@ const SCREENS: Screen[] = [
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&p1=1', size, scheme);
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await page.getByRole('region', { name: 'At hand' }).getByRole('button', { name: 'Storm lantern', exact: true }).click();
+      // The light's own tile, beside the level (79-11, la-5).
+      await page.locator('.player-tiles__light').getByRole('button', { name: 'Storm lantern', exact: true }).click();
       const pop = page.getByRole('dialog').last();
       await settle(page, pop);
       return pop;

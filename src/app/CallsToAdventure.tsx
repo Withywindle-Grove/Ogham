@@ -75,6 +75,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import './CallsToAdventure.css';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** The calls to adventure, reloaded whenever the log moves (a send, an Undo, a pack attached). */
 function useCalls(db: Db, campaignId: string, bump: number): Calls | null | 'error' {
@@ -501,14 +502,16 @@ function CallsSheetSteps({
         {wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}
         <p className="rumour-words">{`“${row.words}”`}</p>
         <div className="calls__answers">
-          <button type="button" className="button-secondary calls__answer" onClick={() => setView({ at: 'rumourWho', ...rowView })}>
-            <Icon name="crown" size={28} />
-            <span>Character</span>
-          </button>
-          <button type="button" className="button-secondary calls__answer" onClick={() => void give(table, row, null)}>
-            <Icon name="players" size={28} />
-            <span>Party</span>
-          </button>
+          <ButtonGroup>
+            <button type="button" className="button-secondary calls__answer" onClick={() => setView({ at: 'rumourWho', ...rowView })}>
+              <Icon name="crown" size={28} />
+              <span>Character</span>
+            </button>
+            <button type="button" className="button-secondary calls__answer" onClick={() => void give(table, row, null)}>
+              <Icon name="players" size={28} />
+              <span>Party</span>
+            </button>
+          </ButtonGroup>
         </div>
         {row.truth && (
           <p className="rumour-truth">
@@ -574,14 +577,16 @@ function CallsSheetSteps({
       <SourceLine>{`From your adventure: ${adventure.name}.`}</SourceLine>
       <h3 className="calls__question">Who hears it?</h3>
       <div className="calls__answers">
-        <button type="button" className="button-secondary calls__answer" onClick={() => setView({ at: 'who', packId: adventure.packId, hookId: hook.id })}>
-          <Icon name="crown" size={28} />
-          <span>Character</span>
-        </button>
-        <button type="button" className="button-secondary calls__answer" onClick={() => void send(adventure.packId, hook, null)}>
-          <Icon name="players" size={28} />
-          <span>Party</span>
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary calls__answer" onClick={() => setView({ at: 'who', packId: adventure.packId, hookId: hook.id })}>
+            <Icon name="crown" size={28} />
+            <span>Character</span>
+          </button>
+          <button type="button" className="button-secondary calls__answer" onClick={() => void send(adventure.packId, hook, null)}>
+            <Icon name="players" size={28} />
+            <span>Party</span>
+          </button>
+        </ButtonGroup>
       </div>
       {back({ at: 'hooks', packId: adventure.packId })}
     </Dialog>
