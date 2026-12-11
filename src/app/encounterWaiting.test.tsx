@@ -402,7 +402,7 @@ describe('Encounter waiting (M5b step 2)', () => {
 
   // Purpose (KG-8, #967): a stat block whose source is keyed by a class's old id names the class it was renamed to in
   // its pop-up's source line, not the old id.
-  it.fails('names a renamed class in a creature’s source line', async () => {
+  it('names a renamed class in a creature’s source line', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const lurker = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-lurker')!;

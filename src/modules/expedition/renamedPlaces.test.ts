@@ -107,7 +107,7 @@ describe('the GM’s switch under an old id, judged across the whole pack (#469)
 describe('the GM’s place page entry under an old id (#534)', () => {
   // Purpose (#534): the GM's place page, at a place made under the mill's old id, finds the renamed mill's pack entry,
   // so its book text, tables and facts show; an id nothing claims still finds nothing.
-  it.fails('finds the renamed entry by the old id', async () => {
+  it('finds the renamed entry by the old id', async () => {
     const db = fenWorld();
     const entry = await loadPackPlaceEntry(db, 'pack-fen', 'old-mill');
     expect(entry).toMatchObject({ packId: 'pack-fen', packEntryId: 'fen-mill', name: 'The Fen Mill' });

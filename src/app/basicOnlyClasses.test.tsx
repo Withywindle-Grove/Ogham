@@ -232,7 +232,7 @@ describe("a kindred's Open classes (FX7 b)", () => {
   });
 
   // Purpose (KG-8, #967): a hidden class the kindred names by an old id its entry's `replaces` lists has no chip either.
-  it.fails('has no chip for a hidden class named by its old id', async () => {
+  it('has no chip for a hidden class named by its old id', async () => {
     fenWorld([WARDEN, { ...CHAPLAIN, replaces: ['old-chaplain'] }, CANTOR, LAMPLIGHTER]);
     const folk = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-folk')!;
     (folk.data as Record<string, unknown>).classMaxLevels = { 'lantern-warden': 8, 'old-chaplain': 8, 'fen-cantor': 8, mothwing: 8 };
@@ -242,7 +242,7 @@ describe("a kindred's Open classes (FX7 b)", () => {
   });
 
   // Purpose (KG-8, #967): a chip for a class the kindred names by its old id opens that class to read.
-  it.fails('opens the class a chip names by its old id', async () => {
+  it('opens the class a chip names by its old id', async () => {
     fenWorld([WARDEN, { ...CHAPLAIN, replaces: ['old-chaplain'] }, CANTOR, LAMPLIGHTER]);
     const folk = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-folk')!;
     (folk.data as Record<string, unknown>).classMaxLevels = { 'lantern-warden': 8, 'old-chaplain': 8, 'fen-cantor': 8, mothwing: 8 };

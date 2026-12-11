@@ -28,6 +28,7 @@ import { readTable, type ReadTable } from './tables.ts';
 import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
+import { renamedLocationId } from './renamedPlaces.ts';
 
 /** The headings the GM's notes on a place sit under (R1 text; structured in R2, DG13), in order. */
 export const NOTE_HEADINGS = ['traps', 'puzzles', 'encounters', 'treasure', 'doors'] as const;
@@ -277,10 +278,17 @@ export const withPlaceType = (data: Record<string, unknown>, formatVersion: numb
 /**
  * One location entry as this person may read it (the shared read: the GM gets its hidden part laid over), its `type` in
  * the new words (`withPlaceType`): null when it isn't there or can't be read. The GM's place page and place card show
- * it whole; a place made from it takes its readable part only (`composePackPlace`, `readablePart`).
+ * it whole; a place made from it takes its readable part only (`composePackPlace`, `readablePart`). An id the pack no
+ * longer has reads as the entry whose `replaces` lists it (#534), which keeps its own id.
  */
 export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
-  const [found, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId }), loadFormatVersions(db, [packId])]);
+  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId }), loadFormatVersions(db, [packId])]);
+  let found = first;
+  if (found.kind === 'nothing') {
+    // An id the pack no longer has: the entry that replaced it, when one did (#534; #315 part c; the stored id stays).
+    const renamed = await renamedLocationId(db, packId, entryId);
+    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed });
+  }
   if (found.kind !== 'found' || !versions) return null;
   const { row } = found;
   return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1) };

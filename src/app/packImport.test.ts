@@ -300,7 +300,7 @@ describe("the import's card's words (FX2-15; 72-H1 to H3)", () => {
   });
 
   // Purpose (KG-8, #967): a map naming a place by an id the place's `replaces` lists names the place, not the map.
-  it.fails('names a place a map lists by its old id', () => {
+  it('names a place a map lists by its old id', () => {
     const map = { id: 'map-beach', file: 'images/map-beach.png', title: 'The beach chart', alt: '', locationIds: ['old-beach'], source: '' };
     const pack = { entries: [{ kind: 'location' as const, packEntryId: 'shingle-beach', name: 'The Shingle Beach', data: { replaces: ['old-beach'] } }] };
     expect(missingWords(map, pack)).toBe('The Shingle Beach has no map until this picture is added.');

@@ -25,7 +25,7 @@ const blades = {
 
 describe('an option named by its old id', () => {
   // Purpose: the weapon damage rule set by an option under its old id names the choice, not the old id.
-  it.fails('names the choice behind the weapon damage rule', () => {
+  it('names the choice behind the weapon damage rule', () => {
     const set = { id: 'mire-rules', attack: { byOption: { 'old-blades=one': { weaponDamage: 'd4' } } } };
     const choices = { 'old-blades': 'one' };
     const entries = [{ kind: 'rulesSet', packEntryId: 'mire-rules', name: 'Mire rules', data: set }, blades];
@@ -33,7 +33,7 @@ describe('an option named by its old id', () => {
   });
 
   // Purpose: a choice spec naming the option by its old id reads as the choice's words.
-  it.fails('reads a choice spec in the choice’s words', () => {
+  it('reads a choice spec in the choice’s words', () => {
     expect(choiceWords([blades], 'old-blades=one')).toBe('One die');
   });
 });
@@ -43,13 +43,13 @@ describe('a class named by its old id', () => {
   const warden = { kind: 'class', packEntryId: 'lantern-warden', name: 'Lantern Warden', data: { id: 'lantern-warden', replaces: ['old-warden'], group: 'callings' } };
 
   // Purpose: a pick switched in under the class's old id is listed in the class's list (56-4's "in Callings").
-  it.fails('finds the list a pick switched in under the old id sits in', () => {
+  it('finds the list a pick switched in under the old id sits in', () => {
     const pack = { parts: [], groups: [{ id: 'callings', name: 'Callings', mode: 'pickMany' as const }] } as unknown as Parameters<typeof listOf>[1];
     expect(listOf(`${PICK_KEY}old-warden`, pack, [warden])).toBe('Callings');
   });
 
   // Purpose: a setting's class exception written for the class's old id still keeps that score from being lowered.
-  it.fails('keeps a class exception written under the old id', () => {
+  it('keeps a class exception written under the old id', () => {
     const rule: AdjustmentRule = { lowerBy: 2, raiseBy: 1, lowerable: 'nonPrime', raise: 'prime', floor: 7, cap: null, classExceptions: [{ classId: 'old-warden', cannotLower: ['WIT'] }], note: '' } as AdjustmentRule;
     expect(canLower(rule, 'WIT', 16, warden, (key) => key)).toEqual({ ok: false, why: "WIT can't be lowered as a Lantern Warden.", never: true });
   });
@@ -70,13 +70,13 @@ describe('a weapon named by its old id', () => {
   const sling = { packEntryId: 'bog-sling', name: 'Bog sling', data: { replaces: ['old-sling'], weapon: { damage: 'd4' }, weaponTags: ['Missile'], category: 'missiles' } };
 
   // Purpose: a weapon skill picked (and specialised) under the weapon's old id still counts: the bonus, no penalty.
-  it.fails('counts a skill picked under the old id', () => {
+  it('counts a skill picked under the old id', () => {
     const p = proficiencyFor([rules], fighter, on);
     expect(weaponPenalty([{ itemId: 'old-spear', specialised: true }], spear, fighter, p)).toEqual([{ attack: 1, damage: 2, source: 'specialised', label: 'Specialised' }]);
   });
 
   // Purpose: a restricted weapon picked under its old id still goes to the GM for approval, named, under the id picked.
-  it.fails('flags a restricted weapon picked under the old id for the GM', () => {
+  it('flags a restricted weapon picked under the old id for the GM', () => {
     expect(weaponApprovals([{ itemId: 'old-sling' }], [sling], { restricted: { note: 'Usable with the penalty.' } })).toEqual([
       { step: 'weaponSkills', entryId: 'old-sling', name: 'Bog sling', requirement: 'Usable with the penalty.' },
     ]);
@@ -89,7 +89,7 @@ describe('what a person carries, through a rename (#417)', () => {
 
   // Purpose (#417): a held line naming an item's old id finds the item when two packs carry it with the same
   // `replaces` (a later pack taking it over): the first pack in the order gives it, and nothing reads as missing.
-  it.fails('finds an item two packs carry under the old id', () => {
+  it('finds an item two packs carry under the old id', () => {
     const her = keeper('pack-weir', [{ itemRef: 'fen:old-lamp', qty: 2 }]);
     const held = personHolds(her, [her, lamp('pack-fen'), lamp('pack-mire')], ['pack-fen', 'pack-mire', 'pack-weir']);
     expect(held?.missing).toBe(0);
@@ -97,7 +97,7 @@ describe('what a person carries, through a rename (#417)', () => {
   });
 
   // Purpose: a place's piece naming a person by her old id finds her, the place's own pack's copy first.
-  it.fails('finds the person a piece names by her old id', () => {
+  it('finds the person a piece names by her old id', () => {
     const entries = [keeper('pack-fen'), keeper('pack-weir')];
     expect(personOf(entries, 'old-keeper', ['pack-fen', 'pack-weir'], 'pack-weir')?.entryId).toBe('lib-pack-weir-weir-keeper');
     expect(personOf(entries, 'old-keeper', ['pack-fen', 'pack-weir'], null)?.entryId).toBe('lib-pack-fen-weir-keeper');
