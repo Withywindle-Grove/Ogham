@@ -290,4 +290,45 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await waitFor(() => expect(world.tables.party_xp_lines[0]).toMatchObject({ undone: true }));
     expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' });
   });
+
+  // Purpose (review of #1049, nit 2): when Add's line can't be written after the card has closed, the card's own
+  // "Encounter closed." toast still comes, with the Undo that brings the card back.
+  it('says Encounter closed, with Undo, when the XP line can’t be added', async () => {
+    const { gm, campaign } = table();
+    withSetting(campaign, gm);
+    const stand = world.db as unknown as { rpc: (name: string, args: unknown) => unknown };
+    const real = stand.rpc.bind(world.db);
+    stand.rpc = (name: string, args: unknown) => (name === 'add_party_xp' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args));
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+    await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
+    const start = screen.queryByRole('button', { name: 'Start session' });
+    if (start) await user.click(start);
+    await screen.findByText('Session 1.');
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: /, turn 1$/ });
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
+    const encounter = world.tables.waiting_encounters[0]!;
+    world.tables.encounter_answers.push({ id: 'answer-1', campaign_id: campaign, encounter_id: encounter.id, run: 1, kind: 'reaction', answer: 'Hostile, attacks', other_name: 'Bog lurker', distance: null, unit: null, undone: false, created_at: '2026-12-11T10:00:00Z', version: 1 });
+    const which = within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' }));
+    await user.click(which.getByRole('button', { name: /^Shallow things/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Shallow things' })).getByRole('radio', { name: /Bog lurkers/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Shallow things' })).getByRole('button', { name: 'Back' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: 'Close' }));
+
+    const card = within(await screen.findByRole('region', { name: /^Encounter waiting, / }));
+    await card.findByText('Hostile, attacks');
+    await user.click(card.getByRole('button', { name: 'Done' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Foes’ XP' })).getByRole('button', { name: 'Add 70 XP' }));
+    const toast = (await screen.findByText('Encounter closed.')).closest('.toast') as HTMLElement;
+    expect(world.tables.party_xp_lines).toHaveLength(0);
+    expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' });
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' }));
+  });
 });
