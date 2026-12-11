@@ -155,6 +155,8 @@ describe('At hand’s stacked buttons on the Player screen (dec-13 C6, first hal
     expect(attack.classList.contains('stacked-button')).toBe(true);
     expect(attack.textContent).toBe('Attack');
     drawsIcon(attack, 'sword-brandish');
+    // Its icon stands at the left of its word, one line (the beside variant; Francis, sitting C, 11 Dec 2026).
+    expect(attack.classList.contains('stacked-button--beside')).toBe(true);
     await user.click(attack);
     expect(await screen.findByRole('dialog', { name: 'Reed spear' })).toBeTruthy();
   });

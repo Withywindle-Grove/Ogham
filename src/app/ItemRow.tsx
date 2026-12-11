@@ -526,7 +526,8 @@ export function ItemRow({
     ),
     attack && (
       // Attack (ah-1): until M6 wires the attack, it opens the Attack sheet; never disabled (a spent mode explains).
-      <ItemAction key="attack" word="Attack" hidden={`with ${line.name}`} stacked={stack} opensSheet onClick={onAttack} />
+      // On the weapon in hand's tile its icon stands at the left of its word (Francis, sitting C, 11 Dec 2026).
+      <ItemAction key="attack" word="Attack" hidden={`with ${line.name}`} stacked={stack} opensSheet beside={inHand} onClick={onAttack} />
     ),
   ].filter(Boolean);
 

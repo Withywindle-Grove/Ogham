@@ -12,8 +12,8 @@
 //   Edit, with the quill, is on the cards of Your characters, not the Player tab (tfr-4; M1's second frame, approved
 //   2026-11-19; moved here on Francis's yes of 20 Nov 2026): the stacked button, 44 by 88 px at least, at the card's
 //   right, inside the card, at 1180 and 375 px.
-//   The weapon in hand's block (C14; ?p1=weapon) carries Grip and Attack as stacked buttons: one size, 44 by 88 px at
-//   least, 8 px apart, on their own line under the name at the block's right, inside the block (second half).
+//   The weapon in hand's block (C14; ?p1=weapon) carries Grip (stacked) and Attack (its icon beside its word, sitting C
+//   of the look of the app; Grip follows in #1130), each 44 by 88 px at least, 8 px apart, on their own line under the name at the block's right, inside the block (second half).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -113,7 +113,10 @@ for (const scheme of ['light', 'dark'] as const) {
           expect(b.x).toBeGreaterThanOrEqual(block!.x - 0.5);
           expect(b.x + b.width).toBeLessThanOrEqual(block!.x + block!.width + 0.5);
         }
-        expect(Math.abs(g!.width - a!.width)).toBeLessThanOrEqual(1);
+        // Attack carries its icon at the left of its word (the Beside variant; sitting C of the look of the app, 11 Dec
+        // 2026), so it is no longer Grip's size: Grip keeps the stacked shape until #1130 brings the rest of the app over.
+        await expect(attack).toHaveClass(/stacked-button--beside/);
+        await expect(grip).not.toHaveClass(/stacked-button--beside/);
         expect(Math.round(a!.x - (g!.x + g!.width))).toBe(8);
         // Their own line under the name (P1 draws two stacked buttons so), at the block's right.
         expect(g!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 0.5);

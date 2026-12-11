@@ -43,6 +43,7 @@ export function ItemAction({
   onClick,
   wordAsButton,
   opensSheet = false,
+  beside = false,
 }: {
   word: string;
   hidden: string;
@@ -50,6 +51,8 @@ export function ItemAction({
   onClick: () => void;
   wordAsButton?: string;
   opensSheet?: boolean;
+  /** The stacked button's beside variant: its icon at the left of its word (the weapon in hand's Attack, sitting C). */
+  beside?: boolean;
 }) {
   const full = wordAsButton ?? word;
   if (stacked) {
@@ -60,6 +63,7 @@ export function ItemAction({
         aria-label={`${full} ${hidden}`}
         {...(opensSheet ? { 'aria-haspopup': 'dialog' as const } : {})}
         className="pack__use"
+        beside={beside}
         onClick={onClick}
       />
     );

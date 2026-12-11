@@ -2361,6 +2361,13 @@ details[open] > summary > .disclosure::before {
   inline-size: 100%;
 }
 
+/* Variant beside (Francis, sitting C of the look of the app, 11 Dec 2026): one button alone with its icon at the left of
+   its word, on one line, as the button group draws its buttons (la-4); still 44 px high and 88 px wide. */
+.stacked-button--beside {
+  flex-direction: row;
+  gap: var(--space-2);
+}
+
 /* Variant Pressed (sf-4; page 44, EN1 C): an act that stands ("Revealed"), washed and edged as a pressed chip. */
 .stacked-button[aria-pressed='true'] {
   border-color: var(--selected-edge);

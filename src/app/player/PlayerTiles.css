@@ -73,6 +73,22 @@
   text-transform: uppercase;
 }
 
+/* Beside the column of tab icons the tile grid's equal quarters left hit points too narrow for "11 of 16" and its − and
+   + on one row (Francis, sitting C, 11 Dec 2026). Where the vitals are wide enough for that to fit (a 1180 px tablet),
+   hit points' two columns take three fifths of the row, Armour class and Attack the rest; still four columns 12 px
+   apart, so every other tile spans as before. Narrower (1024 px, a phone) the quarters stay, the steps under. */
+.vitals {
+  container: vitals / inline-size;
+}
+
+@media (min-width: 600px) {
+  @container vitals (min-width: 26rem) {
+    .tile-grid.vitals__tiles {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr);
+    }
+  }
+}
+
 /* The figure and the − and + share a line while they fit; in a narrow tile (999, larger text) the steps go under. */
 .vitals__hp .hp-box__row {
   flex-wrap: wrap;
