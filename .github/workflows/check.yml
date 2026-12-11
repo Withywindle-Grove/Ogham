@@ -111,15 +111,32 @@ jobs:
     needs: pick
     if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Spec:') && contains(github.event.pull_request.labels.*.name, 'ready')
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       pull-requests: read
       issues: read
     steps:
+      # The whole tree at the pull request's head: the stale-text step reads the code there.
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts
+          ref: ${{ github.event.pull_request.head.sha }}
+      # A warning only, never red (retro of the log words trial, finding 2): backticked code names in the text that the
+      # head no longer holds (scripts/pr-text-stale.mjs). The driver runs it with --notes before the label.
+      - name: Stale names in the pull request text (a warning)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set +e
+          if [ ! -f scripts/pr-text-stale.mjs ]; then echo "Not checked: this branch has no scripts/pr-text-stale.mjs yet (merge main in)."; exit 0; fi
+          node scripts/pr-text-stale.mjs "$PR_NUMBER" --ref HEAD > stale.txt
+          rc=$?
+          cat stale.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" != 0 ]; then echo "::warning title=Pull request text::npm run pr-text:stale -- $PR_NUMBER listed names or could not check (exit $rc); see the summary."; fi
+          exit 0
       - name: Is the local review's comment on the pull request?
         env:
           GH_TOKEN: ${{ github.token }}
