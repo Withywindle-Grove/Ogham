@@ -24,6 +24,6 @@ Issue: #1127 (Francis, sitting C of the look of the app, frames 1, 3 and 12: "fu
 | mpa-4 | The choice is kept on the device (the key that held the fold); a device with nothing kept starts put away (mn-1 carries over). | frame 89-2 note (pending) |
 | mpa-5 | A bar tab keeps what the column tab shows: the GM's Players glow while something waits, a badge where the tab has one, and the same names for screen readers. | frame 89-4 (pending) |
 | mpa-6 | The GM's campaign sigil is not in the bar (▶ does its job; the campaign's name heads the Scene card). A retired campaign's mark (lock and "Retired", its pop-up with Bring back, mn-2) stands in the bar after the tabs. | frames 89-4, 89-4-retired (pending) |
-| mpa-7 | At 1024 the hit points tile's − and + sit beside the figure once the column is put away (measured in the layout harness: about 217 px of room, 211 needed). The build adds a layout check for it. | frame 89-3 (pending) |
+| mpa-7 | ⚑ At 1024 putting the column away does not make − and + fit beside the figure (real screen: 183 px of room, 211 needed). Proposed: at 1024 the hit points tile takes 60% of its row (Armour class and Attack 40%), which fits (tile 246 px). The build adds a layout check for it. | real-screen picture 89-5 (pending Francis's card) |
 
 Docs to update after approval: 06 Tab bar and Divider handle rows (put away replaces the fold; names), 06 "Same on every device" paragraph; the `09` lines in `docs/09-new/claude-project-thread-wi0oct.md`.
