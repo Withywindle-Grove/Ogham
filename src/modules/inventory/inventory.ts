@@ -856,8 +856,8 @@ export const tellItem = defineCommand({
 
 /**
  * The GM hides told facts again (B3; the twin of inventory.tell): the database takes each fact asked that is told off the
- * line, and puts the line's copy back to what it holds with that fact untold (public.untell_item); "That it's magic" (or
- * "everything") hides every told fact. A fact not told changes nothing. Undone by the log's Undo, which tells it again.
+ * line, and puts the line's copy back to what it holds with that fact untold (public.untell_item); "That it's magic" hides
+ * only the spark (B5), "everything" every told fact. A fact not told changes nothing. Undone by the log's Undo, which tells it again.
  * Its log line, and the tells it takes back while it stands, are the GM's alone (hard rule 5).
  */
 export const untellItem = defineCommand({
