@@ -1,0 +1,1 @@
+- 2026-12-11 — [ui] The landscape menu column has two states, open and put away; put away, its tab icons move into the top bar's left end behind the ▶ grip, and the icon-only column goes (mpa-1 to mpa-7, page 89) — Francis asked three times at sitting C of the look of the app for the open tab to have the full width; with the tabs in the bar the icon column added nothing
