@@ -61,6 +61,7 @@ import { useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } 
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { usePartyXp } from './usePartyXp.ts';
+import { useXpGivenToast } from './ShareXp.tsx';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 type Tab = Exclude<PlayerTab, 'log'>;
@@ -420,6 +421,8 @@ export function PlayerScreen({
   // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab, as the light's burnout toast.
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
+  // Party XP given out (LU4, story 32): the player's quiet "+77 XP", on any tab; not on the GM's view of a character.
+  useXpGivenToast(db, isGm(user, campaign.id) ? null : character.id);
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
   // On the Player and Magic tabs its sheet is the store's too (P4): until that read is in, it waits. On the Scene and
   // the Pack it is the screen's character (from the store's host, P3d), which carries what the check reads (P3f).

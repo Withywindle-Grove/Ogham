@@ -214,3 +214,42 @@
     display: none;
   }
 }
+
+/* Variant toggle (LU4, #827; page 75, 75-B2): Who shares. A smaller circle; chosen, the selected wash with its 2 px edge
+   and a tick on the badge in the accent; left out, a dashed edge, the name muted. The share in words under the name. */
+.party-circle--toggle {
+  --circle: 76px;
+  flex: 0 1 8rem;
+}
+
+.party-circle--toggle .party-circle__disc .portrait {
+  font-size: var(--text-24);
+}
+
+.party-circle--toggle[aria-pressed='true'] .party-circle__disc .portrait {
+  border: var(--line-selected) solid var(--selected-edge);
+  background: var(--selected);
+}
+
+.party-circle--out .party-circle__disc .portrait {
+  border-style: dashed;
+}
+
+.party-circle--out .party-circle__name {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.party-circle--toggle .party-circle__name {
+  font-size: var(--text-16);
+}
+
+.party-circle__badge--tick {
+  border-color: var(--selected-edge);
+  background: var(--selected-edge);
+  color: var(--page);
+}
+
+.party-circle__share {
+  max-inline-size: 9rem;
+}

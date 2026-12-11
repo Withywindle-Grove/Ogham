@@ -1808,6 +1808,13 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by(`changed a line of party XP${typeof after.amount === 'number' ? ` to ${xpWords(after.amount)}` : ''}${typeof after.what === 'string' ? ` (${after.what})` : ''}`);
     case 'xp.removePartyLine':
       return by('took a line out of party XP');
+    // The share-out (LU4): who got what, from the records this reader may see (a player, their own characters').
+    case 'xp.shareOut': {
+      const got = entry.events
+        .filter((e) => e.targetTable === 'xp_shares' && e.after && !e.before)
+        .map((e) => `${named(names.characters, e.after!.actor_id, 'a character')} +${typeof e.after!.given === 'number' ? e.after!.given.toLocaleString('en') : '0'}`);
+      return by(`shared out party XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
+    }
     case 'check.setRoll':
       return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${String(after.row_text)}`) : by('changed what a hit rolled');
     case 'note.add':

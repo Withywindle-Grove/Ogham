@@ -1,0 +1,217 @@
+// The Share party XP sheet's parts (the level-up loop, LU4, #827; page 75, 75-B2, M2, P1, approved 2026-12-08): the
+// whole-screen sheet drawn from the split (`SharePartyXp`), Rules › under Who shares (`ShareRules`), and "+ XP from the
+// GM…"'s pop-up (`XpFromGm`). What reads and runs them is ShareXp.tsx.
+import { useState, type ReactNode } from 'react';
+import type { Db } from '../core/supabase.ts';
+import type { PartyXpView } from '../modules/characters/partyXpRead.ts';
+import type { Split } from '../modules/characters/split.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
+import { BookTable } from '../ui/creation.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { SkeletonRows } from '../ui/parts.tsx';
+import { PartyCircle } from './PartyCircle.tsx';
+import { circleInitials } from './partyCircles.ts';
+import './ShareXp.css';
+
+const figure = (n: number) => n.toLocaleString('en');
+const signed = (n: number) => (n === 0 ? '' : n < 0 ? `−${figure(-n)}` : `+${figure(n)}`);
+
+/**
+ * The sheet itself (75-B2, M2, P1), drawn from its parts: the sources, the people and the split. `folk`: null while
+ * they load, 'failed' when they couldn't be read. The Give out button stays tappable and says why when nobody shares.
+ */
+export function SharePartyXp({
+  db,
+  campaignId,
+  view,
+  split,
+  folk,
+  onTryAgain,
+  onToggle,
+  onAdd,
+  onGiveOut,
+  onClose,
+  preview = false,
+  children,
+}: {
+  db: Db;
+  campaignId: string;
+  view: PartyXpView;
+  split: Split;
+  folk: readonly { id: string; name: string; portraitAssetId: string | null }[] | null | 'failed';
+  onTryAgain: () => void;
+  onToggle: (id: string) => void;
+  onAdd: () => void;
+  onGiveOut: () => void;
+  onClose: () => void;
+  preview?: boolean;
+  children?: ReactNode;
+}) {
+  const blocked = useBlockedSheet();
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const nothing = view.total <= 0;
+  const sources = view.buckets.filter((b) => b.lines.length > 0).map((b) => [b.source.name, b.lines.map((l) => l.what).join(', '), figure(b.sum)]);
+  const initials = circleInitials(Array.isArray(folk) ? folk : []);
+  const portraits = new Map((Array.isArray(folk) ? folk : []).map((f) => [f.id, f.portraitAssetId]));
+  const say = nothing ? 'Nothing to give out' : split.all.bonus !== 0 ? `${figure(split.all.share)} party XP and ${figure(split.all.bonus)} from bonuses` : `${figure(split.all.share)} party XP`;
+  const left = (
+    <div className="share-xp__left">
+      {nothing ? (
+        <p className="reading share-xp__nothing">Nothing waiting. XP from foes, finds and treasure gathers here until the party is back in a safe place.</p>
+      ) : (
+        <BookTable title="Party XP by source" head={['Source', 'What', 'XP']} rows={[...sources, ['All', '', figure(view.total)]]} marked={sources.length} wordsColumn={1} titleStart />
+      )}
+      <button type="button" className="button-quiet share-xp__add" onClick={onAdd}>
+        + XP from the GM…
+      </button>
+      {!nothing && (
+        <section className="share-xp__who" aria-labelledby="share-xp-who">
+          <h3 id="share-xp-who" className="share-xp__heading">
+            Who shares
+          </h3>
+          <p className="share-xp__hint">
+            Tap a person to leave them out or put them back. Shares follow your setting’s rules{' '}
+            <button type="button" className="button-quiet button-quiet--inline" onClick={() => setRulesOpen(true)}>
+              Rules ›
+            </button>
+          </p>
+          {folk === null ? (
+            <SkeletonRows rows={2} label="Loading who shares" />
+          ) : folk === 'failed' ? (
+            <div className="share-xp__failed" role="alert">
+              <p className="reading">Couldn’t read who shares. Check your connection and try again.</p>
+              <button type="button" className="button-secondary button-secondary--small" onClick={onTryAgain}>
+                Try again
+              </button>
+            </div>
+          ) : split.people.length === 0 ? (
+            <p className="reading">No characters are in play yet.</p>
+          ) : (
+            <div className="share-xp__people">
+              {split.people.map((p) => (
+                <PartyCircle
+                  key={p.id}
+                  db={db}
+                  campaignId={campaignId}
+                  name={p.name}
+                  initials={initials.get(p.id) ?? '?'}
+                  portraitAssetId={portraits.get(p.id) ?? null}
+                  light={null}
+                  dark={false}
+                  hp={null}
+                  statuses={[]}
+                  label={`${p.name}, ${p.words}`}
+                  toggle={{ chosen: p.chosen, words: p.words }}
+                  onOpen={() => (p.canShare ? onToggle(p.id) : blocked.explain(`${p.name} takes no share`, `${p.words.replace(/^No share: /, `${p.name} is `)}, so takes no share of party XP.`))}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+  const right = !nothing && (
+    <div className="share-xp__right">
+      {split.rows.length > 0 && (
+        <BookTable
+          title="The split"
+          head={['Who', 'Share', 'Bonus', 'Gets']}
+          rows={[...split.rows.map((r) => [r.label, figure(r.share), signed(r.bonus), figure(r.gets)]), ['All', figure(split.all.share), signed(split.all.bonus), figure(split.all.gets)]]}
+          marked={split.rows.length}
+          wordsColumn={0}
+          titleStart
+        />
+      )}
+      <p className="reading share-xp__sum">{split.sumLine}</p>
+    </div>
+  );
+  return (
+    <Dialog label="Share party XP" full onClose={onClose} preview={preview}>
+      <div className="share-xp">
+        <div className={`share-xp__cols${nothing ? '' : ' share-xp__cols--two'}`}>
+          {left}
+          {right}
+        </div>
+        <div className="share-xp__foot">
+          <span className="share-xp__say">{say}</span>
+          {nothing ? null : (
+            <button
+              type="button"
+              className="button-primary"
+              onClick={() => (split.rows.length === 0 ? blocked.explain('Nobody shares yet', 'Tap a person under Who shares to put them in, then give the XP out.') : onGiveOut())}
+            >
+              {`Give out ${figure(split.all.gets)} XP`}
+            </button>
+          )}
+        </div>
+      </div>
+      {/* Pop-ups opened from the sheet keep their own form (CLAUDE.md; #864, #877). */}
+      <SheetScope.Provider value={false}>
+        {blocked.sheet}
+        {rulesOpen && <ShareRules split={split} onClose={() => setRulesOpen(false)} />}
+        {children}
+      </SheetScope.Provider>
+    </Dialog>
+  );
+}
+
+/** "Rules ›" under Who shares: how this setting shares party XP, in the app's words from the pack's figures. */
+function ShareRules({ split, onClose }: { split: Split; onClose: () => void }) {
+  const kinds = new Map<string, string>();
+  for (const p of split.people) if (!kinds.has(p.kind)) kinds.set(p.kind, p.words.replace(/, .*’s retainer$/, ''));
+  const lines = [
+    'Party XP is shared out among those who share, back in a safe place.',
+    ...(kinds.has('character') ? ['A character takes a full share.'] : []),
+    ...(kinds.has('retainer') ? [`A retainer takes a ${kinds.get('retainer')!.toLowerCase().replace(/ share.*$/, '')} share.`] : []),
+    ...(kinds.has('hireling') ? [kinds.get('hireling')!.startsWith('No share') ? 'A hireling takes no share.' : `A hireling takes a ${kinds.get('hireling')!.toLowerCase().replace(/ share.*$/, '')} share.`] : []),
+    'Each person’s bonuses are added to their share.',
+  ];
+  return <BreakdownSheet title="How party XP is shared" lines={lines} onClose={onClose} />;
+}
+
+/** "+ XP from the GM…": How much and Why; Add puts one line into party XP. Add stays tappable and says what is missing. */
+export function XpFromGm({ onClose, onAdd }: { onClose: () => void; onAdd: (amount: number, why: string) => void }) {
+  const [amount, setAmount] = useState('');
+  const [why, setWhy] = useState('');
+  const [missing, setMissing] = useState<string | null>(null);
+  const n = /^\d{1,8}$/.test(amount.trim()) ? Number(amount.trim()) : null;
+  return (
+    <Dialog label="XP from the GM" onClose={onClose}>
+      <div className="share-xp__from-gm">
+        <div className="field">
+          <label className="label" htmlFor="xp-from-gm-amount">
+            How much
+          </label>
+          <input id="xp-from-gm-amount" className="field__input field__input--short" type="text" inputMode="numeric" autoComplete="off" maxLength={8} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="xp-from-gm-why">
+            Why
+          </label>
+          <input id="xp-from-gm-why" className="field__input" type="text" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} />
+        </div>
+        <p className="reading share-xp__hint">Joins party XP and is shared out with the rest. The log says why.</p>
+        {missing && (
+          <p className="reading share-xp__missing" role="alert">
+            {missing}
+          </p>
+        )}
+      </div>
+      <div className="dialog__actions">
+        <button
+          type="button"
+          className="button-primary"
+          onClick={() => {
+            if (n === null || n === 0) return setMissing('Say how much XP, a whole number above 0.');
+            if (!why.trim()) return setMissing('Say what the XP is for.');
+            onAdd(n, why.trim());
+          }}
+        >
+          {n ? `Add ${figure(n)} XP` : 'Add XP'}
+        </button>
+      </div>
+    </Dialog>
+  );
+}

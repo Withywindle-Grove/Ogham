@@ -110,7 +110,8 @@ export interface FakeWorld {
     | 'calls_seen'
     | 'shop_stock'
     | 'check_reveals'
-    | 'party_xp_lines',
+    | 'party_xp_lines'
+    | 'xp_shares',
     Row[]
   >;
   /** Stored files by path (<campaign id>/<asset id>). */
@@ -213,6 +214,8 @@ export function createFakeDb(): FakeWorld {
     check_dismissals: [],
     // Party XP (the level-up loop, LU2's …_lu2_824_party_xp.sql): one row a line; every member reads them.
     party_xp_lines: [],
+    // The share-out record (LU2): one row a character a share-out; the GM and the character's owner read it.
+    xp_shares: [],
     // A way's state for the campaign (EB8, …_eb8_805_way_states.sql): a lock left open, a way opened; the GM's alone.
     way_states: [],
     // An encounter's answers (the encounter loop, EN2): one record a step answered in a run, the GM's alone.
@@ -394,6 +397,12 @@ export function createFakeDb(): FakeWorld {
         : // Like the database (P7): a call's seen mark's lines are its player's alone, even for a call to the party.
           table === 'calls_seen'
           ? 'owner'
+        : // Like the database (LU2, private.log_audience_xp_shares): a share-out record's lines are its character's
+          // owner's (the GM reads every line); a character no person owns, the GM's alone.
+          table === 'xp_shares'
+          ? markOwner(row)
+            ? 'owner'
+            : 'gm'
         : // Like the database (K20): a seen mark's lines are its character's player's (the GM reads every line).
           table === 'finds_seen'
           ? markOwner(row)
@@ -478,7 +487,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'xp_shares' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: groupLine ? Number(row.group_number) : null,
@@ -776,7 +785,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -3961,6 +3970,53 @@ export function createFakeDb(): FakeWorld {
       changeRow('party_xp_lines', row, { removed: true }, tag);
       return copy(row);
     },
+    // Like public.share_out_party_xp (LU2): the waiting lines the GM saw go out in one share-out; one record a character,
+    // its XP raised class by class (private.add_class_xp); refused whole when a line changed since. A repeat gives back
+    // the share-out's records.
+    share_out_party_xp: ({ campaign, lines, shares }, tag) => {
+      const made = madeBy('xp_shares', tag);
+      if (made) {
+        const first = tables.xp_shares.find((r) => r.id === made.target_id);
+        return { data: tables.xp_shares.filter((r) => r.share_out === first?.share_out).map((r) => ({ ...r })), error: null };
+      }
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const ids = Array.isArray(lines) ? [...new Set(lines.map(String))] : [];
+      if (ids.length === 0) return raised("There's no party XP to share out.");
+      const waiting = tables.party_xp_lines.filter((l) => ids.includes(String(l.id)) && l.campaign_id === campaign && l.shared_in === null && !l.removed && !l.undone);
+      if (waiting.length !== ids.length) return { data: null, error: { message: "That party XP has changed since. Here's the latest.", code: 'GR409' } };
+      const each = Array.isArray(shares) ? (shares as Row[]) : [];
+      if (each.length === 0) return raised('Choose who shares the party XP.');
+      // Checked whole before anything is written, as the database's one transaction refuses it whole.
+      for (const share of each) {
+        const actor = tables.actors.find((a) => a.id === share.actor && a.campaign_id === campaign);
+        if (!actor || actor.approval !== 'approved' || actor.status === 'archived') return raised("That character isn't in play in this campaign.");
+        const gains = Array.isArray(share.gains) ? share.gains : [];
+        if (gains.length > (Array.isArray(actor.classes) ? actor.classes.length : 0)) return raised("That's more XP lines than the character has classes.");
+        if (gains.some((g) => typeof g !== 'number' || !Number.isInteger(g) || g < 0)) return raised('XP is a whole number, 0 or more.');
+      }
+      const shareOut = newId('share-out');
+      for (const line of waiting) changeRow('party_xp_lines', line, { shared_in: shareOut }, tag);
+      const made_: Row[] = [];
+      for (const share of each) {
+        const actor = tables.actors.find((a) => a.id === share.actor)!;
+        const gains = share.gains as number[];
+        const classes = structuredClone(actor.classes as Row[]);
+        gains.forEach((g, i) => {
+          if (g > 0) classes[i] = { ...classes[i], xp: Math.floor(Number(classes[i]!.xp ?? 0)) + g };
+        });
+        if (JSON.stringify(classes) !== JSON.stringify(actor.classes)) {
+          const was = structuredClone(actor);
+          actor.classes = classes;
+          log('actors', was, structuredClone(actor), tag);
+        }
+        const parts = share.parts && typeof share.parts === 'object' && !Array.isArray(share.parts) ? share.parts : {};
+        const row: Row = { id: newId('xp-share'), campaign_id: campaign, share_out: shareOut, actor_id: actor.id, given: gains.reduce((a, b) => a + b, 0), parts, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+        tables.xp_shares.push(row);
+        log('xp_shares', null, structuredClone(row), tag);
+        made_.push(row);
+      }
+      return { data: made_.map((r) => ({ ...r })), error: null };
+    },
     // Like public.answer_encounter (EN2, …_en2_encounter_answers.sql): one record a step answered in a run, refused for
     // a card undone or dismissed, an answer that isn't the step's, or a step already answered in that run.
     answer_encounter: ({ encounter, run, kind, answer, other_name, distance, unit }, tag) => {
@@ -6715,6 +6771,13 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'locations') rows = rows.filter((place) => this.isMember(place.campaign_id));
     // Like the access rule (lu-1): every member reads party XP; it changes only through its functions.
     if (this.table === 'party_xp_lines') rows = rows.filter((row) => this.isMember(row.campaign_id));
+    // Like the access rule (LU2): the GM reads every share-out record; a member, those of the characters they own.
+    if (this.table === 'xp_shares') {
+      rows = rows.filter((row) => {
+        const actor = this.tables.actors.find((a) => a.id === row.actor_id);
+        return this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && actor?.owner_type === 'user' && actor.owner_user_id === this.me());
+      });
+    }
     if (this.table === 'inventory_line_secrets') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'character_layouts' && this.patch) rows = rows.filter((row) => this.mayArrange(row));
     if (this.table === 'character_play' && this.patch) rows = rows.filter((row) => this.mayPlay(row));
@@ -7111,7 +7174,7 @@ const LOGGED = [
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
-  'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines',
+  'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares',
 ] as const;
 
 /**
