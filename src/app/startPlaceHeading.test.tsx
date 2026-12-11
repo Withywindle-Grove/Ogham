@@ -55,7 +55,7 @@ function table() {
 
 describe('the band heading at Start', () => {
   // Purpose: the heading names the place the GM picked from the first frame the new expedition shows, never the mode's name in between.
-  it.fails('reads the picked place at once, never the mode name first', async () => {
+  it('reads the picked place at once, never the mode name first', async () => {
     const { gm } = table();
     world.signInAs(gm);
     const user = userEvent.setup();

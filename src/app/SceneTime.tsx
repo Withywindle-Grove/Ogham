@@ -333,7 +333,9 @@ export function SceneTime({
   // expedition under way started. All the GM's alone (DG9).
   const [placeText, setPlaceText] = useState('');
   const [recent, setRecent] = useState<StartPlace[]>([]);
-  const [startPlace, setStartPlace] = useState<StartPlace | null>(null);
+  // Where the expedition under way started (DG1), with the expedition it belongs to: Start sets it from the Where?
+  // picked, so the heading names the place from the first frame the expedition shows; the read below confirms it.
+  const [startPlaceOf, setStartPlaceOf] = useState<{ trip: string; place: StartPlace | null } | null>(null);
   // Where? through the picker (pull request 2): what was picked, the campaign's recent places, the packs' places
   // (for the picked place's words) and, under way, the region the party is in (⚑ 7).
   const [wherePicked, setWherePicked] = useState<PickedPlace | null>(null);
@@ -508,6 +510,7 @@ export function SceneTime({
 
   const underWay = scene !== null && scene !== 'error' && scene.expedition !== null;
   const expeditionId = scene !== null && scene !== 'error' ? (scene.expedition?.id ?? null) : null;
+  const startPlace = startPlaceOf && startPlaceOf.trip === expeditionId ? startPlaceOf.place : null;
   // On the store (perf P3a): its last answer's, during an expedition only, as the players' own read below.
   const shownPlaces = storeTime ? (expeditionId ? storeTime.lastShown : new Map<number, string>()) : shownRead.trip === expeditionId ? shownRead.places : new Map<number, string>();
   const playersChecks = storeTime ? (expeditionId ? storeTime.checks : []) : shownRead.trip === expeditionId ? shownRead.checks : [];
@@ -570,7 +573,7 @@ export function SceneTime({
   useEffect(() => {
     if (!gm || compact) return;
     let current = true;
-    if (expeditionId) void loadStartPlace(db, expeditionId).then((found) => current && setStartPlace(found));
+    if (expeditionId) void loadStartPlace(db, expeditionId).then((found) => current && setStartPlaceOf({ trip: expeditionId, place: found }));
     else void loadRecentPlaces(db, campaign.id).then((found) => current && setRecent(found));
     if (!expeditionId) void loadRecentPlaceRows(db, campaign.id).then((found) => current && setRecentRows(found));
     void (expeditionId ? loadRegionNow(db, campaign.id, expeditionId) : Promise.resolve(null)).then((found) => current && setRegionNow(found));
@@ -2763,6 +2766,9 @@ export function SceneTime({
       setHeldUntil(null);
       return;
     }
+    // The place picked, for the heading at once (st-1); the start place's read confirms it.
+    const named = picked.kind === 'other' ? picked.name.trim() : picked.kind === 'unnamed' ? '' : picked.place.name;
+    setStartPlaceOf({ trip: started.value.id, place: named ? { name: named, mode: departMode.id } : null });
     // Every read begun until now (the command's own included) releases it only by showing the expedition (st-11).
     setHeldUntil(readsBegun.current);
     setAsking(null);
