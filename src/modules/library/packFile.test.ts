@@ -1,6 +1,6 @@
 import { BRAND } from '../../brand.ts';
 import { describe, expect, it } from 'vitest';
-import { comparePacks, PLAYER_FACING, readPackJson, type PackEntry } from './packFile.ts';
+import { comparePacks, NAME_MAX, PLAYER_FACING, readPackJson, type PackEntry } from './packFile.ts';
 
 // Invented content only (hard rule 2).
 const pack = (extra: Record<string, unknown> = {}, formatVersion = 2) =>
@@ -40,6 +40,52 @@ describe('reading a pack file', () => {
       ['no-shields', 'metals=stone · item reed-shield, bog-shield'],
     ]);
     expect(PLAYER_FACING).toContain('patch');
+  });
+
+  // Purpose: a patch naming many ids gets a name the library can store (200 characters at most), so the import no longer
+  // fails in full; the name lists the ids that fit and counts the rest, and the patch still matches every id.
+  it('names a patch with many ids within the stored limit, listing what fits and counting the rest', () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `bog-lurker-hide-${i + 1}`);
+    const read = readPackJson(pack({ patches: [{ byOption: 'metals=bone', match: { kind: 'item', ids }, option: null }] }));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const patch = read.pack.entries.find((e) => e.kind === 'patch')!;
+    expect(patch.name.length).toBeLessThanOrEqual(NAME_MAX);
+    const listed = patch.name.match(/bog-lurker-hide-\d+/g) ?? [];
+    expect(listed.length).toBeGreaterThan(0);
+    expect(patch.name).toMatch(new RegExp(`^metals=bone · item bog-lurker-hide-1, .* and ${ids.length - listed.length} more$`));
+    expect((patch.data.match as { ids: string[] }).ids).toEqual(ids);
+    expect(read.pack.problems).toEqual([]);
+  });
+
+  // Purpose: a name the pack writes itself that is longer than the library keeps is a clear problem naming the entry (the
+  // checker fails on it too), not a whole import that fails with "try again"; the other entries still import.
+  it('leaves out an entry whose own name is too long, and names it', () => {
+    const read = readPackJson(
+      pack({
+        items: [
+          { id: 'long-lantern', name: 'Lantern '.repeat(30).trim() },
+          { id: 'short-lantern', name: 'Lantern Warden' },
+        ],
+      }),
+    );
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.pack.entries.filter((e) => e.kind === 'item').map((e) => e.packEntryId)).toEqual(['short-lantern']);
+    expect(read.pack.problems).toEqual([`items: "long-lantern" has a name 239 characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`]);
+  });
+
+  // Purpose: a name of exactly 200 characters (the database's limit, counted by character) still imports.
+  it('keeps a name of exactly the stored limit, counting characters as the database does', () => {
+    const name = '🏮'.repeat(NAME_MAX);
+    const read = readPackJson(pack({ meta: { name }, items: [{ id: 'lamp', name }] }));
+    expect(read.ok && [read.pack.meta.name, read.pack.entries[0]?.name]).toEqual([name, name]);
+  });
+
+  // Purpose: a pack name longer than the library keeps stops the import with a message that says so.
+  it('refuses a pack name that is too long, and says why', () => {
+    const read = readPackJson(pack({ meta: { name: 'R'.repeat(NAME_MAX + 1) } }));
+    expect(read).toEqual({ ok: false, message: `The pack's name (meta.name) is ${NAME_MAX + 1} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}. Shorten it.` });
   });
 
   it('keeps what the file says about itself beyond the keys the app reads', () => {

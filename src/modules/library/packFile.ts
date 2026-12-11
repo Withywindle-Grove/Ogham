@@ -234,12 +234,30 @@ function valueOfNotes(at: string, treasure: unknown[]): string[] {
  */
 const OPEN_TABLE_HIDDEN = 'treasure';
 
-/** A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). */
+/**
+ * The longest name the library stores, for a pack and for each entry (library_entries.name and packs.name, 1 to 200, in
+ * 20261022120000_m3_library.sql). Counted as the database counts: by character, not by UTF-16 unit.
+ */
+export const NAME_MAX = 200;
+const nameLength = (name: string) => [...name].length;
+
+/**
+ * A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). The ids are listed while the
+ * name fits the library's limit (NAME_MAX); the rest are counted, "and N more". The name only says what the patch does:
+ * the patch still matches every id in its file.
+ */
 function patchName(raw: Record<string, unknown>): string {
   const match = isObject(raw.match) ? raw.match : {};
-  const what = [text(match.kind), text(match.category), Array.isArray(match.ids) ? match.ids.map(String).join(', ') : ''].filter(Boolean).join(' ');
+  const ids = Array.isArray(match.ids) ? match.ids.map(String) : [];
   // Stored as the entry's name and listed in update events: the old format, kept (the sweep's review, #561).
-  return [text(raw.byOption), what].filter(Boolean).join(STORED_SEPARATOR);
+  const named = (listed: number) => {
+    const idWords = ids.slice(0, listed).join(', ') + (listed < ids.length ? `${listed > 0 ? ' ' : ''}and ${ids.length - listed} more` : '');
+    const what = [text(match.kind), text(match.category), idWords].filter(Boolean).join(' ');
+    return [text(raw.byOption), what].filter(Boolean).join(STORED_SEPARATOR);
+  };
+  let listed = ids.length;
+  while (listed > 0 && nameLength(named(listed)) > NAME_MAX) listed -= 1;
+  return named(listed);
 }
 
 export function readPackJson(fileText: string): ReadResult {
@@ -255,6 +273,9 @@ export function readPackJson(fileText: string): ReadResult {
   const meta = isObject(file.meta) ? file.meta : {};
   const name = text(meta.name);
   if (!name) return { ok: false, message: 'The pack needs a name (meta.name).' };
+  if (nameLength(name) > NAME_MAX) {
+    return { ok: false, message: `The pack's name (meta.name) is ${nameLength(name)} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}. Shorten it.` };
+  }
 
   const warnings: string[] = [];
   const problems: string[] = [];
@@ -421,6 +442,13 @@ export function readPackJson(fileText: string): ReadResult {
     });
   }
 
+  // A name the pack writes itself (an entry's name or title) longer than the library keeps would fail the whole import
+  // with no word of why: the entry is left out, and named. A patch's own name is built to fit (patchName).
+  for (const entry of entries.filter((e) => nameLength(e.name) > NAME_MAX)) {
+    const key = Object.entries(PACK_PARTS).find(([, kind]) => kind === entry.kind)?.[0] ?? entry.kind;
+    problems.push(`${key}: "${entry.packEntryId}" has a name ${nameLength(entry.name)} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`);
+    entries.splice(entries.indexOf(entry), 1);
+  }
   if (entries.length === 0) return { ok: false, message: 'The pack has no entries to import.' };
   // The keys the library stores a pack's parts and groups under (storedLists.ts) are the app's, never the file's meta.
   for (const reserved of STORED_LISTS.filter((k) => meta[k] !== undefined)) {
