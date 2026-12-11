@@ -72,6 +72,7 @@ import {
   type Reminder,
 } from '../modules/expedition/reminderPlay.ts';
 import { dueOnJump } from '../modules/expedition/schedule.ts';
+import { campaignDay, expeditionDay, minuteOfDay, sceneReading } from '../modules/expedition/sceneReading.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { loadTablePins, pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
 import { hitQueuesEncounter, setEncounterWatch, loadMetEncounters, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
@@ -1170,7 +1171,8 @@ export function SceneTime({
     const nextDue = nextDueAt !== null && perStep ? nextRestDue({ at: nextDueAt, from: stepsFromOf(expedition), seconds: perStep, unit: stepWord, crossing }) : null;
     // Camp (D20): a move into a new day applies the evening's camps in the same request (one Undo), and the card gets
     // the morning's camp line: the fire out and the bundles used, who didn't eat, how the night went.
-    const dayOf = (at: number) => (perStep && mode?.pace === 'day' ? Math.max(0, elapsedSteps(at, expedition.startedAt, perStep) - 1) : -1);
+    // The expedition's day index (ap5-5), not the campaign's day the Scene shows; -1 when it doesn't step by days.
+    const dayOf = (at: number) => expeditionDay(at, expedition.startedAt, mode?.pace === 'day' ? perStep : null) ?? -1;
     // A group that forced the march today and has no camp tonight (ruled B 2026-11-03): Next day applies its rest as
     // unanswered, Push on (with a camp, camp's Sleep step opened the flow and its answers apply as usual).
     const uncamped = forcedWithoutCamp(travelRows?.values() ?? [], (openCamps ?? []).map((c) => c.camp), dayOf(result.from), dayOf(result.to));
@@ -1655,14 +1657,16 @@ export function SceneTime({
   };
   // The time band's light (B18): the player's own lit light and its time left; "◑ No light" when their group (the
   // GM: any group) has none lit in a dark mode (05: the "in darkness" symbol; the screen never dims).
-  const litNow = (lights ?? []).filter((l) => l.seconds === null || l.litAt + l.seconds > now);
+  // The scene reading at now (CS3): the lit lights with their steps left, the minute of day, the campaign's day.
+  const sceneNow = sceneReading({ at: now, lights: lights ?? [], units, perStep, startedAt: expedition?.startedAt ?? null, daySeconds: mode?.pace === 'day' ? perStep : null });
+  const litNow = sceneNow.lights.map((r) => r.light);
   const darkGroups = expedition
     ? groupsInPlay.filter((g) => inDarkness({ underWay: true, pace: mode?.pace ?? null, travellingInDarkness: settings?.travellingInDarkness === true, group: g.ids, litBy: litNow.map((l) => l.id) }))
     : [];
   // SC-g6-2 (ruled B, 2026-11-03): the same "◑ No light" on each marching-order tile of a group in darkness.
   const darkGroup = (group: number) => darkGroups.some((g) => g.number === group);
   const myGroups = groupsInPlay.filter((g) => g.ids.some((id) => mineIds.includes(id)));
-  const myLight = !gm ? litNow.find((l) => mineIds.includes(l.id)) : undefined;
+  const myLight = !gm ? sceneNow.lights.find((r) => mineIds.includes(r.light.id)) : undefined;
   const lightMarks: { key: string; words: string; dark: boolean }[] = !expedition
     ? []
     : gm
@@ -1670,7 +1674,7 @@ export function SceneTime({
       : myGroups.some((g) => darkGroups.includes(g))
         ? [{ key: 'dark', words: '◑ No light', dark: true }]
         : myLight
-          ? [{ key: 'light', words: `🔥 ${myLight.name.replace(/^.*?['’]s? /, 'Your ')}${myLight.seconds !== null && perStep ? `, ${(() => { const n = Math.max(1, Math.ceil((myLight.litAt + myLight.seconds - now) / perStep)); return `${n} ${stepWord}${n === 1 ? '' : 's'}`; })()}` : ''}`, dark: false }]
+          ? [{ key: 'light', words: `🔥 ${myLight.light.name.replace(/^.*?['’]s? /, 'Your ')}${myLight.stepsLeft !== null ? `, ${myLight.stepsLeft} ${stepWord}${myLight.stepsLeft === 1 ? '' : 's'}` : ''}`, dark: false }]
           : [];
   const [lightAbout, setLightAbout] = [asking === 'light', (on: boolean) => setAsking(on ? 'light' : null)] as const;
 
@@ -1682,7 +1686,7 @@ export function SceneTime({
   function checkEngine(base: Running | null, at = now): Running | null {
     const nightStop = nightAsked !== null || (openCamps ?? []).length > 0;
     const sun = daylightOn(daylightOf(rulesSets), { date, season: date?.season ?? null });
-    const minute = units.day ? Math.floor((((at % units.day) + units.day) % units.day) / 60) : 0;
+    const minute = minuteOfDay(at, units);
     return base ? { ...base, now: at, situation: { ...base.situation, night: isNight(sun, minute, nightStop, (perStep ?? 0) >= (units.day ?? Infinity)) } } : null;
   }
 
@@ -2062,7 +2066,7 @@ export function SceneTime({
   const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm }) : null;
   async function makeCamp(quick: boolean) {
     if (!expedition || !perStep || !campRule) return;
-    const day = Math.max(0, elapsedSteps(now, expedition.startedAt, perStep) - 1);
+    const day = expeditionDay(now, expedition.startedAt, perStep) ?? 0;
     const fire = campRule.fire ? { typeId: campRule.fire.typeId, name: campRule.fire.name, fuelItem: campRule.fire.fuelItem } : null;
     // Each camp made, by the row its command answered (FX3-15, #939): Undo takes back these camps, not another evening's.
     const made: ChangeTarget[] = [];
@@ -2380,7 +2384,6 @@ export function SceneTime({
   const owner = accentOwner({ running: sessionNow === 'running', page: accentHeld, waiting: waitingAccent === undefined ? (waiting?.length ?? 0) > 0 : waitingAccent !== null, between: inTown });
   // The season in the date line as the old strip and the day's toast word it (lower case; small capitals draw it).
   const seasonWords = date?.season ? seasonName(date.season).toLowerCase() : null;
-  const minuteOfDay = units.day ? Math.floor((((now % units.day) + units.day) % units.day) / 60) : 0;
   // The part of the day in town (T4), where the town's mode steps by it.
   const townPart = inTown && isPartOfDay(pickedMode.step.unit) && units.day ? partOfDay(now, units) : null;
   // Weather as a fact; between expeditions the weather has no view today (it is kept per expedition), so it is absent.
@@ -2400,7 +2403,7 @@ export function SceneTime({
     icon: seasonIconOf(seasonWords),
     // The season said apart from the date, so a phone can leave it to the icon (T8a).
     // The GM's: at the time his heading shows (DC4, #887); the light and the season follow with the Scene's read.
-    words: dateWords({ date: headingNow === now || !start ? date : dateOnClock(months, start, headingNow, 0, units), season: null, dayNumber: units.day ? Math.floor(headingNow / units.day) + 1 : 1 }),
+    words: dateWords({ date: headingNow === now || !start ? date : dateOnClock(months, start, headingNow, 0, units), season: null, dayNumber: campaignDay(headingNow, units) }),
     season: date ? seasonWords : null,
     // Between expeditions no light (mc-69; T5 draws none): in town the part of the day in its place (T4).
     // In a dark mode (a dungeon) the sun's line is hidden; Light is the only light fact (⚑ 1 on #958, "yes, b").
@@ -2408,7 +2411,7 @@ export function SceneTime({
       ? partOfDayWords(townPart)
       : inTown || inDowntime || (expedition && darkMode(mode?.pace ?? null, settings?.travellingInDarkness === true))
         ? null
-        : lightLeftWords(daylightOn(daylightOf(rulesSets), { date, season: date?.season ?? null }), minuteOfDay),
+        : lightLeftWords(daylightOn(daylightOf(rulesSets), { date, season: date?.season ?? null }), sceneNow.minuteOfDay),
     // While the date is unset the line is the tap (st-2): the calendar's start, or (no calendar) the hour play starts.
     // Set the date (S10, T6): one sheet for the day, the month and the hour play starts, asking only what's unknown.
     onSet: asksDate || asksTime ? () => setAsking('date') : undefined,
@@ -2423,9 +2426,7 @@ export function SceneTime({
     group: g.number,
     name: groupName(g.number),
     dark: darkGroups.includes(g),
-    lights: litNow
-      .filter((l) => g.ids.includes(l.id))
-      .map((l) => ({ name: l.name, stepsLeft: l.seconds === null || !perStep ? null : Math.max(1, Math.ceil((l.litAt + l.seconds - now) / perStep)), typeId: l.typeId })),
+    lights: sceneNow.lights.filter((r) => g.ids.includes(r.light.id)).map((r) => ({ name: r.light.name, stepsLeft: r.stepsLeft, typeId: r.light.typeId })),
   }));
   const bandFacts: Fact[] =
     sessionNow === 'none'
@@ -3153,17 +3154,13 @@ export function SceneTime({
               {expedition && (
                 <ul className="time-strip__went">
                   {factGroups.map((g) => {
-                    const lit = litNow.filter((l) => g.ids.includes(l.id));
+                    const lit = sceneNow.lights.filter((r) => g.ids.includes(r.light.id));
                     const words = darkGroups.includes(g)
                       ? 'No light'
                       : lit.length === 0
                         ? 'Nothing lit'
                         : lit
-                            .map((l) => {
-                              if (l.seconds === null || !perStep) return l.name;
-                              const n = Math.max(1, Math.ceil((l.litAt + l.seconds - now) / perStep));
-                              return `${l.name}, ${n} ${stepWord}${n === 1 ? '' : 's'}`;
-                            })
+                            .map(({ light: l, stepsLeft: n }) => (n === null ? l.name : `${l.name}, ${n} ${stepWord}${n === 1 ? '' : 's'}`))
                             .join('; ');
                     return <li key={g.number}>{factGroups.length > 1 ? `${groupName(g.number)}: ${words}` : words}</li>;
                   })}
@@ -3305,11 +3302,11 @@ export function SceneTime({
           )}
           {asking === 'day' && clock && (
             <ToDayDialog
-              today={Math.floor(now / units.day!) + 1}
+              today={sceneNow.campaignDay}
               onClose={() => setAsking(null)}
               onConfirm={(day) => {
                 setAsking(null);
-                void downtime((day - (Math.floor(now / units.day!) + 1)) * units.day!, `to day ${day}`);
+                void downtime((day - sceneNow.campaignDay) * units.day!, `to day ${day}`);
               }}
             />
           )}
