@@ -463,7 +463,7 @@ export function Gallery() {
             <StatusSymbol name="Charmed" />
           </div>
         </Specimen>
-        <Specimen name="Toast with Undo (8 seconds; the bar holds still under reduced motion)">
+        <Specimen name="Toast with Undo (5 seconds, held under a pointer, a finger or focus; under reduced motion the bar holds still and fades)">
           {toast ? (
             <Toast text={toast} onUndo={() => setToast(null)} onDone={() => setToast(null)} seconds={600} />
           ) : (
@@ -474,6 +474,23 @@ export function Gallery() {
         </Specimen>
         <Specimen name="Toast, action variant: a new version held back (F55, au-2); Reload switches only when nothing would be lost">
           <Toast text={READY_WORDS} action={{ label: 'Reload', run: () => undefined }} onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, second line: where or to whom, muted under the bold words (la-6, 79-8 T1)">
+          <Toast text="Gave the eel knife" detail="Tamsin has it now" onUndo={() => undefined} onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, words only: never narrower than five taps (tr-17)">
+          <Toast text="Saved" onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, error: the ✕ on a danger disc, Problem read first (tr-9, tr-13)">
+          <Toast text="Couldn't mark it seen. Check your connection and try again." error onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, a long error: over two lines on a phone, one second more, never more (tr-15)">
+          <Toast
+            text="Couldn't swap the Lantern Warden's garb for the Reed Mother's. Check your connection and try again."
+            error
+            onDone={() => undefined}
+            seconds={600}
+          />
         </Specimen>
         <Specimen name="Dialog (only for irreversible or high-cost actions), shown open; the button opens the real one">
           <Dialog preview label="End the expedition?" onClose={() => undefined}>

@@ -1,5 +1,6 @@
-// The app's one toast (docs/06 "Toasts with Undo"; ruled 2026-10-25): one at a time, above the tab bar, 6 seconds
-// with a draining bar and Undo. Any screen shows one through useToast(); a new toast replaces the one showing.
+// The app's one toast (docs/06 "Toasts with Undo"; ruled 2026-10-25, la-6): one at a time, above the tab bar, 5 seconds
+// with a draining bar and Undo, held while a pointer, a finger or focus is on it (tr-2, tr-15). Any screen shows one
+// through useToast(); a new toast replaces the one showing, held or not (tr-7).
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SHEET_PHONE } from './Dialog.tsx';
 import { Toast } from './parts.tsx';
