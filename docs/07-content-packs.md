@@ -619,6 +619,7 @@ Built in M5 (the engine and dungeon play) and M5b (wilderness play); hexes in M8
 - **`lodging.pay`**: the ways to pay for a room the setting allows, from `byDay`, `inAdvance`, `afterwards` (ts-18; `pack:check` refuses another).
 - **`coinChanging`**: `true`, or absent for no changing of coins (ts-58).
 - **`checks[]`**: `id`, `name`, `parts[]` (ids of `time.parts`), `chance` (`die`, `on[]`), `onlyWhen` (the day check and the night check, SM13).
+- **A check's table** (#1175): a check may carry `onHit: { tableId }`, the table a hit rolls, read as a mode's check reads its `onHit` (the encounter-check shape's own `tableId` stays valid). Invented: `{ "id": "heron-day", "name": "Heron watch by day", "parts": ["day"], "chance": { "die": "d6", "on": [1] }, "onHit": { "tableId": "heron-troubles" } }`. *What the app does with it:* the reader carries it on the check; no screen shows it yet (the GM's notice, SM13, shows the check's name, its chance and the switch).
 - **`procedure[]`**: `id`, `name`, `icon`, `kind`, `text`, as a rules set's procedure.
 - **`actions[]`**: `id`, `name`, `kind` (`settlement` or `downtime`), `at[]` (place types), `text`, `source`. "Routine" is not a pack field (ts-16).
 - **`book`**: `title`, `items[]`: a text block (`text`, with an `id` if a `rulesRef` names it) or `{ "ref": "<action id>" }`, which shows the action's text once.

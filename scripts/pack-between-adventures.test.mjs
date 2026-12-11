@@ -149,6 +149,25 @@ describe('the betweenAdventures section and the fields of SM1', () => {
     ]);
   });
 
+  // Purpose: a check's onHit.tableId names its table (#1175): one this pack has is fine; one it lacks is a note, as it
+  // may sit in another pack of the stack; an onHit that isn't an object is a note.
+  it("checks the table a check's onHit names", () => {
+    const pack = good();
+    pack.tables = [{ id: 'heron-troubles', name: 'Heron troubles', rows: [] }];
+    const s = section(pack);
+    s.checks[0].onHit = { tableId: 'heron-troubles' };
+    expect(betweenAdventuresFindings(pack)).toEqual({ errors: [], notes: [] });
+    s.checks[0].onHit = { tableId: 'eel-troubles' };
+    s.checks[1].onHit = 'eel-troubles';
+    expect(betweenAdventuresFindings(pack)).toEqual({
+      errors: [],
+      notes: [
+        'rulesSets: "reed-rules-set": betweenAdventures.checks "heron-day": onHit.tableId "eel-troubles" names no table in this pack (fine if another attached pack has it).',
+        'rulesSets: "reed-rules-set": betweenAdventures.checks "eel-night": onHit should be { tableId }, the table a hit rolls.',
+      ],
+    });
+  });
+
   // Purpose: a service's fee the app can't work out is an error; an unknown kind and bad sizes are notes.
   it("checks a service's kind, sizes and fee", () => {
     const pack = good();
@@ -211,9 +230,11 @@ describe('npm run pack:check prints them', () => {
   it('fails on an error and passes the invented pack', () => {
     const pack = good();
     section(pack).time.block.hours = 3;
+    section(pack).checks[0].onHit = { tableId: 'eel-troubles' };
     const bad = run(pack);
     expect(bad.status).toBe(1);
     expect(bad.stdout).toContain("its 4 hours don't divide into blocks of 3.");
+    expect(bad.stdout).toContain('onHit.tableId "eel-troubles" names no table in this pack');
     const fine = run(good());
     expect(fine.stdout).not.toContain('betweenAdventures');
     expect(fine.status).toBe(0);

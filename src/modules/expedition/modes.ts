@@ -364,7 +364,8 @@ function readModifierOnly(data: Record<string, unknown>): CheckModifier | null {
   return null;
 }
 
-function readOnHit(check: Record<string, unknown>): OnHit {
+/** A check's `onHit`, read as a mode's check reads it; a settlement check reads it too (betweenAdventures.ts, #1175). */
+export function readOnHit(check: Record<string, unknown>): OnHit {
   const hit = isRecord(check.onHit) ? check.onHit : {};
   return {
     // Inside modes onHit.tableId is preferred; the encounter-check shape's own tableId stays valid.
