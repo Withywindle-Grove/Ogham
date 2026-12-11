@@ -51,11 +51,13 @@ function repo() {
   // Runs git and returns what it and its hooks printed, both streams.
   const run = (extra, ...args) => {
     const result = spawnSync('git', args, { cwd: dir, env: { ...env, ...extra }, encoding: 'utf8' });
-    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stdout}${result.stderr}`);
     return result.stdout + result.stderr;
   };
   const trailer = (ref) => git('log', '-1', '--format=%(trailers:key=Checked-tree,valueonly)', ref).trim();
-  return { git, run, write, checks, repeats, migrationChecks, trailer };
+  // Runs git and returns its exit code, for a step expected to fail.
+  const status = (...args) => spawnSync('git', args, { cwd: dir, env, encoding: 'utf8' }).status;
+  return { git, run, status, write, checks, repeats, migrationChecks, trailer };
 }
 
 // The hooks are shell scripts with a POSIX shell's paths, as in scripts/check-slot.test.mjs; each test runs a dozen
@@ -91,7 +93,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
   // A merge with a conflict, fixed by taking the checked tip's side whole, is committed through pre-commit with
   // MERGE_HEAD written: it skips the full check the same way.
   it('skips the full check on a conflict fix whose tree is the checked tip', () => {
-    const { git, run, write, checks, trailer } = repo();
+    const { git, run, status, write, checks, trailer } = repo();
     write('a.txt', 'base');
     git('add', 'a.txt');
     git('commit', '-qm', 'base');
@@ -102,7 +104,9 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     write('a.txt', 'int');
     git('commit', '-qam', 'int');
     expect(checks()).toBe(3);
-    expect(spawnSync('git', ['merge', '--no-ff', 'ticket'], { cwd: join(root, 'repo'), env: withoutGitVariables() }).status).not.toBe(0);
+    // With the test's own identity: a machine with none (CI) would refuse the merge before it starts.
+    expect(status('merge', '--no-ff', 'ticket')).not.toBe(0);
+    expect(git('rev-parse', '-q', '--verify', 'MERGE_HEAD')).not.toBe('');
     git('checkout', '--theirs', 'a.txt');
     git('add', 'a.txt');
     expect(run({}, 'commit', '--no-edit')).toMatch(/Full check skipped/);
