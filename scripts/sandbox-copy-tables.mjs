@@ -67,6 +67,8 @@ export const COPY_TABLES = [
   'hook_sends',
   'calls_seen',
   'notes',
+  // The party XP not yet shared out, and each treasure's mark (LU2, #824): the pool the copy's GM shares next.
+  'party_xp_lines',
 ];
 
 /** Written by hand: the GM's row and the sandbox player's row, nobody else's. */
@@ -74,7 +76,7 @@ export const HAND_TABLES = ['members'];
 
 /**
  * The tables left out: the history (the log, messages, sheet changes, rolls, check results and their reveals, place
- * moves, activity runs), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly) and the
+ * moves, activity runs, share-out records), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly) and the
  * campaign's tick (made again on the first change).
  */
 export const SKIP_TABLES = [
@@ -91,6 +93,8 @@ export const SKIP_TABLES = [
   'requests',
   'invites',
   'campaign_ticks',
+  // The share-out records (LU2, #824): history; the XP they gave is already on the copied characters.
+  'xp_shares',
 ];
 
 /**
