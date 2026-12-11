@@ -25,9 +25,21 @@ describe('useViewer', () => {
     expect(result.current).toEqual({ seesAsGm: false, actsAs: gm, readsAs: sam.id, storeUser: null });
   });
 
-  it('a part given a player (the view without its context) reads as that player and reads no store', () => {
-    const { result } = renderHook(() => useViewer(sam, campaignId, sam.id));
-    expect(result.current).toEqual({ seesAsGm: false, actsAs: sam, readsAs: sam.id, storeUser: null });
+  it("the GM with the host's player but no view context still sees as GM, reads as that player and reads no store", () => {
+    const { result } = renderHook(() => useViewer(gm, campaignId, sam.id));
+    expect(result.current).toEqual({ seesAsGm: true, actsAs: gm, readsAs: sam.id, storeUser: null });
+  });
+
+  it("the GM in the view's context with no player passed sees the player's screen but still reads as himself (the limit until the context carries the id)", () => {
+    const { result } = renderHook(() => useViewer(gm, campaignId), { wrapper: inView });
+    expect(result.current).toEqual({ seesAsGm: false, actsAs: gm, readsAs: gm.id, storeUser: null });
+  });
+
+  it('gives the same value back while its inputs stay the same', () => {
+    const { result, rerender } = renderHook(() => useViewer(sam, campaignId));
+    const first = result.current;
+    rerender();
+    expect(result.current).toBe(first);
   });
 
   it('a player on their own screen reads the campaign store for themselves', () => {
