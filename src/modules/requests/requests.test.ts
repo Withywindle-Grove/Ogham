@@ -95,4 +95,17 @@ describe("the caller's ask to move on", () => {
     expect(readMoveOnPrompt({ place: '3. Unexplored' })).toBeNull();
     expect(readMoveOnPrompt({ ...tapped, time: 7 })?.time).toBe('');
   });
+
+  // Purpose: once the GM moves the party the caller's ask disappears from the caller's requests (stories 11, 12),
+  // whether the GM answered it Yes or No; while it waits it stays.
+  it("leaves the caller's requests once answered, and stays while it waits", () => {
+    const base: Request = {
+      id: 'ask-1', campaignId: 'c', expeditionId: null, group: 1, requesterId: 'u-wenna', actorId: 'wenna', kind: 'moveOn', direction: 'playerAsks',
+      text: '3. Unexplored', costText: '', prompt: tapped, entry: null, status: 'waiting', answerKind: 'yesNo', answer: null, answeredAt: null,
+      reply: null, createdAt: '', version: 1,
+    };
+    const yes: Request = { ...base, id: 'ask-2', status: 'answered', answer: { kind: 'yesNo', yes: true, turns: 0, note: '' } };
+    const no: Request = { ...base, id: 'ask-3', status: 'answered', answer: { kind: 'yesNo', yes: false, turns: 0, note: '' } };
+    expect(mine([base, yes, no], 'u-wenna').map((r) => r.id)).toEqual(['ask-1']);
+  });
 });

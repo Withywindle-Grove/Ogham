@@ -655,8 +655,10 @@ export const setPlace = defineCommand({
       ? await db.rpc('set_group_place_at', { campaign: input.campaignId, group_no: input.group, place: placeId })
       : await db.rpc('set_group_place', { campaign: input.campaignId, group_no: input.group, place_name: input.name.trim() });
     if (error) return fromError(error);
-    // The group's waiting asks to move on close with the move (sl-1, SC1), in this request: the move's Undo reopens them.
-    const closing = await closeWaitingAsks(db, input.campaignId, input.group);
+    // The group's waiting asks to move on close with the move (sl-1, SC1), as the GM's answer in a request of its own: a
+    // player's device reads no line of this move, so a part of it would give the caller a line naming no place. Undo of
+    // the move leaves them answered.
+    const closing = await closeWaitingAsks(taggedDb(db, { type: 'request.answer', level: 'simple' }), input.campaignId, input.group);
     if (closing) return failed(`${groupWord(input.group)} moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string; place_id?: string | null } | null;
     const id = String(row?.id ?? '');

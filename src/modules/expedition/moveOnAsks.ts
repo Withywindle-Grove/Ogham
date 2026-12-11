@@ -1,7 +1,8 @@
 // The caller's ask closes when the GM moves the party (sl-1; docs/specs/scene-loop.md SC1, #909): "a GM move (from the
 // ask or not) answers or withdraws every waiting moveOn ask for that group, so nothing stale waits". Run inside the
-// GM's move command (place.moveOn, place.set), on the move's own tagged database, after the move is written: the
-// closes are part of the move's request, so its one Undo puts the asks back to waiting with everything else. The GM
+// GM's move command after the move is written: Move on (place.moveOn) on the move's own tagged database, so its one
+// Undo puts the asks back to waiting with everything else; Where now? (place.set) as a request of its own (a player
+// reads no line of that move, and a part of it would give the caller one naming no place). The GM
 // answers them: the database lets the GM answer a player's waiting request but not withdraw it (private.request_rules,
 // newest 20261124160000_account_deletion_keeps_rows.sql: "the GM has no part in" a player's Cancel).
 import type { Db } from '../../core/supabase.ts';

@@ -194,9 +194,12 @@ export function isPartyRequest(r: { requesterId: string | null; direction: Direc
   return r.requesterId === null && r.direction === 'gmAsks' && (r.actorId ?? null) === null;
 }
 
-/** A player's own requests, and the party's: those to show on their Scene (waiting first, then answered, newest first). */
+/**
+ * A player's own requests, and the party's: those to show on their Scene (waiting first, then answered, newest first).
+ * The caller's ask to move on only while it waits: it disappears once the GM moves the party (sl-1, SC1 stories 11, 12).
+ */
 export function mine(requests: readonly Request[], userId: string): Request[] {
-  const own = requests.filter((r) => r.requesterId === userId || isPartyRequest(r));
+  const own = requests.filter((r) => (r.requesterId === userId || isPartyRequest(r)) && !(r.kind === 'moveOn' && r.status !== 'waiting'));
   return [...own.filter((r) => r.status === 'waiting'), ...own.filter((r) => r.status === 'answered')];
 }
 

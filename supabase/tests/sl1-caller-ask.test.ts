@@ -8,12 +8,14 @@
 //   * another player can neither withdraw nor change the caller's ask; the caller can withdraw it;
 //   * a new ask replaces the one waiting, a new caller's too: the group never has two waiting; Undo of the new ask
 //     puts the old one back to waiting;
-//   * a GM move closes every waiting ask of the group: Where now? answers it No, Move on by the ask answers it Yes, and
-//     the move's one Undo reopens it.
+//   * a GM move closes every waiting ask of the group: Where now? answers it No, as a step of its own (the caller's log
+//     gains the GM's answer, never a line of the move); Move on by the ask answers it Yes inside the move, whose one
+//     Undo reopens it, and the caller's line of the move is the players' own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../src/core/events.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestClockMove, startExpedition, toClock, type Clock } from '../../src/modules/expedition/play.ts';
 import { undoChange } from '../../src/core/undo.ts';
@@ -80,6 +82,12 @@ const waitingAsks = async (campaignId: string) =>
 const latestEvent = async (campaignId: string, type: string) =>
   must(await world.admin.from('events').select('id').eq('campaign_id', campaignId).eq('type', type).order('seq', { ascending: false }).limit(1))[0]!.id as string;
 const undo = (person: Person, campaignId: string, eventId: string) => as(person, undoChange, { campaignId, eventId, authorUserId: person.id });
+/** The log as this person's device reads it (the Simple view), one line per action, in plain words. */
+async function logLines(person: Person, campaignId: string): Promise<string[]> {
+  const log = await loadLog(asDb(person), campaignId);
+  const names = { ...(await loadLogNames(asDb(person), campaignId, person.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])) };
+  return groupEntries(log!.events).map((entry) => describeEntry(entry, names));
+}
 const clockOf = async (campaignId: string): Promise<Clock> => toClock(must(await world.admin.from('campaign_clocks').select('*').eq('campaign_id', campaignId).single()));
 
 beforeAll(async () => {
@@ -181,15 +189,22 @@ describe('one ask waits at a time', () => {
 });
 
 describe("a GM move closes the group's waiting asks", () => {
-  it('Where now? answers the waiting ask No (the database lets the GM answer it, not withdraw it), and its Undo reopens it', async () => {
+  it("Where now? answers the waiting ask No (the database lets the GM answer it, not withdraw it), in a line of the GM's answer", async () => {
     const t = await freshTable();
     const sent = await ok(ask(t, world.playerA, t.wenna));
+    const before = await logLines(world.playerA, t.campaignId);
     await ok(as(world.gm, setPlace, { campaignId: t.campaignId, group: 1, name: '', placeId: t.mill }));
     const closed = (await loadRequests(asDb(world.playerA), t.campaignId))?.find((r) => r.id === sent.id);
     expect([closed?.status, closed?.answer]).toEqual(['answered', { kind: 'yesNo', yes: false, turns: 0, note: '' }]);
     expect(await waitingAsks(t.campaignId)).toEqual([]);
+    // The caller's log gains the GM's answer only: no line of the move itself, which a player's device never reads
+    // (a part of the move's own request would read "put the party somewhere unnamed").
+    const after = await logLines(world.playerA, t.campaignId);
+    expect(after.length).toBe(before.length + 1);
+    expect(after.join('\n')).not.toMatch(/somewhere unnamed/);
+    // The move's Undo leaves the answer: the answer is its own step (its own Undo, the GM's).
     await ok(undo(world.gm, t.campaignId, await latestEvent(t.campaignId, 'place.set')));
-    expect(await statusOf(sent.id)).toBe('waiting');
+    expect(await statusOf(sent.id)).toBe('answered');
   });
 
   it("Move on by the ask answers it Yes, and the move's one Undo puts it back to waiting", async () => {
@@ -198,6 +213,10 @@ describe("a GM move closes the group's waiting asks", () => {
     await ok(as(world.gm, moveOn, { campaignId: t.campaignId, placeId: t.mill, turns: 2, seconds: 2 * TURN, clock: await clockOf(t.campaignId), way: { by: 'boat', name: 'Rowing' }, ask: sent.id }));
     const answered = (await loadRequests(asDb(world.playerB), t.campaignId))?.find((r) => r.id === sent.id);
     expect([answered?.status, answered?.answer]).toEqual(['answered', { kind: 'yesNo', yes: true, turns: 0, note: '' }]);
+    // The caller's line of the move is the players' own ("The party moved on: 2 turns."), as the other player's.
+    const callerLines = await logLines(world.playerA, t.campaignId);
+    expect(callerLines[0]).toBe((await logLines(world.playerB, t.campaignId))[0]);
+    expect(callerLines[0]).toMatch(/^The party moved on/);
     const eventId = await latestClockMove(asDb(world.gm), t.campaignId, world.gm.id);
     await ok(undo(world.gm, t.campaignId, eventId!));
     expect(await statusOf(sent.id)).toBe('waiting');
