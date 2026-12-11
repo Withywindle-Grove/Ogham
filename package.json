@@ -34,6 +34,7 @@
     "review:covers": "node scripts/review-covers.mjs",
     "test:repeat": "node scripts/test-repeat.mjs",
     "loops:overlap": "node scripts/loops-overlap.mjs",
+    "frames": "node scripts/frames.mjs",
     "screens:affected": "node scripts/screens-affected.mjs",
     "gallery:changed": "node scripts/gallery-changed.mjs",
     "db:backup": "node scripts/db-backup.mjs",

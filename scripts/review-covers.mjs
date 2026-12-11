@@ -14,6 +14,13 @@
 //         (.claude/agents/driver.md, Review and merge), then a `Reviewed: <head sha>` line in its comment.
 // Exit 2: no reviewed commit found in the head's history.
 // Exit 3: it could not read GitHub or git. Nothing goes to sitting C on a guess.
+//
+// Usage: npm run review:covers -- --local-review <pull request number>
+// Whether the local review's comment is on the pull request (retro of the encounter steps loop, finding 2: the review
+// stayed in the build thread's container). It passes when one comment holds the three lines the driver's review
+// comment carries: `<!-- local-review -->`, `Reviewed: <sha>` and `Notes: grimoire-notes <branch> scratch/<loop>/
+// review….md`. Exit 0: it is there. Exit 1: it is not; the missing lines are named. Exit 3: GitHub not read.
+// check.yml runs it on a "Spec:" pull request that carries the `ready` label.
 // OGHAM_REVIEW_COVERS_DATA (for testing only): a JSON file read in place of GitHub, `{ "head": "<sha>", "base":
 // "<ref>", "statuses": ["<sha>", ...], "comments": ["<body>", ...] }`; nothing is fetched.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -21,6 +28,28 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { githubRepo } from './tip-green.mjs';
+
+/** The marker line of the local review's comment. */
+export const LOCAL_REVIEW_MARK = '<!-- local-review -->';
+
+/**
+ * Whether one comment is the local review's: it holds the marker, a `Reviewed: <sha>` line and a `Notes:` line naming
+ * the review file in grimoire-notes. Returns { ok } or { ok: false, missing: [line, ...] } for the nearest comment.
+ */
+export function localReview(bodies) {
+  const lines = [
+    ['the marker `<!-- local-review -->`', (b) => b.includes(LOCAL_REVIEW_MARK)],
+    ['a `Reviewed: <sha>` line', (b) => /^Reviewed: [0-9a-f]{7,40}\b/m.test(b)],
+    ['a `Notes: grimoire-notes <branch> scratch/<loop>/review.md` line', (b) => /^Notes: grimoire-notes \S+ scratch\/\S+\/review[\w.-]*\.md\s*$/m.test(b)],
+  ];
+  let best;
+  for (const body of bodies) {
+    const missing = lines.filter(([, has]) => !has(body ?? '')).map(([words]) => words);
+    if (missing.length === 0) return { ok: true };
+    if (best === undefined || missing.length < best.length) best = missing;
+  }
+  return { ok: false, missing: best ?? lines.map(([words]) => words) };
+}
 
 /** The paths a review must cover. */
 export const WATCHED_PATHS = ['src/', 'supabase/'];
@@ -125,24 +154,62 @@ function readGitHub(repo, n, cwd) {
   return { head, base, statuses, comments: comments.json.map((c) => c.body) };
 }
 
-/** Runs the command; returns the exit code. */
-export function run(argv, { cwd = process.cwd(), env = process.env, log = console.log } = {}) {
-  const n = argv[0];
-  if (!/^\d+$/.test(n ?? '')) {
-    log('Usage: npm run review:covers -- <pull request number>');
+/** The repository on GitHub from the origin (or GITHUB_REPOSITORY in CI), or undefined. */
+function repoOf(cwd, env) {
+  if (env.GITHUB_REPOSITORY) return env.GITHUB_REPOSITORY;
+  try {
+    return githubRepo(git(cwd, 'remote', 'get-url', 'origin'));
+  } catch {
+    return undefined;
+  }
+}
+
+/** --local-review: is the local review's comment on the pull request? */
+function runLocalReview(n, { cwd, env, log }) {
+  let bodies;
+  if (env.OGHAM_REVIEW_COVERS_DATA) {
+    const read = JSON.parse(readFileSync(env.OGHAM_REVIEW_COVERS_DATA, 'utf8'));
+    if (read.error) bodies = { error: read.error };
+    else bodies = read.comments ?? [];
+  } else {
+    const repo = repoOf(cwd, env);
+    if (!repo) {
+      log(`review:covers: #${n}: the origin is not on GitHub, so there is no pull request to read.`);
+      return 3;
+    }
+    const res = ghAll(`repos/${repo}/issues/${n}/comments`);
+    bodies = res.error ? { error: res.error } : res.json.map((c) => c.body);
+  }
+  if (bodies.error) {
+    log(`review:covers: #${n}: not checked. Could not read GitHub: ${bodies.error}`);
     return 3;
   }
+  const found = localReview(bodies);
+  if (found.ok) {
+    log(`review:covers: #${n}: the local review's comment is on the pull request.`);
+    return 0;
+  }
+  log(`review:covers: #${n}: no local review comment. A spec's pull request needs one before \`ready\` counts.`);
+  log(`The nearest comment lacks: ${found.missing.join('; ')}.`);
+  log('The driver posts the local review as one comment with those three lines (.claude/agents/driver.md, Review and');
+  log('merge), with its review file pushed to grimoire-notes; then re-run this job.');
+  return 1;
+}
+
+/** Runs the command; returns the exit code. */
+export function run(argv, { cwd = process.cwd(), env = process.env, log = console.log } = {}) {
+  const local = argv[0] === '--local-review';
+  const n = local ? argv[1] : argv[0];
+  if (!/^\d+$/.test(n ?? '')) {
+    log('Usage: npm run review:covers -- [--local-review] <pull request number>');
+    return 3;
+  }
+  if (local) return runLocalReview(n, { cwd, env, log });
   let read;
   if (env.OGHAM_REVIEW_COVERS_DATA) {
     read = JSON.parse(readFileSync(env.OGHAM_REVIEW_COVERS_DATA, 'utf8'));
   } else {
-    let url = '';
-    try {
-      url = git(cwd, 'remote', 'get-url', 'origin');
-    } catch {
-      // no origin
-    }
-    const repo = githubRepo(url);
+    const repo = repoOf(cwd, env);
     if (!repo) {
       log(`review:covers: #${n}: the origin is not on GitHub, so there is no pull request to read.`);
       return 3;

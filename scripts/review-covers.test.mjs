@@ -144,6 +144,25 @@ describe('run', () => {
     expect(out).toContain('not checked');
   });
 
+  // --local-review passes when one comment holds the marker, the Reviewed line and the Notes line.
+  it('finds the local review comment with --local-review', () => {
+    const file = join(dir, '..', 'local.json');
+    const comment = '<!-- local-review -->\nFindings…\nReviewed: abcdef1234\nNotes: grimoire-notes claude/project-thread-x scratch/scene/review.md\n';
+    writeFileSync(file, JSON.stringify({ comments: ['Important: 0 · nits: 2', comment] }));
+    const lines = [];
+    expect(run(['--local-review', '925'], { cwd: dir, env: { OGHAM_REVIEW_COVERS_DATA: file }, log: (l) => lines.push(l) })).toBe(0);
+  });
+
+  // With only the automatic review's comment, --local-review fails and names the lines that are missing.
+  it('fails --local-review and names what is missing', () => {
+    const file = join(dir, '..', 'local.json');
+    writeFileSync(file, JSON.stringify({ comments: ['Important: 0 · nits: 2', '<!-- local-review -->\nReviewed: abcdef1234\n'] }));
+    const lines = [];
+    expect(run(['--local-review', '925'], { cwd: dir, env: { OGHAM_REVIEW_COVERS_DATA: file }, log: (l) => lines.push(l) })).toBe(1);
+    expect(lines.join('\n')).toContain('Notes: grimoire-notes');
+    expect(lines.join('\n')).not.toContain('the marker');
+  });
+
   // No number, no check.
   it('asks for a pull request number', () => {
     const lines = [];
