@@ -68,6 +68,7 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 | cs-25 | **An effect is for a system outside React** (a subscription, the network, a timer). Not for a value derived from props or state, and not to pass data between components | Derived state in an effect renders twice and goes out of step |
 | cs-26 | **No `eslint-disable` of a hooks rule** without a comment that says why the rule is wrong here | 34 exist today; each is a possible stale value |
 | cs-27 | **A screen composes the listed components** (`06`, Components) and never rebuilds one | The project's own rule; said here so the reviewer cites one id |
+| cs-40 | **A screen part touched for any reason reads the viewer value** (`useViewer`, `src/app/playerView.ts`: sees as GM, acts as, reads as, the store's user) instead of its own GM check, `player ?? user.id` or `storeUser` (ap5-10; no sweep) | Each part working out who is looking on its own got the GM's view as a player wrong (#1071) |
 
 ## Database
 

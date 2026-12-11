@@ -38,3 +38,34 @@ export function useSeesAsGm(user: CurrentUser, campaignId: string): boolean {
   const view = usePlayerView();
   return isGm(user, campaignId) && view === null;
 }
+
+/**
+ * Who is looking at a screen part, answered in one place (ap5-10): what it shows, whose acts run, whose characters
+ * count as "mine", and whom the campaign store reads for. A screen part touched for any reason reads this instead of
+ * its own GM check (docs/12, cs-40).
+ */
+export interface Viewer {
+  /** The screen shows what the GM sees: the GM, but not inside his view as a player (pg32-3); `useSeesAsGm`. */
+  seesAsGm: boolean;
+  /** Whose acts run: the signed-in user, always. The GM's acts in his view still run as his, through `can()`. */
+  actsAs: CurrentUser;
+  /** Whose characters count as "mine": the player whose view it is, else the signed-in user. */
+  readsAs: string;
+  /** The user the campaign store reads for: a player on their own screen; null for the GM and inside his view. */
+  storeUser: string | null;
+}
+
+/**
+ * The viewer value. `player` is the user id of the player whose view the GM is looking through, passed by the host as
+ * a prop until the view's context carries it (ap5-10: the context's provider is not changed in #1089).
+ */
+export function useViewer(user: CurrentUser, campaignId: string, player?: string): Viewer {
+  const seesAsGm = useSeesAsGm(user, campaignId);
+  const inView = usePlayerView() !== null || player !== undefined;
+  return {
+    seesAsGm,
+    actsAs: user,
+    readsAs: player ?? user.id,
+    storeUser: isGm(user, campaignId) || inView ? null : user.id,
+  };
+}
