@@ -27,6 +27,12 @@ export interface HeldThing {
   name: string;
   /** A whole number of 1 or more (1 when the pack leaves it out). */
   qty: number;
+  /**
+   * The single pieces a send carries, when that isn't `qty` (KG-6, P-7; 07 items: "A `qty` counts bundles"): the line's
+   * `units` (a whole number of 1 or more, which wins), else `qty` times the item's `bundle`. Left out when it is `qty`;
+   * her row's words keep the pack's `qty` (`heldThingWords`).
+   */
+  pieces?: number;
   /** The book's note ("On a cord at her neck"); null when none. */
   note: string | null;
   libraryEntryId: string | null;
@@ -157,7 +163,7 @@ export function personOf<T extends HoldsEntry>(entries: readonly T[], personId: 
 /**
  * What she carries (dg-10, dg-15): each `holds` line's item (`itemId` in her own pack only; `itemRef` with its pack
  * dropped, as a shop's stock line, found in her own pack first and then in the packs' order); `qty` a whole number of 1 or more, else 1 (the
- * checker warns); the book's `note`. A line whose item no attached pack has, or that names none, is counted. The same
+ * checker warns), and the single pieces it sends (`pieces`, KG-6); the book's `note`. A line whose item no attached pack has, or that names none, is counted. The same
  * item twice on her is one thing, the first line kept. A line in the hoard's shape is her coin or a priced lump
  * (`treasure`, EB1), never counted. Null when she holds nothing.
  */
@@ -196,7 +202,11 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     const qty = isObject(line) && Number.isInteger(line.qty) && (line.qty as number) >= 1 ? (line.qty as number) : 1;
     const note = isObject(line) ? text(line.note) : '';
     const magic = isObject(line) ? magicItemOf(line) : null;
-    things.push({ key, itemId: id, name: text(found.name) || id, qty, note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}) });
+    // KG-6 (P-7): `units` are single pieces and win; else `qty` counts whole bundles of the item.
+    const units = isObject(line) && whole(line.units) && line.units >= 1 ? line.units : null;
+    const bundle = isObject(found.data) && whole(found.data.bundle) && found.data.bundle > 1 ? found.data.bundle : 1;
+    const pieces = units ?? qty * bundle;
+    things.push({ key, itemId: id, name: text(found.name) || id, qty, ...(pieces !== qty ? { pieces } : {}), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}) });
   }
   return { personId: person.packEntryId, things, treasure, missing };
 }
@@ -335,7 +345,11 @@ export function heldSendOf(rows: readonly HeldThing[]): { things: FindThing[]; c
   const coins: Record<string, number> = {};
   for (const row of rows) {
     if (row.treasure === 'coin') for (const [key, amount] of Object.entries(row.coins ?? {})) coins[key] = (coins[key] ?? 0) + amount;
-    else things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty: row.qty } : { name: row.name, qty: row.qty });
+    else {
+      // In single pieces (KG-6, P-7): a bundle's `qty` times its `bundle`, or the line's `units`.
+      const qty = row.pieces ?? row.qty;
+      things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty } : { name: row.name, qty });
+    }
   }
   return { things, coins, rows: rows.map((r) => r.key) };
 }

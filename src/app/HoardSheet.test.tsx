@@ -106,7 +106,7 @@ describe("the setting a hoard reads", () => {
   // Purpose (KG-6, P-7): the setting tells the hoard each item's bundle, by its bare id and by the setting's "<meta.id>:
   // <id>", so a find of one bundle of ten reed arrows sends ten; an item with no bundle, or one that isn't a whole
   // number over 1, counts one.
-  it.fails("tells the hoard each item's bundle", () => {
+  it("tells the hoard each item's bundle", () => {
     const arrows = { packId: 'pack-isle', kind: 'item' as const, packEntryId: 'reed-arrow', name: 'Arrow', data: { bundle: 10 }, entryId: 'row-reed-arrow' };
     const odd = { packId: 'pack-isle', kind: 'item' as const, packEntryId: 'odd-bundle', name: 'Odd bundle', data: { bundle: 2.5 }, entryId: 'row-odd' };
     const setting = hoardSettingOf([arrows, odd], [], [{ packId: 'pack-isle', refId: 'saltwick' }]) as ReturnType<typeof hoardSettingOf> & { bundles: ReadonlyMap<string, number> };

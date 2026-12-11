@@ -490,7 +490,7 @@ describe('Send all (FX3-11; fx3-12, fx3-14, elb-8)', () => {
 describe('her held bundles (KG-6, P-7)', () => {
   // Purpose: a held line's `qty` of a bundled item sends `qty × bundle` single pieces, its `units` that many (units wins
   // over qty), a bundle of 1 its `qty`, and a `qty` of 0 one bundle; her row keeps the pack's words, with no "×10".
-  it.fails('sends a held bundle as its single pieces', () => {
+  it('sends a held bundle as its single pieces', () => {
     const arrows: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'reed-arrow', name: 'Reed arrows', data: { bundle: 10 }, entryId: 'lib-reed-arrow' };
     const rope: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'rope', name: 'Rope', data: { bundle: 1 }, entryId: 'lib-rope' };
     const sent = (line: Record<string, unknown>) => {
@@ -509,7 +509,7 @@ describe('her held bundles (KG-6, P-7)', () => {
 
   // Purpose (messy data): beside her coin in a key the setting doesn't list ("7 zz"), her bundle still sends ten and no
   // coin goes; a holding with nothing to carry (no lines, or only an item no pack has) sends nothing.
-  it.fails('reads her messy holdings: a coin the setting lacks, nothing to carry', () => {
+  it('reads her messy holdings: a coin the setting lacks, nothing to carry', () => {
     const arrows: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'reed-arrow', name: 'Reed arrows', data: { bundle: 10 }, entryId: 'lib-reed-arrow' };
     const herons = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' }];
     const holds = personHolds(sedge([{ itemId: 'reed-arrow' }, { text: 'A pouch of odd coin', coins: { zz: 7 } }]), [arrows], ORDER)!;
