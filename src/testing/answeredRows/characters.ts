@@ -6,6 +6,9 @@ import type { CarrierRef } from '../../modules/inventory/inventory.ts';
 import { editCharacter, type CharacterRef } from '../../modules/characters/commands.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
+import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
+import { giveLevel } from '../../modules/characters/levelUpData.ts';
+import { allowTraining, askTraining, notYetTraining } from '../../modules/characters/levelUpData.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, removeStatus, setStatusTime, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -135,4 +138,41 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     const light = wrenLight(w, { line_id: torch.id, type_id: 'rushlight', name: 'Rushlight', lit_at: 0, burn_seconds: 3600, full_seconds: 3600, consumed: true });
     return { character: wrenForStatus(w), light, option: optionOf(lamp, 'Eel-oil lamp', eelLamp) };
   }),
+  // Foes' XP added at an encounter card's close (LU13, #1090): the line it made; its Undo takes the line out.
+  rowCase("the GM adds the foes' XP to party XP", addToPartyXp, 'gm', (w) => ({ campaignId: w.campaignId, source: 'foes', amount: 70, what: 'Bog lurker ×2', from: { kind: 'encounter', ref: 'encounter-1' } })),
+  // Party XP shared out (LU4, #827): the first record it wrote; its Undo takes every character's XP and every line back.
+  rowCase('the GM shares party XP out', shareOutPartyXp, 'gm', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { classes: [{ classRef: 'lantern-warden', level: 1, xp: 40 }] });
+    w.fake.tables.party_xp_lines.push({
+      id: 'party-xp-1', campaign_id: w.campaignId, source: 'foes', amount: 35, what: 'Bog lurker', from_kind: null, from_ref: null, shared_in: null, removed: false, undone: false, version: 1,
+      created_by: null, created_at: '2026-12-11T05:00:00Z',
+    });
+    return { campaignId: w.campaignId, lineIds: ['party-xp-1'], shares: [{ actorId: w.wrenId, gains: [35], parts: { bonuses: [] } }] };
+  }),
+  // The GM's XP (LU6, #829): to a character, the first character it raised; into party XP, its line.
+  rowCase('the GM gives a character XP', giveXp, 'gm', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { classes: [{ classRef: 'lantern-warden', level: 1, xp: 40 }] });
+    return { campaignId: w.campaignId, to: 'characters' as const, gives: [{ actorId: w.wrenId, gains: [150] }] };
+  }),
+  rowCase('the GM gives XP into party XP', giveXp, 'gm', (w) => ({ campaignId: w.campaignId, to: 'party' as const, amount: 150, what: 'Held the keep door' })),
+  // A level the GM gave (LU9, #831): its given level's row.
+  rowCase('the GM gives a character a level', giveLevel, 'gm', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lantern-warden', level: 1, xp: 40 }] });
+    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, classIndex: 0, level: 2, reason: 'Held the keep door', gains: [160] };
+  }),
+  // Training (LU10, #832): the ask's training row; the GM's Allow on that row; Not yet on its request's row.
+  rowCase('the player asks the GM to train Wren alone', askTraining, 'player', (w) => ({ character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, weeks: 2, cost: {}, text: 'Wren asks to train for level 2' })),
+  rowCase('the GM allows Wren’s training', allowTraining, 'gm', (w) => ({ training: askedTraining(w) })),
+  rowCase('the GM says Not yet to Wren’s training', notYetTraining, 'gm', (w) => ({ training: askedTraining(w) })),
 ];
+
+/** Wren's training asked for, waiting on the GM: its row and its request, as ask_training writes them. */
+function askedTraining(w: RowWorld) {
+  const id = 'training-wren';
+  w.fake.tables.requests.push({
+    id: 'request-training-wren', campaign_id: w.campaignId, expedition_id: null, group_number: null, requester_id: w.player.id, actor_id: w.wrenId, kind: 'training', direction: 'playerAsks', text: '', cost_text: '',
+    prompt: { training: id, level: 2, weeks: 2, cost: {}, mentor: null, mentorName: null }, entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: w.player.id, created_at: '2026-12-11T08:00:00Z',
+  });
+  w.fake.tables.trainings.push({ id, campaign_id: w.campaignId, actor_id: w.wrenId, level: 2, mentor_id: null, mentor_name: null, weeks: 2, cost: {}, started_clock: null, state: 'asked', request_id: 'request-training-wren', undone: false, version: 1, created_by: w.player.id, created_at: '2026-12-11T08:00:00Z' });
+  return { id, campaignId: w.campaignId, version: 1 };
+}

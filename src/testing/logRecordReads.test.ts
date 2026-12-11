@@ -5,13 +5,16 @@ import { describe, expect, it } from 'vitest';
 import { describeEntry, groupEntries } from '../core/events.ts';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { playerReads, type LogRecordRow } from './logRecordParts.ts';
+import { XP_GIVE_INTO_PARTY } from './logRecordTableLevelUp.ts';
 import eventsSource from '../core/events.ts?raw';
 
 /**
  * The case labels of describeEntry's main switch, read from its source: the `case` lines at the switch's own depth,
  * from `switch (main.type) {` to the switch's closing brace (a switch nested in a case is deeper, and not read).
  */
-function switchLabels(source: string): string[] {
+function switchLabels(rawSource: string): string[] {
+  // A Windows checkout has \r\n line ends; the markers below use \n.
+  const source = rawSource.replace(/\r\n/g, '\n');
   const start = source.indexOf('export function describeEntry(');
   const open = start < 0 ? -1 : source.indexOf('\n  switch (main.type) {\n', start);
   const close = open < 0 ? -1 : source.indexOf('\n  }\n', open);
@@ -67,7 +70,7 @@ describe('the log’s record', () => {
     expect(gaps).toEqual({
       missing: [],
       unknown: [],
-      givenByModule: ['message.send', 'message.close', 'message.read'],
+      givenByModule: ['message.send', 'message.close', 'message.read', 'xp.addToParty', 'xp.editPartyLine', 'xp.removePartyLine', 'xp.shareOut', 'xp.give', 'level.give'],
       inBoth: [],
       fallbacks: 1,
     });
@@ -80,6 +83,13 @@ describe('the log’s record', () => {
     const [entry] = entries;
     expect(entry!.main.type).toBe(label);
     expect(describeEntry(entry!, row.names, registry)).toBe(row.sentence);
+  });
+
+  // Purpose (LU6, lu-29; review of PR 1049, nit 7): xp.give's branch into party XP reads its own sentence, which the
+  // one row a label of the table above cannot hold.
+  it('reads xp.give into party XP', () => {
+    const [entry] = groupEntries(XP_GIVE_INTO_PARTY.events);
+    expect(describeEntry(entry!, XP_GIVE_INTO_PARTY.names, registry)).toBe(XP_GIVE_INTO_PARTY.sentence);
   });
 });
 
@@ -106,6 +116,11 @@ describe('the record’s label check', () => {
   it('reads the main switch’s labels and none of a nested switch', () => {
     // The check must see every case, falling through or not, and never mistake an inner case for one.
     expect(switchLabels(source)).toEqual(['lamp.light', 'lamp.douse']);
+  });
+
+  it('reads the same labels from a source with Windows line ends', () => {
+    // A checkout on Windows has \r\n; the reader must not lose the switch there.
+    expect(switchLabels(source.replace(/\n/g, '\r\n'))).toEqual(['lamp.light', 'lamp.douse']);
   });
 
   it('finds a label with no row', () => {

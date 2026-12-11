@@ -9,7 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import { bonusWords } from '../modules/characters/hp.ts';
 import { hpSegments } from '../modules/characters/play.ts';
 import { ringArc } from '../modules/expedition/statusLook.ts';
-import { StatusIcon } from '../ui/icons.tsx';
+import { Icon, StatusIcon, type IconName } from '../ui/icons.tsx';
 import { HpBar } from '../ui/parts.tsx';
 import { StatusRingMark } from '../ui/StatusRing.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -43,6 +43,8 @@ export function PartyCircle({
   statuses,
   label,
   onOpen,
+  toggle,
+  icon,
 }: {
   db: Db;
   campaignId: string;
@@ -61,6 +63,17 @@ export function PartyCircle({
   /** What a screen reader hears for the whole circle. */
   label: string;
   onOpen: () => void;
+  /**
+   * Variant **toggle** (LU4, #827; page 75, 75-B2): the circle as an on-off button (Who shares). Chosen: the 2 px
+   * selected edge and a tick on the badge; left out: a dashed edge and the name muted. `words` under the name ("Full
+   * share", "No share: a hireling"); `onOpen` toggles. Pressed for a screen reader when chosen.
+   */
+  toggle?: { chosen: boolean; words: string };
+  /**
+   * Variant **icon** (LU6, #829; page 75, 75-G2, P5): a symbol in the disc in place of a portrait or initials (Give to's
+   * Party XP, the sack). With `toggle`, as any toggle.
+   */
+  icon?: IconName;
 }) {
   const bar = hp ? hpSegments(hp.current, hp.max) : null;
   const fills = bar?.fills ?? [];
@@ -69,11 +82,23 @@ export function PartyCircle({
   const arc = light ? ringArc(light.fraction, RING_BOX, RING_STROKE) : null;
   const step = nameStep(name);
   return (
-    <button type="button" className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}`} onClick={onOpen} aria-label={label}>
+    <button
+      type="button"
+      className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}${toggle ? ` party-circle--toggle${toggle.chosen ? '' : ' party-circle--out'}` : ''}`}
+      onClick={onOpen}
+      aria-label={label}
+      aria-pressed={toggle ? toggle.chosen : undefined}
+    >
       <span className="party-circle__mark" aria-hidden="true">
         {light && <span className="party-circle__halo" />}
         <span className="party-circle__disc">
-          <Portrait db={db} campaignId={campaignId} assetId={portraitAssetId} name={name} initials={initials} size="large" />
+          {icon ? (
+            <span className="portrait portrait--large party-circle__icon">
+              <Icon name={icon} size={28} />
+            </span>
+          ) : (
+            <Portrait db={db} campaignId={campaignId} assetId={portraitAssetId} name={name} initials={initials} size="large" />
+          )}
         </span>
         {arc && (
           <svg className="party-circle__ring" viewBox={`0 0 ${RING_BOX} ${RING_BOX}`}>
@@ -86,6 +111,11 @@ export function PartyCircle({
             <StatusIcon name="flame" size={16} />
           </span>
         )}
+        {toggle?.chosen && (
+          <span className="party-circle__badge party-circle__badge--tick">
+            <Icon name="check-mark" size={16} />
+          </span>
+        )}
       </span>
       {/* The whole name, wrapping, never cut; a long one a size smaller (FX2-16; page 72, D1 and P4). */}
       <span className={`party-circle__name${step === 'plain' ? '' : ` party-circle__name--${step}`}`} aria-hidden="true">
@@ -93,6 +123,11 @@ export function PartyCircle({
       </span>
       {/* The figures at the place's foot, so the places of one rank end on one line whatever their names do. */}
       <span className="party-circle__foot">
+        {toggle && (
+          <span className="party-circle__line party-circle__share" aria-hidden="true">
+            {toggle.words}
+          </span>
+        )}
         {hp && (
           <span className="party-circle__hp" aria-hidden="true">
             <span>

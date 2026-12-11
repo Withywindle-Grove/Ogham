@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+// The level-up preview's screen (the level-up loop, LU11, #833; Seam 3; page 75, frames 75-E1, E2, E3 and RA). An
+// invented class and setting only (hard rule 2). In plain words:
+//   1. 75-E1: the sheet for Wren at level 4: the roll on the average and saying so, What changes as a book table with
+//      its source, a New ability and a Changed one each with Read, one choice to make, and the foot saying what is
+//      left; Confirm stays tappable and says what is left.
+//   2. 75-E2: the roll typed and the knack picked in creation's picker: the hit points follow the roll, the choice row
+//      keeps the pick and reads Change, the foot says Ready, and Confirm says it comes next.
+//   3. 75-E3: a set gain (no roll, and why), the score's modifier stopping as a What changes row, nothing to choose.
+//   4. Read on an ability opens its words in a pop-up of its own; Read your class's level rules opens the class.
+//   5. Two levels waiting give two previews in turn; closing keeps the level waiting (nothing is handed on).
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { LevelUpPreview, type LevelUpCharacter } from './LevelUpPreview.tsx';
+
+afterEach(cleanup);
+
+const entry = (kind: string, data: Record<string, unknown>) => ({ kind, packId: 'fen', packEntryId: String(data.id), name: String(data.name ?? data.id), data });
+
+const WARDEN = {
+  id: 'lantern-warden',
+  name: 'Lantern Warden',
+  hitDie: 'd6',
+  source: 'p. 20',
+  progression: [
+    { level: 1, hitDice: '1d6', attack: 0 },
+    { level: 3, hitDice: '3d6', attack: 2 },
+    { level: 4, hitDice: '4d6', attack: 3 },
+    { level: 5, hitDice: '5d6', attack: 3 },
+    { level: 9, hitDice: '9d6', attack: 5 },
+    { level: 10, hitDice: '9d6+2', attack: 5, hpGain: { fixed: 2, addCon: false } },
+  ],
+  abilities: [
+    { name: 'Beacon call', fromLevel: 4, uses: { count: 1, per: 'day' }, notes: 'Your lantern’s light reaches twice as far for a turn.' },
+    { name: 'Hark', notes: 'When wading.', byLevel: [{ level: 1, chance: '6+ on d6' }, { level: 4, chance: '5+ on d6' }] },
+  ],
+};
+
+function settingWith(klass: Record<string, unknown> = WARDEN): CampaignSetting {
+  return {
+    all: [
+      entry('class', klass),
+      entry('hook', { id: 'fill-level', kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['hitDice', 'attack'] }),
+      entry('hook', { id: 'fill-mods', kind: 'fill', when: 'abilityScoreChanged', from: 'abilityModifiers' }),
+      entry('traitList', { id: 'fen-knack', name: 'Fen knack', atLevels: [1, 4, 8], forClasses: ['lantern-warden'], entries: [{ id: 'reed-step', name: 'Reed-step', blurb: 'Walk the soft fen at full speed.' }, { id: 'eel-grip', name: 'Eel grip', blurb: 'Hold what slips.' }] }),
+    ],
+    rulesSets: [{ id: 'fen-rules', abilityModifiers: { GRT: [{ range: '3-12', hp: 0 }, { range: '13-18', hp: 1 }] }, abilities: [{ key: 'GRT', name: 'Grit', short: 'GRT' }] }],
+    packs: [{ packId: 'fen', shortName: 'Fen Almanac', name: 'Fen Almanac' }],
+    items: [],
+    ruleGroups: [],
+    patches: [],
+    choices: {},
+  } as unknown as CampaignSetting;
+}
+
+const wren = (over: Partial<LevelUpCharacter> = {}): LevelUpCharacter => ({ name: 'Wren', level: 3, hpMax: 22, fields: {}, creation: {}, classRef: 'lantern-warden', raceRef: null, spellBook: [], ...over });
+
+function open({ setting = settingWith(), character = wren(), levels = [4], onConfirm }: { setting?: CampaignSetting; character?: LevelUpCharacter; levels?: number[]; onConfirm?: (level: number) => void } = {}) {
+  const onClose = vi.fn();
+  render(
+    <ToastHost>
+      <LevelUpPreview setting={setting} character={character} levels={levels} onClose={onClose} {...(onConfirm ? { onConfirm: (level: number) => onConfirm(level) } : {})} />
+    </ToastHost>,
+  );
+  return { onClose };
+}
+
+describe('the level-up preview (75-E1 to E3)', () => {
+  // Purpose (stories 56, 57, 59 to 61, 66; 75-E1, RA): everything level 4 brings on one sheet, and Confirm says what is left.
+  it('draws E1: the roll on the average, What changes, New and Changed, one choice, the foot', async () => {
+    const user = userEvent.setup();
+    open();
+    const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
+    expect(within(sheet).getByRole('textbox', { name: 'Hit points rolled' })).toHaveProperty('value', '3');
+    expect(within(sheet).getByText(/^Average\. Type what you rolled\./)).toBeTruthy();
+    expect(within(sheet).getByText('Hit points 22 → 25')).toBeTruthy();
+    const table = within(sheet).getByRole('table', { name: 'What changes at level 4' });
+    expect(within(table).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['Hit dice3d64d6', 'Attack23']);
+    expect(within(sheet).getByText('From your setting: Fen Almanac, p. 20')).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Read Beacon call' })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Read Hark' })).toBeTruthy();
+    expect(within(sheet).getByText('6+ on d6 → 5+ on d6')).toBeTruthy();
+    expect(within(sheet).getByText('0 of 1 made')).toBeTruthy();
+    expect(within(sheet).getByText('Pick 1 of 2. You pick at levels 1, 4 and 8')).toBeTruthy();
+    expect(within(sheet).getByText('Still to do: your roll and 1 choice')).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    expect(await screen.findByRole('dialog', { name: 'Not ready yet' })).toBeTruthy();
+  });
+
+  // Purpose (stories 57, 63, 66; 75-E2): the roll typed and the choice made in creation's picker; the foot says Ready.
+  it('draws E2: the roll typed, the knack picked and kept, Ready, and Confirm comes next', async () => {
+    const user = userEvent.setup();
+    open();
+    const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
+    await user.click(within(sheet).getByRole('button', { name: 'Lower Hit points rolled' }));
+    expect(within(sheet).getByText('Hit points 22 → 24')).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Fen knack, choose' }));
+    const picker = screen.getByRole('dialog', { name: 'Fen knack' });
+    await user.click(within(picker).getByRole('checkbox', { name: /Reed-step/ }));
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog', { name: 'Fen knack' })).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'Fen knack: Reed-step, change' })).toBeTruthy();
+    expect(within(sheet).getByText('1 of 1 made')).toBeTruthy();
+    expect(within(sheet).getByText('Ready')).toBeTruthy();
+    // The pick is kept when the picker opens again.
+    await user.click(within(sheet).getByRole('button', { name: 'Fen knack: Reed-step, change' }));
+    expect(within(screen.getByRole('dialog', { name: 'Fen knack' })).getByRole('checkbox', { name: /Reed-step/ }).getAttribute('aria-checked')).toBe('true');
+    await user.click(within(screen.getByRole('dialog', { name: 'Fen knack' })).getByRole('button', { name: 'Done' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    expect(await screen.findByRole('dialog', { name: 'Confirm comes next' })).toBeTruthy();
+  });
+
+  // Purpose (story 58; E44, 75-E3): a set gain needs no roll and says why; the score's modifier stops; nothing to choose.
+  it('draws E3: a set gain, the modifier stopping, nothing to choose', () => {
+    open({ character: wren({ level: 9, hpMax: 41, fields: { GRT: 14 } }), levels: [10] });
+    const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 10' });
+    expect(within(sheet).queryByRole('textbox', { name: 'Hit points rolled' })).toBeNull();
+    expect(within(sheet).getByText('+2 hit points, no roll: from level 10 your class gains a set number. Hit points 41 → 43')).toBeTruthy();
+    expect(within(sheet).getByText('Nothing to choose at level 10.')).toBeTruthy();
+    expect(within(sheet).getByText('none at this level')).toBeTruthy();
+    expect(within(sheet).getByText('Ready')).toBeTruthy();
+  });
+
+  // Purpose (stories 61, 62; lu-21): Read opens the ability's words; the class's level rules are one tap away.
+  it('opens Read and the class’s level rules in their own pop-ups', async () => {
+    const user = userEvent.setup();
+    open();
+    const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
+    await user.click(within(sheet).getByRole('button', { name: 'Read Beacon call' }));
+    const read = screen.getByRole('dialog', { name: 'Beacon call' });
+    expect(within(read).getByText('Your lantern’s light reaches twice as far for a turn.')).toBeTruthy();
+    expect(within(read).getByText('1 use, back each day.')).toBeTruthy();
+    await user.click(within(read).getByRole('button', { name: /Close/ }));
+    await user.click(within(sheet).getByRole('button', { name: 'Read your class’s level rules ›' }));
+    expect(await screen.findByRole('dialog', { name: 'Lantern Warden' })).toBeTruthy();
+  });
+
+  // Purpose (stories 67, 69): two levels waiting give two previews in turn; closing hands nothing on.
+  it('gives a second preview after the first is confirmed, and closing hands nothing on', async () => {
+    const user = userEvent.setup();
+    const confirmed: number[] = [];
+    const { onClose } = open({ character: wren({ xp: 0 } as Partial<LevelUpCharacter>), levels: [4, 5], onConfirm: (level) => confirmed.push(level) });
+    const first = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
+    await user.click(within(first).getByRole('button', { name: 'Raise Hit points rolled' }));
+    await user.click(within(first).getByRole('button', { name: 'Fen knack, choose' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Fen knack' })).getByRole('checkbox', { name: /Eel grip/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Fen knack' })).getByRole('button', { name: 'Done' }));
+    await user.click(within(first).getByRole('button', { name: 'Confirm level 4' }));
+    expect(confirmed).toEqual([4]);
+    const second = await screen.findByRole('dialog', { name: 'Wren reaches level 5' });
+    expect(within(second).getByText('Still to do: your roll')).toBeTruthy();
+    await user.click(within(second).getByRole('button', { name: /Close/ }));
+    expect(onClose).toHaveBeenCalled();
+    expect(confirmed).toEqual([4]);
+  });
+});

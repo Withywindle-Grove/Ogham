@@ -1,0 +1,63 @@
+/* Foes' XP (LU13; page 86, 86-A2 to A4, 86-P1): its parts 12 px apart, as the Party XP pop-up's; the pack's own words in
+   italic; each foe's XP each, and a dice count's average line, quiet under it. */
+.foes-xp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.foes-xp__foe {
+  display: flex;
+  flex-direction: column;
+}
+
+.foes-xp__each,
+.foes-xp__quiet {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.foes-xp__quiet {
+  margin: 0;
+}
+
+.foes-xp__rule {
+  font-style: italic;
+}
+
+/* How many: the stepper at the column's start (86-A2), its average line wrapping under it rather than widening the table. */
+.foes-xp__table td:nth-child(2) {
+  text-align: start;
+  white-space: normal;
+}
+
+.foes-xp__table .average-stepper__line {
+  max-inline-size: calc(var(--space-8) * 3);
+}
+
+/* On a phone (86-P1) the table keeps its three columns: a long foe's name breaks between syllables, and the stepper's
+   parts sit closer, its box as wide as three digits, so a seven-digit row's XP still shows whole at 375 px (86-A4). */
+.foes-xp {
+  container-type: inline-size;
+}
+
+@container (max-width: 26em) {
+  .foes-xp__foe {
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .foes-xp__table .typed-stepper {
+    gap: var(--space-1);
+  }
+
+  .foes-xp__table .typed-stepper__input {
+    inline-size: calc(var(--space-7) + var(--space-2));
+  }
+}
+
+/* No XP at the start, Add N XP at the end, on one row (86-A2; 86-P1 on a phone). */
+.dialog__actions.foes-xp__foot {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}

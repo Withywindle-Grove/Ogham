@@ -2124,6 +2124,171 @@ if (p1Page && p1Head) {
     Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_current: 0 });
     if (downFlag === 'alone') for (const s of world.tables.character_statuses) if (s.actor_id === p1Id) s.ended_at = 0;
   }
+  // &partyXp=1|messy (LU3, #826; frames 75-A1, A2): party XP waiting, 55 from a bog lurker and a hidden shrine (a source
+  // the pack adds), a silver chalice carried and not counted yet, and the pack's words with their page; `messy`: 99,999
+  // XP from a long-named foe, and a long-named treasure.
+  const partyXpFlag = new URLSearchParams(window.location.search).get('partyXp');
+  if (partyXpFlag === '1' || partyXpFlag === 'messy') {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const campaignId = actor.campaign_id;
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
+    const data = rules.data as Record<string, unknown>;
+    rules.data = {
+      ...data,
+      xp: { ...(data.xp as Record<string, unknown> | undefined), sources: [{ id: 'exploration', name: 'Exploration' }], treasure: { perGp: 1 } },
+      levelUp: { gates: [{ kind: 'place', note: 'Experience is won by those who come home alive. Treasure is counted when it is brought to safety, and only once.', source: 'p. 31' }] },
+      encumbrance: { ...(data.encumbrance as Record<string, unknown> | undefined), treasureWeights: { treasure: 1 } },
+    };
+    const xp = (n: number, source: string, amount: number, what: string) => ({
+      id: `party-xp-${n}`, campaign_id: campaignId, source, amount, what, from_kind: null, from_ref: null, shared_in: null, removed: false, undone: false, version: 1, created_by: gm, created_at: `2026-12-11T05:0${n}:00Z`,
+    });
+    world.tables.party_xp_lines.push(
+      ...(partyXpFlag === 'messy'
+        ? [xp(1, 'foes', 99999, 'The drowned king of the long reed marches and all of his eel-bitten court')]
+        : [xp(1, 'foes', 35, 'Bog lurker'), xp(2, 'exploration', 20, 'The hidden shrine')]),
+    );
+    world.tables.inventory_lines.push({
+      id: 'p1-chalice', campaign_id: campaignId, actor_id: p1Id, location_id: null, library_entry_id: null,
+      name: partyXpFlag === 'messy' ? 'The silver chalice of the lantern wardens of the far reed marches' : 'Silver chalice',
+      category: 'treasure', weight_coin: 10, slots: null, stack: null, qty: 1, container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '',
+      item_data: { value: { gp: 50 } }, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false, charges_used: 0, spent_shown: false,
+      pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, version: 1, base_armour_id: null, needs_fuel: false, fuel_left_seconds: null, mode_id: null,
+      identified: true, appears_as: '', noticed: '', revealed_fields: [], created_at: '2026-12-11T05:00:00Z',
+    });
+  }
+  // &lastShare=1|messy (LU13, #1090; page 86, 86-C1 to C4, P2, P3): the character's last share-out, +77 on Day 14 in
+  // Brindle (with &partyXp=1, under Party XP, 86-C1; alone, Party XP at 0, 86-C2); `messy` (86-C4): +1,248,820 with a long
+  // day and place. Invented names.
+  const lastShareFlag = new URLSearchParams(window.location.search).get('lastShare');
+  if (lastShareFlag === '1' || lastShareFlag === 'messy') {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const messy = lastShareFlag === 'messy';
+    world.tables.xp_shares.push({
+      id: 'p1-share-1', campaign_id: actor.campaign_id, share_out: 'p1-share-out-1', actor_id: p1Id, given: messy ? 1248820 : 77,
+      parts: messy
+        ? { sources: [{ source: 'foes', amount: 1248750 }, { source: 'treasure', amount: 70 }], bonuses: [], capLost: 0, trainingLost: 0, when: '3 Reedmonth, spring, in Brindle-under-the-Long-Reed-Marches' }
+        : { sources: [{ source: 'foes', amount: 70 }], bonuses: [{ name: 'Prime requisite', amount: 7 }], capLost: 0, trainingLost: 0, when: 'Day 14, in Brindle' },
+      undone: false, version: 1, created_by: gm, created_at: '2026-12-11T06:00:00Z', updated_at: '2026-12-11T06:00:00Z',
+    });
+  }
+  // &levelUp=ready|gated|downtime|given|messy (LU9, #831; page 75, 75-C1 to C3, G4): the character has the XP for
+  // level 4 (6,457 of 6,000). `ready`: no gate (75-C2); `gated`: downtime and training in an adventure (75-C1);
+  // `downtime`: the same in downtime (75-C3); `given`: the GM gave level 4 (75-G4); `messy`: 999,999 XP, a long
+  // training name and long words. Invented words only.
+  const levelUpFlag = new URLSearchParams(window.location.search).get('levelUp');
+  if (levelUpFlag) {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const messy = levelUpFlag === 'messy';
+    actor.classes = [{ ...((actor.classes as Record<string, unknown>[])[0] ?? {}), xp: messy ? 999999 : levelUpFlag === 'given' ? 6000 : 6457 }];
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
+    const training = {
+      kind: 'requirement', id: 'training', name: messy ? 'Training under a lantern-keeper of the far reed marches' : 'Training', weeks: { set: 3 }, alone: { weeksTimes: 2, costTimes: 1 },
+      note: messy ? 'No warden rises a level untrained. Each must spend a week or more under a mentor of higher level who keeps a lantern on the long reed road, or train alone for twice as long and twice the bruises.' : 'No warden rises a level untrained. Each must spend a week or more under a mentor of higher level, or train alone for longer.',
+      source: 'p. 44',
+    };
+    rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: levelUpFlag === 'ready' ? [] : [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }, training] } };
+    Object.assign(world.tables.campaigns.find((c) => c.id === actor.campaign_id)!, { mode: levelUpFlag === 'downtime' ? 'downtime' : 'adventure' });
+    if (levelUpFlag === 'given') {
+      world.tables.given_levels.push({ id: 'p1-given-4', campaign_id: actor.campaign_id, actor_id: p1Id, class_index: 0, level: 4, reason: 'At the keep’s door', undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z' });
+    }
+  }
+  // &levelUp=preview|previewset|previewmessy (LU11, #833; page 75, 75-E1 to E3, P2): ready for level 4 with no gate, and
+  // the Warden's level 4 brings something to show: a row with new hit dice, attack and saves, Beacon call (New), Hark's
+  // chance (Changed) and a Fen knack pick (`atLevels`). `previewset`: level 4 gains a set 2 hit points, no roll, and
+  // nothing to choose (E3);
+  // `previewmessy`: a long-named new ability, and 12 What changes rows. Invented names and figures.
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy') {
+    const messy = levelUpFlag === 'previewmessy';
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
+    rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: [] } };
+    const warden = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
+    const data = warden.data as Record<string, unknown>;
+    const rows = data.progression as Record<string, unknown>[];
+    const row4 = {
+      level: 4, hitDice: '4d8', attack: 2, saves: { mire: 10, drown: 11, fever: 12, wisp: 13, barrow: 14 },
+      ...(levelUpFlag === 'previewset' ? { hpGain: { fixed: 2, addCon: false } } : {}),
+    };
+    const longName = 'The Lady of the Lanterns’ long-reaching beacon over the drowned stone';
+    warden.data = {
+      ...data,
+      progression: [...rows, row4],
+      // Messy: a long title at level 4 and four class skills that rise, so What changes has 12 rows.
+      ...(messy
+        ? {
+            levelTitles: [...(data.levelTitles as string[]), 'Lantern-keeper of the far reed marches'],
+            skills: { die: 'd6', names: { WL: 'Wade the long reed beds by night', HL: 'Hood a lantern', RF: 'Read fen signs', TR: 'Trim a wick' }, byLevel: [{ level: 1, WL: 1, HL: 1, RF: 1, TR: 1 }, { level: 4, WL: 2, HL: 2, RF: 2, TR: 2 }] },
+          }
+        : {}),
+      abilities: [
+        ...(data.abilities as unknown[]),
+        { name: messy ? longName : 'Beacon call', fromLevel: 4, uses: { count: 1, per: 'day' }, notes: 'Your lantern’s light reaches twice as far for a turn.' },
+        { name: 'Hark', notes: 'When wading.', byLevel: [{ level: 1, chance: '6+ on d6' }, { level: 4, chance: '5+ on d6' }] },
+      ],
+    };
+    if (levelUpFlag !== 'previewset') world.tables.library_entries.push({
+      id: 'entry-pack-p1-fen-traitList-fen-knack', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-knack', name: 'Fen knack',
+      data: {
+        id: 'fen-knack', name: 'Fen knack', atLevels: [1, 4, 8], forClasses: ['lantern-warden'], source: 'p. 22',
+        entries: [
+          { id: 'reed-step', name: 'Reed-step', blurb: 'Walk the soft fen at full speed.' },
+          { id: 'eel-grip', name: 'Eel grip', blurb: 'Hold what slips.' },
+          { id: 'mist-eye', name: 'Mist eye', blurb: 'See through fen mist.' },
+        ],
+      },
+    });
+  }
+  // &training=plan|short|running|gm (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
+  // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
+  // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
+  // cost is short (75-P4). `running`: the GM allowed it with Dame Orrin, week 1 of 3 (75-D5). `gm`: Wren asks the GM to
+  // train for level 4, waiting on the GM's Waiting for you, beside the Mentors list (75-D4). `gm-town`: the same, the
+  // party back from its last expedition at a wayside inn marked Safe, so the GM's place page shows, the Mentors list
+  // under its Waiting for you (review of #1049, Important 7). Invented names only.
+  const trainingFlag = new URLSearchParams(window.location.search).get('training');
+  if (trainingFlag) {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const campaignId = actor.campaign_id;
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
+    const data = rules.data as Record<string, unknown>;
+    const training = {
+      kind: 'requirement', id: 'training', name: 'Training', weeks: { roll: '1d4' }, cost: { coin: 50, perWeek: true, timesLevel: true },
+      by: { sameClass: true, levelAbove: true }, alone: { weeksTimes: 2, costTimes: 1 }, xpWhile: 'lost',
+      note: 'No warden rises a level untrained. Each must spend a week or more under a mentor of higher level, or train alone for twice as long.', source: 'p. 44',
+    };
+    rules.data = {
+      ...data,
+      currency: Array.isArray(data.currency) ? data.currency : [{ key: 'heron', label: 'herons', valueInBase: 1 }],
+      levelUp: { gates: [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }, training] },
+    };
+    world.tables.purses.push({ id: 'purse-p1-training', campaign_id: campaignId, actor_id: p1Id, location_id: null, coins: { heron: trainingFlag === 'short' ? 210 : 840 }, version: 1 });
+    const mentor = (id: string, name: string, classes: string[], level: number, place: string) => ({
+      id, campaign_id: campaignId, actor_id: null, pack_id: null, entry_id: null, from_pack: false, marked: true, shown: true, name, classes, level, trains_to: null, place, undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z',
+    });
+    world.tables.mentors.push(
+      mentor('mentor-orrin', 'Dame Orrin', ['lantern-warden'], 7, 'The Fenwatch keep'),
+      mentor('mentor-bartholomew', 'Bartholomew Reedwater-Finch of the Lower Fens', ['lantern-warden'], 5, 'A reed hut past the third causeway, where the eels sleep'),
+      mentor('mentor-fenn', 'Brother Fenn', ['hedge-caster'], 6, 'The Mill House'),
+    );
+    if (trainingFlag === 'gm-town') {
+      world.tables.expeditions.push({ id: 'expedition-p1-done', campaign_id: campaignId, session_id: null, mode: 'dungeon', started_at: 0, ended_at: 3600, who_went: [p1Id], summary: null, started_by: gm, undone: false, version: 1, created_at: '2026-12-10T09:00:00Z' });
+      world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: 'safe', settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });
+      world.tables.group_places.push({ id: 'group-place-p1-inn', campaign_id: campaignId, expedition_id: 'expedition-p1-done', group_number: 1, place_id: 'place-p1-inn', shown: true, moved_on: false, undone: false, created_at: '2026-12-10T12:00:00Z' });
+    }
+    if (trainingFlag === 'running' || trainingFlag === 'gm' || trainingFlag === 'gm-town') {
+      const requestId = 'request-p1-training';
+      const allowed = trainingFlag === 'running';
+      world.tables.requests.push({
+        id: requestId, campaign_id: campaignId, expedition_id: null, group_number: null, requester_id: sam, actor_id: p1Id, kind: 'training', direction: 'playerAsks', text: '', cost_text: '',
+        prompt: { training: 'training-p1', level: 4, weeks: 3, cost: { heron: 600 }, mentor: 'mentor-orrin', mentorName: 'Dame Orrin' }, entry: null,
+        status: allowed ? 'answered' : 'waiting', answer_kind: 'yesNo', answer: allowed ? { kind: 'yesNo', yes: true, turns: 0, note: '' } : null, answered_at: allowed ? '2026-12-11T08:05:00Z' : null,
+        reply: null, undone: false, version: 1, created_by: sam, created_at: '2026-12-11T08:00:00Z',
+      });
+      world.tables.trainings.push({
+        id: 'training-p1', campaign_id: campaignId, actor_id: p1Id, level: 4, mentor_id: 'mentor-orrin', mentor_name: 'Dame Orrin', weeks: 3, cost: { heron: 600 },
+        started_clock: allowed ? Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaignId)?.seconds ?? 0) : null, state: allowed ? 'allowed' : 'asked', request_id: requestId, undone: false, version: 1, created_by: sam, created_at: '2026-12-11T08:00:00Z',
+      });
+    }
+  }
   // &light=error: the character's own light can't be read (⚑ 6 of plan light-tap, B; page 37, 37C), as when offline.
   if (new URLSearchParams(window.location.search).get('light') === 'error') {
     const stand = world.db as unknown as { from: (table: string) => unknown };
@@ -2884,6 +3049,34 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       }
     }
   }
+  // &foesXp=1|messy with &encounter=after (LU13, #1090; page 86, 86-A1 to A4, P1): the bog lurker gives 35 XP each, and
+  // the setting's words on which endings pay, with their page; `messy` (86-A4): the lurkers at "1d4", 999 of a 45-letter
+  // foe at 1,250 each, and a foe with no XP in the pack. Invented names.
+  const foesXpFlag = new URLSearchParams(window.location.search).get('foesXp');
+  if (started.data && encounterFlag === 'after' && (foesXpFlag === '1' || foesXpFlag === 'messy')) {
+    const lurker = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-lurker')!;
+    lurker.data = { ...(lurker.data as Record<string, unknown>), xp: 35 };
+    world.tables.library_entries.push({
+      id: 'entry-fen-foes-xp', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-foes-xp', name: 'Fen foes XP',
+      data: {
+        id: 'fen-foes-xp', name: 'Fen foes XP',
+        xp: { sources: [{ id: 'foes', note: 'Foes slain, driven off or outwitted are worth their experience. Foes the party flees from are worth nothing.' }] },
+        levelUp: { gates: [{ kind: 'place', note: 'Experience is given out back in safety.', source: 'p. 31' }] },
+      },
+    });
+    if (foesXpFlag === 'messy') {
+      world.tables.library_entries.push(
+        { id: 'entry-reed-loop-finch', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-finch', name: 'Bartholomew Reedwater-Finch of the Lower Fens', data: { id: 'reed-loop-finch', name: 'Bartholomew Reedwater-Finch of the Lower Fens', fields: { XP: '1,250' } } },
+        { id: 'entry-reed-loop-sedge', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-sedge', name: 'Mother Sedge', data: { id: 'reed-loop-sedge', name: 'Mother Sedge', fields: { AC: '9' } } },
+      );
+      const harbour = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-harbour')!;
+      const data = harbour.data as { rows: Record<string, unknown>[] };
+      harbour.data = {
+        ...data,
+        rows: data.rows.map((r, i) => (i === 1 ? { ...r, statBlockIds: [{ statBlockId: 'reed-loop-lurker', count: '1d4' }, { statBlockId: 'reed-loop-finch', count: 999 }, { statBlockId: 'reed-loop-sedge', count: 1 }] } : r)),
+      };
+    }
+  }
   // &asks=1|long (TC13 piece B; TW8g): Wren's asks waiting for the GM in "Waiting for you", each on "?": the eel trap
   // with its chance (3-in-6), a reed rope that reads "Always", and a spyglass not on the list (no chance); `long` adds a
   // thing named at length, not listed either. Names and prices are invented.
@@ -3014,6 +3207,70 @@ if (as && people[as]) world.signInAs(people[as]);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element in layout.html');
+// &share=1|messy (LU4, #827; frames 75-B1, B2, M2): 255 party XP waiting in the Drowned Marches (180 from foes, 50
+// from treasure, 25 from the GM); Wren (a class, 2,950 XP) and Odo (a class) share, Ash has no class yet, and Tamsin is
+// a hireling; `messy`: 99,999 XP from a long-named foe and a long-named hireling; `training` (LU10, lu-18; no frame,
+// review of #1049, Important 7): the setting's training loses XP shared while training, and Odo is in training.
+const shareFlag = new URLSearchParams(window.location.search).get('share');
+if (shareFlag === '1' || shareFlag === 'messy' || shareFlag === 'training') {
+  Object.assign(world.tables.actors.find((a) => a.id === wren)!, { classes: [{ classRef: null, level: 3, xp: 2950 }] });
+  const odo = world.addCharacter(campaign, 'Odo', { ownerId: jo, approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === odo)!, { classes: [{ classRef: null, level: 2, xp: 1500 }], level: 2 });
+  const tamsin = world.addCharacter(campaign, shareFlag === 'messy' ? 'Tamsin Underbough-Fenwick, lamp-carrier of the Seventh Sluice-Gate' : 'Tamsin', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === tamsin)!, { kind: 'hireling' });
+  const xp = (n: number, source: string, amount: number, what: string) => ({
+    id: `share-xp-${n}`, campaign_id: campaign, source, amount, what, from_kind: null, from_ref: null, shared_in: null, removed: false, undone: false, version: 1, created_by: gm, created_at: `2026-12-11T06:0${n}:00Z`,
+  });
+  world.tables.party_xp_lines.push(
+    ...(shareFlag === 'messy'
+      ? [xp(1, 'foes', 99999, 'The drowned king of the long reed marches and all of his eel-bitten court')]
+      : [xp(1, 'foes', 180, 'Bog lurkers'), xp(2, 'treasure', 50, 'Silver chalice'), xp(3, 'gm', 25, 'Saved the ferryman')]),
+  );
+  if (shareFlag === 'training') {
+    const training = {
+      kind: 'requirement', id: 'training', name: 'Training', weeks: { set: 3 }, alone: { weeksTimes: 2, costTimes: 1 }, xpWhile: 'lost',
+      note: 'A warden in training wins no experience.', source: 'p. 44',
+    };
+    world.tables.library_entries.push({ id: 'entry-fen-training', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-training', name: 'Fen training', data: { id: 'fen-training', name: 'Fen training', levelUp: { gates: [training] } } });
+    world.tables.trainings.push({
+      id: 'training-odo', campaign_id: campaign, actor_id: odo, level: 3, mentor_id: null, mentor_name: '', weeks: 3, cost: {}, started_clock: 0, state: 'allowed', request_id: null, undone: false, version: 1, created_by: gm, created_at: '2026-12-11T05:00:00Z',
+    });
+  }
+}
+// &share=capped (LU5, #828; frame 75-M1): a big share-out under the one-level limit. 28,000 party XP (6,000 from foes,
+// 22,000 from treasure); the setting caps a share-out at one level (Fen XP: `maxOneLevelPerSession`) and the Lantern
+// Warden has an XP table; Wren, a level 3 warden with 6,380 XP, is capped; Odo and a 45-letter character take full
+// shares; Tamsin is a hireling.
+if (shareFlag === 'capped') {
+  world.tables.library_entries.push(
+    { id: 'entry-fen-xp', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-xp', name: 'Fen XP', data: { id: 'fen-xp', name: 'Fen XP', xp: { maxOneLevelPerSession: true } } },
+    { id: 'entry-fen-warden-xp', pack_id: 'pack-fen', kind: 'xpTable', pack_entry_id: 'warden-xp', name: 'Warden XP', data: { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 2000 }, { level: 3, xp: 4000 }, { level: 4, xp: 8000 }, { level: 5, xp: 13000 }] } },
+  );
+  for (const warden of world.tables.library_entries.filter((e) => e.kind === 'class' && e.pack_entry_id === 'lantern-warden')) warden.data = { ...(warden.data as Record<string, unknown>), xpTableId: 'warden-xp' };
+  Object.assign(world.tables.actors.find((a) => a.id === wren)!, { classes: [{ classRef: 'lantern-warden', level: 3, xp: 6380 }], level: 3 });
+  const odo = world.addCharacter(campaign, 'Odo', { ownerId: jo, approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === odo)!, { classes: [{ classRef: null, level: 2, xp: 1500 }], level: 2 });
+  const bart = world.addCharacter(campaign, 'Bartholomew Reedwater-Finch of the Lower Fens', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === bart)!, { classes: [{ classRef: null, level: 1, xp: 0 }] });
+  const tamsin = world.addCharacter(campaign, 'Tamsin', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === tamsin)!, { kind: 'hireling' });
+  const xp = (n: number, source: string, amount: number, what: string) => ({
+    id: `share-xp-${n}`, campaign_id: campaign, source, amount, what, from_kind: null, from_ref: null, shared_in: null, removed: false, undone: false, version: 1, created_by: gm, created_at: `2026-12-11T06:0${n}:00Z`,
+  });
+  world.tables.party_xp_lines.push(xp(1, 'foes', 6000, 'The drowned king and 40 others'), xp(2, 'treasure', 22000, 'The drowned hoard, counted in Brindle'));
+}
+// &givexp=1|messy (LU6, #829; frames 75-G1, G2, P5, P6): Wren (level 3), Odo (level 2) and Sister Hale (level 9), each
+// with a class, and Pip, a hireling; `messy`: a long-named character with 99,999 XP and a long-named hireling.
+const giveXpFlag = new URLSearchParams(window.location.search).get('givexp');
+if (giveXpFlag === '1' || giveXpFlag === 'messy') {
+  Object.assign(world.tables.actors.find((a) => a.id === wren)!, { classes: [{ classRef: null, level: 3, xp: 2950 }], level: 3 });
+  const odo = world.addCharacter(campaign, 'Odo', { ownerId: jo, approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === odo)!, { classes: [{ classRef: null, level: 2, xp: 1500 }], level: 2 });
+  const hale = world.addCharacter(campaign, giveXpFlag === 'messy' ? 'Sister Hale of the Seventh Sluice-Gate and the Long Reed Stair' : 'Sister Hale', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === hale)!, { classes: [{ classRef: null, level: 9, xp: 99999 }], level: 9 });
+  const pip = world.addCharacter(campaign, giveXpFlag === 'messy' ? 'Pipistrelle Underbough-Fenwick, lamp-carrier' : 'Pip', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === pip)!, { kind: 'hireling', classes: [{ classRef: null, level: 1, xp: 0 }] });
+}
 // Give to a player (page 13 of the December mockups), only with ?give=…: a character the GM made, waiting to be given
 // (its row says "Yours"); ?give=long names it at length and adds a player with a long name.
 const giveFlag = new URLSearchParams(window.location.search).get('give');

@@ -34,6 +34,7 @@ import { showUndo, whenQueueEmpty, type StoreChange } from '../core/commandQueue
 import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
+import { addToPartyXp } from '../modules/characters/partyXp.ts';
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
@@ -160,6 +161,7 @@ import { loadWayOut } from '../modules/expedition/dungeonWayOut.ts';
 import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, restListed, type Rester } from './NightRest.tsx';
 import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } from '../modules/expedition/endCard.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
+import { GiveXp } from './GiveXp.tsx';
 import { campInfo } from './campView.ts';
 import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
@@ -202,6 +204,7 @@ import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle, t
 import { HourTrack, ProcedureList, ProcedureStrip } from './SceneProcedure.tsx';
 import { GmReminders, PlayerReference } from './SceneReminders.tsx';
 import { registry } from './services.ts';
+import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { useMessaging } from './Messages.tsx';
 import { useWeather, useWeatherFold, WeatherCard } from './WeatherCard.tsx';
 import { WeatherSheet } from './WeatherSheet.tsx';
@@ -209,6 +212,7 @@ import { LightFactSheet, type CharacterLightView } from './LightSection.tsx';
 import './SceneTime.css';
 import { EndCard, RestLines } from './EndCard.tsx';
 import { SafePlaceQuestion, StayingAWhile } from './EndSafety.tsx';
+import { ShareXpRow, type RunCommand } from './ShareXp.tsx';
 import { entryByRef } from '../modules/library/stack.ts';
 
 // How long a press on the main advance must last to ask "how many" (ms).
@@ -303,7 +307,7 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
@@ -955,10 +959,11 @@ export function SceneTime({
   }
 
   /** `act`, with the row the command answers it changed (FX3-15): its toast's Undo takes back that change, on that row. */
-  async function actOn<I, T, O>(command: Command<I, T, O>, input: I, failed?: (message: string) => string): Promise<{ value: O; on: ChangeTarget | null } | null> {
+  async function actOn<I, T, O>(command: Command<I, T, O>, input: I, failed?: (message: string) => string, context: { reason?: string } = {}): Promise<{ value: O; on: ChangeTarget | null } | null> {
     if (busy.current) return null;
     busy.current = true;
-    const result = await runCommand(registry, db, user, command, input);
+    // `context`: a GM ruling's reason (Give XP's Why, LU6), on the log line.
+    const result = await runCommand(registry, db, user, command, input, context);
     busy.current = false;
     setVersion((v) => v + 1);
     logChanged();
@@ -1262,6 +1267,10 @@ export function SceneTime({
         seasonSaved.current = season;
         return false;
       }
+      // Arrived at a settlement: the treasure the party carries counts for party XP, once each (LU3, lu-3), in its own
+      // logged lines after the move; the move's toast and Undo are its own. Move on moves the party's own group alone:
+      // public.move_between_places refuses a split party and moves group 1 (review of #1049, nit 11).
+      if (moving) void countTreasureOnArrival(registry, db, user, { campaignId: campaign.id, placeId: moving.placeId, group: MOVE_ON_GROUP });
       const morning = (await morningRead) ?? null;
       const days = (await daysRead) ?? [];
       // What the morning brought each group: not a new toast, but the one the travel card's own start showed until now
@@ -1495,13 +1504,23 @@ export function SceneTime({
    * "Revealed" tap ("GM's Done ends it", Scene sitting, 27 Nov), so none is left that the GM can no longer reach; the
    * toast's Undo brings back both the card and the reveal, with the same words.
    */
-  async function doneWaiting(card: WaitingCard) {
+  async function doneWaiting(card: WaitingCard, foes?: { amount: number; what: string }) {
     // A card made at a place (EN5) has no hit, and so no reveal.
     const shown = card.hit ? revealOf(card) : null;
     const done = await actOn(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return;
     if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
+    // Add N XP in Foes' XP (LU13, lu-35): the card closed as Done closes it, then one line of party XP, source foes; its
+    // toast's Undo takes the line out, and the card's own log line brings the card back. A line that can't be written
+    // falls through to the card's own toast, so its Undo stays on screen (review of #1049, nit 2).
+    if (foes) {
+      const added = await actOn(addToPartyXp, { campaignId: campaign.id, source: 'foes', amount: foes.amount, what: foes.what, from: { kind: 'encounter', ref: card.encounter.id } });
+      if (added) {
+        show({ text: `Added ${foes.amount.toLocaleString('en')} XP to party XP.`, onUndo: () => void undoNewest('xp.addToParty', added.on) });
+        return;
+      }
+    }
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
       onUndo: () => void undoNewest('encounter.start', done.on, taken.length > 0 ? () => void showAgain(taken) : undefined),
@@ -2188,6 +2207,10 @@ export function SceneTime({
             End session
           </MenuItem>
         )}
+        {/* The GM's exception (lu-28, LU6; page 75, 75-G1): rare, so last and out of the way. */}
+        <MenuItem icon="crown" onClick={() => setAsking('giveXp')}>
+          Give XP or a level…
+        </MenuItem>
       </MenuItems>
     </MoreMenu>
   );
@@ -2718,7 +2741,11 @@ export function SceneTime({
                 expedition={endShown}
                 setting={setting}
                 clockNow={clock?.seconds ?? null}
+                // The day the share-out is given, kept on each record for the player's Last share-out (LU13, lu-37).
+                shareWhen={bandDate.words}
                 act={act}
+                actOn={actOn}
+                undoNewest={(type, on) => void undoNewest(type, on)}
                 // Without a provider (no panel anywhere) nothing else claims the accent while the card is up.
                 accent={waitingAccent === undefined ? owner !== 'session' : accentOn(endId)}
                 onUndo={() => void undoNewest('expedition.end', endRow.current, () => setEnded(null))}
@@ -2790,6 +2817,19 @@ export function SceneTime({
       <Dialog label="Exploration method" over={chainAreaOf(placeChain)?.name ?? bandHeadingNow} onClose={() => setAsking(null)}>
         <ButtonRow label="Exploration method" grid options={methods.map((m) => ({ value: m.id, label: m.name }))} value={methodNow?.id ?? null} onChange={(id) => void changeMethodTo(id)} />
       </Dialog>
+    </SheetScope.Provider>
+  );
+  // Give XP or a level… (LU6, #829; 75-G1, G2, P5, P6): the GM's XP to characters at once, or into party XP.
+  const giveXpDialog = asking === 'giveXp' && gm && (
+    <SheetScope.Provider value>
+      <GiveXp
+        db={db}
+        campaignId={campaign.id}
+        setting={setting}
+        run={(command, input, reason) => actOn(command, input, undefined, { reason })}
+        undo={(type, on) => void undoNewest(type, on)}
+        onClose={() => setAsking(null)}
+      />
     </SheetScope.Provider>
   );
   // The picked place on the sheet (DP1): its name, a Location's with its key ("1. The Jetty") and its Area under it.
@@ -2969,6 +3009,7 @@ export function SceneTime({
       {remindersDialog}
       {departDialog}
       {methodDialog}
+      {giveXpDialog}
       {weatherSheet}
       {dateSheet}
       {numberSheet}
@@ -3216,6 +3257,7 @@ export function SceneTime({
                 statBlock={statBlockRef}
                 describe={describeRow}
                 onDone={(card) => void doneWaiting(card)}
+                onAddFoesXp={(card, amount, what) => void doneWaiting(card, { amount, what })}
                 onChange={(card, tap) => void changeRoll(card, tap)}
                 onShow={showWaiting}
                 shownFor={(card) => revealOf(card)?.words ?? null}
@@ -3646,7 +3688,10 @@ function EndSummary({
   expedition,
   setting,
   clockNow,
+  shareWhen,
   act,
+  actOn,
+  undoNewest,
   accent,
   onUndo,
   onAnswer,
@@ -3660,7 +3705,12 @@ function EndSummary({
   setting: CampaignSetting | null;
   /** The campaign clock, for the rows' bonus hit points (#716; `bonusHpNow`); null keeps a timed bonus. */
   clockNow: number | null;
+  /** The day in words ("Day 14"), kept on each share-out record (LU13, lu-37). */
+  shareWhen: string;
   act: <I, T, O>(command: Command<I, T, O>, input: I) => Promise<O | null>;
+  /** `act` with the row the command changed, and its toast's Undo (Share party XP, LU4). */
+  actOn: RunCommand;
+  undoNewest: (type: string, on: ChangeTarget | null) => void;
   /** The item holds the page's accent (Full rest, then Done). */
   accent: boolean;
   onUndo: () => void;
@@ -3717,6 +3767,7 @@ function EndSummary({
           {staying}
         </>
       }
+      share={<ShareXpRow db={db} campaignId={campaign.id} setting={setting} safe={expedition.endedSafe} whoWent={expedition.whoWent} when={shareWhen} run={actOn} undo={undoNewest} />}
     >
       {asking && (
         <NightRestSheet
@@ -3832,6 +3883,9 @@ function OfferMover({ mover, check, method }: { mover: SceneMover; check: MoveCh
 
 /** The clock's moves that run the procedure: the main advance (or Next part of day) and Advance by…. */
 type ClockCommand = typeof advanceTime | typeof advanceTimeBy | typeof nextPartOfDay;
+
+/** The group Move on moves: the party's own, as public.move_between_places has it (no split party in that cut). */
+const MOVE_ON_GROUP = 1;
 
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
 type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens'] } };

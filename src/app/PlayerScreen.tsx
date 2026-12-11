@@ -15,7 +15,7 @@ import { useNavCollapsed } from '../ui/navCollapsed.ts';
 import { DividerHandle } from '../ui/DividerHandle.tsx';
 import { CompanyPage } from './CompanyPage.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { LogSheet, useLogVersion } from './campaignLog.tsx';
+import { LogSheet, useLogVersion, usePartyXpVersion } from './campaignLog.tsx';
 import { usePhone } from './useWide.ts';
 import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
@@ -61,6 +61,10 @@ import { useTabFindCard } from './FindCardHost.tsx';
 import { useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
+import { usePartyXp } from './usePartyXp.ts';
+import { useLastShare } from './useLastShare.ts';
+import { useLevelNotice } from './LevelNotice.tsx';
+import { useXpGivenToast } from './ShareXp.tsx';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 type Tab = Exclude<PlayerTab, 'log'>;
@@ -370,6 +374,11 @@ export function PlayerScreen({
       current = false;
     };
   }, [db, character.id, logVersion, playVersion, readAgain, onStore]);
+  // Party XP for the level block's row (LU3, 75-A1): the campaign's lines, read again with the log, only while the Player tab shows.
+  const partyXpVersion = usePartyXpVersion();
+  const partyXp = usePartyXp(db, tab === 'player' ? campaign.id : null, setting, storeLines, { xpVersion: partyXpVersion, logVersion, readAgain });
+  // Last share-out (LU13, lu-37; 86-C1): this character's last share, read again with a log line about party XP.
+  const lastShare = useLastShare(db, tab === 'player' ? character.id : null, character.name, setting, { xpVersion: partyXpVersion, readAgain });
   const failed = !opened && (settingRead === 'failed' || playFailed);
   const opening = !opened && !failed && (settingRead === 'reading' || play === null || sheetPhase === 'opening' || !packRead);
   // Opened once every read is in: kept from then on (set while rendering, React's way to adjust state to what changed).
@@ -413,6 +422,10 @@ export function PlayerScreen({
 
   // No light (DG7): read here for the Player tab, where it is a notice in the box (row C1, tfn-2); the Scene has its
   // own, in the prompt slot. Not shown on the Pack and Magic tabs (d5-20, ruled 2026-11-20).
+  // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
+  // The class's XP table, as the sheet reads it (the figures are worked out again only when the setting or the character changes).
+  const levelXpTable = useMemo(() => characterFigures(setting, character, fieldDefs).explaining.xpTable, [setting, character, fieldDefs]);
+  const level = useLevelNotice({ db, user, character, setting, xpTable: levelXpTable, weekSeconds: lightView.units.week ?? null, active: tab === 'player', readKey: `${logVersion}:${readAgain}` });
   const noLight = useNoLight({ db, campaignId: character.campaignId, characterId: character.id, setting: tab === 'scene' ? null : setting, light: lightView, refresh: onStore ? 0 : logVersion, stored: storedDark });
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
@@ -420,6 +433,8 @@ export function PlayerScreen({
   // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab, as the light's burnout toast.
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
+  // Party XP given out (LU4, story 32): the player's quiet "+77 XP", on any tab; not on the GM's view of a character.
+  useXpGivenToast(db, isGm(user, campaign.id) ? null : character.id);
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
   // On the Player and Magic tabs its sheet is the store's too (P4): until that read is in, it waits. On the Scene and
   // the Pack it is the screen's character (from the store's host, P3d), which carries what the check reads (P3f).
@@ -793,7 +808,7 @@ export function PlayerScreen({
               user={user}
               characterId={character.id}
               campaignId={character.campaignId}
-              notices={noLight ? [noLightNotice(noLight)] : []}
+              notices={[...(noLight ? [noLightNotice(noLight)] : []), ...(level.notice ? [level.notice] : [])]}
               refreshKey={sheetRefresh}
               // Off the store (`storedSheet` undefined: off the store, or Magic left open for a character with no spells)
               // the sheet reads none of the store's slices, so its save asks for them as the sheet beside Magic does.
@@ -804,7 +819,10 @@ export function PlayerScreen({
               traits={traitsProps ? (pinnable) => <PlayerTraits {...traitsProps} pinnable={pinnable} /> : undefined}
               pins={sheetPins}
               stored={storedSheet}
+              partyXp={partyXp}
+              lastShare={lastShare}
             />
+            {level.popUp}
           </TabPopUps>
           </div>
           </>

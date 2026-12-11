@@ -28,26 +28,38 @@ const RULES_TABLES = new Set(['library_entries', 'library_entry_secrets', 'campa
 const LIVE_ROWS = ['group_place_signals', 'places', 'message_recipients', 'messages'] as const;
 // How long to wait after a log entry before reloading, so one action's several entries reload once (ms).
 const SETTLE = 400;
+// Party XP's lines change only by a log line about them (the level-up loop, LU3 fix, #826): an xp.* command, a treasure
+// counted at a settlement, an Undo of one. The Player tab reads them again only then (`usePartyXpVersion`), not on
+// every log line, so a tap there stays within its read target (scripts/perf-count.mjs).
+const PARTY_XP_TABLES = new Set(['party_xp_lines']);
 
-type CampaignLogValue = { db: Db; user: CurrentUser; campaignId: string; version: number; changed: () => void };
+type CampaignLogValue = { db: Db; user: CurrentUser; campaignId: string; version: number; xpVersion: number; changed: () => void };
 
 const Context = createContext<CampaignLogValue | null>(null);
 
 export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode }) {
   const [version, setVersion] = useState(0);
+  const [xpVersion, setXpVersion] = useState(0);
   const userId = user.id;
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   // Changes made on other devices (and this one) show without reloading the page.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let xpTimer: ReturnType<typeof setTimeout> | null = null;
     const bump = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => setVersion((v) => v + 1), SETTLE);
+    };
+    // A line about party XP, this device's own included (its command's answer says nothing of which table it wrote).
+    const bumpXp = () => {
+      if (xpTimer) clearTimeout(xpTimer);
+      xpTimer = setTimeout(() => setXpVersion((v) => v + 1), SETTLE);
     };
     const listen = () => {
       const stopLog = watchLog(db, campaignId, (event) => {
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
+        if (event?.targetTable && PARTY_XP_TABLES.has(event.targetTable)) bumpXp();
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
         // A change to the setting rules still reloads: the kept copy was forgotten only now.
         if (!rules && isOwnRequest(event?.requestId)) return;
@@ -76,6 +88,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
+      setXpVersion((v) => v + 1);
     };
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
@@ -84,18 +97,24 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       stop();
       stopOwn();
       if (timer) clearTimeout(timer);
+      if (xpTimer) clearTimeout(xpTimer);
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
       window.removeEventListener('online', back);
     };
   }, [db, userId, campaignId]);
-  const value = useMemo(() => ({ db, user, campaignId, version, changed }), [db, user, campaignId, version, changed]);
+  const value = useMemo(() => ({ db, user, campaignId, version, xpVersion, changed }), [db, user, campaignId, version, xpVersion, changed]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
 /** Goes up by one after something changed (a new log entry from any device, or an undo), so a screen can reload its data. */
 export function useLogVersion(): number {
   return useContext(Context)?.version ?? 0;
+}
+
+/** Goes up by one after a log line about party XP (from any device), or on coming back to the page: when to read it again. */
+export function usePartyXpVersion(): number {
+  return useContext(Context)?.xpVersion ?? 0;
 }
 
 /** Who is signed in, inside a campaign's screens (null outside them): what the kept setting rules are keyed by. */

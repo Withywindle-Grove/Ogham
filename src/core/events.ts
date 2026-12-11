@@ -510,7 +510,6 @@ function listWords(words: string[]): string {
 const isObj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 const signedWords = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
-
 /** The facts in `more` and not in `less` (what a tell added, or an Undo took away), "magic" first. */
 function factsBetween(more: unknown, less: unknown): string[] {
   const had = new Set(listOf(less));

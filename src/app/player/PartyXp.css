@@ -1,0 +1,11 @@
+/* The Party XP pop-up (LU3; frame 75-A2): its parts 12 px apart, as the breakdown sheet's own; the pack's own words in
+   italic, as page 75 sets them. */
+.party-xp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.party-xp__rule {
+  font-style: italic;
+}

@@ -14,6 +14,7 @@
 //     rule with its source, and a row a character who went (name; hit points and the bar; Heal with the herbs, opening
 //     today's damage-or-heal pad), or "Everyone is at full hit points." when nobody is hurt. Every character a row;
 //     the page scrolls (T11c). No "Heal all".
+//   "Share party XP, 255" with its sources in words (LU4, #827; page 75, 75-B1), once In a safe place? allows it.
 //   "Done", the item's last answer, in place of the ✕: the accent once the rest is taken.
 // The GM's alone: SceneTime never draws it, nor registers it, for a player.
 import type { ReactNode } from 'react';
@@ -31,6 +32,7 @@ export function EndCard({
   onUndo,
   onDone,
   safePlace,
+  share,
   children,
 }: {
   /** "Took 3 hours." or "No time passed." */
@@ -43,6 +45,8 @@ export function EndCard({
   onDone: () => void;
   /** "In a safe place?" (`SafePlaceQuestion`) and, after Yes, "Staying a while?" (`StayingAWhile`). */
   safePlace: ReactNode;
+  /** "Share party XP, 255" once the party is back in a safe place (LU4; page 75, 75-B1: `ShareXpRow`), above Done. */
+  share?: ReactNode;
   /** The rest's lines once the rest is taken (`RestLines`), and anything the card's flow opens (the rest prompt). */
   children?: ReactNode;
 }) {
@@ -67,6 +71,7 @@ export function EndCard({
           </div>
         )}
         {children}
+        {share}
         <div className="end-card__row end-card__row--end">
           <StackedButton icon="check-mark" label="Done" variant={accent && rested ? 'primary' : 'secondary'} onClick={onDone} />
         </div>
