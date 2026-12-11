@@ -290,6 +290,30 @@ beforeAll(async () => {
       must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'route', pack_entry_id: route, name: 'The Reed Gate way', data }).select());
       return { packId, route };
     },
+    async freshHiddenWay() {
+      // DT3: a `hidden` route of an attached pack (invented words), never revealed.
+      const { packId } = await this.freshAttachedPack();
+      const route = `bolt-hole-way-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: route, from: 'lamp-quay', to: 'bolt-hole', hidden: true, type: 'secret', travel: { value: 1, unit: 'turn' } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'route', pack_entry_id: route, name: 'The Bolt Hole way', data }).select());
+      return { packId, route };
+    },
+    async freshDoor() {
+      // DT4: a door of an attached pack (invented words), its state never set: stuck, as it has no lock.
+      const { packId } = await this.freshAttachedPack();
+      const route = `strongroom-door-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: route, from: 'lamp-quay', to: 'strongroom', type: 'door', travel: { value: 1, unit: 'turn' } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'route', pack_entry_id: route, name: 'The strongroom door', data }).select());
+      return { packId, route };
+    },
+    async freshTurnAction(on) {
+      // DT2: an expedition under way with the party at a place, and a live line the GM set for the character.
+      await this.freshPlace(true);
+      const character = on === 'wren' ? this.wren : this.ash;
+      const set = await world.gm.db.rpc('set_turn_action', { actor: character.id, action_id: `search-${crypto.randomUUID().slice(0, 8)}`, action_name: 'Search' });
+      if (set.error) throw set.error;
+      return character;
+    },
     async freshIdlePlace() {
       const campaignId = await this.freshCampaign(false);
       const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Drowned Stair' }).select().single());

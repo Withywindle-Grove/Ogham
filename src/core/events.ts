@@ -954,6 +954,14 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
               ? 'an encounter’s answer'
             : main.targetTable === 'check_dismissals'
               ? 'a dismissed check'
+            : main.targetTable === 'turn_actions'
+              ? 'a choice for the turn'
+            : main.targetTable === 'turn_states'
+              ? 'the turn’s familiar ground mark'
+            : main.targetTable === 'way_reveals'
+              ? 'a hidden way'
+            : main.targetTable === 'door_states'
+              ? 'a door'
             : main.targetTable === 'companies'
               ? `the company ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'
@@ -1795,6 +1803,28 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // Open the way (EB8, elb-7 A; 69-12 C): the GM's line alone, by where the way leads.
     case 'way.open':
       return by(WAY_LOG_WORDS.gmOpened(typeof after.label === 'string' ? after.label : null));
+    // The dungeon turn (DT-A, #944): a Player Action chosen or cleared (every member's line, sb-2), and the GM's
+    // familiar mark, hidden way and door (the GM's lines alone). The words of the screens' own tickets may refine these.
+    case 'turnAction.set': {
+      const made = entry.events.find((e) => e.targetTable === 'turn_actions' && e.before === null)?.after ?? after;
+      const said = typeof made.words === 'string' && made.words ? `: “${made.words}”` : '';
+      return by(`chose ${String(made.action_name ?? 'an action')} for ${named(names.characters, made.actor_id, 'a character')} this turn${said}`);
+    }
+    case 'turnAction.clear':
+      // A change logs only what changed (`closed`), so the line can't name the character.
+      return by('cleared a choice for the turn');
+    case 'turn.setFamiliar':
+      return by(after.familiar === false ? 'took off the familiar ground mark for this turn' : 'marked this turn as familiar ground');
+    case 'way.reveal': {
+      const label = typeof after.label === 'string' && after.label ? after.label : typeof before.label === 'string' && before.label ? before.label : null;
+      const way = label ? `the way to ${label}` : 'a hidden way';
+      return by(after.shown === false ? `hid ${way} from players again` : `showed players ${way}`);
+    }
+    case 'door.setState': {
+      // A later change logs only what changed: the door's name is on its first line, else "a door".
+      const label = typeof after.label === 'string' && after.label ? after.label : 'a door';
+      return by(`set ${label} to ${String(after.state ?? 'a new state')}`);
+    }
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);
