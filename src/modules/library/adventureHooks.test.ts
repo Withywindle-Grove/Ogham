@@ -205,7 +205,7 @@ describe('where a hook is given (givenAt; spec adventure-format, B2, #373)', () 
 describe('a hook keeps its part (#1100)', () => {
   // Purpose: a hook that names a part, in a pack with parts, gets no "names no part" note and its entry is in that
   // part; a hook with no part in the same pack still gets the note.
-  it.fails('keeps a named part on the entry, and notes only the hook that names none', () => {
+  it('keeps a named part on the entry, and notes only the hook that names none', () => {
     const base = adventure();
     const parted = { ...base, parts: [{ id: 'ew-weirs', name: 'The weirs', kind: 'adventure' }], adventureHooks: [{ ...base.adventureHooks[0]!, part: ' ew-weirs ' }, base.adventureHooks[1]!] };
     const read = readPackJson(JSON.stringify(parted));
@@ -217,7 +217,7 @@ describe('a hook keeps its part (#1100)', () => {
   });
 
   // Purpose: a hook's part survives an export and a re-import; only the importer's giver and order are left out.
-  it.fails('writes the part back on export, and reads it again', () => {
+  it('writes the part back on export, and reads it again', () => {
     const base = adventure();
     const parts = [{ id: 'ew-weirs', name: 'The weirs', kind: 'adventure' }];
     const parted = { ...base, parts, adventureHooks: [{ ...base.adventureHooks[0]!, part: 'ew-weirs' }] };
