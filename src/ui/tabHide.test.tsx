@@ -8,18 +8,21 @@
 //   3. A value held while hidden draws once when it moves while shown; hidden, it holds; shown again, it moves on.
 //   4. A part's own fold left open on a tab ("N more" on a spell level) is folded again when the tab shows again, as
 //      when a tab change unmounted the tab.
-//   5. A remembered value that decides what a part shows (the Pack's load tier, for its "is now" toast) is forgotten
-//      when the tab hides, so a change made on another tab shows no "is now" on return, as when a tab change
+//   5. A remembered value that decides what a part shows (the Pack's load tier, for its "is now" toast) starts again
+//      when the tab shows, so a change made on another tab shows no "is now" on return, as when a tab change
 //      unmounted the tab (the delta review of PR 906, finding 1).
 //   6. Back on the tab with nothing changed meanwhile, that remembered value is read again, so the next real change
-//      shows its "is now" (the review of PR 906's second fix round, finding 1: off the store, the GM's own character).
+//      shows its "is now" (the review of the first fix round, finding 1: off the store, the GM's own character).
+//   7. A part knows how many times its tab has shown again (0 outside a kept tab), so a part off the store reads again
+//      on each showing and seeds what it remembers only from that read (the review of PR 906's second fix round,
+//      finding 1; the Pack's own check is in src/app/keptTabMemory.test.tsx, purpose 4).
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dialog } from './Dialog.tsx';
 import { SpellLevel, type ReadySpellRow } from './parts.tsx';
-import { TabShown, useHeldWhileHidden, useTabRef } from './tabShown.ts';
+import { TabShown, useHeldWhileHidden, useTabRef, useTabShowings } from './tabShown.ts';
 import { ToastHost, useToast } from './ToastHost.tsx';
 
 afterEach(() => {
@@ -127,7 +130,7 @@ describe('a tab that hides', () => {
   });
 
   // Purpose 5.
-  it('forgets the load tier it last saw when its tab hides, so a change made elsewhere shows no "is now"', () => {
+  it('starts the load tier it last saw again when its tab shows, so a change made elsewhere shows no "is now"', () => {
     // The Pack's pattern (PackScreen.tsx): a tier read while its tab is hidden is held, and shows on return.
     function Tier({ tier }: { tier: string }) {
       const shownTier = useHeldWhileHidden(tier);
@@ -184,5 +187,30 @@ describe('a tab that hides', () => {
     // Shown again, the tier changes on this tab: it says so.
     view.rerender(at(true, 'Laden'));
     expect(screen.getByTestId('toast').textContent).toBe('Wren is now Laden');
+  });
+
+  // Purpose 7.
+  it('counts each time its tab shows again, and stays at 0 outside a kept tab', () => {
+    function Count() {
+      return <p data-testid="showings">{useTabShowings()}</p>;
+    }
+    const at = (shown: boolean) => (
+      <TabShown.Provider value={shown}>
+        <Count />
+      </TabShown.Provider>
+    );
+    const view = render(at(true));
+    expect(screen.getByTestId('showings').textContent).toBe('0');
+    view.rerender(at(false));
+    expect(screen.getByTestId('showings').textContent).toBe('0');
+    view.rerender(at(true));
+    view.rerender(at(true));
+    expect(screen.getByTestId('showings').textContent).toBe('1');
+    view.rerender(at(false));
+    view.rerender(at(true));
+    expect(screen.getByTestId('showings').textContent).toBe('2');
+    view.unmount();
+    render(<Count />);
+    expect(screen.getByTestId('showings').textContent).toBe('0');
   });
 });

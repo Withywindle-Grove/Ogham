@@ -44,7 +44,7 @@ import { useWide } from './useWide.ts';
 import { ErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { useOnline } from '../ui/creation.tsx';
-import { useTabRef, useTabState } from '../ui/tabShown.ts';
+import { useTabRef, useTabShowings, useTabShown, useTabState } from '../ui/tabShown.ts';
 import { itemCount } from './packHelpers.ts';
 import { CoinLine, PackDress, PackFoot, StashRow, WaitingCard } from './PackParts.tsx';
 import { StashScreen } from './StashScreen.tsx';
@@ -231,6 +231,11 @@ function PackTab({
   onChanged?: () => void;
 }) {
   const [ownLoaded, setLoaded] = useState<Loaded | null | 'error'>(null);
+  // Off the store, in a kept tab: the Pack reads again each time its tab shows, and notes which showing its last read
+  // answered; the load tier is seeded only from that read, never from the pack kept while hidden (useTabShowings).
+  const tabShown = useTabShown();
+  const showings = useTabShowings();
+  const [readFor, setReadFor] = useState(showings);
   // On the store: its lines, carriers and switches with each of its answers; the setting rules (kept on the device) and
   // the campaign's settings read beside them, on their own path (pa-9). What is new is the whole Pack tab's, never here.
   // The settings are read again with each of the Scene's answers (its lines), which a change of them ticks; the Player
@@ -348,13 +353,21 @@ function PackTab({
     if (stored !== undefined) return;
     let current = true;
     load().then(
-      (found) => current && setLoaded(found ?? 'error'),
-      () => current && setLoaded('error'),
+      (found) => {
+        if (!current) return;
+        setLoaded(found ?? 'error');
+        setReadFor(showings);
+      },
+      () => {
+        if (!current) return;
+        setLoaded('error');
+        setReadFor(showings);
+      },
     );
     return () => {
       current = false;
     };
-  }, [load, logVersion, stored]);
+  }, [load, logVersion, stored, showings]);
 
 
   const carriers = loaded && loaded !== 'error' ? loaded.carriers : [];
@@ -453,6 +466,9 @@ function PackTab({
   }, [db, campaign.id, stashCoinOf, logVersion, purseVersion, onPackStore]);
   useEffect(() => {
     if (!loaded || loaded === 'error' || !main) return;
+    // Off the store, hidden or before this showing's read lands: the pack is the one kept while hidden, so the tier
+    // waits (a toast here would say "is now" for a change made on another tab, which main's remount never did).
+    if (!onPackStore && (!tabShown || readFor !== showings)) return;
     const [was, wasRank, wasTier] = (lastTierRef.current ?? '').split('|');
     lastTierRef.current = `${main.actorId ?? 'stash'}|${rank}|${tier}`;
     if (was !== (main.actorId ?? 'stash') || wasTier === tier || !tier || !main.actorId) return;
@@ -460,7 +476,7 @@ function PackTab({
     setToast({ text: `${main.name} is now ${tier}`, warn: rank > Number(wasRank) });
     const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
-  }, [tierKey, tier, rank, own, loaded, main, lastTierRef]);
+  }, [tierKey, tier, rank, own, loaded, main, lastTierRef, onPackStore, tabShown, readFor, showings]);
 
   // New until Got it (K20b). After a tap on "Got it" offline, FD9's box explains under the card until she is back
   // online (FD9b C), and nothing is written.
