@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { carriedLoad, combineEncumbrance, speedOf } from '../modules/inventory/encumbrance.ts';
 import { nameLevels } from '../modules/inventory/burdenWords.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
-import { speedFromTier, terrainOf } from './travelView.ts';
+import type { Db } from '../core/supabase.ts';
+import type { Marcher } from '../modules/expedition/marchingPlay.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { createFakeDb } from '../testing/fakeDb.ts';
+import { loadTurnTravellers, speedFromTier, terrainOf } from './travelView.ts';
 
 // Invented tiers: a carrier's load tier carries its movement as the pack words it ("115 ft", "Move 95 ft (25 ft)").
 const coinTiers = [
@@ -87,5 +91,38 @@ describe('terrainOf', () => {
     expect(terrainOf(mode, null)).toBeNull();
     expect(terrainOf(mode, undefined)).toBeNull();
     expect(terrainOf(mode, 'glacier')).toBeNull();
+  });
+});
+
+describe("the turn tile's travellers (DT1; #946)", () => {
+  const marcher = (id: string, name: string, archived = false): Marcher => ({ id, campaignId: 'c', name, kind: 'pc', ownerUserId: null, level: 1, hpCurrent: 4, hpMax: 4, archived });
+  const party = [marcher('wenna', 'Wenna'), marcher('orrin', 'Orrin'), marcher('pell', 'Pell'), marcher('gone', 'Gone', true)];
+  const setting = (rulesSets: Record<string, unknown>[]) => ({ rulesSets, encumbrance: rules }) as unknown as CampaignSetting;
+
+  // Purpose: with a load tracked, each member's speed is the one their load gives, as the travel card reads it; an
+  // archived character is left out and each member is in their own group.
+  it("reads each member's speed from their load, by group", async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Gull Tower', gm);
+    world.signInAs(gm);
+    const wenna = world.addCharacter(campaign, 'Wenna', { approval: 'approved' });
+    const orrin = world.addCharacter(campaign, 'Orrin', { approval: 'approved' });
+    const pell = world.addCharacter(campaign, 'Pell', { approval: 'approved' });
+    world.tables.carrier_loads.push({ actor_id: wenna, campaign_id: campaign, tier: 'Light', load: 0, version: 1 }, { actor_id: orrin, campaign_id: campaign, tier: 'Heavy', load: 0, version: 1 });
+    const marchers = [marcher(wenna, 'Wenna'), marcher(orrin, 'Orrin'), marcher(pell, 'Pell'), marcher('gone', 'Gone', true)];
+    const found = await loadTurnTravellers(world.db as unknown as Db, campaign, setting([]), { encumbrance: { mode: 'coin' } }, new Map([[orrin, 2]]), marchers);
+    expect(found.get(1)).toEqual([
+      { id: wenna, name: 'Wenna', ownerUserId: null, speed: 115 },
+      { id: pell, name: 'Pell', ownerUserId: null, speed: null },
+    ]);
+    expect(found.get(2)).toEqual([{ id: orrin, name: 'Orrin', ownerUserId: null, speed: 95 }]);
+  });
+
+  // Purpose: where the campaign tracks no load, everyone moves at the setting's own speed, so the tile still has a figure.
+  it("gives everyone the setting's own speed when no load is tracked", async () => {
+    const world = createFakeDb();
+    const found = await loadTurnTravellers(world.db as unknown as Db, 'c', setting([{ movement: { default: 90 } }]), {}, new Map(), party);
+    expect(found.get(1)!.map((t) => t.speed)).toEqual([90, 90, 90]);
   });
 });

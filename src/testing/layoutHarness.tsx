@@ -29,6 +29,7 @@
 //   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
 //               than the screen (FX2-7, #748; frame 72-B3); tests/layout/popupsFit.spec.ts
 //   ?door=force|closed|messy  a door's pop-up alone (DT4, #950; frame 82-8), wired to no screen (src/gallery/DoorSpecimens.tsx)
+//   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list, `way` one way chosen,
@@ -3420,7 +3421,17 @@ const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps')
 const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
 const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
 const door = new URLSearchParams(window.location.search).get('door');
-if (door) {
+const turnTile = new URLSearchParams(window.location.search).get('turnTile');
+if (turnTile) {
+  // The GM's turn tile alone (DT1, #946): the GM's place page in a dungeon (#952) places it.
+  const { TurnTileLayoutPage } = await import('../gallery/TurnTileSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <TurnTileLayoutPage state={turnTile} />
+    </StrictMode>,
+  );
+} else if (door) {
   // A door's pop-up alone (DT4, #950): no screen opens it until "Door…" in Player Actions or the door on the map.
   const { DoorLayoutPage } = await import('../gallery/DoorSpecimens.tsx');
   await import('../gallery/Gallery.css');
