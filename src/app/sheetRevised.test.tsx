@@ -787,7 +787,7 @@ describe("Edit", () => {
 
   // Purpose (review of PR 1052, Important 1): a field the sheet reads as the AC by its key or label, with no `fill: ac`,
   // shows on Edit the AC the sheet's tile shows, as a field with the fill does.
-  it.fails("shows the worked-out AC on an AC field that has no fill", async () => {
+  it("shows the worked-out AC on an AC field that has no fill", async () => {
     const { me, gm } = fenWorld();
     world.tables.field_definitions.find((f) => f.key === "ac")!.fill = null;
     await openSheet(me);
@@ -802,7 +802,7 @@ describe("Edit", () => {
 
   // Purpose (review of PR 1052, nit 1): a movement field the Movement section is not built from (a second speed field,
   // a hidden one) shows its own typed value on Edit, never another field's row.
-  it.fails("shows a second or hidden movement field's own typed value", async () => {
+  it("shows a second or hidden movement field's own typed value", async () => {
     const { gm, campaign, wren } = fenWorld();
     const extra = (key: string, label: string, fill: string, hidden: boolean) =>
       world.tables.field_definitions.push({
@@ -834,7 +834,7 @@ describe("Edit", () => {
 
   // Purpose (review of PR 1052, nit 2): a stored speed not marked as typed by hand, saved unchanged from Edit, stays
   // unmarked, so the sheet keeps showing the rules' figure.
-  it.fails("keeps an unmarked speed unmarked when it is saved unchanged", async () => {
+  it("keeps an unmarked speed unmarked when it is saved unchanged", async () => {
     const { gm, wren } = fenWorld();
     Object.assign(fieldsOf(wren), { movement: "20" });
     Object.assign(actorOf(wren), { edited_fields: [] });
@@ -849,7 +849,7 @@ describe("Edit", () => {
 
   // Purpose (review of PR 1052, nit 6): a class skill folded into another skill's row shows its own figure on Edit,
   // never the row it is folded into.
-  it.fails("shows a folded class skill's own figure on its field's row", async () => {
+  it("shows a folded class skill's own figure on its field's row", async () => {
     const { gm, campaign, wren } = fenWorld();
     actorOf(wren).classes = [{ classRef: "mire-stalker", level: 1, xp: 0 }];
     world.tables.field_definitions.push({

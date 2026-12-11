@@ -12,7 +12,7 @@ import type { Db } from '../core/supabase.ts';
 import { editCharacter, type CharacterChanges } from '../modules/characters/commands.ts';
 import { abilityKeys, holdsAbility } from '../modules/characters/creation.ts';
 import { movementOf, speedEditMarks } from '../modules/characters/movement.ts';
-import { acShown, combatFields, skillsOf, type WornGear } from '../modules/characters/play.ts';
+import { acShown, combatFields, everySkill, skillsOf, type WornGear } from '../modules/characters/play.ts';
 import { attackFigures } from '../modules/characters/sheetCombat.ts';
 import { targetFigure } from '../modules/characters/skillOdds.ts';
 import { fieldInputsFrom, readFieldInputs, shortLabel, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
@@ -124,7 +124,7 @@ export function SheetEdit({
   const count = detailsSaved + staged.length + (levelChanged ? 1 : 0);
 
   // The attack field's figure, worked out as the sheet's Attack tile works it out (#1050): typed, else the class's.
-  const attackField = combatFields(fieldDefs).attack;
+  const { ac: acField, attack: attackField } = combatFields(fieldDefs);
   const typedAttack = attackField ? saved[attackField.key] : undefined;
   const attackValue = setting
     ? attackFigures({
@@ -141,6 +141,7 @@ export function SheetEdit({
       }).value
     : null;
   // The Movement and Skills sections' figures, read as the sheet reads them (#1050).
+  const movementFields = fieldDefs.filter((f) => !f.hidden && /^movement(\.|$)/.test(f.fill?.trim() ?? ''));
   const movement = setting
     ? movementOf({
         rulesSets: setting.rulesSets,
@@ -148,18 +149,23 @@ export function SheetEdit({
         raceName: figures.raceName,
         filled: figures.filled,
         load: speedLoad,
-        fields: fieldDefs.filter((f) => !f.hidden && /^movement(\.|$)/.test(f.fill?.trim() ?? '')),
+        fields: movementFields,
         typed: saved,
         edited: character.editedFields ?? [],
       })
     : null;
+  // A movement row is shown only on the field it was built from (movementOf: the first shown field of each fill); any
+  // other movement field (a second speed field, a hidden one) shows its own typed value.
+  const rowKey = (fill: string) => (fill === 'movement' || fill === 'movement.speed' ? 'movement.speed' : fill);
   const movementShown = (fill: string, key: string) => {
-    const row = movement?.rows.find((r) => r.key === (fill === 'movement' ? 'movement.speed' : fill));
+    const builtFrom = movementFields.find((g) => rowKey(g.fill?.trim() ?? '') === rowKey(fill));
+    const row = builtFrom?.key === key ? movement?.rows.find((r) => r.key === rowKey(fill)) : undefined;
     return row && row.value !== '—' ? row.value : shownField(saved[key]);
   };
   const skills = setting ? skillsOf(figures.filled, figures.klass, figures.notes, setting.rulesSets, { race: figures.race, raceRef: character.raceRef, bests: figures.bests }) : [];
   const skillShown = (code: string) => {
-    const skill = skills.find((s) => s.code === code || (s.hides ?? []).some((h) => h.code === code));
+    // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
+    const skill = everySkill(skills).find((s) => s.code === code);
     return skill ? (targetFigure(skill.shown, skill.chance?.sides)?.words ?? skill.shown) : '';
   };
 
@@ -177,13 +183,15 @@ export function SheetEdit({
       .filter((f) => !shownAbilities.some((k) => abilityField(k)!.key === f.key) && (!f.hidden || isGm(user, character.campaignId)))
       .map((f): DetailRow => {
         const typed = (typeof saved[f.key] === 'string' ? lookup(f, saved[f.key] as string) : null) ?? shownField(saved[f.key]);
-        // A worked-out field's row shows the figure the sheet shows (#1046, #1050): the AC as the AC tile (set by hand,
-        // else typed, else worked out), the attack field as the Attack tile, any other filled field as its sheet row.
-        // A movement field as its Movement row (typed by hand only when marked, mv-2); a skill as its Skills row.
+        // A worked-out field's row shows the figure the sheet shows (#1046, #1050): the AC field (by key, label or fill,
+        // as the sheet finds it) as the AC tile: set by hand, else the field's value, else worked out from what is worn.
+        // The attack field as the Attack tile; a movement field as its Movement row (typed by hand only when marked,
+        // mv-2); a skill as its Skills row. Any other field: typed, else its filled figure (the sheet shows saves, the
+        // title and skills from the filled figure alone: a departure, #1057).
         const fill = f.fill?.trim() ?? '';
         const value =
-          fill === 'ac'
-            ? (acShown(typed || null, figures.ac(worn, seesHidden), acOverride) ?? '')
+          fill === 'ac' || f.key === acField?.key
+            ? (acShown(shownField(figures.values[f.key]) || null, figures.ac(worn, seesHidden), acOverride) ?? '')
             : /^movement(\.|$)/.test(fill)
               ? movementShown(fill, f.key)
               : typed ||
@@ -201,7 +209,9 @@ export function SheetEdit({
   async function saveDetail(row: DetailRow, next: string | boolean): Promise<boolean> {
     if (busy) return false;
     // A speed typed here is marked as typed by hand (mv-2); its Undo puts the mark back as it was.
-    const marks = row.kind === 'field' ? speedEditMarks(fieldDefs.find((f) => f.key === row.id)?.fill, (character.editedFields ?? []).includes(row.id)) : {};
+    // Saved unchanged, a speed keeps its mark as it was (an unmarked one stays the rules' figure; review of PR 1052).
+    const unchanged = row.kind === 'field' && next === (fieldInputsFrom(fieldDefs, character.fields)[row.id] ?? '');
+    const marks = row.kind === 'field' && !unchanged ? speedEditMarks(fieldDefs.find((f) => f.key === row.id)?.fill, (character.editedFields ?? []).includes(row.id)) : {};
     const changesFor = (value: string | boolean, mark?: boolean): CharacterChanges | string => {
       if (row.kind === 'name') return typeof value === 'string' && value.trim() ? { name: value.trim() } : 'Give your character a name.';
       if (row.kind === 'backstory') return { backstory: String(value).trim() };
