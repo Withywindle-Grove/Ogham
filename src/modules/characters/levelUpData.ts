@@ -9,8 +9,9 @@
 //   * level.confirm (the owner, or the GM; lu-25, lu-26): the level taken as the preview worked it out, with its record.
 //     Its Undo keeps the record (marked undone) and the training done (lu-31).
 // These are the commands' thin shells: each calls its database function. The readers, the screens and the log's words
-// are the later tickets' (LU9 to LU12); none declares the row it wrote (`wrote`, for a toast's Undo) yet: the ticket
-// that gives one a toast adds it, with its case in src/testing/answeredRows/.
+// are the later tickets' (LU9 to LU12). A command with a toast's Undo declares the row it wrote (`wrote`: level.give,
+// training.ask, training.allow, training.notYet), with its case in src/testing/answeredRows/; the rest add it with
+// their toast.
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';

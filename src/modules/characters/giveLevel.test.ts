@@ -96,7 +96,7 @@ describe('level.give (LU9, #831)', () => {
 
   // Purpose (the stand-in kept to public.give_level, review of #1049, nit 4): a character out of play (benched, say,
   // not only archived) is given no level, and nothing is kept.
-  it.fails('refuses a level for a character not in play', async () => {
+  it('refuses a level for a character not in play', async () => {
     const w = setup();
     w.fake.tables.actors.find((a) => a.id === w.wren)!.status = 'benched';
     const done = await runCommand(registry, w.db, w.gm, giveLevel, { character: w.character, classIndex: 0, level: 4, reason: 'At the keep’s door', gains: [1190] }, { reason: 'At the keep’s door' });

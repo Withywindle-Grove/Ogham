@@ -1266,8 +1266,9 @@ export function SceneTime({
         return false;
       }
       // Arrived at a settlement: the treasure the party carries counts for party XP, once each (LU3, lu-3), in its own
-      // logged lines after the move; the move's toast and Undo are its own.
-      if (moving) void countTreasureOnArrival(registry, db, user, { campaignId: campaign.id, placeId: moving.placeId, group: 1 });
+      // logged lines after the move; the move's toast and Undo are its own. Move on moves the party's own group alone:
+      // public.move_between_places refuses a split party and moves group 1 (review of #1049, nit 11).
+      if (moving) void countTreasureOnArrival(registry, db, user, { campaignId: campaign.id, placeId: moving.placeId, group: MOVE_ON_GROUP });
       const morning = (await morningRead) ?? null;
       const days = (await daysRead) ?? [];
       // What the morning brought each group: not a new toast, but the one the travel card's own start showed until now
@@ -1509,11 +1510,14 @@ export function SceneTime({
     if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
     // Add N XP in Foes' XP (LU13, lu-35): the card closed as Done closes it, then one line of party XP, source foes; its
-    // toast's Undo takes the line out, and the card's own log line brings the card back.
+    // toast's Undo takes the line out, and the card's own log line brings the card back. A line that can't be written
+    // falls through to the card's own toast, so its Undo stays on screen (review of #1049, nit 2).
     if (foes) {
       const added = await actOn(addToPartyXp, { campaignId: campaign.id, source: 'foes', amount: foes.amount, what: foes.what, from: { kind: 'encounter', ref: card.encounter.id } });
-      if (added) show({ text: `Added ${foes.amount.toLocaleString('en')} XP to party XP.`, onUndo: () => void undoNewest('xp.addToParty', added.on) });
-      return;
+      if (added) {
+        show({ text: `Added ${foes.amount.toLocaleString('en')} XP to party XP.`, onUndo: () => void undoNewest('xp.addToParty', added.on) });
+        return;
+      }
     }
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
@@ -3865,6 +3869,9 @@ function OfferMover({ mover, check, method }: { mover: SceneMover; check: MoveCh
 
 /** The clock's moves that run the procedure: the main advance (or Next part of day) and Advance by…. */
 type ClockCommand = typeof advanceTime | typeof advanceTimeBy | typeof nextPartOfDay;
+
+/** The group Move on moves: the party's own, as public.move_between_places has it (no split party in that cut). */
+const MOVE_ON_GROUP = 1;
 
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
 type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens'] } };

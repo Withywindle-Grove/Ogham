@@ -59,7 +59,7 @@ describe('Give XP (LU6, #829)', () => {
 
   // Purpose (Francis, 11 Dec, the LU6 card: bonuses, no cap): XP the GM gives adds each person's bonuses but never
   // stops at the setting's one-level cap, whatever this session's share-outs gave already (review of #1049, Important 3).
-  it.fails('gives the whole amount with bonuses past the setting’s one-level cap', () => {
+  it('gives the whole amount with bonuses past the setting’s one-level cap', () => {
     const table = [{ level: 1, xp: 0 }, { level: 2, xp: 2000 }, { level: 3, xp: 4000 }, { level: 4, xp: 8000 }, { level: 5, xp: 13000 }];
     const capped = { ...RULES, maxOneLevelPerSession: true, excess: 'lost' as const };
     const to = [folk('w', 'Wren', { level: 3, xp: 4100, xpLevels: table, sessionXp: 2000, bonuses: [{ name: 'Prime requisite', percent: 10 }] })];

@@ -407,8 +407,9 @@ export function createFakeDb(): FakeWorld {
           table === 'calls_seen'
           ? 'owner'
         : // Like the database (LU2, private.log_audience_xp_shares): a share-out record's lines are its character's
-          // owner's (the GM reads every line); a character no person owns, the GM's alone.
-          table === 'xp_shares' || table === 'given_levels'
+          // owner's (the GM reads every line); a character no person owns, the GM's alone. So are a given level's and a
+          // training's (LU7, private.log_audience_given_levels and log_audience_trainings).
+          table === 'xp_shares' || table === 'given_levels' || table === 'trainings'
           ? markOwner(row)
             ? 'owner'
             : 'gm'
@@ -430,6 +431,8 @@ export function createFakeDb(): FakeWorld {
             table === 'inventory_line_secrets' ||
             // Like the database (M5 step 9): a secret timer's lines are the GM's alone.
             table === 'status_secrets' ||
+            // Like the database (LU7, private.log_audience_mentors): a mentor's lines are the GM's alone (hard rule 5).
+            table === 'mentors' ||
             // Like the database (M5 step 10): where an expedition started is the GM's alone (DG9).
             table === 'expedition_places' ||
             // Like the database (M5 step 11): places and where groups are are the GM's lines alone.
@@ -496,7 +499,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'xp_shares' || table === 'given_levels' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: groupLine ? Number(row.group_number) : null,
@@ -4035,7 +4038,7 @@ export function createFakeDb(): FakeWorld {
       const said = typeof why === 'string' ? why.trim() : '';
       if (!said) return raised('Say why you give the level.');
       const hero = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
-      if (!hero || hero.approval !== 'approved' || hero.status === 'archived') return raised("That character isn't in play in this campaign.");
+      if (!hero || hero.approval !== 'approved' || (hero.status ?? 'active') !== 'active') return raised("That character isn't in play in this campaign.");
       const classes = Array.isArray(hero.classes) ? (hero.classes as Row[]) : [];
       const at = Number(class_at);
       if (!classes[at]) return raised('That character has no such class.');
@@ -4131,9 +4134,13 @@ export function createFakeDb(): FakeWorld {
     // (with its words), then shown or marked. A repeat changes nothing.
     show_mentor: (args, tag) => mentorOn(args, tag, { shown: true }),
     mark_mentor: (args, tag) => mentorOn(args, tag, { marked: true }),
-    // Like public.hide_mentor and public.unmark_mentor: the GM takes the show or the mark off (a mark off hides it too).
+    // Like public.hide_mentor and public.unmark_mentor: the GM takes the show or the mark off (a mark off hides a person
+    // the GM marked too; a pack's mentor shown from the pack stays shown).
     hide_mentor: (args, tag) => mentorOff(args, tag, { shown: false }),
-    unmark_mentor: (args, tag) => mentorOff(args, tag, { marked: false, shown: false }),
+    unmark_mentor: (args, tag) => {
+      const found = tables.mentors.find((r) => r.id === args.mentor);
+      return mentorOff(args, tag, { marked: false, shown: found?.shown === true && found.from_pack === true });
+    },
     // Like public.give_xp (LU2; xp.give to characters, lu-29): each character's XP raised class by class at once, with no
     // gate (private.add_class_xp); checked whole first. A repeat of the request gives back the characters it raised.
     give_xp: ({ campaign, gives }, tag) => {
@@ -5260,7 +5267,8 @@ export function createFakeDb(): FakeWorld {
     const name = typeof m.name === 'string' ? m.name.trim() : '';
     if (!name) return raised("Say the mentor's name, in 200 characters or fewer.");
     const row: Row = {
-      id: newId('mentor'), campaign_id: campaign, pack_id: m.packId ?? null, entry_id: m.entryId ?? null, actor_id: m.actorId ?? null, from_pack: !!m.packId, marked: false, shown: false,
+      // Like the database: only a pack's mentor the GM shows joins the list as the pack's (`from_pack`); one marked first does not.
+      id: newId('mentor'), campaign_id: campaign, pack_id: m.packId ?? null, entry_id: m.entryId ?? null, actor_id: m.actorId ?? null, from_pack: !!m.packId && patch.shown === true, marked: false, shown: false,
       name, classes: m.classes ?? 'any', level: m.level ?? 1, trains_to: m.trainsTo ?? null, place: m.place ?? '', undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), ...patch,
     };
     tables.mentors.push(row);
@@ -6953,7 +6961,6 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'locations') rows = rows.filter((place) => this.isMember(place.campaign_id));
     // Like the access rule (lu-1): every member reads party XP; it changes only through its functions.
     if (this.table === 'party_xp_lines') rows = rows.filter((row) => this.isMember(row.campaign_id));
-    // Like the access rule (LU2): the GM reads every share-out record; a member, those of the characters they own.
     // Like the access rules (LU7): a given level and a training are read by the GM and the character's owner.
     if (this.table === 'given_levels' || this.table === 'trainings') {
       rows = rows.filter((row) => {
@@ -6963,6 +6970,7 @@ class Query implements PromiseLike<Result> {
     }
     // Like the access rule (LU7, lu-16; hard rule 5): the GM reads every mentor; a member only one shown and not undone.
     if (this.table === 'mentors') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.shown === true && row.undone !== true));
+    // Like the access rule (LU2): the GM reads every share-out record; a member, those of the characters they own.
     if (this.table === 'xp_shares') {
       rows = rows.filter((row) => {
         const actor = this.tables.actors.find((a) => a.id === row.actor_id);

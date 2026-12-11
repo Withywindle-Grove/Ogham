@@ -37,7 +37,7 @@ for (const size of SIZES) {
     test.describe(`${size.name} ${size.width}, ${scheme}`, () => {
       // Purpose (75-D4): in downtime with the party back at a safe place, the GM's place page shows, and the Mentors
       // list (Dame Orrin among them) stands under its Waiting for you.
-      test.fails('the GM’s place page in downtime, with the Mentors list', async ({ page }) => {
+      test('the GM’s place page in downtime, with the Mentors list', async ({ page }) => {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await page.evaluate(() => document.fonts.ready);
@@ -51,7 +51,7 @@ for (const size of SIZES) {
 
       // Purpose (lu-18, LU10): with the setting's training losing XP, the person in training reads "In training, N
       // lost" on the split's row, in the cap's form (75-M1), and the sheet still fits.
-      test.fails('the Share party XP sheet with a person in training', async ({ page }) => {
+      test('the Share party XP sheet with a person in training', async ({ page }) => {
         await opened(page, size.width, size.height, scheme, 'as=gm&share=training');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
         await page.getByRole('button', { name: 'Start session' }).click();

@@ -293,7 +293,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
 
   // Purpose (review of #1049, nit 2): when Add's line can't be written after the card has closed, the card's own
   // "Encounter closed." toast still comes, with the Undo that brings the card back.
-  it.fails('says Encounter closed, with Undo, when the XP line can’t be added', async () => {
+  it('says Encounter closed, with Undo, when the XP line can’t be added', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const stand = world.db as unknown as { rpc: (name: string, args: unknown) => unknown };

@@ -2,7 +2,7 @@
 // exception"; page 75, 75-G1, G2, P5, P6, approved 2026-12-08; rulings lu-28, lu-29). Pure: who Give to starts with,
 // each circle's words, the To field's and the accent's words, and the command's input. XP to characters goes through
 // the split (`splitOf`, the same reader as Share party XP): each person a full share of "how much each", their bonuses
-// and the pack's one-level cap added as the split adds them. XP into party XP is one line, the GM's source.
+// added as the split adds them, never the one-level cap (Francis, 11 Dec). XP into party XP is one line, the GM's source.
 import type { GiveXpInput } from '../modules/characters/partyXp.ts';
 import type { giveLevel } from '../modules/characters/levelUpData.ts';
 import { splitOf, type SplitRules } from '../modules/characters/split.ts';
@@ -47,12 +47,13 @@ export function givenWords(amount: number, to: GiveTo): string {
 
 /**
  * The command's input (xp.give): into party XP, one line with the reason as its words; to characters, each person's XP
- * from the split, a full share each of `amount`, with their bonuses and the pack's cap (all to the first class, as the
- * share-out gives it).
+ * from the split, a full share each of `amount`, with their bonuses (all to the first class, as the share-out gives
+ * it). Never the setting's one-level cap, whatever this session gave already (Francis, 11 Dec: bonuses, no cap).
  */
 export function giveInput({ campaignId, amount, why, to, rules }: { campaignId: string; amount: number; why: string; to: GiveTo; rules: SplitRules }): GiveXpInput {
   if (to === 'party') return { campaignId, to: 'party', amount, what: why };
-  const split = splitOf({ total: amount * to.length, people: to.map((p) => ({ ...p, kind: 'character' as const, chosen: true })), rules });
+  const people = to.map((p) => ({ ...p, kind: 'character' as const, chosen: true, sessionXp: 0 }));
+  const split = splitOf({ total: amount * to.length, people, rules: { ...rules, maxOneLevelPerSession: false } });
   return { campaignId, to: 'characters', gives: split.rows.map((r) => ({ actorId: r.id, gains: [r.gets] })) };
 }
 

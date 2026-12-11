@@ -177,7 +177,7 @@ describe('the GM’s mentors (LU10, #832)', () => {
   // Purpose (the stand-in kept to public.unmark_mentor and public.mark_mentor, review of #1049, nit 4): taking the mark
   // off a pack's mentor the GM showed from the pack leaves it shown; a pack's person the GM marked first is no pack
   // mentor, so taking its mark off hides it again.
-  it.fails('unmark hides only a mentor the GM marked, never one shown from the pack', async () => {
+  it('unmark hides only a mentor the GM marked, never one shown from the pack', async () => {
     const w = setup();
     w.fake.signInAs(w.gmId);
     const read = async () => ((await w.db.from('mentors').select('*')).data ?? []).map((r) => toMentor(r as Record<string, unknown>));
@@ -198,7 +198,7 @@ describe('the GM’s mentors (LU10, #832)', () => {
 
   // Purpose (the stand-in kept to private.log_audience_mentors and log_audience_trainings, review of #1049, nit 4;
   // hard rule 5): a mentor's log lines are the GM's alone; a training's are its character's player's and the GM's.
-  it.fails('keeps a mentor’s log lines to the GM, and a training’s to its player', async () => {
+  it('keeps a mentor’s log lines to the GM, and a training’s to its player', async () => {
     const w = setup();
     w.fake.signInAs(w.gmId);
     const marked = await runCommand(registry, w.db, w.gm, markMentor, { campaignId: w.camp, person: { actorId: w.wren }, words: ORRIN });

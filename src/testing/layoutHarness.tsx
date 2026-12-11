@@ -2241,7 +2241,9 @@ if (p1Page && p1Head) {
   // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
   // cost is short (75-P4). `running`: the GM allowed it with Dame Orrin, week 1 of 3 (75-D5). `gm`: Wren asks the GM to
-  // train for level 4, waiting on the GM's Waiting for you, beside the Mentors list (75-D4). Invented names only.
+  // train for level 4, waiting on the GM's Waiting for you, beside the Mentors list (75-D4). `gm-town`: the same, the
+  // party back from its last expedition at a wayside inn marked Safe, so the GM's place page shows, the Mentors list
+  // under its Waiting for you (review of #1049, Important 7). Invented names only.
   const trainingFlag = new URLSearchParams(window.location.search).get('training');
   if (trainingFlag) {
     const actor = world.tables.actors.find((a) => a.id === p1Id)!;
@@ -2267,7 +2269,12 @@ if (p1Page && p1Head) {
       mentor('mentor-bartholomew', 'Bartholomew Reedwater-Finch of the Lower Fens', ['lantern-warden'], 5, 'A reed hut past the third causeway, where the eels sleep'),
       mentor('mentor-fenn', 'Brother Fenn', ['hedge-caster'], 6, 'The Mill House'),
     );
-    if (trainingFlag === 'running' || trainingFlag === 'gm') {
+    if (trainingFlag === 'gm-town') {
+      world.tables.expeditions.push({ id: 'expedition-p1-done', campaign_id: campaignId, session_id: null, mode: 'dungeon', started_at: 0, ended_at: 3600, who_went: [p1Id], summary: null, started_by: gm, undone: false, version: 1, created_at: '2026-12-10T09:00:00Z' });
+      world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: 'safe', settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });
+      world.tables.group_places.push({ id: 'group-place-p1-inn', campaign_id: campaignId, expedition_id: 'expedition-p1-done', group_number: 1, place_id: 'place-p1-inn', shown: true, moved_on: false, undone: false, created_at: '2026-12-10T12:00:00Z' });
+    }
+    if (trainingFlag === 'running' || trainingFlag === 'gm' || trainingFlag === 'gm-town') {
       const requestId = 'request-p1-training';
       const allowed = trainingFlag === 'running';
       world.tables.requests.push({
@@ -3179,9 +3186,10 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element in layout.html');
 // &share=1|messy (LU4, #827; frames 75-B1, B2, M2): 255 party XP waiting in the Drowned Marches (180 from foes, 50
 // from treasure, 25 from the GM); Wren (a class, 2,950 XP) and Odo (a class) share, Ash has no class yet, and Tamsin is
-// a hireling; `messy`: 99,999 XP from a long-named foe and a long-named hireling.
+// a hireling; `messy`: 99,999 XP from a long-named foe and a long-named hireling; `training` (LU10, lu-18; no frame,
+// review of #1049, Important 7): the setting's training loses XP shared while training, and Odo is in training.
 const shareFlag = new URLSearchParams(window.location.search).get('share');
-if (shareFlag === '1' || shareFlag === 'messy') {
+if (shareFlag === '1' || shareFlag === 'messy' || shareFlag === 'training') {
   Object.assign(world.tables.actors.find((a) => a.id === wren)!, { classes: [{ classRef: null, level: 3, xp: 2950 }] });
   const odo = world.addCharacter(campaign, 'Odo', { ownerId: jo, approval: 'approved' });
   Object.assign(world.tables.actors.find((a) => a.id === odo)!, { classes: [{ classRef: null, level: 2, xp: 1500 }], level: 2 });
@@ -3195,6 +3203,16 @@ if (shareFlag === '1' || shareFlag === 'messy') {
       ? [xp(1, 'foes', 99999, 'The drowned king of the long reed marches and all of his eel-bitten court')]
       : [xp(1, 'foes', 180, 'Bog lurkers'), xp(2, 'treasure', 50, 'Silver chalice'), xp(3, 'gm', 25, 'Saved the ferryman')]),
   );
+  if (shareFlag === 'training') {
+    const training = {
+      kind: 'requirement', id: 'training', name: 'Training', weeks: { set: 3 }, alone: { weeksTimes: 2, costTimes: 1 }, xpWhile: 'lost',
+      note: 'A warden in training wins no experience.', source: 'p. 44',
+    };
+    world.tables.library_entries.push({ id: 'entry-fen-training', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-training', name: 'Fen training', data: { id: 'fen-training', name: 'Fen training', levelUp: { gates: [training] } } });
+    world.tables.trainings.push({
+      id: 'training-odo', campaign_id: campaign, actor_id: odo, level: 3, mentor_id: null, mentor_name: '', weeks: 3, cost: {}, started_clock: 0, state: 'allowed', request_id: null, undone: false, version: 1, created_by: gm, created_at: '2026-12-11T05:00:00Z',
+    });
+  }
 }
 // &share=capped (LU5, #828; frame 75-M1): a big share-out under the one-level limit. 28,000 party XP (6,000 from foes,
 // 22,000 from treasure); the setting caps a share-out at one level (Fen XP: `maxOneLevelPerSession`) and the Lantern
