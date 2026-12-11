@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-11 from Francis's `/to-spec` in the project thread "Improve the codebase architecture" (architecture pass 5). Seams: Further Notes, "Seams" (to Francis on a card). Tickets: after sitting B
+status: written 2026-12-11 from Francis's `/to-spec` in the project thread "Improve the codebase architecture" (architecture pass 5). Seams: Further Notes, "Seams", agreed by Francis 2026-12-11 10:32 UTC (card, "Yes, A and B"). Parent #1074, draft PR #1075. Tickets: after `/to-tickets`
 loop: architecture pass 5, candidate 10 (with candidate 7 of 9 Dec folded in): one clock-step plan
 rulings: docs/design/rulings/arch-pass-5-2026-12-11.md (ap5-1, ap5-2, ap5-3, ap5-5, ap5-6). Earlier rulings read with them: sw-3 (`m5b-settlement-switches-2026-11-03.md`), D20 and SC-5-1 (camps and the night check), SC-g6-3 (the rest countdown), F86/F87 (travel days with the move), DC4/dc-3 (the new time at the tap), EB7 (a crossing), mc-57 and st-1 (Next turn's Undo in its toast)
 intents: docs/intents/clock-step-plan-2026-12-11.md
@@ -121,7 +121,7 @@ The Scene screen asks for the plan, sends it, and draws what it says: the card's
 
 ## Further Notes
 
-**Seams** (to Francis on a card; the fewer the better)
+**Seams** (agreed, Francis's card of 11 Dec: "Yes, A and B")
 - **A. The step plan and the scene reading** (new, in-process): pure operations of the expedition module, tested with in-memory states. Most tests sit here.
 - **B. The clock commands on the stand-in database** (existing): one request, one Undo, the log's lines.
 - The Scene's tests and the layout pictures stay as they are: they guard, they are not a new seam.
