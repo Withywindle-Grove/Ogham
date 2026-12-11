@@ -10,8 +10,10 @@ import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { obstacleOf, readBarrier, readRoute, routeOpen, type Barrier, type Route, type RouteWay } from '../library/routes.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
+import { leftLandingsOf, loadLeftPlaces } from './leftLandings.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
@@ -320,6 +322,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
 
   const farEnds = new Map<string, FarEnd>();
   const players = new Map<string, PlayersRead>();
+  let left: Set<string> | null = new Set();
   let playersUnread = false;
   if (farIds.length > 0) {
     const [entryRead, places] = await Promise.all([
@@ -340,8 +343,9 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
       }
     }
     const placeIds = [...placeOf.values()];
-    const shown = await shownToGroups(db, campaignId, [herePlaceId, ...placeIds]);
-    if (!shown) return null;
+    let shown: Set<string> | null;
+    [shown, left] = await Promise.all([shownToGroups(db, campaignId, [herePlaceId, ...placeIds]), loadLeftPlaces(db, campaignId, placeOf, groupsHere)]);
+    if (!shown || !left) return null;
     // As campaign_ways_on gives it to a group at this place: nothing at all until something of this place has been
     // shown to that group (mc-28b), and a far end's name only once something of it has been shown to the same group.
     // The GM's row says "Shown" when that is so for any group here now.
@@ -350,7 +354,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     // The places the far ends sit in, for the GM's headings (WT1 A): their names in the pack.
     const parentOf = new Map<string, string | null>();
     for (const id of farIds) {
-      const data = entries.find((e) => e.packEntryId === id)?.data ?? {};
+      const data = ofKindByRef(entries, 'location', id)?.data ?? {};
       parentOf.set(id, text(data.parentId) || null);
     }
     const parentIds = [...new Set([...parentOf.values()].filter((p): p is string => p !== null))];
@@ -362,7 +366,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     playersUnread = waysOn === null;
     const parentName = new Map(parents.map((p) => [p.packEntryId, text(p.name)]));
     for (const id of farIds) {
-      const entry = entries.find((e) => e.packEntryId === id);
+      const entry = ofKindByRef(entries, 'location', id);
       const data = entry?.data ?? {};
       const placeId = placeOf.get(id) ?? null;
       const parent = parentOf.get(id) ?? null;
@@ -389,5 +393,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));
   const throughs = chainOfId(throughIds, 0);
   const farChains = chainOfId(farIds, throughIds.length);
-  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways, farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys };
+  // No way back to a landing place (fx3-1): a far end that is its Area's arrival place, left, is not offered at all.
+  for (const id of leftLandingsOf(farChains, left ?? new Set())) [farEnds, farChains, players].forEach((m) => m.delete(id));
+  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: ways.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys };
 }

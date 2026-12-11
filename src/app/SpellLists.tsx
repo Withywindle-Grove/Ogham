@@ -17,6 +17,7 @@ import { spellBookOf } from '../modules/characters/spellBook.ts';
 import { characterListId } from '../modules/characters/spellListPick.ts';
 import { filterSpellTable, spellTable, spellTableChoices, type SpellTable, type SpellTableFilter, type SpellTableRow } from '../modules/characters/spellTable.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
+import { ofKindByRef } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -195,7 +196,7 @@ export function SpellLists({
   });
   const facts = spellFacts(setting, figures, character);
   // The spell as its row's list reads it: that list's range and duration, its word for the level (lv-1).
-  const choice = open ? spellChoice(open.spell, open.level, spells, [open.listId], character.level, lists.find((l) => l.packEntryId === open.listId) ?? null) : null;
+  const choice = open ? spellChoice(open.spell, open.level, spells, [open.listId], character.level, ofKindByRef(lists, 'spellList', open.listId) ?? null) : null;
   const cast = open ? castOf(open.spell) : null;
   return (
     <>

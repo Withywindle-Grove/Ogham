@@ -348,9 +348,9 @@ describe("the players' place card on the page (P4)", () => {
 
   // Purpose (ppf-6, ppf-1, sf-10): once the jetty is shown and the GM has shared one section of the Area, the left
   // column holds the Location's card ("1. The Jetty" under the trail, in place of today's place line) with "What
-  // everyone knows" under its name, which opens the section's words; the right holds the Area's card, headed by the
-  // Area's name (shown with its Location), without the shared row; nothing of the section not shared is anywhere.
-  it("shows the Location's card with What everyone knows, the Area card, and nothing of what was not shared", async () => {
+  // everyone knows" under its name, which opens the section's words; no Area card while no other Location is known
+  // (fx3-5, 77-B1: its heading alone only repeated the map's title); nothing of the section not shared is anywhere.
+  it("shows the Location's card with What everyone knows, no empty Area card, and nothing of what was not shared", async () => {
     const t = await packTable();
     const visit = (await loadGroupPlaces(world.db, t.campaign, (world.tables.expeditions[0] as { id: string }).id))!.get(1)!;
     expect((await runCommand(t.registry, world.db, t.users.gm, showPiece, { campaignId: t.campaign, row: visit, piece: visit.pieces[0]! })).ok).toBe(true);
@@ -364,9 +364,7 @@ describe("the players' place card on the page (P4)", () => {
     expect(within(location).getByText('Black piles and a slick deck.')).toBeTruthy();
     expect(container.querySelector('.place-line')).toBeNull();
     const known = await within(location).findByRole('button', { name: 'What everyone knows' });
-    const card = container.querySelector<HTMLElement>('.players-area')!;
-    expect(within(card).getByRole('heading', { name: 'The Drowned Harbour' })).toBeTruthy();
-    expect(within(card).queryByRole('button', { name: /What everyone knows/ })).toBeNull();
+    expect(container.querySelector('.players-area')).toBeNull();
     expect(container.textContent).not.toContain('eel-mother');
     await userEvent.setup().click(known);
     expect(await screen.findByRole('dialog')).toBeTruthy();

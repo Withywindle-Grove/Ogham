@@ -23,7 +23,7 @@
 import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import type { PlaceFacts, PlaceSection } from '../modules/expedition/placeFacts.ts';
 import { knowledgeSections, loadKnowledgeShares, notSharedLine, setKnowledgeShare, shareOf, sharedCount, sharedWithLine, type KnowledgePart, type KnowledgeShare, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
@@ -201,9 +201,9 @@ export function useKnowledgeSharing({
   // An Area's section names the Area as its reach (sf-21), however deep the place sits in it (fxl-3).
   const reachOf = (from: KnowledgeFrom) => (from === 'area' && area ? area.name : reach);
   const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: holderOf(from).entryId, sectionAt: section.at ?? -1 });
-  /** Undo of one section's eye (#711): the change on its own share row, not another section's. */
-  const undoShare = async (rowId: string | null) => {
-    const notUndone = whyNotUndone(rowId ? await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name, { table: 'knowledge_shares', id: rowId }) : { kind: 'nothing' });
+  /** Undo of one section's eye (#711): the change on its own share row, not another section's; the row the eye answered (FX3-15, #938). */
+  const undoShare = async (on: ChangeTarget | null) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, setKnowledgeShare.name, on) : { kind: 'nothing' });
     setVersion((v) => v + 1);
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -225,7 +225,7 @@ export function useKnowledgeSharing({
         if (!result.ok) return show({ text: result.message, error: true });
         const what = section.heading || 'A section';
         const whom = groupLabel ?? 'the party';
-        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoShare(result.value) });
+        show({ text: share ? `Shared with ${whom}: ${what}` : `Taken back from ${whom}: ${what}`, onUndo: () => void undoShare(result.target ?? null) });
       });
     },
   };

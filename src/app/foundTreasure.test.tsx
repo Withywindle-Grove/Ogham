@@ -9,6 +9,8 @@
 //   * a sent piece's sheet says where it went, with "Take it back" (no arrow), which runs the send's Undo once with a
 //     toast; refused, the error toast gives the reason;
 //   * a magic item goes under its plain name.
+//   * FX3-11 (#869; fx3-12, fx3-14; 77-E1, 77-I1): a hoard's rows end with the give icon until sent; a magic item's own
+//     piece carries Give… for its thing, one send with its Treasure piece's.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -223,22 +225,26 @@ describe('found treasure (sf-8)', () => {
     expect(within(sheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
   });
 
-  // Purpose (fxl-1, ⚑ 4 A): a hoard partly sent keeps Give…, and inside its sheet each thing's row keeps its arrow, not a
-  // button of its own; a row of 999 reads "×999".
-  it('a hoard partly sent keeps Give…, and its rows keep their arrows', async () => {
+  // Purpose (fxl-1, ⚑ 4 A; fx3-14, 77-E1): a hoard partly sent keeps Give…, and inside its sheet each thing's row ends
+  // with the give icon where its arrow stood, not a button of its own; once sent, that row keeps its arrow, and so does
+  // "Edit the piece's words"; a row of 999 reads "×999".
+  it('a hoard partly sent keeps Give…, and its rows end with the give icon', async () => {
     await page();
     await userEvent.click(give('Sea chest'));
     const rows = () => within(sheet()).getAllByRole('button').filter((b) => /×/.test(b.textContent ?? ''));
     expect(rows().map((b) => b.textContent)).toEqual(['Moon opal ×2', 'Iron nail ×999']);
     for (const row of rows()) {
-      expect(row.querySelector('.list-row__chevron')).not.toBeNull();
+      expect(row.querySelector('.list-row__chevron--icon svg')?.getAttribute('viewBox')).toBe('0 0 512 512');
       expect(row.querySelector('.stacked-button')).toBeNull();
     }
+    expect(within(sheet()).getByRole('button', { name: "Edit the piece's words" }).querySelector('.list-row__chevron')?.className).toBe('list-row__chevron');
     expect(within(sheet()).queryByRole('button', { name: /give its things/ })).toBeNull();
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Moon opal ×2' }));
     await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
     await screen.findByText(/^Put in the party stash: 2 moon opal/);
     await waitFor(() => expect(within(piece('Sea chest')).getByText('1 of 2 sent')).toBeTruthy());
+    await waitFor(() => expect(within(sheet()).getByText('Moon opal ×2').closest('button')?.querySelector('.list-row__chevron')?.className).toBe('list-row__chevron'));
+    expect(within(sheet()).getByText('Iron nail ×999').closest('button')?.querySelector('.list-row__chevron--icon')).not.toBeNull();
     await userEvent.click(within(sheet()).getByRole('button', { name: /Close/ }));
     expect(give('Sea chest')).toBeTruthy();
     expect(piece('Sea chest').querySelector('.place-page__opens')).toBeNull();
@@ -252,5 +258,62 @@ describe('found treasure (sf-8)', () => {
     expect(within(piece(words)).queryByRole('button', { name: /give its things/ })).toBeNull();
     await userEvent.click(within(piece(words)).getByRole('button', { name: `Edit piece: ${words}` }));
     expect(screen.getByRole('dialog', { name: 'Edit piece' })).toBeTruthy();
+  });
+});
+
+describe('a piece that names a thing carries Give… (FX3-11, #869; fx3-12; page 77, 77-I1)', () => {
+  const LEAD = 'Ring of the Drowned Bell';
+  const giveRing = () => give(LEAD);
+
+  // Purpose (fx3-12, 77-I1): the magic item's own piece (the ring's truth, led by its real name) carries Give… where its
+  // arrow stood, as a Treasure piece does; it opens the find's Give flow for that thing, headed by the real name, the
+  // edit row last; To the party stash sends it, the toast with Undo. Both the ring's pieces then show the arrow, as the
+  // send is one row; the toast's Undo brings Give… back on both.
+  it("the magic item's piece gives its thing, one send with the Treasure piece's", async () => {
+    await page();
+    expect(giveRing().textContent).toBe('Give…');
+    await userEvent.click(giveRing());
+    expect(within(sheet()).getByRole('heading', { name: 'Ring of the Drowned Bell' })).toBeTruthy();
+    const rows = within(sheet()).getAllByRole('button').map((b) => b.textContent);
+    expect(rows.filter((t) => t && /To a character|To the party stash|Edit the piece's words/.test(t))).toEqual(['To a character', 'To the party stash', "Edit the piece's words"]);
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
+    await screen.findByText(/^Put in the party stash: bronze ring\./);
+    expect(world.tables.inventory_lines.map((l) => [l.name, l.qty])).toEqual([['Bronze ring', 1]]);
+    await waitFor(() => expect(sentArrow(LEAD)).toBeTruthy());
+    expect(sentArrow('Bronze ring')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(giveRing()).toBeTruthy());
+    expect(give('Bronze ring')).toBeTruthy();
+    expect(world.tables.inventory_lines).toHaveLength(0);
+  });
+});
+
+describe('Give… opens in the middle (FX3-3, #813; fx3-7; 77-E1)', () => {
+  /** The pop-up open now is the centred card (`.dialog--centred`, 440 to 720 px from 700 px), never the Side panel. */
+  const centred = () => {
+    expect(sheet().className).toContain('dialog--centred');
+    expect(sheet().className).not.toContain('dialog--side');
+    expect(document.querySelector('.dialog__backdrop--side')).toBeNull();
+  };
+
+  // Purpose (fx3-7; 77-E1): on a tablet and the PC, Give… and each of its steps (the find's rows, Send, Send to) open
+  // as the centred card, as every other pop-up does, never as a panel fixed at the right edge (F-018).
+  it('Give… and its steps open as the centred card on a tablet', async () => {
+    await page();
+    await userEvent.click(give('Crate'));
+    centred();
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Send all' }));
+    expect(within(sheet()).getByRole('button', { name: 'To a character' })).toBeTruthy();
+    centred();
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'To a character' }));
+    expect(await screen.findByRole('dialog', { name: 'Send to' })).toBeTruthy();
+    centred();
+  });
+
+  // Purpose (fx3-7): a single thing's find sheet opens as the centred card too.
+  it("a single thing's sheet opens as the centred card on a tablet", async () => {
+    await page();
+    await userEvent.click(give('Bronze ring'));
+    centred();
   });
 });

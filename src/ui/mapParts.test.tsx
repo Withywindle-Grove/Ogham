@@ -230,6 +230,50 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
     expect(screen.queryByRole('group', { name: 'Zoom' })).toBeNull();
   });
 
+  // Purpose (FX3-6, fx3-6; frame 77-C1): given a key, the pop-up lists it under the heading "Key", number then name,
+  // in the order given, as words only (nothing in it to tap), beside the picture, which keeps its frame.
+  it('lists a given key, number then name, as words only', () => {
+    const key = [
+      { number: '1', name: 'The jetty' },
+      { number: '2', name: 'The wreck' },
+      { number: '7', name: '' },
+    ];
+    render(<MapPopup source={HARBOUR} place="The Drowned Harbour" mapKey={key} onClose={() => undefined} />);
+    loaded();
+    const region = screen.getByRole('region', { name: 'Key' });
+    expect(within(region).getByRole('heading', { name: 'Key' })).toBeTruthy();
+    expect(within(region).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1. The jetty', '2. The wreck', '7.']);
+    expect(within(region).queryAllByRole('button')).toHaveLength(0);
+    expect(within(region).queryAllByRole('link')).toHaveLength(0);
+    expect(document.querySelector('.map-popup__body .map-picture img')).toBeTruthy();
+  });
+
+  // Purpose: a long key scrolls from the keyboard: it takes the focus, and there the arrows scroll its rows and leave
+  // the map where it is (elsewhere in the pop-up they still move the map).
+  it('takes the focus, and the arrows there leave the map be', async () => {
+    render(<MapPopup source={HARBOUR} place="The Drowned Harbour" mapKey={[{ number: '1', name: 'The jetty' }]} onClose={() => undefined} />);
+    loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const img = document.querySelector('img.map-picture__img') as HTMLImageElement;
+    const before = img.style.transform;
+    const key = screen.getByRole('region', { name: 'Key' });
+    key.focus();
+    expect(document.activeElement).toBe(key);
+    fireEvent.keyDown(key, { key: 'ArrowRight' });
+    expect(img.style.transform).toBe(before);
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    expect(img.style.transform).not.toBe(before);
+  });
+
+  // Purpose: with no key, or an empty one (no numbered place), there is no Key at all.
+  it('has no key without one, or with an empty one', () => {
+    const { rerender } = render(<MapPopup source={HARBOUR} place="The Drowned Harbour" onClose={() => undefined} />);
+    expect(screen.queryByRole('region', { name: 'Key' })).toBeNull();
+    expect(screen.queryByText('Key')).toBeNull();
+    rerender(<MapPopup source={HARBOUR} place="The Drowned Harbour" mapKey={[]} onClose={() => undefined} />);
+    expect(screen.queryByRole('region', { name: 'Key' })).toBeNull();
+  });
+
   // Purpose: Escape closes it, as every pop-up.
   it('closes on Escape', () => {
     const onClose = vi.fn();

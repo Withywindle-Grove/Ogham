@@ -6,6 +6,7 @@
 // `surprise`, `encounter` and `encounters` sections stay reference text (the GM reference screen); `wildEncounters`
 // is untouched. And one function for the other side's name. Nothing is written and nothing is rolled. Pure.
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import { methodOfArea, type AreaFields } from './areas.ts';
 import { isPartOfDay } from './clock.ts';
 import { isPointToPoint, modeById, type Mode } from './modes.ts';
@@ -113,7 +114,7 @@ function reactionRows(data: Record<string, unknown>): ReactionRow[] {
  * table whose uses include `encounters.reaction`, top pack first. Null with none that has a readable row.
  */
 function reactionOf(tableId: string | null, tables: readonly EncounterTable[]): { table: { id: string; name: string }; rows: ReactionRow[] } | null {
-  const named = tableId ? tables.find((t) => t.packEntryId === tableId) : undefined;
+  const named = ofKindByRef(tables, 'table', tableId);
   const table = named ?? tables.find((t) => usesOf(t.data).includes(REACTION_USE));
   const rows = table ? reactionRows(table.data) : [];
   return table && rows.length > 0 ? { table: { id: table.packEntryId, name: table.name }, rows } : null;

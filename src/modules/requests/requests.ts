@@ -272,6 +272,7 @@ export interface AskingCharacter {
 /** Send to the GM (request.send): a player's own character asks. */
 export const sendRequest = defineCommand({
   name: 'request.send',
+  wrote: (_input, request: Request) => ({ table: 'requests', id: request.id }),
   log: 'simple',
   target: (input: { character: AskingCharacter; kind: RequestKind; text: string; costText?: string; prompt?: Record<string, unknown> }) => ({
     campaignId: input.character.campaignId,
@@ -324,6 +325,7 @@ export const enterRequest = defineCommand({
  */
 export const answerRequest = defineCommand({
   name: 'request.answer',
+  wrote: (input) => ({ table: 'requests', id: input.request.id }),
   log: 'simple',
   target: (input: { request: Request; answer: Answer; costText?: string; costSeconds?: number; activity?: SecretActivityCost }) => ({ campaignId: input.request.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),
@@ -352,6 +354,8 @@ export const answerRequest = defineCommand({
 /** Leave the dungeon (request.ask): the GM asks each character in play, or the party as one, per `who`. */
 export const askRequests = defineCommand({
   name: 'request.ask',
+  // Each character's request, or the party's one, made in one go: the first holds an event of the run, and Undo there takes back them all.
+  wrote: (_input, asked: Request[]) => (asked[0] ? { table: 'requests', id: asked[0].id } : null),
   log: 'simple',
   target: (input: { campaignId: string; kind: RequestKind; who: 'each' | 'party'; prompt: Record<string, unknown>; text?: string }) => ({ campaignId: input.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),

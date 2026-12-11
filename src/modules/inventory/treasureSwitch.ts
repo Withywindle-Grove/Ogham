@@ -54,6 +54,7 @@ export const setCarryingTreasure = defineCommand({
   name: 'inventory.carryingTreasure',
   target: (input: { carrier: CarrierRef; on: TreasureSwitch }) => input.carrier,
   allowed: (user: CurrentUser, carrier: CarrierRef) => carrier.actorId !== null && isGm(user, carrier.campaignId),
+  wrote: (input) => (input.carrier.actorId === null ? null : { table: 'actors', id: input.carrier.actorId }),
   run: async (db, _user, input): Promise<CommandResult<TreasureSwitch>> => {
     // The Party stash (no actor) has no switch: refused as such, never sent to the database as an id of "null".
     if (input.carrier.actorId === null) return notAllowed('Only a character has Carrying treasure.');

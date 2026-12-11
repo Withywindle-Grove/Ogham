@@ -651,6 +651,7 @@ export function ListRow({
   onOpen,
   openLabel,
   chevron = true,
+  openIcon,
   apart = false,
   figure = false,
   control,
@@ -719,6 +720,11 @@ export function ListRow({
   openLabel?: string;
   /** False for a row that acts at once (a sheet's "Light it"): no chevron. */
   chevron?: boolean;
+  /**
+   * The **give** variant (fx3-14; page 77, 77-E1 and 77-I2): the row ends with this icon in place of the chevron, the
+   * open palm on a thing that can be given. Decorative, as the chevron is: the words say it.
+   */
+  openIcon?: SetIconName;
 }) {
   const words = (
     <span className="list-row__text">
@@ -788,8 +794,8 @@ export function ListRow({
           {words}
           {end}
           {chevron && (
-            <span className="list-row__chevron" aria-hidden="true">
-              <Icon name="chevron" size={20} />
+            <span className={openIcon ? 'list-row__chevron list-row__chevron--icon' : 'list-row__chevron'} aria-hidden="true">
+              <Icon name={openIcon ?? 'chevron'} size={openIcon ? 24 : 20} />
             </span>
           )}
         </button>

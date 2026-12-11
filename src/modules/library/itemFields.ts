@@ -153,6 +153,18 @@ function armourClass(armour: Record<string, unknown>, rulesSets: readonly Record
   return whole(armour.acBonus) ? signed(armour.acBonus) : '';
 }
 
+// A bonus is a fact (K22a): it shows on a cursed or unidentified line only once told.
+const magicBonusShown = (data: Record<string, unknown>, { told = [], unidentified = false }: Pick<ItemFieldsOptions, 'told' | 'unidentified'>): boolean =>
+  told.includes('bonus') || (!unidentified && data.cursed !== true);
+
+/**
+ * A `weapon` or `armour` block's `magicBonus`, signed ("+1", "−1"), as the item's sheet and its detail row both read
+ * it (fx3-9): null for none, for 0, or while the item is cursed or unidentified and its bonus not yet told. Pure.
+ */
+export function magicBonus(data: Record<string, unknown>, block: Record<string, unknown>, shown: Pick<ItemFieldsOptions, 'told' | 'unidentified'> = {}): string | null {
+  return magicBonusShown(data, shown) && whole(block.magicBonus) && block.magicBonus !== 0 ? signed(block.magicBonus) : null;
+}
+
 /** The item's fields as the pop-ups read them (the table in the spec's Solution, "An item's pop-up"). */
 export function itemFields(item: { name: string; data: Record<string, unknown> }, options: ItemFieldsOptions = {}): ItemFields {
   const { rulesSets = [], damageRule = null, told = [], unidentified = false } = options;
@@ -164,9 +176,11 @@ export function itemFields(item: { name: string; data: Record<string, unknown> }
   const categoryText = options.categoryWord?.trim() || (category ? categoryWord(category, rulesSets) : '');
   const weapon = isRecord(d.weapon) ? d.weapon : null;
   const armour = isRecord(d.armour) ? d.armour : null;
-  // A bonus is a fact (K22a): it shows on a cursed or unidentified line only once told.
-  const bonusShown = told.includes('bonus') || (!unidentified && d.cursed !== true);
-  const bonusOf = (block: Record<string, unknown> | null): Line[] => (bonusShown && block && whole(block.magicBonus) && block.magicBonus !== 0 ? [{ label: 'Bonus', value: signed(block.magicBonus) }] : []);
+  const bonusShown = magicBonusShown(d, { told, unidentified });
+  const bonusOf = (block: Record<string, unknown> | null): Line[] => {
+    const value = block ? magicBonus(d, block, { told, unidentified }) : null;
+    return value ? [{ label: 'Bonus', value }] : [];
+  };
 
   const lines: Line[] = [];
   if (kind === 'weapon') {

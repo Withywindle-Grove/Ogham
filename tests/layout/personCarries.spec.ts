@@ -5,7 +5,7 @@
 //   50-1, 50-2 A. Her piece says "Carries: Warden’s lantern, Iron key.", under no label (fxl-2); after her row on a
 //        tablet, in her row under her name on a phone (finding 5; her row is sf-6b's detail row, #205).
 //   50-1, 50-2 B. Her words open her sheet: the place over her name, "Carries", a row a thing with its note, the edit
-//        row; no "Send all" and no accent (finding 1).
+//        row; Send all, its one accent (fx3-12, 77-I2, #869: it replaces page 50's finding 1, "no Send all").
 //   50-2 C. A thing's row opens its sheet: To a character, To the party stash, no edit row.
 //   50-2 D. After a send to Wren, her row says "Sent to Wren." and her line "Carries: Iron key. Warden’s lantern sent to
 //        Wren of the Lantern Wardens.".
@@ -122,15 +122,16 @@ for (const size of SIZES) {
         await shot(page, 'piece', size.width, scheme);
       });
 
-      // Purpose: 50-1 and 50-2 B and C, her sheet and a thing's sheet, with no Send all and no accent on hers.
+      // Purpose: 50-1 and 50-2 B and C, her sheet and a thing's sheet; since fx3-12 (77-I2, #869, replacing page 50's
+      // finding 1) her sheet has Send all, its one accent.
       test('her sheet lists her things; a thing’s sheet sends it', async ({ page }) => {
         await open(page, scheme, '1');
         await page.getByRole('button', { name: SEDGE }).click();
         const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
         await expect(sheet.getByText('Warden’s lantern', { exact: true })).toBeVisible();
         await expect(sheet.getByText('On a cord at her neck')).toBeVisible();
-        await expect(sheet.getByRole('button', { name: 'Send all' })).toHaveCount(0);
-        await expect(sheet.locator('.button-primary, .stacked-button--primary')).toHaveCount(0);
+        await expect(sheet.getByRole('button', { name: 'Send all' })).toHaveCount(1);
+        await expect(sheet.locator('.button-primary, .stacked-button--primary')).toHaveCount(1);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'sheet', size.width, scheme);

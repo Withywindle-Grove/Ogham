@@ -56,6 +56,8 @@ export const updateCampaign = defineCommand({
     campaignId: input.campaignId,
   }),
   allowed: (user, target) => isGm(user, target.campaignId),
+  // Its row (FX3-15, #849): the campaign's own row, which holds its name, sigil and settings.
+  wrote: (input) => ({ table: 'campaigns', id: input.campaignId }),
   run: async (db, _user, input) => {
     if (input.name !== undefined && input.name.trim() === '') return failed<{ id: string }>('Give the campaign a name.');
     const patch: { name?: string; sigil_asset_id?: string | null; settings?: Json } = {};

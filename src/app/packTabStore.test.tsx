@@ -102,7 +102,8 @@ function reads() {
   const findsLog: string[] = [];
   vi.spyOn(world.db, 'from').mockImplementation(((t: string) => {
     const stack = new Error().stack ?? '';
-    if (!stack.includes('fakeDb.ts')) tables.push(t);
+    // Nor the GM's coin command reading the purse it answers (FX3-15, #941): that read is on the GM's own device.
+    if (!stack.includes('fakeDb.ts') && !stack.includes('coinChanged')) tables.push(t);
     if (t === 'events' && stack.includes('loadFindsRead')) findsLog.push(t);
     return from(t);
   }) as never);

@@ -65,6 +65,7 @@ export const setKnowledgeShare = defineCommand({
   name: 'placeKnowledge.eye',
   target: (input: { campaignId: string; group: number; packId: string; entryId: string; sectionAt: number; share: boolean }) => ({ campaignId: input.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),
+  wrote: (_input, shareId: string | null) => (shareId ? { table: 'knowledge_shares', id: shareId } : null),
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     const { data, error } = await db.rpc('set_knowledge_share', { campaign: input.campaignId, group_no: input.group, pack: input.packId, entry_id: input.entryId, section_at: input.sectionAt, share: input.share });
     const row = data as { id?: unknown } | null;

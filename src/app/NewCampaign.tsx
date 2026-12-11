@@ -24,7 +24,7 @@ import { packRefId } from '../modules/library/packMeta.ts';
 import { kindsAllowed, type PackAllowing } from '../modules/library/settingChapters.ts';
 import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
 import { withKeptBack, withPartAllowed, withPicks, withRulesAtDefaults } from '../modules/library/campaignAllowed.ts';
-import { ruleSourcesOf, type RuleSourcePack } from '../modules/library/settingInPlay.ts';
+import { attachedPacksOf, ruleSourcesOf, type RuleSourcePack } from '../modules/library/settingInPlay.ts';
 import { storedPrefers } from '../modules/library/supplementList.ts';
 import { readSourceTitles } from '../modules/library/sourceTitles.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -123,15 +123,6 @@ export function NewCampaign({
   // The same reading as a later change of the rule (A3, loadMethod.ts).
   const presetMode = loadMethodOf(packChoices);
   const named = (list: readonly LibraryPack[]) => list.map((l) => ({ refId: packRefId(l.extraMeta, l.name), name: l.name }));
-  // A picked pack as its gate reads it, for what every pack allows (a list's "nobody can make a character").
-  const allowingOf = (id: string, own: PackAllowing['entries']): PackAllowing => {
-    const pack = packs.find((l) => l.id === id);
-    const parts = pack ? storedParts(pack.extraMeta) : undefined;
-    const groups = pack ? storedGroups(pack.extraMeta) : undefined;
-    const prefers = pack ? storedPrefers(pack.extraMeta) : undefined;
-    const metaId = pack ? metaIdOf(pack) : null;
-    return { kind: pack?.kind ?? 'setting', optionChoices: choices[id] ?? {}, entries: own, ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(prefers ? { prefers } : {}), ...(pack?.requires ? { requires: pack.requires } : {}), ...(metaId ? { metaId } : {}), ...(pack ? { refId: packRefId(pack.extraMeta, pack.name) } : {}) };
-  };
   // The picked packs as the one builder of rule sources reads them (spec setting-in-play), in the order picked.
   const sourcePacks = chosen.map((p, at): RuleSourcePack => {
     const pack = packs.find((l) => l.id === p.id);
@@ -155,6 +146,10 @@ export function NewCampaign({
       ...(pack?.formatVersion !== undefined ? { formatVersion: pack.formatVersion } : {}),
     };
   });
+  // The picked packs as one value (ap4-3). A picked pack as its gate reads it, for what every pack allows (a list's
+  // "nobody can make a character"): its link from the attached packs value, with its own entries.
+  const attached = attachedPacksOf(sourcePacks);
+  const allowingOf = (id: string, own: PackAllowing['entries']): PackAllowing => ({ ...(attached.find(id) ?? { kind: 'setting', optionChoices: choices[id] ?? {} }), entries: own });
   // An option extending another picked pack's (of-1) shows on its base's row; its choice is the base's. A supplement
   // (a pack with parts) draws as its group (C2), "Written for" naming the pack it prefers (sp-9), a library pack too.
   // Step 3 lists them in the order picked, as before; the builder gives them top of the stack first.
