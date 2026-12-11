@@ -299,6 +299,13 @@ describe("the import's card's words (FX2-15; 72-H1 to H3)", () => {
     expect(missingWords(map(many.entries.map((e) => e.packEntryId)), many)).toBe('Room 1, Room 2, Room 3 and 9 more have no map until this picture is added.');
   });
 
+  // Purpose (KG-8, #967): a map naming a place by an id the place's `replaces` lists names the place, not the map.
+  it.fails('names a place a map lists by its old id', () => {
+    const map = { id: 'map-beach', file: 'images/map-beach.png', title: 'The beach chart', alt: '', locationIds: ['old-beach'], source: '' };
+    const pack = { entries: [{ kind: 'location' as const, packEntryId: 'shingle-beach', name: 'The Shingle Beach', data: { replaces: ['old-beach'] } }] };
+    expect(missingWords(map, pack)).toBe('The Shingle Beach has no map until this picture is added.');
+  });
+
   // Purpose: "Add it…" with one picture missing takes the file picked whatever its name; with several, each file goes
   // to the map that names it, and a file no map names is left out.
   it('matches the files picked to the missing pictures', () => {

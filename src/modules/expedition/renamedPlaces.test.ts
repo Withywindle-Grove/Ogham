@@ -7,6 +7,7 @@ import type { Db } from '../../core/supabase.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { loadPlaceChain, oldIdsOf, placeRulesOf } from './placeRules.ts';
 import { renamedLocationId, renamesIn } from './renamedPlaces.ts';
+import { loadPackPlaceEntry } from './placePlay.ts';
 
 describe('the old ids locations list', () => {
   // Purpose: each old id a location lists in `replaces` maps to that location's id now; a list that isn't one, and an
@@ -100,5 +101,17 @@ describe('the GM’s switch under an old id, judged across the whole pack (#469)
   it('counts no switch when a place outside the chain has the old id or claims it too', async () => {
     expect(await millRuleOpen([{ id: 'old-mill' }])).toEqual({ oldIds: [], open: [true] });
     expect(await millRuleOpen([{ id: 'mill-pond', replaces: ['old-mill'] }])).toEqual({ oldIds: [], open: [true] });
+  });
+});
+
+describe('the GM’s place page entry under an old id (#534)', () => {
+  // Purpose (#534): the GM's place page, at a place made under the mill's old id, finds the renamed mill's pack entry,
+  // so its book text, tables and facts show; an id nothing claims still finds nothing.
+  it.fails('finds the renamed entry by the old id', async () => {
+    const db = fenWorld();
+    const entry = await loadPackPlaceEntry(db, 'pack-fen', 'old-mill');
+    expect(entry).toMatchObject({ packId: 'pack-fen', packEntryId: 'fen-mill', name: 'The Fen Mill' });
+    expect(entry?.data.type).toBe('location');
+    expect(await loadPackPlaceEntry(db, 'pack-fen', 'lost-mill')).toBeNull();
   });
 });
