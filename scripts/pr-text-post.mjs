@@ -11,8 +11,8 @@
 //   "Gallery pictures expected to change:" line is joined into one on the first one's place (the CI reads one;
 //   scripts/ci-redraws.mjs). The section goes before the body's first footer line, and the file's own footer is
 //   dropped (the harness adds one after each post). The file's "Not done" [ticket] items must name their filed issue
-//   first, "[ticket] #<n>: …" (findUnfiledTickets; retro of the clock-step loop, finding 5). A gallery line with words that are neither picture names nor
-//   "none" is refused, never joined into "none". The joined body above its footer lines is scanned (the footer
+//   first, "[ticket] #<n>: …" (findUnfiledTickets; retro of the clock-step loop, finding 5). A gallery line with
+//   words that are neither picture names nor "none" is refused, never joined into "none". The joined body above its footer lines is scanned (the footer
 //   lines are already on GitHub, and there are two of them: the attribution and the harness's), then all is posted.
 //   Each item under the file's "⚑ for Francis" heading (a ticket's "### 5."), "None." aside, is copied by its first
 //   line (cut at 200 characters) into one list at the top, "## Open flags", made just before the body's first "##"
