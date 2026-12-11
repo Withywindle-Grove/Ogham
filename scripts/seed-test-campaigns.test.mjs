@@ -1,5 +1,6 @@
 // Tests for the seeded test campaigns (scripts/seed-test-campaigns.mjs, docs/plans/test-seed-campaigns.md).
 // Invented content only: the fixture pack is scripts/fixtures/m5b-creation.fixture.json. No network.
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -131,6 +132,17 @@ describe('--reset', () => {
     };
     expect(await resetSeedCampaigns(admin)).toEqual([]);
     expect(deleted).toEqual([]);
+  });
+});
+
+describe('the script loads as `npm run seed:test` runs it', () => {
+  // Purpose: Node itself, not the test runner, loads the script, so a name it imports that its source no longer exports
+  // stops here (#969: it imported `choicesInPlay` from campaignSetting.ts after that file stopped exporting it; the test
+  // runner turns a named import into a property read, so every other test here passed).
+  it('imports every name it asks for', () => {
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(here('seed-test-campaigns.mjs'))});`], { encoding: 'utf8' });
+    expect(run.stderr).not.toMatch(/does not provide an export named/);
+    expect(run.status).toBe(0);
   });
 });
 

@@ -13,7 +13,7 @@ import { loadMethodOf } from '../src/app/loadMethod.ts';
 import { campaignPresets } from '../src/modules/library/options.ts';
 import { runCommand } from '../src/core/commands.ts';
 import { loadCurrentUser } from '../src/core/currentUser.ts';
-import { forgetCampaignSetting, loadCampaignSetting, choicesInPlay } from '../src/app/campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from '../src/app/campaignSetting.ts';
 import { applySheetLayout, loadFieldDefinitions } from '../src/modules/characters/fields.ts';
 import { createCharacter, editCharacter, reviewCharacter, sendCharacter } from '../src/modules/characters/commands.ts';
 import { isKitContainer } from '../src/modules/characters/kitPlaces.ts';
@@ -134,7 +134,7 @@ export function describePlan(plans) {
  */
 export async function seedExtras({ registry, db, setting, fieldDefs, draft, character, baseFields }) {
   const user = await loadCurrentUser(db);
-  const choices = choicesInPlay(setting);
+  const choices = setting.choices;
   const plan = planExtras({ setting, choices, character, fieldDefs, baseFields });
   const notes = [...plan.notes];
   const done = { items: 0, spells: 0, fields: Object.keys(plan.fields).length };
