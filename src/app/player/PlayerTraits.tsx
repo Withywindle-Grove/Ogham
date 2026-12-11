@@ -76,7 +76,10 @@ export function EntryPinStar({
   pinKey = name,
   pins,
   onChanged,
+  named = false,
 }: {
+  /** The star names its thing ("Pin Mend wounds to top"), where stars stand in a list: a Magic tab row's (RC-5). */
+  named?: boolean;
   db: Db;
   user: CurrentUser;
   character: MyCharacter;
@@ -100,7 +103,7 @@ export function EntryPinStar({
   }
   return (
     <>
-      <PinStar pinned={pinned} onToggle={() => void pin(!pinned)} />
+      <PinStar pinned={pinned} onToggle={() => void pin(!pinned)} {...(named ? { of: name } : {})} />
       {blocked.sheet}
     </>
   );

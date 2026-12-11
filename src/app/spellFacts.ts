@@ -8,6 +8,7 @@ import { spellLight } from '../modules/expedition/spellLight.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+import { reverseAtOf, spellReverse } from '../modules/characters/magicTabView.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
 
@@ -64,5 +65,7 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     const lightTypes = new Map(setting.all.filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
     return spellLight(entry.data, keys, character.level, lightTypes, units);
   };
-  return { packSpells: new Set(spells.map((e) => e.packEntryId)), choiceOf, headingsOf, lineOf, describe, levelTitle, countOf, manyOf, rollOf, lightOf };
+  /** A reversible spell's other way for this class (loop 9a, RC-5): its reversed name and when it is chosen; else null. */
+  const reverseOf = (spell: string) => spellReverse(entryByRef(spells, 'spell', spell)?.data ?? null, keys, reverseAtOf(figures.klass));
+  return { packSpells: new Set(spells.map((e) => e.packEntryId)), choiceOf, headingsOf, lineOf, describe, levelTitle, countOf, manyOf, rollOf, lightOf, reverseOf };
 }

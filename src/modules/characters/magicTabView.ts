@@ -107,6 +107,28 @@ export function spellSaveOf(saves: readonly Save[]): Save | null {
   return saves.find((s) => says(s.key) || says(s.name) || says(s.short)) ?? null;
 }
 
+/** The class's casting kind (mt-2): only its own `spellcasting.castingType`, arcane or divine; else null. */
+export function castingKindOf(klass: Record<string, unknown> | null | undefined): CastingKind | null {
+  const casting = isRecord(klass?.spellcasting) ? klass.spellcasting : {};
+  const own = text(casting.castingType);
+  return own === 'arcane' || own === 'divine' ? own : null;
+}
+
+/** When the class chooses a reversible spell's way (07 `spellcasting.reverseAt`): `cast` unless it says `memorise`. */
+export function reverseAtOf(klass: Record<string, unknown> | null | undefined): ReverseAt {
+  const casting = isRecord(klass?.spellcasting) ? klass.spellcasting : {};
+  return casting.reverseAt === 'memorise' ? 'memorise' : 'cast';
+}
+
+/**
+ * A spell's other way, as a row shows it: the pack's reversed name ('' when it writes none) and when the way is chosen.
+ * Null for a spell that isn't reversible for these class keys, or whose pack data is gone.
+ */
+export function spellReverse(data: Record<string, unknown> | null, classKeys: readonly string[], at: ReverseAt): MagicTabViewRow['reverse'] {
+  if (!data || forClass(data.reversible, classKeys) !== true) return null;
+  return { name: text(forClass(data.reversedName, classKeys)), at };
+}
+
 const embersOf = (dots: readonly boolean[]): Embers | null => (dots.length === 0 ? null : { left: dots.filter((d) => !d).length, spent: dots.filter((d) => d).length });
 
 /**
@@ -116,20 +138,15 @@ const embersOf = (dots: readonly boolean[]): Embers | null => (dots.length === 0
  */
 export function magicTabView<Turn = never>(input: MagicTabViewInput<Turn>): MagicTabView<Turn> {
   const casting = isRecord(input.klass?.spellcasting) ? input.klass.spellcasting : {};
-  const own = text(casting.castingType);
-  const kind: CastingKind | null = own === 'arcane' || own === 'divine' ? own : null;
-  const reverseAt: ReverseAt = casting.reverseAt === 'memorise' ? 'memorise' : 'cast';
+  const kind = castingKindOf(input.klass);
+  const reverseAt = reverseAtOf(input.klass);
   const recover = RECOVER.find((r) => r === casting.recover) ?? null;
 
   const built = magicTabLevels(input.play, slotsOf(input.filled), input.packSpells, input.cantrips);
   const ready = built.flatMap((l) => l.rows);
   const book = spellBookOf(input.spellBook);
   const live = livePins(input.play.pins, { spell: (key) => book.includes(key) || ready.some((r) => r.spell === key), trait: () => false });
-  const reverseOf = (spell: string): MagicTabViewRow['reverse'] => {
-    const data = input.spellData(spell);
-    if (!data || forClass(data.reversible, input.classKeys) !== true) return null;
-    return { name: text(forClass(data.reversedName, input.classKeys)), at: reverseAt };
-  };
+  const reverseOf = (spell: string) => spellReverse(input.spellData(spell), input.classKeys, reverseAt);
   const levels: MagicTabViewLevel[] = built.map((l) => ({
     ...l,
     rows: l.rows.map((r) => ({ ...r, pinned: live.some((p) => p.kind === 'spell' && p.key === r.spell), embers: embersOf(r.dots), reverse: reverseOf(r.spell) })),

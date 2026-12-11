@@ -7,7 +7,9 @@ import { pinnedSpellBlocks, type PinnedSpellBlock } from '../../modules/characte
 import type { CharacterPlay } from '../../modules/characters/playState.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
+import { Embers } from '../../ui/Embers.tsx';
 import { PinnedName, StackedButton } from '../../ui/parts.tsx';
+import { castingKindOf } from '../../modules/characters/magicTabView.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
@@ -77,6 +79,16 @@ export function PinnedSpells({
   const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
   const choiceOf = (b: (typeof blocks)[number]) => facts.choiceOf(b.spell, b.readAt, facts.packSpells.has(b.spell));
   const shown = open ? blocks.find((b) => b.spell === open) : undefined;
+  // The embers, as the spell's Magic tab row draws them (loop 9a, RC-5; mt-23): in the caster chip's colour, for a
+  // spell ready more than once or with uses a day; an at-will glimmer has none.
+  const kind = castingKindOf(figures.klass);
+  const embersOf = (b: (typeof blocks)[number]) =>
+    b.ready && !b.atWill && (b.times > 1 || !!b.usesPerDay) ? (
+      <>
+        {' '}
+        <Embers left={b.left} spent={b.times - b.left} kind={kind} />
+      </>
+    ) : null;
 
   function cast(b: (typeof blocks)[number]) {
     const name = choiceOf(b).name;
@@ -104,6 +116,7 @@ export function PinnedSpells({
                 <button type="button" className="pack__row-main" aria-haspopup="dialog" onClick={() => setOpen(b.spell)}>
                   <span className="pack__name">
                     <PinnedName>{choice.name}</PinnedName>
+                    {embersOf(b)}
                   </span>{' '}
                   <span className="auth__meta pack__sub">{pinnedSpellState(b)}</span>
                 </button>
