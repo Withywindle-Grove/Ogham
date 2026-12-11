@@ -7,9 +7,10 @@
 // watches, night check and sleep as lines until their step is built (part 2). The GM sees and does all of it; a
 // player does it for their own characters. Every change is at once, with Undo on the toast.
 import { useEffect, useState, type ReactNode } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { showUndo, type StoreChange } from '../core/commandQueue.ts';
+import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampEntryKind, type CampStep } from '../modules/expedition/camp.ts';
@@ -31,6 +32,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import './CampCard.css';
 import { possessive } from '../core/nameWords.ts';
+import { useSeesAsGm } from './playerView.ts';
 
 export interface CampMember {
   id: string;
@@ -65,6 +67,11 @@ export interface CampCardProps {
    * "waiting" tag and fade. Elsewhere (the GM, the GM's view as a player) a tap waits for its answer, as before.
    */
   atOnce?: boolean;
+  /**
+   * The GM's view as the player (pg32-3; #1071): whose characters are "mine" here. The card then shows what that player
+   * sees (no GM-only lines); the GM's taps still run as his, through `can()`.
+   */
+  player?: string;
 }
 
 type Sheet = { kind: 'fuel' } | { kind: 'cook' } | { kind: 'eat'; member: CampMember } | null;
@@ -82,9 +89,11 @@ export function effectWords(effects: readonly Record<string, unknown>[]): string
 
 const kindWord = (kind: string | null) => (kind ? ` (${kind})` : '');
 
-export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false }: CampCardProps) {
+export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false, player }: CampCardProps) {
   const show = useToast();
-  const gm = isGm(user, campaign.id);
+  // What the GM sees, but not in his view as a player, which shows the player's card exactly (pg32-3, #1071).
+  const gm = useSeesAsGm(user, campaign.id);
+  const me = player ?? user.id;
   const [lines, setLines] = useState<InventoryLine[] | null | 'error'>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +107,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     };
   }, [db, campaign.id, linesKey]);
 
-  const mine = members.filter((m) => gm || m.ownerUserId === user.id);
+  const mine = members.filter((m) => gm || m.ownerUserId === me);
   const actorOf = (m: CampMember): CampActor => ({ campaignId: campaign.id, id: m.id, ownerUserId: m.ownerUserId });
   const carried = (actorId: string) => (lines === null || lines === 'error' ? [] : lines.filter((l) => l.actorId === actorId && l.approval === 'approved' && l.qty > 0));
   const fire = campFire(entries, now);
@@ -136,6 +145,8 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
    */
   const undoNewest = async (type: string, on: ChangeTarget | null | undefined, shownKey?: string) => {
     const shown = shownKey ? showUndo(db, user.id, campaign.id, type, { value: shownKey }) : null;
+    // With no row to undo on, the values shown back fade with the words, as the purse's (PurseSheet's `undo`).
+    if (!on && shown) dropUndo(shown, undoGone(shown) ? null : whyNotUndone({ kind: 'nothing' }));
     const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on, undefined, shown ?? undefined) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
@@ -366,7 +377,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
           pot={pot.left}
           bonus={cooking?.bonus ?? []}
           food={carried(sheet.member.id).filter(isFood)}
-          givers={members.filter((g) => g.id !== sheet.member.id && (gm || g.ownerUserId === user.id)).map((g) => ({ member: g, food: carried(g.id).filter(isFood) }))}
+          givers={members.filter((g) => g.id !== sheet.member.id && (gm || g.ownerUserId === me)).map((g) => ({ member: g, food: carried(g.id).filter(isFood) }))}
           onClose={() => setSheet(null)}
           onEat={(choice) =>
             void write(
