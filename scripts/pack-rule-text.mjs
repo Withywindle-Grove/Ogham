@@ -151,7 +151,7 @@ export function ruleTextFields(file) {
 
 /**
  * A class's and a kindred's spread fields (fx2-19, fx2-23; FX2-10, #751), as [path, value]: `spread` and each
- * `afterLevel[].text`. Their links stay with the town check; their levels are scripts/pack-spread.mjs's.
+ * `afterLevel[].text`; and a stat block's `spread` (MT-1). Their links stay with the town check; their levels are scripts/pack-spread.mjs's.
  */
 export function spreadTextFields(file) {
   if (!isObject(file)) return [];
@@ -164,6 +164,9 @@ export function spreadTextFields(file) {
         ...list(entry.afterLevel).flatMap((after, j) => (isObject(after) && after.text !== undefined ? [[`${path}.afterLevel[${j}].text`, after.text]] : [])),
       ];
     }),
+  ).concat(
+    // A stat block's whole entry in the book's words (spec monsters-at-the-table, MT-1; mdc-17): a class's shape.
+    list(file.statBlocks).flatMap((block, i) => (isObject(block) && block.spread !== undefined ? [[`statBlocks[${i}].spread`, block.spread]] : [])),
   );
 }
 
