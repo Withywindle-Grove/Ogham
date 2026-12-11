@@ -1,5 +1,6 @@
 /* The encounter run's sheets (EN3a; page 65, 65-3, 65-5, 65-12 A and C, 65-13 A): the pack's words and source line,
-   then the app's question in bold over the answers. */
+   then the app's question in bold over the answers. The head, the foot and the words' book format: encounter steps,
+   ET3 (es-3, es-4, cef-1 to cef-11; page 78, 78-1, 78-5 A, 78-P1). */
 .encounter-run {
   display: flex;
   flex-direction: column;
@@ -12,6 +13,41 @@
   font-weight: var(--weight-bold);
 }
 
+/* The counter (78-1): "Encounter, stage 1 of 4" alone at the head's left; "Encounter" the Link in text to the
+   setting's encounter rules, a real 44 px tall box in its line, so its tap reaches neither the edge nor the heading. */
+.encounter-run__rules-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  padding: 0;
+}
+
+/* The step's words in the book format (cef-3): the book's faces; a sub-heading Bitter 700 in ink (muted in dark), the
+   red name being the only red heading. */
+.encounter-run__words .rule-text__heading {
+  font-weight: var(--weight-book-name);
+  color: var(--book-subhead);
+}
+
+/* The source line under them (cef-6), the card's gap above it. */
+.encounter-run__source {
+  margin: 0;
+}
+
+/* The sheet's foot (es-4; 78-2): ‹ Back at its left, Next at its right, over a hair rule. */
+.encounter-run__step-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.encounter-run__back {
+  margin-inline-end: auto;
+}
+
 /* The question and its answers: one block, pinned at the sheet's foot on a phone (below). */
 .encounter-run__foot {
   display: flex;
@@ -21,13 +57,13 @@
   margin: 0;
 }
 
-/* Distance (EN3b; 65-4, 65-12 B): the Average stepper, the unit after it, Next at the right; the quiet line under the
-   row. The stepper's own wrapper gives way so its line can take the row's whole width under it. */
+/* Distance (EN3b; 65-4, 65-12 B): the Average stepper, the unit after it; the quiet line under the row; Next in the
+   sheet's foot (es-4). The stepper's own wrapper gives way so its line can take the row's whole width under it. */
 .encounter-run__distance {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);
   grid-template-areas:
-    'stepper unit next'
+    'stepper unit .'
     'line line line';
   gap: var(--space-2);
   align-items: center;
@@ -51,11 +87,6 @@
 
 .encounter-run__unit {
   grid-area: unit;
-}
-
-.encounter-run__next {
-  grid-area: next;
-  justify-self: end;
 }
 
 /* The Modifier lines (enc-7, SB-6; 65-6): words only, value then who, a hair rule between. */

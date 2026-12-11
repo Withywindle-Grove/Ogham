@@ -14,6 +14,9 @@
 //   7. The fade is drawn with motion on (its first moment held for the picture) and not at all with reduced motion.
 //   8. Each frame at its size, light and dark: nothing runs past the screen, no target under 44 px, nothing too small
 //      (layoutProblems), and no serious accessibility problem.
+//   9. DC7 (#892; review S5), page 71's states on new values: a give shows at once as the sheet shuts, with the toast
+//      and Undo, and the coin's waiting tag after a second (as B1); refused, the coin comes back with the fade and the
+//      error toast (as A4); Put out shows the light out at once with the toast and Undo, and no tag (as A1; review ⚑ 4).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -85,6 +88,16 @@ async function spend(page: Page, coin: string, amount: number) {
   await page.getByRole('dialog').getByRole('textbox', { name: coin }).fill(String(amount));
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^Spend ${amount} `) }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Gives Ash 5 herons from Wren's coin line, the give's write answering as `mode` says. */
+async function giveAsh(page: Page, mode: 'hold' | 'refuse') {
+  await page.getByRole('button', { name: /^Coin: / }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Give to…' }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Herons' }).fill('5');
+  await page.getByRole('dialog').getByRole('radio', { name: 'Ash', exact: true }).click();
+  await tapsFromNow(page, mode);
+  await page.getByRole('dialog').getByRole('button', { name: 'Give Ash 5 herons' }).click();
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -163,6 +176,50 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.locator('.pack__coin .sync-tag--waiting')).toBeVisible();
         await expect(page.getByRole('status').filter({ hasText: /spent 4/ })).toBeVisible();
         await checked(page, `71-${frame}-${scheme}`);
+      });
+    }
+
+    // Purpose 9 (DC7, #892; review S5): a give, its refusal and a Put out, each shown at once, at both sizes.
+    for (const [size, at] of [
+      [TABLET, 'tablet'],
+      [PHONE, '375'],
+    ] as const) {
+      test(`DC7 ${at}: a give shown at once, then its waiting tag after a second`, async ({ page }) => {
+        await open(page, size, scheme, '&coin=1');
+        await toPack(page);
+        await giveAsh(page, 'hold');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 25 herons/ })).toBeVisible();
+        await expect(page.getByRole('status').filter({ hasText: 'gave Ash 5 herons' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await expect(page.locator('.pack__coin .sync-tag--waiting')).toBeVisible({ timeout: 3000 });
+        await checked(page, `71-B1-give-waiting-${at}-${scheme}`);
+      });
+
+      test(`DC7 ${at}: a give refused, the coin back with the fade and the error toast`, async ({ page }) => {
+        await open(page, size, scheme, '&coin=1');
+        await toPack(page);
+        await giveAsh(page, 'refuse');
+        await expect(page.getByRole('alert')).toHaveText("You can't change this now.");
+        await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ })).toBeVisible();
+        await expect(page.locator('.pack__coin .value-return')).toBeAttached();
+        await checked(page, `71-A4-give-refused-${at}-${scheme}`);
+      });
+
+      // ⚑ 4 (Francis, 9 Dec): the light's ring gets no waiting tag or fade, as hit points.
+      test(`DC7 ${at}: Put out shown at once, with the toast and Undo and no tag`, async ({ page }) => {
+        await open(page, size, scheme);
+        await page.getByRole('button', { name: 'Light Rushlight' }).click();
+        await expect(page.getByRole('button', { name: /^Put out Rushlight/ })).toBeVisible();
+        await tapsFromNow(page, 'hold');
+        await page.getByRole('button', { name: /^Put out Rushlight/ }).click();
+        await expect(page.getByRole('button', { name: 'Light Rushlight' })).toBeVisible();
+        await expect(page.getByRole('status').filter({ hasText: 'Put out Rushlight' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await page.waitForTimeout(1200);
+        await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
+        await checked(page, `71-A1-put-out-at-once-${at}-${scheme}`);
       });
     }
 
