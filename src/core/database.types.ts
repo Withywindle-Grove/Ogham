@@ -5822,6 +5822,10 @@ export type Database = {
           removed: boolean
         }[]
       }
+      campaign_rules: {
+        Args: { campaign: string; held?: Json }
+        Returns: Json
+      }
       campaign_ways_on:
         | {
             Args: { campaign: string }

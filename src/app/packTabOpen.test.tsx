@@ -120,6 +120,8 @@ describe("the Pack tab's open (#815)", () => {
     await user.click(tabButton(/^Pack\b/));
     expect(await screen.findByRole('button', { name: /^Reed bundle 1\b/ })).toBeTruthy();
     await settle();
+    // The setting rules are one read since SB-2 (#880): it is not sent again.
+    expect(sent).not.toContain('campaign_rules');
     expect(sent).not.toContain('campaign_library');
     expect(sent).not.toContain('campaign_calendars');
   });
@@ -132,6 +134,6 @@ describe("the Pack tab's open (#815)", () => {
     Object.assign(row, { settings: { ...(row.settings as Record<string, unknown>), startingLevel: 2 } });
     await act(async () => void window.dispatchEvent(new Event('focus')));
     await settle();
-    await waitFor(() => expect(sent).toContain('campaign_library'));
+    await waitFor(() => expect(sent).toContain('campaign_rules'));
   });
 });

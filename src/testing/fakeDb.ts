@@ -5774,6 +5774,76 @@ export function createFakeDb(): FakeWorld {
     }
   };
 
+  // A read of one table, as the database's read rules let the signed-in person make it. The fake's own reads (a read
+  // function made of others) call it directly, so a test watching `db.from` sees only the requests the app sends.
+  const fromTable = (table: keyof FakeWorld['tables']) => {
+    if (table === 'campaign_pack_secrets') withSecretsRows();
+    if (table === 'character_lights') withLightRows();
+    if (table === 'purses') withPurseRows();
+    if (table === 'marching_orders') withMarchingRows();
+    if (table === 'party_groups' || table === 'party_group_members') withGroupRows();
+    if (table === 'character_rests') withRestRows();
+    const query = new Query(tables, table, me, newInvite, log, splitHidden);
+    const failing = failingTables.get(table);
+    return failing === undefined ? query : query.failing({ message: failing });
+  };
+
+  // Like public.campaign_rules (SB-2, #880; …_sb2_880_campaign_rules.sql): the setting rules in one read, each part as
+  // this fake answers the read it replaces (its read rules included): the packs as linked with their pack, the GM's
+  // exceptions, the seen stamp, the entries of every pack the device does not hold under the same stamps (all pages),
+  // the hidden parts of those entries this person may read, and the calendars. Made of the fake's own reads, not of
+  // `db.rpc` and `db.from`, so a test watching those sees the one request the app sends.
+  const campaignRules = async ({ campaign, held }: Row): Promise<Result> => {
+    const read = async (query: PromiseLike<unknown>) => {
+      const { data, error } = (await query) as Result;
+      if (error) throw error;
+      return (data ?? []) as Row[];
+    };
+    const called = (answer: Result) => {
+      if (answer.error) throw answer.error;
+      return (answer.data ?? []) as Row[];
+    };
+    try {
+      const id = String(campaign);
+      const links = await read(
+        fromTable('campaign_packs').select('id, campaign_id, pack_id, option_choices, priority, packs(name, version, kind, campaign_id, extra_meta, content_rev, format_version)').eq('campaign_id', id),
+      );
+      const seenRev = Number((await read(fromTable('campaign_rules_revs').select('seen_rev').eq('campaign_id', id)))[0]?.seen_rev ?? 0);
+      const holds = (Array.isArray(held) ? held : []) as Row[];
+      const sent = links
+        .filter((link) => !holds.some((h) => h.pack === link.pack_id && h.content_rev === ((link.packs as Row | null)?.content_rev ?? 0) && h.seen_rev === seenRev))
+        .map((link) => String(link.pack_id));
+      const entries: Row[] = [];
+      for (let after: string | null = null; sent.length > 0; ) {
+        const page = called(rpcs.campaign_library!({ campaign: id, packs: sent, page_size: 1000, ...(after ? { after_id: after } : {}) }));
+        entries.push(...page);
+        if (page.length < 1000) break;
+        after = String(page[page.length - 1]!.id);
+      }
+      const ids = entries.map((e) => String(e.id));
+      const secrets: Row[] = [];
+      for (let from = 0; ids.length > 0; from += MAX_ROWS) {
+        const page = await read(fromTable('library_entry_secrets').select('id, data').in('id', ids).order('id').range(from, from + MAX_ROWS - 1));
+        secrets.push(...page);
+        if (page.length < MAX_ROWS) break;
+      }
+      return {
+        data: {
+          links,
+          exceptions: called(rpcs.campaign_exceptions!({ campaign: id })),
+          seen_rev: seenRev,
+          sent,
+          entries,
+          secrets,
+          calendars: called(rpcs.campaign_calendars!({ campaign: id })),
+        },
+        error: null,
+      };
+    } catch (error) {
+      return { data: null, error: error as Result['error'] };
+    }
+  };
+
   const db = {
     auth: {
       onAuthStateChange(callback: (event: string, value: typeof session) => void) {
@@ -5802,17 +5872,7 @@ export function createFakeDb(): FakeWorld {
         return { error: null };
       },
     },
-    from: (table: keyof FakeWorld['tables']) => {
-      if (table === 'campaign_pack_secrets') withSecretsRows();
-      if (table === 'character_lights') withLightRows();
-      if (table === 'purses') withPurseRows();
-      if (table === 'marching_orders') withMarchingRows();
-      if (table === 'party_groups' || table === 'party_group_members') withGroupRows();
-      if (table === 'character_rests') withRestRows();
-      const query = new Query(tables, table, me, newInvite, log, splitHidden);
-      const failing = failingTables.get(table);
-      return failing === undefined ? query : query.failing({ message: failing });
-    },
+    from: fromTable,
     channel: () => {
       const watcher = { campaignId: '', onNew: () => {}, me: me(), ticks: false };
       const channel = {
@@ -5857,6 +5917,7 @@ export function createFakeDb(): FakeWorld {
             if (name === 'scene_for_players') return sceneForPlayers(args);
             if (name === 'player_tab_for_players') return playerTabForPlayers(args);
             if (name === 'pack_for_players') return packForPlayers(args);
+            if (name === 'campaign_rules') return campaignRules(args);
             if (name === 'log_names') return logNames(args);
             if (name === 'split_inventory_line') return splitLine(String(args.line), Number(args.how_many), tag, args.seen_version as number | undefined);
             if (name === 'move_line') return moveLine(args, tag);

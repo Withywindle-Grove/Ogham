@@ -78,14 +78,28 @@ beforeEach(() => {
     }
     return query;
   });
-  // The campaign's entries are asked for by campaign (`campaign_library`, hd-2), naming the packs wanted.
+  // The setting rules are one read (`campaign_rules`, SB-2): the device names the packs it holds, and the answer names
+  // the packs it sends whole (a download each, as the library read by pack was). It fails (offline) when the stamp
+  // reads it replaced would have (`broken` names their tables).
   const called = world.db as unknown as { rpc: (name: string, args: Record<string, unknown>) => unknown };
   const rpc = called.rpc.bind(called);
   vi.spyOn(called, 'rpc').mockImplementation((name, args) => {
-    if (name !== 'campaign_library') return rpc(name, args);
-    downloads.push([...((args.packs ?? []) as string[])].sort());
+    if (name !== 'campaign_rules') return rpc(name, args);
     const hold = holdDownload;
-    return hold ? hold.then(() => rpc(name, args)) : rpc(name, args);
+    const answer = async () => {
+      if (broken.has('campaign_packs') || broken.has('campaign_rules_revs')) return { data: null, error: { message: 'offline' } };
+      // The library's own read refused, as a page of it could be before SB-2: the database answered, with a refusal.
+      if (broken.has('campaign_library')) return { data: null, error: { message: 'permission denied', code: '42501' }, status: 403 };
+      const sent = await (rpc(name, args) as PromiseLike<{ data: { sent: string[] } | null; error: unknown }>);
+      if (sent.data && sent.data.sent.length > 0) downloads.push([...sent.data.sent].sort());
+      if (hold) await hold;
+      return sent;
+    };
+    const call = {
+      abortSignal: () => call,
+      then: (onDone: (value: unknown) => unknown, onFail: (reason: unknown) => unknown) => answer().then(onDone, onFail),
+    };
+    return call;
   });
 });
 
@@ -256,6 +270,16 @@ describe('offline', () => {
     expect(typeof rows?.asOf).toBe('string');
     expect(storedPackIds()).toEqual([`${gm}:pack-mire`]);
     expect(downloads).toEqual([['pack-mire']]);
+  });
+
+  // Purpose (SB-2, #880): the one read keeps the two failures apart as the chain did: a read the database answered
+  // with a refusal gives nothing, as a failed library page did, and is not mistaken for being offline.
+  it('with a stored copy, a read the database refused serves no copy (the screen says it couldn’t load)', async () => {
+    await load();
+    broken.add('campaign_library');
+    forgetCampaignSetting(campaignId);
+    expect(await load()).toBeNull();
+    expect(storedPackIds()).toEqual([`${gm}:pack-mire`]);
   });
 
   // Purpose: a stored copy carries each pack's format version (place-words E-D5), so offline a GM reads places by the
