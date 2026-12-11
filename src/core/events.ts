@@ -827,7 +827,21 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return `${showing ? 'showed the party:' : 'hid from the party that'} ${whose(String(seen ?? 'a status'))} is ${String(real ?? 'something')}`;
     }
     const status = whose(truth || known?.name || 'a status');
-    const part = changed('note') ? `what ${status} does` : changed('secret') ? `how long ${status} lasts` : changed('levels') ? `a level of ${status}` : `part of ${status}`;
+    // Nit 2 of the keep-pack-gaps review: a part whose show changes nothing on the status row (a length with no timer,
+    // "Until rest") is read from the GM's own record of the parts shown, which only the GM's log holds.
+    const record = entry.events.find((e) => e.targetTable === 'status_hidden_parts');
+    const listed = (row: Record<string, unknown> | null | undefined) => (Array.isArray(row?.shown) ? row.shown.map(String) : []);
+    const before = listed(record?.before);
+    const now = listed(record?.after);
+    const flipped = [...now.filter((p) => !before.includes(p)), ...before.filter((p) => !now.includes(p))][0] ?? '';
+    const part =
+      changed('note') || flipped === 'notes'
+        ? `what ${status} does`
+        : changed('secret') || flipped === 'duration'
+          ? `how long ${status} lasts`
+          : changed('levels') || flipped.startsWith('level:')
+            ? `a level of ${status}`
+            : `part of ${status}`;
     return `${showing ? 'showed the party' : 'hid from the party'} ${part}`;
   };
   // What a time move ended (M5 step 9): statuses whose timers ran out, and who rested.
@@ -1370,7 +1384,8 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return by(`changed the time left of ${statusName()}`);
     // KG-4 (spec keep-pack-gaps, page 83; P-6): a part of a secret condition's status shown to the party, or hidden
     // again, in the toast's words. The part is read from what changed on the status row (#968): its name, its effect
-    // (`note`), its length (`secret`) or a level. A players' line holds only what that row held.
+    // (`note`), its length (`secret`) or a level; else, on the GM's line, from the record of the parts shown. A players'
+    // line holds only what that row held.
     case 'status.show':
     case 'status.hide':
       return by(statusPartWords(main.type === 'status.show'));

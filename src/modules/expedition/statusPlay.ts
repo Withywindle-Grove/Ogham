@@ -625,7 +625,15 @@ export interface StatusTime {
 }
 
 /** A status's time for the GM or a player: a player never sees a secret timer's time left (05; 2026-10-29). */
-export function statusTime(status: CharacterStatus, secrets: ReadonlyMap<string, StatusSecret>, now: number, units: TimeUnits, viewer: 'gm' | 'player'): StatusTime {
+/** `hiddenNote: false` leaves ", hidden from players" off the GM's words, where the screen says it another way. */
+export function statusTime(
+  status: CharacterStatus,
+  secrets: ReadonlyMap<string, StatusSecret>,
+  now: number,
+  units: TimeUnits,
+  viewer: 'gm' | 'player',
+  { hiddenNote = true }: { hiddenNote?: boolean } = {},
+): StatusTime {
   const timer = timerOf(status, secrets, now);
   const restEnds = status.source === 'rest' || status.untilRest ? 'Ends when they rest.' : null;
   if (!timer) return { shown: null, words: null, ends: restEnds ?? (status.levels ? 'Lasts until stepped down or removed.' : 'Lasts until removed.') };
@@ -638,7 +646,7 @@ export function statusTime(status: CharacterStatus, secrets: ReadonlyMap<string,
   const shown = showTimer(timer, units, viewer);
   const left = shown.left ?? inUnit(timer.remaining, 'minute', units);
   const words = left ? `${plural(left.value, left.unit)} left` : null;
-  return { shown, words: `${words ?? 'Ending'}${timer.secret ? ', hidden from players' : ''}`, ends: left && left.value > 0 ? `Ends in ${plural(left.value, left.unit)}.` : 'Ends with the next move of the clock.' };
+  return { shown, words: `${words ?? 'Ending'}${timer.secret && hiddenNote ? ', hidden from players' : ''}`, ends: left && left.value > 0 ? `Ends in ${plural(left.value, left.unit)}.` : 'Ends with the next move of the clock.' };
 }
 
 /** Where it came from, in words. */

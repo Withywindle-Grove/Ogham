@@ -2194,6 +2194,8 @@ if (p1Page && p1Head) {
 //                ?as=player, HM4: Wren's Pack and the item's sheet read "Lantern of the Drowned").
 //   &sf8=1|sent  with wreck (sf-8, page 44, TR1 and TR2): also a Bronze ring, one thing with its own words, and a
 //                Crate of lamp oil ×8, a count; `sent`: the ring sent to Wren (TR1's sent piece).
+//   &kg6=bundle  with wreck (KG-6, P-7): also a Quiver, a hoard of one row: one bundle of the pack's arrows, ten to a
+//                bundle (its Give… opens the count sheet, as the row sends ten pieces).
 //   &fx2=messy   with wreck (fixes loop FX2, #656; page 67): also a hoard with a 44-letter name beside its Give…, of
 //                iron nails ×999.
 //   &carries=1|sent|all|before|messy|before-messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
@@ -2428,6 +2430,15 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const wreckData = spots[1] as unknown as { hoards: unknown[]; treasure: unknown[] };
       wreckData.hoards.push({ name: 'Bronze ring', text: 'A plain band of old bronze, on a hook by the cabin door.' }, { name: 'Crate', text: 'Eight flasks of lamp oil, dry.' });
       wreckData.treasure.push({ text: 'Bronze ring', hoard: 'Bronze ring' }, { text: 'Lamp oil', qty: 8, hoard: 'Crate' });
+    }
+    // &kg6=bundle (KG-6, P-7; review of PR 1062, Important 4): a Quiver hoard of one row, one bundle of the pack's
+    // arrows, ten to a bundle. A single bundled row sends ten pieces, so its Give… opens the count sheet, not "One
+    // thing". Invented.
+    if (new URLSearchParams(window.location.search).get('kg6') === 'bundle') {
+      const wreckData = spots[1] as unknown as { hoards: unknown[]; treasure: unknown[] };
+      wreckData.hoards.push({ name: 'Quiver', text: 'A quiver of reed arrows, dry under an oilskin.' });
+      wreckData.treasure.push({ text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 1, hoard: 'Quiver' });
+      world.tables.library_entries.push({ id: 'entry-reed-arrow', pack_id: 'pack-reed', kind: 'item', pack_entry_id: 'reed-arrow', name: 'Arrow', data: { id: 'reed-arrow', name: 'Arrow', category: 'gear', bundle: 10 } });
     }
     // &fx2=messy (fixes loop FX2, #656; page 67, 67-11 B's overflow): a hoard whose name is 44 letters long beside its
     // Give…, of iron nails ×999. Invented.

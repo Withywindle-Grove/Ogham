@@ -24,7 +24,7 @@ const names = (statusName: string, truth?: string): LogNames => ({
 
 let seq = 0;
 /** One request's events on the status row (and, for the GM, on its truth), as the log reads them. */
-const line = (type: 'status.show' | 'status.hide', changes: { before: Record<string, unknown>; after: Record<string, unknown> }[], readerNames: LogNames) =>
+const line = (type: 'status.show' | 'status.hide', changes: { before: Record<string, unknown>; after: Record<string, unknown>; table?: string }[], readerNames: LogNames) =>
   describeEntry(
     groupEntries(
       changes.map((c) => ({
@@ -33,7 +33,7 @@ const line = (type: 'status.show' | 'status.hide', changes: { before: Record<str
         type,
         level: 'simple',
         actorUserId: 'user-priya',
-        targetTable: 'character_statuses',
+        targetTable: c.table ?? 'character_statuses',
         targetId: 'status-fen',
         before: c.before,
         after: c.after,
@@ -72,6 +72,15 @@ describe('the log of showing and hiding a part of a secret status (KG-4)', () =>
       { before: { condition_id: null }, after: { condition_id: 'fen-lure' } },
     ];
     expect(line('status.show', changes, names('Restless'))).toBe("Priya showed the party what Wren’s Restless does.");
+  });
+
+  // Purpose: showing or hiding a length with no timer ("Until rest") changes nothing on the status row, only the GM's
+  // own record of which parts are shown; the GM's line still says it was the length, from that record.
+  it('a length with no timer, on the GM’s line', () => {
+    const shown = [{ table: 'status_hidden_parts', before: { shown: [] }, after: { shown: ['duration'] } }];
+    expect(line('status.show', shown, names('Restless', 'Fen lure'))).toBe("Priya showed the party how long Wren’s Fen lure lasts.");
+    const hidden = [{ table: 'status_hidden_parts', before: { shown: ['notes', 'duration'] }, after: { shown: ['notes'] } }];
+    expect(line('status.hide', hidden, names('Restless', 'Fen lure'))).toBe("Priya hid from the party how long Wren’s Fen lure lasts.");
   });
 
   // Purpose: hiding a part says it is hidden from the party again.
