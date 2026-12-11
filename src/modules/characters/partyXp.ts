@@ -206,6 +206,10 @@ export const giveXp = defineCommand({
   target: (input: GiveXpInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   fiat: () => true,
+  // Its toast's Undo (LU6, #829): the line it put into party XP, or the first character it raised; the Undo takes the
+  // whole request back.
+  wrote: (_input, given: { actorIds: string[]; line: PartyXpLine | null }) =>
+    given.line ? { table: 'party_xp_lines', id: given.line.id } : given.actorIds[0] ? { table: 'actors', id: given.actorIds[0] } : null,
   run: async (db, _user, input): Promise<CommandResult<{ actorIds: string[]; line: PartyXpLine | null }>> => {
     if (input.to === 'party') {
       const made = await addLine(db, { campaignId: input.campaignId, source: 'gm', amount: input.amount, what: input.what });
