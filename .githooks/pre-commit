@@ -3,13 +3,27 @@
 # 1. The real-names scan: stops the commit if a staged file contains a name from the private denylist. Always runs.
 # 2. A docs-only commit (scripts/docs-only.mjs says which paths count) runs only the docs check; any other commit
 #    runs the full check (types, lint, tests, docs check, build). Either failing stops the commit.
+#    A merge whose tree equals the tree of the one commit it merges, where that commit's message has the trailer
+#    `Checked-tree: <that tree>`, skips the full check: that tree already passed it (scripts/checked-tree.mjs; retro of
+#    the log words trial, finding 1). Every other merge, and every other commit, runs it.
+#    After a full check (or a known tree), the tree is recorded, and commit-msg adds the trailer.
 # Between them, on a fix- branch: a commit that adds a test without .fails and changes src/ is refused
 # (scripts/guard-fix-commit.mjs; the failing test lands first, bq-6).
 node scripts/check-names.mjs || exit 1
 node scripts/guard-fix-commit.mjs || { echo "Nothing was committed: see the fix-branch rule above."; exit 1; }
+# Before the GIT_* variables are unset below: with `git commit -a` or `git commit <paths>`, GIT_INDEX_FILE names the
+# index being committed.
+CHECKED_TREE=$(node scripts/checked-tree.mjs start)
+# The commit being merged, if this is a merge of one: MERGE_HEAD after a conflict; for a merge with no conflict git
+# has written no MERGE_HEAD yet, so it is read from GIT_REFLOG_ACTION (scripts/checked-tree.mjs).
+MERGED=$(node scripts/checked-tree.mjs merging)
 if [ "$(node scripts/docs-only.mjs --staged)" = "docs" ]; then
+  CHECKED_TREE=
   echo "Docs-only commit: running the docs check only (scripts/docs-only.mjs)."
   npm run docs:check || { echo "Nothing was committed: npm run docs:check failed. Fix what it names above, then commit again."; exit 1; }
+elif node scripts/checked-tree.mjs known; then
+  echo "Full check skipped: this merge's tree is the merged tip's own, and that tip passed the full check on it (its Checked-tree trailer)."
+  unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
 else
   # Tests build throwaway repositories with plain git: git's hook variables would point them at this one.
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
@@ -18,9 +32,14 @@ fi
 # 3. A merge commit into a branch other than main, of a branch main does not hold (a ticket or fix branch into its
 #    integration branch; not a merge of main): the tests related to what the merge brings run 5 times, and one failure
 #    stops it (scripts/test-repeat.mjs; retro of the device copy loop, finding 3: a race CI had passed by luck failed
-#    5 of 15 runs). Fetch main before merging it in, or its newer commits count as a ticket's.
-if git rev-parse -q --verify MERGE_HEAD >/dev/null && [ "$(git symbolic-ref -q --short HEAD)" != "main" ] &&
-  ! git merge-base --is-ancestor MERGE_HEAD origin/main 2>/dev/null; then
+#    5 of 15 runs). Fetch main before merging it in, or its newer commits count as a ticket's. It runs whether the full
+#    check ran or was skipped. Until 11 Dec 2026 it read MERGE_HEAD, which a merge with no conflict does not have yet,
+#    so it ran only after a conflict (found building the log words retro's change 1).
+if [ -n "$MERGED" ] && [ "$(git symbolic-ref -q --short HEAD)" != "main" ] &&
+  ! git merge-base --is-ancestor "$MERGED" origin/main 2>/dev/null; then
   node scripts/test-repeat.mjs --related --staged ||
     { echo "Nothing was committed: a related test failed in a repeated run (a race). Fix it, then merge again."; exit 1; }
 fi
+# 4. The checked tree, for commit-msg to write as a trailer (scripts/checked-tree.mjs).
+[ -n "$CHECKED_TREE" ] && node scripts/checked-tree.mjs record "$CHECKED_TREE"
+exit 0

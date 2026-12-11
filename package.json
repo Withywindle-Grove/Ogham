@@ -50,6 +50,7 @@
     "docs:check": "node scripts/docs-check.mjs",
     "docs:fold": "node scripts/fold-09.mjs",
     "docs:merge": "node scripts/docs-merge.mjs",
+    "pr-text:stale": "node scripts/pr-text-stale.mjs",
     "usage:report": "node scripts/usage-report.mjs"
   },
   "dependencies": {

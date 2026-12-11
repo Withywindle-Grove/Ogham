@@ -1,0 +1,153 @@
+// Tests for the checked tree (scripts/checked-tree.mjs) through the real git hooks (.githooks/), in a throwaway
+// repository whose other hook scripts and `npm run check` are stand-ins that only note that they ran.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { reflogMergeName, untrackedThatCount, withoutTrailer } from './checked-tree.mjs';
+import { withoutGitVariables } from './git-test-env.mjs';
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+let root;
+afterEach(() => root && rmSync(root, { recursive: true, force: true }));
+
+/** A repository on branch `int` with the real hooks and checked-tree script, and stand-ins for the rest. */
+function repo() {
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'checked-tree-')));
+  const dir = join(root, 'repo');
+  const log = join(root, 'check.log');
+  const env = withoutGitVariables(process.env, {
+    GIT_AUTHOR_NAME: 'Test',
+    GIT_AUTHOR_EMAIL: 'test@example.invalid',
+    GIT_COMMITTER_NAME: 'Test',
+    GIT_COMMITTER_EMAIL: 'test@example.invalid',
+    CHECK_LOG: log,
+  });
+  mkdirSync(join(dir, 'scripts'), { recursive: true });
+  cpSync(here('../.githooks'), join(dir, '.githooks'), { recursive: true });
+  for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) chmodSync(join(dir, '.githooks', hook), 0o755);
+  cpSync(here('./checked-tree.mjs'), join(dir, 'scripts', 'checked-tree.mjs'));
+  for (const name of ['check-names.mjs', 'guard-fix-commit.mjs']) writeFileSync(join(dir, 'scripts', name), '');
+  writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, 'repeat\\n');\n");
+  writeFileSync(join(dir, 'scripts', 'docs-only.mjs'), "console.log(process.env.DOCS_ONLY ? 'docs' : 'code');\n");
+  const note = (what) => `node -e "require('fs').appendFileSync(process.env.CHECK_LOG, '${what}\\n')"`;
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'docs:check': note('docs') } }));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'int');
+  git('add', '.');
+  git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'start');
+  git('config', 'core.hooksPath', '.githooks');
+  const count = (what) => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter((l) => l === what).length : 0);
+  const checks = () => count('check');
+  const repeats = () => count('repeat');
+  const write = (name, text) => writeFileSync(join(dir, name), text);
+  // Runs git and returns what it and its hooks printed, both streams.
+  const run = (extra, ...args) => {
+    const result = spawnSync('git', args, { cwd: dir, env: { ...env, ...extra }, encoding: 'utf8' });
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+    return result.stdout + result.stderr;
+  };
+  const trailer = (ref) => git('log', '-1', '--format=%(trailers:key=Checked-tree,valueonly)', ref).trim();
+  return { git, run, write, checks, repeats, trailer };
+}
+
+describe('the checked tree', () => {
+  // A commit that passed the full check carries its tree as a trailer.
+  it('writes the trailer Checked-tree with the tree of a fully checked commit', () => {
+    const { git, write, checks, trailer } = repo();
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'a');
+    expect(checks()).toBe(1);
+    expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+  });
+
+  // A merge whose tree equals a checked tip's tree skips the full check, and its own commit carries the trailer.
+  // The related tests' repeat still runs on it.
+  it('skips the full check on a merge whose tree is the checked tip of the merged branch', () => {
+    const { git, run, write, checks, repeats, trailer } = repo();
+    git('checkout', '-qb', 'ticket');
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'a');
+    git('checkout', '-q', 'int');
+    const out = run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'ticket');
+    expect(out).toMatch(/Full check skipped/);
+    expect(checks()).toBe(1);
+    expect(repeats()).toBe(1);
+    expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+  });
+
+  // A merge that makes a new tree (the target branch moved on) runs the full check, and the related tests' repeat.
+  it('runs the full check on a merge that makes a new tree', () => {
+    const { git, run, write, checks, repeats } = repo();
+    git('checkout', '-qb', 'ticket');
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'a');
+    git('checkout', '-q', 'int');
+    write('b.txt', 'b');
+    git('add', 'b.txt');
+    git('commit', '-qm', 'b');
+    expect(checks()).toBe(2);
+    expect(run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'ticket')).not.toMatch(/Full check skipped/);
+    expect(checks()).toBe(3);
+    expect(repeats()).toBe(1);
+  });
+
+  // A tip with no trailer (committed with the hooks off) runs the full check on its merge.
+  it('runs the full check when the merged tip has no trailer', () => {
+    const { git, run, write, checks } = repo();
+    git('checkout', '-qb', 'ticket');
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'a');
+    git('checkout', '-q', 'int');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'ticket');
+    expect(checks()).toBe(1);
+  });
+
+  // A tip whose trailer names another tree runs the full check on its merge.
+  it('runs the full check when the trailer names another tree', () => {
+    const { git, run, write, checks } = repo();
+    const other = git('rev-parse', 'HEAD^{tree}');
+    git('checkout', '-qb', 'ticket');
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', `a\n\nChecked-tree: ${other}`);
+    git('checkout', '-q', 'int');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'ticket');
+    expect(checks()).toBe(1);
+  });
+
+  // A trailer typed by hand is dropped, and a docs-only commit (no full check) gets none.
+  it('drops a hand-typed trailer and writes none on a docs-only commit', () => {
+    const { git, run, write, checks, trailer } = repo();
+    write('notes.md', 'n');
+    git('add', 'notes.md');
+    run({ DOCS_ONLY: '1' }, 'commit', '-qm', `notes\n\nChecked-tree: ${git('write-tree')}`);
+    expect(checks()).toBe(0);
+    expect(trailer('HEAD')).toBe('');
+  });
+
+  // A check run while the folder holds an unstaged change checked other files, so the commit gets no trailer.
+  it('writes no trailer when the folder differs from what is committed', () => {
+    const { git, write, trailer } = repo();
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    write('a.txt', 'changed after staging');
+    git('commit', '-qm', 'a');
+    expect(trailer('HEAD')).toBe('');
+  });
+
+  it('reads the message and the untracked files as described', () => {
+    expect(withoutTrailer('a\n\nchecked-tree: x\nOther: y')).toBe('a\n\nOther: y');
+    expect(untrackedThatCount(['pr-text.md', 'src/x.test.ts', ''])).toEqual(['src/x.test.ts']);
+    expect(reflogMergeName('merge ticket')).toBe('ticket');
+    expect(reflogMergeName('merge a b')).toBeNull();
+    expect(reflogMergeName('commit')).toBeNull();
+  });
+});
