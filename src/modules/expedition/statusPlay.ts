@@ -216,6 +216,9 @@ export async function loadActorNames(db: Db, campaignId: string): Promise<Map<st
  */
 export type StatusPart = 'name' | 'notes' | 'duration' | `level:${number}`;
 
+/** A part a pack may keep secret on a condition (07 `gmOnly`, P-1). */
+export type SecretPart = 'name' | 'notes' | 'duration' | 'levels';
+
 /**
  * KG-2: the truth of a status put on from a secret condition (supabase/migrations/…_kg2_968_secret_statuses.sql), the
  * GM's only: the status row holds only what players may read.
@@ -229,12 +232,12 @@ export interface StatusTruth {
   /** The name players see while the name is hidden. */
   playersName: string;
   /** The parts the pack keeps secret (gmOnly). */
-  parts: ('name' | 'notes' | 'duration' | 'levels')[];
+  parts: SecretPart[];
   /** The parts shown since. */
   shown: StatusPart[];
 }
 
-const SECRET_PARTS = ['name', 'notes', 'duration', 'levels'] as const;
+const SECRET_PARTS: readonly SecretPart[] = ['name', 'notes', 'duration', 'levels'];
 const isStatusPart = (value: unknown): value is StatusPart => typeof value === 'string' && (['name', 'notes', 'duration'].includes(value) || /^level:\d{1,2}$/.test(value));
 
 export function toStatusTruth(row: Record<string, unknown>): StatusTruth {
@@ -246,7 +249,7 @@ export function toStatusTruth(row: Record<string, unknown>): StatusTruth {
     note: textOrNull(row.note),
     levels: levelsOf(row.levels),
     playersName: typeof row.players_name === 'string' ? row.players_name : '',
-    parts: list(row.parts).filter((p): p is StatusTruth['parts'][number] => (SECRET_PARTS as readonly unknown[]).includes(p)),
+    parts: list(row.parts).filter((p): p is SecretPart => (SECRET_PARTS as readonly unknown[]).includes(p)),
     shown: list(row.shown).filter(isStatusPart),
   };
 }
@@ -288,6 +291,10 @@ export interface Condition {
   durationHidden?: boolean;
   /** Its option is switched off (pp-4): never offered, but a status already on keeps its symbol, tone and words. */
   off?: boolean;
+  /** KG-5 (P-1, P-4): the parts its pack keeps from players (`gmOnly`), as the GM reads it; absent when none. */
+  secretParts?: SecretPart[];
+  /** KG-5 (P-1): the name players see while its name is secret (`appearsAs`). */
+  appearsAs?: string;
 }
 
 /** A condition entry's data, read leniently; null without a name. */
@@ -307,7 +314,15 @@ export function readCondition(id: string, data: Record<string, unknown>): Condit
     tone: (STATUS_TONES as readonly unknown[]).includes(data.tone) ? String(data.tone) : null,
     ...(data.duration !== undefined && data.duration !== null ? { duration: data.duration } : {}),
     ...(data.durationHidden === true ? { durationHidden: true } : {}),
+    ...secretPartsOf(data),
   };
+}
+
+/** KG-5: a condition's `gmOnly` parts and `appearsAs`, where the pack gives them (P-1). */
+function secretPartsOf(data: Record<string, unknown>): Pick<Condition, 'secretParts' | 'appearsAs'> {
+  const parts = Array.isArray(data.gmOnly) ? SECRET_PARTS.filter((p) => (data.gmOnly as unknown[]).includes(p)) : [];
+  const appearsAs = textOrNull(data.appearsAs);
+  return { ...(parts.length > 0 ? { secretParts: parts } : {}), ...(appearsAs ? { appearsAs } : {}) };
 }
 
 /** An entry as the setting keeps it: `optionOff` is set when the campaign's options switch it off (of-3). */
@@ -951,6 +966,9 @@ export const showStatusPart = defineCommand({
   name: 'status.show',
   target: (input: StatusPartChange) => input.character,
   allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  // KG-5: every show and hide changes the GM's row of the status's truth (status_hidden_parts, of the same id), so its
+  // toast's Undo finds the change there, as the log's does.
+  wrote: (input) => ({ table: 'status_hidden_parts', id: input.status.id }),
   run: (db, _user, input) => statusRow(db.rpc('show_status_part', { status: input.status.id, part: input.part })),
 });
 
@@ -959,6 +977,9 @@ export const hideStatusPart = defineCommand({
   name: 'status.hide',
   target: (input: StatusPartChange) => input.character,
   allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
+  // KG-5: every show and hide changes the GM's row of the status's truth (status_hidden_parts, of the same id), so its
+  // toast's Undo finds the change there, as the log's does.
+  wrote: (input) => ({ table: 'status_hidden_parts', id: input.status.id }),
   run: (db, _user, input) => statusRow(db.rpc('hide_status_part', { status: input.status.id, part: input.part })),
 });
 

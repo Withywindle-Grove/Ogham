@@ -8,7 +8,7 @@ import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
-import { addStatus, removeStatus, setStatusTime, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
+import { addStatus, hideStatusPart, removeStatus, setStatusTime, showStatusPart, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
 /** Wren as the permission rules see her: the player's approved character. */
@@ -55,6 +55,15 @@ const wrenStatus = (w: RowWorld, fields: Record<string, unknown> = {}): Characte
   return toCharacterStatus(row);
 };
 const wrenForStatus = (w: RowWorld) => ({ id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id });
+/** KG-5: Wren's status from a secret condition ("Restless", truly "Fen lure"), its name and effect kept from players; `shown` as given. */
+const wrenSecretStatus = (w: RowWorld, shown: string[]): CharacterStatus => {
+  const status = wrenStatus(w, { name: shown.includes('name') ? 'Fen lure' : 'Restless', source: 'condition' });
+  w.fake.tables.status_hidden_parts.push({
+    id: status.id, campaign_id: w.campaignId, condition_id: 'fen-lure', name: 'Fen lure', note: 'Follows the marsh lights.', levels: null,
+    players_name: 'Restless', parts: ['name', 'notes'], shown, version: 1,
+  });
+  return status;
+};
 const soaked = { name: 'Soaked', condition: null, timer: null, secret: false };
 
 export const CHARACTER_ROW_CASES: RowCase[] = [
@@ -102,6 +111,13 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   }),
   rowCase("the GM changes a secret timer's time left", setStatusTime, 'gm', (w) => ({ character: wrenForStatus(w), status: wrenStatus(w, { secret: true }), secondsLeft: 1200 }), {
     table: 'status_secrets',
+  }),
+  // KG-5: a secret part shown or hidden: the status's truth (status_hidden_parts), which every show and hide changes.
+  rowCase('the GM shows a secret status’s name to the party', showStatusPart, 'gm', (w) => ({ character: wrenForStatus(w), status: wrenSecretStatus(w, []), part: 'name' as const }), {
+    table: 'status_hidden_parts',
+  }),
+  rowCase('the GM hides a secret status’s name again', hideStatusPart, 'gm', (w) => ({ character: wrenForStatus(w), status: wrenSecretStatus(w, ['name']), part: 'name' as const }), {
+    table: 'status_hidden_parts',
   }),
   // Coin: the purse the person acts on (the giver's, the taker's; both purses hold an event of a give or a take).
   rowCase('the GM gives a character coin', addCoin, 'gm', (w) => ({ to: purse(w, w.wren, {}), coins: { heron: 40 } })),
