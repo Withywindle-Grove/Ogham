@@ -111,6 +111,7 @@ export interface FakeWorld {
     | 'shop_stock'
     | 'check_reveals'
     | 'party_xp_lines'
+    | 'party_xp_counts'
     | 'xp_shares'
     | 'given_levels'
     | 'trainings'
@@ -217,6 +218,8 @@ export function createFakeDb(): FakeWorld {
     check_dismissals: [],
     // Party XP (the level-up loop, LU2's …_lu2_824_party_xp.sql): one row a line; every member reads them.
     party_xp_lines: [],
+    // A treasure's count (LU7b): how many units each line of party XP counted, on which inventory line they are now.
+    party_xp_counts: [],
     // The share-out record (LU2): one row a character a share-out; the GM and the character's owner read it.
     xp_shares: [],
     // A level the GM gave (LU7's …_lu7_830_training_data.sql, LU9): the GM and the character's owner read it.
@@ -926,6 +929,7 @@ export function createFakeDb(): FakeWorld {
     for (const change of mergedChanges) {
       const row: Row = { ...structuredClone(change.before as Row), qty: unjoins.at(-1)?.left ?? (change.before as Row).qty, version: 1 };
       tables.inventory_lines.push(row);
+      countedBack(change, Number(row.qty));
       log('inventory_lines', null, structuredClone(row), tag, change);
     }
     for (const change of madeRows) {
@@ -942,6 +946,7 @@ export function createFakeDb(): FakeWorld {
       // The stack a used split-off part came from gets back only what's left (5b).
       if (used > 0 && 'qty' in before) before.qty = Number(before.qty) - used;
       Object.assign(row, before);
+      if (change.target_table === 'inventory_lines' && Number(row.qty) > Number(was.qty)) countedBack(change, Number(row.qty) - Number(was.qty));
       // Like the database (…_magic_loop_cast_undo.sql, the trigger light_given_back_on_undo): a spell's light going
       // back past its cast gives the light before it back as the cast's own Undo does.
       if (change.target_table === 'character_lights' && was.spell_id && was.line_id === null && was.before_cast && JSON.stringify(row.before_cast ?? null) !== JSON.stringify(was.before_cast)) {
@@ -953,6 +958,30 @@ export function createFakeDb(): FakeWorld {
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
     }
     return { data: cameBack, error: null };
+  };
+  // Like private.units_counted, private.move_counted and the trigger counted_with_units (LU7b): the units of an inventory
+  // line that standing lines of party XP counted; what leaves a line is what was counted first; an Undo that gives a line
+  // its units back (`gave`: its own log entry) brings them back from the lines that took them in the same request.
+  const unitsCounted = (lineId: unknown) => tables.party_xp_counts.filter((c) => c.line_id === lineId && tables.party_xp_lines.some((l) => l.id === c.xp_line_id && !l.undone));
+  const moveCounted = (from: unknown, to: unknown, howMany: number): number => {
+    let moved = 0;
+    for (const c of unitsCounted(from)) {
+      const part = Math.min(Number(c.units), howMany - moved);
+      if (part < 1) continue;
+      c.units = Number(c.units) - part;
+      const there = tables.party_xp_counts.find((o) => o.xp_line_id === c.xp_line_id && o.line_id === to);
+      if (there) there.units = Number(there.units) + part;
+      else tables.party_xp_counts.push({ ...c, line_id: to, units: part });
+      moved += part;
+    }
+    return moved;
+  };
+  const countedBack = (gave: Row, gained: number) => {
+    const qtyOf = (row: unknown) => Number((row as Row | null)?.qty ?? NaN);
+    if (gave.target_table !== 'inventory_lines' || !gave.request_id || (gave.after && !(qtyOf(gave.after) < qtyOf(gave.before)))) return;
+    const took = tables.events.filter((e) => e.request_id === gave.request_id && e.actor_user_id === gave.actor_user_id && e.target_table === 'inventory_lines' && e.target_id !== gave.target_id && (!e.before || qtyOf(e.after) > qtyOf(e.before)));
+    let left = gained;
+    for (const taker of new Set(took.map((e) => e.target_id))) left -= moveCounted(taker, gave.target_id, left);
   };
   const people = new Map<string, string>(); // email → user id
   const codesSentTo: string[] = [];
@@ -3950,12 +3979,22 @@ export function createFakeDb(): FakeWorld {
       const said = typeof what === 'string' ? what.trim() : '';
       if (!said) return raised('Say what the XP is for.');
       const kind = typeof from_kind === 'string' ? from_kind : null;
-      const ref = typeof from_ref === 'string' ? from_ref : null;
+      let ref = typeof from_ref === 'string' ? from_ref : null;
+      // Like the database (LU7b, …_lu7b_834_spell_book_guard.sql): a treasure carried is counted by its units not
+      // counted yet, the line's second count named "<line>#2".
+      const treasure = source === 'treasure' && kind === 'inventory_line' ? tables.inventory_lines.find((l) => l.id === ref && l.campaign_id === campaign) : undefined;
+      const units = treasure ? Number(treasure.qty) - unitsCounted(treasure.id).reduce((sum, c) => sum + Number(c.units), 0) : 0;
+      if (treasure) {
+        if (units < 1) return raised('That treasure has been counted already.');
+        const earlier = tables.party_xp_lines.filter((l) => l.campaign_id === campaign && l.source === 'treasure' && l.from_kind === kind && String(l.from_ref).split('#')[0] === ref).length;
+        if (earlier > 0) ref = `${ref}#${earlier + 1}`;
+      }
       if (source === 'treasure' && kind && tables.party_xp_lines.some((l) => l.campaign_id === campaign && l.source === 'treasure' && l.from_kind === kind && l.from_ref === ref && !l.undone)) {
         return { data: null, error: { message: 'duplicate key value violates unique constraint "party_xp_lines_treasure_once"', code: '23505' } };
       }
       const row: Row = { id: newId('party-xp'), campaign_id: campaign, source, amount, what: said, from_kind: kind, from_ref: ref, shared_in: null, removed: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
       tables.party_xp_lines.push(row);
+      if (treasure) tables.party_xp_counts.push({ xp_line_id: row.id, line_id: treasure.id, campaign_id: campaign, units });
       log('party_xp_lines', null, structuredClone(row), tag);
       return copy(row);
     },
@@ -4130,6 +4169,13 @@ export function createFakeDb(): FakeWorld {
       log('requests', before, structuredClone(asked), tag);
       return copy(asked);
     },
+    // Like public.shown_mentors (LU7b): a member reads the shown mentors' words, never who each is.
+    shown_mentors: ({ campaign }) => ({
+      data: tables.mentors
+        .filter((m) => m.campaign_id === campaign && m.shown === true && m.undone !== true && isMemberOf(campaign))
+        .map(({ id, name, classes, level, trains_to, place, shown }) => ({ id, name, classes, level, trains_to: trains_to ?? null, place, shown })),
+      error: null,
+    }),
     // Like public.show_mentor and public.mark_mentor (LU7, lu-16, lu-19): the GM's mentor for a person, made if new
     // (with its words), then shown or marked. A repeat changes nothing.
     show_mentor: (args, tag) => mentorOn(args, tag, { shown: true }),
@@ -5583,6 +5629,7 @@ export function createFakeDb(): FakeWorld {
       if (!target) return { data: null, error: null };
       if (howMany < Number(source.qty)) countOn(source, Number(source.qty) - howMany, tag);
       countOn(target, Number(target.qty) + howMany, tag);
+      moveCounted(source.id, target.id, howMany);
       if (howMany === Number(source.qty)) {
         const was = structuredClone(source);
         tables.inventory_lines.splice(tables.inventory_lines.indexOf(source), 1);
@@ -5634,6 +5681,7 @@ export function createFakeDb(): FakeWorld {
     splittingLine = null;
     if (made.error) return made;
     const row = (Array.isArray(made.data) ? made.data[0] : made.data) as Row;
+    moveCounted(lineId, row.id, howMany);
     return { data: row.id, error: null };
   }
 
@@ -6968,8 +7016,9 @@ class Query implements PromiseLike<Result> {
         return this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && actor?.owner_type === 'user' && actor.owner_user_id === this.me());
       });
     }
-    // Like the access rule (LU7, lu-16; hard rule 5): the GM reads every mentor; a member only one shown and not undone.
-    if (this.table === 'mentors') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.shown === true && row.undone !== true));
+    // Like the access rule (LU7b; hard rule 5): the mentors are the GM's; a member reads those shown through shown_mentors.
+    if (this.table === 'mentors') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'party_xp_counts') rows = rows.filter((row) => this.isMember(row.campaign_id));
     // Like the access rule (LU2): the GM reads every share-out record; a member, those of the characters they own.
     if (this.table === 'xp_shares') {
       rows = rows.filter((row) => {
@@ -7344,6 +7393,9 @@ class Query implements PromiseLike<Result> {
       if (this.columns.includes('packs(')) {
         const pack = this.tables.packs.find((p) => p.id === row.pack_id);
         copy.packs = pack ? { name: pack.name, version: pack.version, kind: pack.kind, campaign_id: pack.campaign_id ?? null, extra_meta: pack.extra_meta ?? {}, content_rev: pack.content_rev ?? 0, format_version: pack.format_version ?? 1 } : null;
+      }
+      if (this.columns.includes('party_xp_counts(')) {
+        copy.party_xp_counts = this.tables.party_xp_counts.filter((c) => c.xp_line_id === row.id).map(({ line_id, units }) => ({ line_id, units }));
       }
       if (this.columns.includes('campaigns(')) {
         const campaign = this.tables.campaigns.find((c) => c.id === row.campaign_id);

@@ -3651,6 +3651,42 @@ export type Database = {
           },
         ]
       }
+      party_xp_counts: {
+        Row: {
+          campaign_id: string
+          line_id: string
+          units: number
+          xp_line_id: string
+        }
+        Insert: {
+          campaign_id: string
+          line_id: string
+          units: number
+          xp_line_id: string
+        }
+        Update: {
+          campaign_id?: string
+          line_id?: string
+          units?: number
+          xp_line_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_xp_counts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_xp_counts_xp_line_id_fkey"
+            columns: ["xp_line_id"]
+            isOneToOne: false
+            referencedRelation: "party_xp_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       party_xp_lines: {
         Row: {
           amount: number
@@ -9049,6 +9085,18 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      shown_mentors: {
+        Args: { campaign: string }
+        Returns: {
+          classes: Json
+          id: string
+          level: number
+          name: string
+          place: string
+          shown: boolean
+          trains_to: number
+        }[]
       }
       split_inventory_line: {
         Args: { how_many: number; line: string; seen_version?: number }

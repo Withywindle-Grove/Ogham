@@ -55,13 +55,14 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `logged_commands` | everyone signed in reads | — | — | — |
 | `marching_orders` | members read | — | members change it, as the rules allow | — |
 | `members` | members read | — | update own row | — |
-| `mentors` | the GM, and members once shown | — | an undo by the GM | — |
+| `mentors` | the GM reads | — | an undo by the GM | — |
 | `message_recipients` | the GM, and the recipient | the GM sends | the GM sends, again | — |
 | `messages` | its two parties | the GM, or the character's player, writes | read, or taken back | — |
 | `notes` | read what you may see | members write | edit your own, or any as GM | — |
 | `packs` | owner or campaigns using it read | owner adds | owner changes | owner deletes |
 | `party_group_members` | members read | — | through the functions and Undo | — |
 | `party_groups` | members read | — | — | — |
+| `party_xp_counts` | members read | — | — | — |
 | `party_xp_lines` | members read | — | an undo by the GM | — |
 | `piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_moves` | the GM reads | — | only the GM's Undo marks one | — |

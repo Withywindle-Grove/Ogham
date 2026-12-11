@@ -368,7 +368,7 @@ export interface LevelConfirm {
   hpRoll?: number;
   /** The figures the level changes, by field key (never a score). */
   figures?: Record<string, unknown>;
-  /** The picks, kept on the record (docs/04-data-model.md, "Level-up record"). */
+  /** The picks, kept on the record; `spells`, `cantrips`, `traitSpells` and `expertise` also go on the character (04, LU7b). */
   picks?: Record<string, unknown>;
   /** The training done for this level, if any. */
   trainingId?: string;

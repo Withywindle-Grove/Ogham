@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { allowTraining } from '../modules/characters/levelUpData.ts';
+import { loadShownMentors } from '../modules/characters/trainingData.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { toRequest } from '../modules/requests/requests.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
@@ -134,7 +135,7 @@ describe('the GM’s Mentors list (75-D4)', () => {
     await user.click(within(list).getByRole('button', { name: 'Show players: Dame Orrin' }));
     await waitFor(() => expect(within(list).getByRole('button', { name: /^Shown: Dame Orrin/ }).getAttribute('aria-pressed')).toBe('true'));
     w.fake.signInAs(w.playerId);
-    expect(((await w.db.from('mentors').select('name')).data ?? []).map((r) => (r as { name: string }).name).sort()).toEqual(['Brother Fenn', 'Dame Orrin']);
+    expect(((await loadShownMentors(w.db, w.camp)) ?? []).map((m) => m.name).sort()).toEqual(['Brother Fenn', 'Dame Orrin']);
     w.fake.signInAs(w.gmId);
     await user.click(within(list).getByRole('button', { name: /^Shown: Brother Fenn/ }));
     await waitFor(() => expect(within(list).getByRole('button', { name: 'Show players: Brother Fenn' })).toBeTruthy());

@@ -8,7 +8,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { answeredRow, undoAnswered } from './undoWords.ts';
 import { askTraining, type LevellingCharacter } from '../modules/characters/levelUpData.ts';
-import { loadMentors } from '../modules/characters/trainingData.ts';
+import { loadShownMentors } from '../modules/characters/trainingData.ts';
 import { trainingCoinOf, type TrainingMentor } from '../modules/characters/training.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { loadPurse } from '../modules/inventory/purse.ts';
@@ -20,14 +20,6 @@ import { SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import { TrainingSheet, type TrainingPlan } from './TrainingSheet.tsx';
-
-/** The mentors the GM has shown, as the player reads them (a player reads no other: hard rule 5). Null on a failed read. */
-export async function loadShownMentors(db: Db, campaignId: string): Promise<TrainingMentor[] | null> {
-  const mentors = await loadMentors(db, campaignId);
-  return mentors
-    ? mentors.filter((m) => m.shown && !m.undone).map((m) => ({ id: m.id, name: m.name, classes: m.classes, level: m.level, trainsTo: m.trainsTo, place: m.place }))
-    : null;
-}
 
 /** The plan's words from the setting: the class's name, every class's name, the coin. */
 export function planFromSetting(setting: CampaignSetting, classRef: string | null): Pick<TrainingPlan, 'className' | 'classNames' | 'coin'> {

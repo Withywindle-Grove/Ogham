@@ -1,11 +1,14 @@
 // Party XP for the Player tab's level block (the level-up loop, LU3, #826; lu-1, lu-6; frames 75-A1, A2): the
 // campaign's lines of party XP, read on their own (the campaign store holds no party XP), read again only when a log
-// line about them comes (an xp.* command, a treasure counted, an Undo of one: `usePartyXpVersion`) or on Try again, so
-// a tap on the Player tab that moves the log adds no read (the read-count gate, scripts/perf-count.mjs); the buckets in the pack's order; the treasure carried and not counted yet; the pack's own words and page.
-import { useEffect, useMemo, useState } from 'react';
+// line about them comes (an xp.* command, a treasure counted, an Undo of one: `usePartyXpVersion`), when the treasure
+// carried changes (a split or a merge moves its counted units, LU7b) or on Try again, so a tap on the Player tab that
+// moves the log adds no read (the read-count gate, scripts/perf-count.mjs); the buckets in the pack's order; the
+// treasure carried and not counted yet; the pack's own words and page.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { countedTreasure, loadPartyXpLines, loadTreasureXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
 import { partyXpOf, partyXpWords, treasureToCount, type PartyXpPart } from '../modules/characters/partyXpRead.ts';
+import { isTreasure } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { xpSourcesOf } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -73,6 +76,24 @@ export function usePartyXp(
       current = false;
     };
   }, [db, campaignId, offStore, logVersion, readAgain]);
+  // The treasure carried, each line with how many: once it changes, where the counted units are is read again.
+  const carriedLines = offStore ? own : lines;
+  const treasure = campaignId && setting && carriedLines ? `${campaignId} ${carriedLines.filter((l) => isTreasure(l, setting.encumbrance)).map((l) => `${l.id}:${l.qty}`).sort().join(' ')}` : null;
+  const treasureSeen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!campaignId || treasure === null) return;
+    const before = treasureSeen.current;
+    treasureSeen.current = treasure;
+    if (before === null || before === treasure || !before.startsWith(`${campaignId} `)) return;
+    let current = true;
+    void loadPartyXpLines(db, campaignId).then(
+      (read) => current && setXp(read),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, campaignId, treasure]);
   return useMemo(() => {
     if (!xp || !setting || (offStore && own === undefined)) return null;
     const carried = (offStore ? own : lines) ?? [];

@@ -113,7 +113,7 @@ describe('treasure: whether it gives XP, and what a return to a settlement count
     treasureToCount({
       lines,
       carriers: new Set(over.carriers ?? ['wren']),
-      counted: new Set(over.counted ?? []),
+      counted: new Map((over.counted ?? []).map((id) => [id, 1])),
       rulesSets: over.rulesSets ?? fen,
       encumbrance,
       treasureXp: over.treasureXp ?? null,
@@ -132,6 +132,12 @@ describe('treasure: whether it gives XP, and what a return to a settlement count
   // Purpose (lu-3, story 9): a treasure already counted counts nothing on a second return.
   it('counts a treasure once', () => {
     expect(count([carried({ id: 'cup' })], { counted: ['cup'] }).count).toEqual([]);
+  });
+
+  // Purpose (lu-3, LU7b): of a stack partly counted before, only the units not counted yet give XP.
+  it('counts only the units of a stack not counted yet', () => {
+    const found = count([carried({ id: 'cup', qty: 3, details: { value: { gp: 50 } } })], { counted: ['cup'] });
+    expect(found).toEqual({ count: [{ lineId: 'cup', name: 'Silver chalice', xp: 100 }], notCounted: ['Silver chalice'] });
   });
 
   // Purpose: only what the arriving group carries counts; gear, a line waiting for the GM and worthless treasure do not.

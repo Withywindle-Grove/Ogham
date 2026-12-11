@@ -174,7 +174,7 @@ type TrainingSheetOf = (back: () => void, done: () => void) => ReactNode;
 async function withAnswers(db: Db, facts: LevelFacts): Promise<NoticeFacts> {
   const asked = facts.trainings.filter((t) => t.state === 'asked' && t.requestId);
   const running = facts.trainings.find((t) => t.state === 'allowed') ?? null;
-  const [closed, place] = await Promise.all([loadClosedAsks(db, asked.map((t) => t.requestId!)), running?.mentorId ? loadMentorPlace(db, running.mentorId) : Promise.resolve('')]);
+  const [closed, place] = await Promise.all([loadClosedAsks(db, asked.map((t) => t.requestId!)), running?.mentorId ? loadMentorPlace(db, running.campaignId, running.mentorId) : Promise.resolve('')]);
   return {
     ...facts,
     trainings: facts.trainings.filter((t) => !(t.state === 'asked' && t.requestId && closed.has(t.requestId))),

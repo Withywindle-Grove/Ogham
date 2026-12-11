@@ -5,6 +5,7 @@
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
+import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 
 const reads = vi.hoisted(() => ({ xp: 0, inventory: 0, treasureXp: 0 }));
@@ -65,6 +66,21 @@ describe("when the Party XP row reads", () => {
     await waitFor(() => expect(reads.xp).toBe(2));
     rerender({ xpVersion: 1, logVersion: 1, readAgain: 1 });
     await waitFor(() => expect(reads.xp).toBe(3));
+  });
+
+  // Purpose (LU7b): a treasure split or merged moves its counted units, so the lines are read once more when the treasure
+  // carried changes; gear that changes reads nothing.
+  it('reads the lines again when the treasure carried changes, not the gear', async () => {
+    const line = (id: string, category: string, qty: number) => ({ id, name: id, category, qty, actorId: 'wren', approval: 'approved', details: {} }) as unknown as InventoryLine;
+    const treasured = { ...setting, encumbrance: { treasureWeights: { treasure: 1 } } } as unknown as CampaignSetting;
+    const quiet = { xpVersion: 0, logVersion: 0, readAgain: 0 };
+    const { result, rerender } = renderHook((lines: InventoryLine[]) => usePartyXp(db, 'camp-1', treasured, lines, quiet), { initialProps: [line('pearls', 'treasure', 3), line('rope', 'gear', 2)] });
+    await waitFor(() => expect(result.current).not.toBeNull());
+    rerender([line('pearls', 'treasure', 3), line('rope', 'gear', 1)]);
+    await Promise.resolve();
+    expect(reads.xp).toBe(1);
+    rerender([line('pearls', 'treasure', 2), line('part', 'treasure', 1), line('rope', 'gear', 1)]);
+    await waitFor(() => expect(reads.xp).toBe(2));
   });
 
   // Purpose: with the Player tab not showing (no campaign given) nothing is read at all.
