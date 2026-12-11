@@ -15,6 +15,11 @@
   grid-column: 1 / -1;
 }
 
+/* The GM's view always passes the flag, which draws nothing when no piece is off: no empty row then. */
+.player__band > .player__flag:empty {
+  display: none;
+}
+
 /* The sections' column spans the band's row (and the error line's, above it, when there is one). */
 .player--play > .player__side {
   grid-row: span 2;
@@ -73,16 +78,18 @@
   text-transform: uppercase;
 }
 
-/* Beside the column of tab icons the tile grid's equal quarters left hit points too narrow for "11 of 16" and its − and
-   + on one row (Francis, sitting C, 11 Dec 2026). Where the vitals are wide enough for that to fit (a 1180 px tablet),
-   hit points' two columns take three fifths of the row, Armour class and Attack the rest; still four columns 12 px
-   apart, so every other tile spans as before. Narrower (1024 px, a phone) the quarters stay, the steps under. */
+/* "11 of 16" and its − and + on one row (79-11; Francis, sitting C, 11 Dec 2026). The equal quarters hold them from
+   about 484 px of vitals (an upright 820 px tablet: 696 px), which stay as 79-11 draws them. Only between 26rem and
+   30.5rem (a 1180 px tablet beside the column of tab icons, 435 px; a 1440 px PC, 461 px) do hit points' two columns
+   take three fifths of the row, Armour class and Attack the rest, so the row fits (the builder's means, a departure
+   from 79-11's halves); still four columns 12 px apart, so every other tile spans as before. Narrower (1024 px, 365 px;
+   a phone) the quarters stay and the steps go under. */
 .vitals {
   container: vitals / inline-size;
 }
 
 @media (min-width: 600px) {
-  @container vitals (min-width: 26rem) {
+  @container vitals (min-width: 26rem) and (max-width: 30.5rem) {
     .tile-grid.vitals__tiles {
       grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr);
     }

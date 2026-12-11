@@ -12,8 +12,10 @@
 //   Edit, with the quill, is on the cards of Your characters, not the Player tab (tfr-4; M1's second frame, approved
 //   2026-11-19; moved here on Francis's yes of 20 Nov 2026): the stacked button, 44 by 88 px at least, at the card's
 //   right, inside the card, at 1180 and 375 px.
-//   The weapon in hand's block (C14; ?p1=weapon) carries Grip (stacked) and Attack (its icon beside its word, sitting C
-//   of the look of the app; Grip follows in #1130), each 44 by 88 px at least, 8 px apart, on their own line under the name at the block's right, inside the block (second half).
+//   The weapon in hand's block (C14; ?p1=weapon) carries Grip and Attack in one shape, each icon at the left of its word
+//   (the Beside variant; sitting C of the look of the app, 11 Dec 2026), one size (sb-2: within 1 px of one width, one
+//   height, tops level), 44 by 88 px at least, 8 px apart, on their own line under the name at the block's right,
+//   inside the block (second half); saved as weapon-in-hand-pair-<width>-<scheme>.png.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -96,7 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await accessibilityProblems(page, '[aria-label="At hand"]')).toEqual([]);
       });
 
-      test(`the weapon in hand's Grip and Attack are stacked, one size, at the block's right (${size.width} px)`, async ({ page }) => {
+      test(`the weapon in hand's Grip and Attack are one shape, icon at the left, one size, at the block's right (${size.width} px)`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.goto('/layout.html?as=player&p1=weapon');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
@@ -113,14 +115,21 @@ for (const scheme of ['light', 'dark'] as const) {
           expect(b.x).toBeGreaterThanOrEqual(block!.x - 0.5);
           expect(b.x + b.width).toBeLessThanOrEqual(block!.x + block!.width + 0.5);
         }
-        // Attack carries its icon at the left of its word (the Beside variant; sitting C of the look of the app, 11 Dec
-        // 2026), so it is no longer Grip's size: Grip keeps the stacked shape until #1130 brings the rest of the app over.
-        await expect(attack).toHaveClass(/stacked-button--beside/);
-        await expect(grip).not.toHaveClass(/stacked-button--beside/);
+        // Both carry their icon at the left of their word (the Beside variant; sitting C of the look of the app, 11 Dec
+        // 2026): one shape on the tile, and one size (sb-2): one width, one height, tops level.
+        for (const b of [grip, attack]) {
+          await expect(b).toHaveClass(/stacked-button--beside/);
+          const [icon, word] = await Promise.all([b.locator('svg').boundingBox(), b.locator('span').first().boundingBox()]);
+          expect(icon!.x + icon!.width).toBeLessThanOrEqual(word!.x + 0.5);
+        }
+        expect(Math.abs(g!.width - a!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(g!.height - a!.height)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(g!.y - a!.y)).toBeLessThanOrEqual(0.5);
         expect(Math.round(a!.x - (g!.x + g!.width))).toBe(8);
         // Their own line under the name (P1 draws two stacked buttons so), at the block's right.
         expect(g!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 0.5);
         expect(block!.x + block!.width - (a!.x + a!.width)).toBeLessThan(24);
+        await region.screenshot({ path: `test-results/layout-screens/weapon-in-hand-pair-${size.width}-${scheme}.png` });
         expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[aria-label="Weapon in hand"]')).toEqual([]);

@@ -9,7 +9,8 @@
 //   A charged thing's stacked button says "Use", as frame P1 draws, and still spends a charge.
 //   The stacked Wield still puts the weapon in hand, logged, with Undo.
 //   The weapon in hand's block (C14) carries Attack as a stacked button with the raised sword, and a weapon with modes its
-//   mode button stacked beside it (C6's second half), Attack still opening the Attack sheet.
+//   mode button beside it (C6's second half), both in the Beside shape and one Stacked group (sitting C of the look of
+//   the app), Attack still opening the Attack sheet.
 //   The Pack tab's own At hand group keeps its small word buttons ("Use a charge"): its stacked buttons wait for a frame.
 //   Each word maps to its ruled icon (Fire, Drink, Eat and Stance too, p47-2), and a word without one to the generic mark.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -161,13 +162,20 @@ describe('At hand’s stacked buttons on the Player screen (dec-13 C6, first hal
     expect(await screen.findByRole('dialog', { name: 'Reed spear' })).toBeTruthy();
   });
 
-  it('a weapon in hand with modes carries its mode button stacked beside Attack', async () => {
+  it('a weapon in hand with modes carries its mode button beside Attack, one shape, one group', async () => {
+    // Purpose: on the weapon in hand's tile the mode button takes Attack's shape, its icon at the left of its word
+    // (sitting C of the look of the app, 11 Dec 2026), and the two sit in one Stacked group, so they share one width.
     marshWorld([{ name: 'Marsh bow', extra: { item_data: MARSH_BOW, equipped: true } }, MARSH[1]!, MARSH[2]!]);
     await openPlayer();
     const block = within(await screen.findByRole('region', { name: 'Weapon in hand' }));
     const quiver = await block.findByRole('button', { name: 'Quiver of Marsh bow' });
     const attack = block.getByRole('button', { name: 'Attack with Marsh bow' });
-    for (const b of [quiver, attack]) expect(b.classList.contains('stacked-button')).toBe(true);
+    for (const b of [quiver, attack]) {
+      expect(b.classList.contains('stacked-button')).toBe(true);
+      expect(b.classList.contains('stacked-button--beside')).toBe(true);
+    }
+    expect(quiver.parentElement).toBe(attack.parentElement);
+    expect(quiver.parentElement!.classList.contains('stacked-group')).toBe(true);
     drawsIcon(quiver, 'quiver');
     expect(quiver.getAttribute('aria-haspopup')).toBe('dialog');
   });

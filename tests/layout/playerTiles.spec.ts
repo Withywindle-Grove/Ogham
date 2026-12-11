@@ -16,6 +16,9 @@
 //      inside the tile, each 44 px or more; saved as a picture for the status text.
 //   7. The weapon in hand's Attack and the lit light's Refill carry their icon at the left of their word, on one line,
 //      still 44 px high and 88 px wide, on a tablet and a phone (the stacked button's Beside variant; sitting C).
+//   8. On an upright 820 px tablet, where the halves already hold "11 of 16" and both buttons, the hit points tile stays
+//      half the vitals' width, as 79-11 draws it, and the − and + stand on the figure's row, at its right, inside the
+//      tile (the share applies only where the halves do not hold the row; review of round 3, B1); saved as a picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -23,6 +26,7 @@ import { layoutProblems } from './checks.ts';
 const PHONE = { width: 375, height: 812 };
 const TABLET = { width: 1180, height: 820 };
 const TABLET_SMALL = { width: 1024, height: 768 };
+const TABLET_UPRIGHT = { width: 820, height: 1180 };
 
 async function openPlayer(page: Page, p1: string, theme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: theme });
@@ -137,6 +141,28 @@ for (const theme of ['light', 'dark'] as const) {
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
       }
       await page.screenshot({ path: `test-results/layout-screens/la5-player-tablet-1024-${theme}.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+
+    // Purpose 8.
+    test("at 820 px upright the hit points tile stays half the vitals, the − and + on the figure's row", async ({ page }) => {
+      await page.setViewportSize(TABLET_UPRIGHT);
+      await openPlayer(page, '1', theme);
+      const vitals = await boxOf(page, '.vitals__tiles');
+      const tile = await boxOf(page, '.vitals__hp');
+      // Two of four equal columns and the 12 px between them: half the row less half a gap.
+      expect(Math.abs(tile.width - (vitals.width - 12) / 2)).toBeLessThanOrEqual(1);
+      const figure = await boxOf(page, '.vitals__hp .hp-box__figure');
+      const steps = page.locator('.vitals__hp .hp-box__step');
+      await expect(steps).toHaveCount(2);
+      for (const step of await steps.all()) {
+        const box = (await step.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(figure.y - 0.5);
+        expect(box.y).toBeLessThan(figure.y + figure.height);
+        expect(box.x + box.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+      await page.screenshot({ path: `test-results/layout-screens/la5-player-tablet-820-${theme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
     });
 
