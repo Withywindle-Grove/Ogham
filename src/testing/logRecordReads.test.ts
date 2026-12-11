@@ -4,7 +4,31 @@
 import { describe, expect, it } from 'vitest';
 import { describeEntry, groupEntries, type LogEntry, type LogNames } from '../core/events.ts';
 import { createAppRegistry } from '../app/commandRegistry.ts';
-import type { LogRecordRow } from './logRecordParts.ts';
+import { playerReads, type LogRecordRow } from './logRecordParts.ts';
+import eventsSource from '../core/events.ts?raw';
+
+/**
+ * The case labels of describeEntry's main switch, read from its source: the `case` lines at the switch's own depth,
+ * from `switch (main.type) {` to the switch's closing brace (a switch nested in a case is deeper, and not read).
+ */
+function switchLabels(source: string): string[] {
+  const start = source.indexOf('export function describeEntry(');
+  const open = start < 0 ? -1 : source.indexOf('\n  switch (main.type) {\n', start);
+  const close = open < 0 ? -1 : source.indexOf('\n  }\n', open);
+  if (close < 0) return [];
+  return [...source.slice(open, close).matchAll(/^ {4}case '([^']+)':/gm)].map((match) => match[1]!);
+}
+
+/** The switch's labels with no row, the rows whose label is not in the switch (the fallback row aside), and the fallback rows. */
+function labelGaps(labels: string[], rows: LogRecordRow[]) {
+  const rowLabels = new Set(rows.map((row) => row.label));
+  const known = new Set(labels);
+  return {
+    missing: labels.filter((label) => !rowLabels.has(label)),
+    unknown: rows.filter((row) => !row.fallback && !known.has(row.label)).map((row) => row.label),
+    fallbacks: rows.filter((row) => row.fallback && !known.has(row.label)).length,
+  };
+}
 
 // Every table beside this file: LW1a's first half, and the second half LW1b adds as its own file.
 const tables = Object.entries(import.meta.glob<LogRecordRow[]>('./logRecordTable*.ts', { import: 'LOG_RECORD', eager: true }));
@@ -28,6 +52,13 @@ describe('the log’s record', () => {
     expect(labels.filter((label, i) => labels.indexOf(label) !== i)).toEqual([]);
   });
 
+  it('has a row for every case label of the switch, and no row for a label that is not there', () => {
+    // A case added without a row, or a row left behind by a case taken out, would leave a sentence unproved (LW1b).
+    const labels = switchLabels(eventsSource);
+    expect(labels.length, 'the switch was found in src/core/events.ts').toBeGreaterThan(0);
+    expect(labelGaps(labels, rows)).toEqual({ missing: [], unknown: [], fallbacks: 1 });
+  });
+
   it.each(rows.map((row) => [row.label, row] as const))('%s reads as it does today', (label, row) => {
     // Each row is one log entry, led by an event of its label's kind, so the row reads through that label's case.
     const entries = groupEntries(row.events);
@@ -35,5 +66,47 @@ describe('the log’s record', () => {
     const [entry] = entries;
     expect(entry!.main.type).toBe(label);
     expect(read(entry!, row.names, registry)).toBe(row.sentence);
+  });
+});
+
+describe('the record’s label check', () => {
+  // A made-up describeEntry: two cases in its main switch, one in a switch nested inside a case.
+  const source = [
+    'export function describeEntry(entry: LogEntry, names: LogNames): string {',
+    '  switch (main.type) {',
+    "    case 'lamp.light':",
+    "    case 'lamp.douse': {",
+    '      switch (after.kind) {',
+    "        case 'inner.kind':",
+    "          return 'x';",
+    '      }',
+    "      return 'y';",
+    '    }',
+    '  }',
+    "  return 'Someone changed something.';",
+    '}',
+    '',
+  ].join('\n');
+  const rowFor = (label: string, fallback?: true) => ({ label, events: [], names: playerReads, sentence: '', ...(fallback ? { fallback } : {}) });
+
+  it('reads the main switch’s labels and none of a nested switch', () => {
+    // The check must see every case, falling through or not, and never mistake an inner case for one.
+    expect(switchLabels(source)).toEqual(['lamp.light', 'lamp.douse']);
+  });
+
+  it('finds a label with no row', () => {
+    // A new case written without its row fails the record.
+    expect(labelGaps(switchLabels(source), [rowFor('lamp.light'), rowFor('lamp.fallback', true)])).toEqual({ missing: ['lamp.douse'], unknown: [], fallbacks: 1 });
+  });
+
+  it('finds a row whose label is not in the switch', () => {
+    // A row left behind (or misspelt) fails the record, unless it is the one fallback row.
+    const gaps = labelGaps(switchLabels(source), [rowFor('lamp.light'), rowFor('lamp.douse'), rowFor('lamp.relight'), rowFor('lamp.fallback', true)]);
+    expect(gaps).toEqual({ missing: [], unknown: ['lamp.relight'], fallbacks: 1 });
+  });
+
+  it('counts the fallback rows', () => {
+    // The fallback is one row: none, or a second, fails the record.
+    expect(labelGaps(switchLabels(source), [rowFor('lamp.light'), rowFor('lamp.douse')]).fallbacks).toBe(0);
   });
 });

@@ -14,6 +14,8 @@ export interface LogRecordRow {
   names: LogNames;
   /** The sentence as describeEntry reads it at the record's base, never edited to pass. */
   sentence: string;
+  /** The one row that reads through the fallback after the switch: its label is a kind no case names. */
+  fallback?: true;
 }
 
 // The campaign every row is in: its people, characters and things, by invented ids.
