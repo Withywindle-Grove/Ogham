@@ -210,4 +210,22 @@ describe("a player's tabs stay drawn (SB-5)", () => {
     await user.click(tabButton(/^Pack\b/));
     await waitFor(() => expect(sent.slice(shownAt)).toContain('rpc:pack_for_players'));
   });
+
+  // Purpose 5.
+  it.fails('closes the Pack’s Add item on a tab change: back on the Pack, the list shows', async () => {
+    const user = await openAsSam();
+    await user.click(tabButton(/^Pack\b/));
+    await screen.findByRole('heading', { name: 'Wren’s pack' });
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
+    expect(await screen.findByRole('heading', { name: 'Add an item' })).toBeTruthy();
+    await user.type(screen.getByRole('searchbox', { name: /Search/ }), 'lantern');
+    await user.click(tabButton(/^Player\b/));
+    await screen.findByRole('region', { name: 'Vitals' });
+    await user.click(tabButton(/^Pack\b/));
+    await settle();
+    // The list, as on main: no Add item, drawn or hidden, and nothing it held.
+    expect(screen.getByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Add an item', hidden: true })).toBeNull();
+    expect(screen.queryByDisplayValue('lantern')).toBeNull();
+  });
 });
