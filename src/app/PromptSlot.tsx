@@ -6,7 +6,8 @@
 // this device and puts the newest first. What is already there when the screen opens (its first second, while the
 // pieces load) keeps the given order (rest, request, message, No light, weather). While the player's focus is inside
 // the slot (typing an escape roll, say), nothing moves until it leaves.
-import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useTabRef, useTabShown, useTabState } from '../ui/tabShown.ts';
 
 /** How long after the slot opens a prompt counts as already there (the screen's pieces load in their own time). */
 const SETTLE_MS = 1000;
@@ -30,16 +31,21 @@ export function PromptSlot({ children, after = null, settleMs = SETTLE_MS }: { c
   const items = Children.toArray(children).filter(isValidElement);
   const keys = items.map((item) => String(item.key));
   const box = useRef<HTMLDivElement>(null);
+  // In a kept tab (SB-5), the slot opens afresh each time its tab shows again, as when a tab change mounted it: hidden,
+  // it watches nothing; shown again, what is there keeps the given order (the review of PR 906's second fix round).
+  const shown = useTabShown();
   // When the slot first looked (its opening), for the settle time.
-  const opened = useRef<number | null>(null);
+  const opened = useTabRef<number | null>(null);
   // Per item: what it showed last, and when that arrived (0: already there).
   const seen = useRef(new Map<string, string | null>());
-  const [arrived, setArrived] = useState<ReadonlyMap<string, number>>(new Map());
+  const [arrived, setArrived] = useTabState<ReadonlyMap<string, number>>(new Map());
   const waiting = useRef(false);
 
   useLayoutEffect(() => {
     const root = box.current;
-    if (!root) return;
+    if (!root || !shown) return;
+    // A new opening: what any item showed before is forgotten.
+    if (opened.current === null) seen.current.clear();
     const look = () => {
       if (root.contains(document.activeElement) && document.activeElement !== root) {
         waiting.current = true;
@@ -77,7 +83,7 @@ export function PromptSlot({ children, after = null, settleMs = SETTLE_MS }: { c
       watcher.disconnect();
       root.removeEventListener('focusout', left);
     };
-  }, [arrived, settleMs]);
+  }, [arrived, settleMs, shown, opened, setArrived]);
 
   // A prompt that went is forgotten, so it comes back on top if it returns.
   useEffect(() => {

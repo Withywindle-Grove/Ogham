@@ -128,7 +128,7 @@ describe('the prompt slot', () => {
   // Purpose (SB-5, #883; the review of PR 906's second fix round, finding 2): in a kept tab, the slot opens afresh each
   // time its tab shows again, as when a tab change mounted it: what is there keeps the given order, not the order of
   // arrival from before.
-  it.fails('opens afresh when its kept tab shows again: what is there keeps the given order', async () => {
+  it('opens afresh when its kept tab shows again: what is there keeps the given order', async () => {
     const at = (shown: boolean, message: boolean) => (
       <TabShown.Provider value={shown}>
         <Slot rest message={message} settleMs={30} />

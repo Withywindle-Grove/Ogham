@@ -1,6 +1,6 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useTabState } from "../ui/tabShown.ts";
+import { useTabRef, useTabState } from "../ui/tabShown.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -680,12 +680,14 @@ export function CharacterSheet({
   }, [db, user.id, characterId, version, refreshKey, logVersion, stored]);
 
   // The character's sheet changes, read again with every log line (an answer from the GM arrives as one); a change
-  // that waited and is answered now says so in a toast (plan B6: "Approved or refused: a toast for the player").
-  const seenChanges = useRef<SheetChange[] | null>(null);
+  // that waited and is answered now says so in a toast (plan B6: "Approved or refused: a toast for the player"). What
+  // was seen starts again as a kept tab shows (useTabRef), as when a tab change mounted the sheet afresh: off the store,
+  // a change answered while on another tab shows no toast on return (the review of PR 906's second fix round).
+  const seenChangesRef = useTabRef<SheetChange[] | null>(null);
   useEffect(() => {
     const took = (found: SheetChange[]) => {
-      const before = seenChanges.current;
-      seenChanges.current = found;
+      const before = seenChangesRef.current;
+      seenChangesRef.current = found;
       setChanges(found);
       const answered = before ? newlyAnswered(before, found) : null;
       if (answered && answered.requesterId === user.id)
@@ -717,6 +719,7 @@ export function CharacterSheet({
     changesVersion,
     version,
     toast,
+    seenChangesRef,
   ]);
 
   const gm =

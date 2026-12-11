@@ -101,7 +101,7 @@ describe("the GM's own character, in his view (off the store)", () => {
   }
 
   // Purpose 1.
-  it.fails('shows no answer toast on return for a change answered while on the Pack', async () => {
+  it('shows no answer toast on return for a change answered while on the Pack', async () => {
     const words = askMaxHp(ash, gm);
     const user = await openAsh();
     await awayAndBack(user, () => approve(gm));
