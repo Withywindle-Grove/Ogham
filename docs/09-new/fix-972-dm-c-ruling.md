@@ -1,0 +1,1 @@
+- 2026-12-11 — [expedition] Confirmed: adding a map file to a level the players can see hides that level's shown map first, in the same tap, with one Undo, as DM-D (#956) built it (the driver's call on ⚑ 1 of #955, "auto-hide a map") — Francis, 11 Dec 2026 14:28 UTC — docs/specs/dungeon-maps.md
