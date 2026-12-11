@@ -51,7 +51,7 @@ export function ItemAction({
   onClick: () => void;
   wordAsButton?: string;
   opensSheet?: boolean;
-  /** The stacked button's beside variant: its icon at the left of its word (the weapon in hand's Attack, sitting C). */
+  /** The stacked button's beside variant: its icon at the left of its word (the weapon in hand's Attack and mode button, sitting C). */
   beside?: boolean;
 }) {
   const full = wordAsButton ?? word;

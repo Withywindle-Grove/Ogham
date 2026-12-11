@@ -159,6 +159,7 @@ for (const theme of ['light', 'dark'] as const) {
         const box = (await step.boundingBox())!;
         expect(box.y).toBeGreaterThanOrEqual(figure.y - 0.5);
         expect(box.y).toBeLessThan(figure.y + figure.height);
+        expect(box.x).toBeGreaterThanOrEqual(figure.x + figure.width - 0.5);
         expect(box.x + box.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
       }

@@ -2120,8 +2120,9 @@ export function StackedButton({
   wide?: boolean;
   /**
    * Variant **beside** (Francis, sitting C of the look of the app, 11 Dec 2026; the button group's shape, la-4): one
-   * button alone with its icon at the left of its word, on one line, still 44 px high and 88 px wide. Built for the
-   * Player tab's Attack and the light's Refill; the app's other stacked buttons follow in #1130.
+   * button with its icon at the left of its word, on one line, still 44 px high and 88 px wide. Built for the Player
+   * tab's Attack, the weapon in hand's mode button (the pair in a StackedGroup) and the light's Refill; the app's other
+   * stacked buttons follow in #1130.
    */
   beside?: boolean;
 }) {
