@@ -700,9 +700,11 @@ export function PlayerScreen({
         </div>
       )}
       {/* The head band across both columns (la-12, 79-11): the head at the left, the notices box opposite. Hidden with
-          the columns until the first open (C11). */}
+          the columns until the first open (C11). The GM's flag is its first row, across both, above the name (#329;
+          56-4's third pair). */}
       {wide && current === 'player' && (
         <div className="player__band">
+          {view?.flag && <div className="player__flag">{view.flag}</div>}
           <div className="player__opened" hidden={!opened}>
             <TabPopUps>
               {head}
@@ -723,8 +725,8 @@ export function PlayerScreen({
         {phone && sayShown && <CatchingUpSay />}
         {!wide && readLine}
         <RetiredBanner db={db} user={user} campaign={campaign} />
-        {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair). */}
-        {current === 'player' && view?.flag}
+        {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair); on a landscape tablet, the band's. */}
+        {current === 'player' && !wide && view?.flag}
         {current === 'player' ? (
           // The left column (dec-13 C1, ps-2): the head, hit points, armour class and attack, At hand (the weapon in
           // hand first), the level block, Details. In one column (a phone, a portrait tablet) the saves sit directly
