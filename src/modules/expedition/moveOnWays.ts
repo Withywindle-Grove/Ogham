@@ -17,6 +17,7 @@ import { leftLandingsOf, loadLeftPlaces } from './leftLandings.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
+import { doorLetsThrough, doorStateOf, loadDoorStates } from './doors.ts';
 import { loadKeysHeld, loadWayStates, type KeyHeld } from './wayStates.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
@@ -285,15 +286,15 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const oldIdsReads: PackLocationReads = new Map();
   const hereLocation = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id });
 
-  const [routeRead, firstHere, renames, states] = await Promise.all([
+  const [routeRead, firstHere, renames, states, doors] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['route'] }),
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
-    loadWayStates(db, campaignId, packId),
+    loadWayStates(db, campaignId, packId), loadDoorStates(db, campaignId, packId),
   ]);
   let hereRow = firstHere;
   const whole = rowsOf(routeRead);
-  if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states) return null;
+  if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states || !doors) return null;
   const renamed = renames.get(madeAs);
   if (hereRow.kind === 'nothing' && renamed) {
     hereEntry = renamed;
@@ -303,9 +304,9 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const hereData = hereRow.kind === 'found' ? hereRow.row.data : {};
   const wayOut = wayOutHere([{ data: hereData }]);
   const hereArea = text(hereData.parentId) || null;
-  // EB8: a lock the GM let a party through stays open (its barrier as the pack wrote it, never forced to a question); a
-  // way that waits for the GM to open it stands on the list, closed, with Open the way in place of its ways.
-  const shut = (route: Route) => !!route.locked && !states.open.has(route.id);
+  // EB8: a lock the GM let a party through, or a door the GM opened or spiked (DT4, elb-6), stays open (its barrier as
+  // the pack wrote it, never forced to a question); a way waiting for the GM stands closed, with Open the way.
+  const shut = (route: Route) => !!route.locked && !doorLetsThrough(doorStateOf(route, doors.get(route.id) ?? null, states.open.has(route.id)));
   const closed = (route: Route) => !!route.onlyAfter && !states.opened.has(route.id);
   const read = whole.flatMap((r) => {
     const route = readRoute(r.packEntryId, r.data);
