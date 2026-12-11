@@ -212,6 +212,11 @@ export interface CaseWorld {
   freshTownCampaign(): Promise<string>;
   /** A new campaign the GM runs with Players A and B in it, its clock not moved (nothing else done in it). */
   freshPlayersCampaign(): Promise<string>;
+  /**
+   * A fresh players' campaign (sl-1, #909) with one approved character each: Player A's (`caller`) is the campaign's
+   * caller, Player B's (`other`) is not.
+   */
+  freshCaller(): Promise<{ caller: CharacterRef; other: CharacterRef }>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -1553,6 +1558,23 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't send a request for another player's character", 'playerB', sendRequest, (w) => ({ character: w.wren, kind: 'describe' as const, text: 'Sneaky words.' }), false),
   rule("the GM can't send a request (no character of theirs asks)", 'gm', sendRequest, (w) => ({ character: w.wren, kind: 'describe' as const, text: 'Sneaky words.' }), false),
   rule("an outsider can't send a request", 'outsider', sendRequest, (w) => ({ character: w.wren, kind: 'describe' as const, text: 'Sneaky words.' }), false),
+  // The caller's ask (sl-1, #909): only the caller's own player asks the GM to move on.
+  rule("the caller's player can ask the GM to move on", 'playerA', sendRequest, async (w) => {
+    const { caller } = await w.freshCaller();
+    return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', prompt: { to: 'route-mill', place: '3. Unexplored', way: 'route-mill:boat', word: 'Rowing', time: '2 turns', by: 'boat' }, callerId: caller.id };
+  }, true),
+  rule("a player whose character isn't the caller can't ask the GM to move on", 'playerB', sendRequest, async (w) => {
+    const { caller, other } = await w.freshCaller();
+    return { character: other, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };
+  }, false),
+  rule("another player can't send the caller's ask for the caller's player", 'playerB', sendRequest, async (w) => {
+    const { caller } = await w.freshCaller();
+    return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };
+  }, false),
+  rule("the GM can't ask to move on (the caller's player asks)", 'gm', sendRequest, async (w) => {
+    const { caller } = await w.freshCaller();
+    return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };
+  }, false),
   rule('a requester can cancel their request while it waits', 'playerA', withdrawRequest, async (w) => ({ request: await w.freshRequest() }), true),
   rule("another player can't cancel someone else's request", 'playerB', withdrawRequest, async (w) => ({ request: await w.freshRequest() }), false),
   rule("the GM can't cancel a player's request", 'gm', withdrawRequest, async (w) => ({ request: await w.freshRequest() }), false),

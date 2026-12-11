@@ -1,7 +1,8 @@
 // Requests (M5 step 12): the escape roll's prompt and total, pure. Invented rules only.
 import { describe, expect, it } from 'vitest';
 import type { RolledExit } from '../expedition/dungeonExit.ts';
-import { escapePromptOf, escapeTotal, mine, readEscapePrompt, readSecretActivityPrompt, type Request } from './requests.ts';
+import { moveOnPromptOf, readMoveOnPrompt } from './moveOnAsk.ts';
+import { escapePromptOf, escapeTotal, mine, readEscapePrompt, readSecretActivityPrompt, REQUEST_KINDS, type Request } from './requests.ts';
 
 const rule: RolledExit = {
   roll: { save: 'nerve' },
@@ -66,5 +67,32 @@ describe("a player's own requests and the party's", () => {
 
   it("doesn't show another player a question whose player was deleted (no player, but a character)", () => {
     expect(mine([ask('orphan', { actorId: 'wren', kind: 'askGm' })], 'u-bryn')).toEqual([]);
+  });
+});
+
+// The caller's ask (sl-1; scene-loop SC1, #909): a request kind of its own, whose prompt holds only what the player's
+// ways list holds.
+describe("the caller's ask to move on", () => {
+  const tapped = { to: 'route-sunken-mill', place: '3. Unexplored', way: 'route-sunken-mill:boat', word: 'Rowing', time: '2 turns', by: 'boat' };
+
+  // Purpose: moveOn is one of the closed list of request kinds, so a stored ask reads back as one.
+  it('is in the closed list of request kinds', () => {
+    expect(REQUEST_KINDS).toContain('moveOn');
+  });
+
+  // Purpose: the prompt carries the six fields the player read and nothing else, even when handed a wider object
+  // (hidden means hidden: a lock, the pack's ids or the GM's notes never ride along).
+  it('keeps only what the player read', () => {
+    const wider = { ...tapped, lock: 'the strongroom door', gmNote: 'A trap waits.' };
+    expect(moveOnPromptOf(wider)).toEqual(tapped);
+    expect(JSON.stringify(moveOnPromptOf(wider))).not.toContain('strongroom');
+  });
+
+  // Purpose: a stored prompt reads back whole, and one without the far end or the way is no ask.
+  it('reads back, and needs the far end and the way', () => {
+    expect(readMoveOnPrompt({ ...tapped })).toEqual(tapped);
+    expect(readMoveOnPrompt({ ...tapped, to: '' })).toBeNull();
+    expect(readMoveOnPrompt({ place: '3. Unexplored' })).toBeNull();
+    expect(readMoveOnPrompt({ ...tapped, time: 7 })?.time).toBe('');
   });
 });
