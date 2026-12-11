@@ -28,7 +28,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('1. a retry begun before its first copy wrote', () => {
-  it.fails('reads the travel day its first copy started, and the day starts once', async () => {
+  it('reads the travel day its first copy started, and the day starts once', async () => {
     const registry = createAppRegistry();
     const gmDb = world.gm.db as unknown as Db;
     const gmUser = (await loadCurrentUser(gmDb)) as CurrentUser;
