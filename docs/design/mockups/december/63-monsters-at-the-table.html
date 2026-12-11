@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 63, monsters at the table (a row naming a family; hit points when the GM adds foes). Tablet frames approved 2026-12-04, the redrawn 63-1, 63-3, 63-4, 63-10 and 63-11 at sitting B the same day; phone frames approved by Claude 2026-12-04 after the impeccable audit</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens). The page's own chrome (the grey
+     around the drawings, the notes and tables) uses the light tokens too. The only sizes that are not tokens are the drawn
+     devices' own screens (--device-*), which are the drawing's frame, not part of any screen. */
+  @font-face { font-family:"EB Garamond"; src:url(fonts/eb-garamond-latin-600-normal.woff2); font-weight:600; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2); font-weight:400; }
+  @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2); font-weight:700; }
+  @font-face { font-family:"Bitter"; src:url(fonts/Bitter-wght.ttf); font-weight:100 900; }
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --space-8:64px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif; --font-book-text:"Bitter", Georgia, serif;
+    --weight-heading:600; --weight-bold:700; --weight-book-name:700;
+    --line-hair:1px; --line-control:1.5px; --line-selected:2px;
+    --radius:4px; --radius-card:8px; --radius-sheet:20px; --radius-pill:999px;
+    --tap:44px; --tap-step:48px; --popup-width-min:440px; --popup-width-max:720px;
+    --shadow-button:0 1px 2px rgb(0 0 0 / 18%); --shadow-popup:0 8px 32px rgb(0 0 0 / 25%);
+    --device-tablet-w:1180px; --device-tablet-h:820px; --device-cut-w:760px; --device-phone-w:375px;
+  }
+  .light, :root { --page:#FAFAF7; --surface:#F2F1EC; --sheet:#FFFFFF; --popup:#FFFFFF; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; --control:#8A8378; --accent:#6E2A1F; --on-accent:#FFFFFF; --selected:#F3E7E3; --selected-edge:#6E2A1F; --warning:#7A4A00; --info:#2F5D7C; --book-label:#B5482C; --scrim:rgb(0 0 0 / 35%); }
+  .dark { --page:#12100D; --surface:#1C1915; --sheet:#1E1A16; --popup:#28231D; --ink:#F1EADC; --muted:#B5AA96; --rule:#3A342B; --control:#756B5A; --accent:#C9875A; --on-accent:#12100D; --selected:#3A2A20; --selected-edge:#C9875A; --warning:#F2D46B; --info:#8DB4D0; --book-label:#C9875A; --scrim:rgb(0 0 0 / 55%); }
+  body { margin:0; padding:var(--space-5); background:var(--control); font-family:var(--font-body); font-size:var(--text-16); line-height:1.5; color:var(--ink); }
+  h1 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-6) 0 var(--space-2); color:var(--on-accent); }
+  .note { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .cap { max-width:var(--device-tablet-w); background:var(--sheet); padding:var(--space-2) var(--space-3); border-radius:var(--radius); margin:var(--space-5) 0 var(--space-2); font-size:var(--text-14); box-sizing:border-box; }
+  .pair { display:flex; gap:var(--space-5); align-items:flex-start; flex-wrap:nowrap; }
+  .pair > div > p { margin:0 0 var(--space-1); font-size:var(--text-14); color:var(--on-accent); }
+  table.sc { border-collapse:collapse; background:var(--sheet); max-width:var(--device-tablet-w); font-size:var(--text-14); }
+  table.sc td, table.sc th { border:var(--line-hair) solid var(--rule); padding:var(--space-1) var(--space-2); vertical-align:top; text-align:left; }
+  .flag { display:inline-block; border:var(--line-control) solid var(--warning); color:var(--warning); border-radius:var(--radius); padding:0 var(--space-1); font-weight:var(--weight-bold); }
+  /* the device */
+  .dev { position:relative; overflow:hidden; background:var(--page); color:var(--ink); border-radius:var(--radius-sheet); outline:var(--line-hair) solid var(--ink); }
+  .tab { width:var(--device-tablet-w); min-height:var(--device-tablet-h); }
+  .ph { width:var(--device-phone-w); min-height:calc(var(--tap) * 4); }
+  .cut { width:var(--device-cut-w); }
+  .bar { display:flex; justify-content:space-between; align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:0 var(--space-4); border-bottom:var(--line-hair) solid var(--rule); background:var(--surface); }
+  .bar .back { color:var(--accent); text-decoration:underline; min-height:var(--tap); display:flex; align-items:center; }
+  /* phone only (audit finding 4, 2026-12-04): the back glyph alone is a 44 px target with a name, pulled left so the glyph keeps the bar's edge */
+  .ph .bar .back { min-width:var(--tap); justify-content:center; margin-left:calc(-1 * var(--space-3)); font-size:var(--text-20); font-weight:var(--weight-bold); text-decoration:none; }
+  .body { padding:var(--space-4) var(--space-5); }
+  .ph .body { padding:var(--space-3) var(--space-4); }
+  .over { font-size:var(--text-14); color:var(--muted); margin:0; font-variant:small-caps; font-weight:var(--weight-bold); letter-spacing:.04em; }
+  .h2 { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); line-height:1.2; margin:0; }
+  .ident { margin:0 0 var(--space-3); padding-bottom:var(--space-3); border-bottom:3px double var(--rule); }
+  .small { font-size:var(--text-14); color:var(--muted); }
+  .two { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-4); align-items:start; }
+  .lab { font-size:var(--text-14); color:var(--muted); margin:0 0 var(--space-2); }
+  .lab b { color:var(--ink); }
+  /* "Waiting for you" (the Waiting list) and the encounter's one card (EncounterOneCard), as built: page 44, EN1 */
+  .wfy { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4) var(--space-4); }
+  .wfy > h3 { font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); color:var(--accent); margin:0 0 var(--space-2); }
+  .enc { border:var(--line-hair) solid var(--control); border-radius:var(--radius); padding:var(--space-3); }
+  .ph .wfy { padding:var(--space-3); } .ph .enc { border:0; padding:0; }
+  .enc > h4 { display:flex; align-items:center; gap:var(--space-3); font-family:var(--font-heading); font-size:var(--text-20); font-weight:var(--weight-heading); margin:0 0 var(--space-2); }
+  .enc > h4 svg { color:var(--muted); flex:none; }
+  .bk { font-family:var(--font-book-text); }
+  .words { margin:0 0 var(--space-3); overflow-wrap:anywhere; }
+  /* the Detail row (BookDetailRow): the whole row is the tap, between dotted rules, no box */
+  .dr { display:grid; grid-template-columns:minmax(0,1fr) var(--space-5); gap:var(--space-2); align-items:center; min-height:var(--tap); padding:var(--space-2) 0; border-top:var(--line-hair) dotted var(--control); border-bottom:var(--line-hair) dotted var(--control); }
+  .dr + .dr { border-top:0; }
+  .dr .nm { font-weight:var(--weight-book-name); overflow-wrap:anywhere; }
+  .dr .nm small { font-weight:normal; font-size:var(--text-16); color:var(--muted); }
+  .sl { font-size:var(--text-14); line-height:1.4; }
+  .sl .p { white-space:nowrap; margin-right:var(--space-2); } .sl .p.w { white-space:normal; }
+  .sl i { font-style:normal; color:var(--book-label); }
+  .die { display:inline-block; vertical-align:-2px; color:var(--muted); }
+  .chev { color:var(--muted); text-align:right; }
+  .missing { padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--control); color:var(--muted); min-height:var(--tap); box-sizing:border-box; display:flex; align-items:center; overflow-wrap:anywhere; }
+  /* the picked line with "Change…" */
+  .picked { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:center; margin:var(--space-2) 0; font-size:var(--text-14); color:var(--muted); }
+  .line2 { display:flex; flex-wrap:wrap; gap:var(--space-2); align-items:center; margin:var(--space-2) 0 0; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); color:var(--ink); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; box-shadow:var(--shadow-button); }
+  .btn.sm { font-weight:normal; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  /* the Stacked button: icon over its word, 88 px wide at least */
+  .stks { display:flex; gap:var(--space-2); margin-top:var(--space-3); }
+  .stk { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:calc(var(--tap) * 2); min-height:calc(var(--tap) + var(--space-2)); padding:var(--space-1) var(--space-2); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); font-size:var(--text-14); font-weight:var(--weight-bold); box-sizing:border-box; box-shadow:var(--shadow-button); white-space:nowrap; }
+  .stk.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .ph .stks .stk { flex:1 1 0; min-width:0; }
+  /* NEW, the card's "One of" variant: an Option row (pick variant, as the Table sheet's: the whole row picks), its ⓘ reads the entry */
+  .oneof { margin:0 0 var(--space-2); }
+  .oneof > p { margin:0 0 var(--space-1); font-weight:var(--weight-bold); }
+  .opt { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); gap:var(--space-2); align-items:center; min-height:calc(var(--tap) + var(--space-2)); padding:var(--space-1) var(--space-1) var(--space-1) var(--space-3); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); box-sizing:border-box; margin-bottom:var(--space-2); }
+  .opt .nm { font-weight:var(--weight-book-name); overflow-wrap:anywhere; display:block; }
+  .opt.on { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); }
+  .i44 { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; color:var(--info); font-weight:var(--weight-bold); flex:none; }
+  .i44 i { font-style:normal; border:var(--line-control) solid var(--info); border-radius:var(--radius-pill); width:var(--space-5); height:var(--space-5); box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-14); }
+  /* the pop-up (a Wide Dialog on a tablet, a Sheet from the foot on a phone) */
+  .scrim { position:absolute; inset:0; background:var(--scrim); display:flex; align-items:center; justify-content:center; }
+  .ph .scrim { align-items:flex-end; }
+  .pop { width:var(--popup-width-max); max-width:100%; background:var(--popup); color:var(--ink); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); padding:var(--space-4) var(--space-5) var(--space-5); box-sizing:border-box; }
+  .ph .pop { border-radius:var(--radius-sheet) var(--radius-sheet) 0 0; padding:var(--space-3) var(--space-4) var(--space-4); }
+  .pop.flat { box-shadow:none; border:var(--line-hair) solid var(--rule); margin-bottom:var(--space-4); }
+  .phead { display:grid; grid-template-columns:minmax(0,1fr) var(--tap); align-items:center; }
+  .phead b { font-family:var(--font-heading); font-size:var(--text-24); font-weight:var(--weight-heading); }
+  .x { width:var(--tap); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; font-size:var(--text-20); }
+  .kind { margin:var(--space-2) 0 0; padding-top:var(--space-2); border-top:3px double var(--rule); }
+  .kind .nm { font-family:var(--font-book-text); font-weight:var(--weight-book-name); font-size:var(--text-20); overflow-wrap:anywhere; display:block; line-height:1.2; }
+  .frow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2) var(--space-3); align-items:center; min-height:calc(var(--tap) + var(--space-3)); padding:var(--space-2) 0; border-bottom:var(--line-hair) dotted var(--rule); }
+  .frow.stack, .ph .frow { grid-template-columns:minmax(0,1fr); }
+  .frow b { display:block; }
+  .step { display:inline-flex; align-items:center; gap:var(--space-2); }
+  .step .n { min-width:var(--tap); min-height:var(--tap); display:inline-flex; align-items:center; justify-content:center; border:var(--line-control) solid var(--control); border-radius:var(--radius); font-weight:var(--weight-bold); font-size:var(--text-20); box-sizing:border-box; padding:0 var(--space-2); background:var(--sheet); }
+  /* phone only (audit finding 2): 06 asks 48 px of a stepper's buttons on a phone (the token --tap-step) */
+  .ph .step .btn, .ph .step .n { min-width:var(--tap-step); min-height:var(--tap-step); }
+  .seg { display:inline-flex; gap:var(--space-2); flex-wrap:wrap; }
+  .seg span { min-height:var(--tap); min-width:var(--tap); padding:0 var(--space-3); display:inline-flex; align-items:center; justify-content:center; border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); font-weight:var(--weight-bold); box-sizing:border-box; white-space:nowrap; }
+  .seg span.on { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); }
+  .boxes { display:flex; flex-wrap:wrap; gap:var(--space-2) var(--space-3); margin:var(--space-2) 0; }
+  .bx { display:inline-flex; align-items:center; gap:var(--space-1); }
+  .bx label { min-width:var(--space-5); text-align:right; color:var(--muted); font-size:var(--text-14); }
+  .bx span { width:calc(var(--tap) + var(--space-5)); height:var(--tap); display:inline-flex; align-items:center; justify-content:center; border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--sheet); box-sizing:border-box; font-weight:var(--weight-bold); }
+  .bx span.ph0 { font-weight:normal; color:var(--muted); }
+  .bx span.focus { border:var(--line-selected) solid var(--selected-edge); }
+  .pfoot { display:flex; justify-content:flex-end; margin-top:var(--space-4); }
+  .ph .pfoot .btn { width:100%; white-space:normal; text-align:center; padding:var(--space-2) var(--space-3); }
+  .warnl { display:flex; gap:var(--space-2); align-items:flex-start; color:var(--warning); font-weight:var(--weight-bold); margin-top:var(--space-2); overflow-wrap:anywhere; }
+  .warnl svg { flex:none; margin-top:3px; }
+  .quote { margin:0; }
+  /* NEW, the Foe group's variant "on the card": numbered foes, the HP bar beside "N of M" */
+  .foes { margin:var(--space-2) 0 0; }
+  .foe { display:grid; grid-template-columns:minmax(0,1fr) calc(var(--tap) * 2) auto; gap:var(--space-3); align-items:center; min-height:var(--tap); border-bottom:var(--line-hair) dotted var(--rule); }
+  .ph .foe { grid-template-columns:minmax(0,1fr) var(--tap) auto; }
+  .foe b { overflow-wrap:anywhere; }
+  .hp { display:flex; gap:2px; height:var(--space-3); }
+  .hp i { flex:1 1 0; border:var(--line-hair) solid var(--ink); background:var(--ink); box-sizing:border-box; } .hp i.e { background:transparent; }
+  .hp.cont { border:var(--line-hair) solid var(--ink); } .hp.cont i { border:0; }
+  /* phone only (audit findings 1 and 3): the solid bar at every size (twelve 1 px edges fill a 44 px bar); a foe is its number, the group's row names the kind */
+  .ph .hp { gap:0; border:var(--line-hair) solid var(--ink); box-sizing:border-box; } .ph .hp i { border:0; }
+  .ph .foe .kn { display:none; }
+  .foe .of { font-size:var(--text-14); white-space:nowrap; min-width:calc(var(--tap) + var(--space-5)); text-align:right; }
+  .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:var(--space-4); min-width:calc(var(--tap) * 6); max-width:calc(100% - var(--space-6)); background:var(--ink); color:var(--page); border-radius:var(--radius-sheet); box-shadow:var(--shadow-popup); min-height:calc(var(--space-8) - var(--space-1)); padding:var(--space-2) var(--space-2) var(--space-3) var(--space-4); display:flex; justify-content:space-between; align-items:center; gap:var(--space-3); box-sizing:border-box; z-index:6; }
+  .ph .toast { left:var(--space-4); right:var(--space-4); transform:none; min-width:0; max-width:none; }
+  .toast .u { font-weight:var(--weight-bold); text-decoration:underline; min-height:var(--tap); min-width:var(--tap); display:flex; align-items:center; justify-content:center; padding:0 var(--space-2); }
+  .room { height:calc(var(--space-8) - var(--space-1) + var(--space-3) + var(--space-3)); }
+  .tagl { font-size:var(--text-14); color:var(--muted); margin:var(--space-3) 0 var(--space-1); font-weight:var(--weight-bold); }
+  /* NEW (critique finding 3, ruled 2026-12-04): the table's pop-up from "Change…", the picked row ticked and, under it, the row's kinds */
+  .trow { display:grid; grid-template-columns:calc(var(--tap) + var(--space-4)) minmax(0,1fr); gap:var(--space-2); align-items:center; min-height:var(--tap); padding:var(--space-1) var(--space-2); border-bottom:var(--line-hair) dotted var(--control); box-sizing:border-box; overflow-wrap:anywhere; }
+  .trow .rg { font-weight:var(--weight-bold); white-space:nowrap; }
+  .trow.on { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); border-radius:var(--radius); }
+  .under { margin:var(--space-2) 0 var(--space-2) var(--space-5); }
+  .ph .under { margin-left:var(--space-3); }
+  .grey { filter:grayscale(1); }
+  /* DESIGN CHECK, 2026-12-11 (mdc-1 to mdc-5; design/rulings/monsters-design-check-2026-12-11.md): the card as built since
+     (encounter steps es-2, page 78) in the look of the app (page 79: la-1 to la-4 the fill and groups, la-6 the T1 toast,
+     la-12 the die glyph). Scoped to .now so the frames approved on 4 Dec stay as drawn. */
+  .light.now { --button-fill:#EEE8DC; --button-press:#E1D9C9; }
+  .dark.now { --button-fill:#3F3423; --button-press:#504129; }
+  .now .btn, .now .stk, .now .step .btn { background:var(--button-fill); }
+  .now .btn.pri, .now .stk.pri { background:var(--accent); }
+  .now .grp { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--space-2); min-width:calc(var(--tap) * 5); }
+  .now .grp span { min-height:var(--tap); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--button-fill); font-weight:var(--weight-bold); padding:0 var(--space-3); }
+  .now .grp span.on { background:var(--selected); border:var(--line-selected) solid var(--selected-edge); }
+  .now .grp .die { color:currentColor; }
+  .now .start { display:flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:calc(var(--tap) + var(--space-3)); margin-top:var(--space-3); border-radius:var(--radius); background:var(--accent); color:var(--on-accent); font-weight:var(--weight-bold); }
+  .now .res { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:0 var(--space-4); margin:var(--space-3) 0 0; }
+  .now .res dt { color:var(--muted); font-size:var(--text-14); padding:var(--space-1) 0; }
+  .now .res dd { margin:0; padding:var(--space-1) 0; }
+  .now .row3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--space-2); margin-top:var(--space-3); }
+  .now .row2 { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .now .row3 > span { min-height:calc(var(--tap) + var(--space-2)); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); border:var(--line-control) solid var(--control); border-radius:var(--radius); background:var(--button-fill); font-family:var(--font-heading); font-weight:var(--weight-heading); }
+  .now .row3 > span.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-family:var(--font-body); font-weight:var(--weight-bold); }
+  .now .toast.tc { background:var(--popup); color:var(--ink); border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); min-height:60px; padding:var(--space-3) var(--space-4) var(--space-4); }
+  .now .toast.tc .disc { width:var(--space-5); height:var(--space-5); border-radius:var(--radius-pill); background:var(--surface); border:var(--line-hair) solid var(--rule); display:flex; align-items:center; justify-content:center; flex:none; }
+  .now .toast.tc .w { flex:1; min-width:0; font-weight:var(--weight-bold); }
+  .now .toast.tc .u { color:var(--accent); }
+  .now .toast.tc .tbar { position:absolute; left:var(--space-4); right:var(--space-4); bottom:var(--space-2); height:3px; border-radius:var(--radius-pill); background:var(--control); }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Invented names and numbers only: Mudling, Bog lurker, Reed drake, Silt-crab, Mud elemental, Lantern Warden, Old Harl,
+// the Reed Marches. No name, figure or table from any book.
+const S = (d, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {
+  swords: S('<path d="M4 4l13 13M20 4L7 17M5 15l4 4M19 15l-4 4M3 21l3-3M21 21l-3-3"/>', 28),
+  eye: S('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  mail: S('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 7l9 6 9-6"/>'),
+  check: S('<path d="M4 13l5 5L20 6"/>'),
+  warn: S('<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 17.5v.5"/>', 18),
+  die: `<svg class="die" width="14" height="14" viewBox="0 0 24 24" aria-label="Die" role="img" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 5v10l-9 5-9-5V7z"/></svg>`,
+};
+const info = (l) => `<span class="i44" role="button" aria-label="Read ${l}"><i>i</i></span>`;
+const dice = (w) => `${IC.die} ${w}`;
+// a stat line: the first group of the block, labels coloured, a pair never broken
+const sl = (pairs) => `<div class="sl bk">${pairs.map(([k, v, wrap]) => `<span class="p${wrap ? ' w' : ''}"><i>${k}</i> ${v}</span>`).join(' ')}</div>`;
+const MUD = [['Level', '2'], ['Armour', '7'], ['Hit points', dice('2d8+1 (10)')], ['Attacks', 'Claw (+1, ' + dice('1d6') + ')', true], ['Speed', '30'], ['Morale', '7']];
+const DRAKE = (lv, hp, bite) => [['Level', lv], ['Armour', '5'], ['Hit points', dice(hp)], ['Attacks', `Bite (+${lv}, ${dice(bite)})`, true], ['Speed', '40 flying'], ['Morale', '8']];
+const dr = (name, count, pairs, kind = '') => `<div class="dr" role="button"><div><div class="nm bk">${name}${count ? (/^\d+$/.test(count) ? ` ×${count}` : `, ${count}`) : ''}${kind ? `<small>, ${kind}</small>` : ''}</div>${pairs ? sl(pairs) : ''}</div><span class="chev">›</span></div>`;
+const stk = (icon, word, cls = '') => `<span class="stk ${cls}" role="button">${icon}${word}</span>`;
+const three = (pri = true) => `<div class="stks">${stk(IC.eye, 'Reveal…')}${stk(IC.mail, 'Message…')}${stk(IC.check, 'Done', pri ? 'pri' : '')}</div>`;
+const picked = (w) => `<div class="picked"><span>${w}</span><span class="btn sm" role="button">Change…</span></div>`;
+const small = (w) => `<span class="btn sm" role="button">${w}</span>`;
+const opt = (name, line, on = false) => `<div class="opt${on ? ' on' : ''}" role="button" aria-pressed="${on}"><span><span class="nm bk">${on ? '✓ ' : ''}${name}</span>${line ? `<span class="small">${line}</span>` : ''}</span>${info(name)}</div>`;
+const card = (inner, title = 'An encounter') => `<div class="wfy"><h3>Waiting for you</h3><div class="enc"><h4>${IC.swords}${title}</h4>${inner}</div></div>`;
+const warn = (w) => `<div class="warnl">${IC.warn}<span>${w}</span></div>`;
+const toast = (words, undo = true) => `<div class="toast" role="status"><span>${words}</span>${undo ? '<span class="u" role="button">Undo</span>' : '<span></span>'}</div>`;
+const scene = (inner, ph) => `<div class="bar">${ph ? '<span class="back" role="link" aria-label="Back to The Reed Marches">‹</span>' : '<span class="back">‹ The Reed Marches</span>'}<span class="small">${ph ? 'The Jetty, turn 2' : 'The rest of the GM’s place page is as built (page 44, EN1)'}</span></div>
+  <div class="body">${ph ? '' : `<p class="over">Session 1. Saltwick Island.</p><p class="h2">1. The Jetty, turn 2</p><p class="ident small">14 Reedmonth, spring. Two hours of light left.</p>`}${inner}</div>`;
+const dev = (kind, shot, inner) => (m) => `<div class="dev ${kind} ${m}" data-shot="${shot}-${m}">${inner}</div>`;
+const lab = (l, w) => `<p class="lab"><b>${l}</b> ${w}</p>`;
+
+// ---- the card, a row naming a family ----
+const ROW = 'Reed drakes circle down out of the low cloud.';
+const KINDS = [['Reed drake, hatchling', 'Level 1. Hit points 1d8 (4)'], ['Reed drake, young', 'Level 3. Hit points 3d8 (13)'], ['Reed drake, grown', 'Level 5. Hit points 5d8+2 (24)'], ['Reed drake, old', 'Level 8. Hit points 8d8+4 (40)']];
+const oneOf = (kinds, n = kinds.length) => `<div class="oneof" role="group" aria-label="One of ${n} kinds"><p>One of these, 1d4. Tap the kind that came.</p>${kinds.join('')}</div>`;
+const cardA = card(`<p class="words bk">${ROW}</p>${oneOf(KINDS.map(([n, l]) => opt(n, l)))}${picked('Encounters in the reeds, 9–10.')}${three()}`);
+const afterPick = (extra = '') => `<p class="words bk">${ROW}</p>${dr('Reed drake, grown', '1d4', DRAKE('5', '5d8+2 (24)', '2d6'))}
+  <div class="line2">${small('Add foes…')}</div>${extra}${picked('Encounters in the reeds, 9–10. One of 4 kinds.')}`;
+const cardB = card(`${afterPick()}${three()}`);
+// "Change…" (critique finding 3, ruled 2026-12-04): one pop-up, the table's row, then the kind
+const TROWS = [['1–2', 'Marsh lights drift over the water, a long way off.'], ['3–5', 'Mudlings pull themselves out of the bank.'], ['6–8', 'A heron-fisher poles a punt out of the reeds.'], ['9–10', ROW], ['11–14', 'Something heavy moves under the duckweed.'], ['15–16', 'Bog lurkers, and Old Harl running from them.']];
+const trow = ([r, w], on = false) => `<div class="trow bk${on ? ' on' : ''}" role="button" aria-pressed="${on}"><span class="rg">${on ? '✓ ' : ''}${r}</span><span>${w}</span></div>`;
+const kindsUnder = (sel = 2) => `<div class="under">${oneOf(KINDS.map(([n, l], i) => opt(n, l, i === sel)))}</div>`;
+const changeRows = (rows = TROWS) => rows.map((r) => trow(r, r[0] === '9–10') + (r[0] === '9–10' ? kindsUnder() : '')).join('');
+const popChange = (rows) => `<div class="pop" role="dialog" aria-label="Encounters in the reeds"><div class="phead"><b>Encounters in the reeds</b><span class="x" role="button" aria-label="Close">✕</span></div><p class="small" style="margin:0 0 var(--space-2)">${dice('1d20')}. Tap the row that came.</p>${changeRows(rows)}</div>`;
+const cardBplain = card(`${afterPick()}${three(false)}`);
+const LONG = 'Silt-crab of the lesser brackish kind that nests under the old sluice gates of Saltwick';
+const NINE = [[LONG, 'Level 1. Hit points 1d8 (4)'], ['Silt-crab, tide-washed', 'Level 1. Hit points 1d8+1 (5)'], ['Silt-crab, pale', 'Level 2. Hit points 2d8 (9)'], ['Silt-crab, barnacled', 'Level 2. Hit points 2d8+2 (11)'], ['Silt-crab, drowned', 'Level 3. Hit points 0'], ['Silt-crab, ironback', 'Level 4. Hit points 4d8 (18)'], ['Silt-crab, hermit', 'Level 4. Hit points varies'], ['Silt-crab, queen', 'Level 12. Hit points 999']];
+const cardC = card(`<p class="words bk">Silt-crabs boil up out of the mud, more than anyone can count at first.</p>
+  ${oneOf([...NINE.slice(0, 5).map(([n, l]) => opt(n, l)), `<div class="missing">Not in your packs: silt-crab-giant (fen-bestiary)</div>`, ...NINE.slice(5).map(([n, l]) => opt(n, l))], 9).replace('1d4', '3d6')}${picked('Encounters in the reeds, 17–20.')}${three()}`);
+const cardD = card(`<p class="words bk">${ROW}</p><div class="oneof"><p>One of these, 1d4.</p>
+  <div class="missing">Not in your packs: reed-drake-hatchling (fen-bestiary)</div><div class="missing">Not in your packs: reed-drake-young (fen-bestiary)</div><div class="missing">Not in your packs: reed-drake-grown (fen-bestiary)</div></div>${picked('Encounters in the reeds, 9–10.')}${three()}`);
+const cardL = card(`<p class="words bk">${ROW}</p><p class="small">Reading the row’s stat blocks…</p>${picked('Encounters in the reeds, 9–10.')}${three()}`);
+const f1 = dev('tab', '63-1-oneof-tablet', scene(`<div class="two"><div>${lab('A.', 'A row naming a family, before the pick.')}${cardA}</div><div>${lab('B.', 'After a tap on “Reed drake, grown”.')}${cardB}</div></div><div class="room"></div>`) + toast('Picked Reed drake, grown.'));
+const f11 = dev('tab', '63-11-change-tablet', scene(`<div class="two"><div>${cardBplain}</div><div></div></div>`) + `<div class="scrim">${popChange()}</div>`);
+const f2 = dev('tab', '63-2-oneof-states-tablet', scene(`<div class="two"><div>${lab('C.', 'A family of 9, a long name, 0 and 999, one kind the packs lack.')}${cardC}</div><div>${lab('D.', 'No kind is in the packs (the empty list).')}${cardD}<div style="height:var(--space-4)"></div>${lab('E.', 'While the stat blocks are read (loading).')}${cardL}</div></div>`));
+
+// ---- Add foes: the step after picking ----
+const stepper = (n) => `<span class="step" role="group" aria-label="How many"><span class="btn" role="button" aria-label="One fewer">−</span><span class="n" role="button" aria-label="${n}, tap to type">${n}</span><span class="btn" role="button" aria-label="One more">+</span></span>`;
+const seg = (opts, on) => `<span class="seg" role="group">${opts.map((o, i) => `<span class="${i === on ? 'on' : ''}" role="button" aria-pressed="${i === on}">${i === on ? '✓ ' : ''}${o}</span>`).join('')}</span>`;
+const HP2 = ['Average', 'Roll each'];
+const many = (line, n) => `<div class="frow"><span><b>How many</b><span class="small">${line}</span></span>${stepper(n)}</div>`;
+const hpRow = (line, ctl, stack = false) => `<div class="frow${stack ? ' stack' : ''}"><span><b>Hit points</b><span class="small">${line}</span></span>${ctl}</div>`;
+const boxes = (vals, focus = -1) => `<div class="boxes" role="group" aria-label="Hit points, one box a foe">${vals.map((v, i) => `<span class="bx"><label>${i + 1}</label><span class="${String(v).startsWith('(') ? 'ph0' : ''}${i === focus ? ' focus' : ''}" role="textbox" aria-label="Foe ${i + 1}">${String(v).replace(/[()]/g, '')}</span></span>`).join('')}</div>`;
+const kind = (name, from, rows) => `<div class="kind"><span class="nm">${name}</span>${from ? `<span class="small">${from}</span>` : ''}${rows}</div>`;
+const pop = (inner, button, flat = false, pri = true) => `<div class="pop${flat ? ' flat' : ''}" role="dialog" aria-label="Add foes"><div class="phead"><b>Add foes</b><span class="x" role="button" aria-label="Close">✕</span></div>${inner}<div class="pfoot"><span class="btn${pri ? ' pri' : ''}" role="button">${button}</span></div></div>`;
+const FROM = 'Encounters in the reeds, 3–5.';
+const mudAvg = kind('Mudling', FROM, many(dice('1d6') + ', rolled at the table.', 3) + hpRow('Roll ' + dice('2d8+1') + ' at the table, or take 10.', seg(HP2, 0)) + `<p class="small" style="margin:var(--space-2) 0 0">Each Mudling has 10 hit points.</p>`);
+const mudEach = (vals, n, f) => kind('Mudling', FROM, many(dice('1d6') + ', rolled at the table.', n) + hpRow('Roll ' + dice('2d8+1') + ' for each at the table.', seg(HP2, 1)) + boxes(vals, f) + `<p class="small" style="margin:0">An empty box takes the average, 10.</p>`);
+const mudCard = card(`<p class="words bk">Mudlings pull themselves out of the bank.</p>${dr('Mudling', '1d6', MUD)}<div class="line2">${small('Add foes…')}</div>${picked(FROM)}${three(false)}`);
+const f3 = dev('tab', '63-3-add-foes-tablet', scene(`<div class="two"><div>${mudCard}</div><div></div></div>`) + `<div class="scrim">${pop(mudAvg, 'Add 3 Mudlings')}</div>`);
+
+const LW = 'Lantern Warden of the Ninth Sluice and Keeper of the Lower Lock-gates';
+const st = (l, w, html) => `<p class="tagl">${l} <span style="font-weight:normal">${w}</span></p>${html}`;
+const states = [
+  st('F. Roll each.', 'One box a foe; the first is ready to type. Typed so far: 7 and 12.', pop(mudEach([7, 12, '(10)'], 3, 2), 'Add 3 Mudlings', true)),
+  st('H. A line over a range of Hit Dice, before the pick.', 'The GM picks the Hit Dice first. “Add” tapped now says why not, in a line; nothing is greyed.', pop(kind('Mud elemental', 'Encounters in the reeds, 20.', many('1, as the row says.', 1) + `<div class="frow"><span><b>How many Hit Dice?</b><span class="small">The entry gives 4, 8 or 12.</span></span>${seg(['4', '8', '12'], -1)}</div>` + hpRow('Set once the Hit Dice are picked.', '') + warn('Pick the Hit Dice first: 4, 8 or 12.')), 'Add 1 Mud elemental', true)),
+  st('I. The same, 8 picked.', 'The dice and the average follow from the pick.', pop(kind('Mud elemental', 'Encounters in the reeds, 20.', many('1, as the row says.', 1) + `<div class="frow"><span><b>How many Hit Dice?</b><span class="small">The entry gives 4, 8 or 12.</span></span>${seg(['4', '8', '12'], 1)}</div>` + hpRow('Roll ' + dice('8d8') + ' at the table, or take 36.', seg(HP2, 0)) + `<p class="small" style="margin:var(--space-2) 0 0">It has 36 hit points.</p>`), 'Add 1 Mud elemental', true)),
+  st('J. Dice and no average.', 'The app works the average out and says so.', pop(kind('Bog lurker', '', many('2, as the row says.', 2) + hpRow('Roll ' + dice('3d8') + ' at the table, or take 13 (worked out, rounded down).', seg(HP2, 0)) + `<p class="small" style="margin:var(--space-2) 0 0">Each Bog lurker has 13 hit points.</p>`), 'Add 2 Bog lurkers', true)),
+  st('K. A fixed number.', 'Nothing to roll; the GM may still set each by hand.', pop(kind('Old Harl, a ferryman', '', many('1, as the row says.', 1) + hpRow('The entry gives one figure, 40.', seg(['40', 'Set by hand'], 0))), 'Add Old Harl', true)),
+  st('L. The page says its hit points vary.', 'The entry’s words, and a box a foe. Nothing typed: the foe is added with no hit points set (“Set max”, as a character with none).', pop(kind('Silt-crab, hermit', '', many(dice('1d4') + ', rolled at the table.', 2) + `<div class="frow"><span><b>Hit points</b><span class="small">The entry says: “By the shell it has taken.”</span></span>${info('Silt-crab, hermit')}</div>` + boxes(['', ''], 0) + `<p class="small" style="margin:0">An empty box adds the foe with no hit points set.</p>`), 'Add 2 Silt-crabs, hermit', true)),
+  st('M. Messy: 12 of a long name, 0 and 999.', 'A 0 is kept and said; it never blocks.', pop(kind(LW, 'Encounters on the long canal, 99–100.', many(dice('3d6') + ', rolled at the table.', 12) + hpRow('Roll ' + dice('9d8+18') + ' for each at the table.', seg(HP2, 1)) + boxes([58, 0, 999, 61, 44, 70, '(58)', '(58)', '(58)', '(58)', '(58)', '(58)'], 6) + `<p class="small" style="margin:0">An empty box takes the average, 58.</p>` + warn('Foe 2 starts at 0 hit points.')), 'Add 12 Lantern Wardens', true)),
+  st('N. Two kinds on one row.', 'One section a kind, one button for all.', pop(kind('Bog lurker', 'Encounters in the reeds, 15–16.', many('2, as the row says.', 2) + hpRow('Roll ' + dice('3d8') + ' at the table, or take 13.', seg(HP2, 0))) + kind('Old Harl, a ferryman', '', many('1, as the row says.', 1) + hpRow('The entry gives one figure, 40.', seg(['40', 'Set by hand'], 0))), 'Add 3 foes', true)),
+  st('O. The save fails, or the tablet is offline.', 'The pop-up stays open with what was typed; the toast says what happened. No Undo: nothing was added.', pop(mudEach([7, 12, 9], 3) + warn('Couldn’t add the foes. Nothing was added. Tap Add 3 Mudlings to try again.'), 'Add 3 Mudlings', true)),
+  st('P. Loading.', 'The stat block is not read yet.', pop(`<div class="kind"><span class="nm">Mudling</span><span class="small">Reading its stat block…</span></div>`, 'Add foes', true, false)),
+];
+const f4 = dev('cut', '63-4-add-foes-states', `<div class="body">${states.join('')}</div>`);
+
+// ---- after adding: where the foes stand ----
+const segs = (of) => (of > 12 ? Math.ceil(of / 5) : of);
+const bar = (now, of) => of > 20 * 5 ? `<span class="hp cont" role="img" aria-label="${now} of ${of}"><i style="flex:${now} 1 0"></i><i class="e" style="flex:${of - now} 1 0"></i></span>` : `<span class="hp" role="img" aria-label="${now} of ${of}">${Array.from({ length: segs(of) }, (_, i) => `<i class="${(i + 1) / segs(of) <= now / of ? '' : 'e'}"></i>`).join('')}</span>`;
+// the kind's name is its own span so a phone can drop it (the foe's full name stays in the row's label)
+const foe = (name, now, of) => `<div class="foe" role="button" aria-label="${name}${of === null ? ', no hit points set' : `, ${now} of ${of}`}"><b>${name.replace(/^(.*) (\d+)$/, '<span class="kn">$1 </span>$2')}</b>${of === null ? `<span></span><span class="of"><u>Set max</u></span>` : `${bar(now, of)}<span class="of">${now} of ${of}</span>`}</div>`;
+const foesA = `<div class="foes" role="group" aria-label="Foes">${foe('Mudling 1', 7, 7)}${foe('Mudling 2', 12, 12)}${foe('Mudling 3', 10, 10)}</div><p class="small" style="margin:var(--space-1) 0 0">Only you see hit points.</p>`;
+const cardFoes = card(`<p class="words bk">Mudlings pull themselves out of the bank.</p>${dr('Mudling', '3', MUD)}${foesA}<div class="line2">${small('Add foes…')}</div>${picked(FROM)}${three()}`);
+const cardLine = card(`<p class="words bk">Mudlings pull themselves out of the bank.</p>${dr('Mudling', '3', MUD)}<p style="margin:var(--space-2) 0 0">Hit points: 7, 12, 10.</p><div class="line2">${small('Add foes…')}</div>${picked(FROM)}${three()}`);
+const cardMess = card(`<p class="words bk">The Wardens come down the canal path, lanterns low.</p>${dr(LW, '12', null)}
+  <div class="foes">${foe(LW + ' 1', 58, 58)}${foe(LW + ' 2', 0, 58)}${foe(LW + ' 3', 640, 999)}${foe(LW + ' 4', 0, null)}<div class="foe"><span class="small">8 more unhurt</span></div></div>
+  <div class="line2">${small('Add foes…')}</div>${picked('Encounters on the long canal, 99–100.')}${three()}`);
+const f5 = dev('tab', '63-5-after-adding-tablet', scene(`<div class="two"><div>${lab('Q.', 'The lean: the foes stand on the card, numbered, each with its hit points.')}${cardFoes}</div><div>${lab('R.', 'The other way: the numbers as one line; nothing is tracked.')}${cardLine}</div></div><div class="room"></div>`) + toast('Added 3 Mudlings.'));
+const f6 = dev('cut', '63-6-after-adding-messy', `<div class="body">${lab('S.', 'Twelve of a long name: 58 of 58, 0 of 58, 640 of 999, one with no hit points set; unhurt foes past the fourth fold into one line.')}${cardMess}</div>`);
+
+// ---- phone (Claude's to approve) ----
+const p = (shot, inner, over = '') => dev('ph', shot, scene(inner, true) + over);
+const p1 = p('63-7-oneof-375', cardA);
+const p2 = p('63-7-picked-375', cardB + '<div class="room"></div>', toast('Picked Reed drake, grown.'));
+const p3 = p('63-7-nine-375', cardC);
+const p9 = p('63-7-change-375', '<div style="height:calc(var(--tap) * 16)"></div>', `<div class="scrim">${popChange(TROWS.slice(1, 5))}</div>`);
+const p4 = p('63-8-add-foes-375', mudCard + '<div style="height:calc(var(--tap) * 3)"></div>', `<div class="scrim">${pop(mudAvg, 'Add 3 Mudlings')}</div>`);
+const p5 = p('63-8-roll-each-375', '<div style="height:calc(var(--tap) * 17)"></div>', `<div class="scrim">${pop(kind(LW, 'Encounters on the long canal, 99–100.', many(dice('3d6') + ', rolled at the table.', 12) + hpRow('Roll ' + dice('9d8+18') + ' for each at the table.', seg(HP2, 1)) + boxes([58, 0, 999, 61, 44, 70, '(58)', '(58)', '(58)', '(58)', '(58)', '(58)'], 6) + `<p class="small" style="margin:0">An empty box takes the average, 58.</p>` + warn('Foe 2 starts at 0 hit points.')), 'Add 12 Lantern Wardens')}</div>`);
+const p6 = p('63-8-hit-dice-375', '<div style="height:calc(var(--tap) * 13)"></div>', `<div class="scrim">${pop(kind('Mud elemental', 'Encounters in the reeds, 20.', many('1, as the row says.', 1) + `<div class="frow"><span><b>How many Hit Dice?</b><span class="small">The entry gives 4, 8 or 12.</span></span>${seg(['4', '8', '12'], 1)}</div>` + hpRow('Roll ' + dice('8d8') + ' at the table, or take 36.', seg(HP2, 0)) + `<p class="small" style="margin:var(--space-2) 0 0">It has 36 hit points.</p>`), 'Add 1 Mud elemental')}</div>`);
+const p7 = p('63-9-after-adding-375', cardFoes + '<div class="room"></div>', toast('Added 3 Mudlings.'));
+const p8 = p('63-9-after-adding-messy-375', cardMess);
+
+// ---- the pick, in grey: the ✓ and the edge carry it, not the wash ----
+const g1 = dev('cut', '63-10-pick-grey', `<div class="body grey">${lab('', 'In the pop-up from “Change…”: the picked row ticked and, under it, the picked kind ticked.')}${trow(TROWS[3], true)}${kindsUnder()}</div>`);
+
+// ---- DESIGN CHECK, 2026-12-11 (mdc-1 to mdc-11): the card as built since 4 Dec, in the look of the app ----
+const IC2 = { horn: S('<path d="M3 15c5 0 9-3 12-9l2 1-2 6 5 2-1 2c-6-1-11 1-14 4z"/>'), check: S('<path d="M4 13l5 5L20 6"/>', 18), eye: S('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 18) };
+const rowBtns = (again, doneAccent = true) => `<div class="row3${again ? '' : ' row2'}"><span role="button">${IC2.eye}Reveal…</span>${again ? '<span role="button">Again</span>' : ''}<span class="${doneAccent ? 'pri' : ''}" role="button">${IC2.check}Done</span></div>`;
+const results = `<dl class="res"><dt>Surprise</dt><dd>Reed drakes surprised</dd><dt>Distance</dt><dd>60 feet</dd><dt>Initiative</dt><dd>Party first</dd><dt>Reaction</dt><dd>Hostile</dd></dl>`;
+const startBtn = `<div class="start" role="button">${IC2.horn}Start encounter</div>`;
+const toastT1 = (words) => `<div class="toast tc" role="status"><span class="disc">${IC.check.replace(/width="20" height="20"/, 'width="14" height="14"')}</span><span class="w">${words}</span><span class="u" role="button">Undo</span><span class="tbar"></span></div>`;
+const DRK = DRAKE('5', '5d8+2 (24)', '2d6');
+const drakeFoes = `<div class="foes" role="group" aria-label="Foes">${foe('Reed drake, grown 1', 24, 24)}${foe('Reed drake, grown 2', 11, 24)}</div><p class="small" style="margin:var(--space-1) 0 0">Only you see hit points.</p>`;
+const nowA = card(`<p class="words bk">${ROW}</p>${oneOf(KINDS.map(([n, l]) => opt(n, l)))}${picked('Encounters in the reeds, 9–10.')}${rowBtns(false, true)}`);
+const nowB = card(`<p class="words bk">${ROW}</p>${dr('Reed drake, grown', '1d4', DRK)}<div class="line2">${small('Add foes…')}</div>${picked('Encounters in the reeds, 9–10. One of 4 kinds.')}${startBtn}${rowBtns(false, false)}`);
+const nowC = card(`<p class="words bk">${ROW}</p>${dr('Reed drake, grown', '2', DRK)}${drakeFoes}<div class="line2">${small('Add foes…')}</div>${picked('Encounters in the reeds, 9–10. One of 4 kinds.')}${results}${rowBtns(true, true)}`);
+const grp = (on) => `<span class="grp" role="group" aria-label="Hit points">${['Average', `${IC.die} Roll each`].map((o, i) => `<span class="${i === on ? 'on' : ''}" role="button" aria-pressed="${i === on}">${i === on ? '✓ ' : ''}${o}</span>`).join('')}</span>`;
+const drakeAdd = kind('Reed drake, grown', 'Encounters in the reeds, 9–10.', many(dice('1d4') + ', rolled at the table.', 2) + hpRow('Roll ' + dice('5d8+2') + ' for each at the table.', grp(1)) + boxes([24, '(24)'], 1) + `<p class="small" style="margin:0">An empty box takes the average, 24.</p>`);
+const n12 = dev('tab now', '63-12-card-today-tablet', scene(`<div class="two"><div>${lab('A.', 'Before the pick: no Start encounter yet (mdc-10, lean).')}${nowA}</div><div>${lab('B.', 'Picked: Start encounter appears, the accent.')}${nowB}</div></div><div class="room"></div>`) + toastT1('Picked Reed drake, grown.'));
+const n13 = dev('tab now', '63-13-foes-today-tablet', scene(`<div class="two"><div>${lab('C.', 'Two added, one hurt; the encounter run: the results, Again, Done the accent.')}${nowC}</div><div>${lab('D.', 'Add foes, Roll each: the fill, the two ways as one group, the die glyph.')}${pop(drakeAdd, 'Add 2 Reed drakes', true)}</div></div><div class="room"></div>`) + toastT1('Added 2 Reed drakes.'));
+const n14 = (m) => dev('ph now', '63-14-foes-today-375', scene(nowC, true) + '<div class="room"></div>' + toastT1('Added 2 Reed drakes.'))(m);
+
+const pair = (fn, labelL = 'Light', labelD = 'Dark') => `<div class="pair"><div><p>${labelL}</p>${fn('light')}</div><div><p>${labelD}</p>${fn('dark')}</div></div>`;
+const gap = '<div style="height:var(--space-4)"></div>';
+const frame = (id, cap, html) => `<p class="cap"><b>${id}.</b> ${cap}</p><div data-frame="${id}">${html}</div>`;
+const F = '<span class="flag">⚑</span>';
+
+document.getElementById('out').innerHTML = `
+<h1>Page 63: monsters at the table</h1>
+<p class="note"><b>Tablet frames 63-1 to 63-6: approved by Francis, 2026-12-04</b> (sitting A; <code>design/rulings/design-63-monsters-at-the-table.md</code>), from the frames as first drawn. <b>Redrawn after the approval and approved by Francis at sitting B, 2026-12-04</b> (“Yes” to the spec’s ⚑ 1; what each tap in the pop-up from “Change…” does is ruled as drawn, “Yes” to ⚑ 2)<b>:</b> 63-1 (B), 63-3, 63-4, 63-10 and the new 63-11, for two things he ruled at that sitting: Roll once is dropped (two buttons, Average and Roll each), and “Other kinds…” is folded into “Change…” (critique finding 3). The phone frames redrawn with them are in 63-7 and 63-8. Drawn 2026-12-04 from a brief, for sitting A of the first area Francis picked that morning (“Monsters at the table”). Two rulings need a screen: a stat block now carries its hit points as dice and as the printed average (S5-F1 A), and an encounter row may name a family, of which the GM taps one (S6-F1 A). <b>What stands today:</b> the encounter’s one card is built (page 44, EN1); the <b>Add foes sheet</b> is ruled in words (05, M6-4: how many, then Average, Roll each or Roll once; Roll once dropped for adding foes on 2026-12-04) and listed in 06, but its step after picking has never been drawn and no screen is built, because the fight screens are owed. So frames 63-3 to 63-6 draw that step for the first time, and question 3 asks where the foes stand until a fight screen exists. <b>The tablet frames (63-1 to 63-6) are Francis’s to approve; the phone frames (63-7 to 63-9) are Claude’s</b> (ruled 2026-12-03): <b>approved by Claude, 2026-12-04</b>, after the impeccable audit and its four fixes (section 3 and the self-review). Every name and number is invented. The app never rolls (standing ruling): every die here is rolled at the table and typed. The questions are in the table after the frames; the critique’s findings are numbered after it.</p>
+
+<h1>0. The design check, 11 December 2026 (mdc-1 to mdc-13)</h1>
+<p class="note">Page 63 was drawn on 4 Dec, before the card gained Start encounter, its results and Again (page 65, page 78), and before the look of the app (page 79). These frames redraw the card as built today with page 63's rulings on it. Nothing in m63-1 to m63-12 changes. Rulings: <code>design/rulings/monsters-design-check-2026-12-11.md</code>. <b>Awaiting Francis's look (mdc-13)</b>; the phone frame 63-14 is Claude's.</p>
+${frame('63-12', '<b>The card on today\'s look, a row naming a family.</b> <b>A:</b> before the pick the list asks for the kind; Reveal… and Done keep their places; no Start encounter while no kind is picked (mdc-10, lean), so Done is the accent. <b>B:</b> after the pick the list folds (m63-2); Start encounter appears and takes the accent (enc-18); Add foes… under the Detail row, with the fill. The T1 toast (la-6) says the pick, with Undo.', pair(n12))}
+${frame('63-13', '<b>Foes on the card, after the encounter run.</b> <b>C:</b> two foes under the Detail row, one hurt (m63-3); Add foes… stays; then the picked line, the run\'s results and Reveal… · Again · Done (es-2). <b>D:</b> the Add foes pop-up in the new look: the stepper and buttons with the fill (la-3), Average and Roll each as one group (la-4) with the die glyph (la-12). Drawn flat beside the card.', pair(n13))}
+${frame('63-14', '<b>Phone, frame C.</b> Claude\'s to approve.', pair(n14))}
+
+<h1>1. An encounter row naming a family (S6-F1 A)</h1>
+${frame('63-1', '<b>The encounter’s card on the GM’s place page, tablet held sideways.</b> <b>A:</b> the row names a family (<code>statBlockOneOf</code>), so where the card has one Detail row it has a list, under new words for Francis: “One of these, 1d4. Tap the kind that came.” (the row’s count goes with the words until a kind is picked). Each kind is an <b>Option row, pick variant</b> (as the Table sheet’s: the whole row is the tap), with one quiet line, the block’s level and hit points, and an ⓘ that opens the Detail row’s pop-up, the block in full, without picking. Reveal…, Message… and Done keep their places and never wait for a pick. <b>B:</b> after the tap the list folds to that kind’s ordinary Detail row, with the count; a toast says “Picked Reed drake, grown.” with Undo. Under the row, one small plain button, <b>Add foes…</b> (frames 63-3 on). <b>B redrawn 2026-12-04 (critique finding 3, ruled; approved by Francis at sitting B, 2026-12-04):</b> “Other kinds…” is gone; the picked line reads “Encounters in the reeds, 9–10. One of 4 kinds.” and its <b>Change…</b> opens one pop-up for the row and the kind (63-11). New variant named: the Encounter waiting card’s <b>One of</b>. <b>Already built and not drawn (S6-F2 A):</b> a row naming a rolled band of adventurers opens the class-and-level table next, as any row that leads to a table does. <b>Morale’s limits (S4-F8 B), not drawn:</b> they will sit in the Morale check’s pop-up (“Check 1 of 2 this fight”) and in ⓘ About morale, opened from a foe group on this card (frame 63-5, Q); nothing of them stands on the card itself.', pair(f1))}
+${frame('63-11', '<b>“Change…” tapped</b> (new: drawn 2026-12-04 after the approval, for critique finding 3; <b>approved by Francis at sitting B, 2026-12-04</b>, and what each tap does is ruled as drawn; numbered 63-11 so no approved frame changes its number). The table’s pop-up as built (sf-5): the table’s name, its dice, the picked row ticked. <b>New:</b> under the ticked row, the row’s kinds, the picked one ticked, as the same Option rows with their ⓘ as on the card. A tap on another kind picks it and closes the pop-up, with the toast and Undo; a tap on another row picks that row, as today, and where that row names a family the card shows its list again. No accent button: a tap is the choice and ✕ closes with nothing changed; the card’s Done is drawn plain while it is open. <b>The cost the critique named:</b> when only the kind is wrong the GM passes the table’s rows to reach it; the pop-up opens at the ticked row, so the kinds are in view. A table longer than the screen scrolls inside the pop-up, as built. No new words.', pair(f11))}
+${frame('63-2', '<b>The same card, its other states.</b> <b>C:</b> a family of 9 with a dice count: every kind listed, none hidden behind “more” (the GM is choosing among them); an 87-letter name wraps; hit points of 0, of 999 and “varies” in the quiet line; a kind the packs do not have says so in its place, with no tap, exactly as a creature the packs lack does today. <b>D:</b> no kind is in the packs: the lines alone, and the heading drops “Tap the kind that came.” <b>E:</b> loading. Offline changes nothing here (the packs are on the device); a pick that fails to save is the built toast for a failed change.', pair(f2))}
+
+<h1>2. Hit points when the GM adds foes (S5-F1 A)</h1>
+${frame('63-3', '<b>“Add foes…” tapped on a row of Mudlings.</b> The <b>Add foes sheet</b> (06) opened straight at its step after picking, as a Wide pop-up on a tablet (720 px): the kind’s name and where it came from; <b>How many</b>, a Stepper starting at the dice’s average (a fixed count starts at it), the dice named for the table; <b>Hit points</b>, a Button row with the ✓ (ds4-5, ds4-6), <b>Average · Roll each</b> (redrawn 2026-12-04: Francis dropped Roll once at sitting A, so two buttons where 05 names three; approved by Francis at sitting B, 2026-12-04), Average first and chosen unless the campaign’s Monster HP setting says otherwise; one quiet line saying what will be added; and the one accent button, which names the result. While it is open the card’s Done is drawn plain (as with Reveal to players). Two taps from the card with the average: Add foes…, Add 3 Mudlings. <b>Not drawn, as 05 rules them and for the fight screens’ own drawing:</b> the sheet’s search and its Encounters and Bestiary sections (the way in from “+ Add a foe”), Modifications, and More options (leader, hidden, arrives later). New variant named: the Add foes sheet’s <b>from a card</b>.', pair(f3))}
+${frame('63-4', '<b>The step’s states</b> (each pop-up drawn alone, without the screen behind). <b>F, Roll each:</b> one number box a foe, in the pop-up itself (05 says “one quick screen of boxes, the next opening on its own”: question 4); the next box takes the focus when two digits are typed or Next is tapped; a box left empty takes the average. <b>G (Roll once) is gone</b> (dropped at sitting A, 2026-12-04; the states after it keep their letters, and every hit-points row here has two buttons; redrawn, approved by Francis at sitting B, 2026-12-04). <b>H and I, a line over a range of Hit Dice (S5-F7):</b> “How many Hit Dice?” first, one tap an option (question 5: where the options come from); the dice and the average follow. <b>J, dice and no average:</b> the app works it out, rounded down, and says so. <b>K, a fixed number:</b> no roll; “Set by hand” gives the boxes. <b>L, the page says they vary:</b> the entry’s own words, an ⓘ to read it, and boxes; empty adds the foe with no hit points set. <b>M, messy data. N, two kinds on one row. O, the save fails or offline. P, loading.</b>', pair(f4))}
+${frame('63-5', '<b>After “Add 3 Mudlings”: where the foes stand (question 3).</b> <b>Q, the lean:</b> on the encounter’s card, under the kind’s Detail row, as a <b>Foe group</b> (06): numbered, each with the HP bar beside “N of M”; a tap on one opens the Damage pad (06; not drawn); “Only you see hit points.” (hard rule 5: a foe’s hit points never reach a player’s device). The toast says “Added 3 Mudlings.” with Undo. Add foes… stays, for more. Done closes the card as today and the foes with it. <b>R, the other way:</b> the rolled numbers as one line of words, nothing tracked; the GM keeps damage on paper. New variant named: the Foe group’s <b>on the card</b>. This is the costly part: Q needs foes and their hit points stored and hidden before any fight screen exists.', pair(f5))}
+${frame('63-6', '<b>The foes on the card, messy.</b> Past 100 hit points the bar is the continuous variant (06); 0 of 58 is kept; a foe with no hit points set shows “Set max” (N24); unhurt foes past the fourth fold into “8 more unhurt” (the Foe group’s own line).', pair(f6))}
+
+<h1>3. Phone (Claude’s; approved 2026-12-04 after the audit)</h1>
+<p class="note"><b>Approved by Claude, 2026-12-04</b> (ruled 2026-12-03: phone layouts are Claude’s). The impeccable audit was run on these frames on 4 December by the driver’s worker; its four findings are fixed here, on the phone frames only (every rule is scoped to the phone’s class, and the tablet pictures are unchanged): <b>1</b> the HP bar is the solid one at every size (63-9); <b>2</b> the stepper’s − and + are 48 px (63-8); <b>3</b> a foe shows as its number under the row that names its kind (63-9); <b>4</b> the back ‹ is a 44 px target with a name (all). All 18 phone pictures retaken.</p>
+${frame('63-7', '<b>The card at 375 px.</b> In the Waiting list’s open card with no box of its own, as built. First pair: before the pick. Second: after it (redrawn 2026-12-04: no “Other kinds…”). Third: the family of 9. Fourth (new, 2026-12-04): “Change…” tapped, the table’s pop-up as a Sheet from the foot, the kinds under the ticked row. <b>After the audit (finding 4):</b> the back ‹, alone on a phone, is a 44 px target named “Back to The Reed Marches”, in every phone frame. <b>Approved by Claude, 2026-12-04.</b>', pair(p1, 'Light, before the pick', 'Dark, before the pick') + gap + pair(p2, 'Light, picked', 'Dark, picked') + gap + pair(p3, 'Light, 9 kinds', 'Dark, 9 kinds') + gap + pair(p9, 'Light, Change…', 'Dark, Change…'))}
+${frame('63-8', '<b>Add foes at 375 px:</b> a Sheet from the foot. Each control goes under its words; the accent button is full width. First pair: the average. Second: Roll each, 12 foes of a long name, three boxes a row. Third: Hit Dice picked. All three redrawn 2026-12-04: two buttons for hit points, Average and Roll each. <b>After the audit (finding 2):</b> the stepper’s −, + and number are 48 px on a phone, as 06 asks (the token <code>--tap-step</code>); on a tablet they stay 44 px. <b>Approved by Claude, 2026-12-04.</b>', pair(p4, 'Light, average', 'Dark, average') + gap + pair(p5, 'Light, roll each', 'Dark, roll each') + gap + pair(p6, 'Light, Hit Dice', 'Dark, Hit Dice'))}
+${frame('63-9', '<b>After adding, at 375 px.</b> The bar narrows to 44 px and keeps “N of M” beside it. <b>After the audit (finding 1):</b> on a phone the bar is the solid, continuous one at every size: twelve segments’ 1 px edges filled a 44 px bar, so 0 of 58 looked full; it now draws empty. <b>(Finding 3):</b> on a phone a foe shows as its number alone, “1”, “2”, under the group’s row, which names the kind (its full name stays the row’s label for a screen reader); the messy card is 208 px shorter. A card with two kinds would need the kind’s row above each group: not drawn. <b>Approved by Claude, 2026-12-04.</b>', pair(p7, 'Light', 'Dark') + gap + pair(p8, 'Light, messy', 'Dark, messy'))}
+
+<h1>4. The pick in grey</h1>
+${frame('63-10', '<b>The pop-up from “Change…”, the picked row and the picked kind ticked, in grey</b> for Francis to judge (redrawn 2026-12-04 with the table’s row; approved by Francis at sitting B, 2026-12-04): each choice is carried by the ✓ before it and the 2 px edge; the Selected wash alone differs from the sheet by 1.21 (light) and 1.26 (dark), so it is never the only sign.', pair(g1, 'Light, grey', 'Dark, grey'))}
+
+<h1>The questions for Francis</h1>
+<table class="sc">
+<tr><th>${F}</th><th>Frames</th><th>Question</th><th>A (the lean, drawn)</th><th>B</th><th>C</th><th>Ruled 2026-12-04 (sitting A)</th></tr>
+<tr><td>M63-1</td><td>63-1 A, 63-2 C</td><td>How does the GM pick one kind of a family?</td><td><b>A tap on the row picks; ⓘ reads the block.</b> One tap, and it is the ruling’s own words (“the GM taps one”).</td><td>The row opens the block (as a Detail row does everywhere else) and “Pick this one” is inside: two taps, one behaviour for every creature row.</td><td>Chips with the names alone: shortest, but no figures to choose by and long names wrap badly.</td><td><b>A:</b> a tap picks, ⓘ reads.</td></tr>
+<tr><td>M63-2</td><td>63-1 B, 63-10</td><td>What shows after the pick?</td><td><b>The list folds to the picked kind’s Detail row; “Other kinds…” opens it again.</b> The card goes back to the look the GM knows.</td><td>The list stays, the picked one ticked and its stat line under it: nothing to re-open, but a card of 9 stays long.</td><td>—</td><td><b>A:</b> the list folds to the pick. The way back to the list is “Change…”, not “Other kinds…” (critique finding 3; drawn in 63-11, approved by Francis at sitting B, 2026-12-04).</td></tr>
+<tr><td>M63-3</td><td>63-5 Q and R, 63-6</td><td>Where do added foes stand until the fight screens exist?</td><td><b>On the encounter’s card, numbered, with hit points and the Damage pad.</b> It is the paperwork this saves; costs the most (foes stored and hidden now, ahead of the fight screens).</td><td>Drawn now, built with the fight screens: this loop builds only the one-of list and reads the new hit-point fields. Cheapest; the rolled hit points stay on paper.</td><td>The numbers as one line of words on the card (63-5 R): cheap, no damage tracking.</td><td><b>A:</b> on the card, tracked.</td></tr>
+<tr><td>M63-4</td><td>63-4 F, 63-8</td><td>Roll each: where are the boxes?</td><td><b>In the same pop-up, a box a foe.</b> The GM sees every roll at once and can go back to one.</td><td>As 05 words it today: a quick screen of its own, one box at a time, the next opening by itself. Fewer things on screen; a slip is harder to see.</td><td>—</td><td><b>A:</b> the boxes in the pop-up.</td></tr>
+<tr><td>M63-5</td><td>63-4 H, I, L</td><td>A line over a range of Hit Dice: how does the app know the choices and the dice?</td><td><b>The pack names the choices and the setting names a monster’s hit die; the GM taps one and the app gives the dice and the average.</b> Costs two lines in 07 and a scripted pass over the pack.</td><td>A Hit Dice stepper with no list: no pack list needed, the hit die still is; the GM can pick a figure the book does not allow.</td><td>No question: the entry’s words and a box a foe, as a page that says they vary (63-4 L). Works with today’s pack.</td><td><b>A:</b> the pack names the choices.</td></tr>
+<tr><td>M63-6</td><td>63-1 to 63-6</td><td>The tablet frames: approve?</td><td colspan="3">63-1 (the list and the pick), 63-2 (its states), 63-3 (Add foes, the average), 63-4 (the step’s states), 63-5 Q (the foes on the card) and 63-6. New words to rule with them: “One of these, 1d4. Tap the kind that came.”; “Other kinds…”; “One of 4 kinds.”; “Each Mudling has 10 hit points.”; “An empty box takes the average, 10.”; “Pick the Hit Dice first: 4, 8 or 12.”; “Foe 2 starts at 0 hit points.”; “Only you see hit points.”; “Couldn’t add the foes. Nothing was added. Tap Add 3 Mudlings to try again.”</td><td><b>Approved:</b> the frames and the words, with the answers above and Roll once dropped. Of the nine words, “Other kinds…” went with critique finding 3 and “One of 4 kinds.” moved to the picked line. Redrawn since, and approved by Francis at sitting B, 2026-12-04 (“Yes” to the spec’s ⚑ 1): 63-1 B, 63-3, 63-4, 63-10, 63-11.</td></tr>
+</table>
+
+<h1>Critique (impeccable critique, followed by hand by the drawer: the skill is not installed in this session, no detector ran, and it is not an independent read)</h1>
+<table class="sc">
+<tr><th>#</th><th>Finding</th><th>Fix proposed</th><th>Ruled 2026-12-04 (sitting A)</th></tr>
+<tr><td>1</td><td>Score 28 of 40 (status 3, language 3, control 3, consistency 2, error prevention 3, recognition 3, flexibility 3, minimalism 2, recovery 3, help 3). Walked as: a GM mid-session on a tablet with a hit just rolled; the same GM on a phone; a GM new to the app.</td><td>For reading.</td><td>—</td></tr>
+<tr><td>2</td><td><b>Two tap behaviours for a creature’s row on one card</b> (63-1): in the list a tap picks; once picked, a tap on the same name opens the block. The ⓘ is the only sign of the difference.</td><td>Question M63-1. If A stands, the heading’s words (“Tap the kind that came”) and the boxed Option row against the unboxed Detail row carry it.</td><td>M63-1 A stands: a tap picks, ⓘ reads.</td></tr>
+<tr><td>3</td><td><b>The card after a pick holds seven tappable things</b> (63-1 B): the row, Add foes…, Other kinds…, Change…, and the three stacked buttons. Calm suffers.</td><td>Fold “Other kinds…” into “Change…” (one pop-up: the table’s row, then the kind). Not drawn; costs a second step when only the kind is wrong.</td><td><b>Taken.</b> “Other kinds…” is folded into “Change…”: one pop-up, the table’s row, then the kind. Drawn in 63-1 B, 63-11, 63-10 and the phone’s 63-7; approved by Francis at sitting B, 2026-12-04.</td></tr>
+<tr><td>4</td><td><b>“Add foes…” is small and plain while Done is the accent</b> (63-1 B, 63-3): a GM who means to fight may tap Done first and close the card.</td><td>Done’s toast already has Undo. Or, when fights are built, Add foes… becomes the card’s fourth stacked button (the ruled “Start”’s old place).</td><td><b>Taken.</b> “Add foes…” becomes a main button when fights are built. Nothing changes on this page.</td></tr>
+<tr><td>5</td><td><b>Roll each for 12 foes is 12 typed numbers</b> (63-4 M, 63-8): the paperwork the app is meant to spare. The app never rolls, by a standing ruling.</td><td>Average stays the default, so it is one tap unless the GM wants the rolls. A “Roll them for me” would need the standing ruling changed: not proposed here, named for Francis.</td><td>Not picked; stands as drawn.</td></tr>
+<tr><td>6</td><td><b>Three ways for hit points where the ruling names two</b> (“rolls each one’s hit points or takes the average”): Roll once is 05’s, from 2026-10-26.</td><td>Keep the three as ruled, or drop Roll once for a calmer row. Francis’s to say with M63-4.</td><td><b>“Drop Roll once.”</b> Two buttons, Average and Roll each; it supersedes 05’s Roll once (2026-10-26) for adding foes. Redrawn in 63-3, 63-4 and 63-8.</td></tr>
+<tr><td>7</td><td><b>The “why not” for Add with no Hit Dice picked is a line in the pop-up</b> (63-4 H), where the rule says a blocked action explains itself in a pop-up.</td><td>A pop-up on a pop-up is worse; the line appears on the tap, beside the button’s cause. Named as a small variant for the ruling.</td><td><b>Taken.</b> The why-not is a line by the button inside a pop-up: a named variant of the blocked-action rule (06, “the line in a pop-up”). 63-4 H stands as drawn.</td></tr>
+<tr><td>8</td><td><b>A foe added with 0 hit points</b> (63-4 M, 63-6): the app lets it stand and says so. Whether it is Down at once depends on the setting’s death rule.</td><td>Keep it allowed with the Warning line (Undo over confirm); the fight screens’ drawing says what Down looks like.</td><td>Not picked; stands as drawn.</td></tr>
+<tr><td>9</td><td><b>The quiet line in the list repeats “Hit points”</b> on every row (63-2 C), nine times.</td><td>Keep: the hit points are what tells a family’s kinds apart most often. Or the level alone.</td><td>Not picked; stands as drawn.</td></tr>
+<tr><td>10</td><td><b>On the card the foes repeat the kind’s name</b> (63-6): four lines of a 70-letter name.</td><td>Under a Detail row that already names the kind, number them alone: “1”, “2”, “3”. Not drawn; reads badly with two kinds on one card.</td><td>Not picked; stands as drawn on the tablet. On the phone (Claude’s) the foes are numbered alone since the audit, 2026-12-04 (63-9).</td></tr>
+<tr><td>11</td><td><b>Done with foes on the card</b> (63-5 Q): Done closes the card and the foes go with it; nothing says so.</td><td>Done’s toast names it: “Encounter done. 3 foes put away.” with Undo. For the ruling’s words.</td><td>Not picked; stands as drawn.</td></tr>
+<tr><td>12</td><td><b>At 375 px a long kind’s button wraps to two lines</b> (63-8, “Add 12 Lantern Wardens” fits; a longer name would wrap).</td><td>Accept the wrap; past 30 letters the button says “Add 12 foes”.</td><td>Not picked; stands as drawn.</td></tr>
+</table>
+
+<h1>Self-review (designer.md checklist)</h1>
+<table class="sc" id="self">
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Nielsen’s 10</td><td>Status: the toast after a pick and after adding; the quiet line says what will be added before the tap. Language: “kind”, “hit points”, “Hit Dice” as the stat line says them; no ids except a missing kind’s, as built. Control: Undo on the pick and on the add; ✕ closes the pop-up with nothing added. Consistency: critique 2 and 7. Error prevention: an empty box takes the average; nothing is greyed. Recognition: the dice are named on every line. Help: ⓘ on every kind; the entry’s words where hit points vary.</td></tr>
+<tr><td>Every state</td><td>Drawn: the list before and after the pick, 9 kinds, a kind missing (partial), none in the packs (empty), loading (63-2 E, 63-4 P), overflow (9 kinds, 12 boxes, “8 more unhurt”), the save failing and offline (63-4 O: one state, since the app has no offline queue yet). Not drawn: the Damage pad and the Detail row’s pop-up (built or listed and unchanged; the table’s pop-up is drawn in 63-11 since the redraw of 2026-12-04); Modifications and More options; a pick that fails to save (the built toast).</td></tr>
+<tr><td>Contrast (worked out from 06’s tokens, light / dark)</td><td>A stat line’s labels on a card 5.35 / 5.84; quiet words on a card 7.13 / 7.54 and in the pop-up 7.13 / 6.79; quiet words on the picked row 5.89 / 5.98 and the name on it 14.78 / 11.45; the Warning line in the pop-up 7.48 / 10.68; the ⓘ 7.05 / 7.88; the accent button’s words 10.43 / 6.42; the toast’s words 17.11 / 15.87; the HP bar against a card 17.89 / 14.44; the picked row’s edge 10.43 / 5.84; a plain control’s edge against a card 3.75 / 3.30. <b>One under 3:</b> a plain control’s edge against the pop-up’s own colour in dark, 2.97 (the tokens as they are; the control’s fill is the darker sheet colour, against which the edge is 3.30).</td></tr>
+<tr><td>44 px, 8 px between</td><td>Measured on this page in a browser (Chromium), all 30 pictures as first drawn, and again on the 20 retaken or new on 2026-12-04 (34 pictures now; the table’s rows in 63-11 are rows of one list and touch, as list rows do): every button, row, ⓘ, stepper, box and ✕ is at least 44 px both ways. <b>After the audit, on the phone frames (measured again, 2026-12-04):</b> the stepper’s −, + and number are 48 px both ways; the back ‹ is 44 px both ways. 8 px between: measured, yes for every pair but one kind: the foes’ rows on the card (63-5, 63-6, 63-9) touch, sharing a dotted rule, as list rows do across the app.</td></tr>
+<tr><td>375 px</td><td>Every phone frame is 375 px wide; measured, nothing runs past the screen’s edge in any of the 18 phone pictures (the 10 retaken or new on 2026-12-04 measured again). The two ways for hit points fit one row; twelve boxes stand three a row; the long kind’s name wraps to two lines in the sheet’s head and three in the kind’s row on the card; since the audit a foe’s row is its number, one line (it was four). The 18 phone pictures were retaken and measured again on 2026-12-04: nothing runs past the edge.</td></tr>
+<tr><td>Messy data</td><td>An 87-letter kind, a 70-letter kind twelve times, a family of 9, hit points of 0, 999 and “varies”, 0 of 58, 640 of 999, a foe with no hit points set, 12 foes.</td></tr>
+<tr><td>No disabled buttons; Undo over confirm; one accent</td><td>No disabled control: Add with no Hit Dice picked stays tappable and says why (63-4 H); the loading pop-up’s button is plain and tappable. No confirm anywhere. One accent a screen: Done on the card; Add… in the pop-up, the card’s Done drawn plain behind it.</td></tr>
+<tr><td>Colour alone</td><td>The picked kind: ✓ and a 2 px edge beside the wash (63-10, in grey). The HP bar always stands beside “N of M”. A stat line’s labels are coloured and also come first in each pair.</td></tr>
+<tr><td>Phone frames (Claude’s)</td><td><b>impeccable audit: run 4 December 2026</b> by the driver’s worker, on 63-7 to 63-9. Four findings, all fixed on the phone frames only: <b>1</b> (blocked) 0 of 58 drew as a full-looking bar: the solid bar at every size on a phone; <b>2</b> (blocked) the stepper’s − and + were 44 px: 48 px; <b>3</b> each foe repeated the long kind’s name over four lines: its number alone; <b>4</b> the back ‹ was a bare glyph some 10 px wide with no name: a 44 px target named “Back to The Reed Marches”. <b>Left as they are:</b> the raw ids in “Not in your packs: …” (the built app’s behaviour). <b>A follow-up for the tokens, not this page:</b> in dark a plain control’s edge against the pop-up’s colour is 2.97, under 3 (the Contrast row). Self-reviewed again at 375 px after the fixes (targets and overflow measured; the bar’s empty and full ends told apart in light and dark). Hallmark: not applied. No tablet picture changed: each of the 16 tablet and cut frames, taken alone at the same place from the page before and after the fixes, is the same pixel for pixel (a frame’s place on the page shifts its edges’ smoothing by a hair, so the committed tablet pictures were not retaken). <b>The phone frames are approved by Claude, 2026-12-04</b> (ruled 2026-12-03: phone layouts are Claude’s).</td></tr>
+<tr><td>Not checked</td><td>A screen reader; text size Large; WebKit; the built card side by side with these frames (the card is redrawn here from page 44’s picture and the code, not from the running app); how the Foe group and the Damage pad behave, which no screen has built; whether the pack’s range lines can give their choices by script (M63-5 A).</td></tr>
+</table>
+`;
+</script>
+</body>
+</html>
