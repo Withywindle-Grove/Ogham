@@ -838,7 +838,7 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     purseOf(wren).heron = 8;
     await user.click(within(sheet()).getByRole('button', { name: 'Spend 12 herons' }));
     const refusal = await screen.findByRole('alert');
-    expect(refusal.textContent).toBe("Someone changed this first. It's 8 herons now.");
+    expect(refusal.textContent).toBe("Problem: Someone changed this first. It's 8 herons now.");
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     const line = await coinRow();

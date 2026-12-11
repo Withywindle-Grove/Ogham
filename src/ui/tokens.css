@@ -164,7 +164,7 @@
      2026-11-14), scaled with the device's text size. */
   --place-name-floor: calc(208px * var(--text-scale, 1));
   --press-flash: 150ms;
-  --toast-time: 6s;
+  --toast-time: 5s;
   /* A value a refused or unanswered tap sent back fades from the press flash's tint to none, once (pst-8, perf P7b). */
   --value-return: 600ms;
 
