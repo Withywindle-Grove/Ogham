@@ -420,3 +420,31 @@
 .proposals-waiting__foot {
   display: flex;
 }
+
+/* The caller's ask, open in Waiting for you (sl-1; 81-3 C): its title, its one line, Not now and Move equal. */
+.caller-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.caller-ask__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.caller-ask__line {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.caller-ask__one {
+  display: flex;
+}

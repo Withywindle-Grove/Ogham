@@ -32,7 +32,7 @@ import {
 import { chainOf, placeCheckOf, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { AreaRows, DestinationRow, MoveOnSheet, ProposalSheet, ProposalsWaiting, TravelPopUp, WayLine, WhereTo, type GmDestination, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
+import { AreaRows, CallerAskCard, DestinationRow, MoveOnSheet, ProposalSheet, ProposalsWaiting, TravelPopUp, WayLine, WhereTo, type GmDestination, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { EndExpeditionRow, RefreshFailedRow, WhereToLine } from '../ui/WhereToParts.tsx';
 import { playersDestinationsOf, WHERE_TO_WORDS, wayTapWords, type PlayersDestination } from '../modules/expedition/playersWays.ts';
@@ -260,6 +260,13 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           ]}
           onAnswer={() => undefined}
         />
+      </Specimen>
+      {/* Page 81, 81-3 C (sl-1, #911): the caller's ask, open in Waiting for you. */}
+      <Specimen name="The caller’s ask (81-3 C): Not now and Move, Move the accent">
+        <CallerAskCard title="Wenna, the caller: move on" line="To 4. The Miller’s Loft, climbing, 2 turns." accent onNotNow={nothing} onMove={nothing} />
+      </Specimen>
+      <Specimen name="The caller’s ask set aside (Not now): Move alone, plain; a long place and 999 turns">
+        <CallerAskCard title="Wenna, the caller: move on" line="To 6. The water stair under the customs house, by the tarred door, climbing, 999 turns." aside onNotNow={nothing} onMove={nothing} />
       </Specimen>
     </>
   );

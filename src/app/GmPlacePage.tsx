@@ -75,6 +75,7 @@ import { TableListItem } from './EncounterTables.tsx';
 import { KnowledgeSheet, useKnowledgeSharing, type KnowledgeFrom } from './KnowledgeSheet.tsx';
 import { knowledgeParts, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
+import { CallerAsks } from './CallerAsks.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, NotesFold, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
@@ -883,6 +884,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         <LocationsPanel of={panelOf} places={packPlaces} partyAt={current} lines={panelLines?.key === panelKey ? panelLines.lines : null} onRead={readAhead} onClose={() => setPanelOf(null)} />
       )}
       {blocked.sheet}
+      {/* The caller's ask (sl-1, #911; 81-3 C): an item of Waiting for you, Move making the GM's move as built. */}
+      <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
       {hoards.sheets}
       {person.sheets}
       {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={knowledgeFacts ?? NO_FACTS} area={knowledgeArea} source={knowledgeSource} sharing={sharing} links={factLinks} onClose={() => setKnowledgeOpen(false)} />}

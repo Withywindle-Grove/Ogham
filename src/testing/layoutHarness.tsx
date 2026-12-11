@@ -2874,6 +2874,21 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       });
     }
   }
+  // &callerAsk=1|long with ways=1|messy (sl-1, #911; 81-3 C): Wren, the caller, has asked the GM to move on: `1` rowing
+  // to the wreck, `long` climbing 999 turns to the water stair named at length (ways=messy). As #909's send_request
+  // stores it: the players' route row id and the way's `by` name the way.
+  const callerAskFlag = new URLSearchParams(window.location.search).get('callerAsk');
+  if (started.data && (callerAskFlag === '1' || callerAskFlag === 'long')) {
+    const long = callerAskFlag === 'long';
+    const prompt = long
+      ? { to: 'entry-reed-jetty-shed', place: 'Unexplored', way: 'entry-reed-jetty-shed|climb', word: 'Climbing', time: '999 turns', by: 'climb' }
+      : { to: 'entry-reed-jetty-wreck', place: 'The wreck', way: 'entry-reed-jetty-wreck|row', word: 'Rowing', time: '1 turn', by: 'row' };
+    world.tables.requests.push({
+      id: 'caller-ask', campaign_id: campaign, expedition_id: started.data.id, group_number: 1, requester_id: sam, actor_id: wren, kind: 'moveOn', direction: 'playerAsks',
+      text: prompt.place, cost_text: '', prompt, entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1,
+      created_by: sam, created_at: '2026-11-14T11:20:00Z',
+    });
+  }
   // &revealed=1|long: a hit whose words the GM showed the players (sf-7b; EN5), so the player's slot holds the revealed
   // card: EN5's words, or a reveal of forty-odd words that wraps.
   const revealedFlag = new URLSearchParams(window.location.search).get('revealed');

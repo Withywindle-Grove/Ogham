@@ -15,6 +15,7 @@
 //   GM decides opens its step (frame 13; page 44, PU1 A, sf-15; elb-6, 81-4 L).
 // - `ProposalSheet`: a proposed way, the same sheet with who asked and the count beside the ✕ (F2, F2b; mc-42a).
 // - `TravelPopUp`: a player's tap on a way (PL4c, redrawn by page 44, PU1 B, sf-15).
+// - `CallerAskCard`: the caller's ask, open in Waiting for you (sl-1; 81-3 C): who asks, where and how, Not now and Move.
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
 import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
@@ -636,6 +637,48 @@ export function ProposalsWaiting({ proposals, accent = false, onAnswer }: { prop
             Answer…
           </button>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The caller's ask, as Waiting for you draws it open (sl-1; page 81, frame 81-3 C): "Wenna, the caller: move on", the
+ * place and the way in one line ("To 4. The Miller's Loft, climbing, 2 turns."), then Not now and Move, equal, side by
+ * side. Move is the accent when the ask holds the page's (`accent`). Set aside (`aside`, after Not now) it keeps Move
+ * alone, plain: the ask still waits.
+ */
+export function CallerAskCard({
+  title,
+  line,
+  accent = false,
+  aside = false,
+  onNotNow,
+  onMove,
+}: {
+  title: string;
+  line: string;
+  accent?: boolean;
+  aside?: boolean;
+  onNotNow: () => void;
+  onMove: () => void;
+}) {
+  const id = useId();
+  return (
+    <section className="caller-ask" aria-labelledby={id}>
+      <h3 id={id} className="caller-ask__title">
+        {title}
+      </h3>
+      <p className="caller-ask__line">{line}</p>
+      <div className={aside ? 'caller-ask__one' : 'move-sheet__two'}>
+        {!aside && (
+          <button type="button" className="button-secondary" onClick={onNotNow}>
+            Not now
+          </button>
+        )}
+        <button type="button" className={accent && !aside ? 'button-primary' : 'button-secondary'} onClick={onMove}>
+          Move
+        </button>
       </div>
     </section>
   );
