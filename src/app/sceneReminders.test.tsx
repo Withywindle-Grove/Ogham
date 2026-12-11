@@ -213,7 +213,8 @@ describe('the reminder card (M5 step 6)', () => {
     await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     // A turn with nothing due says so in its toast (sf-3, ⚑ 4).
-    await screen.findByText('Turn 2, nothing due.');
+    // Its words lead with the heading's new time (review ⚑ 3, Francis, 9 Dec).
+    await screen.findByText('The Mustering Field, turn 2, nothing due.');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();

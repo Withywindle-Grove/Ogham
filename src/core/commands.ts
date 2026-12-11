@@ -55,6 +55,12 @@ export interface RunMeta {
    * its input. Absent: the input's own.
    */
   seenVersion?: number;
+  /**
+   * A tap shown at once that makes more than one request (review B1 of the device copy loop): called once its first
+   * request has changed the database. From then on the queue never cancels it at its limit, and a failure of a later
+   * request counts as "may have changed" (its slices are read again), not as a refusal.
+   */
+  landed?: () => void;
 }
 
 export interface Command<Input, Target, Output> {
@@ -84,6 +90,11 @@ export interface Command<Input, Target, Output> {
   change?(input: Input): StoreChange | null;
   /** The row and version its answer carries, for a queued versioned tap behind it. */
   answered?(output: Output): { key: string; version: number } | null;
+  /**
+   * What a tap shown at once must have before it is sent, read while it shows (review B1 of the device copy loop: the
+   * travel days of Next day): its send waits for it, and its limit (TAP_LIMIT) counts from then. Null: nothing.
+   */
+  ready?(input: Input): Promise<unknown> | null;
   /**
    * The row that holds the event it wrote (FX3-15, #866), from its input and its answer; null when it changed none.
    * runCommand puts it on the ok result as `target`, so a toast's Undo takes back this change, not another row's.
@@ -185,7 +196,8 @@ export function runCommand<Input, Target, Output>(
             campaignId,
             change,
             answered: command.answered?.bind(command),
-            send: (signal, version) => send(db, user, command, input, target, context, signal, version),
+            ready: command.ready?.(input) ?? null,
+            send: (signal, version, landed) => send(db, user, command, input, target, context, signal, version, landed),
           });
     if (queued) return queued;
   } catch (error) {
@@ -204,6 +216,7 @@ async function send<Input, Target, Output>(
   context: RunContext,
   signal?: AbortSignal,
   seenVersion?: number,
+  landed?: () => void,
 ): Promise<CommandResult<Output>> {
   const requestId = context.requestId ?? crypto.randomUUID();
   try {
@@ -216,7 +229,8 @@ async function send<Input, Target, Output>(
     if (log !== 'none') noteOwnRequest(requestId);
     let done = false;
     try {
-      const result = await command.run(tagged, user, input, seenVersion === undefined ? { requestId } : { requestId, seenVersion });
+      const meta: RunMeta = { requestId, ...(seenVersion === undefined ? {} : { seenVersion }), ...(landed ? { landed } : {}) };
+      const result = await command.run(tagged, user, input, meta);
       done = result.ok;
       // The row it wrote, for its Undo (FX3-15): only a command that declares it says it.
       if (result.ok && command.wrote) return { ...result, target: command.wrote(input, result.value) };
