@@ -29,6 +29,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { registry } from './services.ts';
+import { countTreasureOnArrival } from './partyXpFeed.ts';
 
 /** A piece's words in a toast: its first 60 characters. */
 export function short(text: string): string {
@@ -176,6 +177,8 @@ export function usePlaceActions({
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
+    // Arrived at a settlement: the group's treasure counts for party XP, once each (LU3, lu-3), in its own logged lines.
+    if (result.value.placeId) void countTreasureOnArrival(registry, db, user, { campaignId: campaign.id, placeId: result.value.placeId, group });
     const where = picked.kind === 'other' ? picked.name.trim() : picked.kind === 'place' ? placeWords(picked.place, packPlaces) : picked.kind === 'pack' ? wordsFor(packPlaces ?? [picked.place], picked.place) : 'somewhere unnamed';
     const again = shownAgainWords(result.value.backShown);
     show({ text: `${groupLabel ? `${groupLabel} is at ${where}` : `The party is at ${where}`}${again}`, onUndo: () => void undoNewest(setPlace.name, result.target ?? null) });

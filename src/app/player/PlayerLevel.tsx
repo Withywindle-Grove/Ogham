@@ -1,14 +1,48 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
+import { BreakdownSheet } from '../../ui/BreakdownSheet.tsx';
+import { BookTable } from '../../ui/creation.tsx';
 import { ListRow, RowList } from '../../ui/parts.tsx';
 import type { LevelFigures } from '../CharacterSheet.tsx';
+import './PartyXp.css';
 
 /**
  * The level block on the Player screen's left, directly above Details (dec-13 C1, ps-2, ps-8): the hosted sheet hands
  * over the level's figures (`SheetParts.level`) and this draws them as `PlayerLevelBlock` below (C3), so the shared
  * sheet imports nothing from the Player screen (the cloud review of #909).
  */
-export function PlayerLevel({ part }: { part: LevelFigures | null | undefined }) {
-  return part ? <PlayerLevelBlock {...part} /> : null;
+export function PlayerLevel({ part, partyXp = null }: { part: LevelFigures | null | undefined; partyXp?: PartyXpPart | null }) {
+  return part ? <PlayerLevelBlock {...part} partyXp={partyXp} /> : null;
+}
+
+/** A figure with its thousands marked: "99,999". */
+const xpNumber = (n: number) => n.toLocaleString('en');
+
+/** "the silver chalice and the reed ring": names joined as a sentence says them. */
+const joined = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/**
+ * The Party XP pop-up (frame 75-A2): a book pop-up, its words first; one row a source that holds XP, in the pack's order,
+ * with what fed it and its sum, and the total (bold) last; the treasure carried and not counted yet; the pack's own words
+ * and page; Got it.
+ */
+export function PartyXpSheet({ part, onClose, preview = false }: { part: PartyXpPart; onClose: () => void; preview?: boolean }) {
+  const { view } = part;
+  const rows = view.buckets.filter((b) => b.lines.length > 0).map((b) => [b.source.name, b.lines.map((l) => l.what).join(', '), xpNumber(b.sum)]);
+  return (
+    <BreakdownSheet title="Party XP" lead="Shared by the party until the GM gives it out, back in a safe place." source={part.source} onClose={onClose} preview={preview}>
+      <div className="party-xp">
+        <BookTable title="Party XP by source" head={['Source', 'What', 'XP']} rows={[...rows, ['All', '', xpNumber(view.total)]]} marked={rows.length} wordsColumn={1} titleStart />
+        {view.notCounted.length > 0 && <p className="reading">Not counted yet: {joined(view.notCounted)}. Treasure counts once, when it reaches a settlement.</p>}
+        {/* The pack's own words, in italic (page 75's standard: the pack's words in italics). */}
+        {part.rule.map((words, i) => (
+          <p key={`${i}:${words}`} className="reading party-xp__rule">
+            {words}
+          </p>
+        ))}
+      </div>
+    </BreakdownSheet>
+  );
 }
 
 /** "Fighter, level 2"; with no class shown, "Level 2" (frame P1's level line). */
@@ -31,6 +65,7 @@ export function PlayerLevelBlock({
   company,
   onOpen,
   formSwitch = null,
+  partyXp = null,
 }: {
   /** The class's name as the sheet shows it; '' for none. */
   className: string;
@@ -43,7 +78,11 @@ export function PlayerLevelBlock({
   company: string | null;
   onOpen: () => void;
   formSwitch?: ReactNode;
+  /** Party XP (LU3, 75-A1): its row under the experience, hidden while it is 0; null or absent, none. */
+  partyXp?: PartyXpPart | null;
 }) {
+  const [partyOpen, setPartyOpen] = useState(false);
+  const party = partyXp && partyXp.view.total > 0 ? partyXp : null;
   // A fraction that isn't a number draws no bar (never `NaN%`).
   const title = levelTitle(className, level);
   const width = fraction === null || !Number.isFinite(fraction) ? null : Math.round(Math.min(1, Math.max(0, fraction)) * 100);
@@ -66,8 +105,18 @@ export function PlayerLevelBlock({
             hide it (the cloud review of #909 asked; kept on purpose). */}
         {/* No chevron (tfr-2, page M1): the row is a figure, like the tiles, and keeps its tap. */}
         <ListRow title={title} sub={line} openLabel={`${[title, experience, company].filter(Boolean).join(', ')}: how it's worked out`} onOpen={onOpen} chevron={false} />
+        {/* Party XP (LU3, lu-1; frame 75-A1): the party's, not the character's, so its own row, with its chevron. */}
+        {party && (
+          <ListRow
+            title={`Party XP, ${xpNumber(party.view.total)}`}
+            sub="Shared by the party. Given out back in safety"
+            openLabel={`Party XP ${xpNumber(party.view.total)}: open the sources`}
+            onOpen={() => setPartyOpen(true)}
+          />
+        )}
       </RowList>
       {formSwitch}
+      {party && partyOpen && <PartyXpSheet part={party} onClose={() => setPartyOpen(false)} />}
     </section>
   );
 }

@@ -60,6 +60,7 @@ import { useTabFindCard } from './FindCardHost.tsx';
 import { useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
+import { usePartyXp } from './usePartyXp.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 type Tab = Exclude<PlayerTab, 'log'>;
@@ -366,6 +367,8 @@ export function PlayerScreen({
       current = false;
     };
   }, [db, character.id, logVersion, playVersion, readAgain, onStore]);
+  // Party XP for the level block's row (LU3, 75-A1): the campaign's lines, read again with the log, only while the Player tab shows.
+  const partyXp = usePartyXp(db, tab === 'player' ? campaign.id : null, setting, storeLines, logVersion, readAgain);
   const failed = !opened && (settingRead === 'failed' || playFailed);
   const opening = !opened && !failed && (settingRead === 'reading' || play === null || sheetPhase === 'opening' || !packRead);
   // Opened once every read is in: kept from then on (set while rendering, React's way to adjust state to what changed).
@@ -775,6 +778,7 @@ export function PlayerScreen({
               traits={traitsProps ? (pinnable) => <PlayerTraits {...traitsProps} pinnable={pinnable} /> : undefined}
               pins={sheetPins}
               stored={storedSheet}
+              partyXp={partyXp}
             />
           </TabPopUps>
           </div>

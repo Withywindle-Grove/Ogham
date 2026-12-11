@@ -200,6 +200,7 @@ import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle, t
 import { HourTrack, ProcedureList, ProcedureStrip } from './SceneProcedure.tsx';
 import { GmReminders, PlayerReference } from './SceneReminders.tsx';
 import { registry } from './services.ts';
+import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { useMessaging } from './Messages.tsx';
 import { useWeather, useWeatherFold, WeatherCard } from './WeatherCard.tsx';
 import { WeatherSheet } from './WeatherSheet.tsx';
@@ -1253,6 +1254,9 @@ export function SceneTime({
         seasonSaved.current = season;
         return false;
       }
+      // Arrived at a settlement: the treasure the party carries counts for party XP, once each (LU3, lu-3), in its own
+      // logged lines after the move; the move's toast and Undo are its own.
+      if (moving) void countTreasureOnArrival(registry, db, user, { campaignId: campaign.id, placeId: moving.placeId, group: 1 });
       const morning = (await morningRead) ?? null;
       const days = (await daysRead) ?? [];
       // What the morning brought each group: not a new toast, but the one the travel card's own start showed until now
