@@ -1,7 +1,7 @@
 // Posts a pull request's or an issue's text after the pull request text scan (retro of 6 Dec): one command in place
 // of scan-then-post, so a text that fails the scan never reaches GitHub. Ogham is public (scripts/pr-text-scan.mjs).
 //
-// Usage: npm run pr-text:post -- <number> <file> [--append <heading> | --replace]
+// Usage: npm run pr-text:post -- <number> <file> [--append <heading> [--full] | --replace]
 // - Plain: the file becomes the body, unless the body on GitHub holds an appended section (a "## #<n>" heading, as
 //   `--append "#<n>"` writes, or "## Open flags") that the file does not: then it refuses and posts nothing, since the
 //   post would wipe a ticket's status (retro of encounter loop B, finding 7: a spec's text was blank for a minute at
@@ -17,6 +17,13 @@
 //   line (cut at 200 characters) into one list at the top, "## Open flags", made just before the body's first "##"
 //   or extended where it stands, each line led by the heading: "- <heading>: <flag>"; a line already there is not
 //   added twice (retro of the fixes loop, 6 Dec: #671's flags lay in its sections, out of sight).
+// - --append "#<n>" (a ticket, the form the driver uses): only a summary of the file is appended, not the whole text:
+//   its first "## " heading and the paragraph under it, a link to the ticket's comment that holds the whole text (the
+//   newest comment on #<n> holding that heading; "#<n>" itself when none does), the sections whose heading names
+//   Departures, ⚑ for Francis, Open flags, Screens affected, Pictures or Gallery, and each gallery line. The whole
+//   text is a comment on its ticket already (project instructions). Why: PR 1051's text reached 106,844 characters,
+//   read whole by the reviewer twice, the fix worker and the CI review, which quoted a stale line from it (retro of
+//   the look of the app, finding 5). --full appends the whole file, as any other heading does.
 // A missing private names list refuses too, in a cloud session or not: a post must not go out unchecked.
 // It refuses, printing the scan's findings and exiting 1, when any finding remains. It posts through `gh api` (REST,
 // the issues endpoint, which holds a pull request's body too); GraphQL is refused in this project's sessions.
@@ -27,7 +34,7 @@ import { pathToFileURL } from 'node:url';
 import { ANNOUNCE_LINE, PICTURE, announcedPictures } from './ci-redraws.mjs';
 import { formatProblem, isFooterLine, loadNames, scanText } from './pr-text-scan.mjs';
 
-const USAGE = 'Usage: npm run pr-text:post -- <number> <file> [--append <heading> | --replace]   (the file must exist)';
+const USAGE = 'Usage: npm run pr-text:post -- <number> <file> [--append <heading> [--full] | --replace]   (the file must exist)';
 
 /** The one place this script calls `gh`: its arguments, and text for its standard input. Returns its output. */
 function realGh(args, input) {
@@ -156,12 +163,60 @@ function splitFooter(text) {
  * the top, which is what gets scanned; and
  * `footer`, the body's footer lines as GitHub holds them, kept at the end (the harness adds one after each post).
  */
-function appendParts(body, heading, text) {
+function appendParts(body, heading, text, shown = text) {
   const { main, footer } = splitFooter(String(body ?? ''));
   const top = main.replace(/\n+$/, '');
-  const own = splitFooter(text).main.replace(/\n+$/, '');
+  const own = splitFooter(shown).main.replace(/\n+$/, '');
   const joined = joinGalleryLines(`${top ? `${top}\n\n` : ''}## ${heading}\n\n${own}\n`);
-  return { main: addOpenFlags(joined, heading, openFlags(own)), footer };
+  return { main: addOpenFlags(joined, heading, openFlags(splitFooter(text).main)), footer };
+}
+
+/** The sections a ticket's summary keeps (any heading below "##" whose words name one). */
+const SUMMARY_KEEPS = /Departures|⚑ for Francis|Open flags|Screens affected|Pictures|Gallery/i;
+
+/**
+ * A ticket's summary for a spec's pull request text: the file's first "## " heading and the paragraph under it, then
+ * "Full status: <link>.", then each section SUMMARY_KEEPS names (with its own sub-headings), then each gallery line
+ * outside those sections. The footer is dropped.
+ */
+export function ticketSummary(text, link) {
+  const lines = splitFooter(String(text ?? '')).main.split('\n');
+  const out = [];
+  const first = lines.findIndex((line) => /^##\s/.test(line));
+  if (first >= 0) {
+    out.push(lines[first], '');
+    let i = first + 1;
+    while (i < lines.length && lines[i].trim() === '') i += 1;
+    while (i < lines.length && lines[i].trim() !== '' && !HEADING.test(lines[i])) out.push(lines[i++]);
+    out.push('');
+  }
+  out.push(`Full status: ${link}.`, '');
+  let keep = false;
+  let level = 0;
+  lines.forEach((line, i) => {
+    const heading = /^(#{1,6})\s/.exec(line);
+    if (heading && i !== first) {
+      if (keep && heading[1].length > level) return void out.push(line);
+      level = heading[1].length;
+      keep = level > 2 && SUMMARY_KEEPS.test(line);
+      if (keep) out.push('', line);
+      return;
+    }
+    if (keep) out.push(line);
+    else if (isAnnouncing(line)) out.push('', line);
+  });
+  return `${out.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
+}
+
+/** The link to a ticket's comment holding `heading` (the newest), from `gh`; "#<n>" when none does or gh fails. */
+function statusLink(gh, ticket, heading) {
+  try {
+    const query = `[.[] | select(.body | contains(${JSON.stringify(heading)}))] | last | .html_url // ""`;
+    const url = gh(['api', `repos/{owner}/{repo}/issues/${ticket}/comments?per_page=100`, '--jq', query]).trim();
+    return /^https:\/\/\S+$/.test(url) ? `[the comment on #${ticket}](${url})` : `#${ticket}`;
+  } catch {
+    return `#${ticket}`;
+  }
 }
 
 /** The body with "## <heading>" and the file's text added before its first footer line (at its end with none). */
@@ -187,11 +242,12 @@ export function appendedSections(body) {
  */
 function parseArgs(argv) {
   const [number, file, flag, heading, ...rest] = argv;
-  if (!/^\d+$/.test(number ?? '') || !file || !existsSync(file) || rest.length > 0) return null;
+  const full = flag === '--append' && rest.length === 1 && rest[0] === '--full';
+  if (!/^\d+$/.test(number ?? '') || !file || !existsSync(file) || (rest.length > 0 && !full)) return null;
   if (flag === undefined) return { number, file, replace: false };
   if (flag === '--replace' && heading === undefined) return { number, file, replace: true };
   if (flag !== '--append' || !heading?.trim()) return null;
-  return { number, file, heading: heading.trim(), replace: false };
+  return { number, file, heading: heading.trim(), replace: false, full };
 }
 
 /**
@@ -227,7 +283,13 @@ export function run(argv, deps = {}) {
         error('Write the line as picture names or "none"; nothing was posted.');
         return 1;
       }
-      const { main, footer } = appendParts(current, args.heading, text);
+      const ticket = /^#(\d+)$/.exec(args.heading)?.[1];
+      let shown = text;
+      if (ticket && !args.full) {
+        const head = splitFooter(text).main.split('\n').find((line) => /^##\s/.test(line))?.trim();
+        shown = ticketSummary(text, head ? statusLink(gh, ticket, head) : `#${ticket}`);
+      }
+      const { main, footer } = appendParts(current, args.heading, text, shown);
       scanned = main;
       body = footer ? `${main}\n${footer}` : main;
     }

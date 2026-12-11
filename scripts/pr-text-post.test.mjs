@@ -421,6 +421,64 @@ describe('gathering the open flags at the top', () => {
     expect(JSON.parse(patches(none.calls)[0].input).body).not.toContain('## Open flags');
   });
 
+  // --append "#<n>" appends a summary: the head, a link to the ticket's comment, Departures, ⚑ and the gallery line;
+  // not the built list, tests or manual checks (retro of the look of the app, finding 5: a 106,844-character text).
+  it('appends only a summary of a ticket\'s text for a "#<n>" heading, linking the ticket\'s comment', () => {
+    const calls = [];
+    const gh = (args, input) => {
+      calls.push({ args, input });
+      if (args.includes('PATCH')) return '';
+      if (args[1].includes('/comments')) return 'https://github.com/o/r/issues/902#issuecomment-1\n';
+      return 'The loop\'s one pull request.\n';
+    };
+    const text = [
+      '## LW2 (#902): the Lantern Warden\'s roll',
+      '',
+      'Builder: Opus, medium. Branch `lw2`.',
+      '',
+      '### 1. What\'s built',
+      '- A long description of the build.',
+      '',
+      '### 5. ⚑ for Francis',
+      '1. Keep the scales?',
+      '',
+      '### 6. Manual checks',
+      '1. Open the roll.',
+      '',
+      'Gallery pictures expected to change: none',
+      '',
+      '### 7. Departures',
+      '- The roll shows its total.',
+      '',
+      '### 8. One number',
+      '1',
+    ].join('\n');
+    expect(runWith(['42', textFile(text), '--append', '#902'], { gh }).code).toBe(0);
+    const body = JSON.parse(patches(calls)[0].input).body;
+    expect(body).toContain("## #902\n\n## LW2 (#902): the Lantern Warden's roll\n\nBuilder: Opus, medium. Branch `lw2`.\n\nFull status: [the comment on #902](https://github.com/o/r/issues/902#issuecomment-1).");
+    expect(body).toContain('### 5. ⚑ for Francis\n1. Keep the scales?');
+    expect(body).toContain('Gallery pictures expected to change: none');
+    expect(body).toContain('### 7. Departures\n- The roll shows its total.');
+    expect(body).toContain('- #902: 1. Keep the scales?');
+    expect(body).not.toContain('A long description');
+    expect(body).not.toContain('Open the roll');
+    expect(body).not.toContain('One number');
+  });
+
+  // --full appends the whole text even for a "#<n>" heading; a comment that cannot be found links the ticket itself.
+  it('appends the whole text with --full, and links "#<n>" when no comment holds the heading', () => {
+    const full = fakeGh('Top.\n');
+    expect(runWith(['42', textFile(ticketWithFlags), '--append', '#902', '--full'], { gh: full.gh }).code).toBe(0);
+    expect(JSON.parse(patches(full.calls)[0].input).body).toContain('### 6. Manual checks');
+    const calls = [];
+    const gh = (args, input) => {
+      calls.push({ args, input });
+      return args.includes('PATCH') || args[1].includes('/comments') ? '' : 'Top.\n';
+    };
+    expect(runWith(['42', textFile(ticketWithFlags), '--append', '#902'], { gh }).code).toBe(0);
+    expect(JSON.parse(patches(calls)[0].input).body).toContain('Full status: #902.');
+  });
+
   // Plain mode posts the file as it is, flags and all, with no list made.
   it('leaves plain mode unchanged', () => {
     const { gh, calls } = fakeGh();
