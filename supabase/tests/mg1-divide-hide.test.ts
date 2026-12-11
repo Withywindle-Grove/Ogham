@@ -28,6 +28,12 @@
 //   Hide 4b (B5, MG-1b #1061): shutting "That it's magic" with everything told shuts only the spark: the player's copy
 //     keeps the true name, the curse, the power and the words, and no read of the player's holds the spark (the tell's
 //     line holds it, and is the GM's while the hide stands); its Undo brings back exactly the spark.
+//   Hide 4c (B6, MG-1c #1066): with the spark shut and the true name told, the spark counts as hidden, so its eye tells
+//     "That it's magic" again: the player's row holds it again, the words untouched; a second tell changes nothing; the
+//     GM's Undo of that tell takes off exactly the spark, and no read of the player's holds it.
+//   Hide 4d (B6): with the spark shut and the true name told, telling another fact (the curse) brings the spark back too
+//     (pick 6); its Undo takes off exactly those two, and no read of the player's holds either.
+//   Hide 4e (B6): an item never hidden (identified from the start) has no spark to tell, even with a fact told on it.
 //   Hide 5: only the GM hides; a player is refused, even on their own item; a fact not told changes nothing.
 //   Hide 6: a part split off before the hide keeps what was told (the hide is on one line); the line hidden loses it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -134,6 +140,7 @@ beforeAll(async () => {
           itemCategories: [
             { id: 'ring', name: 'Rings', singular: 'Ring', unidentified: true },
             { id: 'magic-arrows', name: 'Magic arrows', unidentified: true },
+            { id: 'lamp', name: 'Lamps', singular: 'Lamp' },
           ],
         },
       ],
@@ -151,6 +158,8 @@ beforeAll(async () => {
           gmOnly: ['cursed'],
         },
         { id: 'pond-arrows', name: 'Pond arrows', category: 'magic-arrows', stack: 20, appearsAs: 'Arrows', weapon: { magicBonus: 1 } },
+        // Never hidden: its category doesn't start unidentified, so it is known by name from the start.
+        { id: 'weir-lamp', name: 'Weir lamp', category: 'lamp', bonus: '+1 against the cold', gmOnly: ['bonus'] },
       ],
     }),
   );
@@ -381,6 +390,57 @@ describe('Hide a told fact again (B3; hard rule 5)', () => {
     const hide = (await eventsOf(world.gm, { target: ring.id })).find((e) => e.type === 'inventory.untell')!;
     await ok(as(world.gm, undoChange, { campaignId: world.campaignId, eventId: hide.id, authorUserId: world.gm.id }));
     expect(await lineRow(world.gm, ring.id)).toMatchObject({ name: told.name, identified: true, revealed_fields: told.revealed_fields, item_data: told.item_data });
+  });
+
+  /** The GM's newest log line of a type on a line. */
+  const newestOf = async (lineId: string, type: string) => (await eventsOf(world.gm, { target: lineId })).filter((e) => e.type === type).at(-1)!;
+
+  it("with the spark shut and the true name told, the spark's eye tells it again; a second tell changes nothing; Undo takes off exactly the spark", async () => {
+    const ring = await pack('still-ring');
+    await ok(as(world.gm, tellItem, { line: refOf(ring, wren()), fact: 'everything' }));
+    await ok(as(world.gm, untellItem, { line: refOf(ring, wren()), fact: 'magic' }));
+    const shut = await lineRow(world.gm, ring.id);
+    expect(shut.revealed_fields).not.toContain('magic');
+    // The spark counts as hidden while it is shut: the eye's tell (the built inventory.tell) shows it again.
+    await ok(as(world.gm, tellItem, { line: refOf(ring, wren()), fact: 'magic' }));
+    const row = await lineRow(world.playerA, ring.id);
+    expect([...(row.revealed_fields as string[])].sort()).toEqual([...(shut.revealed_fields as string[]), 'magic'].sort());
+    expect(row).toMatchObject({ name: 'Ring of the still pool', identified: true, item_data: shut.item_data });
+    const again = await world.gm.db.rpc('tell_item', { line: ring.id, facts: ['magic'] });
+    expect([again.error, again.data]).toEqual([null, 0]);
+    // The GM's Undo of the eye's tell takes off exactly the spark.
+    const tell = await newestOf(ring.id, 'inventory.tell');
+    await ok(as(world.gm, undoChange, { campaignId: world.campaignId, eventId: tell.id, authorUserId: world.gm.id }));
+    expect(await lineRow(world.gm, ring.id)).toMatchObject({ name: shut.name, identified: true, revealed_fields: shut.revealed_fields, item_data: shut.item_data });
+    expect(await playerSees(world.playerA, ring.id)).not.toMatch(/"magic"/);
+  });
+
+  it('with the spark shut and the true name told, telling the curse brings the spark back too; Undo takes off exactly those two', async () => {
+    const ring = await pack('still-ring');
+    await ok(as(world.gm, tellItem, { line: refOf(ring, wren()), fact: 'name' }));
+    await ok(as(world.gm, untellItem, { line: refOf(ring, wren()), fact: 'magic' }));
+    const shut = await lineRow(world.gm, ring.id);
+    expect(shut).toMatchObject({ name: 'Ring of the still pool', identified: true, revealed_fields: ['name'] });
+    await ok(as(world.gm, tellItem, { line: refOf(ring, wren()), fact: 'cursed' }));
+    const row = await lineRow(world.playerA, ring.id);
+    expect([...(row.revealed_fields as string[])].sort()).toEqual(['cursed', 'magic', 'name']);
+    expect(row.item_data).toMatchObject({ cursed: true });
+    const tell = await newestOf(ring.id, 'inventory.tell');
+    await ok(as(world.gm, undoChange, { campaignId: world.campaignId, eventId: tell.id, authorUserId: world.gm.id }));
+    expect(await lineRow(world.gm, ring.id)).toMatchObject({ name: shut.name, identified: true, revealed_fields: ['name'], item_data: shut.item_data });
+    const seen = await playerSees(world.playerA, ring.id);
+    expect(seen).not.toMatch(/"magic"/);
+    expect(seen).not.toMatch(/"cursed"/);
+  });
+
+  it('an item never hidden has no spark to tell, even with a fact told on it', async () => {
+    const lamp = await pack('weir-lamp');
+    expect(await lineRow(world.gm, lamp.id)).toMatchObject({ name: 'Weir lamp', identified: true, revealed_fields: [] });
+    await ok(as(world.gm, tellItem, { line: refOf(lamp, wren()), fact: 'bonus' }));
+    expect(await lineRow(world.gm, lamp.id)).toMatchObject({ revealed_fields: ['bonus'], item_data: { bonus: '+1 against the cold' } });
+    const spark = await world.gm.db.rpc('tell_item', { line: lamp.id, facts: ['magic'] });
+    expect([spark.error, spark.data]).toEqual([null, 0]);
+    expect((await lineRow(world.gm, lamp.id)).revealed_fields).toEqual(['bonus']);
   });
 
   it('hiding "everything" after everything was told makes the line its face again, charges hidden with the uses counted', async () => {
