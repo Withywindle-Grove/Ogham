@@ -337,4 +337,125 @@ describe('statuses on characters', () => {
   });
 });
 
+// KG-4 (#970; spec docs/specs/keep-pack-gaps.md, "Secret conditions: the screens (page 83)"; frames 83-2, 83-P1;
+// rulings kpg-5, kpg-6, P-3): a status from a secret condition on a player's device. Invented: "Fen lure", which
+// players see as "Restless".
+describe("a secret condition's status, as players see it (KG-4)", () => {
+  const FEN_LURE = {
+    id: 'fen-lure',
+    name: 'Fen lure',
+    appearsAs: 'Restless',
+    notes: 'Must follow the marsh lights at night.',
+    tone: 'harm',
+    duration: { value: 3, unit: 'turn' },
+    levels: [{ id: 'uneasy', name: 'Uneasy' }, { id: 'drawn', name: 'Drawn to the water' }],
+    gmOnly: ['name', 'notes', 'duration', 'levels'],
+  };
+
+  /** The GM puts "Fen lure" on Wren, as + Status does, for 3 turns. */
+  async function putOnFenLure(t: ReturnType<typeof table>, over: Record<string, unknown> = {}) {
+    const data = { ...FEN_LURE, ...over };
+    world.tables.library_entries.push({ id: 'entry-fen-lure', pack_id: 'pack-fen', kind: 'condition', pack_entry_id: 'fen-lure', name: 'Fen lure', data });
+    const { runCommand } = await import('../core/commands.ts');
+    const { createAppRegistry } = await import('./commandRegistry.ts');
+    const { addStatus, readCondition } = await import('../modules/expedition/statusPlay.ts');
+    world.signInAs(t.gm);
+    const wren = { id: t.wren, campaignId: t.campaign, ownerUserId: t.sam };
+    const condition = readCondition('fen-lure', data)!;
+    expect(
+      await runCommand(createAppRegistry(), world.db, t.users.gm, addStatus, {
+        target: { campaignId: t.campaign, characters: [wren], secret: false },
+        status: { name: condition.name, condition, timer: { seconds: 3 * TURN, unit: 'turn' }, secret: false },
+      }),
+    ).toMatchObject({ ok: true });
+  }
+
+  // Purpose: the stand-in keeps the database's split (#968): the row holds only what players read, the truth is the GM's.
+  it('the status row holds only the readable parts; the truth is in the GM-only table', async () => {
+    const t = table();
+    await putOnFenLure(t);
+    expect(statusesOn(t.wren)).toEqual([expect.objectContaining({ name: 'Restless', condition_id: null, note: null, tone: 'harm', secret: true, ends_at: null, levels: [{}, {}], level: 0 })]);
+    world.signInAs(t.sam);
+    expect((await world.db.from('status_hidden_parts').select('*').eq('campaign_id', t.campaign)).data).toEqual([]);
+    expect((await world.db.from('library_entries').select('*').eq('pack_entry_id', 'fen-lure')).data).toEqual([]);
+    world.signInAs(t.gm);
+    expect((await world.db.from('status_hidden_parts').select('*').eq('campaign_id', t.campaign)).data).toEqual([expect.objectContaining({ name: 'Fen lure', condition_id: 'fen-lure', players_name: 'Restless' })]);
+  });
+
+  // Purpose: the player's card and sheet show the name players see, no effect line and no time words, and nothing
+  // says something is hidden (83-2, P-3); the true name is nowhere on the screen.
+  it("the player's sheet: the name players see, no effect line, no time words", async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    const row = await within(card).findByRole('button', { name: 'Restless, active. Details' });
+    expect(row.textContent).not.toMatch(/left|hidden|GM|lasts|ends/i);
+    await user.click(row);
+    const sheet = await screen.findByRole('dialog', { name: 'Restless' });
+    expect(within(sheet).getByText('Wren')).toBeTruthy();
+    expect(within(sheet).queryByText(/marsh lights/)).toBeNull();
+    expect(within(sheet).queryByText(/turns? left|time hidden|Only the GM|Ends when|Ends in|Ends after|Lasts/i)).toBeNull();
+    // The levels' count stays; their names are kept.
+    expect(within(sheet).getByText('Restless, level 1 of 2')).toBeTruthy();
+    expect(within(sheet).queryByRole('list', { name: 'Levels, in order' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Fen lure|Uneasy|Drawn to the water|marsh lights/);
+  });
+
+  // Purpose: the ring keeps the condition's own look (kpg-5): its tone's colour, and with no symbol the first letter
+  // of the name players see; with a symbol, that symbol.
+  it("the ring: the condition's colour, and the letter of the name players see", async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    await user.click(await within(card).findByRole('button', { name: 'Restless, active. Details' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Restless' });
+    const mark = sheet.querySelector('.status-ring__mark')!;
+    expect(mark.getAttribute('data-tone')).toBe('harm');
+    expect(mark.querySelector('.status-ring__letter')?.textContent).toBe('R');
+  });
+
+  // Purpose: every player who sees the wearer's statuses sees the same readable parts (kpg-6): Jo in the marching order.
+  it('another player sees the same', async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'jo');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    expect(await within(card).findByRole('button', { name: 'Restless, active. Details' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Fen lure|marsh lights/);
+  });
+
+  // Purpose: a part the pack does not keep secret shows to players as any status's (the effect and the length here).
+  it('a part not secret shows as before', async () => {
+    const t = table();
+    await putOnFenLure(t, { gmOnly: ['name'], levels: undefined });
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    const row = await within(card).findByRole('button', { name: 'Restless, 3 turns left. Must follow the marsh lights at night.. Details' });
+    expect(within(row).getByText('3 turns left')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Fen lure/);
+  });
+
+  // Purpose: a condition with no secret part is put on and shown exactly as before (its own name and condition).
+  it('a condition with no secret part shows exactly as before', async () => {
+    const t = table();
+    await putOnFenLure(t, { gmOnly: undefined });
+    expect(statusesOn(t.wren)).toEqual([expect.objectContaining({ name: 'Fen lure', condition_id: 'fen-lure', secret: false })]);
+    expect(statusesOn(t.wren)[0]).not.toHaveProperty('tone');
+    expect(world.tables.status_hidden_parts).toEqual([]);
+    marching(t, 'sam');
+    // Its first level's name, as any status with levels.
+    expect(await screen.findByRole('button', { name: 'Wren, Uneasy. Details' })).toBeTruthy();
+  });
+});
+
 // Rest (DG5) became the shared rest flow at the M5 gate (B5): src/app/restFlow.test.tsx.
