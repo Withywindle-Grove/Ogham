@@ -3490,8 +3490,8 @@ export function createFakeDb(): FakeWorld {
       changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, String(l.category)) } : {}) }, tag);
       return { data: null, error: null };
     },
-    // Like public.untell_item (MG-1, B3; …_mg1_1031_divide_and_hide_again.sql), in short: the GM takes told facts off
-    // the line ("magic" or "everything": every told one), and what each tell laid on the copy comes off it again (the
+    // Like public.untell_item (MG-1, B3; MG-1b, B5; …_mg1b_1061_shut_spark_only.sql), in short: the GM takes told facts
+    // off the line ("everything": every told one; "magic": only the spark), and what each tell laid on the copy comes off it again (the
     // stand-in has no item face, so a key comes off unless the entry's visible part holds it). Not told: nothing changes.
     untell_item: (args, tag) => {
       const l = tables.inventory_lines.find((x) => x.id === args.line);
@@ -3499,7 +3499,7 @@ export function createFakeDb(): FakeWorld {
       if (isStale(l, args.seen_version)) return staleResult;
       const asked = Array.isArray(args.facts) ? (args.facts as string[]) : [];
       const told = (l.revealed_fields as string[] | undefined) ?? [];
-      const hiding = asked.includes('everything') || (asked.includes('magic') && told.includes('magic')) ? [...told] : told.filter((f) => asked.includes(f));
+      const hiding = asked.includes('everything') ? [...told] : told.filter((f) => asked.includes(f));
       if (hiding.length === 0) return { data: 0, error: null };
       const entry = entryOfLine(l);
       if (!entry) return raised("Its setting rules are gone, so what was told can't be hidden again.");
