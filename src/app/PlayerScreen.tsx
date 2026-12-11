@@ -61,6 +61,7 @@ import { useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } 
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { usePartyXp } from './usePartyXp.ts';
+import { useLastShare } from './useLastShare.ts';
 import { useXpGivenToast } from './ShareXp.tsx';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
@@ -371,6 +372,8 @@ export function PlayerScreen({
   // Party XP for the level block's row (LU3, 75-A1): the campaign's lines, read again with the log, only while the Player tab shows.
   const partyXpVersion = usePartyXpVersion();
   const partyXp = usePartyXp(db, tab === 'player' ? campaign.id : null, setting, storeLines, { xpVersion: partyXpVersion, logVersion, readAgain });
+  // Last share-out (LU13, lu-37; 86-C1): this character's last share, read again with a log line about party XP.
+  const lastShare = useLastShare(db, tab === 'player' ? character.id : null, character.name, setting, { xpVersion: partyXpVersion, readAgain });
   const failed = !opened && (settingRead === 'failed' || playFailed);
   const opening = !opened && !failed && (settingRead === 'reading' || play === null || sheetPhase === 'opening' || !packRead);
   // Opened once every read is in: kept from then on (set while rendering, React's way to adjust state to what changed).
@@ -783,6 +786,7 @@ export function PlayerScreen({
               pins={sheetPins}
               stored={storedSheet}
               partyXp={partyXp}
+              lastShare={lastShare}
             />
           </TabPopUps>
           </div>

@@ -10,7 +10,7 @@
 // These are the commands' thin shells: each is the GM's alone and calls its database function. What feeds them, the
 // split and the screens are the later tickets' (LU3 to LU6). xp.shareOut declares the row it wrote (`wrote`, for its
 // toast's Undo; LU4), with its case in src/testing/answeredRows/; the others gain one with their toast.
-import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { Json } from '../../core/database.types.ts';
 
@@ -50,6 +50,11 @@ export interface XpShareParts {
   bonuses?: { name: string; amount: number }[];
   capLost?: number;
   trainingLost?: number;
+  /**
+   * The day and place it was given out, in words ("Day 14, in Brindle"; LU13, lu-37), for the player's Last share-out
+   * row. Absent on a record made before LU13: the row then has no line under it.
+   */
+  when?: string;
 }
 
 /** One character's record of one share-out. */
@@ -141,6 +146,8 @@ export const addToPartyXp = defineCommand({
   name: 'xp.addToParty',
   target: (input: NewLine) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // Its toast's Undo (LU13, the foes' XP at a card's close): the line it made, taken out by the Undo.
+  wrote: (_input, line: PartyXpLine) => ({ table: 'party_xp_lines', id: line.id }),
   run: (db, _user, input) => addLine(db, input),
 });
 
@@ -181,6 +188,10 @@ export const shareOutPartyXp = defineCommand({
   // Its toast's Undo (LU4): the first record it wrote; the Undo takes the whole request back.
   wrote: (_input, shares: XpShare[]) => (shares[0] ? { table: 'xp_shares', id: shares[0].id } : null),
   run: async (db, _user, input): Promise<CommandResult<XpShare[]>> => {
+    // The day and place (LU13): words or nothing; the database reads none of the parts, so the shape is checked here.
+    if (input.shares.some((share) => share.parts.when !== undefined && (typeof share.parts.when !== 'string' || share.parts.when.length > SHARE_WHEN_MAX))) {
+      return failed("The share-out's day and place must be words of 120 characters or fewer.");
+    }
     const { data, error } = await db.rpc('share_out_party_xp', {
       campaign: input.campaignId,
       lines: input.lineIds,
@@ -247,6 +258,20 @@ export async function loadShareActors(db: Db, campaignId: string): Promise<Recor
     .eq('status', 'active')
     .order('created_at');
   return error ? null : ((data ?? []) as Record<string, unknown>[]);
+}
+
+/** The longest day and place a share-out record keeps (`XpShareParts.when`). */
+export const SHARE_WHEN_MAX = 120;
+
+/**
+ * A character's last share-out record not undone (LU13, lu-37: the Player tab's Last share-out row); null before the
+ * first, 'unread' when it can't be read.
+ */
+export async function loadLastShare(db: Db, actorId: string): Promise<XpShare | null | 'unread'> {
+  const { data, error } = await db.from('xp_shares').select('*').eq('actor_id', actorId).eq('undone', false).order('created_at', { ascending: false }).limit(1);
+  if (error) return 'unread';
+  const row = (data ?? [])[0];
+  return isRecord(row) ? toXpShare(row) : null;
 }
 
 /** A character's newest share-out record made after `since` (the player's "+N XP", LU4); null with none or unread. */

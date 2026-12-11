@@ -2156,6 +2156,21 @@ if (p1Page && p1Head) {
       identified: true, appears_as: '', noticed: '', revealed_fields: [], created_at: '2026-12-11T05:00:00Z',
     });
   }
+  // &lastShare=1|messy (LU13, #1090; page 86, 86-C1 to C4, P2, P3): the character's last share-out, +77 on Day 14 in
+  // Brindle (with &partyXp=1, under Party XP, 86-C1; alone, Party XP at 0, 86-C2); `messy` (86-C4): +1,248,820 with a long
+  // day and place. Invented names.
+  const lastShareFlag = new URLSearchParams(window.location.search).get('lastShare');
+  if (lastShareFlag === '1' || lastShareFlag === 'messy') {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const messy = lastShareFlag === 'messy';
+    world.tables.xp_shares.push({
+      id: 'p1-share-1', campaign_id: actor.campaign_id, share_out: 'p1-share-out-1', actor_id: p1Id, given: messy ? 1248820 : 77,
+      parts: messy
+        ? { sources: [{ source: 'foes', amount: 1248750 }, { source: 'treasure', amount: 70 }], bonuses: [], capLost: 0, trainingLost: 0, when: '3 Reedmonth, spring, in Brindle-under-the-Long-Reed-Marches' }
+        : { sources: [{ source: 'foes', amount: 70 }], bonuses: [{ name: 'Prime requisite', amount: 7 }], capLost: 0, trainingLost: 0, when: 'Day 14, in Brindle' },
+      undone: false, version: 1, created_by: gm, created_at: '2026-12-11T06:00:00Z', updated_at: '2026-12-11T06:00:00Z',
+    });
+  }
   // &light=error: the character's own light can't be read (⚑ 6 of plan light-tap, B; page 37, 37C), as when offline.
   if (new URLSearchParams(window.location.search).get('light') === 'error') {
     const stand = world.db as unknown as { from: (table: string) => unknown };
@@ -2891,6 +2906,34 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         await runCommand(registry, world.db, asGm, answerSurprise, { ...step, answer: 'both' });
         await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'tie' });
       }
+    }
+  }
+  // &foesXp=1|messy with &encounter=after (LU13, #1090; page 86, 86-A1 to A4, P1): the bog lurker gives 35 XP each, and
+  // the setting's words on which endings pay, with their page; `messy` (86-A4): the lurkers at "1d4", 999 of a 45-letter
+  // foe at 1,250 each, and a foe with no XP in the pack. Invented names.
+  const foesXpFlag = new URLSearchParams(window.location.search).get('foesXp');
+  if (started.data && encounterFlag === 'after' && (foesXpFlag === '1' || foesXpFlag === 'messy')) {
+    const lurker = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-lurker')!;
+    lurker.data = { ...(lurker.data as Record<string, unknown>), xp: 35 };
+    world.tables.library_entries.push({
+      id: 'entry-fen-foes-xp', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-foes-xp', name: 'Fen foes XP',
+      data: {
+        id: 'fen-foes-xp', name: 'Fen foes XP',
+        xp: { sources: [{ id: 'foes', note: 'Foes slain, driven off or outwitted are worth their experience. Foes the party flees from are worth nothing.' }] },
+        levelUp: { gates: [{ kind: 'place', note: 'Experience is given out back in safety.', source: 'p. 31' }] },
+      },
+    });
+    if (foesXpFlag === 'messy') {
+      world.tables.library_entries.push(
+        { id: 'entry-reed-loop-finch', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-finch', name: 'Bartholomew Reedwater-Finch of the Lower Fens', data: { id: 'reed-loop-finch', name: 'Bartholomew Reedwater-Finch of the Lower Fens', fields: { XP: '1,250' } } },
+        { id: 'entry-reed-loop-sedge', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-sedge', name: 'Mother Sedge', data: { id: 'reed-loop-sedge', name: 'Mother Sedge', fields: { AC: '9' } } },
+      );
+      const harbour = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-harbour')!;
+      const data = harbour.data as { rows: Record<string, unknown>[] };
+      harbour.data = {
+        ...data,
+        rows: data.rows.map((r, i) => (i === 1 ? { ...r, statBlockIds: [{ statBlockId: 'reed-loop-lurker', count: '1d4' }, { statBlockId: 'reed-loop-finch', count: 999 }, { statBlockId: 'reed-loop-sedge', count: 1 }] } : r)),
+      };
     }
   }
   // &asks=1|long (TC13 piece B; TW8g): Wren's asks waiting for the GM in "Waiting for you", each on "?": the eel trap

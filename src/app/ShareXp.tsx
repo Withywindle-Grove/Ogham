@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Command } from '../core/commands.ts';
 import type { ChangeTarget } from '../core/undo.ts';
 import type { Db } from '../core/supabase.ts';
-import { addToPartyXp, loadNewestShare, loadPartyXpLines, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
+import { addToPartyXp, loadNewestShare, loadPartyXpLines, SHARE_WHEN_MAX, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
 import { partyXpOf, standingLine, type PartyXpView } from '../modules/characters/partyXpRead.ts';
 import { sharesOf, splitOf } from '../modules/characters/split.ts';
 import { xpRulesOf, xpSourcesOf } from '../modules/library/levelUpRules.ts';
@@ -63,6 +63,7 @@ export function ShareXpRow({
   setting,
   safe,
   whoWent,
+  when = null,
   run,
   undo,
 }: {
@@ -72,6 +73,8 @@ export function ShareXpRow({
   /** In a safe place?: Yes, No, or not answered yet. */
   safe: boolean | null;
   whoWent: readonly string[];
+  /** The day and place in words ("Day 14, in Brindle"), kept on each record for the player's Last share-out (LU13). */
+  when?: string | null;
   run: RunCommand;
   undo: (type: string, on: ChangeTarget | null) => void;
 }) {
@@ -93,6 +96,7 @@ export function ShareXpRow({
           lines={lines.filter(standingLine)}
           view={view}
           whoWent={whoWent}
+          when={when}
           run={async (command, input) => {
             const done = await run(command, input);
             reread();
@@ -117,6 +121,7 @@ function ShareXpSheet({
   lines,
   view,
   whoWent,
+  when,
   run,
   undo,
   onClose,
@@ -127,6 +132,7 @@ function ShareXpSheet({
   lines: PartyXpLine[];
   view: PartyXpView;
   whoWent: readonly string[];
+  when: string | null;
   run: RunCommand;
   undo: (type: string, on: ChangeTarget | null) => void;
   onClose: () => void;
@@ -153,7 +159,8 @@ function ShareXpSheet({
   const split = splitOf({ total: view.total, people, rules, kept });
 
   async function giveOut() {
-    const shares = sharesOf(split, lines);
+    // Each record keeps the day and place it was given out (LU13, lu-37), for the player's Last share-out row.
+    const shares = sharesOf(split, lines).map((share) => (when ? { ...share, parts: { ...share.parts, when: when.slice(0, SHARE_WHEN_MAX) } } : share));
     const done = await run(shareOutPartyXp, { campaignId, lineIds: lines.map((l) => l.id), shares });
     if (!done) return;
     onClose();

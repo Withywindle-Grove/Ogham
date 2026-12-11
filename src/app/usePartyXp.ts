@@ -12,7 +12,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
 
 /** The name of the pack whose rules set gives the place gate, else the top one that says anything about XP. */
-function xpPackName(setting: CampaignSetting): string {
+export function xpPackName(setting: CampaignSetting): string {
   const sets = setting.rulesSetsByPack ?? [];
   const says = (rules: Record<string, unknown>) => rules.xp !== undefined || rules.levelUp !== undefined;
   const top = [...sets].reverse().find((s) => says(s.rules));

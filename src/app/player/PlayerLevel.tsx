@@ -4,6 +4,8 @@ import { BreakdownSheet } from '../../ui/BreakdownSheet.tsx';
 import { BookTable } from '../../ui/creation.tsx';
 import { ListRow, RowList } from '../../ui/parts.tsx';
 import type { LevelFigures } from '../CharacterSheet.tsx';
+import { WhereFromPopUp } from '../SharePartyXp.tsx';
+import type { LastShare } from '../useLastShare.ts';
 import './PartyXp.css';
 
 /**
@@ -11,8 +13,8 @@ import './PartyXp.css';
  * over the level's figures (`SheetParts.level`) and this draws them as `PlayerLevelBlock` below (C3), so the shared
  * sheet imports nothing from the Player screen (the cloud review of #909).
  */
-export function PlayerLevel({ part, partyXp = null }: { part: LevelFigures | null | undefined; partyXp?: PartyXpPart | null }) {
-  return part ? <PlayerLevelBlock {...part} partyXp={partyXp} /> : null;
+export function PlayerLevel({ part, partyXp = null, lastShare = null }: { part: LevelFigures | null | undefined; partyXp?: PartyXpPart | null; lastShare?: LastShare | null }) {
+  return part ? <PlayerLevelBlock {...part} partyXp={partyXp} lastShare={lastShare} /> : null;
 }
 
 /** A figure with its thousands marked: "99,999". */
@@ -66,6 +68,7 @@ export function PlayerLevelBlock({
   onOpen,
   formSwitch = null,
   partyXp = null,
+  lastShare = null,
 }: {
   /** The class's name as the sheet shows it; '' for none. */
   className: string;
@@ -80,8 +83,11 @@ export function PlayerLevelBlock({
   formSwitch?: ReactNode;
   /** Party XP (LU3, 75-A1): its row under the experience, hidden while it is 0; null or absent, none. */
   partyXp?: PartyXpPart | null;
+  /** Last share-out (LU13, lu-37; 86-C1, C2): its row under Party XP, shown while Party XP is 0; null or absent, none. */
+  lastShare?: LastShare | null;
 }) {
   const [partyOpen, setPartyOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const party = partyXp && partyXp.view.total > 0 ? partyXp : null;
   // A fraction that isn't a number draws no bar (never `NaN%`).
   const title = levelTitle(className, level);
@@ -114,9 +120,19 @@ export function PlayerLevelBlock({
             onOpen={() => setPartyOpen(true)}
           />
         )}
+        {/* Last share-out (LU13, lu-37; 86-C1): the character's last share, opening where it came from (LU5, 75-B3). */}
+        {lastShare && (
+          <ListRow
+            title={`Last share-out, +${xpNumber(lastShare.given)}`}
+            sub={lastShare.when ?? undefined}
+            openLabel={`Last share-out, plus ${xpNumber(lastShare.given)}: where it came from`}
+            onOpen={() => setShareOpen(true)}
+          />
+        )}
       </RowList>
       {formSwitch}
       {party && partyOpen && <PartyXpSheet part={party} onClose={() => setPartyOpen(false)} />}
+      {lastShare && shareOpen && <WhereFromPopUp name={lastShare.name} given={lastShare.given} read={lastShare.read} onClose={() => setShareOpen(false)} />}
     </section>
   );
 }
