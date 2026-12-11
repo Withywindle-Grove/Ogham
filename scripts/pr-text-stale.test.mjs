@@ -40,6 +40,12 @@ describe('the stale pull request text check', () => {
     expect(staleNames(text, has)).toEqual(['registerOlderKind']);
   });
 
+  // Each code-shaped part of a dotted name is read, so a renamed first part is listed too.
+  it('reads each part of a dotted name', () => {
+    const { has } = repo();
+    expect(staleNames('Called as `oldRegistry.registerKind()`.', has)).toEqual(['oldRegistry']);
+  });
+
   // A path whose top folder is in the repository but whose file is not is listed; a notes-repository path is not read.
   it('lists a missing path in the repository and skips a path outside its top folders', () => {
     const { has } = repo();

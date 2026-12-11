@@ -3,8 +3,11 @@
 // The git hooks call it (docs/testing.md, Git hooks):
 //   node scripts/checked-tree.mjs start            pre-commit, first: clears the last record; prints the tree about to
 //                                                  be committed (`git write-tree`) when the working folder matches it
-//                                                  (no unstaged change to a tracked file, no untracked file but
-//                                                  Markdown), else nothing: a check run on other files proves nothing
+//                                                  (no unstaged change to a tracked file, no untracked file but a
+//                                                  Markdown note at the top, such as pr-text.md), else nothing, with
+//                                                  one line on stderr saying why: a check run on other files proves
+//                                                  nothing (docs:check reads untracked Markdown in folders, review of
+//                                                  #1114, finding 1)
 //   node scripts/checked-tree.mjs record <tree>    pre-commit, after the full check passed: keeps the tree for commit-msg
 //   node scripts/checked-tree.mjs merging          pre-commit: prints the commit being merged, when this is a merge of
 //                                                  one commit, else nothing. After a conflict it is MERGE_HEAD; but git
@@ -45,9 +48,12 @@ export function withoutTrailer(message) {
     .join('\n');
 }
 
-/** Untracked paths (from `git ls-files --others --exclude-standard`) that a check could read: all but Markdown. */
+/**
+ * Untracked paths (from `git ls-files --others --exclude-standard`) that a check could read: all but a Markdown note
+ * at the top of the worktree. docs:check reads untracked Markdown in folders and tests its links on disk.
+ */
 export function untrackedThatCount(paths) {
-  return paths.filter((path) => path && !/\.md$/i.test(path));
+  return paths.filter((path) => path && !/^[^/]+\.md$/i.test(path));
 }
 
 function start() {
@@ -57,6 +63,10 @@ function start() {
   const clean = gitOk('diff', '--quiet') !== null;
   const untracked = untrackedThatCount((gitOk('ls-files', '--others', '--exclude-standard') ?? 'x').split('\n'));
   if (clean && untracked.length === 0) console.log(tree);
+  else
+    console.error(
+      `No Checked-tree trailer for this commit: ${clean ? `an untracked file (${untracked[0]})` : 'an unstaged change'} took part in its check. A merge of it will run the full check.`,
+    );
   return 0;
 }
 

@@ -4,8 +4,10 @@
 //
 // Usage: npm run pr-text:stale -- <pr> [--notes <folder>] [--ref <commit>]
 // - Lists each backticked code name in the pull request's text that the branch's head no longer holds:
-//   an identifier (camelCase, PascalCase with an inner capital, or with `_`, or written as a call; of `a.b`, the last
-//   part) that `git grep -w` cannot find outside Markdown files, and a file path that is not there. A path counts when its first folder is one at the
+//   an identifier (camelCase, PascalCase with an inner capital, or with `_`, or written as a call; of `a.b`, each
+//   part) that `git grep -w` cannot find in code (outside docs/, Markdown, pictures and this check's own files), and a
+//   file path that is not there. Known misses: a name some other code file still holds (a comment), and a path git
+//   ignores or a bare output file name, listed as gone. A path counts when its first folder is one at the
 //   top of the repository (so a notes-repository path such as `scratch/…` is not read), or when it is a bare file
 //   name with a code ending (`.mjs`, `.ts`, `.tsx`, …), looked for anywhere. Fenced code blocks and spans holding
 //   spaces, `<`, `*` or `{` are not read.
@@ -23,6 +25,8 @@ import { githubRepo } from './tip-green.mjs';
 
 const CODE_ENDINGS = /\.(mjs|cjs|js|mts|ts|tsx|jsx|sql|sh|css|json|py|ya?ml)$/i;
 const ANY_ENDING = /\.[A-Za-z0-9]{1,5}$/;
+/** Where an identifier is looked for: code, not the docs, Markdown, pictures or this check's own files. */
+const CODE_ONLY = [':!docs/', ':!*.md', ':!*.png', ':!*.jpg', ':!*.webp', ':!scripts/pr-text-stale.mjs', ':!scripts/pr-text-stale.test.mjs'];
 
 /** The backticked spans of a Markdown text, fenced code blocks left out. */
 export function backticked(markdown) {
@@ -30,7 +34,10 @@ export function backticked(markdown) {
   return [...withoutFences.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].trim());
 }
 
-/** A span read as a code name: { kind: 'identifier' | 'path' | 'file', name }, or null when it is neither. */
+/**
+ * A span read as a code name: { kind: 'identifier' | 'path' | 'file', name }, or null when it is neither. A dotted
+ * name (`a.bCall`) gives a list: each part that looks like code, so a rename of any part is seen.
+ */
 export function codeName(span) {
   const call = /^([A-Za-z_][\w.]*)\(.*\)$/.exec(span);
   const plain = call ? `${call[1]}()` : span;
@@ -38,8 +45,13 @@ export function codeName(span) {
   const bare = plain.replace(/:\d+(-\d+)?$/, '');
   const called = bare.endsWith('()');
   const dotted = called ? bare.slice(0, -2) : bare;
-  // `registry.registerOlderKind`: the last part is the name a rename changes.
-  const name = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$/.test(dotted) && !CODE_ENDINGS.test(dotted) ? dotted.split('.').pop() : dotted;
+  // `registry.registerKind`: each part is read; the result is the first that looks like code.
+  if (/^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$/.test(dotted) && !CODE_ENDINGS.test(dotted)) {
+    const words = dotted.split('.');
+    const parts = words.map((part, i) => codeName(called && i === words.length - 1 ? `${part}()` : part)).filter(Boolean);
+    return parts.length ? parts : null;
+  }
+  const name = dotted;
   if (/^[A-Za-z_][\w]*$/.test(name)) {
     const looksLikeCode = called || /[a-z][A-Z]/.test(name) || /\w_\w/.test(name);
     return looksLikeCode && name.length >= 4 ? { kind: 'identifier', name } : null;
@@ -57,10 +69,11 @@ export function staleNames(markdown, has) {
   const seen = new Set();
   const stale = [];
   for (const span of backticked(markdown)) {
-    const code = codeName(span);
-    if (!code || seen.has(code.name)) continue;
-    seen.add(code.name);
-    if (has(code) === false) stale.push(code.name);
+    for (const code of [codeName(span) ?? []].flat()) {
+      if (seen.has(code.name)) continue;
+      seen.add(code.name);
+      if (has(code) === false) stale.push(code.name);
+    }
   }
   return stale;
 }
@@ -89,8 +102,9 @@ export function gitHas(ref, cwd, env = process.env) {
   const folders = new Set(files.flatMap((file) => file.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))));
   const fileSet = new Set(files);
   return (code) => {
-    // Code only: the docs and notes can name an old name on purpose (a 09 line about the rename).
-    if (code.kind === 'identifier') return run('grep', '-q', '-w', '-F', '-e', code.name, ref, '--', ':!*.md').status === 0;
+    // Code only: the docs can name an old name on purpose (a 09 line about the rename), this check's own files hold an
+    // example, and docs/ holds most of the repository's 360 MB of pictures (review of #1114, findings 3 and 4).
+    if (code.kind === 'identifier') return run('grep', '-q', '-w', '-F', '-e', code.name, ref, '--', ...CODE_ONLY).status === 0;
     if (code.kind === 'file') return files.some((file) => file === code.name || file.endsWith(`/${code.name}`));
     if (!top.has(code.name.split('/')[0])) return null;
     return fileSet.has(code.name) || folders.has(code.name);
@@ -135,7 +149,8 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
   if (opts.notes) {
     try {
       const folder = resolve(cwd, opts.notes);
-      notes = missingNotes(text, readdirSync(folder).map((name) => ({ name, text: readFileSync(join(folder, name), 'utf8') })));
+      const names = readdirSync(folder).filter((name) => /^pr-text-.+\.md$/.test(name));
+      notes = missingNotes(text, names.map((name) => ({ name, text: readFileSync(join(folder, name), 'utf8') })));
     } catch (error) {
       log(`Not checked: the notes folder could not be read (${error.message}).`);
       return 2;

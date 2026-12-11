@@ -23,6 +23,9 @@ if [ "$(node scripts/docs-only.mjs --staged)" = "docs" ]; then
   npm run docs:check || { echo "Nothing was committed: npm run docs:check failed. Fix what it names above, then commit again."; exit 1; }
 elif node scripts/checked-tree.mjs known; then
   echo "Full check skipped: this merge's tree is the merged tip's own, and that tip passed the full check on it (its Checked-tree trailer)."
+  # These two read the remote branches as last fetched, not only the tree, so they run again (seconds; review of #1114).
+  node scripts/migration-stamp-order.mjs && node scripts/migration-realtime-writes.mjs ||
+    { echo "Nothing was committed: a migration check failed. Fix what it names above, then merge again."; exit 1; }
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
 else
   # Tests build throwaway repositories with plain git: git's hook variables would point them at this one.
