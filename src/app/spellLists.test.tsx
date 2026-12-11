@@ -149,7 +149,7 @@ describe('Spell lists (84-H1)', () => {
     const { user, sheet } = open();
     await user.click(sheet.getByRole('button', { name: 'Murmur of moths' }));
     const spell = within(await screen.findByRole('dialog', { name: 'Murmur of moths' }));
-    expect(spell.getByText('60 ft')).toBeTruthy();
+    expect(spell.getByText((_, el) => !!el?.classList.contains('spell-sheet__facts')).textContent).toContain('Range 60 ft');
     expect(spell.queryByRole('button', { name: /^Cast/ })).toBeNull();
     await user.click(spell.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Murmur of moths' })).toBeNull();

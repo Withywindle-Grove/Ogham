@@ -126,7 +126,21 @@ export function reverseAtOf(klass: Record<string, unknown> | null | undefined): 
  */
 export function spellReverse(data: Record<string, unknown> | null, classKeys: readonly string[], at: ReverseAt): MagicTabViewRow['reverse'] {
   if (!data || forClass(data.reversible, classKeys) !== true) return null;
-  return { name: text(forClass(data.reversedName, classKeys)), at };
+  return { name: reversedForm(data, classKeys).name, at };
+}
+
+/**
+ * A reversible spell's reversed form as the pack writes it (07, a5-7): `reversed: { name, range?, duration? }`, its
+ * own figures for this class or list, `reversedName` read as `reversed.name`. Each '' where the pack writes none.
+ */
+export function reversedForm(data: Record<string, unknown>, classKeys: readonly string[]): { name: string; range: string; duration: unknown } {
+  const own = forClass(data.reversed, classKeys);
+  const reversed = isRecord(own) ? own : {};
+  return {
+    name: text(forClass(data.reversedName, classKeys)) || text(forClass(reversed.name, classKeys)),
+    range: text(forClass(reversed.range, classKeys)),
+    duration: forClass(reversed.duration, classKeys) ?? '',
+  };
 }
 
 const embersOf = (dots: readonly boolean[]): Embers | null => (dots.length === 0 ? null : { left: dots.filter((d) => !d).length, spent: dots.filter((d) => d).length });

@@ -90,13 +90,17 @@ export function PinnedSpells({
       </>
     ) : null;
 
-  function cast(b: (typeof blocks)[number]) {
+  /** `reversed`: from the sheet's two-way Cast (RC-7); `fromBlock`: the block's own Cast, which asks which way first. */
+  function cast(b: (typeof blocks)[number], reversed = false, fromBlock = false) {
     const name = choiceOf(b).name;
     const level = b.ready ? b.castLevel : null;
     if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play)));
+    // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
+    if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
     setOpen(null);
+    const way = reversed ? facts.reversedOf(choiceOf(b)) : null;
     // A glimmer's uses a day go with the cast, as the Magic tab sends them (MG3, SB-5).
-    void castNow(b.spell, level, name, b.ready ? (b.usesPerDay ?? null) : null);
+    void castNow(b.spell, level, way ? way.name || `${name}, reversed` : name, b.ready ? (b.usesPerDay ?? null) : null, !!way);
   }
 
   return (
@@ -121,7 +125,7 @@ export function PinnedSpells({
                   <span className="auth__meta pack__sub">{pinnedSpellState(b)}</span>
                 </button>
                 <div className="weapon-in-hand__actions">
-                  <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${choice.name}`} className="pack__use" onClick={() => cast(b)} />
+                  <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${choice.name}`} className="pack__use" onClick={() => cast(b, false, true)} />
                 </div>
               </div>
               <FaceLines faces={faces} stacked />
@@ -138,7 +142,8 @@ export function PinnedSpells({
           facts={facts}
           choice={choiceOf(shown)}
           spell={shown.spell}
-          onCast={shown.ready && shown.castLevel !== null ? () => cast(shown) : null}
+          onCast={shown.ready && shown.castLevel !== null ? (reversed) => cast(shown, reversed) : null}
+          staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
           onClose={() => setOpen(null)}
           onChanged={onChanged}
         />

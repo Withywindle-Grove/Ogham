@@ -99,7 +99,10 @@ describe('embers on the Magic tab’s rows (RC-5; 84-M)', () => {
     // A spell ready once has no marks (mt-4).
     expect(marks(rows.getByRole('button', { name: /^Marsh light, / }))).toEqual([]);
 
+    // Mend wounds is reversed at the cast: its row's Cast asks which way on its sheet first (RC-7; 84-F1).
     await user.click(rows.getByRole('button', { name: 'Cast Mend wounds' }));
+    const ways = within(await screen.findByRole('group', { name: 'Cast which way' }));
+    await user.click(ways.getByRole('button', { name: 'Cast Mend wounds' }));
     await waitFor(() => expect(marks(rows.getByRole('button', { name: /^Mend wounds, 1 of 2 left/ }))).toEqual(['ember', 'ring']));
   });
 
