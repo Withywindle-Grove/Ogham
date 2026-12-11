@@ -122,8 +122,12 @@ export function RulesBrowser({
   const [selected, setSelected] = useState<string | null>(initialSelected ?? null);
 
   // A player's list leaves out the entries of an article not allowed (60-5), before the stack is read: another pack's
-  // copy of one shows.
-  const entries = useMemo(() => (gm || !stack ? given : given.filter((entry) => !articleWords(entry, stack))), [given, stack, gm]);
+  // copy of one shows. Nor does it list a GM reference panel: since LR-10 (#1054, G-247) a player's device receives the
+  // panels not marked GM-only, for the equipment chapter, but no approved mockup draws them in this list (⚑ to Design).
+  const entries = useMemo(
+    () => (gm ? given : given.filter((entry) => entry.kind !== 'gmReferencePanel' && (!stack || !articleWords(entry, stack)))),
+    [given, stack, gm],
+  );
   const shown = useMemo<Shown[]>(() => {
     const listed = stack
       ? winnersOf(
