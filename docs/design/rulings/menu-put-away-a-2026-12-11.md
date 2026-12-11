@@ -12,7 +12,7 @@ Issue: #1127 (Francis, sitting C of the look of the app, frames 1, 3 and 12: "fu
 ## Approvals
 
 - Page 89, tablet landscape: pending Francis.
-- Phone and portrait tablet: no change (no column there), so nothing for Claude to approve.
+- Phone: no change (it keeps its bottom tab bar), so nothing for Claude to approve. Upright tablet: Francis approves it with the rest (it is a tablet layout).
 
 ## How it went
 
