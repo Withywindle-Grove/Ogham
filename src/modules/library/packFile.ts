@@ -315,8 +315,10 @@ export function readPackJson(fileText: string): ReadResult {
       }
       // The database hides the entry's own (top-level) fields, and one labelled custom field (`"fields.<label>"`, G-70,
       // ruled 2026-11-02): that label alone is kept from players, the rest of `fields` reaches them. Anything else in
-      // gmOnly hides nothing. One exception: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1).
-      if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false)) {
+      // gmOnly hides nothing. Two exceptions: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1), and
+      // `"gmOnly": true` on a kind kept whole from players (a GM reference panel, 07 7c-18; a table) is the right mark.
+      const wholeMark = raw.gmOnly === true && GM_WHOLE_KINDS.includes(kind);
+      if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false) && !wholeMark) {
         warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ["cursed"].`);
       } else if (Array.isArray(raw.gmOnly)) {
         const labels = isObject(raw.fields) ? Object.keys(raw.fields) : [];
