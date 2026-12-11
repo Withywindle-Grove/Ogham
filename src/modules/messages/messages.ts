@@ -221,6 +221,15 @@ export const sendMessages = defineCommand({
   },
 });
 
+/** Messages read, shown at once (DC8, #894): which, and the device's time for when. */
+export interface ReadChange {
+  messageIds: string[];
+  at: string;
+}
+
+/** The key a message is known by while a tap on it waits or goes back. */
+export const messageKey = (messageId: string): string => `message:${messageId}`;
+
 /**
  * Read (message.read): the recipient has read these. `recipient` is the app's copy of who may; the real gate is
  * public.read_messages, which marks only the caller's own unread ones and refuses anyone else.
@@ -230,6 +239,11 @@ export const readMessages = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; messageIds: string[]; recipient: boolean }) => ({ campaignId: input.campaignId, recipient: input.recipient }),
   allowed: (user: CurrentUser, target: { campaignId: string; recipient: boolean }) => isMember(user, target.campaignId) && target.recipient,
+  // Shown at once (DC8, #894): the messages read now. When is the database's (its clock); the device's time stands in.
+  change: (input) => {
+    const payload: ReadChange = { messageIds: input.messageIds, at: new Date().toISOString() };
+    return { campaignId: input.campaignId, kind: 'message.read', values: input.messageIds.map(messageKey), payload };
+  },
   run: async (db, _user, input): Promise<CommandResult<number>> => {
     const { data, error } = await db.rpc('read_messages', { message_ids: input.messageIds });
     if (error) return fromError(error);

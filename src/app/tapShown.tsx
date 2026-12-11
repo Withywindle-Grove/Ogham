@@ -57,13 +57,18 @@ export interface TapOf {
   db: Db;
   campaignId: string;
   keys: readonly string[];
+  /**
+   * The toast's Undo runs at the tap of it, though the tap still waits (story 31; review S14): for an Undo that shows at
+   * once itself (DC1's `showUndo`) and waits for the queue, so a tap that went back still reaches no earlier change.
+   */
+  undoAtOnce?: boolean;
 }
 
 /**
  * Shows a tap's toast now, before its answer (pa-4); refused or unanswered, the toast turns into the error toast in its
  * place, or a fresh one if it has gone (pst-1, pst-9), with no Undo and no Try again; a tap on something taken away
  * goes back with no toast (pst-5). The toast's Undo waits for the tap's answer and does nothing if the tap went back,
- * so it never reaches an earlier change. Gives back the tap's result. `now`: the value now, for a stale refusal.
+ * so it never reaches an earlier change (`undoAtOnce`: the Undo shows at once and waits itself). Gives back the tap's result. `now`: the value now, for a stale refusal.
  */
 export function useTapToast() {
   const swap = useToastSwap();
@@ -71,7 +76,7 @@ export function useTapToast() {
     <T,>(tap: Promise<CommandResult<T>>, toast: ToastRequest, of: TapOf, now?: (result: { reason: string; message: string }) => { reason: string; now: string | null }): Promise<CommandResult<T>> => {
       const at = Date.now();
       const undo = toast.onUndo;
-      const id = swap.show({ ...toast, ...(undo ? { onUndo: () => void tap.then((result) => result.ok && undo()) } : {}) });
+      const id = swap.show({ ...toast, ...(undo ? { onUndo: of.undoAtOnce ? undo : () => void tap.then((result) => result.ok && undo()) } : {}) });
       return tap.then((result) => {
         if (result.ok || wentBackSilently(of.db, of.campaignId, of.keys, at)) return result;
         const kind = now?.(result) ?? { reason: result.reason, now: null };
