@@ -21,6 +21,7 @@ import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readArea } from './areas.ts';
+import { closeWaitingAsks } from './moveOnAsks.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { placeTypeOf, type PackPlace } from './placeTree.ts';
@@ -654,6 +655,11 @@ export const setPlace = defineCommand({
       ? await db.rpc('set_group_place_at', { campaign: input.campaignId, group_no: input.group, place: placeId })
       : await db.rpc('set_group_place', { campaign: input.campaignId, group_no: input.group, place_name: input.name.trim() });
     if (error) return fromError(error);
+    // The group's waiting asks to move on close with the move (sl-1, SC1), as the GM's answer in a request of its own: a
+    // player's device reads no line of this move, so a part of it would give the caller a line naming no place. Undo of
+    // the move leaves them answered.
+    const closing = await closeWaitingAsks(taggedDb(db, { type: 'request.answer', level: 'simple' }), input.campaignId, input.group);
+    if (closing) return failed(`${groupWord(input.group)} moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string; place_id?: string | null } | null;
     const id = String(row?.id ?? '');
     if (!id || !row?.place_id) return ok({ id, backShown: 0 });
