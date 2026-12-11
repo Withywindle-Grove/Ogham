@@ -1,7 +1,10 @@
 // The log's record, second half (LW1b, #1086; spec log-words-trial, LW1): one row for each case label of
 // describeEntry's main switch whose first word is not character, inventory, place, town, travel, encounter, company or
 // check, in the switch's order, and one row for the fallback after the switch. Each sentence is copied as describeEntry
-// read it at the record's base (6119c5c9), never edited to pass. Invented names only (hard rule 2).
+// read it at the record's base (6119c5c9), never edited to pass, except the status.show and status.hide rows: those
+// cases came later (KG-4, #970), their rows were added when main was merged into keep-pack-gaps (ad586e9d), and their
+// sentences follow KG-4's own tests (src/core/statusShowLog.test.ts).
+// Invented names only (hard rule 2).
 import { bySam, event, gmReads, playerReads, type LogRecordRow } from './logRecordParts.ts';
 import type { LogEvent, LogNames } from '../core/events.ts';
 

@@ -32,6 +32,8 @@ export function ringView(
   status: CharacterStatus,
   book: { secrets: ReadonlyMap<string, StatusSecret>; now: number; units: TimeUnits; conditions: readonly Condition[] },
   viewer: 'gm' | 'player',
+  /** hiddenNote: false leaves ", hidden from players" off the GM's count, where the sheet says it another way. */
+  { hiddenNote = true }: { hiddenNote?: boolean } = {},
 ): RingView {
   const condition = status.conditionId ? book.conditions.find((c) => c.id === status.conditionId) : undefined;
   const base = {
@@ -53,7 +55,7 @@ export function ringView(
   if (viewer === 'player' && timer.secret && fromSecretCondition(status)) return { ...base, fraction: null, endless: false, words: '', count: null };
   // A secret timer seen by a player (or one this device doesn't hold): it has an end, but not one they get.
   if (timer.remaining === null || (timer.secret && viewer === 'player')) return { ...base, fraction: null, endless: false, words: 'time hidden', count: "Time left is the GM's" };
-  const hidden = timer.secret ? ', hidden from players' : '';
+  const hidden = timer.secret && hiddenNote ? ', hidden from players' : '';
   const left = inUnit(timer.remaining, timer.unit, book.units);
   if (!left) {
     // ⚑ 1 (proposed answer): no unit the ring can read: dashed, and the words in minutes where the clock has them.

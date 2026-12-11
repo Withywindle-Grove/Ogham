@@ -681,8 +681,9 @@ function StatusSheet({
   // KG-5 (P-5): the truth of a status from a secret condition, on the GM's own device only.
   const truth = viewer === 'gm' ? book.truths?.get(status.id) : undefined;
   // Frame 83-3: while the pack keeps its length secret, the group's row says so; the head gives the time alone.
-  const view = ringView(status, book, viewer);
-  const count = truth?.parts.includes('duration') && view.count ? view.count.replace(', hidden from players', '') : view.count;
+  // KG-5: a secret condition's secret length says it is the GM's on its eye row, so the count leaves the mark out.
+  const view = ringView(status, book, viewer, { hiddenNote: !truth?.parts.includes('duration') });
+  const count = view.count;
   const rules = statusEffect(status, book.conditions);
   const levels = status.levels;
   const at = status.level ?? 0;
@@ -727,7 +728,7 @@ function StatusSheet({
         {truth && onEye && (
           <SecretPartsGroup
             truth={truth}
-            lengthWords={(timed ? time.words?.replace(', hidden from players', '') : null) ?? conditionLengthWords(status, book.conditions, book.units) ?? time.ends}
+            lengthWords={(timed ? statusTime(status, book.secrets, book.now, book.units, viewer, { hiddenNote: false }).words : null) ?? conditionLengthWords(status, book.conditions, book.units) ?? time.ends}
             onEye={(part, showing) => onEye(truth, part, showing)}
           />
         )}
