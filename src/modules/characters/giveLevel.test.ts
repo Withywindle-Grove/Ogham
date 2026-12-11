@@ -93,4 +93,15 @@ describe('level.give (LU9, #831)', () => {
     expect(facts!.phase).toBe('downtime');
     expect(facts!.levelUpWhen).toBeNull();
   });
+
+  // Purpose (the stand-in kept to public.give_level, review of #1049, nit 4): a character out of play (benched, say,
+  // not only archived) is given no level, and nothing is kept.
+  it.fails('refuses a level for a character not in play', async () => {
+    const w = setup();
+    w.fake.tables.actors.find((a) => a.id === w.wren)!.status = 'benched';
+    const done = await runCommand(registry, w.db, w.gm, giveLevel, { character: w.character, classIndex: 0, level: 4, reason: 'At the keep’s door', gains: [1190] }, { reason: 'At the keep’s door' });
+    expect(done.ok).toBe(false);
+    expect(w.fake.tables.given_levels).toEqual([]);
+    expect(classXp(w)).toBe(5210);
+  });
 });

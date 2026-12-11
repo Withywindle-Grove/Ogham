@@ -13,7 +13,8 @@ import { runCommand } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { findLatestChange, undoLatest } from '../../core/undo.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { allowTraining, askTraining, hideMentor, markMentor, notYetTraining, showMentor, toMentor, toTraining, type MentorWords } from './levelUpData.ts';
+import { allowTraining, askTraining, hideMentor, markMentor, notYetTraining, showMentor, toMentor, toTraining, unmarkMentor, type MentorWords } from './levelUpData.ts';
+import { loadLog } from '../../core/events.ts';
 import { undoAllowedTraining } from './trainingUndo.ts';
 
 const registry = createAppRegistry();
@@ -171,6 +172,53 @@ describe('the GM’s mentors (LU10, #832)', () => {
     const shown = await runCommand(registry, w.db, w.player, showMentor, { campaignId: w.camp, person: { actorId: w.wren }, words: ORRIN });
     expect(shown.ok).toBe(false);
     expect(w.fake.tables.mentors).toEqual([]);
+  });
+
+  // Purpose (the stand-in kept to public.unmark_mentor and public.mark_mentor, review of #1049, nit 4): taking the mark
+  // off a pack's mentor the GM showed from the pack leaves it shown; a pack's person the GM marked first is no pack
+  // mentor, so taking its mark off hides it again.
+  it.fails('unmark hides only a mentor the GM marked, never one shown from the pack', async () => {
+    const w = setup();
+    w.fake.signInAs(w.gmId);
+    const read = async () => ((await w.db.from('mentors').select('*')).data ?? []).map((r) => toMentor(r as Record<string, unknown>));
+    const shownFirst = await runCommand(registry, w.db, w.gm, showMentor, { campaignId: w.camp, person: { packId: 'pack-fen', entryId: 'orrin' }, words: ORRIN });
+    if (!shownFirst.ok) throw new Error(shownFirst.message);
+    const markedToo = await runCommand(registry, w.db, w.gm, markMentor, { campaignId: w.camp, person: { packId: 'pack-fen', entryId: 'orrin' }, words: ORRIN });
+    if (!markedToo.ok) throw new Error(markedToo.message);
+    expect((await runCommand(registry, w.db, w.gm, unmarkMentor, { mentor: markedToo.value })).ok).toBe(true);
+    const sedge = { ...ORRIN, name: 'Gaffer Sedge' };
+    const markedFirst = await runCommand(registry, w.db, w.gm, markMentor, { campaignId: w.camp, person: { packId: 'pack-fen', entryId: 'sedge' }, words: sedge });
+    if (!markedFirst.ok) throw new Error(markedFirst.message);
+    const shownThen = await runCommand(registry, w.db, w.gm, showMentor, { campaignId: w.camp, person: { packId: 'pack-fen', entryId: 'sedge' }, words: sedge });
+    if (!shownThen.ok) throw new Error(shownThen.message);
+    expect((await runCommand(registry, w.db, w.gm, unmarkMentor, { mentor: shownThen.value })).ok).toBe(true);
+    w.fake.signInAs(w.playerId);
+    expect((await read()).map((m) => m.name)).toEqual(['Dame Orrin']);
+  });
+
+  // Purpose (the stand-in kept to private.log_audience_mentors and log_audience_trainings, review of #1049, nit 4;
+  // hard rule 5): a mentor's log lines are the GM's alone; a training's are its character's player's and the GM's.
+  it.fails('keeps a mentor’s log lines to the GM, and a training’s to its player', async () => {
+    const w = setup();
+    w.fake.signInAs(w.gmId);
+    const marked = await runCommand(registry, w.db, w.gm, markMentor, { campaignId: w.camp, person: { actorId: w.wren }, words: ORRIN });
+    if (!marked.ok) throw new Error(marked.message);
+    const shown = await runCommand(registry, w.db, w.gm, showMentor, { campaignId: w.camp, person: { actorId: w.wren }, words: ORRIN });
+    if (!shown.ok) throw new Error(shown.message);
+    w.fake.signInAs(w.playerId);
+    const asked = await runCommand(registry, w.db, w.player, askTraining, { character: w.character, level: 4, weeks: 3, cost: { heron: 600 }, mentorId: shown.value.id });
+    expect(asked.ok).toBe(true);
+    const tables = async () => ((await loadLog(w.db, w.camp, { verbose: true }))?.events ?? []).map((e) => e.targetTable);
+    w.fake.signInAs(w.gmId);
+    expect(await tables()).toEqual(expect.arrayContaining(['mentors', 'trainings']));
+    w.fake.signInAs(w.playerId);
+    const mine = await tables();
+    expect(mine).not.toContain('mentors');
+    expect(mine).toContain('trainings');
+    w.fake.signInAs(w.otherId);
+    const theirs = await tables();
+    expect(theirs).not.toContain('mentors');
+    expect(theirs).not.toContain('trainings');
   });
 
   // Purpose: the rows read back as the app's shapes.

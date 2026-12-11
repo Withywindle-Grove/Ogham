@@ -57,6 +57,15 @@ describe('Give XP (LU6, #829)', () => {
     });
   });
 
+  // Purpose (Francis, 11 Dec, the LU6 card: bonuses, no cap): XP the GM gives adds each person's bonuses but never
+  // stops at the setting's one-level cap, whatever this session's share-outs gave already (review of #1049, Important 3).
+  it.fails('gives the whole amount with bonuses past the setting’s one-level cap', () => {
+    const table = [{ level: 1, xp: 0 }, { level: 2, xp: 2000 }, { level: 3, xp: 4000 }, { level: 4, xp: 8000 }, { level: 5, xp: 13000 }];
+    const capped = { ...RULES, maxOneLevelPerSession: true, excess: 'lost' as const };
+    const to = [folk('w', 'Wren', { level: 3, xp: 4100, xpLevels: table, sessionXp: 2000, bonuses: [{ name: 'Prime requisite', percent: 10 }] })];
+    expect(giveInput({ campaignId: 'c', amount: 20000, why: 'The drowned king slain', to, rules: capped })).toEqual({ campaignId: 'c', to: 'characters', gives: [{ actorId: 'w', gains: [22000] }] });
+  });
+
   // Purpose (lu-29): XP into party XP waits for safety, one line whose words are the reason.
   it('puts XP into party XP as one line with the reason', () => {
     expect(giveInput({ campaignId: 'c', amount: 25, why: 'Saved the ferryman', to: 'party', rules: RULES })).toEqual({ campaignId: 'c', to: 'party', amount: 25, what: 'Saved the ferryman' });

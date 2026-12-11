@@ -16,6 +16,7 @@ import { addToPartyXp, editPartyXpLine, loadPartyXpLines, removePartyXpLine } fr
 import { countTreasureOnArrival, type FeedSetting } from './partyXpFeed.ts';
 import { partyXpOf } from './partyXpRead.ts';
 import { xpSourcesOf } from '../library/levelUpRules.ts';
+import { moveItem } from '../inventory/inventory.ts';
 
 const registry = createAppRegistry();
 
@@ -106,6 +107,37 @@ describe('treasure counted at a settlement (LU3, lu-3)', () => {
     expect((await undoLatest(registry, w.db, w.gm, w.camp, addToPartyXp.name, null)).kind).toBe('undone');
     expect((await standing(w)).total).toBe(0);
     expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(50);
+  });
+});
+
+describe('a counted treasure split or added to (lu-3: once per treasure; review of #1049, Important 4)', () => {
+  // Purpose (lu-3): part of a counted stack handed to another carrier is the same treasure: a second return to a
+  // settlement counts nothing for it.
+  it.fails('counts nothing again for part of a counted stack split off', async () => {
+    const w = setup();
+    expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(65);
+    const carrier = (actorId: string) => ({ campaignId: w.camp, actorId, locationId: null, ownerUserId: w.playerId, archived: false });
+    const moved = await runCommand(registry, w.db, w.gm, moveItem, { line: { id: 'pearls', carrier: carrier(w.wren), version: 1 }, to: carrier(w.bram), qty: 1, of: 3 });
+    expect(moved.ok).toBe(true);
+    expect(w.fake.tables.inventory_lines.filter((l) => l.name === 'River pearls').map((l) => l.qty)).toEqual([2, 1]);
+    expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(0);
+    expect((await standing(w)).total).toBe(65);
+  });
+
+  // Purpose (lu-3): treasure found later and added to a counted stack is a new treasure: the next return counts it,
+  // and only it.
+  it.fails('counts what was added to a counted stack, and only that', async () => {
+    const w = setup();
+    const pearls = w.fake.tables.inventory_lines.find((l) => l.id === 'pearls')!;
+    Object.assign(pearls, { stack: 10, source_pack_id: 'pack-fen' });
+    expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(65);
+    w.fake.tables.inventory_lines.push({ ...structuredClone(pearls), id: 'more-pearls', actor_id: w.bram, qty: 2, version: 1 });
+    const carrier = (actorId: string) => ({ campaignId: w.camp, actorId, locationId: null, ownerUserId: w.playerId, archived: false });
+    const moved = await runCommand(registry, w.db, w.gm, moveItem, { line: { id: 'more-pearls', carrier: carrier(w.bram), version: 1 }, to: carrier(w.wren), qty: 2, of: 2 });
+    expect(moved.ok).toBe(true);
+    expect(w.fake.tables.inventory_lines.filter((l) => l.name === 'River pearls').map((l) => [l.id, l.qty])).toEqual([['pearls', 5]]);
+    expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(10);
+    expect((await standing(w)).total).toBe(75);
   });
 });
 
