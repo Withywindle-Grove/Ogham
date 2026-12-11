@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import {
@@ -410,6 +411,27 @@ describe('6. level.confirm (lu-25, lu-26, lu-31, lu-32)', () => {
     expect((await world.playerA.db.from('actors').update({ hp_max: 99 }).eq('id', t.wren.id).select()).error).toBeTruthy();
     expect((await world.playerA.db.from('actors').update({ classes: [{ classRef: 'lantern-warden', level: 9, xp: 2100 }] }).eq('id', t.wren.id).select()).error).toBeTruthy();
     expect(await actorOf(t.wren.id)).toMatchObject(before);
+  });
+});
+
+describe('6b. only a real level-up opens the guards to its Undo', () => {
+  // Purpose (hard rule 3; 20261211210000_lu7_830_confirm_proof.sql): a plain change of a character while it waits,
+  // sent under the name level.confirm (a device names its own requests), is not a level-up: once the GM approves the
+  // character, its owner's Undo of that line can't put back a level or a Max HP only the GM may change.
+  it("refuses the owner's Undo of a change merely named level.confirm", async () => {
+    const t = await freshTable();
+    const waiting = must(
+      await world.admin
+        .from('actors')
+        .insert({ campaign_id: t.campaignId, kind: 'pc', name: 'Wren the Second', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'pending', status: 'active', level: 1, classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }], hp_max: 99 })
+        .select('id')
+        .single(),
+    ).id as string;
+    const named = taggedDb(world.playerA.db as unknown as Db, { type: 'level.confirm', level: 'simple', requestId: crypto.randomUUID() });
+    must(await named.from('actors').update({ hp_max: 8, level: 2 }).eq('id', waiting).select('id'));
+    must(await world.admin.from('actors').update({ approval: 'approved' }).eq('id', waiting).select('id'));
+    expect((await undo(world.playerA, t, await latestEvent(t, 'level.confirm'), world.playerA)).ok).toBe(false);
+    expect(await actorOf(waiting)).toMatchObject({ hp_max: 8, level: 2 });
   });
 });
 

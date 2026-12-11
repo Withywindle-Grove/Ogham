@@ -2863,6 +2863,7 @@ export type Database = {
       }
       level_ups: {
         Row: {
+          actor_event_id: string | null
           actor_id: string
           campaign_id: string
           class_index: number
@@ -2881,6 +2882,7 @@ export type Database = {
           version: number
         }
         Insert: {
+          actor_event_id?: string | null
           actor_id: string
           campaign_id: string
           class_index: number
@@ -2899,6 +2901,7 @@ export type Database = {
           version?: number
         }
         Update: {
+          actor_event_id?: string | null
           actor_id?: string
           campaign_id?: string
           class_index?: number
@@ -6489,6 +6492,7 @@ export type Database = {
           training?: string
         }
         Returns: {
+          actor_event_id: string | null
           actor_id: string
           campaign_id: string
           class_index: number
