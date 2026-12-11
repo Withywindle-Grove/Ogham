@@ -45,7 +45,7 @@ describe("the log's Undo of a step's morning reset", () => {
       campaignId: campaign, placeId: 'place-gallery', turns: 96, seconds: 16 * HOUR, clock: toClock(clockRow()), way: { by: 'row', name: 'Rowing' }, resetTown: true,
     });
     expect(moved).toMatchObject({ ok: true });
-    expect([here(), campaignRow().out_day]).toEqual(['place-gallery', false]);
+    expect([here(), clockRow().seconds, campaignRow().out_day]).toEqual(['place-gallery', 30 * HOUR, false]);
 
     const user = userEvent.setup();
     render(
@@ -56,8 +56,9 @@ describe("the log's Undo of a step's morning reset", () => {
     await user.click(await screen.findByRole('button', { name: /Out and about ended, morning/ }));
     await user.click(await screen.findByRole('button', { name: /^Undo: .*Out and about ended, morning/ }));
 
+    // What the GM sees: the log's own "Undone." (a refusal would show its words instead).
+    expect(await screen.findByText('Undone.')).toBeTruthy();
     await waitFor(() => expect(clockRow().seconds).toBe(14 * HOUR));
     expect([here(), campaignRow().out_day, campaignRow().active_night]).toEqual([before, true, false]);
-    expect(screen.queryByText(/can't be undone/)).toBeNull();
   });
 });
