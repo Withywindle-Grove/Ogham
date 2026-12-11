@@ -492,7 +492,13 @@ describe("the camp card in the GM's view as a player (#1071)", () => {
   // Purpose: in the GM's view as Sam, the camp card lists only Sam's characters to eat, hides the GM-only "Not eaten
   // yet" line, and reads the player's night note; a tap on Eat still runs (as the GM, through can()).
   it("lists only the viewed player's characters and hides the GM-only lines; the GM's taps still run", async () => {
-    const db = { rpc, from: () => table() } as unknown as Db;
+    // Moss (Kit's) carries food too: the view as Sam never offers it to Reed.
+    const withMoss = () => {
+      const chain = table();
+      chain.then = (resolve: (v: unknown) => void) => resolve({ data: [...lines, line('moss-eel', 'moss', 'eel', 'Eel', 1, 'fresh')], error: null });
+      return chain;
+    };
+    const db = { rpc, from: withMoss } as unknown as Db;
     const info = campInfo({ setting: { ...setting, rulesSets: [viewRules] } as CampaignSetting, mode: viewExploration.modes[0]!, modes: viewExploration.modes, units, choices: {}, gm: false })!;
     render(
       <ToastHost>
@@ -505,6 +511,10 @@ describe("the camp card in the GM's view as a player (#1071)", () => {
     expect(screen.queryByText(/Not eaten yet|Everyone has eaten/)).toBeNull();
     expect(screen.getByText('The GM rolls it in the night.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Eat' }));
-    expect(await screen.findByRole('dialog', { name: 'What does Reed the Ferrywarden eat?' })).toBeTruthy();
+    const sheet = await screen.findByRole('dialog', { name: 'What does Reed the Ferrywarden eat?' });
+    await within(sheet).findByText('Eel ×2 (fresh)');
+    expect(within(sheet).queryByText(/Moss/)).toBeNull();
+    await userEvent.click(within(sheet).getByText('Eel ×2 (fresh)'));
+    expect(rpc).toHaveBeenCalledWith('eat_at_camp', expect.objectContaining({ camp: 'camp-1', actor: 'reed', line: 'eel' }));
   });
 });

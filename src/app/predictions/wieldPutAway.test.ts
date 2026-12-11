@@ -4,8 +4,8 @@
 // Invented names only. What it checks, in plain words:
 //   1. A Wield that puts a weapon away shows both at once (the new one in hand, the old one put away); the toast's Undo
 //      shows both back at once, and the log's Undo leaves the same state.
-//   2. Two Wields tapped quickly (the axe, then the spear, which puts the knife and the axe away): the spear's Wield
-//      waits while the axe's tap is out, so it is never sent with the axe's old version; then it is saved, nothing is
+//   2. Two Wields tapped quickly (the axe, then the spear, which puts the knife and the axe away): the spear's Wield is
+//      sent while the axe's tap is out, its put-away's versions taken at send time (PR #1076); it is saved, nothing is
 //      refused, and only the spear is in hand.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores } from '../../core/campaignStore.ts';
@@ -16,7 +16,6 @@ import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { PlayersScene } from '../../modules/expedition/sceneForPlayers.ts';
 import { equipItem, type CarrierRef, type InventoryLine } from '../../modules/inventory/inventory.ts';
 import { registerStorePredictions, SCENE_SLICE } from '../storePredictions.ts';
-import * as items from './items.ts';
 
 /** The Scene answer's `finds` reader: a prediction keeps it (#809). */
 const finds = () => null;
@@ -92,18 +91,14 @@ describe('Wield at once with a put-away (#1064)', () => {
   });
 
   // Purpose 2.
-  it('holds a second Wield while a line it puts away waits, then saves it with nothing refused and two hands kept', async () => {
-    const waits = (items as Record<string, unknown>).wieldWaits as (db: Db, campaignId: string, lineIds: readonly string[]) => boolean;
+  it('sends a second Wield while the first waits, then saves it with nothing refused and two hands kept', async () => {
     const axe = runCommand(registry, db(), sam, equipItem, { line: line('axe', 1), equipped: true });
     expect(shownOf('axe')).toMatchObject({ equipped: true });
-    // The spear's Wield would put the knife and the axe away: it waits while the axe's tap is out.
-    expect(waits(db(), campaign, ['spear', 'knife', 'axe'])).toBe(true);
-    expect(waits(db(), campaign, ['spear', 'knife'])).toBe(false);
-    expect(await axe).toMatchObject({ ok: true });
-    await vi.waitFor(() => expect(shownOf('axe')).toMatchObject({ version: 2 }));
-    expect(waits(db(), campaign, ['spear', 'knife', 'axe'])).toBe(false);
+    // The spear's Wield puts the knife and the axe away, with the versions the row shows while the axe's tap is out.
     const putAway = ['knife', 'axe'].map((id) => ({ id, version: shownOf(id)!.version }));
-    expect(await runCommand(registry, db(), sam, equipItem, { line: line('spear', shownOf('spear')!.version), equipped: true, putAway })).toMatchObject({ ok: true });
+    const spear = runCommand(registry, db(), sam, equipItem, { line: line('spear', shownOf('spear')!.version), equipped: true, putAway });
+    expect(await axe).toMatchObject({ ok: true });
+    expect(await spear).toMatchObject({ ok: true });
     expect(inHand()).toEqual(['spear']);
   });
 });

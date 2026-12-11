@@ -38,7 +38,6 @@ import { RollFigures, RollLines } from './WeaponInHand.tsx';
 import { registry } from './services.ts';
 import { chargeFact, chargeWords, runAtOnce, type Run } from './packHelpers.ts';
 import { AtOnce } from './tapShown.tsx';
-import { wieldWaits } from './predictions/items.ts';
 import { NewTag } from './PackParts.tsx';
 import './PackScreen.css';
 import { possessive } from '../core/nameWords.ts';
@@ -324,13 +323,12 @@ export function ItemRow({
     }
     // Two weapons in hand while they fit two hands (fx3-11); otherwise the others are put away in the same change.
     // The toast names each one put away (sc-4).
+    // Sent at once behind a waiting tap too: the put-away's versions are taken at send time, as the wielded line's are
+    // (PR #1076; RunMeta.seenVersions).
     const away = putAwayOnWield(line, lines);
-    // A Wield that puts something away waits while a tap on any of its lines is out (#1064): it would send their old
-    // versions. It goes as the item sheet's Hold does (`run`), never at once beside another tap.
-    if (away.length > 0 && (busy || (atOnce !== null && wieldWaits(atOnce.db, atOnce.campaignId, [line.id, ...away.map((l) => l.id)])))) return;
     const putAway = away.map((l) => ({ id: l.id, version: l.version }));
     const equipped = keepingRow(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }));
-    const done = await (away.length > 0 ? run : tapRun)(equipped.write);
+    const done = await tapRun(equipped.write);
     if (!done) return;
     toast({ text: [inHandWords(line, away), check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest(equipItem.name, equipped.row()) });
   }
