@@ -17,13 +17,15 @@
 //   line (cut at 200 characters) into one list at the top, "## Open flags", made just before the body's first "##"
 //   or extended where it stands, each line led by the heading: "- <heading>: <flag>"; a line already there is not
 //   added twice (retro of the fixes loop, 6 Dec: #671's flags lay in its sections, out of sight).
-// - --append "#<n>" (a ticket, the form the driver uses): only a summary of the file is appended, not the whole text:
-//   its first "## " heading and the paragraph under it, a link to the ticket's comment that holds the whole text (the
-//   newest comment on #<n> holding that heading; "#<n>" itself when none does), the sections whose heading names
-//   Departures, ⚑ for Francis, Open flags, Screens affected, Pictures or Gallery, and each gallery line. The whole
-//   text is a comment on its ticket already (project instructions). Why: PR 1051's text reached 106,844 characters,
-//   read whole by the reviewer twice, the fix worker and the CI review, which quoted a stale line from it (retro of
-//   the look of the app, finding 5). --full appends the whole file, as any other heading does.
+// - --append "#<n>" (a ticket, the form the driver uses): a summary of the file goes in, not the whole text: its
+//   title (first heading, any level) and the paragraph under it, a link to the newest comment on #<n> holding the
+//   title as a line (the whole text, posted there first), and the sections named Not done, Migrations, ⚑ for
+//   Francis, Manual checks, Departures, Open flags, Screens affected or Pictures, and each gallery line. What's built,
+//   Tests and the rest stay on the ticket. The whole text goes in instead, with one line saying why, when no comment
+//   holds the title, when gh fails on that lookup, or when no Departures section can be read. The file is scanned
+//   whole as well as the body. --full appends the whole file, as any other heading does. Why: PR 1051's text reached
+//   106,844 characters, read whole by the reviewer twice, the fix worker and the CI review, which quoted a stale line
+//   from it (retro of the look of the app, finding 5; review of part D, #1113).
 // A missing private names list refuses too, in a cloud session or not: a post must not go out unchecked.
 // It refuses, printing the scan's findings and exiting 1, when any finding remains. It posts through `gh api` (REST,
 // the issues endpoint, which holds a pull request's body too); GraphQL is refused in this project's sessions.
@@ -171,52 +173,71 @@ function appendParts(body, heading, text, shown = text) {
   return { main: addOpenFlags(joined, heading, openFlags(splitFooter(text).main)), footer };
 }
 
-/** The sections a ticket's summary keeps (any heading below "##" whose words name one). */
-const SUMMARY_KEEPS = /Departures|⚑ for Francis|Open flags|Screens affected|Pictures|Gallery/i;
+/**
+ * The sections a ticket's summary keeps (a heading, other than the title, whose words name one). Not done, Manual
+ * checks and Migrations stay because REVIEW.md, docs/testing.md (rvw-12) and the driver read them in the pull
+ * request's own text; what goes is the long middle: What's built, Tests, One number and the commit message.
+ */
+const SUMMARY_KEEPS = /Departures|⚑ for Francis|Open flags|Screens affected|Pictures|Gallery|Not done|Manual checks|Migrations/i;
+/** A heading line, as pr-text-scan.mjs reads one: Markdown, a numbered item opening in bold, or a bold line alone. */
+const ANY_HEADING = /^(?:#{1,6}\s|\d+\.\s+\*\*|\*\*[^*]+\*\*:?\s*$)/;
+/** A heading's depth: its #s, or 7 for a bold form (inside a Markdown section of any depth). */
+const depth = (line) => /^(#{1,6})\s/.exec(line)?.[1].length ?? 7;
 
 /**
- * A ticket's summary for a spec's pull request text: the file's first "## " heading and the paragraph under it, then
- * "Full status: <link>.", then each section SUMMARY_KEEPS names (with its own sub-headings), then each gallery line
- * outside those sections. The footer is dropped.
+ * A ticket's summary for a spec's pull request text, or null when the text has no Departures section (then the
+ * whole text goes in: a shape this cannot read must not lose a departure). The summary: the text's first heading
+ * (its title, at any level) and the paragraph under it, "Full status: <link>.", each section SUMMARY_KEEPS names, at
+ * any level, up to the next heading of the same or a higher level, and each gallery line outside those. Lines in a
+ * fenced code block are never headings. The footer is dropped.
  */
 export function ticketSummary(text, link) {
   const lines = splitFooter(String(text ?? '')).main.split('\n');
+  let fence = false;
+  const isHeading = lines.map((line) => {
+    if (/^\s*```/.test(line)) fence = !fence;
+    return !fence && ANY_HEADING.test(line);
+  });
+  const first = isHeading.indexOf(true);
   const out = [];
-  const first = lines.findIndex((line) => /^##\s/.test(line));
   if (first >= 0) {
     out.push(lines[first], '');
     let i = first + 1;
     while (i < lines.length && lines[i].trim() === '') i += 1;
-    while (i < lines.length && lines[i].trim() !== '' && !HEADING.test(lines[i])) out.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() !== '' && !isHeading[i]) out.push(lines[i++]);
     out.push('');
   }
   out.push(`Full status: ${link}.`, '');
   let keep = false;
   let level = 0;
+  let departures = false;
   lines.forEach((line, i) => {
-    const heading = /^(#{1,6})\s/.exec(line);
-    if (heading && i !== first) {
-      if (keep && heading[1].length > level) return void out.push(line);
-      level = heading[1].length;
-      keep = level > 2 && SUMMARY_KEEPS.test(line);
+    if (i === first) return;
+    if (isHeading[i]) {
+      if (keep && depth(line) > level) return void out.push(line);
+      level = depth(line);
+      keep = SUMMARY_KEEPS.test(line);
       if (keep) out.push('', line);
+      if (keep && /Departures/i.test(line)) departures = true;
       return;
     }
     if (keep) out.push(line);
     else if (isAnnouncing(line)) out.push('', line);
   });
-  return `${out.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
+  return departures ? `${out.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n` : null;
 }
 
-/** The link to a ticket's comment holding `heading` (the newest), from `gh`; "#<n>" when none does or gh fails. */
-function statusLink(gh, ticket, heading) {
-  try {
-    const query = `[.[] | select(.body | contains(${JSON.stringify(heading)}))] | last | .html_url // ""`;
-    const url = gh(['api', `repos/{owner}/{repo}/issues/${ticket}/comments?per_page=100`, '--jq', query]).trim();
-    return /^https:\/\/\S+$/.test(url) ? `[the comment on #${ticket}](${url})` : `#${ticket}`;
-  } catch {
-    return `#${ticket}`;
-  }
+/** The first heading of a ticket's text (its title), trimmed, or undefined. */
+const titleOf = (text) => splitFooter(String(text ?? '')).main.split('\n').find((line) => ANY_HEADING.test(line))?.trim();
+
+/**
+ * The URL of the newest comment on the ticket with a line equal to `title`, or null when none has one. Throws when
+ * `gh` fails. Reads the ticket's first 100 comments.
+ */
+function statusComment(gh, ticket, title) {
+  const query = `[.[] | select(.body | split("\\n") | map(rtrimstr("\\r") | ltrimstr(" ") | rtrimstr(" ")) | index(${JSON.stringify(title)}))] | last | .html_url // ""`;
+  const url = gh(['api', `repos/{owner}/{repo}/issues/${ticket}/comments?per_page=100`, '--jq', query]).trim();
+  return /^https:\/\/\S+$/.test(url) ? url : null;
 }
 
 /** The body with "## <heading>" and the file's text added before its first footer line (at its end with none). */
@@ -275,6 +296,7 @@ export function run(argv, deps = {}) {
     const text = readFileSync(args.file, 'utf8');
     let body = text;
     let scanned = text;
+    let ownText;
     if (args.heading !== undefined) {
       const current = gh(['api', endpoint, '--jq', '.body // ""']);
       const unread = unreadGalleryLines(`${current}\n${text}`);
@@ -286,14 +308,27 @@ export function run(argv, deps = {}) {
       const ticket = /^#(\d+)$/.exec(args.heading)?.[1];
       let shown = text;
       if (ticket && !args.full) {
-        const head = splitFooter(text).main.split('\n').find((line) => /^##\s/.test(line))?.trim();
-        shown = ticketSummary(text, head ? statusLink(gh, ticket, head) : `#${ticket}`);
+        // The whole text goes in, with one line saying why, whenever the summary could lose something.
+        const title = titleOf(text);
+        let url = null;
+        try {
+          url = title ? statusComment(gh, ticket, title) : null;
+        } catch (failure) {
+          error(`pr-text:post: the ticket's comments could not be read (${String(failure?.stderr || failure?.message || failure).trim()}).`);
+        }
+        const summary = url ? ticketSummary(text, `[the comment on #${ticket}](${url})`) : null;
+        if (summary) shown = summary;
+        else if (!url)
+          log(`pr-text:post: no comment on #${ticket} holds the line "${title ?? ''}", so the whole text goes in. Post the status as a comment on the ticket first for a summary.`);
+        else log('pr-text:post: the text has no Departures section this can read, so the whole text goes in.');
       }
       const { main, footer } = appendParts(current, args.heading, text, shown);
       scanned = main;
+      // A summary leaves sections out of the body: the file is scanned whole as well.
+      if (shown !== text) ownText = splitFooter(text).main;
       body = footer ? `${main}\n${footer}` : main;
     }
-    const problems = scanText(scanned, names);
+    const problems = [...scanText(scanned, names), ...(ownText === undefined ? [] : scanText(ownText, names))];
     if (problems.length > 0) {
       const label = args.heading === undefined ? args.file : `the joined body of #${args.number}`;
       for (const problem of problems) error(formatProblem(label, problem));
