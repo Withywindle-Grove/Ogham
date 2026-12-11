@@ -2,18 +2,19 @@
 // P1-like character (`layout.html?as=player&p1=…`, src/testing/layoutP1Character.ts). Purposes, at a phone (375) and a
 // tablet held sideways (1180), light and dark:
 //   The ring is one target of 72 by 76 at least, at least 8 px from the light's name (its own target).
-//   Keep lit's toggle sits flush with the light's right edge (At hand's column), Refill 8 px to its left, on one line.
+//   Keep lit's toggle sits flush with the light's right edge (its tile, beside the level: 79-11, la-5), Refill 8 px to
+//   its left, on one line.
 //   Not lit: the ring over "Light" is the same target; no Keep lit row.
 //   Burnt out: the ring is a picture, not a tap; Refill and Light another are one width, 8 px apart.
 //   Burnt out with nothing left: the words alone, no button.
 //   A long name with 999 turns and 999 refills wraps beside the ring, which keeps its 72 px column.
 //   A light that can't be read (in the GM's view of a player, where the light keeps its own read; on the player's own
-//   screen the store's one Error line shows instead, pst-4): the words and Try again in its place inside At hand, no heading (⚑ 6, B; page 37, 37C);
-//   with nothing else at hand the error alone makes At hand.
+//   screen the store's one Error line shows instead, pst-4): the words and Try again in its place, the light's tile, no
+//   heading (⚑ 6, B; page 37, 37C; the light's place is its tile since 79-11); with nothing else at hand, no At hand.
 //   Several lights: "Light…" opens "Which light?" from the foot on a phone and centred on a tablet.
 //   At Larger text, "Put out" stays under the ring, inside its target.
-//   No sideways scroll anywhere. At 1180, At hand's column width is measured and noted (the ruling's third note: drawn
-//   at about 440).
+//   No sideways scroll anywhere. At 1180, the light tile's width is measured and noted (the ruling's third note drew
+//   At hand's column at about 440; the tile is about half of it).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -26,7 +27,8 @@ async function openPlayer(page: Page, head: string, larger = false) {
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  const atHand = page.getByRole('region', { name: 'At hand' });
+  // On the Player tab the light has its own tile, beside the level (la-5, #900); `atHand` is that tile's column here.
+  const atHand = page.locator('.player-tiles__light');
   await expect(atHand.locator('.light-block--at-hand')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return { atHand, light: atHand.locator('.light-block--at-hand') };
@@ -38,7 +40,8 @@ async function openGmView(page: Page, head: string) {
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
   await page.getByRole('button', { name: "View Brannoch Fenward’s sheet" }).click();
-  const atHand = page.getByRole('region', { name: 'At hand' });
+  // The light's own tile (79-11, la-5); At hand's rows stay in their region.
+  const atHand = page.locator('.player-tiles__light');
   await expect(atHand).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return { atHand, light: atHand.locator('.light-block--at-hand') };
@@ -80,8 +83,8 @@ for (const size of SIZES) {
         await noSidewaysScroll(page);
         if (size.width === 1180) {
           const column = await boxOf(atHand);
-          test.info().annotations.push({ type: 'At hand column at 1180', description: `${Math.round(column.width)} px` });
-          console.log(`At hand's column at 1180 px: ${Math.round(column.width)} px wide`);
+          test.info().annotations.push({ type: 'Light tile at 1180', description: `${Math.round(column.width)} px` });
+          console.log(`The light tile at 1180 px: ${Math.round(column.width)} px wide`);
         }
       });
 
@@ -128,15 +131,15 @@ for (const size of SIZES) {
         await noSidewaysScroll(page);
       });
 
-      test("couldn't be read: the words and Try again in the light's place inside At hand, no heading (⚑ 6, B)", async ({ page }) => {
+      test("couldn't be read: the words and Try again in the light's place, its tile, no heading (⚑ 6, B)", async ({ page }) => {
         const { atHand, light } = await openGmView(page, '1&light=error');
         const alert = light.getByRole('alert');
         await expect(alert).toHaveText("Couldn't load the light. Check your connection and try again.");
         await expect(page.getByRole('heading', { name: 'Light', exact: true })).toHaveCount(0);
-        // After At hand's item rows, inside its column.
-        const knife = await boxOf(atHand.getByRole('button', { name: /^Eel knife/ }).first());
+        // Above At hand's item rows (79-11), inside the tile.
+        const knife = await boxOf(page.getByRole('region', { name: 'At hand' }).getByRole('button', { name: /^Eel knife/ }).first());
         const words = await boxOf(alert);
-        expect(words.y).toBeGreaterThanOrEqual(knife.y + knife.height);
+        expect(knife.y).toBeGreaterThanOrEqual(words.y + words.height);
         const retry = await boxOf(light.getByRole('button', { name: 'Try again' }));
         expect(retry.height).toBeGreaterThanOrEqual(43.5);
         const column = await boxOf(atHand);
@@ -144,9 +147,9 @@ for (const size of SIZES) {
         await noSidewaysScroll(page);
       });
 
-      test("couldn't be read, nothing else at hand: the error alone makes At hand", async ({ page }) => {
-        const { atHand, light } = await openGmView(page, 'bare&light=error');
-        await expect(atHand.getByRole('heading', { name: 'At hand' })).toBeVisible();
+      test("couldn't be read, nothing else at hand: the error alone in the light's tile, no At hand", async ({ page }) => {
+        const { light } = await openGmView(page, 'bare&light=error');
+        await expect(page.getByRole('region', { name: 'At hand' })).toHaveCount(0);
         await expect(light.getByRole('button', { name: 'Try again' })).toBeVisible();
         await noSidewaysScroll(page);
       });
