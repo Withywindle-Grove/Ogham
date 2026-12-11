@@ -531,7 +531,10 @@ export const equipItem = defineCommand({
     const requestId = requestIdOf(meta);
     const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
     if (!saved.ok) return saved;
-    const away = await putAwayAll(db, input.line, input.putAway, requestId);
+    // The put-away's versions taken at send time too, where newer than its copy's (PR #1076; `meta.seenVersions`).
+    const seen = meta?.seenVersions;
+    const putAway = seen ? input.putAway?.map((other) => (other.version !== undefined && (seen[other.id] ?? 0) > other.version ? { ...other, version: seen[other.id] } : other)) : input.putAway;
+    const away = await putAwayAll(db, input.line, putAway, requestId);
     return away.ok ? ok(saved.value.equipped) : away;
   },
 });

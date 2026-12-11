@@ -79,7 +79,7 @@ afterEach(() => {
 
 describe("a Wield's put-away sent with the versions taken at send time (PR #1076, Important 1)", () => {
   // Purpose 1.
-  it.fails('saves a second Wield sent between the first one’s answer and its read, with nothing refused and two hands kept', async () => {
+  it('saves a second Wield sent between the first one’s answer and its read, with nothing refused and two hands kept', async () => {
     held = true;
     expect(await runCommand(registry, db(), sam, equipItem, { line: line('axe', 1), equipped: true })).toMatchObject({ ok: true });
     // The read after the axe's answer is still out: the row still shows every line at version 1.

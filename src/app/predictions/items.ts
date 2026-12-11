@@ -111,6 +111,15 @@ function leaveBack(lineId: string, was: ReadonlyMap<string, unknown>): StorePred
   };
 }
 
+/** Each of the lines' versions in the Scene's value, by id; a line it does not hold, or holds with none, is left out. */
+const versionsOnScene = (ids: readonly string[]) => (value: unknown): Record<string, number> => {
+  const lines = (value as PlayersScene).shared?.inventory?.lines ?? [];
+  return Object.fromEntries(ids.flatMap((id) => {
+    const version = lines.find((line) => line.id === id)?.version;
+    return typeof version === 'number' ? [[id, version]] : [];
+  }));
+};
+
 const lineRow = (lineId: string) => ({ table: 'inventory_lines', id: lineId });
 const lineVersion = (change: StoreChange) => (change.versioned === undefined ? null : { screen: SCENE_SLICE, read: lineVersionOnScene(change.versioned) });
 
@@ -119,7 +128,12 @@ function onOneLine<P extends { lineId: string }>(shown: (payload: P) => StorePre
   const payload = (change: StoreChange) => change.payload as P;
   return {
     slices: (change) => [{ screen: SCENE_SLICE, apply: shown(payload(change)) }],
-    version: lineVersion,
+    version: (change) => {
+      const own = lineVersion(change);
+      const others = (payload(change) as { putAway?: string[] }).putAway ?? [];
+      // A Wield's put-away: their versions taken at send time from the same read (PR #1076).
+      return own && others.length > 0 ? { ...own, versions: versionsOnScene(others) } : own;
+    },
     undo: (change, was) => undo(payload(change), was),
     row: (change) => lineRow(payload(change).lineId),
   };

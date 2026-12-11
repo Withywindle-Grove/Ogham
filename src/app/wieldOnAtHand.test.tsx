@@ -48,7 +48,7 @@ const lineOf = (id: string) => world.tables.inventory_lines.find((l) => l.id ===
 
 describe('Wield on At hand between an answer and its read (PR #1076, Important 1)', () => {
   // Purpose 1.
-  it.fails('saves a second Wield tapped before the first one’s read, with nothing refused and two hands kept', async () => {
+  it('saves a second Wield tapped before the first one’s read, with nothing refused and two hands kept', async () => {
     const knife = lineOf('line-p1-knife');
     world.tables.inventory_lines.push({ ...structuredClone(knife), id: 'line-p1-maul', name: 'Bog maul', item_data: { ...(knife.item_data as Record<string, unknown>), hands: 2 }, created_at: '2026-11-15T09:59:00Z' });
     // Each weapon's line carries its version, as the database's do, so a put-away is sent with one.
