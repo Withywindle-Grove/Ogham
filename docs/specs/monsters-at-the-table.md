@@ -119,7 +119,7 @@ A picked choice turns `choose` into `dice` (count × die + add, its average roun
 
 **Docs.** The docs-sync of this spec writes: 05 (Encounter waiting: a row naming a family, Change…, Add foes… and the foes on the card; Add foes: Average · Roll each, boxes in the pop-up, How many Hit Dice from the pack's choices), 04 (the picked kind and the foes on a card), 03 (the GM alone reads them), 06 (the three variants and the nine words; the Code columns as each piece builds), 07 (the three fields), 08 if M6's order changes, and the 09 lines in `docs/09-new/design-63-monsters-at-table.md`.
 
-**The pack's side.** The Pack Creator's scripted pass writes `statBlockOneOf` on the 18 family rows, `hitDiceChoices` on the 10 range lines (and the four elementals) and `monsterHitDie` on the setting, in the private pack, after piece A merges. It is not a ticket of this spec.
+**The pack's side.** The Pack Creator's scripted pass writes `statBlockOneOf` on the 18 family rows, `hitDiceChoices` on the 10 range lines (and the four elementals) and `monsterHitDie` on the setting, in the private pack, after piece A merges, in pack pass 2 (mdc-12). It is not a ticket of this spec.
 
 ## Testing Decisions
 

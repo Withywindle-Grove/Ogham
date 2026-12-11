@@ -2,3 +2,4 @@
 - 2026-12-11 — [process] mdc-8: the monsters-at-the-table spec's pause ("Pause and decide before build", 4 Dec) is lifted; the loop builds once its design check is done — Francis, 10 Dec 2026 23:53 UTC
 - 2026-12-11 — [ui] mdc-10: on an encounter row naming a family, Start encounter shows only once a kind is picked; before the pick Done is the card's accent — Francis, "After a kind is picked", design check of 11 Dec (frames 63-12 A and B)
 - 2026-12-11 — [fight] mdc-11: Add foes… and the foes on the card also stand on a card made at a place (EN5), under each creature's Detail row, as on a table's card — Francis, "Yes, on both cards", design check of 11 Dec
+- 2026-12-11 — [packs] mdc-12: pack pass 2 writes `statBlockOneOf`, `hitDiceChoices` and `monsterHitDie` into the private pack, after the monsters loop's ticket 1 (#577) merges; pack pass 1's brief is unchanged — Francis, "Pack pass 2", design check of 11 Dec
