@@ -1,7 +1,7 @@
 // The pack checker's notes for the encounter loop's fields (spec encounter-loop, EN1; rulings enc-13 to enc-16, SB-6;
-// 07, Encounters and fights): a rules set's `encounterSequence`, a mode's `distanceUnit` and `distanceRoll`, and a
-// stat block's or a person's `shortName`. Every field is optional: these are notes, never refusals. The roll and the
-// kinds are read with the app's own reader (src/modules/expedition/encounterSequence.ts).
+// 07, Encounters and fights; es-1): a rules set's `encounterSequence`, a mode's `distanceUnit`, `distanceRoll` and
+// `distanceRollSurprised`, and a stat block's or a person's `shortName`. Every field is optional: these are notes,
+// never refusals. The rolls and the kinds are read with the app's own reader (src/modules/expedition/encounterSequence.ts).
 //
 // Used by scripts/pack-encounters.mjs; tested in scripts/pack-encounter-sequence.test.mjs with invented packs.
 import { ENCOUNTER_KINDS, REACTION_USE, readDistanceRoll } from '../src/modules/expedition/encounterSequence.ts';
@@ -52,7 +52,7 @@ function sequenceNotes(rules, tableIds) {
   return notes;
 }
 
-/** A mode's `distanceUnit` and `distanceRoll`. */
+/** A mode's `distanceUnit`, `distanceRoll` and `distanceRollSurprised`. */
 function modeNotes(rules) {
   const exploration = isObject(rules.exploration) ? rules.exploration : {};
   return (Array.isArray(exploration.modes) ? exploration.modes.filter(isObject) : []).flatMap((mode) => {
@@ -61,6 +61,11 @@ function modeNotes(rules) {
     if (mode.distanceUnit !== undefined && !isShortWord(mode.distanceUnit)) notes.push(`${at}: distanceUnit should be a short word ("feet", "yards", "paces").`);
     if (mode.distanceRoll !== undefined && !readDistanceRoll(mode.distanceRoll))
       notes.push(`${at}: distanceRoll "${String(mode.distanceRoll)}" can't be read; write "<n>d<sides>" or "<n>d<sides> * <multiplier>" ("1d8 * 10"). The distance would open empty.`);
+    // The surprised roll (es-1): read as distanceRoll is; one with no distanceRoll beside it leaves Neither's distance empty.
+    if (mode.distanceRollSurprised !== undefined && !readDistanceRoll(mode.distanceRollSurprised))
+      notes.push(`${at}: distanceRollSurprised "${String(mode.distanceRollSurprised)}" can't be read; write "<n>d<sides>" or "<n>d<sides> * <multiplier>" ("1d6 * 5"). The distance would open from distanceRoll when someone is surprised.`);
+    else if (mode.distanceRollSurprised !== undefined && mode.distanceRoll === undefined)
+      notes.push(`${at}: distanceRollSurprised has no distanceRoll beside it; when nobody is surprised the distance would open empty.`);
     return notes;
   });
 }

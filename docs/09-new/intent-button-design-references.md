@@ -1,0 +1,2 @@
+- 2026-12-10 — [ui] Hard rule 10 reopened: a blocked button may look unavailable but stays tappable and says why in a pop-up (`aria-disabled`, never `disabled`); the look waits for a mockup (hr10-1, `design/rulings/hard-rule-10-reopened-2026-12-10.md`) — Francis wants a blocked action to read as blocked at a glance, and a tap still explains it, since a tablet has no hover for a tooltip.
+- 2026-12-10 — [ui] Undo over confirm stays: no new confirm dialogs, such as leaving with unsaved changes (hr10-2) — Francis kept it; fewer taps at the table.

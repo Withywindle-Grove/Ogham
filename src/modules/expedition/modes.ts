@@ -252,6 +252,8 @@ export interface Mode {
   distanceUnit?: string;
   /** The roll that gives an encounter's distance, as written (07 `distanceRoll`, G-292); read by encounterSequence.ts. */
   distanceRoll?: string;
+  /** The roll for an encounter's distance when anyone is surprised, as written (07 `distanceRollSurprised`, es-1); read by encounterSequence.ts. */
+  distanceRollSurprised?: string;
   /**
    * The kind of Area this mode is the way to play (07 `forArea`, EB1; Francis kept the name at sitting B, 8 Dec 2026):
    * `dungeon` or `pointToPoint`; absent when the pack marks none, or writes another word (pack:check names it). Read by
@@ -601,6 +603,7 @@ export function readMode(data: Record<string, unknown>): Mode | null {
     wild: readWild(data),
     ...(text(data.distanceUnit) ? { distanceUnit: (data.distanceUnit as string).trim() } : {}),
     ...(text(data.distanceRoll) ? { distanceRoll: (data.distanceRoll as string).trim() } : {}),
+    ...(text(data.distanceRollSurprised) ? { distanceRollSurprised: (data.distanceRollSurprised as string).trim() } : {}),
     ...((FOR_AREA as readonly unknown[]).includes(data.forArea) ? { forArea: data.forArea as ForArea } : {}),
   };
 }
