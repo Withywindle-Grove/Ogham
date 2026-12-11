@@ -25,3 +25,5 @@ Most serious first: `file:line — the problem — why it matters — a suggeste
 
 ## Feeding back
 A mistake flagged for the second time across reviews goes into `CLAUDE.md` → "Things Claude gets wrong" in the same pull request, as one line.
+
+A fault traced to the test stand-in database (`src/testing/fakeDb.ts`) acting differently from the real one gets one line in `docs/health/fakedb-drift.md`, in the same pull request (ap5-15). The next architecture pass decides on that count.

@@ -59,6 +59,7 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 | cs-22 | **A failure is never swallowed.** A caught error is handled, shown to the person in plain words, or passed on. An empty `catch` and an unawaited promise are findings | A lost write at the table is the worst fault this app can have |
 | cs-23 | **One source for each fact.** Do not keep in state what can be computed from other state or from the events | Two copies drift; the event log is the truth (hard rule 4) |
 | cs-38 | **A screen touched for any reason moves its loads onto the shared keyed read** (architecture pass 2, candidate 7: one module that runs a keyed load, drops a stale answer and reports waiting, here, nothing or could not read; its function is named when it is built) | One rule replaces a refactor of every screen at once: 146 hand-written effects with a live flag in 74 files; a screen moves when next touched, not in a sweep |
+| cs-40 | **A toast's Undo touched for any reason, or a new one, uses the shared Undo** (architecture pass 5, ap5-13): `undoLatest` (`src/core/undo.ts`) with the row the command's result names (`target`), and the shared tap Undo (`src/core/tapUndo.ts`) where the tap was shown at once. A new hand-made `runCommand(…undoChange…)` or `*EventId` look-up is a finding | 12 hand-made Undos in 10 screens (11 Dec 2026) each knew event types, tables and the queue's wait; a toast that undid another row's change (5bb65bb) was this kind. A rule moves them as they are touched, with no sweep across files other loops hold |
 
 ## React
 
