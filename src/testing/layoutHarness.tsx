@@ -2820,10 +2820,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // 65-14): an "An encounter" card whose row names the bog lurker ("Lurkers", its short name; with invented figures, so
   // its creature row shows a stat line, as 65-1 draws it; sitting C, C1), so it has Start
   // encounter; with `after`, a whole run logged through the real commands (Lurkers surprised, 40 feet, the party first,
-  // Neutral), so the card has its results line and Again and the log its four lines; with `skipped`, only Surprise
-  // (Both) and Initiative (Tie). A reaction table rides along for the run's last sheet. Invented names.
+  // Neutral), so the card has its results and Again and the log its four lines; with `skipped`, only Surprise
+  // (Both) and Initiative (Tie); with `long` (encounter steps, ES3; 78-5 C), the whole run with a 45-letter other side
+  // who won the initiative, 0 feet and a long reaction. A reaction table rides along for the run's last sheet. Invented names.
   const encounterFlag = new URLSearchParams(window.location.search).get('encounter');
-  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped')) {
+  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped' || encounterFlag === 'long')) {
     world.tables.library_entries.push(
       { id: 'entry-reed-loop-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-lurker', name: 'Bog lurker', data: { id: 'reed-loop-lurker', name: 'Bog lurker', shortName: 'Lurkers', description: 'A grey shape under the duckweed.', hp: '2d8', hpAverage: 9, fields: { AC: '7', Move: '30 ft', Attacks: '1 grab (1d4)' } } },
       {
@@ -2843,7 +2844,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (encounterFlag !== 'before') {
       const { answerSurprise, answerDistance, answerInitiative, answerReaction } = await import('../modules/expedition/encounterSteps.ts');
       const step = { campaignId: campaign, encounterId: 'waiting-reed-loop', run: 1, otherName: 'Lurkers' };
-      if (encounterFlag === 'after') {
+      if (encounterFlag === 'long') {
+        const long = { ...step, otherName: 'Bartholomew Reedwater-Finch of the Lower Fens' };
+        await runCommand(registry, world.db, asGm, answerSurprise, { ...long, answer: 'neither' });
+        await runCommand(registry, world.db, asGm, answerDistance, { ...long, distance: 0, unit: 'feet' });
+        await runCommand(registry, world.db, asGm, answerInitiative, { ...long, answer: 'others' });
+        await runCommand(registry, world.db, asGm, answerReaction, { ...long, result: 'Friendly, offers help or company and a seat by the fire' });
+      } else if (encounterFlag === 'after') {
         await runCommand(registry, world.db, asGm, answerSurprise, { ...step, answer: 'others' });
         await runCommand(registry, world.db, asGm, answerDistance, { ...step, distance: 40, unit: 'feet' });
         await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'party' });
