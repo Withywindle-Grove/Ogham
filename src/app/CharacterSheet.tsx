@@ -682,7 +682,7 @@ export function CharacterSheet({
   // The character's sheet changes, read again with every log line (an answer from the GM arrives as one); a change
   // that waited and is answered now says so in a toast (plan B6: "Approved or refused: a toast for the player"). What
   // was seen starts again as a kept tab shows (useTabRef), as when a tab change mounted the sheet afresh: off the store,
-  // a change answered while on another tab shows no toast on return (the review of PR 906's second fix round).
+  // a change answered while on another tab shows no toast on return (the review of the first fix round).
   const seenChangesRef = useTabRef<SheetChange[] | null>(null);
   useEffect(() => {
     const took = (found: SheetChange[]) => {

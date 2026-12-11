@@ -32,7 +32,7 @@ export function PromptSlot({ children, after = null, settleMs = SETTLE_MS }: { c
   const keys = items.map((item) => String(item.key));
   const box = useRef<HTMLDivElement>(null);
   // In a kept tab (SB-5), the slot opens afresh each time its tab shows again, as when a tab change mounted it: hidden,
-  // it watches nothing; shown again, what is there keeps the given order (the review of PR 906's second fix round).
+  // it watches nothing; shown again, what is there keeps the given order (the review of the first fix round).
   const shown = useTabShown();
   // When the slot first looked (its opening), for the settle time.
   const opened = useTabRef<number | null>(null);
