@@ -194,6 +194,9 @@ describe('Start encounter on the place card', () => {
     await tap.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await openWaiting(tap, 'An encounter: Bog lurker ×2, Mud crab ×4');
+    // Done is a plain button, its tick beside the word, not the stacked button (78-4, sitting C fix 2).
+    expect(within(card()).getByRole('button', { name: 'Done' }).classList.contains('stacked-button')).toBe(false);
+    expect(within(card()).getByRole('button', { name: 'Done' }).querySelector('svg')).not.toBeNull();
     await tap.click(within(card()).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(world.tables.waiting_encounters[0]!.state).toBe('started'));
     await waitFor(() => expect(document.querySelector('.waiting-encounter')).toBeNull());
