@@ -5,6 +5,7 @@
 //   1. The axe, then the spear (which puts the knife and the axe away), the spear sent after the axe's answer but before
 //      the read that follows it, with the versions the row still shows: the spear's Wield is saved, nothing is refused,
 //      and only the spear is in hand.
+//   2. A tap whose mapping gives no other rows' versions sends as before (a count queued behind a count).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores } from '../../core/campaignStore.ts';
 import { createRegistry, runCommand, type CurrentUser } from '../../core/commands.ts';
@@ -90,5 +91,16 @@ describe("a Wield's put-away sent with the versions taken at send time (PR #1076
     release();
     expect(await spear).toMatchObject({ ok: true });
     expect(inHand()).toEqual(['spear']);
+  });
+
+  // Purpose 2.
+  it('sends a tap whose mapping gives no other versions as before: a count queued behind a count, read held between', async () => {
+    held = true;
+    expect(await runCommand(registry, db(), sam, setItemQty, { line: line('darts', 1), qty: 5 })).toMatchObject({ ok: true });
+    const second = runCommand(registry, db(), sam, setItemQty, { line: line('darts', 1), qty: 4 });
+    await flush();
+    release();
+    expect(await second).toMatchObject({ ok: true });
+    expect(stored('darts')).toMatchObject({ qty: 4, version: 3 });
   });
 });

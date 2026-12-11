@@ -12,11 +12,10 @@
 // Only what the tap itself writes: the item's place in the encumbrance, what At hand shows and the log's line are worked
 // out from the lines by the screens, or come with the read that follows. Each Undo puts back, on the Scene's slice, the
 // values its tap set as the slice held them before the tap; a line the tap took away comes back in its place.
-import { waitingSince, type StoreChange } from '../../core/commandQueue.ts';
-import type { Db } from '../../core/supabase.ts';
+import type { StoreChange } from '../../core/commandQueue.ts';
 import type { StorePrediction } from '../../core/storeHeld.ts';
 import type { PlayersScene } from '../../modules/expedition/sceneForPlayers.ts';
-import { lineKey, type AtHandChange, type EquipChange, type InventoryLine, type LeaveChange, type QtyChange, type UseChange } from '../../modules/inventory/inventory.ts';
+import type { AtHandChange, EquipChange, InventoryLine, LeaveChange, QtyChange, UseChange } from '../../modules/inventory/inventory.ts';
 import { lineVersionOnScene } from './built.ts';
 import { SCENE_SLICE, type PredictionGroup, type SlicePrediction, type TapPrediction } from '../storeSlices.ts';
 
@@ -41,14 +40,6 @@ export function equipOnScene(change: EquipChange): StorePrediction {
   return onLines([change.lineId, ...away], (line) =>
     line.id === change.lineId ? { ...line, equipped: change.equipped, ...(change.equipped ? { containerLineId: null } : {}) } : { ...line, equipped: false },
   );
-}
-
-/**
- * Whether a Wield that puts something away waits (#1064): while a tap on any of its lines is still out, the versions
- * it would send for the put-away are old ones, and the database would refuse the put-away after saving the Wield.
- */
-export function wieldWaits(db: Db, campaignId: string, lineIds: readonly string[]): boolean {
-  return lineIds.some((id) => waitingSince(db, campaignId, lineKey(id)) !== null);
 }
 
 /** Hidden from At hand, or shown there again. */
