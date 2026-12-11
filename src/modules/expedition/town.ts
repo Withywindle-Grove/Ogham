@@ -5,22 +5,33 @@
 // shown to players or not, open or closed; supabase/migrations/20261104170000_m5b_6c_town_screen.sql).
 //   Places in town: the services that are places to go (buy, sell, identify, store, loan), grouped as shops and
 //   others, and the lodgings with their rates. Things to do: the services of kind `other` (07: offered as a town
-//   activity). M8b adds named shops, temples, people and rumours from adventures.
+//   activity). M8b adds named shops, temples, people and rumours from adventures. The stack's lists, amounts in words
+//   and SM1's new fields are read in townFields.ts.
 
 import { percent } from '../library/percent.ts';
 import { optionGate, type Choices } from '../library/optionGate.ts';
 import { keyedName } from './placeTree.ts';
+import { rateWords, shareFee, stackedList, type ShareFee } from './townFields.ts';
 
-export type ServiceKind = 'buy' | 'sell' | 'identify' | 'store' | 'loan' | 'other';
-const SERVICE_KINDS: readonly ServiceKind[] = ['buy', 'sell', 'identify', 'store', 'loan', 'other'];
+export { amountWords, rateWords } from './townFields.ts';
 
-/** A settlement service (07, st-2): `{ id, name, kind, rate?, note }`; a seller's `rate` is the share of the price it pays. */
+/** A service's kinds (07, st-2); `change` is the money changer's exchange of coins (SM1, ts-19). */
+export type ServiceKind = 'buy' | 'sell' | 'identify' | 'store' | 'loan' | 'change' | 'other';
+export const SERVICE_KINDS: readonly ServiceKind[] = ['buy', 'sell', 'identify', 'store', 'loan', 'change', 'other'];
+
+/**
+ * A settlement service (07, st-2): `{ id, name, kind, rate?, note }`; a seller's `rate` is the share of the price it pays.
+ * SM1 (ts-39, ts-60): `sizes`, the settlement sizes it is found in (a place's `settlement.size` words), and `fee`, its
+ * share; each is there only when the pack gives it, so a pack without them reads as before.
+ */
 export interface TownService {
   id: string;
   name: string;
   kind: ServiceKind;
   rate: number | null;
   note: string;
+  sizes?: string[];
+  fee?: ShareFee;
 }
 
 /** A lodging (07 Downtime, dt-46): its name and its rate in words ("2 sp a night"). */
@@ -131,61 +142,6 @@ export type TownState = Readonly<Record<string, TownEntry>>;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-const records = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isRecord) : []);
-
-/** An amount in words: text as written, a number as it is, coins as "1 gp 5 sp". Empty when there's none. */
-export function amountWords(value: unknown): string {
-  if (typeof value === 'string') return value.trim();
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-  if (isRecord(value)) {
-    return Object.entries(value)
-      .filter(([, n]) => typeof n === 'number' && Number.isFinite(n) && n !== 0)
-      .map(([coin, n]) => `${n as number} ${coin}`)
-      .join(' ');
-  }
-  return '';
-}
-
-/** A rate and its period: "2 sp a night"; "2 sp" with no period; "5 gp per week" when the period is several words. */
-export function rateWords(rate: unknown, per: unknown): string {
-  const amount = amountWords(rate);
-  const period = text(per);
-  if (!amount) return '';
-  if (!period) return amount;
-  return /^[a-z]+$/i.test(period) ? `${amount} a ${period}` : `${amount} ${period}`;
-}
-
-/** An entry's key for merging a list (ov-1): its id, else its name (lodgings and lifestyles are often unnamed by id). */
-const keyOf = (entry: Record<string, unknown>): string => text(entry.id) || (text(entry.name) || text(entry.tier)).toLowerCase();
-
-/**
- * One of the town's lists across the stack, lowest rules set first. A rules set with the list replaces what's below
- * (the pack on top wins, as the other readers), except a rules overlay's fragment (`extends` a rules set below it,
- * ov-1's list rule): its entries merge by id, the overlay's copy taking the same id's place, new ids appended.
- */
-function stackedList(rulesSets: readonly Record<string, unknown>[], section: string, list: string): Record<string, unknown>[] {
-  let out: Record<string, unknown>[] = [];
-  const below = new Set<string>();
-  for (const set of rulesSets) {
-    const part = set[section];
-    if (isRecord(part) && Array.isArray(part[list])) {
-      const entries = records(part[list]);
-      const base = text(set.extends);
-      if (base && below.has(base)) {
-        const merged = [...out];
-        for (const entry of entries) {
-          const key = keyOf(entry);
-          const at = key ? merged.findIndex((e) => keyOf(e) === key) : -1;
-          if (at >= 0) merged[at] = entry;
-          else merged.push(entry);
-        }
-        out = merged;
-      } else out = entries;
-    }
-    if (text(set.id)) below.add(text(set.id));
-  }
-  return out;
-}
 
 /**
  * What the setting says about towns (services from `settlement`, lodgings and lifestyles from `downtime`), across the
@@ -204,7 +160,12 @@ export function readTown(rulesSets: readonly Record<string, unknown>[], choices:
     const name = text(s.name);
     const kind = SERVICE_KINDS.find((k) => k === s.kind) ?? 'other';
     if (!id || !name) return [];
-    return [{ id, name, kind, rate: typeof s.rate === 'number' && Number.isFinite(s.rate) ? s.rate : null, note: text(s.note) }];
+    const service: TownService = { id, name, kind, rate: typeof s.rate === 'number' && Number.isFinite(s.rate) ? s.rate : null, note: text(s.note) };
+    const sizes = Array.isArray(s.sizes) ? s.sizes.map(text).filter(Boolean) : [];
+    if (sizes.length > 0) service.sizes = sizes;
+    const fee = shareFee(s.fee);
+    if (fee) service.fee = fee;
+    return [service];
   });
   const lodgings = inPlay(stackedList(rulesSets, 'downtime', 'lodgings')).flatMap((l): TownLodging[] => {
     const name = text(l.name);
@@ -237,6 +198,8 @@ function serviceWords(s: TownService): string {
       return 'keeps things safe';
     case 'loan':
       return 'lends money';
+    case 'change':
+      return 'changes coins';
     default:
       return '';
   }
@@ -247,7 +210,7 @@ export function townPlacesOf(rules: TownRules | null): TownPlace[] {
   if (!rules) return [];
   const services = rules.services.filter((s) => s.kind !== 'other');
   const place = (s: TownService): TownPlace => {
-    const group: TownGroup = s.kind === 'store' || s.kind === 'loan' ? 'other' : 'shop';
+    const group: TownGroup = s.kind === 'store' || s.kind === 'loan' || s.kind === 'change' ? 'other' : 'shop';
     const does = serviceWords(s);
     return { key: `service:${s.id}`, name: s.name, group, words: does ? `${GROUP_ONE[group]}, ${does}` : GROUP_ONE[group], note: s.note };
   };
