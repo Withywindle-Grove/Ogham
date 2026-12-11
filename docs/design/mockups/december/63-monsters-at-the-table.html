@@ -200,8 +200,9 @@
   .now .booktext { font-family:var(--font-book-text); margin:var(--space-2) 0 0; }
   .now .booktext p { margin:0 0 var(--space-2); }
   .now .bookhead { font-size:var(--text-14); color:var(--muted); font-weight:var(--weight-bold); margin:var(--space-3) 0 var(--space-1); border-top:3px double var(--rule); padding-top:var(--space-2); }
-  .now .foew { grid-template-columns:minmax(0,1fr) calc(var(--tap) * 2) auto auto; }
-  .ph.now .foew { grid-template-columns:minmax(0,1fr) var(--tap) auto auto; }
+  .now .foew { grid-template-columns:minmax(0,1fr) calc(var(--tap) * 2) auto auto var(--tap); min-height:calc(var(--tap) + var(--space-2)); }
+  .ph.now .foew { grid-template-columns:minmax(0,1fr) var(--tap) auto auto var(--tap); gap:var(--space-2); }
+  .ph.now .foew .of { min-width:0; }
   .now .picked.pa { grid-template-columns:minmax(0,1fr) auto auto; }
   .now .eyeb { padding:0; width:var(--tap); }
   .now .plist { border:var(--line-hair) solid var(--rule); border-radius:var(--radius-card); background:var(--sheet); padding:var(--space-3) var(--space-4); }
@@ -343,11 +344,11 @@ const EYE = { open: S('<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9
 // the standard eye (ds-2; PlaceCard): one 44 px button, the closed eye while hidden from the players, the open eye once shown
 const eyeBtn = (shown, what) => `<span class="btn eyeb" role="button" aria-pressed="${shown}" aria-label="${shown ? 'Shown to players: hide ' : 'Hidden from players: show '}${what}">${shown ? EYE.open : EYE.shut}</span>`;
 // a foe on the GM's card: today's HP bar, the state word and "N of M" (mdc-15 as Francis ruled)
-const foeW = (name, now, of) => { const [c, w] = state(now, of); return `<div class="foe foew" role="button" aria-label="${name}, ${w}, ${now} of ${of}"><b>${name.replace(/^(.*) (\d+)$/, '<span class="kn">$1 </span>$2')}</b>${bar(now, of)}<span class="word ${c}">${w}</span><span class="of">${now} of ${of}</span></div>`; };
+const foeW = (name, now, of, shown = false) => { const [c, w] = state(now, of); return `<div class="foe foew"><b role="button" aria-label="${name}, ${w}, ${now} of ${of}: Damage or heal">${name.replace(/^(.*) (\d+)$/, '<span class="kn">$1 </span>$2')}</b>${bar(now, of)}<span class="word ${c}">${w}</span><span class="of">${now} of ${of}</span>${eyeBtn(shown, name)}</div>`; };
 // the picked line with Add foes beside Change… (comment on 63-17)
 const pickedAdd = (w) => `<div class="picked pa"><span>${w}</span><span class="btn sm" role="button">Add foes</span><span class="btn sm" role="button">Change…</span></div>`;
-const drakeFoesW = `<div class="foes" role="group" aria-label="Foes">${foeW('Reed drake, grown 1', 24, 24)}${foeW('Reed drake, grown 2', 11, 24)}</div><p class="small" style="margin:var(--space-1) 0 0">Only you see hit points. Players see the word.</p>`;
-const plist = `<div class="plist"><h4>Reed drakes</h4><div class="pfoe"><b>Reed drake, grown 1</b><span class="word">Unhurt</span></div><div class="pfoe"><b>Reed drake, grown 2</b><span class="word down">Badly hurt</span></div><p class="small" style="margin:var(--space-2) 0 0">What the GM has shown.</p></div>`;
+const drakeFoesW = `<div class="foes" role="group" aria-label="Foes">${foeW('Reed drake, grown 1', 24, 24, true)}${foeW('Reed drake, grown 2', 11, 24, false)}</div><p class="small" style="margin:var(--space-1) 0 0">Only you see hit points. Players see a foe’s word once its eye is open.</p>`;
+const plist = `<div class="plist"><h4>Reed drakes</h4><div class="pfoe"><b>Reed drake, grown 1</b><span class="word">Unhurt</span></div><p class="small" style="margin:var(--space-2) 0 0">Only the foes the GM has shown.</p></div>`;
 const nowA = card(`<p class="words bk">${ROW}</p>${oneOf(KINDS.map(([n, l]) => opt(n, l)))}${picked('Encounters in the reeds, 9–10.')}${rowBtns(false, true)}`);
 const nowB = card(`<p class="words bk">${ROW}</p>${dr('Reed drake, grown', '1d4', DRK)}${pickedAdd('Encounters in the reeds, 9–10. One of 4 kinds.')}${startBtn}${rowBtns(false, false)}`);
 const nowC = card(`<p class="words bk">${ROW}</p>${dr('Reed drake, grown', '2', DRK)}${drakeFoesW}${pickedAdd('Encounters in the reeds, 9–10. One of 4 kinds.')}${results}${rowBtns(true, true)}`);
@@ -386,7 +387,7 @@ const fullView = (who) => `<div class="full" role="dialog" aria-label="Reed drak
 const n18 = dev('tab now', '63-18-picture-full-gm-tablet', fullView('gm'));
 const n19 = (m) => dev('ph now', '63-19-picture-player-375', scene('<div style="height:calc(var(--tap) * 12)"></div>', true) + fullView('p'))(m);
 
-const n20 = dev('tab now', '63-20-players-state-tablet', `<div class="body">${lab('I.', 'A player’s Scene, the encounter shown: each foe with its state word, never its hit points (lean: shown with the GM’s Reveal… on the card).')}<div class="two"><div>${plist}</div><div></div></div></div>`);
+const n20 = dev('tab now', '63-20-players-state-tablet', `<div class="body">${lab('I.', 'A player’s Scene, the encounter shown: each foe with its state word, never its hit points (mdc-22: each foe by its own eye on the GM’s card; foe 2 is still hidden).')}<div class="two"><div>${plist}</div><div></div></div></div>`);
 const n21 = (m) => dev('ph now', '63-21-players-state-375', scene(plist, true))(m);
 
 const pair = (fn, labelL = 'Light', labelD = 'Dark') => `<div class="pair"><div><p>${labelL}</p>${fn('light')}</div><div><p>${labelD}</p>${fn('dark')}</div></div>`;
@@ -410,7 +411,7 @@ ${frame('63-16', '<b>Six ways to show a foe\'s hit points</b> (comment 3). Today
 ${frame('63-17', '<b>The monster\'s picture and the book\'s entry</b> (comment 2). <b>G:</b> where the pack gives the stat block a picture (07, images: <code>imageId</code>), the Detail row shows it small at the left; a tap on the picture opens it full size (63-18); a tap on the rest of the row opens the pop-up. No picture in the pack: the row as today. <b>H:</b> the pop-up: the block, the picture with <b>Show players</b>, then <b>From the book</b>, the pack\'s whole entry in the book\'s words (the pack must carry it; pack pass 2).', pair(n17))}
 ${frame('63-18', '<b>Full size, the GM.</b> The picture fills the screen; ✕ closes it; the eye shows it on the players\' screens, as a place\'s pictures are shown today (closed eye: hidden; open: shown).', pair(n18))}
 ${frame('63-19', '<b>Full size, a player (phone).</b> The picture the GM showed, full size; ✕ closes it on that device only.', pair(n19))}
-${frame('63-20', '<b>The state word, for the players</b> (your comment on 63-16). On the GM\'s card each foe keeps today\'s bar and “N of M” and adds the word: Unhurt, Hurt (more than half left), Badly hurt (half or less), Down (0). A player sees the word only, never the hit points, once the GM has shown the encounter. The word is worked out on the server, so hit points never reach a player\'s device (hard rule 5).', pair(n20))}
+${frame('63-20', '<b>The state word, for the players</b> (your comment on 63-16). On the GM\'s card each foe keeps today\'s bar and “N of M” and adds the word: Unhurt, Hurt (more than half left), Badly hurt (half or less), Down (0). A player sees a foe and its word only once the GM opens that foe\'s eye (mdc-22); never its hit points. A foe is added hidden. The word is worked out on the server, so hit points never reach a player\'s device (hard rule 5).', pair(n20))}
 ${frame('63-21', '<b>Phone, a player.</b> Claude\'s to approve.', pair(n21))}
 
 <h1>1. An encounter row naming a family (S6-F1 A)</h1>

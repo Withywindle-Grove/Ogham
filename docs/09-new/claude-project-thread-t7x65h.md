@@ -6,3 +6,4 @@
 - 2026-12-11 — [fight] mdc-18: adding any monster to an encounter ad hoc, from any pack's tables or bestiary, waits for the combat loop (M6-4's search and Bestiary); the monsters loop adds foes only from a creature on the card — Francis, "Later, with the combat loop", design check of 11 Dec
 - 2026-12-11 — [fight] mdc-14: Add foes sets each foe's hit points with the Average stepper (06, Components), at the average until touched; supersedes m63-4's boxes and m63-6's Average · Roll each — Francis, "approved." on frame 63-15
 - 2026-12-11 — [fight] mdc-15: a foe's row keeps today's HP bar and adds a word for its state (Unhurt, Hurt, Badly hurt, Down), and players see the word, never the hit points — Francis, pin on frame 63-16
+- 2026-12-11 — [fight] mdc-22: each foe on an encounter's card has the standard eye; a foe is added hidden, and players see a foe and its state word only once the GM opens its eye — Francis, "Each foe by its own eye", design check of 11 Dec
