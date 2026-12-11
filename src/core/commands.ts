@@ -122,8 +122,12 @@ type AnyCommand = Command<never, unknown, unknown>;
 
 export interface CommandRegistry extends LogSentences {
   register(command: AnyCommand): void;
-  /** A log sentence for an older kind of entry that no command writes now, but old lines carry (LW2). */
-  registerOlderKind(kind: string, describe: LogSentence): void;
+  /**
+   * A kind of entry no command is named for (an older kind no command writes now, or one a command writes under
+   * another name, such as light.burnOut), with its parts: its log sentence (LW2; ap5-14). Throws for a registered
+   * command's name: a command's parts sit on its definition.
+   */
+  registerKind(kind: string, parts: { describe?: LogSentence }): void;
   has(name: string): boolean;
   names(): string[];
   /** A command's log level ("simple" unless it says otherwise); undefined if there's no such command. */
@@ -133,7 +137,7 @@ export interface CommandRegistry extends LogSentences {
 }
 
 /**
- * What the registry keeps for one kind of entry, from the command of that name or an older-kind call: one record per
+ * What the registry keeps for one kind of entry, from the command of that name or a registerKind call: one record per
  * kind, so a later part a command declares beside its sentence (ap5-14: its undo kind) is one more field here.
  */
 interface KindParts {
@@ -143,6 +147,8 @@ interface KindParts {
 export function createRegistry(): CommandRegistry {
   const commands = new Map<string, AnyCommand>();
   const kinds = new Map<string, KindParts>();
+  // Kinds named by registerKind: a command registered later under one of these names would take its parts unseen.
+  const namedKinds = new Set<string>();
   const claimSentence = (kind: string, sentence: LogSentence) => {
     const parts = kinds.get(kind) ?? {};
     if (parts.sentence) throw new Error(`The kind "${kind}" already has a log sentence.`);
@@ -151,10 +157,15 @@ export function createRegistry(): CommandRegistry {
   return {
     register(command) {
       if (commands.has(command.name)) throw new Error(`Command "${command.name}" is already registered.`);
+      if (namedKinds.has(command.name)) throw new Error(`The kind "${command.name}" was registered as one no command is named for.`);
       if (command.describe) claimSentence(command.name, command.describe);
       commands.set(command.name, command);
     },
-    registerOlderKind: claimSentence,
+    registerKind(kind, parts) {
+      if (commands.has(kind)) throw new Error(`"${kind}" is a command: its parts go on its definition, not registerKind.`);
+      namedKinds.add(kind);
+      if (parts.describe) claimSentence(kind, parts.describe);
+    },
     sentenceOf: (kind) => kinds.get(kind)?.sentence,
     has: (name) => commands.has(name),
     names: () => [...commands.keys()].sort(),

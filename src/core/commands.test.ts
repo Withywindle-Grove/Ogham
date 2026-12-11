@@ -143,19 +143,34 @@ describe('a command’s log sentence (LW2, #1087)', () => {
   });
 
   it('refuses a second sentence for one kind', () => {
-    // Two modules cannot both claim one line: an older kind's sentence for a command's kind throws, and so does a second.
-    const registry = registryWith(withSentence(() => 'one'));
-    expect(() => registry.registerOlderKind('test.lightLantern', () => 'two')).toThrow(/already has a log sentence/);
-    registry.registerOlderKind('test.oldLantern', () => 'one');
-    expect(() => registry.registerOlderKind('test.oldLantern', () => 'two')).toThrow(/already has a log sentence/);
+    // Two modules cannot both claim one line: a kind's second sentence throws.
+    const registry = createRegistry();
+    registry.registerKind('test.oldLantern', { describe: () => 'one' });
+    expect(() => registry.registerKind('test.oldLantern', { describe: () => 'two' })).toThrow(/already has a log sentence/);
   });
 
-  it('reads an older kind, which no command writes now, in the sentence given for it', () => {
-    // Old lines of a kind no command writes still read in their module's words.
+  it('refuses a kind of entry named for a registered command, with or without its own sentence', () => {
+    // A command's parts sit on its definition: registerKind cannot give a sentence to a command, even one that has none.
+    expect(() => registryWith(withSentence(() => 'one')).registerKind('test.lightLantern', { describe: () => 'two' })).toThrow(/is a command/);
+    expect(() => registryWith(lightLantern).registerKind('test.lightLantern', { describe: () => 'two' })).toThrow(/is a command/);
+    expect(registryWith(lightLantern).sentenceOf('test.lightLantern')).toBeUndefined();
+  });
+
+  it('refuses a command registered later under a kind already named by registerKind', () => {
+    // The other order: the command would take the kind's sentence unseen, so registering it throws.
     const registry = createRegistry();
-    registry.registerOlderKind('test.oldLantern', (_entry, words) => words.by('put out a lantern'));
+    registry.registerKind('test.lightLantern', { describe: () => 'older' });
+    expect(() => registry.register(lightLantern)).toThrow(/no command is named for/);
+  });
+
+  it('reads a kind no command is named for in the sentence given for it', () => {
+    // Old lines of a kind no command writes still read in their module's words; a kind with no parts reads as core does.
+    const registry = createRegistry();
+    registry.registerKind('test.oldLantern', { describe: (_entry, words) => words.by('put out a lantern') });
+    registry.registerKind('test.burnOut', {});
     expect(registry.has('test.oldLantern')).toBe(false);
     expect(describeEntry(lit('test.oldLantern'), playerReads, registry)).toBe('Priya put out a lantern.');
+    expect(registry.sentenceOf('test.burnOut')).toBeUndefined();
   });
 });
 

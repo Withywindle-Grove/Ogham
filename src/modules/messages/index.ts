@@ -5,5 +5,5 @@ import { closeSentence, MESSAGE_COMMANDS } from './messages.ts';
 export function registerMessages(registry: CommandRegistry): void {
   for (const command of MESSAGE_COMMANDS) registry.register(command);
   // Close (M5 step 11) is an older kind: no command writes it now, but old log lines carry it (LW3).
-  registry.registerOlderKind('message.close', closeSentence);
+  registry.registerKind('message.close', { describe: closeSentence });
 }

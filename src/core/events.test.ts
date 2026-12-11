@@ -688,14 +688,13 @@ describe('statuses and rest in the log (M5 step 9)', () => {
   });
 });
 
-describe('places and messages in plain words (M5 step 11)', () => {
+describe('places in plain words (M5 step 11)', () => {
   const gm = { actorUserId: 'user-priya' };
   const placed = (extra: Partial<LogEvent>) => event('place.set', { targetTable: 'group_places', targetId: 'gp-1', ...extra });
   const withPlaces: LogNames = {
     ...names,
     placeNames: new Map([['place-gallery', 'The Moth Gallery']]),
     groupPlaces: new Map([['gp-1', 'place-gallery']]),
-    messages: new Map([['msg-1', 'Bring the lantern.']]),
   };
   const sayP = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, withPlaces);
 
