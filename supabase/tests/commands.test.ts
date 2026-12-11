@@ -596,8 +596,22 @@ beforeAll(async () => {
       }
       return at();
     },
-    async freshStatus(on, levels = false, timed = false) {
+    async freshStatus(on, levels = false, timed = false, secretName) {
       const actor = on === 'wren' ? this.wren : this.ash;
+      if (secretName) {
+        // KG-2: a status from the invented secret condition "Fen lure" (players see "Restless"), its truth in the GM's
+        // table; with its name shown, nothing is hidden, so the row carries the truth and the condition's id.
+        const shown = secretName === 'shown';
+        const row = { campaign_id: world.campaignId, actor_id: actor.id, source: 'condition', name: shown ? 'Fen lure' : 'Restless', condition_id: shown ? 'fen-lure' : null };
+        const status = must(await world.admin.from('character_statuses').insert(row).select().single());
+        must(
+          await world.admin
+            .from('status_hidden_parts')
+            .insert({ id: status.id, campaign_id: world.campaignId, condition_id: 'fen-lure', name: 'Fen lure', players_name: 'Restless', parts: ['name'], shown: shown ? ['name'] : [] })
+            .select(),
+        );
+        return toCharacterStatus(status);
+      }
       const levelled = { name: 'Dazed', condition_id: 'dazed', source: 'condition', levels: [{ id: 'dazed', name: 'Dazed' }, { id: 'reeling', name: 'Reeling' }, { id: 'out-cold', name: 'Out cold' }], level: 0 };
       const row = { campaign_id: world.campaignId, actor_id: actor.id, ...(levels ? levelled : { name: 'Muddy boots' }) };
       if (timed) {

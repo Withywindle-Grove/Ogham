@@ -1246,6 +1246,7 @@ export type Database = {
           stacking: boolean
           stacks: number
           started_at: number
+          tone: string | null
           total_seconds: number | null
           undone: boolean
           unit: string | null
@@ -1275,6 +1276,7 @@ export type Database = {
           stacking?: boolean
           stacks?: number
           started_at?: number
+          tone?: string | null
           total_seconds?: number | null
           undone?: boolean
           unit?: string | null
@@ -1304,6 +1306,7 @@ export type Database = {
           stacking?: boolean
           stacks?: number
           started_at?: number
+          tone?: string | null
           total_seconds?: number | null
           undone?: boolean
           unit?: string | null
@@ -4436,6 +4439,66 @@ export type Database = {
           },
         ]
       }
+      status_hidden_parts: {
+        Row: {
+          campaign_id: string
+          condition_id: string
+          created_at: string
+          id: string
+          levels: Json | null
+          name: string
+          note: string | null
+          parts: string[]
+          players_name: string
+          shown: string[]
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          campaign_id: string
+          condition_id: string
+          created_at?: string
+          id: string
+          levels?: Json | null
+          name: string
+          note?: string | null
+          parts: string[]
+          players_name: string
+          shown?: string[]
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          campaign_id?: string
+          condition_id?: string
+          created_at?: string
+          id?: string
+          levels?: Json | null
+          name?: string
+          note?: string | null
+          parts?: string[]
+          players_name?: string
+          shown?: string[]
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "status_hidden_parts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "status_hidden_parts_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "character_statuses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       status_secrets: {
         Row: {
           campaign_id: string
@@ -6485,6 +6548,45 @@ export type Database = {
         }[]
       }
       hide_all_pieces: { Args: { visit: string }; Returns: number }
+      hide_status_part: {
+        Args: { part: string; status: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          caster_id: string | null
+          condition_id: string | null
+          created_at: string
+          end_reason: string | null
+          ended_at: number | null
+          ended_for: string | null
+          ends_at: number | null
+          icon: string | null
+          id: string
+          length_figures: Json | null
+          level: number | null
+          levels: Json | null
+          name: string
+          note: string | null
+          secret: boolean
+          source: string
+          stacking: boolean
+          stacks: number
+          started_at: number
+          tone: string | null
+          total_seconds: number | null
+          undone: boolean
+          unit: string | null
+          until_rest: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "character_statuses"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       import_pack: {
         Args: { entries: Json; meta: Json; replace_pack_id?: string }
         Returns: string
@@ -8164,6 +8266,45 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "piece_shows"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      show_status_part: {
+        Args: { part: string; status: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          caster_id: string | null
+          condition_id: string | null
+          created_at: string
+          end_reason: string | null
+          ended_at: number | null
+          ended_for: string | null
+          ends_at: number | null
+          icon: string | null
+          id: string
+          length_figures: Json | null
+          level: number | null
+          levels: Json | null
+          name: string
+          note: string | null
+          secret: boolean
+          source: string
+          stacking: boolean
+          stacks: number
+          started_at: number
+          tone: string | null
+          total_seconds: number | null
+          undone: boolean
+          unit: string | null
+          until_rest: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "character_statuses"
           isOneToOne: true
           isSetofReturn: false
         }
