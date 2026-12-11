@@ -904,6 +904,7 @@ export function CharacterSheet({
       worn={worn}
       acOverride={acOverride}
       seesHidden={seesAsGm}
+      speedLoad={load ? loadSpeed(load) : null}
       onDetailSaved={() => {
         setVersion((v) => v + 1);
         onSaved?.();
