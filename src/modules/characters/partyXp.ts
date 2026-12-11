@@ -8,9 +8,8 @@
 //     its parts, for where-from, lu-10) and raises each character's XP (`actors.classes[].xp`), in one request.
 //   * xp.give raises characters' XP at once (lu-29), a GM ruling with its reason; or puts XP into party XP.
 // These are the commands' thin shells: each is the GM's alone and calls its database function. What feeds them, the
-// split and the screens are the later tickets' (LU3 to LU6). Their log lines' words are not written yet, and none
-// declares the row it wrote (`wrote`, for a toast's Undo) yet: the ticket that gives one a toast adds it, with its
-// case in src/testing/answeredRows/.
+// split and the screens are the later tickets' (LU3 to LU6). xp.shareOut declares the row it wrote (`wrote`, for its
+// toast's Undo; LU4), with its case in src/testing/answeredRows/; the others gain one with their toast.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { Json } from '../../core/database.types.ts';
@@ -179,6 +178,8 @@ export const shareOutPartyXp = defineCommand({
   name: 'xp.shareOut',
   target: (input: { campaignId: string; lineIds: string[]; shares: ShareInput[] }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // Its toast's Undo (LU4): the first record it wrote; the Undo takes the whole request back.
+  wrote: (_input, shares: XpShare[]) => (shares[0] ? { table: 'xp_shares', id: shares[0].id } : null),
   run: async (db, _user, input): Promise<CommandResult<XpShare[]>> => {
     const { data, error } = await db.rpc('share_out_party_xp', {
       campaign: input.campaignId,
@@ -229,6 +230,26 @@ export async function loadTreasureXp(db: Db, campaignId: string): Promise<boolea
   const settings = (data as { settings?: unknown } | null)?.settings;
   const said = isRecord(settings) ? settings.treasureXp : undefined;
   return typeof said === 'boolean' ? said : null;
+}
+
+/** The rows Share party XP reads for Who shares (LU4, E36): the approved, active characters and hirelings, oldest first. */
+export async function loadShareActors(db: Db, campaignId: string): Promise<Record<string, unknown>[] | null> {
+  const { data, error } = await db
+    .from('actors')
+    .select('id, name, kind, level, classes, race_ref, fields, creation, expertise, portrait_asset_id, approval, status, created_at')
+    .eq('campaign_id', campaignId)
+    .in('kind', ['pc', 'hireling'])
+    .eq('approval', 'approved')
+    .eq('status', 'active')
+    .order('created_at');
+  return error ? null : ((data ?? []) as Record<string, unknown>[]);
+}
+
+/** A character's newest share-out record made after `since` (the player's "+N XP", LU4); null with none or unread. */
+export async function loadNewestShare(db: Db, actorId: string, since: string): Promise<XpShare | null> {
+  const { data, error } = await db.from('xp_shares').select('*').eq('actor_id', actorId).gt('created_at', since).order('created_at', { ascending: false }).limit(1);
+  const row = error ? undefined : (data ?? [])[0];
+  return isRecord(row) ? toXpShare(row) : null;
 }
 
 /** The inventory lines a standing `treasure` line names (lu-3): counted already, never again. */

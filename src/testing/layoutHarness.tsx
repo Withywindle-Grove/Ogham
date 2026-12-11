@@ -3023,6 +3023,25 @@ if (as && people[as]) world.signInAs(people[as]);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element in layout.html');
+// &share=1|messy (LU4, #827; frames 75-B1, B2, M2): 255 party XP waiting in the Drowned Marches (180 from foes, 50
+// from treasure, 25 from the GM); Wren (a class, 2,950 XP) and Odo (a class) share, Ash has no class yet, and Tamsin is
+// a hireling; `messy`: 99,999 XP from a long-named foe and a long-named hireling.
+const shareFlag = new URLSearchParams(window.location.search).get('share');
+if (shareFlag === '1' || shareFlag === 'messy') {
+  Object.assign(world.tables.actors.find((a) => a.id === wren)!, { classes: [{ classRef: null, level: 3, xp: 2950 }] });
+  const odo = world.addCharacter(campaign, 'Odo', { ownerId: jo, approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === odo)!, { classes: [{ classRef: null, level: 2, xp: 1500 }], level: 2 });
+  const tamsin = world.addCharacter(campaign, shareFlag === 'messy' ? 'Tamsin Underbough-Fenwick, lamp-carrier of the Seventh Sluice-Gate' : 'Tamsin', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === tamsin)!, { kind: 'hireling' });
+  const xp = (n: number, source: string, amount: number, what: string) => ({
+    id: `share-xp-${n}`, campaign_id: campaign, source, amount, what, from_kind: null, from_ref: null, shared_in: null, removed: false, undone: false, version: 1, created_by: gm, created_at: `2026-12-11T06:0${n}:00Z`,
+  });
+  world.tables.party_xp_lines.push(
+    ...(shareFlag === 'messy'
+      ? [xp(1, 'foes', 99999, 'The drowned king of the long reed marches and all of his eel-bitten court')]
+      : [xp(1, 'foes', 180, 'Bog lurkers'), xp(2, 'treasure', 50, 'Silver chalice'), xp(3, 'gm', 25, 'Saved the ferryman')]),
+  );
+}
 // Give to a player (page 13 of the December mockups), only with ?give=…: a character the GM made, waiting to be given
 // (its row says "Yours"); ?give=long names it at length and adds a player with a long name.
 const giveFlag = new URLSearchParams(window.location.search).get('give');

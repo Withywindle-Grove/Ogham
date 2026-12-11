@@ -208,6 +208,7 @@ import { LightFactSheet, type CharacterLightView } from './LightSection.tsx';
 import './SceneTime.css';
 import { EndCard, RestLines } from './EndCard.tsx';
 import { SafePlaceQuestion, StayingAWhile } from './EndSafety.tsx';
+import { ShareXpRow, type RunCommand } from './ShareXp.tsx';
 import { entryByRef } from '../modules/library/stack.ts';
 
 // How long a press on the main advance must last to ask "how many" (ms).
@@ -2728,6 +2729,8 @@ export function SceneTime({
                 setting={setting}
                 clockNow={clock?.seconds ?? null}
                 act={act}
+                actOn={actOn}
+                undoNewest={(type, on) => void undoNewest(type, on)}
                 // Without a provider (no panel anywhere) nothing else claims the accent while the card is up.
                 accent={waitingAccent === undefined ? owner !== 'session' : accentOn(endId)}
                 onUndo={() => void undoNewest('expedition.end', endRow.current, () => setEnded(null))}
@@ -3649,6 +3652,8 @@ function EndSummary({
   setting,
   clockNow,
   act,
+  actOn,
+  undoNewest,
   accent,
   onUndo,
   onAnswer,
@@ -3663,6 +3668,9 @@ function EndSummary({
   /** The campaign clock, for the rows' bonus hit points (#716; `bonusHpNow`); null keeps a timed bonus. */
   clockNow: number | null;
   act: <I, T, O>(command: Command<I, T, O>, input: I) => Promise<O | null>;
+  /** `act` with the row the command changed, and its toast's Undo (Share party XP, LU4). */
+  actOn: RunCommand;
+  undoNewest: (type: string, on: ChangeTarget | null) => void;
   /** The item holds the page's accent (Full rest, then Done). */
   accent: boolean;
   onUndo: () => void;
@@ -3719,6 +3727,7 @@ function EndSummary({
           {staying}
         </>
       }
+      share={<ShareXpRow db={db} campaignId={campaign.id} setting={setting} safe={expedition.endedSafe} whoWent={expedition.whoWent} run={actOn} undo={undoNewest} />}
     >
       {asking && (
         <NightRestSheet

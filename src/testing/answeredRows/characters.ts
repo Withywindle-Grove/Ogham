@@ -6,6 +6,7 @@ import type { CarrierRef } from '../../modules/inventory/inventory.ts';
 import { editCharacter, type CharacterRef } from '../../modules/characters/commands.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
+import { shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, removeStatus, setStatusTime, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -134,5 +135,14 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     w.line(w.wren, { name: 'Flask of eel oil', qty: 2, source_entry_id: 'eel-oil' });
     const light = wrenLight(w, { line_id: torch.id, type_id: 'rushlight', name: 'Rushlight', lit_at: 0, burn_seconds: 3600, full_seconds: 3600, consumed: true });
     return { character: wrenForStatus(w), light, option: optionOf(lamp, 'Eel-oil lamp', eelLamp) };
+  }),
+  // Party XP shared out (LU4, #827): the first record it wrote; its Undo takes every character's XP and every line back.
+  rowCase('the GM shares party XP out', shareOutPartyXp, 'gm', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { classes: [{ classRef: 'lantern-warden', level: 1, xp: 40 }] });
+    w.fake.tables.party_xp_lines.push({
+      id: 'party-xp-1', campaign_id: w.campaignId, source: 'foes', amount: 35, what: 'Bog lurker', from_kind: null, from_ref: null, shared_in: null, removed: false, undone: false, version: 1,
+      created_by: null, created_at: '2026-12-11T05:00:00Z',
+    });
+    return { campaignId: w.campaignId, lineIds: ['party-xp-1'], shares: [{ actorId: w.wrenId, gains: [35], parts: { bonuses: [] } }] };
   }),
 ];
