@@ -46,6 +46,13 @@ export const MEASURED_DEPTH = {
 };
 
 /**
+ * The steps of chain depth over `MEASURED_DEPTH` that pass as timing jitter: one request answering a few ms late can
+ * lengthen a line by one (scene-2 showed 5 against 4 on PR 906, run 48760957604, while its two twins showed 4). One
+ * step over passes; two fail (docs/09-new/sb-review-depth-baseline.md).
+ */
+export const DEPTH_JITTER = 1;
+
+/**
  * The chain depth of some requests: the longest line of them in which each starts after the one before has answered
  * (round trips in a row, which a slower network multiplies). 0 for none. Reads only `start` and `end`.
  */
@@ -153,7 +160,8 @@ const PHASES = [['open', 'the first open'], ...TAPS];
 /**
  * What fails the gate, one line each (none: it passes). Only the moved screens' targets are held: the measured count
  * per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
- * Each moved screen's chain depth per phase is held to `depths` (`MEASURED_DEPTH`) where it names one (#879).
+ * Each moved screen's chain depth per phase is held to `depths` (`MEASURED_DEPTH`) where it names one (#879), with one
+ * step of jitter (`DEPTH_JITTER`): a device one step over passes, two over fails.
  * Time is reported, never gated (pa-6, ruling B7).
  */
 export function gate(result, moved = MOVED_SCREENS, depths = MEASURED_DEPTH) {
@@ -172,7 +180,9 @@ export function gate(result, moved = MOVED_SCREENS, depths = MEASURED_DEPTH) {
     for (const [phase, words] of PHASES) {
       const depth = result.phases[phase].devices[id].depth;
       const target = depths[screen]?.[phase];
-      if (target !== undefined && depth > target) fails.push(`${id} (${screen}): chain depth ${depth} on ${words}, target ${target} or less`);
+      if (target !== undefined && depth > target + DEPTH_JITTER) {
+        fails.push(`${id} (${screen}): chain depth ${depth} on ${words}, target ${target} or less (${target + DEPTH_JITTER} passes as jitter)`);
+      }
     }
   }
   if (SCREENS.every((screen) => moved.includes(screen))) {

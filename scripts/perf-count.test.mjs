@@ -2,7 +2,7 @@
 // request, the tally per device and in all, the answer sizes, the 1 s thresholds and the gate. No browser and no
 // database: the records are written here as the runner (scripts/perf-run.mjs) records them. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { chainDepth, countedRead, formatReport, gate, MEASURED_DEPTH, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
+import { chainDepth, countedRead, DEPTH_JITTER, formatReport, gate, MEASURED_DEPTH, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
 
 const BASE = 'http://127.0.0.1:54321';
 const rec = (device, path, start, end, extra = {}) => ({ device, url: `${BASE}${path}`, method: 'GET', start, end, bytes: 100, ...extra });
@@ -205,24 +205,36 @@ describe('the gate (pa-6: request counts only)', () => {
     expect(gate(big, ['players-scene', 'player-tab', 'pack-tab', 'gm-scene'])).toEqual(['all seven devices: 31 requests on the turn tap, target under 30']);
   });
 
-  // Purpose (#879): a moved screen's chain depth is held to the depth measured on main where one is written: deeper
-  // fails, naming the device, the phase and the depth; equal or shallower passes; a screen with none written is not
-  // held. MEASURED_DEPTH holds the three moved screens' depths, measured 11 Dec 2026 as the highest per screen over CI
-  // database shard 1/3 at 3a79776a, c947988d and 1c1ea676 (open / turn / move); the GM's scene is not a moved screen.
+  // Purpose (#879; review of PR 906): a moved screen's chain depth is held to the depth measured on main where one is
+  // written, with one step of timing jitter: two or more over fails, naming the device, the phase, the depth and the
+  // target; one over, equal or shallower passes; a screen with none written is not held. MEASURED_DEPTH holds the three
+  // moved screens' depths, measured 11 Dec 2026 as the highest per screen over CI database shard 1/3 at 3a79776a,
+  // c947988d and 1c1ea676 (open / turn / move); the GM's scene is not a moved screen.
   it('holds a moved screen to its measured chain depth, where one is written', () => {
     expect(MEASURED_DEPTH).toEqual({
       'players-scene': { open: 2, turn: 4, move: 4 },
       'player-tab': { open: 4, turn: 3, move: 3 },
       'pack-tab': { open: 1, turn: 3, move: 3 },
     });
+    expect(DEPTH_JITTER).toBe(1);
     const r = result({ turn: 2, move: 2 });
-    r.phases.turn.devices['pack-1'].depth = 4;
+    r.phases.turn.devices['pack-1'].depth = 5;
     r.phases.move.devices['pack-1'].depth = 3;
     expect(gate(r, ['pack-tab'], {})).toEqual([]);
-    expect(gate(r, ['pack-tab'])).toEqual(['pack-1 (pack-tab): chain depth 4 on the turn tap, target 3 or less']);
+    expect(gate(r, ['pack-tab'])).toEqual(['pack-1 (pack-tab): chain depth 5 on the turn tap, target 3 or less (4 passes as jitter)']);
     const depths = { 'pack-tab': { turn: 3, move: 3 } };
-    expect(gate(r, ['pack-tab'], depths)).toEqual(['pack-1 (pack-tab): chain depth 4 on the turn tap, target 3 or less']);
+    expect(gate(r, ['pack-tab'], depths)).toEqual(['pack-1 (pack-tab): chain depth 5 on the turn tap, target 3 or less (4 passes as jitter)']);
     expect(gate(r, [], depths)).toEqual([]);
+  });
+
+  // Purpose (review of PR 906, CI run 48760957604): one request answering a few ms late lengthens a line by one, so one
+  // device one step over its target passes, while a real rise of two on any device fails.
+  it('passes a one-step jitter on one device and fails a rise of two', () => {
+    const r = result({ turn: 2, move: 2 });
+    r.phases.move.devices['scene-1'].depth = 5;
+    expect(gate(r, ['players-scene'])).toEqual([]);
+    r.phases.move.devices['scene-1'].depth = 6;
+    expect(gate(r, ['players-scene'])).toEqual(['scene-1 (players-scene): chain depth 6 on the move tap, target 4 or less (5 passes as jitter)']);
   });
 
   // Purpose: time is reported, never gated (pa-6, ruling B7): a slow quiet alone passes.
