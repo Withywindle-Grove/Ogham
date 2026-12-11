@@ -424,20 +424,20 @@ describe('Resumed mid-dungeon', () => {
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
     await typePlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
     await departStart(user);
-    // The heading names the place and the count (st-1).
-    await screen.findByRole('heading', { name: 'The Drowned Stair, turn 1' });
+    // The heading names the mode and the count, never the place (st-1, la-15).
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Drowned Stair, turn 2' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     await menuItem(user, 'End session');
     // Said a moment ago (the stand-in's clock can't tell two taps in the same millisecond apart).
     for (const s of world.tables.sessions) s.started_at = new Date(Date.now() - 60_000).toISOString();
     for (const s of world.tables.sessions) if (s.ended_at) s.ended_at = new Date(Date.now() - 30_000).toISOString();
     // Purpose (st-2, superseding B7's fold): mid-dungeon the paused band shows Resume session in Next turn's place,
-    // with no Next turn until it's tapped; the heading names the place without the count.
+    // with no Next turn until it's tapped; the heading names the mode without the count (la-15: never the place).
     const resume = await strip().findByRole('button', { name: 'Resume session' });
     expect(strip().queryByRole('button', { name: 'Next turn' })).toBeNull();
     expect(screen.queryByRole('heading', { name: /turn \d/ })).toBeNull();
-    expect(screen.getAllByRole('heading', { name: 'The Drowned Stair' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('heading', { name: 'Creeping' }).length).toBeGreaterThan(0);
     await user.click(resume);
     expect(await strip().findByText('Resumed: The Drowned Stair, turn 2.')).toBeTruthy();
     // Said once: the first advance of the session takes it away.

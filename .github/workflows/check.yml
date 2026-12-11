@@ -214,6 +214,12 @@ jobs:
           git fetch --no-tags --quiet --depth="$((PR_COMMITS + 1))" origin "+refs/pull/$PR_NUMBER/head"
           node scripts/check-names.mjs --pr HEAD^1 HEAD --messages "$RUNNER_TEMP/pr-commit-messages.txt" --commits "$RUNNER_TEMP/pr-commits.txt" \
             --body "$RUNNER_TEMP/pr-body.txt"
+      # Frame marks (retro of the look of the app loop, finding 2): a mockup page this pull request adds or changes
+      # must mark at least one frame (data-frame), so `npm run frames` can save it for the builders and the reviewer.
+      # A failure fails this job, and with it check, database and layout. Also in `npm run check:quick`.
+      - name: Frame marks on changed mockup pages
+        if: github.event_name == 'pull_request'
+        run: node scripts/frame-marks.mjs HEAD^1 HEAD
       - id: what
         env:
           GH_TOKEN: ${{ github.token }}

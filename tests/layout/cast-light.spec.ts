@@ -29,9 +29,9 @@ async function open(page: Page, glimmers: string, scheme: 'light' | 'dark', tab:
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** At hand's light block, once it shows. */
+/** The light block, once it shows: on the Player tab in its own tile, beside the level (la-5, #900). */
 async function lightBlock(page: Page): Promise<Locator> {
-  const block = page.getByRole('region', { name: 'At hand' }).locator('.light-block--at-hand');
+  const block = page.locator('.player-tiles__light .light-block--at-hand');
   await expect(block).toBeVisible();
   return block;
 }

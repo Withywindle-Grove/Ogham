@@ -171,7 +171,7 @@ describe("the town's top (S5, T4)", () => {
     const user = await openGm(gm);
     await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, morning' });
+    await screen.findByRole('heading', { name: 'Market town, morning' });
     expect(world.tables.expeditions.at(-1)!.mode).toBe('quay');
     await user.click(band().getByRole('button', { name: 'Next part of day' }));
     // During an expedition the toast says "nothing due"; no line stands on the Scene (sf-3, ⚑ 4).
@@ -257,7 +257,7 @@ describe('the Depart sheet (S5, T6; p2p-5, page 24, DP1)', () => {
     await typePlace(user, 'Bog Ford', /^Where\?:/, sheet);
     await user.click(within(how).getByRole('button', { name: 'Under the quay' }));
     await user.click(start);
-    expect(await screen.findByRole('heading', { name: 'Bog Ford, turn 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Under the quay, turn 1' })).toBeTruthy();
     expect(world.tables.expeditions.at(-1)!.mode).toBe('cellars');
     expect(screen.queryByRole('dialog', { name: /Depart$/ })).toBeNull();
     expect(world.tables.expeditions.filter((x) => !x.undone)).toHaveLength(1);
@@ -404,7 +404,7 @@ describe("the Depart sheet's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     expect(chosen(how)).toEqual(['Under the quay']);
     await user.click(how.getByRole('button', { name: 'Point to point' }));
     await user.click(sheet.getByRole('button', { name: 'Start' }));
-    expect(await screen.findByRole('heading', { name: /^The Anchorage, turn 1$/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Point to point, turn 1$/ })).toBeTruthy();
     expect(world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode)).toEqual(['app:point-to-point']);
   });
 
@@ -436,7 +436,7 @@ describe("the Depart sheet's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));
     await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
     await user.click(await sheet.findByRole('button', { name: 'Start' }));
-    await screen.findByRole('heading', { name: /^The Anchorage, / });
+    await screen.findByRole('heading', { name: /^Point to point, / });
     const clock = () => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds);
     const before = clock();
     await user.click(await band().findByRole('button', { name: 'Next hour' }));
@@ -520,6 +520,6 @@ describe("downtime's top (S5, T5; a placeholder, dw-1)", () => {
     expect(screen.queryByText(/light left|^Night\.$|Dusk|^Morning\.$/)).toBeNull();
     // Depart opens the same sheet, and starts from downtime.
     await startExpedition(user);
-    expect(await screen.findByRole('heading', { name: 'The Mustering Field, morning' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
   });
 });
