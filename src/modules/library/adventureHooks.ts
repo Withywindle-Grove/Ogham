@@ -26,6 +26,8 @@ export interface AdventureHook {
    * pack names none (given anywhere). The GM's alone: a send carries the GM's words only. Nothing reads it yet.
    */
   givenAt?: string;
+  /** The id of the pack's part the hook is in (`part`, as every entry names it; #1100), trimmed; absent when it names none. */
+  part?: string;
 }
 
 export interface AdventureHooksRead {
@@ -72,7 +74,12 @@ export function readAdventureHooks(file: unknown): AdventureHooksRead {
       givenAt = words(raw.givenAt);
       if (!givenAt) notes.push(`${where}: givenAt should be a place's id; it reads as given anywhere.`);
     }
-    hooks.push({ id, name: name || id, text, pays, giverNpcId, ...(givenAt ? { givenAt } : {}) });
+    let part = '';
+    if (raw.part !== undefined && raw.part !== null) {
+      part = words(raw.part);
+      if (!part) notes.push(`${where}: part should be a part's id; it reads as in no part.`);
+    }
+    hooks.push({ id, name: name || id, text, pays, giverNpcId, ...(givenAt ? { givenAt } : {}), ...(part ? { part } : {}) });
   });
   return { hooks, notes };
 }
@@ -110,7 +117,7 @@ function giverOf(file: Record<string, unknown>, npcId: string | null): HookGiver
 
 /**
  * The importer's entries for a pack's hooks (dec-12 piece B): one `adventureHook` entry each, its data the hook's
- * words, its giver's (`giver`, found from the pack's npcs and locations as it is read) and its place in the book
+ * words and its part (#1100: the part notes read it there), its giver's (`giver`, found from the pack's npcs and locations as it is read) and its place in the book
  * (`order`; library entries keep no order of their own), both dropped again on export,
  * and the reader's notes for the import's warnings.
  */
@@ -121,7 +128,7 @@ export function hookEntries(file: unknown): { entries: PackEntry[]; notes: strin
     kind: 'adventureHook',
     packEntryId: hook.id,
     name: hook.name,
-    data: { text: hook.text, pays: hook.pays, ...(hook.giverNpcId ? { giverNpcId: hook.giverNpcId } : {}), ...(hook.givenAt ? { givenAt: hook.givenAt } : {}), giver: giverOf(record, hook.giverNpcId), order },
+    data: { text: hook.text, pays: hook.pays, ...(hook.giverNpcId ? { giverNpcId: hook.giverNpcId } : {}), ...(hook.givenAt ? { givenAt: hook.givenAt } : {}), ...(hook.part ? { part: hook.part } : {}), giver: giverOf(record, hook.giverNpcId), order },
   }));
   return { entries, notes };
 }

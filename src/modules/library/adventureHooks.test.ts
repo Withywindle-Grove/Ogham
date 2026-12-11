@@ -4,6 +4,7 @@ import { hookEntries, readAdventureHooks, readStoredHook } from './adventureHook
 import { packFile } from './exportPack.ts';
 import { LINK_KINDS, linksIn, plainLinks } from './linkMarks.ts';
 import { PACK_PARTS, PLAYER_FACING, playerFacingEntry, readPackJson } from './packFile.ts';
+import { STORED_PARTS } from './storedLists.ts';
 
 /** An invented adventure pack with two hooks: one given by a person, one posted at a place. */
 const adventure = () => ({
@@ -198,5 +199,34 @@ describe('where a hook is given (givenAt; spec adventure-format, B2, #373)', () 
     expect(hookEntries(adventure()).entries.every((e) => !('givenAt' in e.data))).toBe(true);
     const { file } = packFile({ name: 'The eel weirs', version: '0.1', kind: 'adventure' }, hookEntries(given()).entries);
     expect((file.adventureHooks as Record<string, unknown>[])[0]).toMatchObject({ id: 'ew-bog-bounty', givenAt: 'ew-sluice' });
+  });
+});
+
+describe('a hook keeps its part (#1100)', () => {
+  // Purpose: a hook that names a part, in a pack with parts, gets no "names no part" note and its entry is in that
+  // part; a hook with no part in the same pack still gets the note.
+  it('keeps a named part on the entry, and notes only the hook that names none', () => {
+    const base = adventure();
+    const parted = { ...base, parts: [{ id: 'ew-weirs', name: 'The weirs', kind: 'adventure' }], adventureHooks: [{ ...base.adventureHooks[0]!, part: ' ew-weirs ' }, base.adventureHooks[1]!] };
+    const read = readPackJson(JSON.stringify(parted));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.pack.entries.find((e) => e.packEntryId === 'ew-lost-lantern')?.data.part).toBe('ew-weirs');
+    const hookNotes = read.pack.warnings.filter((w) => w.startsWith('adventureHooks:') && w.includes('names no part'));
+    expect(hookNotes).toEqual(['adventureHooks: "Bounty on the Bog lurker" names no part, though this pack has parts. Give it "part".']);
+  });
+
+  // Purpose: a hook's part survives an export and a re-import; only the importer's giver and order are left out.
+  it('writes the part back on export, and reads it again', () => {
+    const base = adventure();
+    const parts = [{ id: 'ew-weirs', name: 'The weirs', kind: 'adventure' }];
+    const parted = { ...base, parts, adventureHooks: [{ ...base.adventureHooks[0]!, part: 'ew-weirs' }] };
+    const { file } = packFile({ name: 'The eel weirs', version: '1', kind: 'adventure', extra: { [STORED_PARTS]: parts } }, hookEntries(parted).entries);
+    const written = (file.adventureHooks as Record<string, unknown>[])[0];
+    expect(written).toMatchObject({ id: 'ew-lost-lantern', part: 'ew-weirs' });
+    expect(written).not.toHaveProperty('giver');
+    expect(written).not.toHaveProperty('order');
+    const again = readPackJson(JSON.stringify(file));
+    expect(again.ok && again.pack.entries.find((e) => e.packEntryId === 'ew-lost-lantern')?.data.part).toBe('ew-weirs');
   });
 });
