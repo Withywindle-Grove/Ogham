@@ -702,6 +702,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
   // An inventory line: its item's name, "×3" when there's more than one, and where it's carried.
   const item = (row: Record<string, unknown> = after, id: unknown = main.targetId) =>
     String(row.name ?? '') || named(names.items, id, 'an item');
+  // The lines a put-on took out of hand in the same request (fx3-11, sc-4): "; Boat hook put away", else nothing.
+  const putAwayWords = () => {
+    const away = entry.events.filter((e) => e !== main && e.targetTable === 'inventory_lines' && e.before?.equipped === true && e.after?.equipped === false);
+    return away.length === 0 ? '' : `; ${listWords(away.map((e) => item(e.after ?? {}, e.targetId)))} put away`;
+  };
   const counted = (name: string, qty: unknown) => (typeof qty === 'number' && qty > 1 ? `${name} ×${qty}` : name);
   // A count in the item's own words (K28; as the Pack's countWords says it, kept here as core imports no module): its
   // `unitName` for one and `pluralName` for more ("2 torches"), else "Torch ×2".
@@ -1032,10 +1037,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     }
     case 'inventory.setQty':
       return by(`set ${item()} to ${String(after.qty)} (was ${String(before.qty)})`);
+    // A weapon put in hand names what it put away (sc-4): the request's other lines taken out of hand.
     case 'inventory.equip':
-      return after.equipped ? by(`equipped ${item()}`) : by(`took off ${item()}`);
+      return after.equipped ? by(`equipped ${item()}${putAwayWords()}`) : by(`took off ${item()}`);
     case 'inventory.equipAnyway':
-      return by(`equipped ${item()} despite a warning`);
+      return by(`equipped ${item()} despite a warning${putAwayWords()}`);
     case 'inventory.setBaseArmour':
       // bq3-8 (ruled 2026-11-04): a base the wearer's class can't wear takes the armour off in the same change.
       return before.equipped === true && after.equipped === false

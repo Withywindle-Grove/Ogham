@@ -18,7 +18,7 @@ import { describeEntry, loadLogNames, loadTargetLog } from '../core/events.ts';
 import { loadCampaignHeading } from '../core/myCampaigns.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { rowOf, whyNotUndone } from './undoWords.ts';
+import { whyNotUndone } from './undoWords.ts';
 import { inUnit, toSeconds, type TimeUnits } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits, loadParty, type WentCharacter } from '../modules/expedition/play.ts';
@@ -71,6 +71,7 @@ import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, Toggl
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
@@ -144,15 +145,28 @@ export function useStatusBook(
   const storeUnread = stored === null;
   const storedParty = stored?.party;
   const storedNames = stored?.names;
+  const onStore = stored !== undefined;
+  // On the store (review S2 of the device copy loop): the settings and setting rules, which stay outside it (pa-9), are
+  // read beside the book, again with each value of the store as before, and the book is drawn from the last read of
+  // them, so a change of the store's value (a tap shown at once) draws at once, not one round trip later.
+  const [aside, setAside] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null } | null>(null);
   useEffect(() => {
-    if (storeUnread) return;
+    if (!onStore || storeUnread) return;
+    let current = true;
+    void Promise.all([loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]).then(([settings, setting]) => current && setAside({ settings, setting }));
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, campaignId, refresh, version, onStore, storeUnread, storedStatuses, storedNow]);
+  useEffect(() => {
+    if (storeUnread || (onStore && !aside)) return;
     let current = true;
     void Promise.all([
       storedStatuses ?? loadStatuses(db, campaignId),
       gm ? loadStatusSecrets(db, campaignId) : Promise.resolve(new Map<string, StatusSecret>()),
       storedNow ?? loadClockNow(db, campaignId),
-      loadCampaignSettings(db, campaignId),
-      loadCampaignSetting(db, user.id, campaignId),
+      aside ? aside.settings : loadCampaignSettings(db, campaignId),
+      aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
     ]).then(async ([statuses, secrets, now, settings, setting]) => {
       if (!current) return;
       if (!statuses || !secrets || now === null) return setBook('error');
@@ -174,7 +188,7 @@ export function useStatusBook(
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames]);
+  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, onStore, aside]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
 }
@@ -357,8 +371,10 @@ export function CharacterStatuses({
     show({
       text: words,
       onUndo: async () => {
-        // The status row the change was on (#711): Undo on one status leaves another's change of the same kind.
-        const notUndone = whyNotUndone(await undoLatest(registry, db, user, character.campaignId, command.name, rowOf('character_statuses', result.value)));
+        // The row the command answers (#711; FX3-15, #941): Undo on one status leaves another's change of the same kind,
+        // and a secret timer's time is undone on the GM's row, where its change is.
+        const on = result.target;
+        const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, character.campaignId, command.name, on) : { kind: 'nothing' });
         onChanged();
         if (notUndone) show({ text: notUndone, error: true });
       },

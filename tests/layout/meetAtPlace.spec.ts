@@ -1,10 +1,14 @@
-// Start encounter on the GM's place card (EN5, #643; page 65, frames 65-2, 65-7 C and 65-11 C, approved 2026-12-05), in a
-// real browser on the layout page's invented wreck: `&carries=1` puts Mother Sedge there (one person to meet);
-// `&details=1` the Ferryman ×3, the Mud crab ×4, an Eel and Old Harl (four). What it checks, in plain words:
-//   * the foot (65-2, 65-11 C): Start encounter, the horn over its word, plain, beside "+ Piece"; on a phone the foot's
-//     stacked buttons share one row and the count has its own line under them, at the right;
+// Start encounter on the GM's place card (EN5, #643; page 65, frames 65-2 and 65-7 C, approved 2026-12-05; its own row,
+// fx3-4, #863; page 77, frame 77-A1, approved 2026-12-09), in a real browser on the layout page's invented wreck:
+// `&carries=1` puts Mother Sedge there (one person to meet); `&details=1` the Ferryman ×3, the Mud crab ×4, an Eel and
+// Old Harl (four). What it checks, in plain words:
+//   * its row (77-A1): Start encounter on a full row of its own above the foot, the horn beside its word on one line,
+//     plain; the foot keeps "+ Piece", "+ Picture", the count and Hide all; on a phone "+ Piece" and "+ Picture" share
+//     a line and the count with Hide all stand on the next (the phone audit's P1);
 //   * one person: the tap opens the run's first sheet over the new "An encounter" card, which reads "At 2. The Wreck."
 //     with her Detail row, and has no Change… and no Reveal… (65-7 C);
+//   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the card made at a place
+//     holds the results one a line, then Again and Done (the accent) on one row, no Reveal… and no Message…;
 //   * four: "Who do they meet?" first, each by its name and count, then "All of them" (65-2);
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
 //     PC (1440) and 375, light and dark.
@@ -21,7 +25,7 @@ async function openWreck(page: Page, people: 'carries' | 'details') {
 }
 
 const foot = (page: Page) => page.locator('.place-page__foot');
-const start = (page: Page) => foot(page).getByRole('button', { name: 'Start encounter' });
+const start = (page: Page) => page.locator('.place-page__meet').getByRole('button', { name: 'Start encounter' });
 
 /** The box of an element, rounded. */
 const box = async (page: Page, selector: string) =>
@@ -39,28 +43,44 @@ for (const size of [
     test.describe(`Start encounter at a place (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (65-2, 65-11 C): Start encounter is a plain stacked button with the horn beside "+ Piece"; on a phone
-      // the stacked buttons share one row and the count stands on its own line under them.
-      test('the foot: Start encounter, plain, beside + Piece', async ({ page }) => {
+      // Purpose (fx3-4; 77-A1): Start encounter takes a full row of its own above the foot, the horn beside its word
+      // on one line, plain; the foot keeps its parts; on a phone + Piece and + Picture share a line, the count and Hide
+      // all the next (P1).
+      test('its own row above the foot, the foot unchanged', async ({ page }) => {
         await openWreck(page, 'carries');
         await expect(start(page)).toBeVisible();
         await expect(start(page)).not.toHaveClass(/button-primary/);
-        await expect(start(page).locator('svg')).toBeVisible();
-        await foot(page).scrollIntoViewIfNeeded();
-        await page.screenshot({ path: `test-results/layout-screens/place-start-encounter-${size.width}-${scheme}.png` });
-        const piece = await box(page, '.place-page__foot .stacked-button');
-        const s = await start(page).evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return { top: Math.round(r.top), left: Math.round(r.left), height: Math.round(r.height) };
-        });
+        await expect(foot(page).getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
+        await expect(foot(page).getByRole('button', { name: '+ Piece' })).toBeVisible();
+        await expect(foot(page).getByRole('button', { name: '+ Picture' })).toBeVisible();
+        await expect(foot(page).getByRole('button', { name: 'Hide all' })).toBeVisible();
+        await expect(foot(page).locator('.place-page__count')).toBeVisible();
+        await start(page).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/77-A1-start-row-${size.width}-${scheme}.png` });
+        const s = await box(page, '.place-page__meet .button-secondary');
+        const f = await box(page, '.place-page__foot');
         expect(s.height).toBeGreaterThanOrEqual(44);
-        expect(s.left).toBeGreaterThan(piece.left);
+        expect(s.bottom).toBeLessThanOrEqual(f.top);
+        // The whole row: as wide as the foot under it.
+        expect(Math.abs(s.width - f.width)).toBeLessThanOrEqual(1);
+        // The horn beside its word, on one line (not over it, as a stacked button has it).
+        const parts = await start(page).evaluate((el) => {
+          const icon = el.querySelector('svg')!.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const text = [...range.getClientRects()].filter((r) => r.width > 0).at(-1)!;
+          return { iconRight: Math.round(icon.right), iconTop: Math.round(icon.top), iconBottom: Math.round(icon.bottom), textLeft: Math.round(text.left), textTop: Math.round(text.top), textBottom: Math.round(text.bottom) };
+        });
+        expect(parts.iconRight).toBeLessThanOrEqual(parts.textLeft);
+        expect(parts.iconTop).toBeLessThan(parts.textBottom);
+        expect(parts.iconBottom).toBeGreaterThan(parts.textTop);
         if (size.width === 375) {
-          const tops = await foot(page)
-            .locator('.stacked-button')
-            .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-          expect(new Set(tops).size).toBe(1);
+          const piece = await box(page, '.place-page__foot .place-page__adds > .stacked-button');
+          const picture = await foot(page).getByRole('button', { name: '+ Picture' }).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+          const hide = await foot(page).getByRole('button', { name: 'Hide all' }).evaluate((el) => Math.round(el.getBoundingClientRect().top));
           const count = await box(page, '.place-page__count');
+          expect(picture).toBe(piece.top);
+          expect(hide).toBeGreaterThanOrEqual(piece.bottom);
           expect(count.top).toBeGreaterThanOrEqual(piece.bottom);
         }
         expect(await layoutProblems(page)).toEqual([]);
@@ -72,7 +92,7 @@ for (const size of [
       test('one person: the card and the first sheet', async ({ page }) => {
         await openWreck(page, 'carries');
         await start(page).click();
-        const sheet = page.getByRole('dialog', { name: /An encounter, 1 of / });
+        const sheet = page.getByRole('dialog', { name: /Encounter, stage 1 of / });
         await expect(sheet).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-sheet-${size.width}-${scheme}.png` });
         await page.keyboard.press('Escape');
@@ -88,6 +108,69 @@ for (const size of [
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-card-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (es-2; 78-4, 78-P4): after a run on the card made at a place, its results stand one a line where Start
+      // encounter stood, the names in one column at the left and the results at the right, inside the card; the
+      // buttons' row is Again then Done, on one line, 44 px each, Done the accent; no Reveal… and no Message…. The run
+      // is answered through its sheets as the GM would (a distance typed, as this setting gives no average).
+      test('one person: after a run, the results, Again and Done', async ({ page }) => {
+        await openWreck(page, 'carries');
+        await start(page).click();
+        const run = page.getByRole('dialog', { name: /Encounter, stage 1 of / });
+        await run.getByRole('group', { name: 'Who is surprised?' }).getByRole('button', { name: 'Party' }).click();
+        const distance = page.getByRole('dialog', { name: /Encounter, stage 2 of .*Distance/ });
+        await distance.getByRole('textbox').fill('30');
+        await distance.getByRole('button', { name: 'Next' }).click();
+        await page.getByRole('dialog', { name: /Initiative/ }).getByRole('group', { name: 'Who won?' }).getByRole('button', { name: 'Party' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        const card = page.locator('.waiting-encounter');
+        await expect(card).toHaveCount(1);
+        await expect
+          .poll(() => card.locator('.waiting-encounter__results dt').evaluateAll((dts) => dts.map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)))
+          .toEqual(['Surprise: Party surprised', 'Distance: 30 feet', 'Initiative: Party first']);
+        await expect(card.getByText('At 2. The Wreck.')).toBeVisible();
+        await expect(card.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
+        await expect(card.getByRole('button', { name: /Reveal…|Message/ })).toHaveCount(0);
+        await expect(card.getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
+        const row = await card
+          .locator('.stacked-group > button')
+          .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
+        expect(row.map((b) => b.words)).toEqual(['Again', 'Done']);
+        expect(new Set(row.map((b) => b.top)).size).toBe(1);
+        for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
+        // Done is a plain button, its tick beside the word on one line, as tall as Again (78-4, 78-P4; sitting C fix 2).
+        const done = await card.getByRole('button', { name: 'Done' }).evaluate((el) => {
+          const tick = el.querySelector('svg')!.getBoundingClientRect();
+          const word = el.querySelector('span')!.getBoundingClientRect();
+          return { stacked: el.classList.contains('stacked-button'), tickRight: tick.right, wordLeft: word.left, tickMid: tick.top + tick.height / 2, wordMid: word.top + word.height / 2 };
+        });
+        expect(done.stacked).toBe(false);
+        expect(done.tickRight).toBeLessThanOrEqual(done.wordLeft + 0.5);
+        expect(Math.abs(done.tickMid - done.wordMid)).toBeLessThan(4);
+        expect(new Set(row.map((b) => b.height)).size).toBe(1);
+        const lines = await card.locator('.waiting-encounter__result').evaluateAll((els) =>
+          els.map((el) => {
+            const name = el.querySelector('dt')!.getBoundingClientRect();
+            const result = el.querySelector('dd')!.getBoundingClientRect();
+            return { nameLeft: name.left, nameRight: name.right, resultLeft: result.left, resultRight: result.right };
+          }),
+        );
+        const whole = await box(page, '.waiting-encounter');
+        expect(new Set(lines.map((l) => l.nameLeft)).size).toBe(1);
+        expect(new Set(lines.map((l) => l.resultLeft)).size).toBe(1);
+        for (const l of lines) {
+          expect(l.resultLeft).toBeGreaterThan(l.nameRight);
+          expect(l.resultRight).toBeLessThanOrEqual(whole.right + 0.5);
+        }
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        // The whole card, as 78-4 (tablet) and 78-P4 (phone) draw it; on a phone the screen is made taller for the
+        // picture alone (the width, and so the layout, unchanged).
+        if (size.width !== 1440) {
+          if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
+          await card.screenshot({ path: `test-results/layout-screens/encounter-met-card-after-${size.width}-${scheme}.png` });
+        }
       });
 
       // Purpose (65-2): with more than one to meet, "Who do they meet?" asks first: one row a piece by its name and

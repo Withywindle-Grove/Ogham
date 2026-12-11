@@ -785,6 +785,8 @@ if (new URLSearchParams(window.location.search).get('links') === '1') {
 if (new URLSearchParams(window.location.search).get('stash') === '1') {
   line('line-beads', null, 'Glass trade beads from the drowned market at the edge of the long fen', { weight_coin: 0, qty: 999, stack: 999 });
   line('line-chest', null, 'Iron-bound reed chest', { weight_coin: 5000 });
+  // The stash's worded way back (fx3-8, frame 77-F1), with &stashName=long as well: Wren's name at 45 letters.
+  if (new URLSearchParams(window.location.search).get('stashName') === 'long') world.tables.actors.find((a) => a.id === wren)!.name = 'Wren of the Lantern Wardens, Keeper of Fenmor';
 }
 // The full sheet's Combat tiles (sheet plan order 4), only with ?combat=1: a long shield beside the coat, so AC's
 // caption has two parts ("Quilted coat · Barge-plank tower shield") that can't share a line in a phone's tile, and
@@ -2156,6 +2158,8 @@ if (p1Page && p1Head) {
 //   &shared=1|2  with spot: one or two sections of the jetty's knowledge shared with group 1 (sf-10: the players'
 //               "What everyone knows").
 //   &ids=1  with spot: the jetty's pieces name the pack's entries by id (Q7: the GM's small line names them).
+//   &bare=1  with spot: the jetty made with no words for the players and no treasure, so it has no pieces and its fold
+//               keeps the book's words (fx3-10; page 77, 77-H: a place with pieces drops them).
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
@@ -2164,6 +2168,8 @@ if (p1Page && p1Head) {
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
+//   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
+//               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
 //                (the Strongbox, as page 30 draws it: 240 herons, moon opals ×2, swords ×4, daggers ×5 and a hooded
 //                lantern) and the lantern's truth as a piece of its own (Lantern of the Drowned); the description shown,
@@ -2193,9 +2199,10 @@ if (p1Page && p1Head) {
 //                ×999 and a creature no attached pack has. The crate is shown (no label over its row since fxl-2).
 //                With &sf8 too, the Crate's lamp oil ×8 and the Bronze ring are the pack's items, on their hoards' pieces.
 //   &fx1=1       with details=1 (fixes loop FX1, #655; page 67, 67-3, 67-4, 67-10, 67-11 B): in the crate's place a
-//                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row drops the name,
-//                fxl-6), and a Crate of six flasks of marsh-fire, a weapon with Damage and Range and its words in
-//                `notes` (fxl-7); both shown. `&fx1=messy`: the lamp oil ×999, and the flask a long name and long notes.
+//                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row keeps the name,
+//                "Lamp oil ×12", fx3-13), and a Crate of six flasks of marsh-fire, a weapon with a bonus of +1 (77-G1's
+//                stand-in, fx3-9), Damage and Range and its words in `notes` (fxl-7); both shown. `&fx1=messy`: the
+//                lamp oil ×999, and the flask a bonus of +999, a long name and long notes.
 //   &eb5=1|messy with details=1 (EB5, #802; 69-14 B and D): the hold's creature, a coil of rope and Old Harl's block
 //                named from the setting ("river-rules:…"); the hold's line with its own hit points (9; `messy`: a long
 //                name, ×999 and 999); a Loft whose creature is of a pack not attached, which draws no row.
@@ -2236,6 +2243,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     name: harbourName,
     type: p2pKinds ? 'area' : 'region',
     parentId: 'saltwick-island',
+    ...(new URLSearchParams(window.location.search).get('arrival') === '1' ? { arrivalId: 'the-breakwater' } : {}),
     identity: 'A silted harbour of five spots, crossed by boat or by swimming.',
     playerView: {
       text: 'A silted harbour: black water, a dry bar, a mast that shows at every tide.',
@@ -2459,7 +2467,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           'reed-marsh-fire',
           fx1Messy ? 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick' : 'Flask of marsh-fire',
           {
-            weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'] },
+            weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'], magicBonus: fx1Messy ? 999 : 1 },
             notes: fx1Messy
               ? 'Thrown and lit, it bursts where it lands and burns for two rounds; water does not put it out, and anyone standing in the burning ground at the start of their turn takes the damage again until they leave it or the fire dies.'
               : 'Thrown and lit, it bursts where it lands and burns for two rounds.',
@@ -2752,7 +2760,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     }
   }
   if (placePageFlag === 'spots' || placePageFlag === 'spot') {
-    const data = placePageFlag === 'spots' ? harbour : spots[0]!;
+    const bare = placePageFlag === 'spot' && new URLSearchParams(window.location.search).get('bare') === '1';
+    const data = placePageFlag === 'spots' ? harbour : bare ? { ...spots[0]!, playerView: {}, treasure: [] } : spots[0]!;
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: data.id, name: data.name, data } });
     const row = started.data ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : undefined;
     if (placePageFlag === 'spots' && row) for (const piece of row.pieces.slice(0, 2)) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece });
@@ -2811,10 +2820,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // 65-14): an "An encounter" card whose row names the bog lurker ("Lurkers", its short name; with invented figures, so
   // its creature row shows a stat line, as 65-1 draws it; sitting C, C1), so it has Start
   // encounter; with `after`, a whole run logged through the real commands (Lurkers surprised, 40 feet, the party first,
-  // Neutral), so the card has its results line and Again and the log its four lines; with `skipped`, only Surprise
-  // (Both) and Initiative (Tie). A reaction table rides along for the run's last sheet. Invented names.
+  // Neutral), so the card has its results and Again and the log its four lines; with `skipped`, only Surprise
+  // (Both) and Initiative (Tie); with `long` (encounter steps, ES3; 78-5 C), the whole run with a 45-letter other side
+  // who won the initiative, 0 feet and a long reaction. A reaction table rides along for the run's last sheet. Invented names.
   const encounterFlag = new URLSearchParams(window.location.search).get('encounter');
-  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped')) {
+  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped' || encounterFlag === 'long')) {
     world.tables.library_entries.push(
       { id: 'entry-reed-loop-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-lurker', name: 'Bog lurker', data: { id: 'reed-loop-lurker', name: 'Bog lurker', shortName: 'Lurkers', description: 'A grey shape under the duckweed.', hp: '2d8', hpAverage: 9, fields: { AC: '7', Move: '30 ft', Attacks: '1 grab (1d4)' } } },
       {
@@ -2834,7 +2844,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (encounterFlag !== 'before') {
       const { answerSurprise, answerDistance, answerInitiative, answerReaction } = await import('../modules/expedition/encounterSteps.ts');
       const step = { campaignId: campaign, encounterId: 'waiting-reed-loop', run: 1, otherName: 'Lurkers' };
-      if (encounterFlag === 'after') {
+      if (encounterFlag === 'long') {
+        const long = { ...step, otherName: 'Bartholomew Reedwater-Finch of the Lower Fens' };
+        await runCommand(registry, world.db, asGm, answerSurprise, { ...long, answer: 'neither' });
+        await runCommand(registry, world.db, asGm, answerDistance, { ...long, distance: 0, unit: 'feet' });
+        await runCommand(registry, world.db, asGm, answerInitiative, { ...long, answer: 'others' });
+        await runCommand(registry, world.db, asGm, answerReaction, { ...long, result: 'Friendly, offers help or company and a seat by the fire' });
+      } else if (encounterFlag === 'after') {
         await runCommand(registry, world.db, asGm, answerSurprise, { ...step, answer: 'others' });
         await runCommand(registry, world.db, asGm, answerDistance, { ...step, distance: 40, unit: 'feet' });
         await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'party' });
@@ -3068,6 +3084,32 @@ if (new URLSearchParams(window.location.search).get('fx3') === '1') {
   });
 }
 
+// The Pack's item rows (FX3-16, #867; pir-1, pir-2; page 76, frames 76-B1, 76-P1), only with ?pir=1: Wren's things with
+// a short description each (the coat's own notes stand for its description), the sack weighing what it holds, and the
+// stash's ewer with one. With ?pir=messy (76-B2, 76-P2) as well: 999 reed arrows, and a magic cloak with a long name,
+// 999 coins' weight and a long description. Invented words and figures.
+const pirScene = new URLSearchParams(window.location.search).get('pir');
+if (pirScene === '1' || pirScene === 'messy') {
+  const describe = (id: string, description: string, extra: Record<string, unknown> = {}) => {
+    const row = world.tables.inventory_lines.find((l) => l.id === id)!;
+    Object.assign(row, extra);
+    row.item_data = { ...(row.item_data as Record<string, unknown>), description };
+  };
+  describe('line-pearls', 'Small grey pearls from the reed beds.');
+  describe('line-chalk', 'For marking walls, doors and the way back.');
+  describe('line-wand', 'A reed wand that gives a pale light when shaken.');
+  describe('line-arrows', 'Light arrows fletched with heron feathers.', pirScene === 'messy' ? { qty: 999 } : {});
+  describe('line-sack', 'A plain hemp sack with a drawstring.', { item_data: { container: { capacityCoin: 200, weightEmpty: 5, weightFull: 600 } } });
+  describe('line-ewer', 'A tall ewer with a heron for its spout.');
+  if (pirScene === 'messy') {
+    line('line-storm-cloak', wren, 'Lantern Warden’s oiled storm cloak of the far marsh', {
+      category: 'magic-wand',
+      weight_coin: 999,
+      item_data: { description: 'A heavy cloak of oiled wool that sheds the marsh rain and keeps a lantern’s flame alive in any wind.' },
+    });
+  }
+}
+
 // The item's pop-up (FX2-8, #749; fx2-6, fx2-7; page 72, frames 72-B4, B5, B5b, B5c and P2), only with ?fx2item=1: on
 // Wren, the four kinds as the frames draw them (a reed sling with its pouch of 12 sling stones, a reed-plate coat, a storm
 // lantern and a silver heron brooch), and the messy case, a 45-letter spear with eight qualities, three of them with no
@@ -3186,14 +3228,17 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
 //                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
-//   &taps=…        the three taps shown at once (page 71, perf P7b): their writes (hit points' update of `actors`, the
-//                  rpcs `move_into_stack` and `purse_spend`) `hold` (never answer: waiting, then no answer at 10 s),
+//   &taps=…        the taps shown at once (page 71, perf P7b; DC4, DC7): their writes (hit points' update of `actors`,
+//                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
-const TAP_RPCS = new Set(['move_into_stack', 'purse_spend']);
-/** `&taps=…` (above): the three taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
+// `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
+// `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
+// #892; review S5; page 71's states on these values).
+const TAP_RPCS = new Set(['move_into_stack', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light']);
+/** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
 function tapsAnswered(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessTaps?: string };
   w.harnessTaps = first === 'live' ? undefined : first;

@@ -56,6 +56,7 @@ import { isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadP
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import { checkChanceWords, checkWhenWords, loadPlaceChain, oldIdsOf, placeRulesOf, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, childrenOf, isLocation, keyedName, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { mapKeyOf } from '../modules/expedition/mapKey.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
@@ -78,7 +79,7 @@ import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, NotesFold, PictureSection, PieceRow, usePieceNames, type DroppedWords } from './PlaceCard.tsx';
 import { BookTextFold, LeadText, PlaceTable, PlaceWatchBox } from './PlaceFacts.tsx';
-import { useCardLines } from './placeLinesAtHand.ts';
+import { bookFoldOf, useCardLines } from './placeLinesAtHand.ts';
 import { meetablesAt } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
@@ -260,6 +261,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     return at && packPlaces ? [entryId, ...ancestorsOf(packPlaces, at).map((p) => p.entryId)] : [entryId];
   };
   const nameOf = (entryId: string) => (packPlaces && current ? (placeOf(packPlaces, current.packId, entryId)?.name ?? null) : null);
+  // The GM's map key (FX3-6): the numbered places under the map's own place, by the GM's names.
+  const keyOf = (entryId: string) => (packPlaces && current ? mapKeyOf(packPlaces, current.packId, entryId) : []);
 
   // The pack's entry: the place's line, its Knowledge, its tables, its page.
   const packKey = place?.pack ? `${place.pack.packId}/${place.pack.entryId}` : '';
@@ -357,6 +360,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   const actions = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, packPlaces, onChanged });
   const { editing, setEditing, who } = actions;
+  // The + Piece form is open (FX3-7: Start encounter stays out of the way while it or a piece's edit is, as before).
+  const [adding, setAdding] = useState(false);
   // sf-16 (page 44, EP1 E): the words "Changes dropped." left, for its Undo to open that piece's form with them again.
   // Every other way in (the arrow, a find sheet's edit row) opens the form from the piece's own words.
   const [kept, setKept] = useState<(DroppedWords & { pieceId: string }) | null>(null);
@@ -378,7 +383,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     setEditing(piece);
   };
   // B15 (page 30): a hoard's piece opens its hoard; a magic item's eye also names the item wherever it is held.
-  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, placeName: place ? numberedName(current?.key ?? null, place.name) : '', phone, turns, onEdit: editPiece, onChanged });
+  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, placeName: place ? numberedName(current?.key ?? null, place.name) : '', turns, onEdit: editPiece, onChanged });
   // dec5-gaps F (#192; page 50): a person's piece opens her sheet of things; her Carries line under the piece.
   const person = usePersonThings({
     db,
@@ -388,7 +393,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     pieces,
     placePack: place?.pack?.packId ?? null,
     placeName: place ? numberedName(current?.key ?? null, place.name) : '',
-    phone,
     turns,
     keyOf: (packId, entryId) => (packPlaces ? (placeOf(packPlaces, packId, entryId)?.key ?? null) : null),
     onEdit: editPiece,
@@ -467,9 +471,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardLines = useCardLines(db, campaign.id, ordered, linesPlace);
   // Start encounter (EN5; page 65, 65-2): who the party can meet here, the party's place only, during an expedition.
   const meetables = useMemo(() => (!reading && !between && cardLines ? meetablesAt(ordered, linesPlace, cardLines.read) : []), [reading, between, cardLines, ordered, linesPlace]);
-  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables, phone });
-  const foldRows = !reading && cardLines ? { statLines: cardLines.fold.statLines, items: cardLines.fold.items, onPieces: cardLines.onPieces } : null;
-  const foldHasRows = !!foldRows && foldRows.statLines.length + foldRows.items.length > 0;
+  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables });
 
   // The card's own place while reading ahead (B2): its name, its entry, its facts and its source line. The party's
   // stand as they are for the top, the right column and the line that says where the party is.
@@ -477,6 +479,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardEntry = reading ? (aheadNow?.entry ?? null) : readEntry;
   const cardEntryRead = reading ? aheadNow !== null : entry?.key === packKey;
   const cardFacts = reading ? (cardEntry ? readPlaceFacts(cardEntry.data) : null) : facts;
+  // "From the book, for the GM" (fx3-10; page 77, 77-H1): on the party's place with pieces, only the rows no piece names;
+  // reading ahead, the read place's book words, as on a place with none.
+  const bookFold = bookFoldOf(!reading && ordered.length > 0, cardFacts?.text ?? null, !reading && cardLines ? cardLines.fold : null);
   // Knowledge at a place an Update renamed: its entry is read as the chain finds it, so the same sheet opens as anywhere
   // else and the GM can take back what was shared there (#465; ruled A, 2026-12-03; hard rule 5).
   const knowledgeData = cardEntry?.data ?? (cardEntryRead && !reading ? hereEntry?.data : undefined);
@@ -526,7 +531,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // in the right column under "Waiting for you" at a spot, and a button in the card on a phone or in one column. It
   // waits for the pack's places, so a spot finds the map of the place it is in.
   const mapPart = place && (!place.pack || packPlaces) && (
-    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} phone={phone} />
+    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} phone={phone} />
   );
   const mapInCard = !single && spots.length > 0;
 
@@ -709,8 +714,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       )}
       {/* The foot: "+ Piece" and "+ Picture" at the left (the form in their place while open), the count and Hide all
           at the right; the form takes the whole line, so they stay in view under it. */}
-      {/* With Start encounter, on a phone the three stacked buttons share one row and the count has its own line (65-11 C). */}
-      <div className={`place-page__foot${meeting.button ? ' place-page__foot--meet' : ''}`}>
+      {/* Start encounter on a full row of its own above the foot, in the shape of Knowledge and Rules (fx3-4; 77-A1). */}
+      {meeting.button && !editing && !adding && <div className="place-page__meet">{meeting.button}</div>}
+      <div className="place-page__foot">
         {editing ? (
           <AddPiece
             key={`edit:${editing.id}:${editing.version}`}
@@ -730,12 +736,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             page
             first={!pieces.some((p) => p.kind === 'description')}
             onAdd={actions.add}
-            beside={
-              <>
-                <PictureSection key={`add:${place.id}`} page="add" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />
-                {meeting.button}
-              </>
-            }
+            onOpenChange={setAdding}
+            beside={<PictureSection key={`add:${place.id}`} page="add" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} />}
           />
         )}
         {footEnd}
@@ -825,7 +827,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
       {aheadLine}
       {head}
-      {(cardFacts?.text || foldHasRows) && <BookTextFold key={chainKey} text={cardFacts?.text ?? null} atHand={foldRows} />}
+      {bookFold && <BookTextFold key={chainKey} fold={bookFold} />}
       {mapInCard && !reading && mapPart}
       {book}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} at={callsAt} onBlocked={reading ? notHere : undefined} />}

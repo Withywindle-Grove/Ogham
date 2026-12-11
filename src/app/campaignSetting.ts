@@ -13,6 +13,12 @@ import { settingInPlay, type CampaignSetting } from '../modules/library/settingI
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
 
 const kept = new Map<string, Promise<CampaignSetting | null>>();
+/**
+ * What each kept setting was read under, by its read (#815): the packs as listed (each with its content stamp, its
+ * choices and its place in the stack), the campaign's seen stamp and its settings. None for a copy served offline.
+ */
+const stamps = new WeakMap<Promise<CampaignSetting | null>, string>();
+const stampOf = (packs: readonly CampaignPack[], seenRev: number, settings: unknown) => JSON.stringify([packs, seenRev, settings ?? null]);
 
 /** The campaign's packs and every entry this person may read, as the database gives them. */
 export interface PacksAndEntries {
@@ -24,6 +30,8 @@ export interface PacksAndEntries {
    * (ruled 2026-11-07, ⚑ 4 B); absent once a fresh check succeeds.
    */
   asOf?: string;
+  /** The campaign's seen stamp the rows were read under (absent offline): with the packs, what `checkCampaignSetting` compares. */
+  seenRev?: number;
 }
 
 /** A read of the rows: `started` turns true when it begins to ask the database (a read waits its turn; see below). */
@@ -79,7 +87,7 @@ async function readThroughStore(db: Db, userId: string, campaignId: string): Pro
   }
   void storeCampaign({ userId, campaignId, packs, seenRev, savedAt });
   const entries = [...packs.flatMap((pack) => current(pack)?.entries ?? []), ...downloaded].sort(byEntryId);
-  return { packs, entries };
+  return { packs, entries, seenRev };
 }
 
 /**
@@ -130,7 +138,7 @@ export async function loadCampaignPacksAndEntries(
     read = mine;
   }
   const rows = await read.promise;
-  return rows && { packs: [...rows.packs], entries: [...rows.entries], ...(rows.asOf ? { asOf: rows.asOf } : {}) };
+  return rows && { packs: [...rows.packs], entries: [...rows.entries], ...(rows.asOf ? { asOf: rows.asOf } : {}), ...(rows.seenRev !== undefined ? { seenRev: rows.seenRev } : {}) };
 }
 
 /** The words for a stored copy serving offline (ruled 2026-11-07, ⚑ 4 B): "Setting rules as of 7 Nov, offline". */
@@ -153,6 +161,7 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
     }
     const calendarRows = needsCalendarRows(rows.packs, rows.entries) ? await loadCalendarRows(db, campaignId) : [];
     if (!calendarRows) return null;
+    if (rows.seenRev !== undefined) stamps.set(loading, stampOf(rows.packs, rows.seenRev, settings));
     void storeCampaignExtras(userId, campaignId, { settings: settings ?? null, calendarRows });
     const withCalendars = withCalendarRows(rows.packs, rows.entries, calendarRows);
     return settingInPlay(withCalendars.packs, withCalendars.entries, settings ?? null);
@@ -161,6 +170,27 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
   kept.set(key, loading);
   loading.then((value) => value === null && kept.delete(key), () => kept.delete(key));
   return loading;
+}
+
+/**
+ * The device came back (visible, focused, online; #815): the campaign's setting rules are forgotten only when what they
+ * were read under has moved since (the packs and their stamps, the seen stamp, the campaign's settings), checked with
+ * those three small reads, so a Pack tab opened after a window switch doesn't wait for the whole library again. A copy
+ * served offline, or a check that gets no answer, is forgotten as before. Answers whether it was forgotten.
+ */
+export async function checkCampaignSetting(db: Db, userId: string, campaignId: string): Promise<boolean> {
+  const known = kept.get(`${userId}:${campaignId}`);
+  const stamp = known && stamps.get(known);
+  if (!known || stamp === undefined) {
+    forgetCampaignSetting(campaignId);
+    return true;
+  }
+  const [packs, seenRev, settings] = await Promise.all([loadCampaignPacks(db, campaignId), loadSeenRev(db, campaignId), loadCampaignSettings(db, campaignId)]).catch(() => [null, null, null] as const);
+  // Read again meanwhile (a forget, a change of the rules): the new read is as fresh as this check.
+  if (kept.get(`${userId}:${campaignId}`) !== known) return false;
+  if (packs && seenRev !== null && settings && stampOf(packs, seenRev, settings) === stamp) return false;
+  forgetCampaignSetting(campaignId);
+  return true;
 }
 
 /** Forget a campaign's setting rules (after the GM changes them), for everyone signed in on this device; all of them without one. */

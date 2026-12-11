@@ -7,6 +7,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { enqueueCommand, type StoreChange } from './commandQueue.ts';
 import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
+import type { Database } from './database.types.ts';
 
 export type BaseRole = 'gm' | 'player';
 
@@ -18,8 +19,25 @@ export interface CurrentUser {
   retired?: readonly string[];
 }
 
+/**
+ * The one row a change is on: its table and id, as the log keeps them (`events.target_table`, `target_id`). The table
+ * is one the database has, by name, so a misspelt one is a type error rather than an Undo that finds nothing.
+ */
+export interface ChangeTarget {
+  table: keyof Database['public']['Tables'];
+  id: string;
+}
+
 export type CommandResult<T> =
-  | { ok: true; value: T }
+  | {
+      ok: true;
+      value: T;
+      /**
+       * The row that holds the event the command wrote, for its Undo (FX3-15, #866): present only on a command that
+       * declares it (`Command.wrote`); null when it changed no row.
+       */
+      target?: ChangeTarget | null;
+    }
   | {
       ok: false;
       /** 'stale': saved from an old copy, refused (STALE); show the latest and let the person try again. */
@@ -37,6 +55,14 @@ export interface RunMeta {
    * its input. Absent: the input's own.
    */
   seenVersion?: number;
+  /** A queued tap's other rows' versions, taken at send time from the same read (a Wield's put-away, #1064). */
+  seenVersions?: Record<string, number>;
+  /**
+   * A tap shown at once that makes more than one request (review B1 of the device copy loop): called once its first
+   * request has changed the database. From then on the queue never cancels it at its limit, and a failure of a later
+   * request counts as "may have changed" (its slices are read again), not as a refusal.
+   */
+  landed?: () => void;
 }
 
 export interface Command<Input, Target, Output> {
@@ -66,6 +92,16 @@ export interface Command<Input, Target, Output> {
   change?(input: Input): StoreChange | null;
   /** The row and version its answer carries, for a queued versioned tap behind it. */
   answered?(output: Output): { key: string; version: number } | null;
+  /**
+   * What a tap shown at once must have before it is sent, read while it shows (review B1 of the device copy loop: the
+   * travel days of Next day): its send waits for it, and its limit (TAP_LIMIT) counts from then. Null: nothing.
+   */
+  ready?(input: Input): Promise<unknown> | null;
+  /**
+   * The row that holds the event it wrote (FX3-15, #866), from its input and its answer; null when it changed none.
+   * runCommand puts it on the ok result as `target`, so a toast's Undo takes back this change, not another row's.
+   */
+  wrote?(input: Input, output: Output): ChangeTarget | null;
 }
 
 /** Helps TypeScript infer a command's types from its definition. */
@@ -162,7 +198,8 @@ export function runCommand<Input, Target, Output>(
             campaignId,
             change,
             answered: command.answered?.bind(command),
-            send: (signal, version) => send(db, user, command, input, target, context, signal, version),
+            ready: command.ready?.(input) ?? null,
+            send: (signal, version, landed, versions) => send(db, user, command, input, target, context, signal, version, landed, versions),
           });
     if (queued) return queued;
   } catch (error) {
@@ -181,6 +218,8 @@ async function send<Input, Target, Output>(
   context: RunContext,
   signal?: AbortSignal,
   seenVersion?: number,
+  landed?: () => void,
+  seenVersions?: Record<string, number>,
 ): Promise<CommandResult<Output>> {
   const requestId = context.requestId ?? crypto.randomUUID();
   try {
@@ -193,8 +232,11 @@ async function send<Input, Target, Output>(
     if (log !== 'none') noteOwnRequest(requestId);
     let done = false;
     try {
-      const result = await command.run(tagged, user, input, seenVersion === undefined ? { requestId } : { requestId, seenVersion });
+      const meta: RunMeta = { requestId, ...(seenVersion === undefined ? {} : { seenVersion }), ...(seenVersions === undefined ? {} : { seenVersions }), ...(landed ? { landed } : {}) };
+      const result = await command.run(tagged, user, input, meta);
       done = result.ok;
+      // The row it wrote, for its Undo (FX3-15): only a command that declares it says it.
+      if (result.ok && command.wrote) return { ...result, target: command.wrote(input, result.value) };
       return withRequest(result, requestId);
     } finally {
       // Not done (refused, failed, or no answer): its lines, should they still come, reload the screens as before.

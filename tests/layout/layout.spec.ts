@@ -366,7 +366,7 @@ const SCENES: Scene[] = [
   },
   {
     // Encounter waiting (M5b step 2): two cards on the GM console, newest first, one with a long row (messy data),
-    // one with no row yet; since sf-4 the newest is the encounter's one card (Reveal…, Message…, Done), the older a row
+    // one with no row yet; since sf-4 the newest is the encounter's one card (Reveal… and Done; no Message…, es-2), the older a row
     // with its Done.
     name: 'gm-encounter-waiting',
     open: async (page) => {
@@ -1430,15 +1430,15 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await expect(page.getByRole('navigation', { name: 'Where it sits' }).getByRole('button', { name: 'The Drowned Harbour' })).toBeVisible();
       await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();
-      await expect(page.getByRole('button', { name: /From the book, for the GM/ })).toBeVisible();
     },
   },
   {
     // The jetty's book text for the GM opened in place (gt-1; page 15 BT1, home B; the whole Scene's S14): its list and
-    // its boxed aside, under the row, above Knowledge and Rules.
+    // its boxed aside, under the row, above Knowledge and Rules; the jetty with no pieces (`&bare=1`), as a place with
+    // pieces drops the book's words (fx3-10).
     name: 'gm-place-page-book-text',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm&placePage=spot');
+      await page.goto('/layout.html?as=gm&placePage=spot&bare=1');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await page.getByRole('button', { name: /From the book, for the GM/ }).click();
       await expect(page.getByRole('region', { name: 'From the book, for the GM' }).getByText('If the party asks the ferrymen about the ring.')).toBeVisible();

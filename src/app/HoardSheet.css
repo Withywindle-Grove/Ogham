@@ -65,10 +65,3 @@
   outline-offset: calc(-1 * var(--line-strong));
   border-radius: var(--radius);
 }
-
-/* On a tablet the standing panel's scrolling body has no padding of its own (the panel's is outside it), so it lends
-   the rows the same step: reaching into the panel's padding, its words where they were. */
-.dialog__side-body:has(> .hoard-sheet) {
-  margin-inline: calc(-1 * var(--space-2));
-  padding-inline: var(--space-2);
-}

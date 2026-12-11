@@ -18,11 +18,11 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { arrange, joinRow, moveRow, moveWords, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type UndoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow } from '../modules/characters/hp.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import {
@@ -30,6 +30,7 @@ import {
   deleteMarchingPreset,
   loadMarchers,
   loadMarchingOrders,
+  marchingKey,
   playersReorderOf,
   playersSeeHpOf,
   saveMarchingPreset,
@@ -43,7 +44,8 @@ import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { groupName, groupOf, type GroupOf } from '../core/partyGroups.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { InfoButton, SkeletonRows, StackedButton } from '../ui/parts.tsx';
+import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
+import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -126,6 +128,9 @@ export function MarchingOrder({
   const storeShared = onStore ? (fromStore.value?.shared ?? null) : null;
   const storeEmpty = onStore && !fromStore.value && (fromStore.status === 'refused' || fromStore.failed);
   const storeRetry = fromStore.retry;
+  // A move shown at once (DC8; page 71's states): the order's "waiting" tag after a second, and its fade when it went
+  // back (review S1).
+  const marchTap = useTapState(onStore ? db : null, campaign.id, [marchingKey(group)]);
   /** After this device's own change, and on Try again: read again at once (the store's read too, on the store). */
   const reread = () => {
     setVersion((v) => v + 1);
@@ -134,8 +139,19 @@ export function MarchingOrder({
   const ownKey = onStore ? 0 : logVersion + version;
   const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : logVersion + version, onStore ? storeTime : undefined);
 
+  // On the store, the settings are read beside it, again with each of its values, and the order is drawn from their
+  // last read: a move shown at once draws at once (review S1 and S2 of the device copy loop).
+  const [settingsAside, setSettingsAside] = useState<Awaited<ReturnType<typeof loadCampaignSettings>> | undefined>(undefined);
   useEffect(() => {
-    if (onStore && (!storeTime || !storeShared)) return;
+    if (!onStore || !storeTime || !storeShared) return;
+    let current = true;
+    void loadCampaignSettings(db, campaign.id).then((found) => current && setSettingsAside(found));
+    return () => {
+      current = false;
+    };
+  }, [db, campaign.id, onStore, storeTime, storeShared]);
+  useEffect(() => {
+    if (onStore && (!storeTime || !storeShared || settingsAside === undefined)) return;
     let current = true;
     void Promise.all([
       storeShared ? storeShared.marchingOrders : loadMarchingOrders(db, campaign.id),
@@ -143,7 +159,7 @@ export function MarchingOrder({
       storeTime ? storeTime.marchers : loadMarchers(db, campaign.id),
       storeShared ? storeShared.lights : loadLights(db, campaign.id),
       storeTime ? (storeTime.scene.clock?.seconds ?? 0) : loadClockNow(db, campaign.id),
-      loadCampaignSettings(db, campaign.id),
+      onStore ? settingsAside : loadCampaignSettings(db, campaign.id),
     ]).then(([orders, members, party, lights, now, settings]) => {
       if (!current) return;
       if (orders === 'error' || !members || !party || !lights || now === null || !settings) return setLoaded('error');
@@ -152,7 +168,7 @@ export function MarchingOrder({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, ownKey, onStore, storeTime, storeShared]);
+  }, [db, campaign.id, ownKey, onStore, storeTime, storeShared, settingsAside]);
   // A refused store read, or none answered before anything was read, is the error state (with Try again).
   const loaded = storeEmpty ? 'error' : ownLoaded;
 
@@ -213,8 +229,8 @@ export function MarchingOrder({
     const notUndone = whyNotUndone(undone);
     if (notUndone) show({ text: notUndone, error: true });
   };
-  /** Undoes this person's newest change of a kind on one group's order row (#711; the same Undo as the log). */
-  const undoNewest = async (type: string, orderId: string) => afterUndo(await undoLatest(registry, db, user, campaign.id, type, { table: 'marching_orders', id: orderId }));
+  /** Undoes this person's newest change of a kind on the row the command answered, a group's order (#711; FX3-15, #939). */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => afterUndo(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
   /** Undoes one logged change by its event (the caller's toast keeps its own, so a later settings change isn't the one undone). */
   const undoEvent = async (eventId: string | null) =>
     afterUndo(eventId ? { kind: 'undone', result: await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id }) } : { kind: 'nothing' });
@@ -234,9 +250,10 @@ export function MarchingOrder({
     const result = await runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: { ...latest, caller: id } as Json });
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
-    // This change's own event, kept for its Undo.
-    const found = await findLatestChange(db, campaign.id, 'campaign.update', user.id, { table: 'campaigns', id: campaign.id });
-    const eventId = found.kind === 'found' ? found.eventId : null;
+    // This change's own event, on the row the command answered (FX3-15, #849), kept for its Undo.
+    const on = answeredRow(result);
+    const found = on ? await findLatestChange(db, campaign.id, updateCampaign.name, user.id, on) : null;
+    const eventId = found?.kind === 'found' ? found.eventId : null;
     const who = callers.find((m) => m.id === id)?.name;
     show({ text: who ? `${who} is the caller` : 'No caller now', onUndo: () => void undoEvent(eventId) });
   }
@@ -244,16 +261,18 @@ export function MarchingOrder({
   /** A move: shown at once, saved, then an Undo toast. From an old copy it's refused, said, and the latest shown. */
   async function move(next: Rows) {
     if (why) return show({ text: why, error: true });
-    if (busy) return;
+    // On the store a move is never held by the one before (review S1): it queues behind it, shown at once.
+    if (busy && !onStore) return;
     const before = rows;
     setMoving(next);
-    setBusy(true);
+    if (!onStore) setBusy(true);
     const result = await runCommand(registry, db, user, setMarchingOrder, { target, order, rows: next });
-    setBusy(false);
-    setMoving(null);
+    if (!onStore) setBusy(false);
+    // A later move made meanwhile stays shown.
+    setMoving((shown) => (shown === next ? null : shown));
     reread();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set', result.value.id) });
+    show({ text: capital(moveWords(before, next, nameOf)), onUndo: () => void undoNewest('marching.set', result.target) });
   }
 
   // The overview's marching moves for one character (only for those who may move it).
@@ -344,7 +363,14 @@ export function MarchingOrder({
           {othersLine ? <p className="marching__say">{othersLine}</p> : said && <p className="marching__say">{said}</p>}
           <p className="marching__way">
             <span aria-hidden="true">↑</span> Front
+            {marchTap.waiting && (
+              <>
+                {' '}
+                <SyncTag waiting />
+              </>
+            )}
           </p>
+          <ValueReturn at={marchTap.returnedAt} className="marching__rows">
           <SortableList
             items={items}
             label="Marching order, front to back"
@@ -386,6 +412,7 @@ export function MarchingOrder({
               </div>
             )}
           />
+          </ValueReturn>
           <p className="marching__way">Rear</p>
         </>
       )}
@@ -428,7 +455,7 @@ export function MarchingOrder({
             const result = await runCommand(registry, db, user, applyMarchingPreset, { target, order, name });
             reread();
             if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Marching as “${name}”`, onUndo: () => void undoNewest('marching.usePreset', result.value.id) });
+            show({ text: `Marching as “${name}”`, onUndo: () => void undoNewest('marching.usePreset', result.target) });
           }}
           onSave={async (name) => {
             if (why) {
@@ -442,7 +469,7 @@ export function MarchingOrder({
               return false;
             }
             setSaved(false);
-            show({ text: `Saved as “${name.trim()}”`, onUndo: () => void undoNewest('marching.savePreset', result.value.id) });
+            show({ text: `Saved as “${name.trim()}”`, onUndo: () => void undoNewest('marching.savePreset', result.target) });
             return true;
           }}
           onDelete={async (name) => {
@@ -450,7 +477,7 @@ export function MarchingOrder({
             const result = await runCommand(registry, db, user, deleteMarchingPreset, { target, order: partyOrder, name });
             reread();
             if (!result.ok) return show({ text: result.message, error: true });
-            show({ text: `Deleted “${name}”`, onUndo: () => void undoNewest('marching.deletePreset', result.value.id) });
+            show({ text: `Deleted “${name}”`, onUndo: () => void undoNewest('marching.deletePreset', result.target) });
           }}
         />
       )}

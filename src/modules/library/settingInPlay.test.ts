@@ -17,7 +17,7 @@ import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { entriesInPlay } from './optionGate.ts';
 import { changesWith, ruleClashes, type RuleSource } from './ruleGroups.ts';
 import { choicesIfStored, packChoiceOf } from './settingChoices.ts';
-import { bookView, ownEntriesOf, ruleSourcesOf, settingInPlay, type RuleSourcePack } from './settingInPlay.ts';
+import { attachedPacksOf, bookView, ownEntriesOf, ruleSourcesOf, settingInPlay, type RuleSourcePack } from './settingInPlay.ts';
 
 // As the app loads them: a link's and an entry's packId is the library row's id; other packs name a pack by its link's
 // metaId and refId.
@@ -241,15 +241,28 @@ describe('the setting in play: the attached packs', () => {
     expect(before.attached.gate('row-moss-notes')).toBeUndefined();
     // Fen Rules has its own groups and requires nothing: a gate of its own, its callings on from the start (sp-3).
     expect(before.attached.gate('row-fen-rules')).toBeDefined();
-    expect(before.attached.pickAllowed('row-fen-rules', 'lantern-warden')).toBe(true);
-    expect(before.attached.pickAllowed('row-reed-zine', 'reed-cutter')).toBe(false);
-    expect(before.attached.allowing('row-reed-zine')).toEqual({ kind: 'homebrew', optionChoices: {}, prefers: 'fen-rules', requires: ['fen-rules'] });
+    expect(before.attached.gate('row-bracken-rules')).toBeUndefined();
+    expect(entriesInPlay(before.all).some((e) => e.packEntryId === 'lantern-warden')).toBe(true);
     expect(entriesInPlay(before.all).some((e) => e.packEntryId === 'reed-cutter')).toBe(false);
 
     const picked = campaign({ zine: { '$pick:reed-cutter': 'on' } });
-    expect(picked.attached.pickAllowed('row-reed-zine', 'reed-cutter')).toBe(true);
     expect(entriesInPlay(picked.all).some((e) => e.packEntryId === 'reed-cutter')).toBe(true);
-    expect(picked.attached.pickAllowed('row-bracken-rules', 'reed-cutter')).toBe(false);
+  });
+});
+
+describe('the attached packs from the packs picked at set-up (#905)', () => {
+  // Purpose (ap4-3): the new-campaign steps read the same value from the packs picked, before there is a campaign: a
+  // pack found by the id other packs name it by, and the zine's gate reading the groups of the setting it requires.
+  it('finds a picked pack by any of its ids and gates it with its required packs', () => {
+    const picked: RuleSourcePack[] = fixture().packs.map(({ packId, name, shortName, kind, optionChoices, priority, metaId, refId, parts, groups, prefers, requires }) => ({
+      packId, name, shortName, kind, optionChoices, priority,
+      ...(metaId ? { metaId } : {}), ...(refId ? { refId } : {}), ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(prefers ? { prefers } : {}), ...(requires ? { requires } : {}),
+    }));
+    const attached = attachedPacksOf(picked);
+    expect(attached.find('reed-zine')?.name).toBe('The Reed Zine');
+    expect(attached.find('row-fen-rules')?.name).toBe('Fen Rules');
+    expect(attached.gate('row-reed-zine')).toEqual(settingInPlay(fixture().packs, fixture().entries, null).attached.gate('row-reed-zine'));
+    expect(attached.gate('row-moss-notes')).toBeUndefined();
   });
 });
 

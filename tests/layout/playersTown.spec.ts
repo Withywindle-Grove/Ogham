@@ -101,11 +101,12 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await sheetShot(page, `sheet-picture-${size.name}-${scheme}`);
-        // The picture opened large: a centred card of its own (SheetScope), not placed beside its button.
+        // The picture opened large: a centred card of its own (SheetScope), not placed beside its button, and never the
+        // sheet from the foot, though the town sheet now is one (FX3-3; a pop-up opened from a sheet keeps its own form).
         await sheet.locator('.town-sheet__left button').first().click();
         const big = page.getByRole('dialog').last();
         await expect(big).toBeVisible();
-        await expect(big).not.toHaveClass(/dialog--side/);
+        await expect(big).not.toHaveClass(/dialog--sheet/);
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Close' }).last().click();
         await expect(row).toBeFocused();

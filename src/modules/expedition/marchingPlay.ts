@@ -8,7 +8,7 @@
 // No lock (B11 of docs/plans/scene-point-to-point.md; p2p-21 and flag 5, ruled 2026-11-18): neither this rule nor
 // the database (…_p2p_b11_marching_no_lock.sql) looks at a stored lock any more. Old locks stay stored and do nothing.
 export { playersReorderOf, playersSeeHpOf } from '../../core/campaignSettings.ts';
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json, Tables } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readRows, type Rows } from '../../core/marchingRows.ts';
@@ -151,8 +151,22 @@ async function orderRow(call: PromiseLike<{ data: unknown; error: { code?: strin
   return isRecord(row) && typeof row.id === 'string' ? ok(toMarchingOrder(row)) : fromError({ code: '42501', message: '' });
 }
 
+/** The row a marching command wrote (FX3-15, #939): the order it changed (the saved orders are kept on group 1's). */
+const onOrder = (order: { id: string }): ChangeTarget => ({ table: 'marching_orders', id: order.id });
+
 /** The version the person's copy showed (nothing for an order they've never seen). */
 const seenOf = (order: { version: number } | null | undefined) => order?.version;
+
+/** A move shown at once (DC8, #894; docs/specs/device-copy.md, The taps): the group's order is now these rows. */
+export interface MarchingChange {
+  group: number;
+  /** The order's row, when the screen had read it (null: never seen). */
+  orderId: string | null;
+  rows: Rows;
+}
+
+/** The key a group's marching order is known by while a move of it waits or goes back. */
+export const marchingKey = (group: number): string => `marching:${group}`;
 
 /** A move (hold to drag a row; join the row ahead; a row of their own): the order is now these rows. */
 export const setMarchingOrder = defineCommand({
@@ -160,15 +174,23 @@ export const setMarchingOrder = defineCommand({
   log: 'simple',
   target: (input: { target: MarchingTarget; order: MarchingOrder | null; rows: Rows }) => input.target,
   allowed: mayMarch,
-  run: (db, _user, input) =>
+  change: (input) => {
+    const payload: MarchingChange = { group: input.target.group, orderId: input.order?.id ?? null, rows: input.rows };
+    const versioned = input.order ? { versioned: input.order.id } : {};
+    return { campaignId: input.target.campaignId, kind: 'marching.set', values: [marchingKey(input.target.group)], ...versioned, payload };
+  },
+  answered: (order: MarchingOrder) => ({ key: order.id, version: order.version }),
+  run: (db, _user, input, meta) =>
     orderRow(
       db.rpc('set_marching_order', {
         campaign: input.target.campaignId,
         new_rows: input.rows as unknown as Json,
-        seen_version: seenOf(input.order),
+        // The newer of the version taken at send time (perf P7a) and the screen's copy: an order's version only grows.
+        seen_version: meta?.seenVersion === undefined || !input.order ? seenOf(input.order) : Math.max(meta.seenVersion, input.order.version),
         party_group: input.target.group,
       }),
     ),
+  wrote: (_input, order) => onOrder(order),
 });
 
 /** Use a preset: the group's order is that saved order (anyone who isn't in the group now is left out). */
@@ -179,6 +201,7 @@ export const applyMarchingPreset = defineCommand({
   allowed: mayMarch,
   run: (db, _user, input) =>
     orderRow(db.rpc('use_marching_preset', { campaign: input.target.campaignId, preset_name: input.name, seen_version: seenOf(input.order), party_group: input.target.group })),
+  wrote: (_input, order) => onOrder(order),
 });
 
 /**
@@ -192,6 +215,7 @@ export const saveMarchingPreset = defineCommand({
   allowed: mayMarch,
   run: (db, _user, input) =>
     orderRow(db.rpc('save_marching_preset', { campaign: input.target.campaignId, preset_name: input.name, seen_version: seenOf(input.order), party_group: input.target.group })),
+  wrote: (_input, order) => onOrder(order),
 });
 
 /** Delete a saved order (Undo puts it back). `order` is group 1's, where the saved orders are kept. */
@@ -201,6 +225,7 @@ export const deleteMarchingPreset = defineCommand({
   target: (input: { target: MarchingTarget; order: MarchingOrder | null; name: string }) => input.target,
   allowed: mayMarch,
   run: (db, _user, input) => orderRow(db.rpc('delete_marching_preset', { campaign: input.target.campaignId, preset_name: input.name, seen_version: seenOf(input.order) })),
+  wrote: (_input, order) => onOrder(order),
 });
 
 /**

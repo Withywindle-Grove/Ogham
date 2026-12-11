@@ -161,3 +161,8 @@
   flex: 1;
   min-width: 0;
 }
+
+/* The rows as one block, for the fade of a move that went back (review S1 of the device copy loop; page 71's pst-8). */
+.marching__rows {
+  display: block;
+}

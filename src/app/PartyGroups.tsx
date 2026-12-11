@@ -8,13 +8,13 @@
 //   Join up merges two groups (one tap with two groups, a pick with more): the GM, or a player while the groups are in
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup, memberRowOf } from '../modules/expedition/groupPlay.ts';
+import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
@@ -47,6 +47,7 @@ import { campInfo } from './campView.ts';
 import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import type { Json } from '../core/database.types.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, SkeletonRows, StackedButton } from '../ui/parts.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
@@ -147,19 +148,29 @@ function withStore(read: Loaded | null | 'error', status: 'unread' | 'read' | 'r
   };
 }
 
+/** The scene's pictures (pa-9: outside the store); none when unreadable. */
+const scenePictures = (db: Db, campaignId: string) => loadScenePictures(db, campaignId).then((found) => found ?? new Map<number, string>());
+
+/**
+ * What a player's own Scene on the store reads beside it (pa-9): the setting rules, the campaign's settings and the
+ * scene's pictures. Read again with each value of the store, but never waited for by the page's draw of that value
+ * (review S2 of the device copy loop): the page draws from the last read of them.
+ */
+type Aside = { setting: CampaignSetting | null; settings: Record<string, Json | undefined> | null; pictures: Map<number, string> };
+
 /**
  * The expedition under way, its groups' places, which groups share a place, and (the GM's) the places named before.
  * `gm` is false in the GM's view as the player (C15f), whose reads are the player's; `me` is whose characters are mine.
  * `stored`: a player's own Scene, whose player parts the campaign store holds (perf P2; `withStore`), and its time part's
  * reads (perf P3a): none of them is read here.
  */
-async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, gm: boolean, me: string, asPlayer: string | undefined, stored: PlayersTime | null) {
+async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, gm: boolean, me: string, asPlayer: string | undefined, stored: PlayersTime | null, aside: Aside | null = null, onAside?: (read: Aside) => void) {
   const onStore = stored !== null;
   const [scene, meeting, setting, settings] = await Promise.all([
     stored ? stored.scene : loadScene(db, campaignId),
     onStore ? Promise.resolve(new Map<number, number>()) : loadMeeting(db, campaignId),
-    loadCampaignSetting(db, user.id, campaignId),
-    loadCampaignSettings(db, campaignId),
+    aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
+    aside ? aside.settings : loadCampaignSettings(db, campaignId),
   ]);
   const expedition = scene?.expedition ?? null;
   const player = !gm && !onStore;
@@ -176,8 +187,9 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
     // K1 (trk-1): whether a player's group is in a town shown to them, though no place there is shown yet.
     expedition && player ? loadTownsHere(db, campaignId, asPlayer) : Promise.resolve(new Set<number>()),
     // The scene's pictures stay outside the store (pa-9): extra, as loadScenePlaces reads them.
-    expedition && onStore ? loadScenePictures(db, campaignId).then((found) => found ?? new Map<number, string>()) : Promise.resolve(new Map<number, string>()),
+    expedition && onStore ? (aside ? aside.pictures : scenePictures(db, campaignId)) : Promise.resolve(new Map<number, string>()),
   ]);
+  if (onStore && !aside) onAside?.({ setting, settings, pictures: pictures ?? new Map<number, string>() });
   const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm }, stored ?? undefined) : null;
   const camps = !travel ? new Map<number, { camp: CampRow; entries: CampEntry[] }>() : stored ? campsOn(stored.camps, travel.day) : await loadCamps(db, campaignId, travel.expeditionId, travel.day);
   return scene && places && meeting && shown && camps && lastPlaces
@@ -282,11 +294,36 @@ export function PartyGroups({
   // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
   // log; until its first answer, nothing (`withStore` says loading, or the error).
   const ownKey = onStore ? 0 : logVersion;
+  // On the store, what the page reads beside it (`Aside`): read with the page's first value, then again with each later
+  // value; the page's draw of a later value takes the last read of them and never waits (review S2).
+  const [aside, setAside] = useState<Aside | null>(null);
+  const asideRead = useRef(false);
+  const storeExpedition = storeTime?.scene.expedition ?? null;
+  useEffect(() => {
+    if (!onStore || !storeTime || !asideRead.current) return;
+    let current = true;
+    // The pictures (a database function) go after the settings' answer, as loadPlaces sends them: sent beside it, they
+    // would part the Scene's other reads of the campaign's row, sent in this same moment, from this one (readFetch.ts
+    // shares no read across a function), one more request per tap (fix D, the request count gate).
+    void Promise.all([loadCampaignSetting(db, user.id, campaign.id), loadCampaignSettings(db, campaign.id)]).then(async ([setting, settings]) => {
+      if (!current) return;
+      const pictures = storeExpedition ? await scenePictures(db, campaign.id) : new Map<number, string>();
+      if (current) setAside({ setting, settings, pictures });
+    });
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, campaign.id, version, onStore, storeTime, storeExpedition]);
   useEffect(() => {
     if (onStore && !storeTime) return;
     let current = true;
+    const firstAside = (read: Aside) => {
+      if (!current) return;
+      asideRead.current = true;
+      setAside(read);
+    };
     void Promise.all([storeTime ? storeTime.members : loadGroupMembers(db, campaign.id), storeTime ? storeTime.marchers : loadMarchers(db, campaign.id)]).then(async ([members, marchers]) => {
-      const places = await loadPlaces(db, user, campaign.id, members, marchers, gm, me, readAs, storeTime);
+      const places = await loadPlaces(db, user, campaign.id, members, marchers, gm, me, readAs, storeTime, onStore ? aside : null, firstAside);
       if (!current) return;
       const read = members && marchers && places ? { members, marchers, ...places } : null;
       setRefreshFailed(!read);
@@ -295,7 +332,7 @@ export function PartyGroups({
     return () => {
       current = false;
     };
-  }, [db, user, campaign.id, ownKey, version, gm, me, readAs, onStore, storeTime]);
+  }, [db, user, campaign.id, ownKey, version, gm, me, readAs, onStore, storeTime, aside]);
 
   // A place page (and with it "Waiting for you") shows for the GM wherever the party is during an expedition, and in a
   // town between expeditions (piece E); while the read is still out it may: the strip keeps what waits out of sight
@@ -392,9 +429,12 @@ export function PartyGroups({
   const mine = groups.filter((g) => g.ids.some((id) => marchers.find((m) => m.id === id)?.ownerUserId === me));
   const shown = gm ? [shownFocus] : (mine.length > 0 ? mine : groups.slice(0, 1)).map((g) => g.number);
 
-  /** Undoes this person's newest change of a kind on one character's group row (#711; the same Undo as the log). */
-  const undoNewest = async (type: string, actorId: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type, await memberRowOf(db, actorId)));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered, one character's group row (#711;
+   * FX3-15, #939; the same Undo as the log).
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     setVersion((v) => v + 1);
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -415,22 +455,20 @@ export function PartyGroups({
     // With one group left, the database makes everyone the party again.
     const after = new Map(members).set(marcher.id, result.value);
     const together = !isSplit(groupsOf(after, marchers.map((m) => m.id)));
-    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', marcher.id) });
+    show({ text: together ? 'The party is together again' : `${marcher.name} is in ${groupName(result.value)}`, onUndo: () => void undoNewest('party.chooseGroup', result.target) });
   }
 
   /** Join up: one group joins another, at once, with Undo. */
   async function join(from: number, into: number) {
     if (busy) return;
     setJoining(false);
-    // One of the joining group (#711): Undo takes back this join, not another group's.
-    const joiner = groups.find((g) => g.number === from)?.ids[0] ?? '';
     setBusy(true);
     const result = await runCommand(registry, db, user, joinUp, { campaignId: campaign.id, together: true, from, into });
     setBusy(false);
     setVersion((v) => v + 1);
     if (!result.ok) return show({ text: result.message, error: true });
     const text = groups.length <= 2 ? 'Joined up: the party is together again' : `${groupName(from)} joined ${groupName(into)}`;
-    show({ text, onUndo: () => void undoNewest('party.joinUp', joiner) });
+    show({ text, onUndo: () => void undoNewest('party.joinUp', result.target) });
   }
 
   // Wilderness day on a landscape tablet (06, S7): the GM's day controls left, the location view and marching order
@@ -496,6 +534,8 @@ export function PartyGroups({
           hour={travel.units.hour ?? null}
           forcedMarch={(travel.rows.get(n)?.forced ?? 0) > 0 && travel.rows.get(n)?.day === camps.get(n)!.camp.day}
           onChanged={() => setVersion((v) => v + 1)}
+          atOnce={onStore}
+          player={player}
         />
       )}
     </>

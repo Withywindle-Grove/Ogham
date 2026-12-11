@@ -213,7 +213,8 @@ describe('the reminder card (M5 step 6)', () => {
     await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     // A turn with nothing due says so in its toast (sf-3, ⚑ 4).
-    await screen.findByText('Turn 2, nothing due.');
+    // Its words lead with the heading's new time (review ⚑ 3, Francis, 9 Dec).
+    await screen.findByText('The Mustering Field, turn 2, nothing due.');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
@@ -385,11 +386,9 @@ describe('the reminder card (M5 step 6)', () => {
     expect(await screen.findByText('Recharged Wand of Reeds by 2')).toBeTruthy();
     const secret = () => world.tables.inventory_line_secrets.find((s) => s.id === 'line-wand')!;
     await waitFor(() => expect(secret().charges_total).toBe(5));
-    // Like the database (private.log_change): `spent_shown` was already false, so the line's update is not logged.
-    for (let i = world.tables.events.length - 1; i >= 0; i -= 1) {
-      const e = world.tables.events[i]!;
-      if (e.type === 'inventory.recharge' && e.target_table === 'inventory_lines') world.tables.events.splice(i, 1);
-    }
+    // Like the database (private.log_change): `spent_shown` was already false, so the stand-in logs nothing on the line
+    // itself (FX3-15: the fake follows the real one); the change is on the secret row the command answers.
+    expect(world.tables.events.filter((e) => e.type === 'inventory.recharge').map((e) => e.target_table)).toEqual(['inventory_line_secrets']);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(secret().charges_total).toBe(3));
   });

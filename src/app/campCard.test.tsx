@@ -20,6 +20,7 @@ import { CampCard } from './CampCard.tsx';
 import { WatchesStep } from './CampNight.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { campInfo, type CampInfo } from './campView.ts';
+import { PlayerViewContext } from './playerView.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -438,5 +439,82 @@ describe('why Make camp is blocked (B18)', () => {
   it('a long name is given whole', () => {
     const long = 'The Long Stair of the Drowned Customs House below the Old Lantern, seaward side';
     expect(whyNoCamp({ encountersWaiting: 0, noCampAt: long })?.words).toContain(long);
+  });
+});
+
+// A heal never lowers hit points (FX3-13, #835): a good rest at camp heals as the scene's rest pad does.
+describe("a good rest's heal with no HP maximum (FX3-13)", () => {
+  // Purpose: a good rest offers its heal to a character with no HP maximum and adds the amount, never healing them to 0.
+  it('heals a character with no maximum by the amount', async () => {
+    const written: unknown[] = [];
+    const healing = () => {
+      const chain = table();
+      chain.update = (columns: unknown) => {
+        written.push(columns);
+        chain.then = (resolve: (v: unknown) => void) => resolve({ data: [{ id: 'reed', hp_current: 5 }], error: null });
+        return chain;
+      };
+      return chain;
+    };
+    const db = { rpc, from: healing } as unknown as Db;
+    const info = campInfo({ setting: { ...setting, rulesSets: [nightRules] } as CampaignSetting, mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: false })!;
+    const noMax = members.map((m) => ({ ...m, hpCurrent: 4, hpMax: null }));
+    render(
+      <ToastHost>
+        <CampCard db={db} user={player} campaign={campaign} groupLabel={null} info={info} camp={camp} entries={[entry('sleep', { actorId: 'reed', outcome: 'good' })]} members={noMax} now={0} hour={3600} onChanged={() => undefined} />
+      </ToastHost>,
+    );
+    expect(screen.getByText('A good rest: heal 1 HP to:')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Heal 1' }));
+    expect(await screen.findByText('Healed 1 HP: Reed the Ferrywarden')).toBeTruthy();
+    expect(written).toEqual([{ hp_current: 5 }]);
+  });
+});
+
+// The GM's view as a player shows exactly what that player sees (pg32-3; #1071): the camp card too.
+describe("the camp card in the GM's view as a player (#1071)", () => {
+  const viewRules = {
+    ...rules,
+    exploration: {
+      modes: [
+        {
+          ...rules.exploration.modes[0]!,
+          camp: {
+            ...rules.exploration.modes[0]!.camp,
+            procedure: [...rules.exploration.modes[0]!.camp.procedure, { id: 'night', name: 'Night check', icon: 'watch', kind: 'check' }],
+          },
+        },
+      ],
+    },
+  };
+  const viewExploration = readExploration([viewRules]);
+
+  // Purpose: in the GM's view as Sam, the camp card lists only Sam's characters to eat, hides the GM-only "Not eaten
+  // yet" line, and reads the player's night note; a tap on Eat still runs (as the GM, through can()).
+  it("lists only the viewed player's characters and hides the GM-only lines; the GM's taps still run", async () => {
+    // Moss (Kit's) carries food too: the view as Sam never offers it to Reed.
+    const withMoss = () => {
+      const chain = table();
+      chain.then = (resolve: (v: unknown) => void) => resolve({ data: [...lines, line('moss-eel', 'moss', 'eel', 'Eel', 1, 'fresh')], error: null });
+      return chain;
+    };
+    const db = { rpc, from: withMoss } as unknown as Db;
+    const info = campInfo({ setting: { ...setting, rulesSets: [viewRules] } as CampaignSetting, mode: viewExploration.modes[0]!, modes: viewExploration.modes, units, choices: {}, gm: false })!;
+    render(
+      <ToastHost>
+        <PlayerViewContext.Provider value={{ player: 'Sam', character: 'Reed the Ferrywarden' }}>
+          <CampCard db={db} user={gmUser} campaign={campaign} groupLabel={null} info={info} camp={camp} entries={[]} members={members} now={0} hour={3600} onChanged={() => undefined} {...({ player: 'sam' } as object)} />
+        </PlayerViewContext.Provider>
+      </ToastHost>,
+    );
+    expect(screen.getAllByRole('button', { name: 'Eat' }).length).toBe(1);
+    expect(screen.queryByText(/Not eaten yet|Everyone has eaten/)).toBeNull();
+    expect(screen.getByText('The GM rolls it in the night.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Eat' }));
+    const sheet = await screen.findByRole('dialog', { name: 'What does Reed the Ferrywarden eat?' });
+    await within(sheet).findByText('Eel ×2 (fresh)');
+    expect(within(sheet).queryByText(/Moss/)).toBeNull();
+    await userEvent.click(within(sheet).getByText('Eel ×2 (fresh)'));
+    expect(rpc).toHaveBeenCalledWith('eat_at_camp', expect.objectContaining({ camp: 'camp-1', actor: 'reed', line: 'eel' }));
   });
 });
