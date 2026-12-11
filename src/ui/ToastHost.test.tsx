@@ -349,11 +349,11 @@ describe('the toast’s mark and words', () => {
     expect(within(done).queryAllByRole('button')).toHaveLength(0);
   });
 
-  // Purpose: Undo is the small secondary button on every toast, the icon Undo variant too (la-6, one shape for Undo).
-  it('draws Undo as the small button, for the icon Undo variant too', () => {
+  // Purpose: Undo is the small secondary button on every toast, the stash's Take too (la-6, one shape for Undo).
+  it('draws Undo as the small button', () => {
     function Take() {
       const show = useToast();
-      useEffect(() => show({ text: 'Wren took the silver ewer.', undoIcon: true, onUndo: () => undefined }), [show]);
+      useEffect(() => show({ text: 'Wren took the silver ewer.', onUndo: () => undefined }), [show]);
       return null;
     }
     render(

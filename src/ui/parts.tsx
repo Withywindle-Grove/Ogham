@@ -1142,11 +1142,6 @@ export function Toast({
   text: string;
   /** The **second line** (pp-33; la-6): a muted line under the words, saying where or to whom (the split after damage). */
   detail?: string;
-  /**
-   * The **icon Undo** variant (K12): kept for its callers, drawn as the same small Undo button as every toast's (la-6, one
-   * shape for Undo, la-4).
-   */
-  undoIcon?: boolean;
   /** The **warning** variant (K12, PK4b): a line of its own under the words, the warning sign first ("Over the limit: …"). */
   warning?: string;
   onUndo?: () => void;

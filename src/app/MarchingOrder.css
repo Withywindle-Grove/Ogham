@@ -203,7 +203,8 @@
 .marching--across .marching__abreast {
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-1);
+  /* 8 px between the stacked circles: each is a tap (06, 8 px between targets). */
+  gap: var(--space-2);
 }
 
 .marching--across .party-circle {
@@ -243,6 +244,11 @@
   justify-content: flex-start;
 }
 
+/* Beside the circle a status reads from the start, under the name. */
+.marching--across .party-circle__status {
+  text-align: start;
+}
+
 .marching--across .party-circle__foot,
 .marching--across .party-circle__hp {
   align-items: flex-start;
@@ -277,6 +283,15 @@
   .marching--across .party-circle__foot,
   .marching--across .party-circle__hp {
     align-items: center;
+  }
+
+  /* Under the centred name the statuses stand centred too. */
+  .marching--across .party-circle__statuses {
+    justify-content: center;
+  }
+
+  .marching--across .party-circle__status {
+    text-align: center;
   }
 }
 

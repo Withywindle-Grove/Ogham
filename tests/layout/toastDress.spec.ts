@@ -213,9 +213,13 @@ test.describe('the hold (tr-2, tr-15, tr-22)', () => {
   // Purpose 4: the bar stops while a pointer is over the toast, and moves again once it leaves.
   test('the bar stops under a pointer and moves again after', async ({ page }) => {
     await page.locator('.toast').first().hover();
+    // React draws a pointer's arrival a moment after it (a continuous event): read once the hold is seen and the paused
+    // bar has had a frame, then allow it three frames of its 20 s (WebKit read 4 ms of drift, #1051).
+    await expect.poll(() => held(page)).toBe(true);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const a = await scale(page);
     await page.waitForTimeout(800);
-    expect(await scale(page)).toBe(a);
+    expect(Math.abs((await scale(page)) - a)).toBeLessThanOrEqual(3 / (20 * 60));
     await page.mouse.move(0, 0);
     await page.waitForTimeout(800);
     expect(await scale(page)).toBeLessThan(a);
@@ -242,8 +246,11 @@ test.describe('the hold (tr-2, tr-15, tr-22)', () => {
       return { select: s.userSelect || s.getPropertyValue('-webkit-user-select'), callout: s.getPropertyValue('-webkit-touch-callout'), chosen: String(window.getSelection()) };
     });
     expect(body.select).toBe('none');
-    // Chromium has no touch-callout; WebKit, where it matters, must report it.
-    if (test.info().project.name !== 'chromium') expect(body.callout).toBe('none');
+    // Chromium and desktop WebKit know no touch-callout and report it empty; an engine that knows it (Safari on a
+    // phone, where it matters) must report it.
+    const knows = await page.evaluate(() => CSS.supports('-webkit-touch-callout', 'none'));
+    if (knows) expect(body.callout).toBe('none');
+    else expect(body.callout).toBe('');
     expect(body.chosen).toBe('');
   });
 
@@ -259,7 +266,9 @@ test.describe('the hold (tr-2, tr-15, tr-22)', () => {
       await page.waitForTimeout(700);
       expect(await scale(page)).toBe(a);
       await touch(page, end === 'pointerout' ? '.toast' : '.toast .toast__text', end);
-      expect(await held(page)).toBe(false);
+      // React draws pointerout's leave as a continuous event, a task later than a lift or a cancel (WebKit read the
+      // hold before it, #1051): wait for the release to be drawn.
+      await expect.poll(() => held(page)).toBe(false);
       await page.waitForTimeout(700);
       expect(await scale(page)).toBeLessThan(a);
     });

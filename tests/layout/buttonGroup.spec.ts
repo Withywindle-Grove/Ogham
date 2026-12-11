@@ -43,14 +43,24 @@ for (const size of [
           const b = await boxes(page, caption);
           expect(b.length).toBeGreaterThan(1);
           const first = b[0]!;
+          // On a phone an engine whose words run wider (WebKit) may make the list of a row Chromium keeps: then the
+          // list's shape holds instead, one under another, 8 px apart. On a tablet the row always holds.
+          const listed = await specimen(page, caption)
+            .locator('.button-group')
+            .first()
+            .evaluate((el) => el.classList.contains('button-group--list'));
+          if (size.name === 'tablet') expect(listed).toBe(false);
           for (const one of b) {
             expect(one.height).toBeGreaterThanOrEqual(44);
             expect(one.width).toBeGreaterThanOrEqual(44);
+            expect(Math.abs(one.width - first.width)).toBeLessThanOrEqual(1);
+            if (listed) continue;
             expect(Math.abs(one.height - first.height)).toBeLessThanOrEqual(0.5);
             expect(Math.abs(one.y - first.y)).toBeLessThanOrEqual(0.5);
-            expect(Math.abs(one.width - first.width)).toBeLessThanOrEqual(1);
           }
-          b.slice(1).forEach((one, i) => expect(Math.round(one.x - (b[i]!.x + b[i]!.width))).toBe(8));
+          b.slice(1).forEach((one, i) =>
+            expect(Math.round(listed ? one.y - (b[i]!.y + b[i]!.height) : one.x - (b[i]!.x + b[i]!.width))).toBe(8),
+          );
         }
       });
 
@@ -69,6 +79,8 @@ for (const size of [
       test('the icon beside its word', async ({ page }) => {
         for (const button of await specimen(page, 'Icons beside their words').locator('button').all()) {
           const icon = (await button.locator('svg').first().boundingBox())!;
+          const drawn = await button.locator('svg').first().evaluate((el) => Number(el.getAttribute('width')));
+          expect(Math.abs(icon.width - drawn)).toBeLessThanOrEqual(0.5);
           const words = await button.evaluate((el) => {
             const range = document.createRange();
             const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())!;
@@ -128,6 +140,9 @@ for (const size of [
         const listed = await group.evaluate((el) => el.classList.contains('button-group--list'));
         for (const button of await group.locator('button').all()) {
           const icon = (await button.locator('svg').first().boundingBox())!;
+          // The icon keeps its drawn size: a row too narrow for the icon and the words is the list, never a squeezed icon.
+          const drawn = await button.locator('svg').first().evaluate((el) => Number(el.getAttribute('width')));
+          expect(Math.abs(icon.width - drawn)).toBeLessThanOrEqual(0.5);
           const words = (await button.locator('span').first().boundingBox())!;
           expect(icon.x + icon.width).toBeLessThanOrEqual(words.x + 0.5);
           const iconMiddle = icon.y + icon.height / 2;
