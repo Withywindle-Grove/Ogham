@@ -257,7 +257,7 @@ PR #1051 (tickets #896, #897 parts A and B, #898, #899, #900, #901, #902 and #10
 | LA2: the scene card's −1, +1 and + Modifier | Stays outside the group (three equal shares do not fit the card); raised again with #1130 | `src/app/ReminderCard.tsx:208` |
 | LA2: the players' place card's pair | At 1024 px and on a phone the pair is the list (one under the other); 79-4 G2 and 79-12 draw a row | `src/app/PlayersPlaceCard.tsx:162` |
 | LA3: the toast's mark by kind | One ink tick for every ordinary toast (callers pass no kind); the error's ✕ disc and the warning's sign as drawn | `src/ui/parts.css:895` |
-| LA3: Undo's label | The app's small secondary button (heading face), not the body face 79-8 draws; `undoIcon` is gone | `src/ui/parts.tsx:1105` |
+| LA3: Undo's label | The app's small secondary button (heading face), not the body face 79-8 draws; `undoIcon` is gone | `src/ui/parts.tsx:1193` |
 | LA3: the phone's band under the toast | Drawn by the tab bar, rising behind the toast (the bar is taller than its room) | `src/ui/parts.css:869` |
 | LA3: the mark's disc | 24 px (la-6's frame), not the 20 px tr-9 says | `src/ui/parts.css:895` |
 | LA3: the hold's tests | W4: a release is awaited, since React draws `pointerout` a task later than `pointerup` | `tests/layout/toastDress.spec.ts` |
