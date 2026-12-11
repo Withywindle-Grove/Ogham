@@ -855,6 +855,26 @@ export const tellItem = defineCommand({
 });
 
 /**
+ * The GM hides told facts again (B3; the twin of inventory.tell): the database takes each fact asked that is told off the
+ * line, and puts the line's copy back to what it holds with that fact untold (public.untell_item); "That it's magic" (or
+ * "everything") hides every told fact. A fact not told changes nothing. Undone by the log's Undo, which tells it again.
+ * Its log line, and the tells it takes back while it stands, are the GM's alone (hard rule 5).
+ */
+export const untellItem = defineCommand({
+  name: 'inventory.untell',
+  target: (input: { line: LineRef; fact: FactId | 'everything' | FactId[] }) => input.line.carrier,
+  allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  wrote: (input) => onLine(input.line.id),
+  run: async (db, _user, input): Promise<CommandResult<InventoryLine>> => {
+    const facts = Array.isArray(input.fact) ? input.fact : [input.fact];
+    const { error } = await db.rpc('untell_item', { line: input.line.id, facts, ...seenVersion(input.line) });
+    // As the tell: a refusal carries a code and its own words; none means no answer came back.
+    if (error) return error.code ? fromError(error) : failed('');
+    return lineNow(db, input.line.id);
+  },
+});
+
+/**
  * The GM changes what players see of an item (K22b, k22-1, k22-3): what it appears as and "What you notice"; while it is
  * unidentified its name follows (an empty one reads as its category's singular name). Logged for the GM alone (pick 3).
  */
