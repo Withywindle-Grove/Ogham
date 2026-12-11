@@ -15,7 +15,7 @@ import { useNavCollapsed } from '../ui/navCollapsed.ts';
 import { DividerHandle } from '../ui/DividerHandle.tsx';
 import { CompanyPage } from './CompanyPage.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { LogSheet, useLogVersion } from './campaignLog.tsx';
+import { LogSheet, useLogVersion, usePartyXpVersion } from './campaignLog.tsx';
 import { usePhone } from './useWide.ts';
 import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
@@ -368,7 +368,8 @@ export function PlayerScreen({
     };
   }, [db, character.id, logVersion, playVersion, readAgain, onStore]);
   // Party XP for the level block's row (LU3, 75-A1): the campaign's lines, read again with the log, only while the Player tab shows.
-  const partyXp = usePartyXp(db, tab === 'player' ? campaign.id : null, setting, storeLines, logVersion, readAgain);
+  const partyXpVersion = usePartyXpVersion();
+  const partyXp = usePartyXp(db, tab === 'player' ? campaign.id : null, setting, storeLines, { xpVersion: partyXpVersion, logVersion, readAgain });
   const failed = !opened && (settingRead === 'failed' || playFailed);
   const opening = !opened && !failed && (settingRead === 'reading' || play === null || sheetPhase === 'opening' || !packRead);
   // Opened once every read is in: kept from then on (set while rendering, React's way to adjust state to what changed).
