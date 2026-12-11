@@ -64,6 +64,8 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 async function withTownReset(db: Db, input: MoveOnInput, meta: RunMeta | undefined, move: () => Promise<CommandResult<MovedOn>>): Promise<CommandResult<MovedOn>> {
   const moved = await move();
   if (!moved.ok || !input.resetTown) return moved;
+  // The clock has moved: a failure of the reset is "may have changed", as `advance`'s camps (review of #1101).
+  meta?.landed?.();
   const error = await resetInStep(db, input.campaignId, meta);
   return error ? fromError(error) : moved;
 }

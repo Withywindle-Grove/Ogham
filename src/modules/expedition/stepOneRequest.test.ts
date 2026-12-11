@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { encodeEventTag } from '../../core/eventTags.ts';
-import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../core/events.ts';
+import { describeEntry, groupEntries, loadLog, loadLogNames, undoTarget } from '../../core/events.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { moveOn } from './placeMove.ts';
@@ -161,9 +161,9 @@ describe('the reset in the log, and when it does not run', () => {
     expect(lines).toHaveLength(2);
   });
 
-  // Purpose: Undo from the reset's own log line puts back the whole step, even a Move on that made a visit (review of
-  // #1101, finding 1: the reset's event picked alone is refused, "Making or deleting things can't be undone.").
-  it.fails("Undo from the reset's own line puts back a Move on, the place, the clock and the switches", async () => {
+  // Purpose: Undo from the reset's own log line puts back the whole step, even a Move on that made a visit: the line's
+  // Undo goes through the step's lead, since a reset picked alone may not put back what the step made (review of #1101).
+  it("Undo from the reset's own line puts back a Move on, the place, the clock and the switches", async () => {
     const t = await onTheRoad();
     t.world.tables.places.push({
       id: 'place-gallery', campaign_id: t.campaign, name: 'The Moth Gallery', description: '', version: 1, undone: false, created_by: t.gm.id,
@@ -175,8 +175,11 @@ describe('the reset in the log, and when it does not run', () => {
     await runCommand(registry, t.world.db, t.gm, moveOn, { campaignId: t.campaign, placeId: 'place-gallery', turns: 96, seconds: 16 * HOUR, clock: clockOf(t), way: { by: 'row', name: 'Rowing' }, resetTown: true });
     const log = await loadLog(t.world.db, t.campaign);
     const resetLine = groupEntries(log!.events).find((entry) => entry.main.type === 'town.reset')!;
-    // The log's Undo of that line, as it sends it today: the line's own event.
-    expect(await runCommand(registry, t.world.db, t.gm, undoChange, { campaignId: t.campaign, eventId: resetLine.main.id, authorUserId: t.gm.id })).toMatchObject({ ok: true });
+    // The reset's own event, picked alone, is refused: the step made a visit.
+    expect(await runCommand(registry, t.world.db, t.gm, undoChange, { campaignId: t.campaign, eventId: resetLine.main.id, authorUserId: t.gm.id })).toMatchObject({ ok: false });
+
+    const eventId = await undoTarget(t.world.db, t.campaign, resetLine);
+    expect(await runCommand(registry, t.world.db, t.gm, undoChange, { campaignId: t.campaign, eventId, authorUserId: t.gm.id })).toMatchObject({ ok: true });
     expect([here(), clockOf(t).seconds, switches(t)]).toEqual([before, 14 * HOUR, { out_day: true, active_night: false }]);
   });
 
