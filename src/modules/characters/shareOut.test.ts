@@ -7,6 +7,7 @@
 //   3. The parts of a share say each source's part, each bonus by name, and what the cap took.
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
+import { loadSessionXp } from '../../app/shareXp.ts';
 import { runCommand } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -111,12 +112,54 @@ describe('xp.shareOut (LU4, #827)', () => {
     await runCommand(registry, w.db, w.gm, shareOutPartyXp, await waiting(w));
     expect(w.fake.tables.xp_shares[0]!.parts).toEqual({
       sources: [
-        { source: 'foes', amount: 18 },
-        { source: 'gm', amount: 10 },
+        { source: 'foes', amount: 18, of: 35 },
+        { source: 'gm', amount: 10, of: 20 },
       ],
-      bonuses: [{ name: 'Prime requisite', amount: 3 }],
+      bonuses: [{ name: 'Prime requisite', amount: 3, percent: 10 }],
       capLost: 0,
       trainingLost: 0,
     });
+  });
+
+  // Purpose (LU5, B3): the cap reads the XP given by share-outs in the campaign's session: a session renumbered to the
+  // same number counts as one, an earlier session's share-out and an undone one do not.
+  it('counts the session’s share-outs by the session number', async () => {
+    const w = setup();
+    const session = (id: string, number: number, started: string, ended: string | null) =>
+      w.fake.tables.sessions.push({ id, campaign_id: w.camp, number, started_at: started, ended_at: ended, started_by: w.gmId, ended_by: ended ? w.gmId : null, undone: false, version: 1 });
+    const record = (id: string, actor: string, given: number, at: string, undone = false) =>
+      w.fake.tables.xp_shares.push({ id, campaign_id: w.camp, share_out: id, actor_id: actor, given, parts: {}, undone, created_by: w.gmId, created_at: at, version: 1 });
+    session('s3', 3, '2026-12-01T18:00:00Z', '2026-12-01T22:00:00Z');
+    session('s4a', 4, '2026-12-08T18:00:00Z', '2026-12-08T19:00:00Z');
+    session('s4b', 4, '2026-12-08T19:30:00Z', null);
+    record('r1', w.wren, 500, '2026-12-01T21:00:00Z');
+    record('r2', w.wren, 300, '2026-12-08T18:45:00Z');
+    record('r3', w.wren, 200, '2026-12-08T20:00:00Z');
+    record('r4', w.odo, 900, '2026-12-08T20:10:00Z', true);
+    const given = (await loadSessionXp(w.db, w.camp))!;
+    expect(given.get(w.wren)).toBe(500);
+    expect(given.get(w.odo)).toBeUndefined();
+  });
+
+  // Purpose (LU5, lu-12): the GM's Keep on a capped share gives the whole of it, writes what was kept into the record,
+  // and says so on the log line.
+  it('gives a kept share whole, and logs the Keep', async () => {
+    const w = setup();
+    await runCommand(registry, w.db, w.gm, addToPartyXp, { campaignId: w.camp, source: 'foes', amount: 300, what: 'Bog lurker' });
+    const lines = (await loadPartyXpLines(w.db, w.camp))!;
+    const xpLevels = [
+      { level: 1, xp: 0 },
+      { level: 2, xp: 100 },
+      { level: 3, xp: 200 },
+    ];
+    const split = splitOf({ total: 300, people: [person(w.wren, 'Wren', { xp: 40, xpLevels })], rules: { ...RULES, maxOneLevelPerSession: true }, kept: new Set([w.wren]) });
+    await runCommand(registry, w.db, w.gm, shareOutPartyXp, { campaignId: w.camp, lineIds: lines.map((l) => l.id), shares: sharesOf(split, lines) });
+    expect(classXp(w, w.wren)).toBe(340);
+    expect(w.fake.tables.xp_shares[0]!.parts).toMatchObject({ capLost: 0, capKept: 141 });
+    const none = new Map<string, string>();
+    const entries = groupEntries((await loadLog(w.db, w.camp))!.events).filter((e) => e.main.type === 'xp.shareOut');
+    expect(describeEntry(entries[0]!, { me: w.gmId, people: none, characters: new Map([[w.wren, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none })).toBe(
+      'You shared out party XP (Wren +300 kept past the one-level limit).',
+    );
   });
 });

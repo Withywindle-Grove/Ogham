@@ -1812,7 +1812,12 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     case 'xp.shareOut': {
       const got = entry.events
         .filter((e) => e.targetTable === 'xp_shares' && e.after && !e.before)
-        .map((e) => `${named(names.characters, e.after!.actor_id, 'a character')} +${typeof e.after!.given === 'number' ? e.after!.given.toLocaleString('en') : '0'}`);
+        .map((e) => {
+          const parts = e.after!.parts as { capKept?: unknown } | null | undefined;
+          // Keep on a capped share (LU5, lu-12): the GM's house rule is said on the line.
+          const kept = typeof parts?.capKept === 'number' && parts.capKept > 0 ? ' kept past the one-level limit' : '';
+          return `${named(names.characters, e.after!.actor_id, 'a character')} +${typeof e.after!.given === 'number' ? e.after!.given.toLocaleString('en') : '0'}${kept}`;
+        });
       return by(`shared out party XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
     }
     case 'check.setRoll':

@@ -1,7 +1,7 @@
 // The split of party XP (the level-up loop, LU4, #827; seam 1): who shares and how much, rounding, the bonuses by name,
 // the one-level cap and the sum line. Every name and number is invented (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { splitOf, type SharePerson, type SplitRules } from './split.ts';
+import { sharesOf, splitOf, whereFromOf, type SharePerson, type SplitRules } from './split.ts';
 
 const RULES: SplitRules = { retainerShare: 0.5, hirelingShare: 0, rounding: 'nearest', maxOneLevelPerSession: false, excess: 'lost' };
 
@@ -26,7 +26,7 @@ describe('splitOf (LU4, #827)', () => {
       ['Pip, half', 36, 0, 36],
     ]);
     expect(split.all).toEqual({ share: 255, bonus: 4, gets: 259 });
-    expect(split.rows[0]!.bonuses).toEqual([{ name: 'Prime requisite', amount: 4 }]);
+    expect(split.rows[0]!.bonuses).toEqual([{ name: 'Prime requisite', amount: 4, percent: 5 }]);
     expect(split.sumLine).toBe('3 full shares and a half: 255 ÷ 3½ = 73 a full share, 36 a half. Whole numbers, halves up.');
   });
 
@@ -67,8 +67,8 @@ describe('splitOf (LU4, #827)', () => {
   it('adds each bonus by name', () => {
     const split = splitOf({ total: 200, people: [person('Wren', { bonuses: [{ name: 'Prime requisite', percent: 10 }, { name: 'Stone kin', percent: 5 }] }), person('Odo', { bonuses: [{ name: 'Prime requisite', percent: -10 }] })], rules: RULES });
     expect(split.rows[0]!.bonuses).toEqual([
-      { name: 'Prime requisite', amount: 10 },
-      { name: 'Stone kin', amount: 5 },
+      { name: 'Prime requisite', amount: 10, percent: 10 },
+      { name: 'Stone kin', amount: 5, percent: 5 },
     ]);
     expect(split.rows[0]!.gets).toBe(115);
     expect(split.rows[1]!.bonus).toBe(-10);
@@ -115,5 +115,138 @@ describe('splitOf (LU4, #827)', () => {
     expect(split.people.find((p) => p.id === 'D')!.words).toBe('Quarter share, a hireling');
     expect(split.rows.find((r) => r.id === 'D')!.label).toBe('D, quarter');
     expect(split.all.gets).toBe(900);
+  });
+});
+
+// LU5 (#828): the one-level cap by the session, Keep, and where-from (75-B3, 75-M1).
+describe('splitOf, the one-level cap (LU5, #828)', () => {
+  const xpLevels = [
+    { level: 1, xp: 0 },
+    { level: 2, xp: 2000 },
+    { level: 3, xp: 4000 },
+    { level: 4, xp: 8000 },
+    { level: 5, xp: 13000 },
+  ];
+  const capped: SplitRules = { ...RULES, maxOneLevelPerSession: true };
+  const wren = person('Wren', { level: 3, xp: 6380, xpLevels, bonuses: [{ name: 'Steady hand', percent: 5 }] });
+
+  // Purpose: frame 75-M1's figures: Wren's 8,400 stops at 12,999, one short of level 5, and 1,781 is lost.
+  it('caps a big share-out as 75-M1 draws it, and says where it stops', () => {
+    const split = splitOf({ total: 8000, people: [wren], rules: capped });
+    const row = split.rows[0]!;
+    expect([row.share, row.bonus, row.capLost, row.gets]).toEqual([8000, 400, 1781, 6619]);
+    expect(row.cap).toEqual({ stopsAt: 12999, level: 5 });
+    expect(split.lost).toBe(1781);
+  });
+
+  // Purpose: the GM's Keep overrules the cap for this share-out alone: nothing lost, and the row says what was kept.
+  it('keeps a capped share when the GM taps Keep', () => {
+    const split = splitOf({ total: 8000, people: [wren], rules: capped, kept: new Set(['Wren']) });
+    const row = split.rows[0]!;
+    expect([row.capLost, row.capKept, row.gets]).toEqual([0, 1781, 8400]);
+    expect(split.lost).toBe(0);
+  });
+
+  // Purpose: a Keep on a person the cap does not touch changes nothing.
+  it('ignores Keep where nothing is capped', () => {
+    const split = splitOf({ total: 100, people: [wren], rules: capped, kept: new Set(['Wren']) });
+    expect([split.rows[0]!.capLost, split.rows[0]!.capKept, split.rows[0]!.cap]).toEqual([0, 0, null]);
+  });
+
+  // Purpose: the limit counts by the session (B3): XP given by an earlier share-out this session counts from the level
+  // the character had at the session's start, so two share-outs in one session give one level at most.
+  it('counts earlier share-outs of the same session', () => {
+    // Wren began the session at level 1 with 1,500 XP; the first share-out gave 2,600 (now 4,100, level 3 by the table,
+    // though her sheet still says 1 until she levels). The cap is one short of level 3: 3,999. She is past it already.
+    const after = person('Wren', { level: 1, xp: 4100, sessionXp: 2600, xpLevels });
+    const second = splitOf({ total: 500, people: [after], rules: capped });
+    expect([second.rows[0]!.gets, second.rows[0]!.capLost]).toEqual([0, 500]);
+    // A new session (nothing given in it yet) counts from the level the character has.
+    const fresh = splitOf({ total: 500, people: [{ ...after, sessionXp: 0, level: 3 }], rules: capped });
+    expect(fresh.rows[0]!.capLost).toBe(0);
+  });
+
+  // Purpose: the session's start level is the sheet's level when the table agrees, so an exact threshold still holds.
+  it('caps at the exact threshold of the session’s level after next', () => {
+    const first = person('Wren', { level: 2, xp: 2500, sessionXp: 500, xpLevels });
+    // Started the session at 2,000 (level 2): stops at 7,999. 2,500 + 5,499 = 7,999 exactly; one more is lost.
+    expect(splitOf({ total: 5499, people: [first], rules: capped }).rows[0]!.capLost).toBe(0);
+    expect(splitOf({ total: 5500, people: [first], rules: capped }).rows[0]!.capLost).toBe(1);
+  });
+
+  // Purpose: where the pack keeps the rest (`xp.excess: kept`), nothing is capped and no Keep is offered.
+  it('caps nothing where the pack keeps the rest', () => {
+    const row = splitOf({ total: 8000, people: [wren], rules: { ...capped, excess: 'kept' } }).rows[0]!;
+    expect([row.capLost, row.capKept, row.cap, row.gets]).toEqual([0, 0, null, 8400]);
+  });
+});
+
+describe('whereFromOf (LU5, #828; 75-B3)', () => {
+  const names = (id: string) => ({ foes: 'Foes', exploration: 'Exploration', treasure: 'Treasure' })[id] ?? id;
+
+  // Purpose: the record's parts read as 75-B3's rows: each source's part of its whole, each bonus by name, the total.
+  it('reads a share-out record as 75-B3', () => {
+    const rows = whereFromOf(
+      {
+        given: 77,
+        parts: {
+          sources: [
+            { source: 'foes', amount: 10, of: 35 },
+            { source: 'exploration', amount: 6, of: 20 },
+            { source: 'treasure', amount: 57, of: 200 },
+          ],
+          bonuses: [{ name: 'Steady hand', amount: 4, percent: 5 }],
+          capLost: 0,
+          trainingLost: 0,
+        },
+      },
+      names,
+    );
+    expect(rows.rows).toEqual([
+      ['Foes: share of 35', '10'],
+      ['Exploration: share of 20', '6'],
+      ['Treasure: share of 200', '57'],
+      ['Steady hand: +5%', '4'],
+    ]);
+    expect(rows.total).toBe('77');
+    expect(rows.notes).toEqual([]);
+  });
+
+  // Purpose: a cap's loss and a training loss are rows of their own, as losses; a kept cap is said under the table.
+  it('names the cap’s loss, training’s loss and a kept cap', () => {
+    const lost = whereFromOf({ given: 6619, parts: { sources: [{ source: 'treasure', amount: 8000, of: 28000 }], bonuses: [{ name: 'Steady hand', amount: 400 }], capLost: 1781, trainingLost: 0 } }, names);
+    expect(lost.rows).toEqual([
+      ['Treasure: share of 28,000', '8,000'],
+      ['Steady hand', '400'],
+      ['Capped: one level at a time', '−1,781'],
+    ]);
+    expect(lost.total).toBe('6,619');
+    const kept = whereFromOf({ given: 8400, parts: { sources: [{ source: 'treasure', amount: 8000 }], bonuses: [{ name: 'Steady hand', amount: 400 }], capKept: 1781 } }, names);
+    expect(kept.rows[0]).toEqual(['Treasure', '8,000']);
+    expect(kept.notes).toEqual(['Kept past the one-level limit by the GM: 1,781 XP.']);
+    const training = whereFromOf({ given: 0, parts: { sources: [{ source: 'foes', amount: 50, of: 100 }], trainingLost: 50 } }, names);
+    expect(training.rows.at(-1)).toEqual(['Lost while training', '−50']);
+  });
+
+  // Purpose: an old or empty record still reads: the XP given, from party XP, never a blank pop-up.
+  it('reads a record with no parts', () => {
+    expect(whereFromOf({ given: 30, parts: {} }, names)).toEqual({ rows: [['Party XP', '30']], total: '30', notes: [] });
+  });
+
+  // Purpose: the share-out's records carry each source's whole, so where-from reads them later with no other read.
+  it('writes each source’s whole into the record', () => {
+    const split = splitOf({ total: 255, people: [person('Wren'), person('Odo'), person('Hale')], rules: RULES });
+    const shares = sharesOf(split, [
+      { source: 'foes', amount: 35 },
+      { source: 'treasure', amount: 200 },
+      { source: 'exploration', amount: 20 },
+    ]);
+    const sources = shares[0]!.parts.sources!;
+    expect(sources.map((s) => [s.source, s.of])).toEqual([
+      ['foes', 35],
+      ['treasure', 200],
+      ['exploration', 20],
+    ]);
+    expect(sources.reduce((sum, s) => sum + s.amount, 0)).toBe(85);
   });
 });

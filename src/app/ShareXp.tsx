@@ -8,6 +8,9 @@
 //     The foot: what is given out in words, and the one accent, "Give out 259 XP": one request, one log line, a toast
 //     with Undo. With nothing waiting it says what fills it (75-M2). One column on a phone, the foot kept (75-P1).
 //   XpFromGm: "+ XP from the GM…"'s pop-up: How much and Why, a line into party XP (xp.addToParty, the GM's source).
+//   LU5 (#828; 75-B3, 75-M1): a tap anywhere on a row of the split opens where-from (WhereFromPopUp); the one-level cap
+//     by the campaign's session (B3, loadSessionXp), "Capped, N lost" under the name and Keep beside the figure, which
+//     overrules it for this share-out and is written into the record (parts.capKept) and the log line.
 // Pop-ups opened from inside the sheet keep their own form (SheetScope.Provider value={false}).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Command } from '../core/commands.ts';
@@ -131,6 +134,8 @@ function ShareXpSheet({
   const [folk, setFolk] = useState<ShareFolk[] | null | 'failed'>(null);
   const [tries, setTries] = useState(0);
   const [chosen, setChosen] = useState<Map<string, boolean>>(new Map());
+  // Keep on a capped row (LU5, lu-12): the people whose cap the GM overrules for this share-out.
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const show = useToast();
   useEffect(() => {
@@ -145,7 +150,7 @@ function ShareXpSheet({
   }, [db, campaignId, setting, whoWent, tries]);
   const rules = xpRulesOf(setting?.rulesSets ?? []);
   const people = Array.isArray(folk) ? folk.map((p) => ({ ...p, chosen: chosen.get(p.id) ?? p.chosen })) : [];
-  const split = splitOf({ total: view.total, people, rules });
+  const split = splitOf({ total: view.total, people, rules, kept });
 
   async function giveOut() {
     const shares = sharesOf(split, lines);
@@ -167,6 +172,14 @@ function ShareXpSheet({
         const was = split.people.find((p) => p.id === id);
         if (was) setChosen((m) => new Map(m).set(id, !was.chosen));
       }}
+      onKeep={(id) =>
+        setKept((was) => {
+          const next = new Set(was);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        })
+      }
       onAdd={() => setAdding(true)}
       onGiveOut={() => void giveOut()}
       onClose={onClose}

@@ -5,7 +5,8 @@
 import type { Db } from '../core/supabase.ts';
 import { primeXpBonus } from '../modules/characters/creationSteps.ts';
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
-import { loadShareActors } from '../modules/characters/partyXp.ts';
+import { loadShareActors, loadSharesSince } from '../modules/characters/partyXp.ts';
+import { loadSessionNumbers } from '../modules/expedition/play.ts';
 import type { PartyXpView } from '../modules/characters/partyXpRead.ts';
 import type { SharePerson } from '../modules/characters/split.ts';
 import { levelGatesOf } from '../modules/library/levelUpRules.ts';
@@ -33,8 +34,8 @@ function xpLevelsOf(table: unknown): SharePerson['xpLevels'] {
  * for M9), so every hireling reads as one. Null when they can't be read.
  */
 export async function loadSharePeople(db: Db, campaignId: string, setting: CampaignSetting | null, whoWent: readonly string[]): Promise<ShareFolk[] | null> {
-  const [rows, fieldDefs] = await Promise.all([loadShareActors(db, campaignId), loadFieldDefinitions(db, campaignId)]);
-  if (!rows || !fieldDefs) return null;
+  const [rows, fieldDefs, sessionXp] = await Promise.all([loadShareActors(db, campaignId), loadFieldDefinitions(db, campaignId), loadSessionXp(db, campaignId)]);
+  if (!rows || !fieldDefs || !sessionXp) return null;
   const folk = rows.map((r): ShareFolk => {
     const classes = Array.isArray(r.classes) ? r.classes.filter(isRecord) : [];
     const first = classes[0];
@@ -55,11 +56,27 @@ export async function loadSharePeople(db: Db, campaignId: string, setting: Campa
       xp: typeof first?.xp === 'number' ? Math.floor(first.xp) : 0,
       level,
       xpLevels: xpLevelsOf(figures.explaining.xpTable),
+      sessionXp: sessionXp.get(id) ?? 0,
       portraitAssetId: typeof r.portrait_asset_id === 'string' ? r.portrait_asset_id : null,
     };
   });
   const went = whoWent.flatMap((id) => folk.filter((f) => f.id === id));
   return [...went, ...folk.filter((f) => !whoWent.includes(f.id))];
+}
+
+/**
+ * The XP each character was given by share-outs in the campaign's session (B3, LU5: "one level per session" counts by
+ * the session number as built, `Session 4.`): the session is the newest one's number, and every session holding that
+ * number counts as one, from the first of them to start. Share-outs since then, not undone, summed by character. No
+ * session yet: none. Null when it can't be read.
+ */
+export async function loadSessionXp(db: Db, campaignId: string): Promise<Map<string, number> | null> {
+  const sessions = await loadSessionNumbers(db, campaignId);
+  if (!sessions) return null;
+  const newest = sessions[0];
+  if (!newest) return new Map();
+  const since = sessions.filter((s) => s.number === newest.number).reduce((first, s) => (s.startedAt < first ? s.startedAt : first), newest.startedAt);
+  return loadSharesSince(db, campaignId, since);
 }
 
 /**
