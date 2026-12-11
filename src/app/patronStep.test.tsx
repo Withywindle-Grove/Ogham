@@ -19,6 +19,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { GARB_SWAP_FAILED } from './patronGarbSwap.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -675,7 +676,10 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await changeFromReview(user, 'The Reed Mother');
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });
-    expect(await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again. Patron: The Reed Mother. Your leaning is now Lantern, as their followers are, and your affiliation is The Reed Mother.")).toBeTruthy();
+    // The ruled words alone, an error toast, and no patron line after them (tr-20, tr-23).
+    const failed = await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again.");
+    expect(failed.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.queryByText(/Your leaning is now Lantern/)).toBeNull();
     expect(stole()?.qty).toBe(2);
     expect(packOf()).not.toContain('Rush cloak');
     expect(packOf()).toContain('Reed spear');
@@ -784,7 +788,7 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
   });
 
   // Purpose (#727 review, the retry's words): trying the garb again (Change patron, Next, the patron unchanged) never
-  // says "Scores saved.", which nothing saved: failing again, the failure, then the patron's name (gs-5a's order);
+  // says "Scores saved.", which nothing saved: failing again, the failure alone (tr-20: no patron line after it);
   // working, it names the patron.
   it('trying the garb again names the patron, never "Scores saved."', async () => {
     withMother();
@@ -811,7 +815,9 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await screen.findByRole('heading', { name: 'Patron' });
     await next(user);
     await screen.findByRole('button', { name: 'Send to the GM' });
-    expect(await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again. Patron: The Reed Mother.")).toBeTruthy();
+    // The failure alone, no patron line after it (tr-20).
+    const again = await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again.");
+    expect(again.closest('.toast__words')?.textContent).toBe(`Problem: ${GARB_SWAP_FAILED}`);
     expect(screen.queryByText(/Scores saved/)).toBeNull();
     // Again, working.
     spy.mockRestore();
@@ -950,5 +956,13 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await new Promise((r) => setTimeout(r, 100));
     expect(stole()?.qty).toBe(2);
     expect(packOf()).toContain('Reed spear');
+  });
+});
+
+describe('the garb swap’s error words (tr-19, tr-20, tr-23)', () => {
+  // Purpose: the garb swap's error is the ruled sentence pair and stays inside the error toast's word limit (about 20).
+  it('is the ruled words, 20 words or fewer', () => {
+    expect(GARB_SWAP_FAILED).toBe("Couldn't swap your patron's garb. Check your connection and try again.");
+    expect(GARB_SWAP_FAILED.split(/\s+/).length).toBeLessThanOrEqual(20);
   });
 });

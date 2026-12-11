@@ -3,6 +3,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { changeRule, type Choices, type OptionalRule } from '../modules/library/options.ts';
 import { ownChoice } from '../modules/library/renamedChoices.ts';
 import './OptionalRules.css';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 // Optional rules, as in the design: each rule's choices as buttons (the default marked), and "Use all defaults".
 // While attaching (a new campaign, or newly attached rules) every rule is open; afterwards locked rules can't
@@ -150,12 +151,14 @@ function Ask({ label, children, onChange, onKeep }: { label: string; children: R
     <div className="optional-rules__ask" role="alertdialog" aria-label={label}>
       <p>{children}</p>
       <div className="optional-rules__ask-actions">
-        <button type="button" className="button-secondary" autoFocus onClick={onChange}>
-          Change it
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={onKeep}>
-          Keep
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" autoFocus onClick={onChange}>
+            Change it
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" onClick={onKeep}>
+            Keep
+          </button>
+        </ButtonGroup>
       </div>
     </div>
   );

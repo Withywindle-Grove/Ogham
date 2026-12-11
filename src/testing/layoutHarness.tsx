@@ -2606,6 +2606,29 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 6, hp_max: 8 });
     world.tables.marching_orders.push({ id: 'marching-eight', campaign_id: campaign, group_number: 1, rows: [[ash, wren], [ids[0]!, ids[1]!], [ids[2]!, ids[3]!], [ids[4]!, ids[5]!]], presets: [], last_preset: null, locked: false, version: 1 });
   }
+  // &party=six (LA-T7 #899; la-13, frame 79-12): the usual table of six in three ranks, Wren and Tam at the front, Ash
+  // alone, then Pell, Orrin and Briar; Wren's rushlight lit. &ranks=single puts each of the six in a rank of their own
+  // (the phone's wrap, a departure the frame did not draw).
+  if (new URLSearchParams(window.location.search).get('party') === 'six') {
+    const more = [
+      ['Tam', 9, 9],
+      ['Orrin', 6, 11],
+      ['Pell', 3, 9],
+      ['Briar', 7, 10],
+    ] as const;
+    const ids = more.map(([name, now, most]) => {
+      const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+      Object.assign(world.tables.actors.find((a) => a.id === id)!, { hp_current: now, hp_max: most });
+      return id;
+    });
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 18 });
+    Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 12, hp_max: 12 });
+    const [tam, orrin, pell, briar] = ids as [string, string, string, string];
+    const rows = new URLSearchParams(window.location.search).get('ranks') === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
+    world.tables.marching_orders.push({ id: 'marching-six', campaign_id: campaign, group_number: 1, rows, presets: [], last_preset: null, locked: false, version: 1 });
+    world.tables.inventory_lines.push({ id: 'line-six-rush', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
+    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-six-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
+  }
   // &party=names (FX2-16, item 21; page 72, D1 and P4): page 72's marching order. Rank one: Ash and a 45-letter name,
   // carrying the lit rushlight; rank two: Tam (Exhausted ×2), Old Mother Heronfoot at 0 of 999, and Pell.
   if (new URLSearchParams(window.location.search).get('party') === 'names') {

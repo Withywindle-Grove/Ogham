@@ -429,7 +429,7 @@ function joinOf(e: LogEvent): { howGot: string; cost: string; note: string } | n
  * Undo, like any, puts back the whole request (the step's one Undo, ap5-2), sent through the request's lead
  * (`undoTarget`).
  */
-const OWN_LINE_TYPES = new Set(['town.reset']);
+export const OWN_LINE_TYPES: ReadonlySet<string> = new Set(['town.reset']);
 
 /**
  * The event a line's Undo sends. An own line inside another command's request (a step's morning reset) sends the

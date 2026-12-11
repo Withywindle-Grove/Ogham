@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { encodeEventTag } from '../../core/eventTags.ts';
-import { describeEntry, groupEntries, loadLog, loadLogNames, undoTarget } from '../../core/events.ts';
+import { describeEntry, groupEntries, loadLog, loadLogNames, OWN_LINE_TYPES, undoTarget, type LogEntry } from '../../core/events.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { moveOn } from './placeMove.ts';
@@ -159,6 +159,34 @@ describe('the reset in the log, and when it does not run', () => {
     const lines = await logLines(t);
     expect(lines[0]).toBe('Out and about ended, morning.');
     expect(lines).toHaveLength(2);
+  });
+
+  // Purpose: every event type that keeps its own log line can be undone from that line, through the log's own path
+  // (undoTarget, then undoChange); a new own-line type fails this until it has a row (retro of the clock-step loop,
+  // finding 3: the log offered an Undo the database refused). Each row runs a step that writes the type, the hardest
+  // known case for it, and gives back the line.
+  it('every own-line type can be undone from its line', async () => {
+    const steps: Record<string, () => Promise<{ t: Table; line: LogEntry }>> = {
+      // A Move on with the reset: the step makes a visit, so the reset's own event alone is refused.
+      'town.reset': async () => {
+        const t = await onTheRoad();
+        t.world.tables.places.push({
+          id: 'place-gallery', campaign_id: t.campaign, name: 'The Moth Gallery', description: '', version: 1, undone: false, created_by: t.gm.id,
+          pack_id: null, pack_entry_id: null, pack_type: null, pack_parent_id: null, pack_key: null, players_name: 'A hall of moths', region_id: null, terrain_id: null, safety: null, town: {},
+          created_at: '2026-11-11T10:00:00Z', updated_at: '2026-11-11T10:00:00Z',
+        });
+        await runCommand(registry, t.world.db, t.gm, moveOn, { campaignId: t.campaign, placeId: 'place-gallery', turns: 96, seconds: 16 * HOUR, clock: clockOf(t), way: { by: 'row', name: 'Rowing' }, resetTown: true });
+        const log = await loadLog(t.world.db, t.campaign);
+        return { t, line: groupEntries(log!.events).find((entry) => entry.main.type === 'town.reset')! };
+      },
+    };
+    expect([...OWN_LINE_TYPES].sort()).toEqual(Object.keys(steps).sort());
+    for (const [type, step] of Object.entries(steps)) {
+      const { t, line } = await step();
+      expect(line, type).toBeDefined();
+      const eventId = await undoTarget(t.world.db, t.campaign, line);
+      expect(await runCommand(registry, t.world.db, t.gm, undoChange, { campaignId: t.campaign, eventId, authorUserId: t.gm.id }), type).toMatchObject({ ok: true });
+    }
   });
 
   // Purpose: Undo from the reset's own log line puts back the whole step, even a Move on that made a visit: the line's

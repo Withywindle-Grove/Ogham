@@ -3,8 +3,9 @@
 // pg28-2; frame M4g of page 28, approved 2026-11-20). Brannoch as the layout page's ?p1=spells makes him: Marsh light
 // ready twice (one cast), a long-named spell with none left, Hush with no roll, Reed whisper in the book but not ready,
 // and a pin whose spell has left the book. Invented names only (hard rule 2). Purposes:
-//   The pinned spells come first in At hand, one block each in the pins' order, then the items, then the light; the
-//   weapon in hand's block stays above At hand; a pin whose spell has left the book shows nothing.
+//   The pinned spells come first in At hand, one block each in the pins' order, then the items; the weapon in hand's
+//   block and then the light's tile stand above At hand (la-5, 79-11); a pin whose spell has left the book shows
+//   nothing.
 //   A block reads the star and the name, the state ("Ready, 1 of 2 left"), the roll ("d6 +2 turns") and the range
 //   ("30 paces range"), with Cast; a spell with no roll and no range has neither line.
 //   Cast spends a casting with the Magic tab's toast and Undo, and the state follows; Undo gives it back.
@@ -66,7 +67,7 @@ const lines = (li: Element) => [...li.querySelectorAll('.weapon-in-hand__roll')]
 const cast = () => world.tables.character_play[0]!.spells_cast as Record<string, number>;
 
 describe('the pinned spell At hand (Player sitting piece 2)', () => {
-  it('comes first in At hand, one block a pin in order, then the items and the light; a gone spell shows nothing', async () => {
+  it('comes first in At hand, one block a pin in order, then the items, under the light; a gone spell shows nothing', async () => {
     const { atHand } = await caster();
     const names = within(atHand)
       .getAllByRole('button')
@@ -74,8 +75,10 @@ describe('the pinned spell At hand (Player sitting piece 2)', () => {
       .filter((n) => /^(Marsh light|The Lady|Hush|Reed whisper)/.test(n));
     expect(names.map((n) => n.split(',')[0]!.trim())).toEqual(['Marsh light', P1_LONG_SPELL, 'Hush', 'Reed whisper']);
     expect(order(block('Reed whisper'))).toBeLessThan(order(within(atHand).getByRole('button', { name: /^Eel knife/ })));
-    expect(order(within(atHand).getByRole('button', { name: /^Eel knife/ }))).toBeLessThan(order(within(atHand).getAllByRole('button', { name: /Storm lantern/ })[0]!));
-    expect(order(screen.getByRole('region', { name: 'Weapon in hand' }))).toBeLessThan(order(atHand));
+    // The light is in its tile above At hand (la-5, 79-11), after the weapon in hand.
+    const light = document.querySelector<HTMLElement>('.player-tiles__light')!;
+    expect(order(screen.getByRole('region', { name: 'Weapon in hand' }))).toBeLessThan(order(within(light).getAllByRole('button', { name: /Storm lantern/ })[0]!));
+    expect(order(light)).toBeLessThan(order(atHand));
     expect(within(atHand).queryByText(/gone-spell/)).toBeNull();
   });
 
