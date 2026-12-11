@@ -78,8 +78,8 @@ for (const size of SIZES) {
     expect(attack.x - (grip.x + grip.width)).toBeGreaterThanOrEqual(8 - 0.5);
     expect(block.x + block.width - (attack.x + attack.width)).toBeLessThan(24);
     for (const b of [grip, attack]) expect(b.height).toBeGreaterThanOrEqual(44);
-    // Two kinds: a to-hit for each, named, then the damage.
-    await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit, in melee$/, /^d20 \+\d+ to hit, as a missile$/, '2d4 damage']);
+    // Two kinds, held in one hand: the melee line alone, then the damage (#1174; the app's Thrown grip shows the missile line).
+    await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit$/, '2d4 damage']);
     await expect(region.getByText('In hand, Grip: One hand')).toBeVisible();
     await staysInside(page);
   });
