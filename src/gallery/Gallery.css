@@ -368,3 +368,9 @@
   max-inline-size: calc(var(--tap) * 8);
   min-block-size: calc(var(--tap) + var(--space-2));
 }
+
+/* Spell lists (RC-4, 84-H1) is a Wide pop-up; the preview draws no variant's width, so its specimens take the Wide
+   card's width here, as the tab opens it on a tablet. */
+.gallery__stage > .dialog--preview:has(.spell-lists__filters) {
+  inline-size: min(var(--popup-width-max), 100%);
+}

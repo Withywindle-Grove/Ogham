@@ -15,6 +15,7 @@ const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];
 
 /** Sections whose pictures are not approved yet, each with its one-line reason. Remove a line when they land. */
 const WAITING = {
+  'spell-lists': 'new section (RC-4 #982, 84-H1): its pictures are committed from the labelled CI run',
 };
 
 const sectionIds = [...readFileSync(GALLERY, 'utf8').matchAll(/<Section\s+id="([^"]+)"/g)].map((match) => match[1]);
