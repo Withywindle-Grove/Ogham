@@ -397,6 +397,8 @@ export const removeItem = defineCommand({
 export interface EquipChange {
   lineId: string;
   equipped: boolean;
+  /** The lines a Wield puts away in the same request (fx3-11): shown out of hand with it, and undone with it (#1064). */
+  putAway?: string[];
 }
 export interface AtHandChange {
   lineId: string;
@@ -519,14 +521,21 @@ export const equipItem = defineCommand({
   name: 'inventory.equip',
   target: (input: { line: LineRef; equipped: boolean; putAway?: { id: string; version?: number }[] }) => input.line.carrier,
   allowed: mayChangeCarrier,
-  change: (input) => lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped }),
+  change: (input) => {
+    const putAway = (input.putAway ?? []).map((other) => other.id).filter((id) => id !== input.line.id);
+    return lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
+  },
   wrote: (input) => onLine(input.line.id),
   run: async (db, _user, given, meta): Promise<CommandResult<boolean>> => {
     const input = atSend(given, meta);
     const requestId = requestIdOf(meta);
     const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
     if (!saved.ok) return saved;
-    const away = await putAwayAll(db, input.line, input.putAway, requestId);
+    // The put-away's versions taken at send time too, where newer than its copy's (#1064; `meta.seenVersions`). One with
+    // no version, or none taken at send time (a line the slice does not hold), keeps its copy's, as before.
+    const seen = meta?.seenVersions;
+    const putAway = seen ? input.putAway?.map((other) => (other.version !== undefined && (seen[other.id] ?? 0) > other.version ? { ...other, version: seen[other.id] } : other)) : input.putAway;
+    const away = await putAwayAll(db, input.line, putAway, requestId);
     return away.ok ? ok(saved.value.equipped) : away;
   },
 });

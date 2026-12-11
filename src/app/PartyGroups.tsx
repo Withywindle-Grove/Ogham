@@ -536,6 +536,7 @@ export function PartyGroups({
           forcedMarch={(travel.rows.get(n)?.forced ?? 0) > 0 && travel.rows.get(n)?.day === camps.get(n)!.camp.day}
           onChanged={() => setVersion((v) => v + 1)}
           atOnce={onStore}
+          player={player}
         />
       )}
     </>
