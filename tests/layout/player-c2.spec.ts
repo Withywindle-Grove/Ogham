@@ -70,8 +70,8 @@ for (const scheme of SCHEMES) {
       // The ring alone: no words drawn.
       await expect(page.locator('.player-head .status-ring__name')).toHaveCount(0);
 
-      // The columns start level under the band (79-11, la-5): the hit points tile and the right column's first section.
-      // Where the score boxes stand against the hit points is the right column's (la-11, #901).
+      // The columns start level under the band (79-11, la-5): the hit points tile and the right column's first tile,
+      // Scores (la-11).
       const hp = await boxOf(page, '.vitals__hp');
       const first = await boxOf(page, '.player__right .sheet__section');
       expect(Math.abs(first.y - hp.y)).toBeLessThanOrEqual(1);

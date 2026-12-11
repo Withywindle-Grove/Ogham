@@ -50,7 +50,7 @@ import { BookType, useOnline } from '../ui/creation.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
-import { PlayerTiles } from './player/PlayerTiles.tsx';
+import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
 import { EntryPinStar, movePinTo, PinMoves, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
 import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
 import { playerFigures } from './player/playerFigures.ts';
@@ -658,7 +658,8 @@ export function PlayerScreen({
     <>
       {/* Beside, the find card first (l4-5, 51-2 A), over Scores; the notices box is the band's (la-12, 79-11). */}
       {wide && tabCard}
-      <div className="player__slot" ref={setTopSlot} />
+      {/* Scores, Saves (beside), Movement and load as tiles (la-11, 79-9 E); the first level with hit points. */}
+      <PlayerSheetTiles place={setTopSlot} />
       <div className="player__slot" ref={setTraitsSlot} />
       <div className="player__slot" ref={setMoreSlot} />
     </>
@@ -763,7 +764,7 @@ export function PlayerScreen({
               onAcSaved={() => playChanged()}
               units={lightView.units}
             />
-            {!wide && <div className="player__slot" ref={setSavesSlot} />}
+            {!wide && <PlayerSheetTiles place={setSavesSlot} />}
             {/* The weapon in hand across, then the light and the level side by side (la-5, 79-11); At hand under them. */}
             <PlayerTiles inHand={setInHandPlace} light={setLightPlace} level={setLevelSlot} />
             <PlayerAtHand

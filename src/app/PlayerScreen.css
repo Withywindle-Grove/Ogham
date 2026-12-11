@@ -193,26 +193,6 @@
   visibility: hidden;
 }
 
-/* The aligned top (dec-13 C2, moved from C3; ls-1; P1's note; M1a): in two columns the notices box (64 px) and the
-   right column's Scores heading under it, with its rule line, are as tall as the head beside them (96 px), the
-   heading's words at its foot, and the scores follow it by the left column's own gap (the pane's 24 px), so the first
-   row of score boxes starts level with the hit points box. The section's top padding goes, so the 32 is the
-   heading's alone. */
-.player--wide .player__right .sheet__section[aria-label='Scores'] {
-  padding-block-start: 0;
-}
-
-/* The first child is the rule line's row (`.rule-heading`) or, in a setting with no roll for scores, the bare heading:
-   either way a flex box here, so the words sit at the foot of the 32 px under the box (96 less the box's 64). */
-.player--wide .player__right .sheet__section[aria-label='Scores'] > :first-child {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-2);
-  min-block-size: var(--space-6);
-  align-items: flex-end;
-  margin-block-end: calc(var(--space-5) - var(--space-1));
-}
-
 .char-statuses--head {
   display: block;
 }
