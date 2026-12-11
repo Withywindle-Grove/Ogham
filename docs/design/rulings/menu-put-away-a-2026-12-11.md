@@ -2,28 +2,34 @@
 status: pending
 milestone: December first play (look of the app follow-up, issue 1127)
 absorbed-into: —
-supersedes: the folded icon column of B15 / lr-4 / mn-1 (the fold to icons); lr-4's grip and drag stay
+supersedes: the landscape menu column (06 "Same on every device"), B15's fold, lr-4 (the divider handle) and mn-1 (starts folded); mn-2's folded sigil
 ---
 
-# The menu column put away, sitting A (2026-12-11)
+# The tabs in the top bar, sitting A (2026-12-11)
 
-Issue: #1127 (Francis, sitting C of the look of the app, frames 1, 3 and 12: "fully collapse"). Mockup: `docs/design/mockups/december/89-menu-put-away-sitting-a.html`, frames 89-1, 89-1-dark, 89-2, 89-3, 89-4, 89-4-retired. Read with: 06 Tab bar and Divider handle rows, lr-4, mn-1, mn-2.
+Issue: #1127 (Francis, sitting C of the look of the app, frames 1, 3 and 12: "fully collapse"). Mockup: `docs/design/mockups/december/89-menu-put-away-sitting-a.html`, drawn frames 89-1, 89-1-dark, 89-3, 89-4, 89-4-retired, and the real-screen pictures `png/89-R1` to `png/89-R4` (the built app, column hidden by a style override; they win where the drawings differ). Read with: 06 Tab bar and Divider handle rows, dec-14 row 3 (the back link's 176 px), lr-4, mn-1, mn-2.
 
 ## Approvals
 
 - Page 89, tablet landscape: pending Francis.
 - Phone and portrait tablet: no change (no column there), so nothing for Claude to approve.
 
+## How it went
+
+1. First proposal: two states, open column or put away (Francis chose two over three on a card, 21:21 UTC).
+2. Francis asked to see it on a real screen (21:30 UTC). Real-screen pictures showed that at 1024 the hit points row still did not fit.
+3. Francis, 21:35 UTC: "I like the icons up at top left I don't think they need to expand remove that part." The column and its grip go entirely (mpa-1).
+4. Francis chose to widen the hit points tile at 1024 (card, 21:35 UTC; mpa-6).
+
 ## Ruled
 
 | id | Ruling | Source |
 |---|---|---|
-| mpa-1 | On a landscape tablet and a PC the menu column has **two states**: **open** (icons and names) and **put away**. The icon-only column (B15's fold) goes. | Francis, card, 2026-12-11 21:21 UTC |
-| mpa-2 | Put away, the column takes no width: the open tab spans the screen. The tab icons sit in the top bar at its left end, each 44 by 44, 8 px apart, the open tab marked with the Selected fill and edge (`aria-current="page"`); a hairline and 16 px separate them from the back link. Changing tab stays one tap. | page 89, frame 89-1 (pending) |
-| mpa-3 | The **grip** (lr-4's 24 by 44 lozenge in a 44 px zone) stands first in the bar while put away (▶, named "Show the menu", `aria-expanded="false"`), 8 px clear of the first tab; one tap opens the column. Open, it stays on the column's edge (◀, named "Put the menu away", `aria-expanded="true"`). lr-4's sideways drag still opens and puts away. | frames 89-1, 89-2 (pending) |
-| mpa-4 | The choice is kept on the device (the key that held the fold); a device with nothing kept starts put away (mn-1 carries over). | frame 89-2 note (pending) |
-| mpa-5 | A bar tab keeps what the column tab shows: the GM's Players glow while something waits, a badge where the tab has one, and the same names for screen readers. | frame 89-4 (pending) |
-| mpa-6 | The GM's campaign sigil is not in the bar (▶ does its job; the campaign's name heads the Scene card). A retired campaign's mark (lock and "Retired", its pop-up with Bring back, mn-2) stands in the bar after the tabs. | frames 89-4, 89-4-retired (pending) |
-| mpa-7 | ⚑ At 1024 putting the column away does not make − and + fit beside the figure (real screen: 183 px of room, 211 needed). Proposed: at 1024 the hit points tile takes 60% of its row (Armour class and Attack 40%), which fits (tile 246 px). The build adds a layout check for it. | real-screen picture 89-5 (pending Francis's card) |
+| mpa-1 | On a landscape tablet and a PC there is **no menu column**. The section tabs sit in the top bar, at its left end, always. No grip, no open state, no fold kept on the device. | Francis, 21:35 UTC |
+| mpa-2 | Each bar tab is its icon only, 44 by 44, 8 px apart; the open tab has the Selected fill and edge and `aria-current="page"`. A hairline and 16 px separate the tabs from the back link. Each tab keeps its name for screen readers. | frames 89-1, 89-R1 (pending) |
+| mpa-3 | The back link keeps its built minimum (dec-14 row 3: four targets, 176 px) after the tabs; a long character or campaign title cuts with "…" first. | 89-R3 (pending) |
+| mpa-4 | A bar tab keeps what the column tab showed: the GM's Players glow and its words while something waits, a badge where the tab has one. | 89-4, 89-R4 (pending) |
+| mpa-5 | The GM's campaign sigil is not in the bar (the campaign's name heads the Scene card; the campaign menu stays in ⋯). A retired campaign's mark (lock and "Retired", its pop-up with Bring back, mn-2) stands in the bar after the tabs. | 89-4, 89-4-retired (pending) |
+| mpa-6 | At 1024 (up to the width where − and + already fit), the hit points tile takes 60% of its row and Armour class and Attack 40%, so − and + sit beside the figure (real screen: tile 246 px; 207 px without the change, − and + under the figure). The build adds a layout check at 1024. | Francis, card, 21:35 UTC; 89-3, 89-R3 |
 
-Docs to update after approval: 06 Tab bar and Divider handle rows (put away replaces the fold; names), 06 "Same on every device" paragraph; the `09` lines in `docs/09-new/claude-project-thread-wi0oct.md`.
+Docs to update after approval: 06 "Same on every device" paragraph (no landscape column), 06 Tab bar row (the bar's tabs on a landscape tablet and a PC), 06 Divider handle row (retired), the Player tab's vitals at 1024; `09` line in `docs/09-new/claude-project-thread-wi0oct.md`.

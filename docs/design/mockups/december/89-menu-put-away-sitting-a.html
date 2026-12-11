@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 89, the menu column put away (issue 1127), sitting A. Drawn 2026-12-11; not yet approved.</title>
+<title>December: page 89, the tabs in the top bar (issue 1127), sitting A. Drawn 2026-12-11; not yet approved.</title>
 <style>
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); font-weight:400; }
   @font-face { font-family:"Atkinson Hyperlegible"; src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); font-weight:700; }
@@ -90,54 +90,57 @@
 <script src="icons/icons.js"></script>
 </head>
 <body>
-<h1>Page 89: the menu put away (issue 1127)</h1>
+<h1>Page 89: the tabs in the top bar, no menu column (issue 1127)</h1>
 <div class="note">
   <p><b>What Francis asked (sitting C of the look of the app, three times):</b> put the column of tab icons away completely, so the open tab has the full width.</p>
-  <p><b>The proposal:</b> the column has two states on a landscape tablet and a PC: <b>open</b> (icons and names) and <b>put away</b>. Put away, the column is gone; the tab icons move into the top bar, at the left. Changing tab is still one tap. The grip at the far left of the bar brings the column back. The choice is kept on the device, as the fold is today (mn-1: a new device starts put away).</p>
-  <p><b>Built today:</b> open, or folded to an icon column about 70 px wide with the grip on its edge (lr-4). Put away replaces the folded state. Blue dashed outlines mark what is new.</p>
+  <p><b>As ruled (Francis, 11 Dec 2026, 21:35 UTC: "I like the icons up at top left I don't think they need to expand remove that part"):</b> on a landscape tablet and a PC there is no menu column. The tab icons sit in the top bar, at its left end, always. No grip, no open state, nothing kept on the device. Changing tab is one tap.</p>
+  <p><b>Built today:</b> a left column, open (icons and names) or folded to icons, with the grip on its edge (lr-4, mn-1). All of that goes. Blue dashed outlines mark what is new. The real-screen pictures (89-R1 to 89-R4, png/) are the built app with the column hidden by a style override; they win where the drawings differ.</p>
   <p><b>Phone and portrait tablet:</b> no change. They have tabs at the bottom or the top and no column.</p>
 </div>
 
-<h2>89-1: put away, tablet landscape 1180, light</h2>
+<h2>89-1: the tabs in the top bar, tablet landscape 1180, light</h2>
 <div id="f1"></div>
 <h2>89-1-dark: the same, dark</h2>
 <div id="f1d"></div>
-<h2>89-2: the column brought back (one tap on the grip), tablet 1180, light</h2>
-<div id="f2"></div>
-<h2>89-3: put away at 1024: the hit points row (needs the wider tile; see the real-screen pictures)</h2>
+<h2>89-3: at 1024, the hit points tile takes 60% of its row</h2>
 <div id="f3"></div>
 
-<h2>89-4: the GM's Scene, put away (tablet 1180, light), and a retired campaign</h2>
+<h2>89-4: the GM's Scene with the tabs in the bar (tablet 1180, light), and a retired campaign</h2>
 <div id="f4"></div>
 <div class="note">
-  <p><b>The GM's folded column today</b> (layout harness, 1180) holds the campaign's sigil (a tap opens the column), then Scene, Players (glowing when something waits) and Rules. Put away: the sigil goes, because ▶ does the same job and the campaign's name heads the Scene card. Players keeps its glow in the bar. A retired campaign's mark (lock and "Retired", its pop-up with Bring back, mn-2) moves into the bar after the tabs.</p>
+  <p><b>The GM's folded column today</b> (layout harness, 1180) holds the campaign's sigil (a tap opens the column), then Scene, Players (glowing when something waits) and Rules. With no column the sigil goes; the campaign's name heads the Scene card, and the campaign menu stays in ⋯. Players keeps its glow in the bar. A retired campaign's mark (lock and "Retired", its pop-up with Bring back, mn-2) moves into the bar after the tabs.</p>
 </div>
 
 <h2>Critique (impeccable critique, Operate mode)</h2>
 <div class="note">
   <p><b>Scores (0 to 4):</b> system status 3 · the player's words 3 · control and freedom 4 · consistency 3 · error prevention 4 · recognition over recall 3 · efficiency 4 · minimal design 4 · error recovery 4 · help 2. <b>Total 34 of 40.</b></p>
-  <p><b>What works:</b> the open tab gains the whole width; changing tab stays one tap; nothing new to learn for a phone player, whose tabs are icons too; putting it away is undone by one tap.</p>
+  <p><b>What works:</b> the open tab gains the whole width; changing tab stays one tap; nothing new to learn for a phone player, whose tabs are icons too; no state to remember.</p>
   <ol>
-    <li><b>The grip reads as a fourth tab</b> (89-1): it sits in the same row, same height. Fix, drawn: its lozenge shape and 8 px more space before the first tab. (polish)</li>
-    <li><b>Icons without names</b> in the bar: a first-time player may not know the crown is Player. The names are one tap away (the grip), and the phone already shows icons only. Fix if wanted: a long press shows the tab's name. (clarify)</li>
+    <li><b>Icons without names</b> in the bar: a first-time player may not know the crown is Player. The phone already shows icons only; each tab's name is there for screen readers. Fix if wanted: a long press shows the tab's name. (clarify)</li>
     <li><b>The back link sits close to the tabs</b>: the hairline helps; at 1024 the title has less room. Fix, drawn: 16 px after the hairline. (layout)</li>
-    <li><b>The grip moves</b>: from the column's edge (open) to the bar's left end (put away). The arrow's direction tells which way it goes. Accept. (none)</li>
-    <li><b>Help</b>: no words say what the grip does; its screen-reader name does. No explainer text, by Francis's rule. Accept. (none)</li>
+    <li><b>The names are gone on a tablet</b> (the open column showed them): Francis ruled icons only. Accept. (none)</li>
   </ol>
-  <p><b>Personas walked:</b> GM at 1180 switching Scene and Players mid-fight (one tap, no change); first-time player at 1024 (finds tabs by icon; names via the grip); screen-reader user (grip named with aria-expanded; tabs named, aria-current).</p>
+  <p><b>Personas walked:</b> GM at 1180 switching Scene and Players mid-fight (one tap, no change); first-time player at 1024 (finds tabs by icon, as on the phone); screen-reader user (tabs named, aria-current).</p>
+</div>
+
+<h2>The real screens (89-R1 to 89-R4)</h2>
+<div class="note">
+  <p>The built app (layout harness, 11 Dec 2026, main 4e75ba8d) with the column hidden and its own tab buttons moved into the top bar by a style override; the hit points tile at 60% of its row at 1024 (89-R3). These win where the drawings differ.</p>
+  <p><img src="png/89-R1-player-1180-light.png" alt="89-R1, Player tab at 1180, light" width="590"> <img src="png/89-R2-player-1180-dark.png" alt="89-R2, Player tab at 1180, dark" width="590"></p>
+  <p><img src="png/89-R3-player-1024-light.png" alt="89-R3, Player tab at 1024, light, the wider hit points tile" width="512"> <img src="png/89-R4-gm-scene-1180-light.png" alt="89-R4, the GM's Scene at 1180, light" width="590"></p>
 </div>
 
 <h2>Self-review</h2>
 <div class="note">
   <ul>
-    <li><b>Targets:</b> grip zone and each tab are 44 by 44, with 8 px between. The grip keeps lr-4's look (24 by 44 lozenge in a 44 px zone).</li>
-    <li><b>Names for screen readers:</b> the grip is "Show the menu" (aria-expanded false) when put away, "Put the menu away" (aria-expanded true) when open. Each bar tab keeps its name ("Player", "Scene", "Pack"); the open tab has aria-current="page"; a tab with something waiting keeps its badge and its words ("Players: 1 to approve").</li>
+    <li><b>Targets:</b> each tab is 44 by 44, with 8 px between.</li>
+    <li><b>Names for screen readers:</b> each bar tab keeps its name ("Player", "Scene", "Pack"); the open tab has aria-current="page"; a tab with something waiting keeps its badge and its words ("Players: 1 to approve").</li>
     <li><b>Waiting marks:</b> a lit tab (the GM's Players glow) and a badge show on the bar icon as on the phone's tab bar. Not drawn here.</li>
-    <li><b>Most tabs:</b> four (Player, Scene, Magic, Pack). Four tabs plus the grip take about 230 px. At 1024 the bar still holds the back link and the title; a longer title cuts with an ellipsis.</li>
+    <li><b>Most tabs:</b> four (Player, Scene, Magic, Pack). Four tabs take about 200 px; the back link keeps its built 176 px minimum after them (dec-14 row 3), and the title cuts first. At 1024 the bar still holds the back link and the title; a longer title cuts with an ellipsis.</li>
     <li><b>Long names:</b> the title cuts with an ellipsis; the back link keeps its full text as today.</li>
     <li><b>Contrast:</b> unchanged tokens. Measured: the open tab, Accent on Selected, 8.6 to 1 light, 4.6 to 1 dark. Muted icons on Page: 6.8 to 1 light, 8.3 to 1 dark. The grip edge, Control on Page, 3.6 to 1 light, 4.2 to 1 dark.</li>
     <li><b>Colour alone:</b> the open tab also has an edge, not only a fill.</li>
-    <li><b>Not checked:</b> the GM's place page and Scene at 1024; the drag gesture (lr-4's sideways drag still opens and puts away).</li>
+    <li><b>Not checked:</b> the GM's place page at 1024; the GM's Players and Rules tabs at 1024.</li>
   </ul>
 </div>
 
@@ -150,11 +153,10 @@ const sack = () => svg('<path d="M9 8h6l3 4c2 3 1 8-6 8s-8-5-6-8z"/><path d="M9 
 const bookI = '<span class="ico">' + svg('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/>') + '</span>';
 const mailI = '<span class="ico">✉︎</span>';
 const moreI = '<span class="ico" aria-label="More">⋯</span>';
-const grip = (arrow, ring) => `<span class="gripzone" role="button" aria-label="${arrow === '▶︎' ? 'Show the menu' : 'Put the menu away'}"><span class="grip">${arrow}</span>${ring ? '<span class="ring44"></span>' : ''}</span>`;
 
 function topbar(putAway) {
   const tabs = putAway
-    ? `<span class="bartabs new">${grip('▶︎', false)}<span class="tab on" aria-label="Player" aria-current="page">${crown()}</span><span class="tab" aria-label="Scene">${fire()}</span><span class="tab" aria-label="Pack">${sack()}</span></span>`
+    ? `<span class="bartabs new"><span class="tab on" aria-label="Player" aria-current="page">${crown()}</span><span class="tab" aria-label="Scene">${fire()}</span><span class="tab" aria-label="Pack">${sack()}</span></span>`
     : '';
   return `<div class="topb">${tabs}<span class="bk">‹ The Storm Lantern Road</span><span class="tt">Brannoch Fenward the Bog folk, Warden</span>${bookI}${mailI}${moreI}</div>`;
 }
@@ -166,8 +168,8 @@ function page(narrow) {
       <div class="notice">${gi('knight-banner', 22)} No notices</div>
     </div>
     <div class="pcol">
-      <div class="grid2">
-        <div class="tile ${narrow ? 'new' : ''}"><span class="tl">Hit points</span><div class="hpr"><span class="tv big">11</span><span class="sub">of 16</span><span style="flex:1"></span><span class="btn hp">−</span><span class="btn hp">+</span></div><div class="seg"><i></i><i></i><i style="background:linear-gradient(90deg,var(--ink) 20%,var(--sheet) 20%);outline:var(--line-hair) solid var(--ink)"></i><i class="off"></i></div>${narrow ? '<span class="meas">Measured on the real screen: put away alone gives 183 px of room, 211 needed; − and + stay under the figure. They fit only if the tile widens (60% of its row: tile 246 px).</span>' : ''}</div>
+      <div class="grid2" style="${narrow ? 'grid-template-columns:3fr 2fr' : ''}">
+        <div class="tile ${narrow ? 'new' : ''}"><span class="tl">Hit points</span><div class="hpr"><span class="tv big">11</span><span class="sub">of 16</span><span style="flex:1"></span><span class="btn hp">−</span><span class="btn hp">+</span></div><div class="seg"><i></i><i></i><i style="background:linear-gradient(90deg,var(--ink) 20%,var(--sheet) 20%);outline:var(--line-hair) solid var(--ink)"></i><i class="off"></i></div>${narrow ? '<span class="meas">Real screen: without the column the tile is 207 px and − and + stay under the figure; at 60% of its row (Armour class and Attack 40%) it is 246 px and they sit beside it.</span>' : ''}</div>
         <div style="display:flex;flex-direction:column;gap:var(--space-3)">
           <div class="tile"><span class="tl">Armour class</span><span class="tv">13</span><span class="sub">Nimbleness +1</span></div>
           <div class="tile"><span class="tl">Attack</span><span class="tv">+1</span><span class="sub">Melee +2, Missile +1</span></div>
@@ -187,28 +189,21 @@ function page(narrow) {
   </div>`;
 }
 
-function column() {
-  return `<div class="col new"><span class="row1 on">${crown()} Player</span><span class="row1">${fire()} Scene</span><span class="row1">${sack()} Pack</span><span class="handle">${grip('◀︎', false)}</span></div>`;
-}
-
 function frame(id, mode, opts) {
   const cls = `scr ${mode}${opts.narrow ? ' w1024' : ''}`;
-  const inner = opts.open
-    ? `${topbar(false)}<div class="body">${column()}${page(false)}</div>`
-    : `${topbar(true)}<div class="body">${page(opts.narrow)}</div>`;
+  const inner = `${topbar(true)}<div class="body">${page(opts.narrow)}</div>`;
   return `<div class="frame" data-frame="${id}"><p class="cap">${id} · ${mode}${opts.narrow ? ' · 1024' : ' · 1180'}</p><div class="${cls}">${inner}</div></div>`;
 }
 
 document.getElementById('f1').innerHTML = frame('89-1', 'light', {});
 document.getElementById('f1d').innerHTML = frame('89-1-dark', 'dark', {});
-document.getElementById('f2').innerHTML = frame('89-2', 'light', { open: true });
 document.getElementById('f3').innerHTML = frame('89-3', 'light', { narrow: true });
 
 const players = () => svg('<circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 19c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M14 14.2c3 .1 6 1.6 6 4.8"/>');
 const scales = () => svg('<path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-3 6h6zM19 7l-3 6h6z"/>');
 const lock = () => svg('<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
 function gmFrame(id, retired) {
-  const bar = `<div class="topb"><span class="bartabs new">${grip('▶︎', false)}<span class="tab on" aria-label="Scene" aria-current="page">${fire()}</span><span class="tab lit" aria-label="Players, 1 waiting: 1 to approve">${players()}</span><span class="tab" aria-label="Rules">${scales()}</span></span>${retired ? `<span class="retired new" role="button">${lock()} Retired</span>` : ''}<span class="bk">‹ Your campaigns</span><span class="tt"></span><span class="ico">✉︎</span>${bookI}${moreI}</div>`;
+  const bar = `<div class="topb"><span class="bartabs new"><span class="tab on" aria-label="Scene" aria-current="page">${fire()}</span><span class="tab lit" aria-label="Players, 1 waiting: 1 to approve">${players()}</span><span class="tab" aria-label="Rules">${scales()}</span></span>${retired ? `<span class="retired new" role="button">${lock()} Retired</span>` : ''}<span class="bk">‹ Your campaigns</span><span class="tt"></span><span class="ico">✉︎</span>${bookI}${moreI}</div>`;
   const card = `<div class="scenecard"><div style="flex:1"><div class="eyebrow">The Drowned Marches of the Lantern Coast</div><div class="tv">No session yet</div><div class="sub"><b>Day 1</b>. Set the date</div></div>${retired ? '' : `<span class="btn accent">${fire()} Start</span>`}<span class="ico">⋯</span></div>`;
   return `<div class="frame" data-frame="${id}"><p class="cap">${id} · light · 1180 · ${retired ? 'a retired campaign' : 'something waits on Players'}</p><div class="scr light crop">${bar}${card}</div></div>`;
 }
