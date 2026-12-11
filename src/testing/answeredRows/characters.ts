@@ -7,6 +7,7 @@ import { editCharacter, type CharacterRef } from '../../modules/characters/comma
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
+import { giveLevel } from '../../modules/characters/levelUpData.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, removeStatus, setStatusTime, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -153,4 +154,9 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     return { campaignId: w.campaignId, to: 'characters' as const, gives: [{ actorId: w.wrenId, gains: [150] }] };
   }),
   rowCase('the GM gives XP into party XP', giveXp, 'gm', (w) => ({ campaignId: w.campaignId, to: 'party' as const, amount: 150, what: 'Held the keep door' })),
+  // A level the GM gave (LU9, #831): its given level's row.
+  rowCase('the GM gives a character a level', giveLevel, 'gm', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lantern-warden', level: 1, xp: 40 }] });
+    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, classIndex: 0, level: 2, reason: 'Held the keep door', gains: [160] };
+  }),
 ];

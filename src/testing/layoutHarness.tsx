@@ -2171,6 +2171,27 @@ if (p1Page && p1Head) {
       undone: false, version: 1, created_by: gm, created_at: '2026-12-11T06:00:00Z', updated_at: '2026-12-11T06:00:00Z',
     });
   }
+  // &levelUp=ready|gated|downtime|given|messy (LU9, #831; page 75, 75-C1 to C3, G4): the character has the XP for
+  // level 4 (6,457 of 6,000). `ready`: no gate (75-C2); `gated`: downtime and training in an adventure (75-C1);
+  // `downtime`: the same in downtime (75-C3); `given`: the GM gave level 4 (75-G4); `messy`: 999,999 XP, a long
+  // training name and long words. Invented words only.
+  const levelUpFlag = new URLSearchParams(window.location.search).get('levelUp');
+  if (levelUpFlag) {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const messy = levelUpFlag === 'messy';
+    actor.classes = [{ ...((actor.classes as Record<string, unknown>[])[0] ?? {}), xp: messy ? 999999 : levelUpFlag === 'given' ? 6000 : 6457 }];
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
+    const training = {
+      kind: 'requirement', id: 'training', name: messy ? 'Training under a lantern-keeper of the far reed marches' : 'Training', weeks: { set: 3 }, alone: { weeksTimes: 2, costTimes: 1 },
+      note: messy ? 'No warden rises a level untrained. Each must spend a week or more under a mentor of higher level who keeps a lantern on the long reed road, or train alone for twice as long and twice the bruises.' : 'No warden rises a level untrained. Each must spend a week or more under a mentor of higher level, or train alone for longer.',
+      source: 'p. 44',
+    };
+    rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: levelUpFlag === 'ready' ? [] : [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }, training] } };
+    Object.assign(world.tables.campaigns.find((c) => c.id === actor.campaign_id)!, { mode: levelUpFlag === 'downtime' ? 'downtime' : 'adventure' });
+    if (levelUpFlag === 'given') {
+      world.tables.given_levels.push({ id: 'p1-given-4', campaign_id: actor.campaign_id, actor_id: p1Id, class_index: 0, level: 4, reason: 'At the keep’s door', undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z' });
+    }
+  }
   // &light=error: the character's own light can't be read (⚑ 6 of plan light-tap, B; page 37, 37C), as when offline.
   if (new URLSearchParams(window.location.search).get('light') === 'error') {
     const stand = world.db as unknown as { from: (table: string) => unknown };

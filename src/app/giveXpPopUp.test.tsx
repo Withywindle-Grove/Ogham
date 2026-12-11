@@ -56,11 +56,53 @@ describe('Give XP or a level… (75-G1, G2)', () => {
     expect(pop.querySelectorAll('.button-primary')).toHaveLength(1);
   });
 
-  // Purpose (hard rule 10; LU9 builds A level): A level is never dead: it says why in a pop-up.
-  it('says A level comes with the level-up', async () => {
+  // Purpose (75-G3, LU9): A level takes no amount; its line says the XP rises to the level's start, and the accent
+  // names how many get a level.
+  it('draws A level: no amount, its line, and "Give a level to 3"', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'A level' }));
-    expect(await screen.findByText('A level comes with the level-up')).toBeTruthy();
+    const pop = screen.getByRole('dialog', { name: 'Give XP or a level' });
+    expect(await within(pop).findByText('Wren, Odo, Sister Hale')).toBeTruthy();
+    expect(within(pop).queryByLabelText('How much each')).toBeNull();
+    expect(within(pop).getByText('Each can level up at once, with no gate. XP below the level’s start rises to it.')).toBeTruthy();
+    expect(within(pop).getByRole('button', { name: 'Give a level to 3' }).className).toContain('button-primary');
+    expect(pop.querySelectorAll('.button-primary')).toHaveLength(1);
+  });
+
+  // Purpose (stories 77, 78; lu-28): each character gets level.give with the reason, one at a time; the toast's Undo
+  // takes each back; Party XP can't be given a level, and says so.
+  it('gives a level to each with the reason, and the toast’s Undo takes each back', async () => {
+    const { user, run, undo, onClose } = setup();
+    run.mockImplementation((async (_c: unknown, input: { character: { id: string } }) => ({ value: {}, on: { table: 'given_levels' as const, id: `g-${input.character.id}` } })) as never);
+    await user.click(screen.getByRole('button', { name: 'A level' }));
+    await screen.findByText('Wren, Odo, Sister Hale');
+    await user.click(screen.getByRole('button', { name: 'Give a level to 3' }));
+    expect(screen.getByRole('alert').textContent).toBe('Say why. The log keeps it.');
+    await user.type(screen.getByLabelText('Why'), 'At the keep’s door');
+    await user.click(screen.getByRole('button', { name: 'Give a level to 3' }));
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'level.give' }), expect.objectContaining({ character: expect.objectContaining({ id: 'w' }), level: 4, reason: 'At the keep’s door' }), 'At the keep’s door');
+    expect(onClose).toHaveBeenCalled();
+    expect(state.toasts[0]!.text).toBe('Gave a level each to 3');
+    state.toasts[0]!.onUndo!();
+    expect(undo.mock.calls).toEqual([
+      ['level.give', { table: 'given_levels', id: 'g-w' }],
+      ['level.give', { table: 'given_levels', id: 'g-o' }],
+      ['level.give', { table: 'given_levels', id: 'g-s' }],
+    ]);
+  });
+
+  // Purpose (lu-29): a level goes to characters; Party XP picked says so in the pop-up, and nothing runs.
+  it('says a level does not go to party XP', async () => {
+    const { user, run } = setup();
+    await user.click(screen.getByRole('button', { name: 'A level' }));
+    await user.click(await screen.findByRole('button', { name: /^To/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Give to' })).getByRole('button', { name: 'Party XP, waits for safety' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Give to' })).getByRole('button', { name: 'Done' }));
+    await user.type(screen.getByLabelText('Why'), 'A milestone');
+    await user.click(screen.getByRole('button', { name: 'Give a level' }));
+    expect(screen.getByRole('alert').textContent).toBe('A level goes to characters, not to party XP. Pick who gets it.');
+    expect(run).not.toHaveBeenCalled();
   });
 
   // Purpose (story 74; 75-G2, ⚑ 3 as drawn): Party XP and the people clear each other; Done brings the pick back.

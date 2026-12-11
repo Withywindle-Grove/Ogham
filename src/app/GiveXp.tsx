@@ -1,19 +1,22 @@
 // Give XP or a level… (the level-up loop, LU6, #829; docs/specs/level-up-loop.md, "The screens", LU6; page 75, frames
 // 75-G1, 75-G2, 75-P5 and 75-P6, approved 2026-12-08; rulings lu-28, lu-29):
 //   GiveXp: under the GM console's ⋯. A book pop-up (a sheet from the foot on a phone, 75-P6): XP · A level as the
-//     two-sided segmented control (A level comes with LU9: until then it stays tappable and says so in a pop-up); To, a
+//     two-sided segmented control; To, a
 //     field showing the chosen circles, opening Give to; How much each; Why; one line on what happens; one accent naming
 //     what and how many. XP to characters is taken at once (lu-29), through the split (`giveInput`); XP to party XP is a
 //     line that waits for safety. One request, logged with the reason (a GM ruling), a toast with Undo.
 //   GiveTo (75-G2, P5): the party as the marching order's circles in their toggle variant, Party XP's first (its
 //     variant icon, the sack); picking Party XP clears the people, and a person clears Party XP. Done goes back.
-// Give to takes the pop-up's place while it is open, so a phone shows one sheet at a time (75-P5). The pop-up opened
-// from inside (A level's) keeps its own form (SheetScope.Provider value={false}).
+//   A level (LU9, #831; 75-G3; lu-28 to lu-30): no amount; each character picked gets their next level at once, with no
+//     gate, the XP below the level's start raised to it (`giveLevelInputs`); one level.give a character, each logged
+//     with the reason; one toast whose Undo takes each back.
+// Give to takes the pop-up's place while it is open, so a phone shows one sheet at a time (75-P5). The pop-ups opened
+// from inside keep their own form (SheetScope.Provider value={false}).
 import { useEffect, useState } from 'react';
 import type { Command } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { ChangeTarget } from '../core/undo.ts';
-import { giveXp, type GiveXpInput } from '../modules/characters/partyXp.ts';
+import { giveXp } from '../modules/characters/partyXp.ts';
 import { xpRulesOf } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -21,18 +24,16 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ButtonRow, SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { circleWords, giveInput, givenWords, giveWords, startChosen, toWords, type GiveTo as GiveToWho } from './giveXp.ts';
+import { giveLevel } from '../modules/characters/levelUpData.ts';
+import { circleWords, giveInput, giveLevelInputs, giveLevelWords, givenLevelWords, givenWords, giveWords, startChosen, toWords, type GiveTo as GiveToWho } from './giveXp.ts';
 import { PartyCircle } from './PartyCircle.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { Portrait } from './Portrait.tsx';
 import { loadSharePeople, type ShareFolk } from './shareXp.ts';
 import './GiveXp.css';
 
-/** How the console runs xp.give: with the reason on its log line; the answer and the row it changed, or null. */
-export type RunGive = (command: Command<GiveXpInput, unknown, { actorIds: string[]; line: unknown }>, input: GiveXpInput, reason: string) => Promise<{ value: unknown; on: ChangeTarget | null } | null>;
-
-/** The words A level's pop-up says until LU9 builds it (hard rule 10: tappable, says why). */
-export const A_LEVEL_LATER = { title: 'A level comes with the level-up', why: 'Giving a level arrives with the level-up screens. For now, give XP: the level is ready when the XP reaches it.' };
+/** How the console runs xp.give and level.give: with the reason on its log line; the answer and the row it changed, or null. */
+export type RunGive = <I, O>(command: Command<I, unknown, O>, input: I, reason: string) => Promise<{ value: unknown; on: ChangeTarget | null } | null>;
 
 /** Who the pop-up may give to, read once: the campaign's approved, active characters and hirelings. */
 function useGiveFolk(db: Db, campaignId: string, setting: CampaignSetting | null, tries: number): ShareFolk[] | null | 'failed' {
@@ -74,10 +75,11 @@ export function GiveXp({
   const [picked, setPicked] = useState<string[] | null>(null);
   const [party, setParty] = useState(false);
   const [picking, setPicking] = useState(false);
+  // XP or A level (75-G1, G3).
+  const [kind, setKind] = useState<'xp' | 'level'>('xp');
   const [amount, setAmount] = useState('');
   const [why, setWhy] = useState('');
   const [missing, setMissing] = useState<string | null>(null);
-  const blocked = useBlockedSheet();
   const show = useToast();
   const people = Array.isArray(folk) ? folk : [];
   const chosenIds = picked ?? startChosen(people);
@@ -85,7 +87,24 @@ export function GiveXp({
   const n = /^\d{1,8}$/.test(amount.trim()) ? Number(amount.trim()) : null;
   const initials = circleInitials(people);
 
+  async function giveALevel() {
+    if (to === 'party') return setMissing('A level goes to characters, not to party XP. Pick who gets it.');
+    if (to.length === 0) return setMissing('Pick who gets the level.');
+    if (!why.trim()) return setMissing('Say why. The log keeps it.');
+    // One request a character (each its own log line with the reason); a refusal stops the rest and says why.
+    const given: { who: (typeof to)[number]; on: ChangeTarget | null }[] = [];
+    for (const input of giveLevelInputs({ campaignId, why: why.trim(), to })) {
+      const done = await run(giveLevel, input, why.trim());
+      if (!done) break;
+      given.push({ who: to.find((p) => p.id === input.character.id)!, on: done.on });
+    }
+    if (given.length === 0) return;
+    onClose();
+    show({ text: givenLevelWords(given.map((g) => g.who)), onUndo: () => given.forEach((g) => undo(giveLevel.name, g.on)) });
+  }
+
   async function give() {
+    if (kind === 'level') return giveALevel();
     if (to !== 'party' && to.length === 0) return setMissing('Pick who gets the XP.');
     if (n === null || n === 0) return setMissing('Say how much XP each, a whole number above 0.');
     if (!why.trim()) return setMissing('Say why. The log keeps it.');
@@ -136,8 +155,11 @@ export function GiveXp({
             { value: 'xp', label: 'XP' },
             { value: 'level', label: 'A level' },
           ]}
-          value="xp"
-          onChange={(v) => v === 'level' && blocked.explain(A_LEVEL_LATER.title, A_LEVEL_LATER.why)}
+          value={kind}
+          onChange={(v) => {
+            setKind(v === 'level' ? 'level' : 'xp');
+            setMissing(null);
+          }}
         />
         <div className="field">
           <span className="label" id="give-xp-to">
@@ -165,6 +187,7 @@ export function GiveXp({
             <Icon name="chevron" size={20} />
           </button>
         </div>
+        {kind === 'xp' && (
         <div className="field">
           <label className="label" htmlFor="give-xp-amount">
             How much each
@@ -180,13 +203,20 @@ export function GiveXp({
             onChange={(e) => setAmount(e.target.value)}
           />
         </div>
+        )}
         <div className="field">
           <label className="label" htmlFor="give-xp-why">
             Why
           </label>
           <input id="give-xp-why" className="field__input" type="text" autoComplete="off" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} />
         </div>
-        <p className="reading give-xp__hint">{party ? 'Goes into party XP and waits for safety. The log says why.' : 'Taken at once, with no wait for safety. The log says why.'}</p>
+        <p className="reading give-xp__hint">
+          {kind === 'level'
+            ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.'
+            : party
+              ? 'Goes into party XP and waits for safety. The log says why.'
+              : 'Taken at once, with no wait for safety. The log says why.'}
+        </p>
         {missing && (
           <p className="reading give-xp__missing" role="alert">
             {missing}
@@ -195,11 +225,9 @@ export function GiveXp({
       </div>
       <div className="dialog__actions">
         <button type="button" className="button-primary" onClick={() => void give()}>
-          {giveWords(n, to)}
+          {kind === 'level' ? giveLevelWords(to === 'party' ? [] : to) : giveWords(n, to)}
         </button>
       </div>
-      {/* Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877). */}
-      <SheetScope.Provider value={false}>{blocked.sheet}</SheetScope.Provider>
     </Dialog>
   );
 }

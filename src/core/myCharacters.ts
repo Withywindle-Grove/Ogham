@@ -54,6 +54,8 @@ export interface MyCharacter {
   weaponSkills: unknown;
   /** The expertise points spent (G-208, actors.expertise): the Expertise step and the review read them. */
   expertise?: unknown;
+  /** The first class's XP (`classes[0].xp`, whole; 0 with none): the level notice reads it (LU9, #831). */
+  xp?: number;
 }
 
 const COLUMNS =
@@ -101,6 +103,12 @@ export type MyCharacterRow = {
   bonus_hp?: number | null; bonus_hp_source?: unknown; bonus_hp_until_rest?: boolean | null; bonus_hp_ends_at?: number | null;
 };
 
+/** The first class's XP as a whole number; 0 with no class or none kept. */
+function firstClassXp(classes: unknown): number {
+  const xp = Array.isArray(classes) ? (classes[0] as { xp?: unknown } | undefined)?.xp : undefined;
+  return typeof xp === 'number' && Number.isFinite(xp) ? Math.floor(xp) : 0;
+}
+
 function toMyCharacter(row: MyCharacterRow, active: boolean, alignment: Parameters<typeof withAlignment>[1]): MyCharacter {
   return {
     id: row.id,
@@ -128,6 +136,7 @@ function toMyCharacter(row: MyCharacterRow, active: boolean, alignment: Paramete
     weaponSkills: row.weapon_skills ?? [],
     expertise: row.expertise ?? {},
     bonusHp: keptBonusHpOf(row),
+    xp: firstClassXp(row.classes),
   };
 }
 

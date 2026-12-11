@@ -79,22 +79,7 @@ for (const size of SIZES) {
       await expect(page.getByRole('dialog', { name: 'Give XP or a level' }).getByText('Party XP', { exact: true })).toBeVisible();
     });
 
-    // Purpose (hard rule 10, the SheetScope rule): A level stays tappable and opens its own pop-up over Give XP, in its
-    // own form (the blocked-action pop-up's), whole on the screen, with none of Give XP's fields or buttons inside it.
-    test(`A level says it comes with the level-up (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
-      const pop = await openGive(page, size.width, size.height, scheme);
-      await pop.getByRole('button', { name: 'A level' }).click();
-      const why = page.getByRole('dialog', { name: 'A level comes with the level-up' });
-      await expect(why).toBeVisible();
-      await expect(why.getByText(/Giving a level arrives with the level-up screens/)).toBeVisible();
-      await expect(why.getByRole('textbox')).toHaveCount(0);
-      await expect(why.locator('.button-primary')).toHaveCount(0);
-      const box = await why.boundingBox();
-      expect((box?.y ?? -1) >= 0 && (box?.y ?? 0) + (box?.height ?? 0) <= size.height + 1).toBe(true);
-      await page.screenshot({ path: `test-results/layout-screens/75-G1-a-level-later-${shot(size.width)}-${scheme}.png` });
-      await expect(pop).toBeVisible();
-      expect(await layoutProblems(page)).toEqual([]);
-    });
+    // A level's side (75-G3) is built by LU9 and checked in lu9-level-notice.spec.ts.
   }
 
   // Purpose (messy data): long names and 99,999 XP fit the pop-up and Give to with nothing past their boxes.

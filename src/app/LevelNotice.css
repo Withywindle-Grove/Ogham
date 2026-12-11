@@ -1,0 +1,61 @@
+/* The level notice's pop-up (LU9, #831; page 75, 75-C1 to C3, G4). Tokens only (hard rule 7). */
+.level-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The pack's own words and the GM's reason, in italics (page 75's standard). */
+.level-notice__quote {
+  font-style: italic;
+}
+
+.level-notice__needs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* One need (75-C1): the mark, its words over where it stands, Rules › at the right; a dotted rule under each. */
+.level-need {
+  display: grid;
+  grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: var(--space-1) 0;
+  border-bottom: var(--line-hair) dotted var(--rule);
+}
+
+.level-need__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--space-5);
+  height: var(--space-5);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius-pill);
+}
+
+.level-need__mark--met {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--page);
+}
+
+.level-need__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.level-need__sub {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.level-need__rules {
+  min-height: var(--tap);
+}

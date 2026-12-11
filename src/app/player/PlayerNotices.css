@@ -38,8 +38,13 @@
   color: var(--warning);
 }
 
+/* A long action (a pack's own name for a level's training, LU9) is cut with an ellipsis rather than widening the box;
+   the box's name and the pop-up say it whole. */
 .notices-box__action {
-  flex: none;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink);
 }
 
