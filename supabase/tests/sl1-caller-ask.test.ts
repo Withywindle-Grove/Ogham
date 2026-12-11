@@ -121,6 +121,25 @@ describe('who may ask the GM to move on (sl-1)', () => {
   });
 });
 
+describe("the caller's ask is in the caller's own group", () => {
+  // Purpose: a caller inserting straight into the table can't file the ask in another group (where that group's
+  // players would read it, and a second could wait): it lands in the caller's own group and replaces the one waiting.
+  it('a direct insert naming another group lands in the caller’s own group', async () => {
+    const t = await freshTable();
+    const first = await ok(ask(t, world.playerA, t.wenna));
+    const forged = must(
+      await world.playerA.db
+        .from('requests')
+        .insert({ campaign_id: t.campaignId, requester_id: world.playerA.id, actor_id: t.wenna.id, kind: 'moveOn', direction: 'playerAsks', text: 'Saltmere Fen', group_number: 2 })
+        .select('id, group_number')
+        .single(),
+    );
+    expect(forged.group_number).toBe(1);
+    expect(await statusOf(first.id)).toBe('withdrawn');
+    expect(await waitingAsks(t.campaignId)).toEqual([forged.id]);
+  });
+});
+
 describe("the group reads the caller's ask, and nothing hidden is in it", () => {
   it('every player of the group reads it; a player in another group does not', async () => {
     const t = await freshTable();
