@@ -256,6 +256,21 @@ export async function loadNewestShare(db: Db, actorId: string, since: string): P
   return isRecord(row) ? toXpShare(row) : null;
 }
 
+/**
+ * The XP each character was given by share-outs made at or after `since` and not undone (LU5, the one-level cap by the
+ * session, B3), summed by character; null when they can't be read.
+ */
+export async function loadSharesSince(db: Db, campaignId: string, since: string): Promise<Map<string, number> | null> {
+  const { data, error } = await db.from('xp_shares').select('actor_id, given').eq('campaign_id', campaignId).eq('undone', false).gte('created_at', since);
+  if (error) return null;
+  const given = new Map<string, number>();
+  for (const row of (data ?? []).filter(isRecord)) {
+    const id = String(row.actor_id);
+    given.set(id, (given.get(id) ?? 0) + (typeof row.given === 'number' ? row.given : 0));
+  }
+  return given;
+}
+
 /** The inventory lines a standing `treasure` line names (lu-3): counted already, never again. */
 export const countedTreasure = (lines: readonly PartyXpLine[]): Set<string> =>
   new Set(lines.filter((l) => l.source === 'treasure' && !l.undone && l.from?.kind === TREASURE_FROM).map((l) => l.from!.ref));

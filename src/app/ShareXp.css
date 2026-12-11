@@ -112,3 +112,81 @@
   margin: 0;
   color: var(--danger);
 }
+
+/* LU5 (#828; 75-B3, 75-M1): the split's whole row opens where-from (critique finding 1 of page 75). The Who cell's
+   button is stretched over its row: the row is the positioning box, and the button's ::after covers it, so a tap on the
+   Share, Bonus or Gets cell opens it too. Keep sits above the stretch, its own tap. */
+.share-xp__split tbody tr {
+  position: relative;
+}
+
+.share-xp__row-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-block-size: var(--tap);
+  inline-size: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.share-xp__row-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.share-xp__row-open:focus-visible {
+  outline: none;
+}
+
+.share-xp__split tbody tr:has(.share-xp__row-open:focus-visible) {
+  outline: var(--line-selected) solid var(--accent);
+  outline-offset: calc(-1 * var(--line-selected));
+}
+
+/* "Capped, 1,781 lost" under the name (75-M1): the warning's words, with its ▲ (tokens: --warning, always with ▲). */
+.share-xp__capped {
+  color: var(--warning);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+}
+
+.share-xp__capped::before {
+  content: '▲ ';
+}
+
+.share-xp__capped--kept {
+  color: var(--muted);
+  font-weight: inherit;
+}
+
+.share-xp__capped--kept::before {
+  content: none;
+}
+
+/* The Gets cell: the figure, and Keep under it on a capped row. The figure is not underlined as 75-B2 draws it: no
+   action is underlined text (fl-1), and the whole row is the tap (critique finding 1). */
+.share-xp__gets {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.share-xp__keep {
+  position: relative;
+  z-index: 1;
+}
+
+.share-xp__from {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

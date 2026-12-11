@@ -3042,6 +3042,28 @@ if (shareFlag === '1' || shareFlag === 'messy') {
       : [xp(1, 'foes', 180, 'Bog lurkers'), xp(2, 'treasure', 50, 'Silver chalice'), xp(3, 'gm', 25, 'Saved the ferryman')]),
   );
 }
+// &share=capped (LU5, #828; frame 75-M1): a big share-out under the one-level limit. 28,000 party XP (6,000 from foes,
+// 22,000 from treasure); the setting caps a share-out at one level (Fen XP: `maxOneLevelPerSession`) and the Lantern
+// Warden has an XP table; Wren, a level 3 warden with 6,380 XP, is capped; Odo and a 45-letter character take full
+// shares; Tamsin is a hireling.
+if (shareFlag === 'capped') {
+  world.tables.library_entries.push(
+    { id: 'entry-fen-xp', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-xp', name: 'Fen XP', data: { id: 'fen-xp', name: 'Fen XP', xp: { maxOneLevelPerSession: true } } },
+    { id: 'entry-fen-warden-xp', pack_id: 'pack-fen', kind: 'xpTable', pack_entry_id: 'warden-xp', name: 'Warden XP', data: { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 2000 }, { level: 3, xp: 4000 }, { level: 4, xp: 8000 }, { level: 5, xp: 13000 }] } },
+  );
+  for (const warden of world.tables.library_entries.filter((e) => e.kind === 'class' && e.pack_entry_id === 'lantern-warden')) warden.data = { ...(warden.data as Record<string, unknown>), xpTableId: 'warden-xp' };
+  Object.assign(world.tables.actors.find((a) => a.id === wren)!, { classes: [{ classRef: 'lantern-warden', level: 3, xp: 6380 }], level: 3 });
+  const odo = world.addCharacter(campaign, 'Odo', { ownerId: jo, approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === odo)!, { classes: [{ classRef: null, level: 2, xp: 1500 }], level: 2 });
+  const bart = world.addCharacter(campaign, 'Bartholomew Reedwater-Finch of the Lower Fens', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === bart)!, { classes: [{ classRef: null, level: 1, xp: 0 }] });
+  const tamsin = world.addCharacter(campaign, 'Tamsin', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === tamsin)!, { kind: 'hireling' });
+  const xp = (n: number, source: string, amount: number, what: string) => ({
+    id: `share-xp-${n}`, campaign_id: campaign, source, amount, what, from_kind: null, from_ref: null, shared_in: null, removed: false, undone: false, version: 1, created_by: gm, created_at: `2026-12-11T06:0${n}:00Z`,
+  });
+  world.tables.party_xp_lines.push(xp(1, 'foes', 6000, 'The drowned king and 40 others'), xp(2, 'treasure', 22000, 'The drowned hoard, counted in Brindle'));
+}
 // &givexp=1|messy (LU6, #829; frames 75-G1, G2, P5, P6): Wren (level 3), Odo (level 2) and Sister Hale (level 9), each
 // with a class, and Pip, a hireling; `messy`: a long-named character with 99,999 XP and a long-named hireling.
 const giveXpFlag = new URLSearchParams(window.location.search).get('givexp');
