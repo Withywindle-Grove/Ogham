@@ -5,6 +5,7 @@
 import type { CampaignPack } from './campaignPacks.ts';
 import { gateOf } from './campaignAllowed.ts';
 import { packChoiceKey, requiresOf, specParts, withRequires } from './optionGate.ts';
+import { entryByRef } from './stack.ts';
 import { readOptions } from './options.ts';
 import type { RuleGroup } from './ruleGroups.ts';
 import { extendsOption, madeChoice, oldIdsOf } from './renamedChoices.ts';
@@ -18,7 +19,8 @@ export function choiceWords(all: readonly { kind: string; packEntryId: string; d
   const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
   return specParts(spec)
     .map((part) => {
-      const option = all.find((e) => e.kind === 'option' && e.packEntryId === part.option);
+      // An option the spec names by an old id (arch2-7; KG-8).
+      const option = entryByRef(all, 'option', part.option);
       const choice = (Array.isArray(option?.data.choices) ? option.data.choices : []).filter(isRecord).find((c) => String(c.id ?? '') === (part.choice || 'on'));
       const words = choice ? [choice.short, choice.name].find((w): w is string => typeof w === 'string' && w.trim() !== '') : undefined;
       return words?.trim() || (part.choice ? `${part.option}=${part.choice}` : part.option);

@@ -400,6 +400,23 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
   });
 
+  // Purpose (KG-8, #967): a stat block whose source is keyed by a class's old id names the class it was renamed to in
+  // its pop-up's source line, not the old id.
+  it('names a renamed class in a creature’s source line', async () => {
+    const { gm, campaign } = table();
+    withSetting(campaign, gm);
+    const lurker = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-lurker')!;
+    lurker.data = { ...(lurker.data as Record<string, unknown>), source: { 'old-warden': 'p. 12' } };
+    world.tables.library_entries.push({ id: 'entry-lantern-warden', pack_id: 'pack-fen', kind: 'class', pack_entry_id: 'lantern-warden', name: 'Lantern Warden', data: { id: 'lantern-warden', name: 'Lantern Warden', replaces: ['old-warden'] } });
+    const user = await openScene(gm, true);
+    await hitAndRoll(user);
+    const view = within(await screen.findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
+    await user.click(view.getByRole('button', { name: 'Bog lurker: read it' }));
+    const popUp = await screen.findByRole('dialog', { name: 'Bog lurker' });
+    expect(popUp.querySelector('.source-line')?.textContent).toMatch(/Lantern Warden p\.\s12/);
+    expect(popUp.textContent).not.toContain('old-warden');
+  });
+
   // Purpose (#642 review): a stat block with no notes, no lines and no source still shows its name and how many in its
   // pop-up, with nothing drawn empty.
   it('a bare stat block shows its name and how many, and nothing empty', () => {

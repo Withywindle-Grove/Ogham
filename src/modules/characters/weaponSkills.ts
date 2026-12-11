@@ -7,6 +7,7 @@ import { isAmmunition } from '../../core/useWords.ts';
 import { layoutKeys, optionSpecOn, specText } from '../library/optionGate.ts';
 import type { DamageRule } from './weaponDamage.ts';
 import { signedNumber } from './modifierColumns.ts';
+import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -222,7 +223,8 @@ export function weaponPenalty(
   if (!p) return [];
   const outside = classOk === undefined ? !classMayUse(klass, item) : !classOk;
   const classPenalty: WeaponSkillModifier[] = p.penalty !== 0 && outside ? [{ attack: p.penalty, damage: 0, source: "not your class's weapon", label: 'Not your class’s weapon' }] : [];
-  const pick = skills.find((s) => s.itemId === item.packEntryId || s.itemId === skillIdOf(item));
+  // A skill picked under the weapon's old id counts (arch2-7; KG-8).
+  const pick = skills.find((s) => idsOfEntry(item).includes(s.itemId) || s.itemId === skillIdOf(item));
   if (pick?.specialised && p.specialisation) {
     const { attack, damage } = p.specialisation;
     const special: WeaponSkillModifier[] = attack === 0 && damage === 0 ? [] : [{ attack, damage, source: 'specialised', label: 'Specialised' }];
@@ -245,10 +247,11 @@ export const NOT_CLASS_WEAPON = "Not one of your class's weapons";
  * The weapon skills the GM must approve specially (R3-5, ruled 2026-11-08, the closed class's path): each pick of a
  * weapon the class may not use (restricted weapons on), with the pack's rule text as the why.
  */
-export function weaponApprovals(picks: readonly WeaponSkill[], restricted: readonly { packEntryId: string; name: string }[], p: Pick<Proficiency, 'restricted'>): { step: 'weaponSkills'; entryId: string; name: string; requirement: string }[] {
+export function weaponApprovals(picks: readonly WeaponSkill[], restricted: readonly { packEntryId: string; name: string; data?: unknown }[], p: Pick<Proficiency, 'restricted'>): { step: 'weaponSkills'; entryId: string; name: string; requirement: string }[] {
   if (!p.restricted) return [];
   return picks.flatMap((pick) => {
-    const weapon = restricted.find((w) => w.packEntryId === pick.itemId);
-    return weapon ? [{ step: 'weaponSkills' as const, entryId: weapon.packEntryId, name: weapon.name, requirement: p.restricted!.note || NOT_CLASS_WEAPON }] : [];
+    // A weapon picked under its old id (arch2-7; KG-8); the approval keeps the id picked, as the pick does.
+    const weapon = ofKindByRef(restricted, 'item', pick.itemId);
+    return weapon ? [{ step: 'weaponSkills' as const, entryId: pick.itemId, name: weapon.name, requirement: p.restricted!.note || NOT_CLASS_WEAPON }] : [];
   });
 }

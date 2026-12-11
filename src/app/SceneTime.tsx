@@ -204,7 +204,7 @@ import { LightFactSheet, type CharacterLightView } from './LightSection.tsx';
 import './SceneTime.css';
 import { EndCard, RestLines } from './EndCard.tsx';
 import { SafePlaceQuestion, StayingAWhile } from './EndSafety.tsx';
-import { entryByRef } from '../modules/library/stack.ts';
+import { entryByRef, ofKindByRef } from '../modules/library/stack.ts';
 
 // How long a press on the main advance must last to ask "how many" (ms).
 
@@ -738,7 +738,9 @@ export function SceneTime({
   const statBlockRef = (id: string) => {
     const entry = entryByRef(setting?.all, 'statBlock', id);
     if (!entry) return null;
-    const entryName = (ref: string) => (setting?.all ?? []).find((e) => e.packEntryId === ref)?.name;
+    // A name by id of any kind (a source's class), a renamed entry by its old id (arch2-7; KG-8): its own kind word
+    // ('any'), as placeLinesAtHand.ts names one.
+    const entryName = (ref: string) => ofKindByRef(setting?.all, 'any', ref)?.name;
     const pack = setting?.packs.find((p) => p.packId === entry.packId);
     return {
       name: entry.name,

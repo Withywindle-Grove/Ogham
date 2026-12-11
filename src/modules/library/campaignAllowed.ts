@@ -14,6 +14,7 @@
 import type { Choices } from './optionGate.ts';
 import { gateAllows, startingChoices, type PickGate, type SupplementGroup } from './supplementGroups.ts';
 import type { PackKind } from './packFile.ts';
+import { entryByRef } from './stack.ts';
 import { startingParts, type PartGate, type SupplementPart } from './supplementParts.ts';
 
 export const PART_KEY = '$part:';
@@ -240,7 +241,8 @@ export function listOf(key: string, pack: Pick<AllowedSource, 'parts' | 'groups'
   if (key.startsWith(PART_KEY)) return groupName(pack.parts?.find((p) => p.id === key.slice(PART_KEY.length))?.group);
   if (key.startsWith(PICK_KEY)) {
     const id = key.slice(PICK_KEY.length);
-    return groupName(entries.find((e) => (e.kind === 'class' || e.kind === 'race') && e.packEntryId === id)?.data.group);
+    // A pick stored under an old id (arch2-7; KG-8): a class's or a kindred's.
+    return groupName((entryByRef(entries, 'class', id) ?? entryByRef(entries, 'race', id))?.data.group);
   }
   return null;
 }

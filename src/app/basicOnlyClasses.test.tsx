@@ -231,6 +231,27 @@ describe("a kindred's Open classes (FX7 b)", () => {
     expect(sheet.getByRole('button', { name: /^Marsh Chaplain/ })).toBeTruthy();
   });
 
+  // Purpose (KG-8, #967): a hidden class the kindred names by an old id its entry's `replaces` lists has no chip either.
+  it('has no chip for a hidden class named by its old id', async () => {
+    fenWorld([WARDEN, { ...CHAPLAIN, replaces: ['old-chaplain'] }, CANTOR, LAMPLIGHTER]);
+    const folk = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-folk')!;
+    (folk.data as Record<string, unknown>).classMaxLevels = { 'lantern-warden': 8, 'old-chaplain': 8, 'fen-cantor': 8, mothwing: 8 };
+    const sheet = await chips(openApp(), 'Point buy');
+    expect(sheet.queryByRole('button', { name: /^Marsh Chaplain/ })).toBeNull();
+    expect(sheet.getByRole('button', { name: /^Fen Cantor/ })).toBeTruthy();
+  });
+
+  // Purpose (KG-8, #967): a chip for a class the kindred names by its old id opens that class to read.
+  it('opens the class a chip names by its old id', async () => {
+    fenWorld([WARDEN, { ...CHAPLAIN, replaces: ['old-chaplain'] }, CANTOR, LAMPLIGHTER]);
+    const folk = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-folk')!;
+    (folk.data as Record<string, unknown>).classMaxLevels = { 'lantern-warden': 8, 'old-chaplain': 8, 'fen-cantor': 8, mothwing: 8 };
+    const user = openApp();
+    const sheet = await chips(user, 'Rolled');
+    await user.click(sheet.getByRole('button', { name: /^Marsh Chaplain/ }));
+    expect(await screen.findByRole('dialog', { name: 'Marsh Chaplain' })).toBeTruthy();
+  });
+
   // Purpose: the draft's held class stays a chip.
   it('keeps a chip for the held class', async () => {
     const { me, campaign } = fenWorld();
