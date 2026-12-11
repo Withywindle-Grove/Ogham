@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../src/modules/library/packFile.ts';
 import { findNames } from './check-names.mjs';
@@ -140,7 +140,7 @@ describe('the script loads as `npm run seed:test` runs it', () => {
   // stops here (#969: it imported `choicesInPlay` from campaignSetting.ts after that file stopped exporting it; the test
   // runner turns a named import into a property read, so every other test here passed).
   it('imports every name it asks for', () => {
-    const run = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(here('seed-test-campaigns.mjs'))});`], { encoding: 'utf8' });
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(here('seed-test-campaigns.mjs')).href)});`], { encoding: 'utf8' });
     expect(run.stderr).not.toMatch(/does not provide an export named/);
     expect(run.status).toBe(0);
   });
