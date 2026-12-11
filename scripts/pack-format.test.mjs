@@ -25,6 +25,7 @@ describe('the pack format checks (M7 parts)', () => {
       'rules sets with creationGuide': 1,
       'classes with spellcasting.recover': 1,
       'rules sets with scores': 1,
+      'level gates': 1,
     });
   });
 
