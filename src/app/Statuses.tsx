@@ -41,11 +41,14 @@ import {
   loadLastFigures,
   loadStatuses,
   loadStatusSecrets,
+  loadStatusTruths,
   mayAddStatus,
   mayChangeStatus,
   readCondition,
+  hideStatusPart,
   removeStatus,
   setStatusTime,
+  showStatusPart,
   shownName,
   statusEffect,
   statusesEndedWords,
@@ -63,13 +66,18 @@ import {
   type LengthFigures,
   type NewStatus,
   type StatusSecret,
+  type StatusPart,
+  type StatusTruth,
 } from '../modules/expedition/statusPlay.ts';
+import { partToastWords, playersSeeWords, withTruths } from '../modules/expedition/statusTruth.ts';
+import { SecretPartsGroup } from './StatusSecretParts.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, ToggleButton } from '../ui/parts.tsx';
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
@@ -85,6 +93,12 @@ export interface StatusBook {
   campaignId: string;
   statuses: CharacterStatus[];
   secrets: ReadonlyMap<string, StatusSecret>;
+  /**
+   * KG-5: the truths of the statuses from secret conditions, by status id: the GM's device only (empty for a player
+   * and the GM's view as the player). `statuses` already have them laid over (`withTruths`); the sheet's "What
+   * players see" reads the parts from here. Left out: none.
+   */
+  truths?: ReadonlyMap<string, StatusTruth>;
   now: number;
   units: TimeUnits;
   conditions: Condition[];
@@ -167,17 +181,21 @@ export function useStatusBook(
       storedNow ?? loadClockNow(db, campaignId),
       aside ? aside.settings : loadCampaignSettings(db, campaignId),
       aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
-    ]).then(async ([statuses, secrets, now, settings, setting]) => {
+      // KG-5: the GM's device reads the truth of a secret condition's statuses (the row holds what players read), so
+      // every GM reader shows it; a player's, and the GM's view as the player, read none.
+      gm ? loadStatusTruths(db, campaignId) : Promise.resolve(new Map<string, StatusTruth>()),
+    ]).then(async ([statuses, secrets, now, settings, setting, truths]) => {
       if (!current) return;
-      if (!statuses || !secrets || now === null) return setBook('error');
+      if (!statuses || !secrets || !truths || now === null) return setBook('error');
       const caps = await loadCasters(db, campaignId, setting?.all, storedParty && storedNames ? { party: storedParty, names: storedNames } : undefined);
       if (!current) return;
       setBook({
         campaignId,
         // pp-16 (64-C3): a status whose time is up has no ring, never "ran out": the database ends it with the clock's
         // move, and a read caught in the middle of that move drops it here at once.
-        statuses: statuses.filter((s) => timerOf(s, secrets, now)?.remaining !== 0),
+        statuses: withTruths(statuses, truths).filter((s) => timerOf(s, secrets, now)?.remaining !== 0),
         secrets,
+        truths,
         now,
         units: campaignUnits(settings ?? null, setting?.rulesSets ?? []),
         conditions: conditionsOf(setting?.all ?? []),
@@ -417,6 +435,7 @@ export function CharacterStatuses({
             timeTaps.current = next;
             return next;
           }}
+          onEye={(truth, part, showing) => act(showing ? showStatusPart : hideStatusPart, { character, status: opened, part }, partToastWords(truth, part, showing))}
         />
       )}
       {asking && (
@@ -640,6 +659,7 @@ function StatusSheet({
   onStep,
   onRemove,
   onSetTime,
+  onEye,
 }: {
   status: CharacterStatus;
   book: StatusBook;
@@ -654,9 +674,15 @@ function StatusSheet({
   onRemove: () => void;
   /** The GM's stepper: the new time left in seconds and in words; true when it went through. */
   onSetTime?: (secondsLeft: number, words: string) => Promise<boolean>;
+  /** KG-5: the GM shows or hides one secret part (status.show, status.hide); true when it went through. */
+  onEye?: (truth: StatusTruth, part: StatusPart, showing: boolean) => Promise<boolean>;
 }) {
   const time = statusTime(status, book.secrets, book.now, book.units, viewer);
+  // KG-5 (P-5): the truth of a status from a secret condition, on the GM's own device only.
+  const truth = viewer === 'gm' ? book.truths?.get(status.id) : undefined;
+  // Frame 83-3: while the pack keeps its length secret, the group's row says so; the head gives the time alone.
   const view = ringView(status, book, viewer);
+  const count = truth?.parts.includes('duration') && view.count ? view.count.replace(', hidden from players', '') : view.count;
   const rules = statusEffect(status, book.conditions);
   const levels = status.levels;
   const at = status.level ?? 0;
@@ -676,7 +702,7 @@ function StatusSheet({
           <StatusRingMark name={view.name} icon={view.icon} tone={view.tone} fraction={view.fraction} endless={view.endless} big />
           <div>
             <p className="status-sheet__line">{character.name}</p>
-            {view.count && <p className="status-sheet__line status-sheet__count">{view.count}</p>}
+            {count && <p className="status-sheet__line status-sheet__count">{count}</p>}
             {/* pp-17 (64-D2): a capped effect says how many of its caster's run, and on whom. */}
             {cap && <p className="status-sheet__line">{cap}</p>}
             {levels && <p className="status-sheet__line">{`${status.name}, level ${at + 1} of ${levels.length}`}</p>}
@@ -698,6 +724,13 @@ function StatusSheet({
         )}
         {rules && <p className="status-sheet__rules">{rules}</p>}
         {status.note && status.note !== rules && <p className="status-sheet__rules">{status.note}</p>}
+        {truth && onEye && (
+          <SecretPartsGroup
+            truth={truth}
+            lengthWords={(timed ? time.words?.replace(', hidden from players', '') : null) ?? conditionLengthWords(status, book.conditions, book.units) ?? time.ends}
+            onEye={(part, showing) => onEye(truth, part, showing)}
+          />
+        )}
         {bookLines ? (
           // In the book's pop-ups (tfb-1; page M2, frame M2k): "Source" and "Set by" as the book's labelled lines, the
           // log line a row that leads to the log; no line on who changes the time left (voice rule 16, tfw-2; his fix
@@ -1091,6 +1124,8 @@ function AddStatus({
     </p>
   );
 
+  // + Status is the GM's (C1); the line is never drawn in the GM's view as the player, which has no + Status.
+  const seenBy = (c: Condition) => (gm ? playersSeeWords(c) : null);
   const conditionRow = (c: Condition) => {
     const meta = conditionMeta(c);
     return (
@@ -1099,6 +1134,13 @@ function AddStatus({
         <span className="add-status__words">
           <span className="add-status__row-name">{c.levels ? meta : meta ? `${c.name}, ${meta}` : c.name}</span>
           {c.note && <span className="add-status__effect">{c.note}</span>}
+          {/* KG-5 (P-4; frame 83-1): a secret condition says what players will read, with the closed eye. */}
+          {seenBy(c) && (
+            <span className="add-status__effect add-status__players-see">
+              <Icon name="eye-shut" size={16} />
+              {seenBy(c)}
+            </span>
+          )}
         </span>
         <button type="button" className="button-secondary add-status__add" aria-label={`Add ${c.name}`} onClick={() => add(c)}>
           Add
