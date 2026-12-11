@@ -159,7 +159,7 @@ describe('a tab that hides', () => {
   });
 
   // Purpose 6.
-  it.fails('reads the load tier again when its tab shows unchanged, so the next real change shows "is now"', () => {
+  it('reads the load tier again when its tab shows unchanged, so the next real change shows "is now"', () => {
     // The Pack's pattern again (PackScreen.tsx): the remembered tier is in the effect's deps, as the lint asks.
     function Tier({ tier }: { tier: string }) {
       const shownTier = useHeldWhileHidden(tier);

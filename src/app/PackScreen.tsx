@@ -304,8 +304,8 @@ function PackTab({
   // The character's purse (K9, K15): read for its own player and for the GM; null until read, or when nothing came back.
   const [read, setRead] = useState<{ of: string; coins: Coins } | null>(null);
   const [purseVersion, setPurseVersion] = useState(0);
-  // Forgotten as the kept tab hides (useTabRef), so a tier changed on another tab shows no "is now" on return, as
-  // when a tab change unmounted the Pack (the delta review of PR 906, finding 1).
+  // Starts again as the kept tab shows (useTabRef), so a tier changed on another tab shows no "is now" on return, as
+  // when a tab change unmounted the Pack, and the next change on the Pack does (the reviews of PR 906's fix rounds).
   const lastTierRef = useTabRef<string | null>(null);
   const show = useToast();
   // Landscape tablet (ruled 2026-10-24): a list on the left, the load summary (or the chosen pack) on the right,
