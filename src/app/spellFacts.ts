@@ -1,6 +1,6 @@
 // A spell's facts as a character's class reads them (dec-8 B and C): shared by the Magic tab and Prepare.
 import type { MyCharacter } from '../core/myCharacters.ts';
-import { spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
+import { durationWords, spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
 import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
@@ -8,6 +8,7 @@ import { spellLight } from '../modules/expedition/spellLight.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+import { castingKindOf, reversedForm, reverseAtOf, spellReverse } from '../modules/characters/magicTabView.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
 
@@ -64,5 +65,40 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     const lightTypes = new Map(setting.all.filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
     return spellLight(entry.data, keys, character.level, lightTypes, units);
   };
-  return { packSpells: new Set(spells.map((e) => e.packEntryId)), choiceOf, headingsOf, lineOf, describe, levelTitle, countOf, manyOf, rollOf, lightOf };
+  /** A reversible spell's other way for this class (loop 9a, RC-5): its reversed name and when it is chosen; else null. */
+  const reverseOf = (spell: string) => spellReverse(entryByRef(spells, 'spell', spell)?.data ?? null, keys, reverseAtOf(figures.klass));
+  /**
+   * The opened spell's reversed form (loop 9a, RC-7; 84-F1): its name ('' when the pack writes none) and its own
+   * figures where the pack gives them (07 `reversed: { name, range?, duration? }`, a5-7), as labelled facts; null for a
+   * spell that isn't reversible for this class.
+   */
+  const reversedOf = (choice: Choice) => {
+    const data = choice.entry?.data ?? null;
+    if (!data || !spellReverse(data, keys, 'cast')) return null;
+    const form = reversedForm(data, keys);
+    const facts = [
+      { label: 'Range', text: form.range },
+      { label: 'Duration', text: durationWords(form.duration, character.level) },
+    ].filter((f) => f.text);
+    return { name: form.name, facts };
+  };
+  /** What casting needs, in the pack's words (07 `spellcasting.castingNeeds`, sitting B, B3); null where it writes none. */
+  const castingNeeds = typeof casting?.castingNeeds === 'string' && casting.castingNeeds.trim() ? casting.castingNeeds.trim() : null;
+  return {
+    packSpells: new Set(spells.map((e) => e.packEntryId)),
+    choiceOf,
+    headingsOf,
+    lineOf,
+    describe,
+    levelTitle,
+    countOf,
+    manyOf,
+    rollOf,
+    lightOf,
+    reverseOf,
+    reversedOf,
+    castingNeeds,
+    /** The caster's kind (`spellcasting.castingType`, mt-2), for the sheet's Level fact ("1, divine"); else null. */
+    kind: castingKindOf(figures.klass),
+  };
 }

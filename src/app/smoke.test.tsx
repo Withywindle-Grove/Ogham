@@ -1961,11 +1961,10 @@ describe('invites', () => {
     await user.click(one.getByRole('button', { name: 'Bog lantern, 1 hour, 30 ft' }));
     const dialog = await screen.findByRole('dialog', { name: 'Bog lantern' });
     const spell = within(dialog);
-    // The head: labelled lines in the book's way, "Range 30 ft", not a list of small-capital headings.
-    const line = (label: string) => spell.getByText(label, { selector: '.book-label' }).parentElement!.textContent;
-    expect(line('Level')).toBe('Level 1');
-    expect(line('Range')).toBe('Range 30 ft');
-    expect(line('Duration')).toBe('Duration 1 hour');
+    // The head: one line of labelled facts in the book's way (RC-7, 84-F1), not a list of small-capital headings.
+    const facts = dialog.querySelector('.spell-sheet__facts')!;
+    expect([...facts.querySelectorAll('.book-label')].map((l) => l.textContent)).toEqual(['Level', 'Range', 'Duration']);
+    expect(facts.textContent).toMatch(/^Level 1(, \w+)?, Range 30 ft, Duration 1 hour$/);
     expect(spell.queryByText('Rules')).toBeNull();
     expect(dialog.querySelector('dl')).toBeNull();
     // The whole description, as the pack sets it out.
@@ -2016,7 +2015,7 @@ describe('invites', () => {
     await user.click(zero.getByRole('button', { name: 'Tinder spark, Touch' }));
     const rules = within(await screen.findByRole('dialog', { name: 'Tinder spark' }));
     expect(rules.getByText('A wick catches.')).toBeTruthy();
-    expect(rules.getByText('0')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Tinder spark' }).querySelector('.spell-sheet__facts')!.textContent).toMatch(/^Level 0[,]/);
     expect(rules.queryByText(/cantrip/i)).toBeNull();
     expect(screen.queryByText(/cantrip/i)).toBeNull();
     await user.click(rules.getByRole('button', { name: 'Cast Tinder spark' }));
@@ -2066,8 +2065,9 @@ describe('invites', () => {
     expect(screen.queryByRole('region', { name: 'Level 0' })).toBeNull();
     await user.click(glimmers.getByRole('button', { name: 'Tinder spark, Touch' }));
     const rules = within(await screen.findByRole('dialog', { name: 'Tinder spark' }));
-    expect(rules.getByText('Glimmer')).toBeTruthy();
-    expect(rules.queryByText('0')).toBeNull();
+    const glimmerFacts = screen.getByRole('dialog', { name: 'Tinder spark' }).querySelector('.spell-sheet__facts')!.textContent;
+    expect(glimmerFacts).toMatch(/^Level Glimmer[,]/);
+    expect(glimmerFacts).not.toMatch(/\b0\b/);
     await user.click(rules.getByRole('button', { name: 'Close' }));
 
     const rites = within(screen.getByRole('region', { name: 'Ember rites, 2 a day' }));

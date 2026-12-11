@@ -43,6 +43,7 @@ import {
   Note,
   OfflinePill,
   OptionRow,
+  PinStar,
   RowList,
   SaveRow,
   SkeletonRows,
@@ -73,6 +74,7 @@ import { CreationGearSpecimens } from './CreationGearSpecimens.tsx';
 import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
+import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
 import { PackStandardSpecimens } from './PackStandardSpecimens.tsx';
@@ -86,6 +88,7 @@ import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
 import { StockToggleSpecimens } from './StockToggleSpecimens.tsx';
+import { SpellListsSpecimens } from './SpellListsSpecimens.tsx';
 import { MagicBlock } from '../ui/MagicBlock.tsx';
 import { magicOf } from '../modules/characters/magic.ts';
 
@@ -565,21 +568,28 @@ export function Gallery() {
             />
           </div>
         </Specimen>
-        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (dots a casting, Cast; a cast one crossed out, last)">
+        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
           <div className="gallery__col">
             <UseDots name="Ember ward" uses={3} spent={1} onChange={(n) => setToast(`${3 - n} left`)} />
             <UseDots name="Reed step" uses={1} spent={1} onChange={(n) => setToast(`${1 - n} left`)} />
             <SpellLevel
               level={1}
               slots={2}
-              spells={[{ key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 }]}
+              kind="arcane"
+              star={(key) => <PinStar pinned={key === 'm'} of={key === 'm' ? 'Mire lamp' : 'Glimmer'} onToggle={() => setToast(`Pinned ${key}`)} />}
+              spells={[
+                { key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 },
+                { key: 'g', name: 'Glimmer', line: '5 turns, 30 ft', times: 3, left: 3 },
+              ]}
               onOpen={(key) => setToast(`Opened ${key}`)}
               onCast={(key) => setToast(`Cast ${key}`)}
             />
             <SpellLevel
               level={2}
               slots={99}
+              kind="divine"
               spells={[
+                { key: 'w', name: 'Mend wounds', line: 'instant, touch', times: 2, left: 2, reverse: { name: 'Open wounds', at: 'cast' } },
                 { key: 'b', name: 'Beacon', line: 'Until dawn, Touch', times: 1, left: 0 },
                 { key: 'h', name: 'Hush of the long fen at the hour before the tide turns', line: '12 turns, 120 ft', times: 1, left: 1 },
               ]}
@@ -971,6 +981,18 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (spec adventure-format, #374 T-1, for sitting C): new pictures. */}
       <Section id="source-list" title="A creature printed twice: its list of pages as one source line">
         <SourceListSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (loop 9a, RC-3 #981; page 84, 84-G1): new pictures. */}
+      <Section id="magic-rules" title="Magic rules: the setting's magic chapter, its headings as contents">
+        <MagicRulesSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (loop 9a, RC-4 #982; page 84, 84-H1): new pictures. */}
+      <Section id="spell-lists" title="Spell lists: every spell on every list, as the book's tables">
+        <BookType>
+          <SpellListsSpecimens Specimen={Specimen} />
+        </BookType>
       </Section>
 
       {reason && (

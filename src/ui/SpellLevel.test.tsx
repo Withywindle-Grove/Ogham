@@ -9,6 +9,8 @@ import { ListRow, SpellLevel, type ReadySpellRow } from './parts.tsx';
 
 afterEach(cleanup);
 
+const marks = (root: HTMLElement) => [...root.querySelectorAll('.embers__ember, .embers__spent')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring'));
+
 const row = (key: string, name: string, times: number, left: number, line = '6 turns, 30 ft'): ReadySpellRow => ({ key, name, line, times, left });
 
 describe('the Magic tab: one spell level (mm-1)', () => {
@@ -26,14 +28,16 @@ describe('the Magic tab: one spell level (mm-1)', () => {
     expect(screen.queryByText(/cantrip/i)).toBeNull();
   });
 
-  // Purpose: a spell prepared once has no dots; one prepared more than once has a dot a casting, said in words ("1 of
-  // 2 left"), the castings left filled first and the cast ones hollow (picture 04); both keep Cast.
-  it('draws dots only for a spell prepared more than once, the left ones first', () => {
+  // Purpose: a spell prepared once has no marks; one prepared more than once has an ember a casting left and a cold ring
+  // a casting spent (mt-23; 84-M), said in words ("1 of 2 left"), the left ones first; both keep Cast. The use pips are
+  // gone from the rows.
+  it('draws embers only for a spell prepared more than once, the left ones first', () => {
     render(<SpellLevel level={1} slots={3} spells={[row('m', 'Mire lamp', 2, 1), row('r', 'Reed whisper', 1, 1)]} onOpen={vi.fn()} onCast={vi.fn()} />);
     const lamp = screen.getByRole('button', { name: 'Mire lamp, 1 of 2 left, 6 turns, 30 ft' });
-    expect(lamp.textContent).toContain('●○');
+    expect(marks(lamp)).toEqual(['ember', 'ring']);
+    expect(lamp.textContent).not.toMatch(/[●○]/);
     const reed = screen.getByRole('button', { name: 'Reed whisper, 6 turns, 30 ft' });
-    expect(reed.textContent).not.toMatch(/[●○]/);
+    expect(marks(reed)).toEqual([]);
     expect(screen.getByRole('button', { name: 'Cast Mire lamp' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cast Reed whisper' })).toBeTruthy();
   });
@@ -69,14 +73,53 @@ describe('the Magic tab: one spell level (mm-1)', () => {
     expect(onCast).toHaveBeenCalledWith('1:mire-lamp');
   });
 
-  // Purpose: messy data holds: a very long name and 99 castings (the pips past five read "●×98 ○×1"), 999 a day.
+  // Purpose: messy data holds: a very long name and 99 castings (the embers past five read "×98" and "×1"), 999 a day.
   it('holds a very long name, 99 castings and 999 a day', () => {
     const long = 'Hush of the long fen at the hour before the tide turns and the herons wake';
     render(<SpellLevel level={9} slots={999} spells={[row('h', long, 99, 98, '')]} onOpen={vi.fn()} onCast={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Level 9, 999 a day' })).toBeTruthy();
     const hush = screen.getByRole('button', { name: `${long}, 98 of 99 left` });
-    expect(hush.textContent).toContain('●×98');
-    expect(hush.textContent).toContain('○×1');
+    expect(marks(hush)).toEqual(['ember', 'ring']);
+    expect(hush.textContent).toContain('×98');
+    expect(hush.textContent).toContain('×1');
+  });
+
+  // Purpose: the embers glow in the caster chip's colour (84-M): arcane blue, divine gold; with no kind, the muted ink.
+  it('colours the embers by the kind of caster', () => {
+    for (const kind of ['arcane', 'divine', null] as const) {
+      const { unmount } = render(<SpellLevel level={1} slots={2} kind={kind} spells={[row('m', 'Mire lamp', 2, 2)]} onOpen={vi.fn()} onCast={vi.fn()} />);
+      expect(document.querySelector(`.embers--${kind ?? 'none'}`)).not.toBeNull();
+      unmount();
+    }
+  });
+
+  // Purpose: each row starts with the pin star the caller gives it (mt-38 finding 5; 84-A1), before the row's own tap,
+  // a crossed-out row too; with no star given, a row is as it was.
+  it('starts each row with its pin star, before the row', () => {
+    const star = (key: string) => <button type="button" aria-label={`Star ${key}`} />;
+    render(<SpellLevel level={1} slots={2} star={star} spells={[row('m', 'Mire lamp', 1, 1), row('a', 'Ash lantern', 1, 0)]} onOpen={vi.fn()} onCast={vi.fn()} />);
+    const region = screen.getByRole('region', { name: 'Level 1, 2 a day' });
+    const names = within(region)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Star m', 'Mire lamp, 6 turns, 30 ft', 'Cast Mire lamp', 'Star a', 'Ash lantern, cast']);
+  });
+
+  // Purpose: a reversible spell chosen at the cast shows its other way on the line under its name, before its facts
+  // ("⇄ or Open wounds, chosen at the cast, 6 turns, 30 ft"; 84-B1, a comma for the drawn middle dot, words rule 11), and
+  // a screen reader hears it; one chosen when memorised shows no line until loop 9b stores the way; one with no reversed
+  // name shows none.
+  it('shows the other way of a spell reversed at the cast', () => {
+    const spells: ReadySpellRow[] = [
+      { ...row('w', 'Mend wounds', 1, 1), reverse: { name: 'Open wounds', at: 'cast' } },
+      { ...row('f', 'Unmake fear', 1, 1), reverse: { name: 'Make fear', at: 'memorise' } },
+      { ...row('n', 'Nameless', 1, 1), reverse: { name: '', at: 'cast' } },
+    ];
+    render(<SpellLevel level={1} slots={3} spells={spells} onOpen={vi.fn()} onCast={vi.fn()} />);
+    const mend = screen.getByRole('button', { name: 'Mend wounds, ⇄ or Open wounds, chosen at the cast, 6 turns, 30 ft' });
+    expect(mend.textContent).toContain('⇄ or Open wounds, chosen at the cast, 6 turns, 30 ft');
+    expect(screen.getByRole('button', { name: 'Unmake fear, 6 turns, 30 ft' }).textContent).not.toContain('⇄');
+    expect(screen.getByRole('button', { name: 'Nameless, 6 turns, 30 ft' }).textContent).not.toContain('⇄');
   });
 });
 

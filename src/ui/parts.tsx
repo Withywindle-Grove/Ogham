@@ -6,6 +6,7 @@ import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
+import { Embers, type EmberKind } from './Embers.tsx';
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -590,9 +591,10 @@ export function PinnedBox({ block = false, children }: { block?: boolean; childr
  * **Pin star** (plan C; dec-13 C8): the pin in the head of a thing's sheet beside ✕, a toggle: empty "Pin to top",
  * filled and washed "Unpin" (`aria-pressed`). An item's, a trait's and a spell's (the Magic tab, pss-6) sheet.
  */
-export function PinStar({ pinned, onToggle }: { pinned: boolean; onToggle: () => void }) {
+export function PinStar({ pinned, onToggle, of }: { pinned: boolean; onToggle: () => void; /** The thing's name in the label, where stars stand in a list ("Pin Mend wounds to top"; RC-5). */ of?: string }) {
+  const label = of ? (pinned ? `Unpin ${of}` : `Pin ${of} to top`) : pinned ? 'Unpin' : 'Pin to top';
   return (
-    <button type="button" className="close-button pin-star" aria-pressed={pinned} aria-label={pinned ? 'Unpin' : 'Pin to top'} onClick={onToggle}>
+    <button type="button" className="close-button pin-star" aria-pressed={pinned} aria-label={label} onClick={onToggle}>
       <Icon name={pinned ? 'star-filled' : 'star'} size={22} />
     </button>
   );
@@ -655,7 +657,13 @@ export function ListRow({
   control,
   label = false,
   icon,
+  start,
 }: {
+  /**
+   * A control before the row's own tap, its own 44 px target (the Magic tab's pin star at a spell row's start; loop 9a,
+   * RC-5; mt-38 finding 5, 84-A1): a sibling of the row's button, never inside it.
+   */
+  start?: ReactNode;
   /**
    * The **Stepper row** variant (Prepare, dec-8 C; mockup magic/06): a control at the right edge in place of the
    * action or chevron (the spell's − N + `Stepper`); a tap on the words still opens the row's sheet. Long words wrap
@@ -751,6 +759,7 @@ export function ListRow({
   if (action && onAction) {
     return (
       <div className="list-row list-row--action">
+        {start}
         {onOpen ? (
           <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
             {words}
@@ -775,6 +784,7 @@ export function ListRow({
   if (onOpen) {
     return (
       <div className={`${apart ? 'list-row list-row--apart' : figure ? 'list-row list-row--figure' : 'list-row'}${label ? ' list-row--label' : ''}${icon ? ' list-row--icon' : ''}`}>
+        {start}
         <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
           {icon && (
             <span className="list-row__icon" aria-hidden="true">
@@ -1736,7 +1746,18 @@ export interface ReadySpellRow {
    * today".
    */
   usesADay?: boolean;
+  /**
+   * A reversible spell's other way (loop 9a, RC-5; 84-B1): its reversed name and when the way is chosen
+   * (`magicTabView`'s `reverse`). Chosen at the cast, the line under the name starts "⇄ or <name>, chosen at the cast".
+   */
+  reverse?: { name: string; at: 'cast' | 'memorise' } | null;
 }
+
+/**
+ * The line a reversible spell shows under its name (84-B1): "⇄ or Open wounds, chosen at the cast" for a spell whose way
+ * is chosen at the cast; none for one chosen when memorised (loop 9b stores that way and says it) or with no reversed name.
+ */
+const otherWayLine = (reverse: ReadySpellRow['reverse']) => (reverse && reverse.at === 'cast' && reverse.name ? `⇄ or ${reverse.name}, chosen at the cast` : '');
 
 /**
  * One spell level on the Magic tab (mm-1, mp-20; mockup magic/04, approved 2026-11-10): the level line ("Level 1, 2 a
@@ -1745,6 +1766,11 @@ export interface ReadySpellRow {
  * hollow), its duration and range under it, and **Cast** while a casting
  * is left. With none left the name is crossed out and the line says "Cast" in words, never colour alone, and the row
  * sinks below the others (06). Anywhere on the row but Cast opens the spell's rules.
+ *
+ * Loop 9a (RC-5; 84-A1, 84-B1, 84-L1, 84-M, approved 2026-12-10): the marks are embers in the caster's colour (`kind`)
+ * in place of the use pips; each row starts with the pin star the caller gives (`star`); a reversible spell chosen at
+ * the cast says its other way before its facts ("⇄ or Open wounds, chosen at the cast, instant, touch"; a comma for the
+ * drawn middle dot, words rule 11).
  */
 export function SpellLevel({
   level,
@@ -1753,9 +1779,15 @@ export function SpellLevel({
   atWill = false,
   fold,
   spells,
+  kind = null,
+  star,
   onOpen,
   onCast,
 }: {
+  /** The caster's kind, the embers' colour (mt-25): arcane blue, divine gold; null the muted ink. */
+  kind?: EmberKind;
+  /** The pin star at a row's start, by the row's key (the built `EntryPinStar`; mt-38 finding 5). None: no star. */
+  star?: (key: string) => ReactNode;
   level: number;
   /** The level's words: the list's own where it names the level (lv-1, pf-22; `levelWord`'s 'title'), else "Level N". */
   title?: string;
@@ -1782,20 +1814,23 @@ export function SpellLevel({
         {ordered.map((spell) => {
           const spent = spell.left <= 0;
           const dots = !spent && (spell.times > 1 || !!spell.usesADay);
-          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : spell.line].filter(Boolean).join(', ');
+          const sub = [otherWayLine(spell.reverse), spell.line ?? ''].filter(Boolean).join(', ');
+          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : sub].filter(Boolean).join(', ');
+          const start = star?.(spell.key);
           if (spent)
-            return <ListRow key={spell.key} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
+            return <ListRow key={spell.key} start={start} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
           const title = (
             <>
               {spell.name}
-              {dots && <UsePips uses={spell.times} spent={spell.times - spell.left} />}
+              {dots && <Embers left={spell.left} spent={spell.times - spell.left} kind={kind} />}
             </>
           );
           return (
             <ListRow
               key={spell.key}
+              start={start}
               title={title}
-              {...(spell.line ? { sub: spell.line } : {})}
+              {...(sub ? { sub } : {})}
               openLabel={said}
               onOpen={() => onOpen(spell.key)}
               action="Cast"

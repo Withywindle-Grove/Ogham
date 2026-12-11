@@ -1,0 +1,100 @@
+/* Spell lists (RC-4; page 84, frame 84-H1): the filters on one wrapping line over the book tables. */
+.spell-lists__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-block-end: var(--space-3);
+}
+
+.spell-lists__filters .field {
+  margin: 0;
+}
+
+.spell-lists__filters .field__input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: 0 var(--space-3);
+  border: var(--line-hair) solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  font-size: var(--text-16);
+}
+
+.spell-lists__find {
+  flex: 1 1 14em;
+  min-inline-size: 0;
+}
+
+.spell-lists__pack-pick {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.spell-lists__empty {
+  margin: var(--space-3) 0;
+  color: var(--muted);
+}
+
+/* A row is the tap (84-H1, "a row opens the spell"): the name's button reaches over the whole row; rows 52 px high,
+   the 44 px target with the band around it, as the stock table's. */
+.spell-lists__table tbody tr {
+  position: relative;
+}
+
+.spell-lists__table td {
+  block-size: calc(var(--tap) + var(--space-2));
+  padding-block: 0;
+  vertical-align: middle;
+}
+
+.spell-lists__name {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+.spell-lists__table tbody tr:has(.spell-lists__name:active) td {
+  background: var(--tint);
+}
+
+.spell-lists__table .spell-lists__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* The name never gives up its room to a long range or duration: those wrap, words as they are. */
+.spell-lists__table td.spell-lists__name-cell {
+  min-inline-size: 10em;
+}
+
+.spell-lists__table td:is(.spell-lists__range, .spell-lists__duration) {
+  white-space: normal;
+}
+
+/* Stacked at a narrow width (TW8k's variant): the name on its own line, then range and duration, then yours and the
+   pack, each cell free to wrap so a long value never spills. */
+@container (max-width: 34em) {
+  .spell-lists__table tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-block: var(--space-1);
+  }
+
+  .spell-lists__table td {
+    block-size: auto;
+  }
+
+  .spell-lists__table :is(th, td).book-table__figure {
+    white-space: normal;
+  }
+}

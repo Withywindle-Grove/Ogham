@@ -69,6 +69,15 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       const short = ['page', 'surface', 'sheet'].filter((bg) => contrast(c['light-glow']!, c[bg]!) < 3).map((bg) => `light-glow on ${bg}: ${contrast(c['light-glow']!, c[bg]!).toFixed(2)}`);
       expect(short).toEqual([]);
     });
+
+    // Purpose (RC-5; 84-M): an ember's core is a graphic that says a casting is left, so each kind's core reaches 3:1
+    // on every surface a spell row, a tile or a pinned block sits on.
+    it(`${theme}: each ember's core is at least 3:1 on page, surface, sheet and pop-up`, () => {
+      const short = ['ember-arcane', 'ember-divine'].flatMap((ember) =>
+        ['page', 'surface', 'sheet', 'popup'].filter((bg) => contrast(c[ember]!, c[bg]!) < 3).map((bg) => `${ember} on ${bg}: ${contrast(c[ember]!, c[bg]!).toFixed(2)}`),
+      );
+      expect(short).toEqual([]);
+    });
   }
 });
 

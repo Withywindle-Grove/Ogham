@@ -575,6 +575,34 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     Object.assign(wrenRow, { spell_book: ['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'long-lantern', 'heron-hush', 'frog-song'] });
     world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }, { spell: 'long-lantern', level: 2 }], uses_spent: {}, ac_override: null, form_id: null, version: 1 });
   }
+  // Embers on the spell rows (loop 9a, RC-5 #983; 84-L1, 84-M), only with ?magic=1&embers=arcane|divine|none: the class
+  // takes that casting kind (none: no `castingType`); Mire grip turns reversible ("Mire release", chosen at the cast) and
+  // is ready; the long lantern's 78-letter name is ready twice, beside its embers; Glimmer has one of its two cast and is
+  // pinned At hand. Invented names.
+  const embersFlag = new URLSearchParams(window.location.search).get('embers');
+  if (magicFlag === '1' && (embersFlag === 'arcane' || embersFlag === 'divine' || embersFlag === 'none')) {
+    const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> };
+    if (embersFlag !== 'none') warden.spellcasting.castingType = embersFlag;
+    Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-mire-grip')!.data as Record<string, unknown>, { reversible: true, reversedName: 'Mire release' });
+    const row = world.tables.character_play.find((r) => r.actor_id === wren)!;
+    row.prepared = [
+      { spell: 'glimmer', level: 1 },
+      { spell: 'glimmer', level: 1 },
+      { spell: 'mire-grip', level: 1 },
+      { spell: 'long-lantern', level: 2 },
+      { spell: 'long-lantern', level: 2 },
+    ];
+    row.spells_cast = { '1:glimmer': 1 };
+    row.pins = [{ kind: 'spell', key: 'glimmer' }];
+    // The spell's sheet (loop 9a, RC-7 #985; 84-F1), with &spellSheet=1 too: the class says what casting needs; Mire
+    // grip has a save and its reversed form its own range; the long lantern turns reversible, its reversed name as long
+    // as its own, so the two-way Cast has two long names. Invented words.
+    if (new URLSearchParams(window.location.search).get('spellSheet') === '1') {
+      warden.spellcasting.castingNeeds = 'Speak the words aloud and move both hands freely; see the target or the place.';
+      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-mire-grip')!.data as Record<string, unknown>, { saves: ['spells'], reversed: { name: 'Mire release', range: '30 ft' } });
+      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-long-lantern')!.data as Record<string, unknown>, { reversible: true, reversedName: 'The long darkness of the drowned abbey that smothers every lantern till dawn' });
+    }
+  }
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
   // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
   // (bold, first); long: level 1 holds the four as given plus a 70-letter spell, chosen once (bold, wrapping beside its
