@@ -17,7 +17,7 @@
         "languages": "Words you can speak and read in the fens."
       },
       "creation": { "require": ["languages"] },
-      "levelUp": { "when": "downtime" },
+      "levelUp": { "gates": [{ "kind": "time" }] },
       "xp": { "treasure": { "perGp": 1 }, "rounding": "nearest" }
     }
   ],
