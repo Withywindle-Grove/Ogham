@@ -10,7 +10,8 @@
 // - --append <heading>: the current body is fetched, "## <heading>" and the file are added at its end, and every
 //   "Gallery pictures expected to change:" line is joined into one on the first one's place (the CI reads one;
 //   scripts/ci-redraws.mjs). The section goes before the body's first footer line, and the file's own footer is
-//   dropped (the harness adds one after each post). A gallery line with words that are neither picture names nor
+//   dropped (the harness adds one after each post). The file's "Not done" [ticket] items must name their filed issue
+//   first, "[ticket] #<n>: …" (findUnfiledTickets; retro of the clock-step loop, finding 5). A gallery line with words that are neither picture names nor
 //   "none" is refused, never joined into "none". The joined body above its footer lines is scanned (the footer
 //   lines are already on GitHub, and there are two of them: the attribution and the harness's), then all is posted.
 //   Each item under the file's "⚑ for Francis" heading (a ticket's "### 5."), "None." aside, is copied by its first
@@ -25,7 +26,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ANNOUNCE_LINE, PICTURE, announcedPictures } from './ci-redraws.mjs';
-import { formatProblem, isFooterLine, loadNames, scanText } from './pr-text-scan.mjs';
+import { findUnfiledTickets, formatProblem, isFooterLine, loadNames, scanText } from './pr-text-scan.mjs';
 
 const USAGE = 'Usage: npm run pr-text:post -- <number> <file> [--append <heading> | --replace]   (the file must exist)';
 
@@ -232,9 +233,12 @@ export function run(argv, deps = {}) {
       body = footer ? `${main}\n${footer}` : main;
     }
     const problems = scanText(scanned, names);
-    if (problems.length > 0) {
+    // The appended ticket text alone: its [ticket] items carry their filed issue's number (findUnfiledTickets).
+    const unfiled = args.heading === undefined ? [] : findUnfiledTickets(text);
+    if (problems.length > 0 || unfiled.length > 0) {
       const label = args.heading === undefined ? args.file : `the joined body of #${args.number}`;
       for (const problem of problems) error(formatProblem(label, problem));
+      for (const problem of unfiled) error(formatProblem(args.file, problem));
       error('Fix these before posting; nothing was posted.');
       return 1;
     }

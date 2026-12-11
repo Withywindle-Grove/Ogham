@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { encodeEventTag } from '../../core/eventTags.ts';
-import { describeEntry, groupEntries, loadLog, loadLogNames, undoTarget } from '../../core/events.ts';
+import { describeEntry, groupEntries, loadLog, loadLogNames, OWN_LINE_TYPES, undoTarget } from '../../core/events.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { moveOn } from './placeMove.ts';
@@ -159,6 +159,16 @@ describe('the reset in the log, and when it does not run', () => {
     const lines = await logLines(t);
     expect(lines[0]).toBe('Out and about ended, morning.');
     expect(lines).toHaveLength(2);
+  });
+
+  // Purpose: every event type that keeps its own log line has a test here that its line's Undo works; a new own-line
+  // type fails this until it has one (retro of the clock-step loop, finding 3: the log offered an Undo the database
+  // refused). Add the type with its test's title.
+  it('every own-line type has an Undo-from-its-line test', () => {
+    const tested: Record<string, string> = {
+      'town.reset': "Undo from the reset's own line puts back a Move on, the place, the clock and the switches",
+    };
+    expect([...OWN_LINE_TYPES].sort()).toEqual(Object.keys(tested).sort());
   });
 
   // Purpose: Undo from the reset's own log line puts back the whole step, even a Move on that made a visit: the line's

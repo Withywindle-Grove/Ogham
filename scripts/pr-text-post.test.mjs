@@ -209,6 +209,20 @@ describe('appending a section', () => {
     expect(patches(calls)).toEqual([]);
   });
 
+  // A ticket's [ticket] item reaches the spec's pull request only with its filed issue's number (retro of the
+  // clock-step loop, finding 5); a plain post (a ticket's own comment, written by the builder) is not held to it.
+  it('refuses an appended text whose [ticket] item names no filed issue first', () => {
+    const unfiled = '### 4. Not done\n- [ticket] The trigger test, owed once #944 is on main.\n';
+    const filed = '### 4. Not done\n- [ticket] #1130: the trigger test, owed once #944 is on main.\n';
+    const first = fakeGh('');
+    const refused = runWith(['42', textFile(unfiled), '--append', '#7'], { gh: first.gh });
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/pr-text\.md:2: unfiled ticket/);
+    expect(patches(first.calls)).toEqual([]);
+    expect(runWith(['42', textFile(filed), '--append', '#7'], { gh: fakeGh('').gh }).code).toBe(0);
+    expect(runWith(['42', textFile(unfiled)], { gh: fakeGh('').gh }).code).toBe(0);
+  });
+
   // A gallery line with words the CI cannot read would be joined into "none" and lose them, so it stops the post.
   it('refuses a gallery line with words that are neither picture names nor "none", quoting the line', () => {
     const { gh, calls } = fakeGh('Top.\nGallery pictures expected to change: none\n');
