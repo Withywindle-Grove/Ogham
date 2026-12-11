@@ -13,6 +13,7 @@ import { INVENTORY_ROW_CASES } from './answeredRows/inventory.ts';
 import { PLACE_ROW_CASES } from './answeredRows/places.ts';
 import { REQUEST_ENCOUNTER_CHECK_ROW_CASES } from './answeredRows/requestsEncountersChecks.ts';
 import { SCENE_AND_CAMPAIGN_ROW_CASES } from './answeredRows/sceneAndCampaign.ts';
+import { DUNGEON_MAP_ROW_CASES } from './answeredRows/dungeonMaps.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
 const CASES: RowCase[] = [
@@ -23,6 +24,7 @@ const CASES: RowCase[] = [
   ...REQUEST_ENCOUNTER_CHECK_ROW_CASES,
   ...CAMP_TRAVEL_GROUP_ROW_CASES,
   ...SCENE_AND_CAMPAIGN_ROW_CASES,
+  ...DUNGEON_MAP_ROW_CASES,
 ];
 
 // Every command the app registers, seen as it is registered: the registry keeps no list of its own for a test to read

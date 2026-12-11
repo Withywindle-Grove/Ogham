@@ -128,6 +128,7 @@ import { setCheckInForce, setRuleEye } from '../modules/expedition/placeRules.ts
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
+import { addLevelGrid, hideGridReveal, placeParty, revealGrid, setLevelView, stepParty } from '../modules/expedition/dungeonMaps.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
@@ -181,6 +182,16 @@ const gatherInput = (w: CaseWorld, group: number) => ({
 
 /** A tiny invented picture for the portrait and sigil cases. */
 const picture = () => new Blob(['an invented picture'], { type: 'image/jpeg' });
+
+/** An invented level's grid (DM3): 10 by 8 squares of 5 ft, one wall and one closed door, each with the squares it touches. */
+const SMALL_GRID = {
+  width: 10,
+  height: 8,
+  feet: 5,
+  pixels: 70,
+  walls: [{ line: [[0, 3], [4, 3]] as [number, number][], squares: [[0, 2], [1, 2], [2, 2], [3, 2]] as [number, number][] }],
+  doors: [{ line: [[4, 3], [5, 3]] as [number, number][], squares: [[4, 2], [4, 3]] as [number, number][], closed: true }],
+};
 
 export type Who = 'gm' | 'playerA' | 'playerB' | 'outsider' | 'newcomer';
 
@@ -323,6 +334,17 @@ export interface CaseWorld {
   freshPackPlace(): Promise<PackPlaceEntry>;
   /** A route of a pack attached to the campaign that waits for the GM to open it (EB8, `onlyAfter`), not opened yet. */
   freshClosedWay(): Promise<{ packId: string; route: string }>;
+  /** A place of the campaign with the GM's copy of its map (kind `map`, not shown to players) and no grid (DM3). */
+  freshMapCopy(): Promise<{ placeId: string; assetId: string }>;
+  /**
+   * A live 10 by 8 grid on a fresh place's map copy (DM3), and a players' copy of its picture (kind `mapView`, shown to
+   * every member, not tied yet; sb-1).
+   */
+  freshLevelGrid(): Promise<{ campaignId: string; gridId: string; viewAssetId: string }>;
+  /** A room of a fresh grid revealed to the players (DM6), not hidden. */
+  freshGridReveal(): Promise<{ campaignId: string; revealId: string }>;
+  /** As freshCaller, with a live 10 by 8 grid in that campaign (DM8, the caller's path). */
+  freshCallerGrid(): Promise<{ caller: CharacterRef; other: CharacterRef; gridId: string }>;
   /** A fresh campaign with no expedition under way and one typed place in it (to start an expedition at by id). */
   freshIdlePlace(): Promise<{ campaignId: string; placeId: string }>;
   /**
@@ -1348,6 +1370,29 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can open a way that waits for an event', 'gm', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), true),
   rule("a player can't open a way", 'playerA', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
   rule("an outsider can't open a way", 'outsider', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
+  // The dungeon maps (DM-C, #955; docs/specs/dungeon-maps.md, Seam 2): a level's grid, its players' copy, the party's
+  // moves on it and what is revealed are the GM's alone.
+  rule("the GM can keep a map file's grid", 'gm', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), true),
+  rule("a player can't keep a map file's grid", 'playerA', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
+  rule("an outsider can't keep a map file's grid", 'outsider', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
+  rule("the GM can send players a level's fogged view", 'gm', setLevelView, async (w) => {
+    const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
+    return { campaignId, gridId, assetId: viewAssetId };
+  }, true),
+  rule("a player can't change a level's fogged view", 'playerA', setLevelView, async (w) => {
+    const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
+    return { campaignId, gridId, assetId: viewAssetId };
+  }, false),
+  rule('the GM can move the party along a path on the map', 'gm', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1], [2, 1], [3, 2]] as const, explored: [[4, 2]] as const }), true),
+  rule("a player can't move the party on the map", 'playerA', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
+  rule("an outsider can't move the party on the map", 'outsider', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
+  rule('the GM can place the party on any square', 'gm', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), true),
+  rule("a player can't place the party on the map", 'playerB', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), false),
+  rule('the GM can reveal a room to the players', 'gm', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '3. The Lamp Cellar', squares: [[1, 1], [2, 1]] as const }), true),
+  rule("a player can't reveal part of the map", 'playerA', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
+  rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
+  rule('the GM can hide a reveal again', 'gm', hideGridReveal, async (w) => w.freshGridReveal(), true),
+  rule("a player can't hide a reveal", 'playerB', hideGridReveal, async (w) => w.freshGridReveal(), false),
   // Coming back (M5b g2b, gp-5): the shows a return visit brings back are the GM's, like every place command.
   rule('the GM can bring back what was shown on the last visit', 'gm', backAtPlace, async (w) => ({ campaignId: w.campaignId, row: await w.freshReturnVisit() }), true),
   rule("a player can't bring back a visit's shows", 'playerB', backAtPlace, async (w) => ({ campaignId: w.campaignId, row: await w.freshReturnVisit() }), false),
@@ -1563,6 +1608,15 @@ export const permissionCases: PermissionCase[] = [
     const { caller } = await w.freshCaller();
     return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', prompt: { to: 'route-mill', place: '3. Unexplored', way: 'route-mill:boat', word: 'Rowing', time: '2 turns', by: 'boat' }, callerId: caller.id };
   }, true),
+  // The caller's path (DM-C, sb-2): the same ask, carrying a path on a level's grid; still the caller's player's alone.
+  rule("the caller's player can ask the GM to move along a path", 'playerA', sendRequest, async (w) => {
+    const { caller, gridId } = await w.freshCallerGrid();
+    return { character: caller, kind: 'moveOn' as const, text: 'Along the passage', prompt: { place: '3. Unexplored', grid: gridId, path: [[1, 1], [2, 2]], doors: [[2, 2]] }, callerId: caller.id };
+  }, true),
+  rule("a player whose character isn't the caller can't ask to move along a path", 'playerB', sendRequest, async (w) => {
+    const { caller, other, gridId } = await w.freshCallerGrid();
+    return { character: other, kind: 'moveOn' as const, text: 'Along the passage', prompt: { grid: gridId, path: [[1, 1]] }, callerId: caller.id };
+  }, false),
   rule("a player whose character isn't the caller can't ask the GM to move on", 'playerB', sendRequest, async (w) => {
     const { caller, other } = await w.freshCaller();
     return { character: other, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };
