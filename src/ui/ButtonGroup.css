@@ -1,0 +1,57 @@
+/* The button group (la-4; page 79, 79-4 G2; `ButtonGroup` in ButtonGroup.tsx): one equal column per button, 8 px
+   apart, every button the row's height (the tallest) with its icon beside its word. A word that doesn't fit its share
+   turns the row into the list (B19), measured in ButtonGroup.tsx. The joined bar with no gap stays the segmented
+   choice's look (`ButtonRow`), never a group's. */
+.button-group {
+  display: grid;
+  /* One equal column per button, the count not read from a custom property (WebKit on a phone, review of #647). */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--space-2);
+  /* The group fills its row (79-4 G2), whatever the host's alignment. */
+  inline-size: 100%;
+  min-width: 0;
+}
+
+.button-group > * {
+  /* The secondary button's own flex-start would keep its own height; the group's buttons share the tallest. */
+  align-self: stretch;
+  min-width: 0;
+  flex-direction: row;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.button-group--list {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.button-group--list > * {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A row with a count or a note: the group takes the room, the note stands after it, outside the group; on a narrow
+   row the note goes to its own line rather than squeeze the group. */
+.button-group-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-width: 0;
+}
+
+.button-group-line > .button-group {
+  flex: 1 1 16rem;
+  inline-size: auto;
+}
+
+.button-group-line__note {
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
