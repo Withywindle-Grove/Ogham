@@ -45,6 +45,7 @@
     "pr-text:scan": "node scripts/pr-text-scan.mjs",
     "pr-text:post": "node scripts/pr-text-post.mjs",
     "migrations:pending": "node scripts/migrations-pending.mjs",
+    "migrations:clash": "node scripts/migrations-pending.mjs --clash",
     "hooks:install": "node scripts/hooks-install.mjs",
     "docs:gen": "node scripts/docs-gen.mjs",
     "docs:check": "node scripts/docs-check.mjs",
