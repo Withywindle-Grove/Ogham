@@ -3,7 +3,7 @@
 // campaign's lines, the Scene's (`shared.inventory.lines`), which the Pack, At hand and the stash read.
 //
 //   - Put on or take off (`inventory.equip`): the line's `equipped`; put on, it also leaves any container, as the
-//     command writes.
+//     command writes; a Wield's put-away (fx3-11) is taken out of hand with it (#1064).
 //   - Hide from At hand (`inventory.atHand`): the line's `atHandHidden`.
 //   - A stack's count (`inventory.setQty`): the line's `qty`.
 //   - Give away (`inventory.giveAway`) and use one up (`item.use`): the count left on the line, or the line gone when the
@@ -12,10 +12,11 @@
 // Only what the tap itself writes: the item's place in the encumbrance, what At hand shows and the log's line are worked
 // out from the lines by the screens, or come with the read that follows. Each Undo puts back, on the Scene's slice, the
 // values its tap set as the slice held them before the tap; a line the tap took away comes back in its place.
-import type { StoreChange } from '../../core/commandQueue.ts';
+import { waitingSince, type StoreChange } from '../../core/commandQueue.ts';
+import type { Db } from '../../core/supabase.ts';
 import type { StorePrediction } from '../../core/storeHeld.ts';
 import type { PlayersScene } from '../../modules/expedition/sceneForPlayers.ts';
-import type { AtHandChange, EquipChange, InventoryLine, LeaveChange, QtyChange, UseChange } from '../../modules/inventory/inventory.ts';
+import { lineKey, type AtHandChange, type EquipChange, type InventoryLine, type LeaveChange, type QtyChange, type UseChange } from '../../modules/inventory/inventory.ts';
 import { lineVersionOnScene } from './built.ts';
 import { SCENE_SLICE, type PredictionGroup, type SlicePrediction, type TapPrediction } from '../storeSlices.ts';
 
@@ -34,9 +35,20 @@ function onLines(ids: readonly string[], each: (line: InventoryLine) => Inventor
   };
 }
 
-/** Put on (out of any container) or taken off. */
+/** Put on (out of any container) or taken off; a Wield's put-away (fx3-11) taken out of hand with it (#1064). */
 export function equipOnScene(change: EquipChange): StorePrediction {
-  return onLines([change.lineId], (line) => ({ ...line, equipped: change.equipped, ...(change.equipped ? { containerLineId: null } : {}) }));
+  const away = change.putAway ?? [];
+  return onLines([change.lineId, ...away], (line) =>
+    line.id === change.lineId ? { ...line, equipped: change.equipped, ...(change.equipped ? { containerLineId: null } : {}) } : { ...line, equipped: false },
+  );
+}
+
+/**
+ * Whether a Wield that puts something away waits (#1064): while a tap on any of its lines is still out, the versions
+ * it would send for the put-away are old ones, and the database would refuse the put-away after saving the Wield.
+ */
+export function wieldWaits(db: Db, campaignId: string, lineIds: readonly string[]): boolean {
+  return lineIds.some((id) => waitingSince(db, campaignId, lineKey(id)) !== null);
 }
 
 /** Hidden from At hand, or shown there again. */
@@ -114,7 +126,11 @@ function onOneLine<P extends { lineId: string }>(shown: (payload: P) => StorePre
 }
 
 export const group: PredictionGroup = {
-  'inventory.equip': onOneLine<EquipChange>(equipOnScene, (change, was) => fieldsBack(change.lineId, change.equipped ? ['equipped', 'containerLineId'] : ['equipped'], was)),
+  'inventory.equip': onOneLine<EquipChange>(equipOnScene, (change, was) => {
+    // The Wield's line and each line it put away, in one Undo on the one slice.
+    const back = [...fieldsBack(change.lineId, change.equipped ? ['equipped', 'containerLineId'] : ['equipped'], was), ...(change.putAway ?? []).flatMap((id) => fieldsBack(id, ['equipped'], was))];
+    return back.length <= 1 ? back : [{ screen: SCENE_SLICE, apply: back.reduce<StorePrediction>((all, { apply }) => (value) => apply(all(value)), (value) => value) }];
+  }),
   'inventory.atHand': onOneLine<AtHandChange>(atHandOnScene, (change, was) => fieldsBack(change.lineId, ['atHandHidden'], was)),
   'inventory.setQty': onOneLine<QtyChange>(qtyOnScene, (change, was) => fieldsBack(change.lineId, ['qty'], was)),
   'inventory.giveAway': onOneLine<LeaveChange>(leaveOnScene, (change, was) => {

@@ -143,7 +143,7 @@ describe('each tap shown at once on the Scene, and its Undo', () => {
     expect(linesOf(undone(kept, onlyDart, keptShown))).toEqual([lamp, { ...darts, qty: 1 }, sling]);
   });
 
-  it.fails('shows a Wield that puts weapons away with them put away at once, and its Undo puts all back', () => {
+  it('shows a Wield that puts weapons away with them put away at once, and its Undo puts all back', () => {
     // Purpose: #1064 (dc-2 with fx3-11): the prediction shows every line the Wield writes, the weapons it puts away
     // taken out of hand too, and the Undo shown at once brings back what was in hand.
     const hook = { id: 'hook', name: 'Boat hook', qty: 1, equipped: true, containerLineId: null, version: 3 };

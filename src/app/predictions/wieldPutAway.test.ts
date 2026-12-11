@@ -70,7 +70,7 @@ afterEach(() => {
 
 describe('Wield at once with a put-away (#1064)', () => {
   // Purpose 1.
-  it.fails('shows the put-away at once, and both Undo doors put back what was in hand', async () => {
+  it('shows the put-away at once, and both Undo doors put back what was in hand', async () => {
     const tap = runCommand(registry, db(), sam, equipItem, { line: line('spear', 1), equipped: true, putAway: [{ id: 'knife', version: 1 }] });
     expect(shownOf('spear')).toMatchObject({ equipped: true });
     expect(shownOf('knife')).toMatchObject({ equipped: false });
@@ -92,7 +92,7 @@ describe('Wield at once with a put-away (#1064)', () => {
   });
 
   // Purpose 2.
-  it.fails('holds a second Wield while a line it puts away waits, then saves it with nothing refused and two hands kept', async () => {
+  it('holds a second Wield while a line it puts away waits, then saves it with nothing refused and two hands kept', async () => {
     const waits = (items as Record<string, unknown>).wieldWaits as (db: Db, campaignId: string, lineIds: readonly string[]) => boolean;
     const axe = runCommand(registry, db(), sam, equipItem, { line: line('axe', 1), equipped: true });
     expect(shownOf('axe')).toMatchObject({ equipped: true });
