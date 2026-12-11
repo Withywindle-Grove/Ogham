@@ -82,6 +82,32 @@ describe('the timeline and premades are read and checked, not stored (07 §10, �
     ]);
   });
 
+  // Purpose: 07's own shape for a premade's use is a list (AS-T2, `"use": ["replacement", "retainer"]`), so a list of
+  // 07 §11's words draws no note (#1099).
+  it("reads a premade's use written as a list of 07 §11's words with no note", () => {
+    const file = { ...adventure(), premades: [{ id: 'p1', name: 'Pell', use: ['replacement', 'retainer'] }] };
+    expect(keptPartNotes(file).filter((n) => !n.includes('kept in the pack'))).toEqual([]);
+  });
+
+  // Purpose: one word still reads; a list or a word holding anything else is noted, naming the odd word, and an empty
+  // list is noted (#1099).
+  it("notes a premade's use list that holds an odd word or no word", () => {
+    const file = {
+      ...adventure(),
+      premades: [
+        { id: 'p1', name: 'Pell', use: 'retainer' },
+        { id: 'p2', name: 'Hild', use: ['replacement', 'cook'] },
+        { id: 'p3', name: 'Edda', use: 'cook' },
+        { id: 'p4', name: 'Oswy', use: [] },
+      ],
+    };
+    expect(keptPartNotes(file).filter((n) => !n.includes('kept in the pack'))).toEqual([
+      'premades: "p2": use "cook" isn\'t one of "replacement" or "retainer".',
+      'premades: "p3": use "cook" isn\'t one of "replacement" or "retainer".',
+      'premades: "p4": use [] names no use; write "replacement", "retainer" or both.',
+    ]);
+  });
+
   // Purpose: a premade whose classRef is null is read as having none (07 §11, "Missing class: freeform"), so it draws
   // no note about how a classRef is written; a classRef written wrongly is still noted.
   it('reads a premade with classRef null as having no class, with no note', () => {
