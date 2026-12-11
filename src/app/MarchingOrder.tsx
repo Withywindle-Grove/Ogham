@@ -14,6 +14,10 @@
 // As a player sees it on their Scene (P8 of plan dec-9-the-players-scene; page 18, PL1 and PL6, approved 2026-11-14,
 // ap-10): the same card, at the bottom of the page's right column; in a split party a player's own group alone is
 // plain "Marching order", with one line naming who is elsewhere, never where (`ownGroup`).
+// As ranks left to right (LA-T7 #899; la-13, 79-12, approved 2026-12-09): on the players' Scene (and the GM's view as
+// a player) "Front → Rear" shares the title line, one column per rank, front first, and the one to three characters
+// of a rank stacked in its column, each circle with the name and hit points beside it (under it below 600 px). Hold a
+// rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
@@ -210,6 +214,8 @@ export function MarchingOrder({
   // In the GM's view the tiles read as the player's (C15f): hit points and statuses as that player sees them.
   const seesAsGm = gm && player === undefined;
   const viewer = seesAsGm ? 'gm' : 'player';
+  // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom.
+  const across = !seesAsGm;
   const target: MarchingTarget = { campaignId: campaign.id, group, playersReorder: playersReorderOf(settings) };
   const why = whyNot(user, target);
   const rows = moving ?? arrange(order?.rows ?? [], party.map((m) => m.id));
@@ -330,7 +336,7 @@ export function MarchingOrder({
   const titleId = `marching-title-${group}`;
 
   return (
-    <section className="marching" aria-labelledby={titleId}>
+    <section className={across ? 'marching marching--across' : 'marching'} aria-labelledby={titleId}>
       {group === 1 && (
         <CallerBanner
           db={db}
@@ -349,6 +355,19 @@ export function MarchingOrder({
         </h2>
         <InfoButton label="the marching order" onOpen={() => setAbout(true)} />
         <span className="marching__spacer" />
+        {/* la-13: the direction on the title line, once there are ranks to read. */}
+        {across && rows.length > 0 && (
+          <span className="marching__direction">
+            Front <span aria-hidden="true">→</span>
+            <span className="visually-hidden">to</span> Rear
+            {marchTap.waiting && (
+              <>
+                {' '}
+                <SyncTag waiting />
+              </>
+            )}
+          </span>
+        )}
         {/* The unrolled scroll (ic-4, S17). */}
         <StackedButton icon="scroll-unfurled" label="Saved orders" onClick={() => setSaved(true)} />
       </div>
@@ -361,27 +380,33 @@ export function MarchingOrder({
         <>
           {/* PL6: in a split party a player's own group reads who is elsewhere, in the lights' line's place. */}
           {othersLine ? <p className="marching__say">{othersLine}</p> : said && <p className="marching__say">{said}</p>}
-          <p className="marching__way">
-            <span aria-hidden="true">↑</span> Front
-            {marchTap.waiting && (
-              <>
-                {' '}
-                <SyncTag waiting />
-              </>
-            )}
-          </p>
+          {!across && (
+            <p className="marching__way">
+              <span aria-hidden="true">↑</span> Front
+              {marchTap.waiting && (
+                <>
+                  {' '}
+                  <SyncTag waiting />
+                </>
+              )}
+            </p>
+          )}
           <ValueReturn at={marchTap.returnedAt} className="marching__rows">
           <SortableList
             items={items}
             label="Marching order, front to back"
+            across={across}
             blocked={!!why}
             onBlocked={() => why && blocked.explain("Can't move them now", why)}
             onMove={(from, to) => void move(moveRow(rows, from, to))}
             render={(item, index) => (
               <div className="marching__rank">
-                <span className="marching__place" aria-hidden="true">
-                  {index + 1}
-                </span>
+                {/* Across, the rank's place is its column: no number (79-12). */}
+                {!across && (
+                  <span className="marching__place" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                )}
                 <div className="marching__abreast">
                   {item.row.map((id) => {
                     const marcher = byId.get(id);
@@ -413,7 +438,7 @@ export function MarchingOrder({
             )}
           />
           </ValueReturn>
-          <p className="marching__way">Rear</p>
+          {!across && <p className="marching__way">Rear</p>}
         </>
       )}
       {footer}
@@ -435,7 +460,7 @@ export function MarchingOrder({
       {about && (
         <Dialog label="Marching order" onClose={() => setAbout(false)}>
           <p>
-            Front to back. Each row holds 1 to 3 characters side by side.
+            {across ? 'Front to rear, from left to right. Each row holds 1 to 3 characters, one above the other.' : 'Front to back. Each row holds 1 to 3 characters side by side.'}
             {elsewhere ? " This is your group's order; each group has its own." : split ? ` This is ${groupName(group)}'s order; each group has its own.` : ''}
           </p>
           <p>Hold a row for a moment to move it. Tap a character for their details, and to walk beside the row ahead or take a row of their own.</p>

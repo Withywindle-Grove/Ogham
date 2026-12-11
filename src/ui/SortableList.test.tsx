@@ -222,3 +222,83 @@ describe('reordering with a mouse', () => {
     expect(onBlocked).toHaveBeenCalledTimes(1);
   });
 });
+
+// The across variant (the players' marching order as ranks left to right, la-13; 79-12): rows side by side, wrapping.
+describe('the across variant', () => {
+  const ranks = [
+    { key: 'a', label: 'Rank one' },
+    { key: 'b', label: 'Rank two' },
+    { key: 'c', label: 'Rank three' },
+    { key: 'd', label: 'Rank four' },
+  ];
+  /** Three ranks 100 px wide on the first line, the fourth wrapped under the first. */
+  const sideBySide = () => {
+    const items = screen.getAllByRole('listitem');
+    items.forEach((item, index) => {
+      const left = (index % 3) * 100;
+      const top = Math.floor(index / 3) * 80;
+      item.getBoundingClientRect = () => ({ top, bottom: top + 80, height: 80, left, right: left + 100, width: 100, x: left, y: top, toJSON: () => ({}) });
+    });
+    return items;
+  };
+
+  // Purpose: a rank held and dragged sideways lands at the place whose middle is nearest; it follows the finger in x and y, the others hold still.
+  it('a sideways drag lands at the nearest place, and only the lifted rank moves', () => {
+    const onMove = vi.fn();
+    render(<SortableList across items={ranks} label="Marching order, front to back" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
+    const items = sideBySide();
+    fireEvent.pointerDown(items[0]!, { clientX: 50, clientY: 40, pointerId: 1 });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.pointerMove(items[0]!, { clientX: 250, clientY: 45, pointerId: 1 });
+    const now = screen.getAllByRole('listitem');
+    expect(now[0]!.style.transform).toBe('translate(200px, 5px)');
+    expect(now[1]!.style.transform).toBe('');
+    expect(now[2]!.style.transform).toBe('');
+    fireEvent.pointerUp(items[0]!, { clientX: 250, clientY: 45, pointerId: 1 });
+    expect(onMove).toHaveBeenCalledWith(0, 2);
+  });
+
+  // Purpose: a wrapped line counts: a rank dragged down under the first lands at the wrapped place.
+  it('a drag down to the wrapped line lands there', () => {
+    const onMove = vi.fn();
+    render(<SortableList across items={ranks} label="Marching order, front to back" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
+    const items = sideBySide();
+    fireEvent.pointerDown(items[1]!, { clientX: 150, clientY: 40, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerMove(items[1]!, { clientX: 60, clientY: 120, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerUp(items[1]!, { clientX: 60, clientY: 120, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    expect(onMove).toHaveBeenCalledWith(1, 3);
+  });
+
+  // Purpose: the hidden slider says it is horizontal, and the arrow keys move a rank as before (left earlier, right later).
+  it('the keyboard moves a rank as before, and the slider reads horizontal', () => {
+    const onMove = vi.fn();
+    render(<SortableList across items={ranks} label="Marching order, front to back" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
+    const control = screen.getByRole('slider', { name: 'Move Rank two' });
+    expect(control.getAttribute('aria-orientation')).toBe('horizontal');
+    fireEvent.keyDown(control, { key: 'ArrowLeft' });
+    expect(onMove).toHaveBeenLastCalledWith(1, 0);
+    fireEvent.keyDown(control, { key: 'ArrowRight' });
+    expect(onMove).toHaveBeenLastCalledWith(1, 2);
+  });
+
+  // Purpose: without the prop nothing changes: a sideways move is ignored, the drag reads y alone, the others make room, the slider stays vertical.
+  it('without it, the list stays vertical: x is ignored and the others make room', () => {
+    const onMove = vi.fn();
+    render(<SortableList items={rows} label="Player screen sections" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
+    const items = laidOut();
+    expect(screen.getByRole('slider', { name: 'Move At hand' }).getAttribute('aria-orientation')).toBe('vertical');
+    fireEvent.pointerDown(items[0]!, { clientX: 10, clientY: 10, pointerId: 1 });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.pointerMove(items[0]!, { clientX: 400, clientY: 70, pointerId: 1 });
+    const now = screen.getAllByRole('listitem');
+    expect(now[0]!.style.transform).toBe('translateY(60px)');
+    expect(now[1]!.style.transform).toBe('translateY(-50px)');
+    fireEvent.pointerMove(items[0]!, { clientX: 400, clientY: 10, pointerId: 1 });
+    fireEvent.pointerUp(items[0]!, { clientX: 400, clientY: 10, pointerId: 1 });
+    expect(onMove).not.toHaveBeenCalled();
+  });
+});
