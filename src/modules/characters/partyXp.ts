@@ -216,4 +216,26 @@ export const giveXp = defineCommand({
   },
 });
 
+/** Every line of a campaign's party XP, oldest first (every member reads them, lu-1); null when they can't be read. */
+export async function loadPartyXpLines(db: Db, campaignId: string): Promise<PartyXpLine[] | null> {
+  const { data, error } = await db.from('party_xp_lines').select('*').eq('campaign_id', campaignId).order('created_at');
+  if (error) return null;
+  return (data ?? []).filter(isRecord).map(toPartyXpLine);
+}
+
+/** The campaign's Treasure gives XP (04 `treasureXp`): true or false overrides the pack; anything else follows it. */
+export async function loadTreasureXp(db: Db, campaignId: string): Promise<boolean | null> {
+  const { data } = await db.from('campaigns').select('settings').eq('id', campaignId).maybeSingle();
+  const settings = (data as { settings?: unknown } | null)?.settings;
+  const said = isRecord(settings) ? settings.treasureXp : undefined;
+  return typeof said === 'boolean' ? said : null;
+}
+
+/** The inventory lines a standing `treasure` line names (lu-3): counted already, never again. */
+export const countedTreasure = (lines: readonly PartyXpLine[]): Set<string> =>
+  new Set(lines.filter((l) => l.source === 'treasure' && !l.undone && l.from?.kind === TREASURE_FROM).map((l) => l.from!.ref));
+
+/** What a treasure's line came from: its inventory line (`from_kind`). */
+export const TREASURE_FROM = 'inventory_line';
+
 export const PARTY_XP_COMMANDS = [addToPartyXp, editPartyXpLine, removePartyXpLine, shareOutPartyXp, giveXp] as const;

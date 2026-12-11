@@ -109,7 +109,8 @@ export interface FakeWorld {
     | 'finds_seen'
     | 'calls_seen'
     | 'shop_stock'
-    | 'check_reveals',
+    | 'check_reveals'
+    | 'party_xp_lines',
     Row[]
   >;
   /** Stored files by path (<campaign id>/<asset id>). */
@@ -210,6 +211,8 @@ export function createFakeDb(): FakeWorld {
     waiting_encounters: [],
     // Due encounter checks the GM dismissed (G-225, EN2's check_dismissals), the GM's alone.
     check_dismissals: [],
+    // Party XP (the level-up loop, LU2's …_lu2_824_party_xp.sql): one row a line; every member reads them.
+    party_xp_lines: [],
     // A way's state for the campaign (EB8, …_eb8_805_way_states.sql): a lock left open, a way opened; the GM's alone.
     way_states: [],
     // An encounter's answers (the encounter loop, EN2): one record a step answered in a run, the GM's alone.
@@ -773,7 +776,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1150,7 +1153,8 @@ export function createFakeDb(): FakeWorld {
       | 'messages'
       | 'hook_sends'
       | 'shop_stock'
-      | 'purses',
+      | 'purses'
+      | 'party_xp_lines',
     row: Row,
     patch: Row,
     tag: Tag,
@@ -3915,6 +3919,48 @@ export function createFakeDb(): FakeWorld {
       log('check_dismissals', null, structuredClone(row), tag);
       return copy(row);
     },
+    // Like public.add_party_xp (LU2, …_lu2_824_party_xp.sql): one line of party XP, the GM's alone; a treasure counted
+    // once (the unique index on a standing treasure line's from_kind and from_ref).
+    add_party_xp: ({ campaign, source, amount, what, from_kind, from_ref }, tag) => {
+      const made = madeBy('party_xp_lines', tag);
+      if (made) return copy(tables.party_xp_lines.find((l) => l.id === made.target_id));
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0 || amount > 10000000) return raised('Party XP is a whole number from 0 to 10,000,000.');
+      const said = typeof what === 'string' ? what.trim() : '';
+      if (!said) return raised('Say what the XP is for.');
+      const kind = typeof from_kind === 'string' ? from_kind : null;
+      const ref = typeof from_ref === 'string' ? from_ref : null;
+      if (source === 'treasure' && kind && tables.party_xp_lines.some((l) => l.campaign_id === campaign && l.source === 'treasure' && l.from_kind === kind && l.from_ref === ref && !l.undone)) {
+        return { data: null, error: { message: 'duplicate key value violates unique constraint "party_xp_lines_treasure_once"', code: '23505' } };
+      }
+      const row: Row = { id: newId('party-xp'), campaign_id: campaign, source, amount, what: said, from_kind: kind, from_ref: ref, shared_in: null, removed: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+      tables.party_xp_lines.push(row);
+      log('party_xp_lines', null, structuredClone(row), tag);
+      return copy(row);
+    },
+    // Like public.edit_party_xp_line and public.remove_party_xp_line (LU2): a waiting line's amount and words, or taken
+    // out; the GM's alone, refused once it is shared, taken out or undone, or from an older copy.
+    edit_party_xp_line: ({ line, amount, what, seen_version }, tag) => {
+      const row = tables.party_xp_lines.find((l) => l.id === line);
+      if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
+      if (repeated(tag, row.id)) return copy(row);
+      if (row.shared_in !== null || row.removed || row.undone) return raised('That party XP has been shared out or taken out already.');
+      if (isStale(row, seen_version)) return staleResult;
+      if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0 || amount > 10000000) return raised('Party XP is a whole number from 0 to 10,000,000.');
+      const said = typeof what === 'string' ? what.trim() : '';
+      if (!said) return raised('Say what the XP is for.');
+      changeRow('party_xp_lines', row, { amount, what: said }, tag);
+      return copy(row);
+    },
+    remove_party_xp_line: ({ line, seen_version }, tag) => {
+      const row = tables.party_xp_lines.find((l) => l.id === line);
+      if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
+      if (repeated(tag, row.id)) return copy(row);
+      if (row.shared_in !== null || row.removed || row.undone) return raised('That party XP has been shared out or taken out already.');
+      if (isStale(row, seen_version)) return staleResult;
+      changeRow('party_xp_lines', row, { removed: true }, tag);
+      return copy(row);
+    },
     // Like public.answer_encounter (EN2, …_en2_encounter_answers.sql): one record a step answered in a run, refused for
     // a card undone or dismissed, an answer that isn't the step's, or a step already answered in that run.
     answer_encounter: ({ encounter, run, kind, answer, other_name, distance, unit }, tag) => {
@@ -6667,6 +6713,8 @@ class Query implements PromiseLike<Result> {
       }
     }
     if (this.table === 'locations') rows = rows.filter((place) => this.isMember(place.campaign_id));
+    // Like the access rule (lu-1): every member reads party XP; it changes only through its functions.
+    if (this.table === 'party_xp_lines') rows = rows.filter((row) => this.isMember(row.campaign_id));
     if (this.table === 'inventory_line_secrets') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'character_layouts' && this.patch) rows = rows.filter((row) => this.mayArrange(row));
     if (this.table === 'character_play' && this.patch) rows = rows.filter((row) => this.mayPlay(row));
@@ -7063,7 +7111,7 @@ const LOGGED = [
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
-  'finds_seen', 'calls_seen', 'shop_stock',
+  'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines',
 ] as const;
 
 /**

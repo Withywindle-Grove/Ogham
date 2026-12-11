@@ -2124,6 +2124,38 @@ if (p1Page && p1Head) {
     Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_current: 0 });
     if (downFlag === 'alone') for (const s of world.tables.character_statuses) if (s.actor_id === p1Id) s.ended_at = 0;
   }
+  // &partyXp=1|messy (LU3, #826; frames 75-A1, A2): party XP waiting, 55 from a bog lurker and a hidden shrine (a source
+  // the pack adds), a silver chalice carried and not counted yet, and the pack's words with their page; `messy`: 99,999
+  // XP from a long-named foe, and a long-named treasure.
+  const partyXpFlag = new URLSearchParams(window.location.search).get('partyXp');
+  if (partyXpFlag === '1' || partyXpFlag === 'messy') {
+    const actor = world.tables.actors.find((a) => a.id === p1Id)!;
+    const campaignId = actor.campaign_id;
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
+    const data = rules.data as Record<string, unknown>;
+    rules.data = {
+      ...data,
+      xp: { ...(data.xp as Record<string, unknown> | undefined), sources: [{ id: 'exploration', name: 'Exploration' }], treasure: { perGp: 1 } },
+      levelUp: { gates: [{ kind: 'place', note: 'Experience is won by those who come home alive. Treasure is counted when it is brought to safety, and only once.', source: 'p. 31' }] },
+      encumbrance: { ...(data.encumbrance as Record<string, unknown> | undefined), treasureWeights: { treasure: 1 } },
+    };
+    const xp = (n: number, source: string, amount: number, what: string) => ({
+      id: `party-xp-${n}`, campaign_id: campaignId, source, amount, what, from_kind: null, from_ref: null, shared_in: null, removed: false, undone: false, version: 1, created_by: gm, created_at: `2026-12-11T05:0${n}:00Z`,
+    });
+    world.tables.party_xp_lines.push(
+      ...(partyXpFlag === 'messy'
+        ? [xp(1, 'foes', 99999, 'The drowned king of the long reed marches and all of his eel-bitten court')]
+        : [xp(1, 'foes', 35, 'Bog lurker'), xp(2, 'exploration', 20, 'The hidden shrine')]),
+    );
+    world.tables.inventory_lines.push({
+      id: 'p1-chalice', campaign_id: campaignId, actor_id: p1Id, location_id: null, library_entry_id: null,
+      name: partyXpFlag === 'messy' ? 'The silver chalice of the lantern wardens of the far reed marches' : 'Silver chalice',
+      category: 'treasure', weight_coin: 10, slots: null, stack: null, qty: 1, container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '',
+      item_data: { value: { gp: 50 } }, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false, charges_used: 0, spent_shown: false,
+      pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, version: 1, base_armour_id: null, needs_fuel: false, fuel_left_seconds: null, mode_id: null,
+      identified: true, appears_as: '', noticed: '', revealed_fields: [], created_at: '2026-12-11T05:00:00Z',
+    });
+  }
   // &light=error: the character's own light can't be read (⚑ 6 of plan light-tap, B; page 37, 37C), as when offline.
   if (new URLSearchParams(window.location.search).get('light') === 'error') {
     const stand = world.db as unknown as { from: (table: string) => unknown };

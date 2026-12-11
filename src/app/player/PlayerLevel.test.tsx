@@ -2,8 +2,11 @@
 // dec-13 C3 (docs/plans/dec-13-the-player-screen.md; ps-8, frame P1, approved ps-9 2026-11-14): the level block on the
 // Player screen's left reads the class beside the level, the experience and its bar, and the company, as one row that
 // opens how the level is worked out. Invented names only.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PartyXpLine } from '../../modules/characters/partyXp.ts';
+import { partyXpOf, type PartyXpPart } from '../../modules/characters/partyXpRead.ts';
+import { xpSourcesOf } from '../../modules/library/levelUpRules.ts';
 import { ListRow, RowList } from '../../ui/parts.tsx';
 import { levelTitle, PlayerLevel, PlayerLevelBlock } from './PlayerLevel.tsx';
 
@@ -129,5 +132,87 @@ describe('the level block (dec-13 C3)', () => {
       expect(view.container.querySelector('.list-row__sub')?.textContent).toBe('2,400 of 4,000 experience');
       cleanup();
     }
+  });
+});
+
+// LU3 (#826; lu-1, lu-6; frames 75-A1, A2, approved 2026-12-08): the Party XP row under the experience, and its pop-up.
+const xpLine = (over: Partial<PartyXpLine>): PartyXpLine => ({
+  id: `l-${over.what ?? 'x'}`,
+  campaignId: 'c',
+  source: 'foes',
+  amount: 35,
+  what: 'Bog lurker',
+  from: null,
+  sharedIn: null,
+  removed: false,
+  undone: false,
+  version: 1,
+  createdAt: '',
+  ...over,
+});
+const fenSources = xpSourcesOf([{ xp: { sources: [{ id: 'exploration', name: 'Exploration' }] } }]);
+const party = (lines: PartyXpLine[], notCounted: string[] = []): PartyXpPart => ({
+  view: partyXpOf(lines, fenSources, notCounted),
+  rule: ['Experience is won by those who come home alive. Treasure is counted when it is brought to safety, and only once.'],
+  source: 'Fen Almanac, p. 31',
+});
+
+describe('the Party XP row (LU3, 75-A1, A2)', () => {
+  // Purpose (75-A1, lu-1): under the experience, a row "Party XP, 55" (a comma for the drawn middle dot, words rule 11),
+  // "Shared by the party. Given out back in safety", with its chevron; the level row stays first and keeps its own tap.
+  it('reads "Party XP, N" under the experience, with its chevron', () => {
+    const { onOpen } = block({ partyXp: party([xpLine({}), xpLine({ source: 'exploration', amount: 20, what: 'The hidden shrine' })]) });
+    const rows = screen.getAllByRole('button');
+    expect(rows[0]!.getAttribute('aria-label')).toMatch(/: how it's worked out$/);
+    const row = screen.getByRole('button', { name: 'Party XP 55: open the sources' });
+    expect(row.textContent).toBe('Party XP, 55Shared by the party. Given out back in safety');
+    expect(row.querySelector('.list-row__chevron')).not.toBeNull();
+    fireEvent.click(rows[0]!);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  // Purpose (75-A1): no row while party XP is 0 (nothing waiting, or every line taken out or shared).
+  it('draws no row while party XP is 0', () => {
+    for (const partyXp of [null, party([]), party([xpLine({ removed: true }), xpLine({ sharedIn: 'share-1' })])]) {
+      block({ partyXp });
+      expect(screen.queryByRole('button', { name: /^Party XP/ })).toBeNull();
+      cleanup();
+    }
+  });
+
+  // Purpose (75-A2, lu-3, lu-6): the tap opens the book pop-up: its words, one row a source that holds XP with what fed
+  // it, the sum "All" in bold, the treasure not counted yet, the pack's words and page, and Got it closes it.
+  it('opens the sources as a book pop-up, and Got it closes it', () => {
+    block({ partyXp: party([xpLine({}), xpLine({ what: 'Reed hag', amount: 5 }), xpLine({ source: 'exploration', amount: 20, what: 'The hidden shrine' })], ['Silver chalice']) });
+    fireEvent.click(screen.getByRole('button', { name: 'Party XP 60: open the sources' }));
+    const pop = screen.getByRole('dialog', { name: 'Party XP' });
+    expect(within(pop).getByText('Shared by the party until the GM gives it out, back in a safe place.')).toBeTruthy();
+    const table = within(pop).getByRole('table', { name: 'Party XP by source' });
+    const cells = within(table)
+      .getAllByRole('row')
+      .map((r) => Array.from(r.querySelectorAll('th, td')).map((c) => c.textContent));
+    expect(cells).toEqual([
+      ['Source', 'What', 'XP'],
+      ['Foes', 'Bog lurker, Reed hag', '40'],
+      ['Exploration', 'The hidden shrine', '20'],
+      ['All', '', '60'],
+    ]);
+    expect(table.querySelector('.book-table__marked')?.textContent).toBe('All60');
+    expect(within(pop).getByText('Not counted yet: Silver chalice. Treasure counts once, when it reaches a settlement.')).toBeTruthy();
+    expect(within(pop).getByText(/^Experience is won by those who come home alive/).className).toContain('party-xp__rule');
+    expect(within(pop).getByText(/Fen Almanac, p\. 31/)).toBeTruthy();
+    fireEvent.click(within(pop).getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('dialog', { name: 'Party XP' })).toBeNull();
+  });
+
+  // Purpose (messy data): five-digit XP reads with its comma; no treasure line when nothing waits; no words of the
+  // pack's own when it has none.
+  it('reads 99,999 with its comma, and leaves out the lines it has nothing for', () => {
+    block({ partyXp: { ...party([xpLine({ amount: 99999, what: 'The drowned king of the long reed marches and all his court' })]), rule: [], source: null } });
+    fireEvent.click(screen.getByRole('button', { name: 'Party XP 99,999: open the sources' }));
+    const pop = screen.getByRole('dialog', { name: 'Party XP' });
+    expect(within(pop).getAllByText('99,999')).toHaveLength(2);
+    expect(within(pop).queryByText(/^Not counted yet/)).toBeNull();
+    expect(pop.querySelector('.party-xp__rule')).toBeNull();
   });
 });

@@ -488,6 +488,8 @@ function listWords(words: string[]): string {
 const isObj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 const signedWords = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
+/** XP in a log line: "35 XP", "1,250 XP". */
+const xpWords = (amount: unknown) => `${typeof amount === 'number' ? amount.toLocaleString('en') : '0'} XP`;
 
 /** The facts in `more` and not in `less` (what a tell added, or an Undo took away), "magic" first. */
 function factsBetween(more: unknown, less: unknown): string[] {
@@ -1798,6 +1800,14 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);
+    // Party XP (the level-up loop, LU3; lu-1): every member's line, by what fed it and its XP.
+    case 'xp.addToParty':
+      return by(`added ${xpWords(after.amount)} to party XP (${String(after.what ?? 'XP')})`);
+    case 'xp.editPartyLine':
+      // The log keeps only what changed: the amount, the words, or both.
+      return by(`changed a line of party XP${typeof after.amount === 'number' ? ` to ${xpWords(after.amount)}` : ''}${typeof after.what === 'string' ? ` (${after.what})` : ''}`);
+    case 'xp.removePartyLine':
+      return by('took a line out of party XP');
     case 'check.setRoll':
       return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${String(after.row_text)}`) : by('changed what a hit rolled');
     case 'note.add':
