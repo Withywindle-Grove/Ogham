@@ -115,7 +115,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Started session 1');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(travelRow()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0, pace: 'foot' }));
   expect(await (await travelCard()).findByRole('button', { name: /^Leagues 12 of 12/ })).toBeTruthy();
 
@@ -267,7 +267,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await user.click(dueNow.getByRole('button', { name: 'Miss, Prowlers' }));
   await waitFor(() => expect(live(world.tables.check_results).map((r) => [r.name, r.outcome])).toEqual([['Prowlers', 'miss']]));
   await user.click(await screen.findByRole('button', { name: 'Next day' }));
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 2/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 2/ });
   await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).not.toBeNull());
   expect(clock()).toBe(DAY);
   // S8b: each line of the card is its own item of "Waiting for you": Prowlers is none of them (what "N more" holds
@@ -278,11 +278,11 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   expect(screen.queryByRole('button', { name: /^(Miss|Hit), Prowlers$/ })).toBeNull();
   // The strip has no Undo of its own (st-1): the last day's toast carries it.
   await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).toBeNull());
   expect(clock()).toBe(0);
   await user.click(await screen.findByRole('button', { name: 'Next day' }));
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 2/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 2/ });
   await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).not.toBeNull());
   // S8b: Prowlers is not among what waits ("N more" included); the line is opened in "Waiting for you" to be answered.
   expect(await notWaiting(user, /^Prowlers( ×\d+)?$/)).toBe(true);
@@ -413,7 +413,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // Prowlers doesn't come due twice.
   user = await open(gm, true);
   await user.click(await screen.findByRole('button', { name: 'Next day' }));
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 3/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 3/ });
   await toast('Day 3, Leagues 12, the party arrived at Black Mere');
   // S8b: each line is its own item of "Waiting for you", opened to be read; Prowlers is not among them, what "N more"
   // holds included.
@@ -478,7 +478,7 @@ it("an encounter check by terrain shows the odds of the party's ground", async (
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Started session 1');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.travel_groups)).toHaveLength(1));
   const encounterCheck = async () => {
     await user.click(await quick('Encounter check'));
@@ -520,14 +520,14 @@ it('a night check answered with Encounter check is not due again at Next day', a
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Started session 1');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await user.click(await quick('Make camp'));
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
   await user.click(await quick('Encounter check'));
   await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Prowlers, now' }));
   await waitFor(() => expect(live(world.tables.check_results).map((r) => [r.check_key, r.outcome])).toEqual([['now:check:mode:fen-prowl', 'miss']]));
   await user.click(await screen.findByRole('button', { name: 'Next day' }));
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 2/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 2/ });
   expect(screen.queryByText('The night check first, then Next day again')).toBeNull();
 }, 60000);
 
@@ -547,7 +547,7 @@ it("a midday Encounter check doesn't answer the night check", async () => {
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Started session 1');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await user.click(await quick('Encounter check'));
   await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Prowlers, now' }));
   await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
@@ -582,7 +582,7 @@ it("the time strip follows a move's Undo, and a hit offers the terrain's table",
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Started session 1');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.travel_groups)).toHaveLength(1));
   const encounterCheck = async () => {
     await user.click(await quick('Encounter check'));
@@ -645,7 +645,7 @@ it("a forced march on a day the GM started away from Scene still makes the force
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Started session 1');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(row()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0 }));
   // Day 1: a move beyond the day's points owes 11 tomorrow.
   await user.click(await (await travelCard()).findByRole('button', { name: 'Move…' }));
@@ -703,7 +703,7 @@ it("after Next day tapped away from Scene, a player's travel card shows the new 
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Started session 1');
   await startExpedition(user);
-  await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+  await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(row()).toMatchObject({ day: 0, total: 12, spent: 0 }));
   // Day 1: a move of 5.
   await user.click(await (await travelCard()).findByRole('button', { name: 'Move…' }));

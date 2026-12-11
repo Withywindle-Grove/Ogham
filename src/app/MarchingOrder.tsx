@@ -18,6 +18,9 @@
 // a player) "Front → Rear" shares the title line, one column per rank, front first, and the one to three characters
 // of a rank stacked in its column, each circle with the name and hit points beside it (under it below 600 px). Hold a
 // rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom.
+// In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as three tiles of the right column's grid:
+// the caller (its banner, group 1 only) and "Marching" (Rest and Saved orders as a button group) side by side, then the
+// order itself across.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
@@ -47,7 +50,9 @@ import {
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { groupName, groupOf, type GroupOf } from '../core/partyGroups.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Tile } from '../ui/TileGrid.tsx';
 import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
@@ -87,6 +92,7 @@ export function MarchingOrder({
   footer,
   dark = false,
   player,
+  tiles = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -109,6 +115,11 @@ export function MarchingOrder({
    * by the player's rules, statuses as a player reads them). What the GM may do here stays his.
    */
   player?: string;
+  /**
+   * The players' Scene (la-7; 79-12): the card as tiles of its column's grid, the caller and "Marching" (`footer` and
+   * Saved orders as one group) side by side, then the order across. Only where the ranks run across (not the GM's own).
+   */
+  tiles?: boolean;
 }) {
   const show = useToast();
   const blocked = useBlockedSheet();
@@ -184,15 +195,24 @@ export function MarchingOrder({
     };
   }, [db, user.id, campaign.id]);
 
+  // In tiles (la-7) the card's own box is its tile: across the column, the tile's tint and corner.
+  const inTile = (card: ReactNode) =>
+    tiles ? (
+      <Tile cols={4} phone="full" flush className="players-marching__order">
+        {card}
+      </Tile>
+    ) : (
+      card
+    );
   if (loaded === null) {
-    return (
+    return inTile(
       <section className="marching" aria-label="Marching order">
         <SkeletonRows rows={3} label="Loading the marching order" />
-      </section>
+      </section>,
     );
   }
   if (loaded === 'error') {
-    return (
+    return inTile(
       <section className="marching" aria-labelledby="marching-title">
         <h2 id="marching-title" className="label">
           Marching order
@@ -201,7 +221,7 @@ export function MarchingOrder({
           Couldn't load the marching order. Check your connection and try again.
         </p>
         <StackedButton icon="refresh" label="Try again" onClick={() => reread()} />
-      </section>
+      </section>,
     );
   }
 
@@ -334,21 +354,25 @@ export function MarchingOrder({
     }),
   );
   const titleId = `marching-title-${group}`;
+  const inTiles = tiles && across;
+  const callerBanner = group === 1 && (
+    <CallerBanner
+      db={db}
+      campaignId={campaign.id}
+      people={callers.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }))}
+      caller={caller}
+      open={choosing}
+      onPress={() => (gm ? setChoosing((on) => !on) : blocked.explain("Can't change the caller", 'The GM chooses the caller in this campaign.'))}
+      onClose={() => setChoosing(false)}
+      onChoose={(id) => void chooseCaller(id)}
+    />
+  );
+  // The unrolled scroll (ic-4, S17).
+  const savedButton = <StackedButton icon="scroll-unfurled" label="Saved orders" onClick={() => setSaved(true)} />;
 
-  return (
+  const card = (
     <section className={across ? 'marching marching--across' : 'marching'} aria-labelledby={titleId}>
-      {group === 1 && (
-        <CallerBanner
-          db={db}
-          campaignId={campaign.id}
-          people={callers.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }))}
-          caller={caller}
-          open={choosing}
-          onPress={() => (gm ? setChoosing((on) => !on) : blocked.explain("Can't change the caller", 'The GM chooses the caller in this campaign.'))}
-          onClose={() => setChoosing(false)}
-          onChoose={(id) => void chooseCaller(id)}
-        />
-      )}
+      {!inTiles && callerBanner}
       <div className="marching__head">
         <h2 id={titleId} className="marching__title">
           {title}
@@ -368,8 +392,7 @@ export function MarchingOrder({
             )}
           </span>
         )}
-        {/* The unrolled scroll (ic-4, S17). */}
-        <StackedButton icon="scroll-unfurled" label="Saved orders" onClick={() => setSaved(true)} />
+        {!inTiles && savedButton}
       </div>
       {why && rows.length > 0 && <p className="marching__note">{why}</p>}
       {blocked.sheet}
@@ -441,7 +464,7 @@ export function MarchingOrder({
           {!across && <p className="marching__way">Rear</p>}
         </>
       )}
-      {footer}
+      {!inTiles && footer}
 
       {overview && (
         <CharacterOverview
@@ -507,6 +530,26 @@ export function MarchingOrder({
         />
       )}
     </section>
+  );
+  if (!inTiles) return card;
+  // la-7 (79-12): the caller and "Marching" side by side (each across when alone), then the order across.
+  return (
+    <>
+      {callerBanner && (
+        <Tile look="outlined" cols={2} flush className="players-marching__caller">
+          {callerBanner}
+        </Tile>
+      )}
+      <Tile look="outlined" cols={callerBanner ? 2 : 4} phone={callerBanner ? 'half' : 'full'} label="Marching" className="players-marching__buttons">
+        <ButtonGroup>
+          {footer}
+          {savedButton}
+        </ButtonGroup>
+      </Tile>
+      <Tile cols={4} phone="full" flush className="players-marching__order">
+        {card}
+      </Tile>
+    </>
   );
 }
 

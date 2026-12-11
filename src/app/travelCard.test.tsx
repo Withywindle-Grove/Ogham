@@ -270,7 +270,7 @@ describe('The travel card (M5b step 1)', () => {
     cleanup();
 
     // The GM moves the party on the march's points.
-    const again = await openScene(gm, true, /^The Mustering Field, /);
+    const again = await openScene(gm, true, /^Trekking, /);
     await again.click(await screen.findByRole('button', { name: 'Move…' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
     await again.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: /Bog, 3/ }));
@@ -349,7 +349,7 @@ describe('The travel card (M5b step 1)', () => {
     })();
     cleanup();
 
-    const user = await openScene(gm, true, /^The Mustering Field, /);
+    const user = await openScene(gm, true, /^Trekking, /);
     await card();
     await user.click(await screen.findByRole('button', { name: 'Next day' }));
     await waitFor(() => expect(wearyOn(wren)).toHaveLength(1));
@@ -402,7 +402,7 @@ describe('The travel card (M5b step 1)', () => {
     })();
     cleanup();
 
-    let user = await openScene(gm, true, /^The Mustering Field, /);
+    let user = await openScene(gm, true, /^Trekking, /);
     await card();
     // The strip has no Undo of its own now (st-1): the newest toast carries it.
     const stripUndo = () => screen.getAllByRole('button', { name: 'Undo' }).at(-1)!;
@@ -421,7 +421,7 @@ describe('The travel card (M5b step 1)', () => {
     cleanup();
 
     // Next day again starts the second day afresh: its own points, no forced march.
-    user = await openScene(gm, true, /^The Mustering Field, /);
+    user = await openScene(gm, true, /^Trekking, /);
     await card();
     await user.click(await screen.findByRole('button', { name: 'Next day' }));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1, total: 9, spent: 0, forced: 0 }));
@@ -498,7 +498,7 @@ describe('The travel card (M5b step 1)', () => {
     cleanup();
 
     // No forced march, no camp: Next day applies no rest.
-    let user = await openScene(gm, true, /^The Mustering Field, /);
+    let user = await openScene(gm, true, /^Trekking, /);
     await card();
     await user.click(await screen.findByRole('button', { name: 'Next day' }));
     await waitFor(() => expect(rowOf().day).toBe(1));
@@ -519,7 +519,7 @@ describe('The travel card (M5b step 1)', () => {
     await waitFor(() => expect(world.tables.character_rests.find((r) => r.actor_id === wren)?.chosen_at).not.toBeNull());
     cleanup();
 
-    user = await openScene(gm, true, /^The Mustering Field, /);
+    user = await openScene(gm, true, /^Trekking, /);
     await card();
     await user.click(await screen.findByRole('button', { name: 'Next day' }));
     await waitFor(() => expect(wearyOn(ash)).toHaveLength(1));
@@ -615,7 +615,7 @@ describe('The travel card (M5b step 1)', () => {
     expect(await lostCard.findByText('Rolled 4')).toBeTruthy();
     cleanup();
 
-    await openScene(gm, true, /^The Mustering Field, /);
+    await openScene(gm, true, /^Trekking, /);
     expect(await within(await screen.findByRole('group', { name: 'Lost' })).findByText('Rolled 4')).toBeTruthy();
   });
 });

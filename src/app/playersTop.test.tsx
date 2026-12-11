@@ -6,8 +6,8 @@
 //     weather as its word, never its table (not even the table's name);
 //   * paused, today's words "Session paused, waiting for the GM" stand in the band, the heading has no turn count, and
 //     the facts and the strip stay as they were left (no "Show details" fold);
-//   * before the place is shown to them, the heading names the last place they were shown and the Encounter check is
-//     that place's; a place never shown is never named, and the session line names no region;
+//   * the heading names no place (la-14); before the place is shown to them the Encounter check is the last shown
+//     place's; a place never shown is never named, and the session line names no region;
 //   * the Encounter check is the shown place's own where it stands in (when it's rolled and its chance, never its
 //     table or note), the setting's when the GM switches the place's off, and without its chance when the player's
 //     copy of the rules set doesn't carry it;
@@ -308,6 +308,9 @@ async function openGmViewScene(gm: string) {
 
 const time = () => within(screen.getByRole('region', { name: 'Time' }));
 const facts = async () => within(await screen.findByRole('group', { name: 'Scene facts' }));
+/** Waits until the players' page has taken the facts as its tiles (la-7, #902): the band's own row goes then, so a
+ * fact found before that would be the band's, gone by the tap. */
+const pageFactsIn = () => waitFor(() => expect(document.querySelector('.players-facts')).not.toBeNull());
 const factNamed = async (label: string) => (await facts()).findByRole('button', { name: new RegExp(`^${label}:`) });
 
 describe("the players' top (S15, T9a)", () => {
@@ -376,9 +379,9 @@ describe('paused, for a player (T9b, T9e)', () => {
 });
 
 describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
-  // Purpose: before the place is shown, the heading names no place (none shown yet) and the check is the setting's;
-  // once the jetty is shown, the heading names it as players know it and the check is the harbour's own (on every
-  // move, 2 in 6); moved on to the grotto and not shown it, the heading keeps the jetty and its check.
+  // Purpose: the heading never names a place, shown or not (la-14: the place's card carries it); before the place is
+  // shown the check is the setting's; once the jetty is shown the check is the harbour's own (on every move, 2 in 6);
+  // moved on to the grotto and not shown it, the check stays the jetty's.
   it('names only the places shown, and the check follows the last one shown', async () => {
     const { sam, moveTo } = await table();
     await moveTo(JETTY, false);
@@ -389,13 +392,13 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
 
     await moveTo(JETTY, true);
     await openScene(sam);
-    expect(await screen.findByRole('heading', { name: 'A jetty, turn 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
     cleanup();
 
     await moveTo(GROTTO, false);
     await openScene(sam);
-    expect(await screen.findByRole('heading', { name: 'A jetty, turn 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
     // Nothing unshown is named: not the grotto, not the region (the session line is the session alone), not the
     // jetty's own name, not the check's own name, table or note.
@@ -521,7 +524,7 @@ describe('a new expedition (#883’s review)', () => {
     const { gm, sam, campaign, trip, moveTo, tag } = await table();
     await moveTo(JETTY, true);
     await openScene(sam);
-    expect(await screen.findByRole('heading', { name: 'A jetty, turn 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
     const real = world.db.rpc.bind(world.db);
     // The GM ends that expedition and starts another.
@@ -530,8 +533,9 @@ describe('a new expedition (#883’s review)', () => {
     await real('end_expedition' as never, { expedition: trip, seen_version: Number(row.version) } as never).setHeader('x-grimoire-command', tag('expedition.end'));
     await real('start_expedition' as never, { campaign, mode_id: 'creep' } as never).setHeader('x-grimoire-command', tag('expedition.start'));
     world.signInAs(sam);
-    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' }, { timeout: 3000 })).toBeTruthy();
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
+    // Both expeditions read "Creeping, turn 1" (la-15: the heading never names the place), so wait for the new check.
+    await waitFor(async () => expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6'), { timeout: 3000 });
+    expect(screen.getByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     vi.restoreAllMocks();
   });
 });
@@ -758,6 +762,7 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   it('has the Light button in the GM’s view of the player’s Scene while the light reads', async () => {
     const { gm } = await table({ rules: true, rushlights: true });
     const user = await openGmViewScene(gm);
+    await pageFactsIn();
     await user.click(await factNamed('Light'));
     const pop = await sheet('Light');
     expect(pop.getByRole('button', { name: 'Light' })).toBeTruthy();
@@ -766,6 +771,7 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     const { gm } = await table({ rules: true, rushlights: true });
     lightReadsFail();
     const user = await openGmViewScene(gm);
+    await pageFactsIn();
     await user.click(await factNamed('Light'));
     const pop = await sheet('Light');
     expect(pop.queryByRole('button', { name: 'Light' })).toBeNull();

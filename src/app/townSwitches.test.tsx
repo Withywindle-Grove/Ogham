@@ -114,7 +114,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     const { gm, row } = table();
     const user = await openGm(gm);
     await startIn(user, 'In the quay');
-    await screen.findByRole('heading', { name: /The Mustering Field, day 1/ });
+    await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Out and about today: Off');
     const undo = await toastUndo('Out and about today: On');
     expect(row().out_day).toBe(true);
@@ -130,7 +130,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     const { gm, row } = table();
     const user = await openGm(gm);
     await startIn(user, 'In the quay');
-    await screen.findByRole('heading', { name: /The Mustering Field, day 1/ });
+    await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Active tonight: Off');
     await screen.findByText('Active tonight: On');
     await menuItem(user, 'Out and about today: Off');
@@ -151,7 +151,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     const user = await openGm(gm);
     await startIn(user, 'In the quay');
     // Wait for the band to settle on the new expedition (its Next day button is replaced while it loads).
-    await screen.findByRole('heading', { name: /The Mustering Field, day 1/ });
+    await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await user.click(await screen.findByRole('button', { name: 'Next day' }));
     // S8b: each line of the card is its own item of "Waiting for you", opened to be read (past four, from "N more").
     await waitFor(() => openWaiting(user, 'Gull thieves'));
@@ -171,7 +171,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     const { gm, row } = table();
     const user = await openGm(gm);
     await startIn(user, 'In the quay');
-    await screen.findByRole('heading', { name: /The Mustering Field, day 1/ });
+    await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Out and about today: Off');
     await screen.findByText('Out and about today: On');
     await user.click(screen.getByRole('button', { name: 'Next day' }));
@@ -188,7 +188,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     const { gm, campaign, row } = table();
     const user = await openGm(gm);
     await startIn(user, 'Under the quay');
-    await screen.findByRole('heading', { name: /The Mustering Field, turn 1/ });
+    await screen.findByRole('heading', { name: /Under the quay, turn 1/ });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('button', { name: /Out and about today/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Active tonight/ })).toBeNull();
@@ -197,7 +197,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     world.signInAs(gm);
     await world.db.from('campaigns').update({ active_night: true }).eq('id', campaign).select('id');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: /The Mustering Field, turn 2/ });
+    await screen.findByRole('heading', { name: /Under the quay, turn 2/ });
     await menuItem(user, 'Active tonight: On');
     await waitFor(() => expect(row().active_night).toBe(false));
   });
