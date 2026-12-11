@@ -644,8 +644,8 @@ export function PlayerScreen({
         casting={casting}
         onPortraitSaved={sheetChanged}
         onOpenLog={() => select('log')}
-        // In one column the head keeps its layout (the rings on their own row); the box sits under its line on an
-        // upright tablet, and on a phone under the hit points (72-P1, finding 17), so the head holds none there.
+        // On an upright tablet the box sits under the head's line, the rings bare at its right (Francis, 11 Dec 2026);
+        // on a phone the box has its own row out of the head (79-11, la-5) and the rings their own row under it.
         notices={wide ? undefined : phone ? null : <div className="player-head__notices" ref={setNoticesSlot} />}
         hp={hpShown[0]}
         downAt={downAt}

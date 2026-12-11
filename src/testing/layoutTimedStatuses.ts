@@ -55,3 +55,16 @@ export function exposeTimedEnds(world: FakeWorld, gm: string, back: () => void):
     return moved.ok ? 'ok' : moved.message;
   };
 }
+
+/**
+ * The P1 heads `one` (one status, Lantern-blessed) and `twolong` (two with long names), #878, fix round 4b: an upright
+ * tablet's head draws bare circles at every count.
+ */
+export function addFewStatuses(head: 'one' | 'twolong', status: (id: string, conditionId: string, name: string, extra: Record<string, unknown>) => unknown): void {
+  if (head === 'one') {
+    status('status-p1-blessed', 'lantern-blessed', 'Lantern-blessed', {});
+    return;
+  }
+  status('status-p1-song', 'heartened', 'Heartened by the long beacon song', { ends_at: 999 * TURN, total_seconds: 999 * TURN, unit: 'turn' });
+  status('status-p1-mist', 'mist-dazed', 'Mist-dazed by the drowned lantern lights of the causeway', { ends_at: 4 * TURN, total_seconds: 5 * TURN, unit: 'turn' });
+}

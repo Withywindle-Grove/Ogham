@@ -34,14 +34,17 @@ function nameSeparator(words: string): string {
 /**
  * The Player screen's head (dec-13 C2, ps-5; frames P1 and P2 of december/14, approved ps-9; the portrait at 96 px,
  * page M1, approved 2026-11-19): the larger portrait (its tap the portrait sheet), and the statuses as rings: up to
- * four in view, the rest one tap away ("+N"); a tap on a ring opens that status. With one or two, each ring's name and
- * time sit in words beside it. On a tablet in two columns (`fixed`) the head is the portrait and the rings at its
- * right, one row 96 px tall, so the first row of score boxes at the right can start level with the hit points box (the
- * aligned top); the name, "the" kindred and the title are the bar's. In one column (a phone, a portrait tablet) the
- * bar keeps a name that fits (a cut one leads the head's line instead); beside the portrait the head's first line, `line`, gives the rest ("the Hornkin,
- * Shieldbearer") with the notices box under it. On a tablet held upright the rings stand at the right of the line and
- * the box, bare, in the head's row (Francis, 11 Dec 2026); on a phone they take their own row under the portrait, as
- * tiles with their words (frame M1c; 64-C1).
+ * four in view, the rest one tap away ("+N"); a tap on a ring opens that status.
+ *
+ * On a tablet in two columns (`fixed`) the head is the portrait and the rings at its right, one row 96 px tall, so the
+ * first row of score boxes at the right can start level with the hit points box (the aligned top); the name, "the"
+ * kindred and the title are the bar's. One or two rings carry their name and time in words beside them (frame P2).
+ *
+ * In one column (a phone, a portrait tablet) the bar keeps a name that fits (a cut one leads the head's line instead);
+ * beside the portrait the head's first line, `line`, gives the rest ("the Hornkin, Shieldbearer"), with the notices
+ * box under it. On a tablet held upright the rings stand at the right of the line and the box, in the head's row, bare
+ * circles at every count (Francis, 11 Dec 2026: "Status circles here"); they give way to the box (PlayerScreen.css).
+ * On a phone they take their own row under the portrait, as tiles with their words (frame M1c; 64-C1).
  */
 export function PlayerHead({
   db,
@@ -87,8 +90,8 @@ export function PlayerHead({
 }): ReactNode {
   const column = notices !== undefined;
   // A tablet held upright (one column with the notices box in the head): the rings stand at the right of the line and
-  // the box, in the head's row, bare as in two columns (Francis, 11 Dec 2026, on the 820 px picture: "Status circles
-  // here"). A phone keeps them on their own row under the head, as tiles with their words (64-C1, pp-16).
+  // the box, in the head's row, bare circles at every count, one and two included (Francis, 11 Dec 2026, on the 820 px
+  // picture: "Status circles here"; on 1180, "Statuses here and in circles!"). A phone keeps them on their own row under the head, as tiles with their words (64-C1, pp-16).
   const upright = column && notices !== null;
   const rings = (
     <CharacterStatuses
@@ -100,6 +103,7 @@ export function PlayerHead({
       rings
       inView={phone ? 3 : 4}
       crowded={column && !upright ? 'tile' : 'bare'}
+      few={upright ? 'bare' : 'beside'}
       extra={casting ? (layout) => <CastingStatusView status={casting} ring layout={layout} /> : undefined}
       onOpenLog={onOpenLog}
       hp={{ current: hp, downAt }}

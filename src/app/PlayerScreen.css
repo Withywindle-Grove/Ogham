@@ -130,8 +130,10 @@
 /* The head (dec-13 C2, ps-5; frames P1 and P2; the portrait at 96 px, page M1, approved 2026-11-19): the portrait,
    and at its right the head's line (in one column) and the status rings, 8 px apart. */
 .player-head {
+  --player-head-portrait: 96px;
+
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: var(--player-head-portrait) minmax(0, 1fr);
   gap: var(--space-3);
   align-items: center;
 }
@@ -140,7 +142,7 @@
    GM's card line), when it grows to hold it; so the right column's top (the notices box over the Scores heading) can
    match it and the first row of score boxes start level with the hit points box (the aligned top). */
 .player-head--fixed {
-  block-size: 96px;
+  block-size: var(--player-head-portrait);
 }
 
 /* In one column (frames M1c, M1f): the line and the notices box beside the portrait; on a phone the rings their own
@@ -154,16 +156,30 @@
   min-inline-size: 0;
 }
 
-/* A tablet held upright (Francis, 11 Dec 2026, on the 820 px picture: "Status circles here"): the rings stand at the
-   right of the line and the notices box, in the head's row, bare as in two columns, against the head's right edge.
-   Past four the "+N" ring takes the rest; their column takes at most half the head, and past that (the narrowest
-   upright tablet) the row wraps rather than run over the edge. */
+/* A tablet held upright (Francis, 11 Dec 2026, on the 820 px picture: "Status circles here"; on 1180, "Statuses here
+   and in circles!"): the rings stand at the right of the line and the notices box, in the head's row, bare circles at
+   every count, against the head's right edge; past four the "+N" ring takes the rest. The rings give way to the box:
+   the line-and-box column never narrows below its box (its words are never cut or shrunk), and while the whole row of
+   rings fits beside it they stand there; when it does not (600 px with "No light, Light a torch") the row moves under,
+   inside the head, at its right. A row that wraps, not a grid, so the rings' place follows the room the box leaves. */
 .player-head--upright {
-  grid-template-columns: 96px minmax(0, 1fr) fit-content(50%);
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.player-head--upright > :first-child {
+  flex: none;
+}
+
+.player-head--upright > .player-head__side {
+  flex: 1 1 0;
+  min-inline-size: min-content;
 }
 
 .player-head__rings--beside {
-  grid-column: auto;
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+  max-inline-size: 100%;
 }
 
 .player-head__rings--beside .char-statuses--head .status-ring-row {

@@ -197,7 +197,8 @@ export function StatusRing({ words, label, onOpen, layout = 'tile', ...look }: R
 /**
  * How a ring is laid out: `tile` (the 72 × 88 px tile, the words under the ring); `beside` (the Player screen's head
  * with one or two statuses, dec-13 C2, frame P2: the name and the time left in words at the ring's right); `bare` (the
- * head with three or more, frame P1: the ring alone, its name and time in its label and on the tap).
+ * head with three or more, frame P1, and on a tablet held upright at every count: the ring alone, its name and time in
+ * its label and on the tap).
  */
 export type RingLayout = 'tile' | 'beside' | 'bare';
 

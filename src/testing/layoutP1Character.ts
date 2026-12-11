@@ -11,7 +11,7 @@
 // `timed`: timed statuses (pp-16; layoutTimedStatuses.ts); `saves*`, `acbylevel`, `traits`: bonuses, AC by level, picked
 // traits counted (pp-24, pp-8, pp-14; layoutSaveBonuses.ts); `wards`: pp-17's cap (layoutCapWards.ts). All invented (hard rule 2). Made first; lit by light_light.
 import type { FakeWorld } from './fakeDb.ts';
-import { addTimedStatuses, TIMED_CONDITIONS } from './layoutTimedStatuses.ts';
+import { addTimedStatuses, TIMED_CONDITIONS, addFewStatuses } from './layoutTimedStatuses.ts';
 import { addWards, WARD_ABILITY, WARD_CONDITIONS } from './layoutCapWards.ts';
 import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
 import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
@@ -85,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a)
+  'four', 'messy', 'two', 'one', 'twolong', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -381,7 +381,7 @@ export async function addP1Character(
       started_at: 0, ends_at: null, total_seconds: null, unit: null, secret: false, ended_at: null, end_reason: null, undone: false, version: 1,
       created_at: `2026-11-15T09:10:0${world.tables.character_statuses.length % 10}Z`, ...extra,
     });
-  if (head === 'timed' || head === 'wards') return (head === 'timed' ? addTimedStatuses(status) : addWards(world, campaign, brannoch, status), brannoch);
+  if (head === 'timed' || head === 'wards' || head === 'one' || head === 'twolong') return (head === 'timed' ? addTimedStatuses(status) : head === 'wards' ? addWards(world, campaign, brannoch, status) : addFewStatuses(head, status), brannoch);
   status('status-p1-blessed', 'lantern-blessed', 'Lantern-blessed', {});
   status('status-p1-chilled', 'chilled', 'Chilled', { ends_at: 5 * TURN, total_seconds: 6 * TURN, unit: 'turn' });
   if (head !== 'two') {

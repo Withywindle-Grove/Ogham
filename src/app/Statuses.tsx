@@ -295,6 +295,7 @@ export function CharacterStatuses({
   onOpenLog,
   hp,
   crowded = 'bare',
+  few = 'beside',
 }: {
   db: Db;
   user: CurrentUser;
@@ -319,6 +320,11 @@ export function CharacterStatuses({
    * held sideways, the 96 px head) they stay bare (Francis, 6 Dec, "C": the aligned top, ls-1, is kept).
    */
   crowded?: 'bare' | 'tile';
+  /**
+   * In the head, how one or two are drawn: `beside` (the name and time in words beside the ring, frame P2) or `bare`
+   * (the ring alone, as three or more: a tablet held upright, Francis, 11 Dec 2026, "Status circles here").
+   */
+  few?: 'beside' | 'bare';
   /** Rings drawn before the statuses in the row (the derived casting status); in the head, drawn in the given layout. */
   extra?: ReactNode | ((layout: RingLayout) => ReactNode);
   /** The sheet's log line opens the log (the Player screen's Log); without it the line has no chevron. */
@@ -351,7 +357,7 @@ export function CharacterStatuses({
   if ((book === null || book === 'error') && downNow) {
     return (
       <div className="char-statuses char-statuses--head">
-        <StatusRingRow>{downRing('beside')}</StatusRingRow>
+        <StatusRingRow>{downRing(few)}</StatusRingRow>
       </div>
     );
   }
@@ -510,9 +516,10 @@ export function CharacterStatuses({
     const count = others.length + leading;
     if (count === 0 && !addButton) return null;
     const shown = count <= HEAD_RINGS ? count : Math.min(inView, count);
-    // One or two: the name and time in words beside the ring (P2); three or more: the ring alone (P1), or on their own
-    // row the tile, its name and time left under each ring (64-C1, approved 2026-12-05; story 85 of the loop).
-    const layout: RingLayout = count <= 2 ? 'beside' : crowded;
+    // One or two: the name and time in words beside the ring (P2), or bare as `few` says (a tablet held upright); three
+    // or more: the ring alone (P1), or on their own row the tile, its name and time left under each ring (64-C1,
+    // approved 2026-12-05; story 85 of the loop).
+    const layout: RingLayout = count <= 2 ? few : crowded;
     return (
       <div className="char-statuses char-statuses--head">
         {count > 0 && (

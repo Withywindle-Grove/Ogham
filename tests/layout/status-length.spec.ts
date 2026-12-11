@@ -147,7 +147,11 @@ test.describe("a condition's length, a tablet held upright", () => {
     for (const b of await page.locator('.player-head .status-ring').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
       expect(b.bottom).toBeLessThanOrEqual(hpBox.y + 0.5);
     }
-    await page.screenshot({ path: shot('64-C1-timed-rings-820-light') });
+    // At the right of the notices box.
+    const notices = (await page.locator('.player-head__notices').boundingBox())!;
+    const row = (await page.locator('.player-head .status-ring-row').boundingBox())!;
+    expect(row.x).toBeGreaterThanOrEqual(notices.x + notices.width - 0.5);
+    await page.screenshot({ path: shot('la-r4-timed-rings-820-light') });
     expect(await layoutProblems(page)).toEqual([]);
   });
 });
