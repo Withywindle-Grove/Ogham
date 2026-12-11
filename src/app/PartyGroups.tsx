@@ -60,7 +60,8 @@ import { usePhone } from './useWide.ts';
 import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
-import { activitiesWithRules } from '../modules/expedition/playerActions.ts';
+import { activitiesWithRules, readPlayerActions } from '../modules/expedition/playerActions.ts';
+import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
 import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
@@ -652,6 +653,24 @@ export function PartyGroups({
   // A player whose characters are in more than one group has a card for each: each says whose it is. With one card
   // nothing is added (PL6 draws a split player's own group without its name).
   const cardGroup = (n: number) => (shown.length > 1 ? groupName(n) : null);
+  // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a dungeon mode only, for each of
+  // the player's characters in play; the place's own activities wait for the scene loop's reader (none here yet).
+  const turnParty = !gm && tripMode?.forArea === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
+  const turnActions =
+    turnParty && turnParty.actors.length > 0 ? (
+      <PlayerTurnActions
+        db={db}
+        user={user}
+        campaignId={campaign.id}
+        storeUser={storeUser}
+        actors={turnParty.actors}
+        party={turnParty.party}
+        setting={readPlayerActions(setting?.rulesSets ?? [])}
+        placeActivities={[]}
+        step={stepNowOf(tripMode, expedition, now, units)}
+        placeName={(placeId) => [...scene.values()].find((p) => p?.placeId === placeId && placeLineShows(p))?.name ?? null}
+      />
+    ) : null;
   const playersPageOf = () => (
     <PlayersScenePage
       left={
@@ -689,7 +708,7 @@ export function PartyGroups({
             );
           })}
           {/* The time and the weather side by side, then the player's own light (la-7; 79-12): the band's facts, as tiles. */}
-          <PlayersSceneFacts view={pageFacts} />
+          <PlayersSceneFacts view={pageFacts} turn={turnActions} />
           {/* "In town" (K2, l5b-4; 54-1, 54-7): a card under the town's card, its three tiles the town's actions. */}
           {shown.map((n) =>
             actor && adventure && townsHere.has(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (

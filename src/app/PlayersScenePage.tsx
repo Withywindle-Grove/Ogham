@@ -120,7 +120,7 @@ export function stepFigure(step: string | null, modeName: string): string {
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
 export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
 
-export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null }) {
+export function PlayersSceneFacts({ view, turn = null }: { view: PlayersSceneFactsView | null; turn?: ReactNode }) {
   const claim = view?.claim;
   useLayoutEffect(() => {
     if (!claim) return;
@@ -132,8 +132,8 @@ export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null
   const weather = facts.find((f) => f.id === 'weather');
   const light = facts.find((f) => f.id === 'light');
   const lines = facts.filter((f) => f !== weather && f !== light);
-  const factTile = (f: Fact, cols: 2 | 4, className: string) => (
-    <Tile key={f.id} cols={cols} phone={cols === 4 ? 'full' : 'half'} flush className={`players-facts__fact ${className}`}>
+  const factTile = (f: Fact, cols: 2 | 4, className: string, phone?: 'full') => (
+    <Tile key={f.id} cols={cols} phone={phone ?? (cols === 4 ? 'full' : 'half')} flush className={`players-facts__fact ${className}`}>
       <FactTile fact={f} onOpen={() => onOpen(f.id)} />
     </Tile>
   );
@@ -142,7 +142,9 @@ export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null
   return (
     <div role="group" aria-label="Scene facts" className="players-facts tile-grid">
       {time ? (
-        <Tile cols={weather ? 2 : 4} phone={weather ? 'half' : 'full'} label={time.label} figure={time.figure} className="players-facts__time">
+        <Tile cols={weather ? 2 : 4} phone={turn || !weather ? 'full' : 'half'} label={time.label} figure={time.figure} className="players-facts__time">
+          {/* "What do you do?" under the turn, in a dungeon mode (DT2, sb-1; 82-13 C): the Scene's caller places it. */}
+          {turn}
           {lines.map((f) => (
             <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
               <span className="players-facts__line-label">{f.label}:</span> {f.value}
@@ -153,7 +155,7 @@ export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null
       ) : (
         lines.map((f) => factTile(f, 2, 'players-facts__other'))
       )}
-      {weather && factTile(weather, time ? 2 : 4, 'players-facts__weather')}
+      {weather && factTile(weather, time ? 2 : 4, 'players-facts__weather', turn ? 'full' : undefined)}
       {light && factTile(light, 4, 'players-facts__light')}
     </div>
   );

@@ -195,6 +195,7 @@ import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } fr
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import { metCardParts } from './placeMeet.ts';
 import { shortNameOf } from '../modules/expedition/encounterSequence.ts';
+import { weatherIconOf } from '../modules/expedition/weatherPlay.ts';
 import { EncounterWaitingSource, shownWatch } from './EncounterWaiting.tsx';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
@@ -2384,7 +2385,7 @@ export function SceneTime({
   const bandWeather = () =>
     weatherFact(
       weather.view.kind === 'in'
-        ? { kind: 'in', result: weather.view.weather?.result ?? null, line: weather.view.lines[0] ?? null }
+        ? { kind: 'in', result: weather.view.weather?.result ?? null, line: weather.view.lines[0] ?? null, icon: weatherIconOf(weather.view.weather?.tags ?? [], weather.view.now.tags) }
         : weather.view.kind === 'due' || weather.view.kind === 'waiting' || weather.view.kind === 'unset'
           ? // A player never gets the weather's table, not even its name (wr-1, S15).
             { kind: 'due', table: gm && weather.view.now.tableId ? (tables.get(weather.view.now.tableId)?.name ?? null) : null }
