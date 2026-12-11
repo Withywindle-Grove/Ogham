@@ -60,7 +60,7 @@ async function xpLog(w: ReturnType<typeof setup>): Promise<string[]> {
   const read = await loadLog(w.db, w.camp);
   return (read?.events ?? [])
     .filter((e) => e.type.startsWith('xp.') && !e.revertsEventId)
-    .map((e) => describeEntry({ main: e, events: [e] }, { me: w.gmId, people: none, characters: none, companies: none, fields: none, packs: none, items: none, places: none }));
+    .map((e) => describeEntry({ main: e, events: [e] }, { me: w.gmId, people: none, characters: none, companies: none, fields: none, packs: none, items: none, places: none }, registry));
 }
 
 const standing = async (w: ReturnType<typeof setup>) => partyXpOf((await loadPartyXpLines(w.db, w.camp)) ?? [], xpSourcesOf(SETTING.rulesSets));

@@ -510,9 +510,6 @@ function listWords(words: string[]): string {
 const isObj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 const signedWords = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
-/** XP in a log line: "35 XP", "1,250 XP". */
-const xpWords = (amount: unknown) => `${typeof amount === 'number' ? amount.toLocaleString('en') : '0'} XP`;
-
 /** The facts in `more` and not in `less` (what a tell added, or an Undo took away), "magic" first. */
 function factsBetween(more: unknown, less: unknown): string[] {
   const had = new Set(listOf(less));
@@ -1826,43 +1823,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);
-    // Party XP (the level-up loop, LU3; lu-1): every member's line, by what fed it and its XP.
-    case 'xp.addToParty':
-      return by(`added ${xpWords(after.amount)} to party XP (${String(after.what ?? 'XP')})`);
-    case 'xp.editPartyLine':
-      // The log keeps only what changed: the amount, the words, or both.
-      return by(`changed a line of party XP${typeof after.amount === 'number' ? ` to ${xpWords(after.amount)}` : ''}${typeof after.what === 'string' ? ` (${after.what})` : ''}`);
-    case 'xp.removePartyLine':
-      return by('took a line out of party XP');
-    // The share-out (LU4): who got what, from the records this reader may see (a player, their own characters').
-    case 'xp.shareOut': {
-      const got = entry.events
-        .filter((e) => e.targetTable === 'xp_shares' && e.after && !e.before)
-        .map((e) => {
-          const parts = e.after!.parts as { capKept?: unknown } | null | undefined;
-          // Keep on a capped share (LU5, lu-12): the GM's house rule is said on the line.
-          const kept = typeof parts?.capKept === 'number' && parts.capKept > 0 ? ' kept past the one-level limit' : '';
-          return `${named(names.characters, e.after!.actor_id, 'a character')} +${typeof e.after!.given === 'number' ? e.after!.given.toLocaleString('en') : '0'}${kept}`;
-        });
-      return by(`shared out party XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
-    }
-    // The GM's exception (LU6, lu-28, lu-29): into party XP, its line; to characters, who got what, from the XP each
-    // class gained (the reason is the fiat line's own, under it).
-    case 'xp.give': {
-      if (main.targetTable === 'party_xp_lines') return by(`gave ${xpWords(after.amount)} into party XP`);
-      const xpOf = (row: Record<string, unknown> | null) =>
-        (Array.isArray(row?.classes) ? row.classes : []).reduce((sum: number, c) => sum + (typeof (c as { xp?: unknown })?.xp === 'number' ? (c as { xp: number }).xp : 0), 0);
-      const got = entry.events
-        .filter((e) => e.targetTable === 'actors' && e.before && e.after)
-        .map((e) => `${named(names.characters, e.targetId, 'a character')} +${(xpOf(e.after) - xpOf(e.before)).toLocaleString('en')}`);
-      return by(`gave XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
-    }
-    // A level the GM gave (LU9, lu-28 to lu-30): whose and which, from its given level's row (the reason is the fiat
-    // line's own, under it).
-    case 'level.give': {
-      const given = entry.events.find((e) => e.targetTable === 'given_levels' && e.after && !e.before)?.after;
-      return given ? by(`gave ${named(names.characters, given.actor_id, 'a character')} level ${String(given.level)}`) : by('gave a level');
-    }
     case 'check.setRoll':
       return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${String(after.row_text)}`) : by('changed what a hit rolled');
     case 'note.add':

@@ -199,10 +199,15 @@ export interface LevellingCharacter {
 
 /**
  * level.give (lu-28 to lu-30): the GM gives a character its next level of one class now, with a reason (the log
- * line's too). `gains` raises the XP to the level's start when below: one whole number a class (as xp.give's).
+ * line's too; its sentence says whose level and which, from the given level's row). `gains` raises the XP to the
+ * level's start when below: one whole number a class (as xp.give's).
  */
 export const giveLevel = defineCommand({
   name: 'level.give',
+  describe: (entry, { names, by, named }) => {
+    const given = entry.events.find((e) => e.targetTable === 'given_levels' && e.after && !e.before)?.after;
+    return given ? by(`gave ${named(names.characters, given.actor_id, 'a character')} level ${String(given.level)}`) : by('gave a level');
+  },
   target: (input: { character: LevellingCharacter; classIndex: number; level: number; reason: string; gains: number[] }) => ({ campaignId: input.character.campaignId }),
   allowed: gmOnly,
   fiat: () => true,

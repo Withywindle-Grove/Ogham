@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { describeEntry, groupEntries } from '../core/events.ts';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { playerReads, type LogRecordRow } from './logRecordParts.ts';
+import { XP_GIVE_INTO_PARTY } from './logRecordTableLevelUp.ts';
 import eventsSource from '../core/events.ts?raw';
 
 /**
@@ -67,7 +68,7 @@ describe('the log’s record', () => {
     expect(gaps).toEqual({
       missing: [],
       unknown: [],
-      givenByModule: ['message.send', 'message.close', 'message.read'],
+      givenByModule: ['message.send', 'message.close', 'message.read', 'xp.addToParty', 'xp.editPartyLine', 'xp.removePartyLine', 'xp.shareOut', 'xp.give', 'level.give'],
       inBoth: [],
       fallbacks: 1,
     });
@@ -80,6 +81,13 @@ describe('the log’s record', () => {
     const [entry] = entries;
     expect(entry!.main.type).toBe(label);
     expect(describeEntry(entry!, row.names, registry)).toBe(row.sentence);
+  });
+
+  // Purpose (LU6, lu-29; review of PR 1049, nit 7): xp.give's branch into party XP reads its own sentence, which the
+  // one row a label of the table above cannot hold.
+  it('reads xp.give into party XP', () => {
+    const [entry] = groupEntries(XP_GIVE_INTO_PARTY.events);
+    expect(describeEntry(entry!, XP_GIVE_INTO_PARTY.names, registry)).toBe(XP_GIVE_INTO_PARTY.sentence);
   });
 });
 

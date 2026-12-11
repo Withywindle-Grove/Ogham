@@ -13,6 +13,7 @@
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { Json } from '../../core/database.types.ts';
+import type { LogSentence } from '../../core/events.ts';
 
 /** The three sources every setting has (lu-5); a pack may add its own (lu-6). */
 export const CORE_XP_SOURCES = ['foes', 'treasure', 'gm'] as const;
@@ -128,6 +129,49 @@ interface NewLine {
   from?: PartyXpFrom;
 }
 
+/** An amount of XP in words: "1,200 XP". */
+const xpWords = (amount: unknown) => `${typeof amount === 'number' ? amount.toLocaleString('en') : '0'} XP`;
+
+/** The log line of xp.addToParty (LU3; lu-1): every member's line, by what fed it and its XP. */
+const addSentence: LogSentence = (entry, { by }) => {
+  const after = entry.main.after ?? {};
+  return by(`added ${xpWords(after.amount)} to party XP (${String(after.what ?? 'XP')})`);
+};
+
+/** The log line of xp.editPartyLine: the log keeps only what changed, the amount, the words, or both. */
+const editSentence: LogSentence = (entry, { by }) => {
+  const after = entry.main.after ?? {};
+  return by(`changed a line of party XP${typeof after.amount === 'number' ? ` to ${xpWords(after.amount)}` : ''}${typeof after.what === 'string' ? ` (${after.what})` : ''}`);
+};
+
+/** The log line of the share-out (LU4): who got what, from the records this reader may see (a player, their own characters'). */
+const shareOutSentence: LogSentence = (entry, { names, by, named }) => {
+  const got = entry.events
+    .filter((e) => e.targetTable === 'xp_shares' && e.after && !e.before)
+    .map((e) => {
+      const parts = e.after!.parts as { capKept?: unknown } | null | undefined;
+      // Keep on a capped share (LU5, lu-12): the GM's house rule is said on the line.
+      const kept = typeof parts?.capKept === 'number' && parts.capKept > 0 ? ' kept past the one-level limit' : '';
+      return `${named(names.characters, e.after!.actor_id, 'a character')} +${typeof e.after!.given === 'number' ? e.after!.given.toLocaleString('en') : '0'}${kept}`;
+    });
+  return by(`shared out party XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
+};
+
+/**
+ * The log line of xp.give (LU6, lu-28, lu-29): into party XP, its line; to characters, who got what, from the XP each
+ * class gained (the reason is the fiat line's own, under it).
+ */
+const giveSentence: LogSentence = (entry, { names, by, named }) => {
+  const { main } = entry;
+  if (main.targetTable === 'party_xp_lines') return by(`gave ${xpWords(main.after?.amount)} into party XP`);
+  const xpOf = (row: Record<string, unknown> | null) =>
+    (Array.isArray(row?.classes) ? row.classes : []).reduce((sum: number, c) => sum + (typeof (c as { xp?: unknown })?.xp === 'number' ? (c as { xp: number }).xp : 0), 0);
+  const got = entry.events
+    .filter((e) => e.targetTable === 'actors' && e.before && e.after)
+    .map((e) => `${named(names.characters, e.targetId, 'a character')} +${(xpOf(e.after) - xpOf(e.before)).toLocaleString('en')}`);
+  return by(`gave XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
+};
+
 const addLine = (db: Db, input: NewLine) =>
   firstRow(
     db.rpc('add_party_xp', {
@@ -144,6 +188,7 @@ const addLine = (db: Db, input: NewLine) =>
 /** xp.addToParty: a line of party XP (foes at a fight's or encounter's end, treasure at a settlement, the GM's). */
 export const addToPartyXp = defineCommand({
   name: 'xp.addToParty',
+  describe: addSentence,
   target: (input: NewLine) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   // Its toast's Undo (LU13, the foes' XP at a card's close): the line it made, taken out by the Undo.
@@ -154,6 +199,7 @@ export const addToPartyXp = defineCommand({
 /** xp.editPartyLine: a waiting line's amount and words. Refused once it is shared or taken out. */
 export const editPartyXpLine = defineCommand({
   name: 'xp.editPartyLine',
+  describe: editSentence,
   target: (input: { campaignId: string; lineId: string; amount: number; what: string; seenVersion?: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input, meta) =>
@@ -166,6 +212,7 @@ export const editPartyXpLine = defineCommand({
 /** xp.removePartyLine: a waiting line taken out. It stays, marked; Undo puts it back. */
 export const removePartyXpLine = defineCommand({
   name: 'xp.removePartyLine',
+  describe: (_entry, { by }) => by('took a line out of party XP'),
   target: (input: { campaignId: string; lineId: string; seenVersion?: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input, meta) =>
@@ -183,6 +230,7 @@ export interface ShareInput extends XpGain {
  */
 export const shareOutPartyXp = defineCommand({
   name: 'xp.shareOut',
+  describe: shareOutSentence,
   target: (input: { campaignId: string; lineIds: string[]; shares: ShareInput[] }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   // Its toast's Undo (LU4): the first record it wrote; the Undo takes the whole request back.
@@ -214,6 +262,7 @@ export type GiveXpInput =
  */
 export const giveXp = defineCommand({
   name: 'xp.give',
+  describe: giveSentence,
   target: (input: GiveXpInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   fiat: () => true,
