@@ -3,9 +3,11 @@
 // What it checks, in plain words:
 //   * before a run (65-1, 65-11 A): Start encounter, the horn over its word, takes the card's width on a row of its own
 //     between the picked line and the three buttons, with the accent; Done is plain; a tap opens the first sheet;
-//   * after a run (65-7 A, 65-11 B): the results line in bold ink, "Lurkers surprised, 40 ft, Party first, Neutral", wrapping
-//     inside the card, Again at its end, 44 px, and Done with the accent; with steps skipped (65-7 B), "Both surprised,
-//     Tie";
+//   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the results one a line, the
+//     step's plain name in a column at the left and the result in ink at the right, the unit in full ("40 feet"); Again
+//     on the buttons' row between Reveal… and Done, 44 px, the row one line; Done with the accent; no Message…; with
+//     steps skipped (78-5 D), only Surprise and Initiative; with a 45-letter name (78-5 C), the result wraps under its
+//     own column, inside the card;
 //   * the GM's log (65-8 A, 65-14): the four lines, the reaction's alone with the "Only you" mark, the closed eye and its
 //     words; a player's log (65-8 B, 65-13 B): the three lines with the name in brackets, no reaction;
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
@@ -14,7 +16,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openScene(page: Page, state: 'before' | 'after' | 'skipped', as: 'gm' | 'player' = 'gm') {
+async function openScene(page: Page, state: 'before' | 'after' | 'skipped' | 'long', as: 'gm' | 'player' = 'gm') {
   await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=${as}&placePage=spot&session=running&encounter=${state}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -25,7 +27,27 @@ async function openScene(page: Page, state: 'before' | 'after' | 'skipped', as: 
 }
 
 const card = (page: Page) => page.locator('.waiting-encounter');
-const FULL = 'Lurkers surprised, 40 ft, Party first, Neutral';
+const FULL = ['Surprise: Lurkers surprised', 'Distance: 40 feet', 'Initiative: Party first', 'Reaction: Neutral'];
+
+/** The card's results as "<step>: <result>", one a line. */
+const results = (page: Page) =>
+  card(page)
+    .locator('.waiting-encounter__results dt')
+    .evaluateAll((dts) => dts.map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`));
+
+/** The boxes of the card's results: each name and each result. */
+const resultBoxes = (page: Page) =>
+  card(page)
+    .locator('.waiting-encounter__results dt')
+    .evaluateAll((dts) =>
+      dts.map((dt) => {
+        const box = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), height: Math.round(r.height) };
+        };
+        return { name: box(dt), result: box(dt.nextElementSibling!) };
+      }),
+    );
 
 /** The box of an element, rounded. */
 const box = async (page: Page, selector: string) =>
@@ -73,40 +95,85 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await start.click();
-        await expect(page.getByRole('dialog', { name: /An encounter, 1 of 4/ })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: /Encounter, stage 1 of 4/ })).toBeVisible();
       });
 
-      // Purpose (65-7 A, 65-11 B): after a run the results line stands where Start encounter stood, in bold ink, inside the
-      // card; Again sits at its end, 44 px and 8 px from the words; Done has the accent.
-      test('after: the results line, Again, Done the accent', async ({ page }) => {
+      // Purpose (es-2; 78-4, 78-P4): after a run the results stand where Start encounter stood, one a line, the names in
+      // one column at the left and the results in ink in one column at the right, inside the card; Again sits on the
+      // buttons' row between Reveal… and Done, every button 44 px and on one line; Done has the accent; no Message….
+      test('after: the results one a line, Again beside Done, Done the accent', async ({ page }) => {
         await openScene(page, 'after');
-        const line = card(page).locator('.waiting-encounter__results');
-        await expect(line).toHaveText(FULL);
+        await expect.poll(() => results(page)).toEqual(FULL);
         await expect(card(page).getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
+        await expect(card(page).getByRole('button', { name: /Message/ })).toHaveCount(0);
         await expect(card(page).getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
-        const again = await box(page, '.waiting-encounter .waiting-encounter__picked:has(.waiting-encounter__results) > button');
-        const words = await box(page, '.waiting-encounter__results');
+        const row = await card(page)
+          .locator('.stacked-group > button')
+          .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
+        expect(row.map((b) => b.words)).toEqual(['Reveal…', 'Again', 'Done']);
+        expect(new Set(row.map((b) => b.top)).size).toBe(1);
+        for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
+        // Done is a plain button, its tick beside the word on one line, as tall as Again (78-4, 78-P4; sitting C fix 2).
+        const done = await card(page).getByRole('button', { name: 'Done' }).evaluate((el) => {
+          const tick = el.querySelector('svg')!.getBoundingClientRect();
+          const word = el.querySelector('span')!.getBoundingClientRect();
+          return { stacked: el.classList.contains('stacked-button'), tickRight: tick.right, wordLeft: word.left, tickMid: tick.top + tick.height / 2, wordMid: word.top + word.height / 2 };
+        });
+        expect(done.stacked).toBe(false);
+        expect(done.tickRight).toBeLessThanOrEqual(done.wordLeft + 0.5);
+        expect(Math.abs(done.tickMid - done.wordMid)).toBeLessThan(4);
+        expect(new Set(row.map((b) => b.height)).size).toBe(1);
+        const lines = await resultBoxes(page);
         const whole = await box(page, '.waiting-encounter');
-        expect(again.height).toBeGreaterThanOrEqual(44);
-        expect(again.left).toBeGreaterThanOrEqual(words.right + 8);
-        expect(again.right).toBeLessThanOrEqual(whole.right + 0.5);
-        const ink = await line.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(document.body).color]);
+        expect(new Set(lines.map((l) => l.name.left)).size).toBe(1);
+        expect(new Set(lines.map((l) => l.result.left)).size).toBe(1);
+        for (const l of lines) {
+          expect(l.result.left).toBeGreaterThan(l.name.right);
+          expect(l.result.right).toBeLessThanOrEqual(whole.right + 0.5);
+        }
+        const ink = await card(page)
+          .locator('.waiting-encounter__results dd')
+          .first()
+          .evaluate((el) => [getComputedStyle(el).color, getComputedStyle(document.body).color]);
         expect(ink[0]).toBe(ink[1]);
-        // Bold, as every frame draws it (65-7 A to C, 65-11 B; review of #647, finding 1): the weight token's 700.
-        expect(await line.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('700');
-        await card(page).scrollIntoViewIfNeeded();
-        await page.screenshot({ path: `test-results/layout-screens/encounter-card-after-${size.width}-${scheme}.png` });
+        // The whole card, its buttons' row too: 78-4 and 78-P4 draw the card. On a phone the card is taller than the
+        // screen, so the screen is made taller for the picture alone (the width, and so the layout, unchanged).
+        if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
+        await card(page).screenshot({ path: `test-results/layout-screens/encounter-card-after-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (65-7 B): steps closed by their ✕ are left out of the line.
-      test('skipped: the line says only what was logged', async ({ page }) => {
+      // Purpose (78-5 D): steps closed by their ✕ are left out of the list.
+      test('skipped: the list holds only what was logged', async ({ page }) => {
         await openScene(page, 'skipped');
-        await expect(card(page).locator('.waiting-encounter__results')).toHaveText('Both surprised, Tie');
+        await expect.poll(() => results(page)).toEqual(['Surprise: Both surprised', 'Initiative: Tie']);
         await card(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/encounter-card-skipped-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose (78-5 C): a 45-letter name and a long reaction wrap under their own column, inside the card; the names'
+      // column stays lined up; 0 reads "0 feet".
+      test('long: a 45-letter name wraps under its column', async ({ page }) => {
+        await openScene(page, 'long');
+        await expect.poll(() => results(page)).toEqual([
+          'Surprise: No surprise',
+          'Distance: 0 feet',
+          'Initiative: Bartholomew Reedwater-Finch of the Lower Fens first',
+          'Reaction: Friendly, offers help or company and a seat by the fire',
+        ]);
+        const lines = await resultBoxes(page);
+        const whole = await box(page, '.waiting-encounter');
+        expect(new Set(lines.map((l) => l.result.left)).size).toBe(1);
+        for (const l of lines) expect(l.result.right).toBeLessThanOrEqual(whole.right + 0.5);
+        if (size.width === 375) expect(lines[2]!.result.height).toBeGreaterThan(lines[0]!.result.height);
+        // The whole card, its buttons' row too: 78-4 and 78-P4 draw the card. On a phone the card is taller than the
+        // screen, so the screen is made taller for the picture alone (the width, and so the layout, unchanged).
+        if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
+        await card(page).screenshot({ path: `test-results/layout-screens/encounter-card-long-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
       });
 
       // Purpose (65-8 A, 65-14): the GM's log has the four lines; the reaction's alone carries the "Only you" mark, the
