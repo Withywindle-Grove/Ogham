@@ -48,6 +48,7 @@ import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
+import { callerOf } from './partyCircles.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, SkeletonRows, StackedButton } from '../ui/parts.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
@@ -61,8 +62,7 @@ import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeR
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { CampaignRulesButton, NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
 import { activitiesWithRules } from '../modules/expedition/playerActions.ts';
-import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhereTo.tsx';
-import { stepNowOf } from '../modules/expedition/playersWays.ts';
+import { PlayersMoveOn, usePlayersWaysOn } from './PlayersWhereTo.tsx';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
@@ -88,6 +88,8 @@ interface Loaded {
   /** The campaign's places named or picked before, newest first (the picker's Recently visited). */
   recent: Place[];
   setting: CampaignSetting | null;
+  /** The campaign's settings (sl-1): the caller, for the players' Move on. */
+  settings: Record<string, Json | undefined> | null;
   /** The travel card's view (M5b step 1): the expedition under way in a day-by-day mode with a budget; else null. */
   travel: TravelView | null;
   /** Tonight's camp per group (M5b step 4), for the travel view's day; empty without one. */
@@ -210,6 +212,8 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         townMode: expedition?.mode ?? scene.lastMode ?? null,
         adventure: scene.campaignMode !== 'downtime',
         units: setting ? campaignUnits(settings ?? null, setting.rulesSets) : null,
+        // The campaign's settings: the caller, for the players' Move on (sl-1).
+        settings: settings ?? null,
         placeRules,
         pictures,
       }
@@ -278,7 +282,7 @@ export function PartyGroups({
   const phone = usePhone();
   // A failed read of the players' place rules keeps the last good list (review of #726).
   const placeRules = useLastGoodRules(loaded && loaded !== 'error' ? loaded.placeRules : null);
-  // A player's ways on (P2), read beside the page so "Where to?" comes with it; a failed read keeps the last list.
+  // A player's ways on (P2), read beside the page so Move on's sheet comes with it; a failed read keeps the last list.
   // The GM's own Scene shows every group; in his view as the player, the player's (C15f).
   const gm = isGm(user, campaign.id) && player === undefined;
   const me = player ?? user.id;
@@ -384,7 +388,7 @@ export function PartyGroups({
     );
   }
 
-  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units } = loaded;
+  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings } = loaded;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -654,6 +658,14 @@ export function PartyGroups({
   // A player whose characters are in more than one group has a card for each: each says whose it is. With one card
   // nothing is added (PL6 draws a split player's own group without its name).
   const cardGroup = (n: number) => (shown.length > 1 ? groupName(n) : null);
+  // The players' Move on (sl-1, sl-3; SC2): beside the place's name, or under "Somewhere new" before anything is shown.
+  // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
+  const callerId = callerOf(settings, marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => m.id));
+  const callerRow = marchers.find((m) => m.id === callerId);
+  const moveOnCaller = callerRow ? { id: callerRow.id, name: callerRow.name, ownerUserId: callerRow.ownerUserId } : null;
+  const moveOnOf = (n: number, here: string | null) => (
+    <PlayersMoveOn db={db} user={user} campaignId={campaign.id} read={ways} group={n} here={here} caller={moveOnCaller} viewing={readAs !== undefined} lineAbove={errorLine} />
+  );
   const playersPageOf = () => (
     <PlayersScenePage
       left={
@@ -677,15 +689,13 @@ export function PartyGroups({
                     turns={turns}
                     picture={here.pictureAssetId ? { db, campaignId: campaign.id, assetId: here.pictureAssetId } : null}
                     group={cardGroup(n)}
+                    moveOn={moveOnOf(n, card.here.name || here.name)}
                   >
                     {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the shown description (l5b-3). */}
                     {townsHere.has(n) && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
-                    <PlayersWhereTo read={ways} lineAbove={errorLine} group={n} step={stepNowOf(expedition ? modeById(exploration.modes, expedition.mode) : null, expedition, now, units)} />
                   </PlayersLocationCard>
                 ) : (
-                  <SomewhereNew group={cardGroup(n)}>
-                    <WhereToNoneYet />
-                  </SomewhereNew>
+                  <SomewhereNew group={cardGroup(n)}>{moveOnOf(n, null)}</SomewhereNew>
                 )}
               </Fragment>
             );

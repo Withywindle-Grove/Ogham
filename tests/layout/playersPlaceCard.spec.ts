@@ -157,17 +157,27 @@ for (const size of [
           // sf-10 (PS1, PS3 A; sl-10, sl-11): Knowledge and Area Rules side by side under the name, each word on one line.
           await expectPair(location, ['Knowledge', 'Area Rules']);
           await page.screenshot({ path: `test-results/layout-screens/players-place-card-page-${ways}-${size.width}-${scheme}.png`, fullPage: true });
-          const [nameBox, pictureBox, cardBox] = await Promise.all([location.locator('.players-place__name').boundingBox(), picture.boundingBox(), location.boundingBox()]);
-          // Square, a tap's size, at the card's right padding: level with the name beside it where the head has room
-          // (a tablet), else on the line under the name, still at the right (the head's rule for its buttons, ap-16).
+          const moveOn = location.getByRole('button', { name: 'Move on' });
+          const [nameBox, pictureBox, cardBox, moveBox] = await Promise.all([location.locator('.players-place__name').boundingBox(), picture.boundingBox(), location.boundingBox(), moveOn.boundingBox()]);
+          // Square, a tap's size, then Move on (SC2; 81-1 head: the rule's icons, then Move on, as the GM's head) at the
+          // card's right padding: level with the name beside it where the head has room (a tablet), else on the line
+          // under the name, still at the right (the head's rule for its buttons, ap-16); on a phone Move on takes the
+          // whole width on its own line (81-P1 head).
           expect(Math.abs(pictureBox!.width - pictureBox!.height)).toBeLessThanOrEqual(1);
           expect(pictureBox!.height).toBeGreaterThanOrEqual(44);
+          expect(moveBox!.height).toBeGreaterThanOrEqual(44);
           const inset = await location.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight) + parseFloat(getComputedStyle(el).borderRightWidth));
-          expect(Math.abs(cardBox!.x + cardBox!.width - inset - (pictureBox!.x + pictureBox!.width))).toBeLessThanOrEqual(1);
+          expect(Math.abs(cardBox!.x + cardBox!.width - inset - (moveBox!.x + moveBox!.width))).toBeLessThanOrEqual(1);
           if (size.name === 'tablet') {
-            expect(Math.abs(pictureBox!.y - nameBox!.y)).toBeLessThanOrEqual(1);
-            expect(pictureBox!.x).toBeGreaterThan(nameBox!.x + nameBox!.width - 1);
-          } else expect(pictureBox!.y).toBeGreaterThanOrEqual(nameBox!.y);
+            // At 1024 the left column is too narrow for the name's floor and three buttons: they go under the name,
+            // on one line, Move on last (ap-16).
+            expect(pictureBox!.y).toBeGreaterThanOrEqual(nameBox!.y - 1);
+            expect(Math.abs(pictureBox!.y - moveBox!.y)).toBeLessThanOrEqual(1);
+            expect(moveBox!.x).toBeGreaterThan(pictureBox!.x + pictureBox!.width - 1);
+          } else {
+            expect(pictureBox!.y).toBeGreaterThanOrEqual(nameBox!.y);
+            if (size.name === 'phone') expect(moveBox!.y).toBeGreaterThanOrEqual(pictureBox!.y + pictureBox!.height - 1);
+          }
           // The Area's card: the Area's name, and each known Location's line on one line, cut with an ellipsis.
           const area = right.locator('.players-area');
           await expect(area.getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();

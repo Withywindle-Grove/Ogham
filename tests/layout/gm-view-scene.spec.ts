@@ -3,8 +3,8 @@
 // the review of #36), in a real browser on a phone (375 px) and a tablet held sideways (1180 px), in light and dark.
 // Purposes, in plain words:
 //   1. Scene on Wren in the view (layout.html?as=gm&placePage=spot&ways=1&activities=1&viewScene=1) is the players'
-//      Scene: no title in the top row on a tablet, the band saying whose it is, the jetty's card with "Where to?" and
-//      its ways, Activities, the marching order, and Sam’s waiting request in the prompt slot; no Recently log lines
+//      Scene: no title in the top row on a tablet, the band saying whose it is, the jetty's card with the players'
+//      Move on (#914), Activities, the marching order, and Sam’s waiting request in the prompt slot; no Recently log lines
 //      (⚑ 52, ruled 2026-11-24). No sideways scrolling,
 //      no text under 14 px, no small targets, no serious accessibility problem.
 //   2. The request's Cancel opens "Only Sam can take back this request": the sheet from the foot on a phone, centred on
@@ -70,8 +70,8 @@ for (const size of [
   for (const scheme of ['light', 'dark'] as const) {
     test(`the Scene in the view (${size.name}, ${scheme})`, async ({ page }) => {
       await openScene(page, size.width, size.height, scheme);
-      // The jetty's card with its ways, and Activities: the player's page, not the GM's place page.
-      await expect(page.getByRole('heading', { name: 'Where to?' })).toBeVisible();
+      // The jetty's card with the players' Move on (SC2, #914), and Activities: the player's page, not the GM's place page.
+      await expect(page.locator('.players-move-on').first()).toBeVisible();
       await expect(page.getByRole('region', { name: 'Activities' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
       // No Recently log lines in the view of Sam's Scene (⚑ 52, ruled 2026-11-24).

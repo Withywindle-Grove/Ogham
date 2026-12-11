@@ -4,7 +4,7 @@
 // approved 2026-11-14 (ap-10); set 1's `01-08` and `01-09` (body), approved 2026-11-12.
 //
 // Structure only. Two columns of one width under the top: at the left what the party may do next (the place the
-// party is at; "Where to?" and Activities join it with rows P2 and P6), at the right what there is to read (the map,
+// party is at; Move on at its head (SC2, #914) and Activities with row P6), at the right what there is to read (the map,
 // the place's card, the marching order last). In one column, on a phone, the left column comes first and the right
 // after it, which is PL5's order. What stands in the columns is `PartyGroups`' business: today's parts, until their
 // own rows are built.
@@ -183,7 +183,7 @@ const named = (group: string | null, words: string) => (group ? `${group}: ${wor
 
 /**
  * PL2's left card, before anything of the place is shown: no name, said in one line. `group` names whose card it is,
- * where the page has one for each of a player's groups. `children` stand under the line (PL2's "Where to?", P2).
+ * where the page has one for each of a player's groups. `children` stand under the line (Move on, SC2, #914).
  */
 export function SomewhereNew({ group = null, children }: { group?: string | null; children?: ReactNode }) {
   const over = named(group, 'Where you are');
