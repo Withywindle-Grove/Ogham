@@ -397,6 +397,8 @@ export const removeItem = defineCommand({
 export interface EquipChange {
   lineId: string;
   equipped: boolean;
+  /** The lines a Wield puts away in the same request (fx3-11): shown out of hand with it, and undone with it (#1064). */
+  putAway?: string[];
 }
 export interface AtHandChange {
   lineId: string;
@@ -519,7 +521,10 @@ export const equipItem = defineCommand({
   name: 'inventory.equip',
   target: (input: { line: LineRef; equipped: boolean; putAway?: { id: string; version?: number }[] }) => input.line.carrier,
   allowed: mayChangeCarrier,
-  change: (input) => lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped }),
+  change: (input) => {
+    const putAway = (input.putAway ?? []).map((other) => other.id).filter((id) => id !== input.line.id);
+    return lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
+  },
   wrote: (input) => onLine(input.line.id),
   run: async (db, _user, given, meta): Promise<CommandResult<boolean>> => {
     const input = atSend(given, meta);

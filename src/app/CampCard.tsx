@@ -10,6 +10,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { showUndo, type StoreChange } from '../core/commandQueue.ts';
+import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampEntryKind, type CampStep } from '../modules/expedition/camp.ts';
@@ -136,6 +137,8 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
    */
   const undoNewest = async (type: string, on: ChangeTarget | null | undefined, shownKey?: string) => {
     const shown = shownKey ? showUndo(db, user.id, campaign.id, type, { value: shownKey }) : null;
+    // With no row to undo on, the values shown back fade with the words, as the purse's (PurseSheet's `undo`).
+    if (!on && shown) dropUndo(shown, undoGone(shown) ? null : whyNotUndone({ kind: 'nothing' }));
     const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on, undefined, shown ?? undefined) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });

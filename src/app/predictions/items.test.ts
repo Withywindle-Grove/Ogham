@@ -143,6 +143,18 @@ describe('each tap shown at once on the Scene, and its Undo', () => {
     expect(linesOf(undone(kept, onlyDart, keptShown))).toEqual([lamp, { ...darts, qty: 1 }, sling]);
   });
 
+  it('shows a Wield that puts weapons away with them put away at once, and its Undo puts all back', () => {
+    // Purpose: #1064 (dc-2 with fx3-11): the prediction shows every line the Wield writes, the weapons it puts away
+    // taken out of hand too, and the Undo shown at once brings back what was in hand.
+    const hook = { id: 'hook', name: 'Boat hook', qty: 1, equipped: true, containerLineId: null, version: 3 };
+    const was = scene([lamp, sling, hook]);
+    const wield = equipItem.change!({ line: { id: 'lamp', carrier: wren, version: 4 }, equipped: true, putAway: [{ id: 'sling', version: 7 }, { id: 'hook', version: 3 }] })!;
+    expect(wield.values).toEqual([lineKey('lamp'), lineKey('sling'), lineKey('hook')]);
+    const after = shown(wield, was);
+    expect(linesOf(after)).toEqual([{ ...lamp, equipped: true, containerLineId: null }, { ...sling, equipped: false }, { ...hook, equipped: false }]);
+    expect(linesOf(undone(wield, was, after))).toEqual([lamp, sling, hook]);
+  });
+
   it('leaves a Scene without the line as it is, and an Undo with no Scene read before the tap waits for the database', () => {
     // Purpose: a tap on a line this slice does not hold shows nothing there; with nothing read, nothing is guessed back.
     const change = setItemQty.change!({ line: { id: 'darts', carrier: wren }, qty: 3 })!;
