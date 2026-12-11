@@ -207,7 +207,7 @@ describe('the door pop-up (82-8)', () => {
 //   - A locked door names its key and who in the party carries it, as Move on does (Francis, 11 Dec 2026); a locked
 //     door once open, and a stuck door, say nothing of a key.
 describe('the door pop-up after the review (82-8; Francis, 11 Dec 2026)', () => {
-  it.fails('sets the four actions in two equal columns, and starts the chance line with its die', async () => {
+  it('sets the four actions in two equal columns, and starts the chance line with its die', async () => {
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
@@ -218,7 +218,7 @@ describe('the door pop-up after the review (82-8; Francis, 11 Dec 2026)', () => 
     expect(line?.firstElementChild?.matches('svg[data-die="8"]')).toBe(true);
   }, 30000);
 
-  it.fails('names a locked door\'s key and that no one carries it; an open or stuck door says nothing of a key', async () => {
+  it('names a locked door\'s key and that no one carries it; an open or stuck door says nothing of a key', async () => {
     const t = await table();
     const { unmount } = render(<Page t={t} />);
     const door = await popUp(/A locked door/);
@@ -233,7 +233,7 @@ describe('the door pop-up after the review (82-8; Francis, 11 Dec 2026)', () => 
     expect((await popUp(/A stuck door/)).queryByText(/Opens with the/)).toBeNull();
   }, 30000);
 
-  it.fails('names who in the party carries a locked door\'s key', async () => {
+  it('names who in the party carries a locked door\'s key', async () => {
     const t = await table();
     const wenna = world.addCharacter(t.campaign, 'Wenna', {});
     world.tables.inventory_lines.push({

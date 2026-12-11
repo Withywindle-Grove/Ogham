@@ -3,7 +3,8 @@
 // Not in the gallery: the gallery's pictures are unchanged.
 //   force   82-8: a stuck door between the landing and 3. Chapel, Force it chosen, four characters, its chance on a d8
 //   closed  the same door as it opens: the four actions alone
-//   messy   a long counter, long action names, six characters with long names, Pick the lock with no roll
+//   messy   a long counter, a locked door with a long key name and two carriers, long action names, six characters with
+//           long names, Pick the lock with no roll
 import { doorActionsOf, DOOR_WORDS } from '../modules/expedition/doors.ts';
 import { readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { DoorPopUp } from '../app/DoorPopUp.tsx';
@@ -53,6 +54,7 @@ export function DoorLayoutPage({ state }: { state: string }) {
         onSet={nothing}
         onClose={nothing}
         first={state === 'closed' ? null : messy ? 'pick-lock' : 'force'}
+        lock={messy ? { key: 'Tarnished brass key of the drowned bell-ringer', carriers: 'Orrin Fenwatcher-Hollowmere and Ysolde Marrowgate carry it.' } : null} // words: names
       />
     </main>
   );
