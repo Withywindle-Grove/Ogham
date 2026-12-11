@@ -47,7 +47,7 @@ This spec changes the database once (piece D: one migration, the foes on a card)
 12. As a GM, I want a row whose kinds are all missing to show only the lines, without "Tap the kind that came.", so that the card does not ask for a tap that cannot work.
 12a. As a GM, I want Start encounter to show only once a kind is picked, so that the encounter's steps name the kind that came (mdc-10).
 13. As a GM, I want Reveal…, Again and Done to keep their places and never wait for a pick, so that the card works as before (mdc-1).
-14. As a GM, I want "Add foes…" under a creature's Detail row, so that I can add the foes from the encounter itself.
+14. As a GM, I want "Add foes…" under a creature's Detail row, on a table's card and on a card made at a place, so that I can add the foes from the encounter itself (mdc-11).
 15. As a GM, I want the Add foes sheet to open at its step after picking, so that I do not pick the creature twice.
 16. As a GM, I want "How many" to start at the average of the row's count dice, or at the fixed count, so that one tap adds the usual number.
 17. As a GM, I want the count dice named beside the stepper ("1d6, rolled at the table"), so that I can roll them and set the number.
