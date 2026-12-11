@@ -1,6 +1,7 @@
 // The town screen's pure part (M5b step 6c; ST3; 07 Settlements, st-2, and Downtime's lodgings and lifestyles).
 // Invented rules only.
 import { describe, expect, it } from 'vitest';
+import { isPublic, mapKeyOf, readStoredPlaces } from './townFields.ts';
 import { entryOf, inTownOrder, leftoversOf, packTownPlaces, playerWords, rateWords, readTown, readTownState, shownOf, shownWords, thingsToDoOf, townOverview, townPlaceName, townPlacesOf, withEntry } from './town.ts';
 
 const base = {
@@ -39,6 +40,78 @@ describe('what the setting says about towns (readTown)', () => {
     expect(rateWords('a song', '')).toBe('a song');
     expect(rateWords(3, 'per week')).toBe('3 per week');
     expect(rateWords(null, 'night')).toBe('');
+  });
+});
+
+describe("SM1's fields on a service, a stored place, a public mark and a map's key (#1140)", () => {
+  // Purpose: a service reads its settlement sizes and its fee as a share; a service without them reads as before.
+  it("reads a service's sizes and fee, and leaves them out when absent", () => {
+    const set = {
+      settlement: {
+        services: [
+          { id: 'reed-changer', name: 'Reed changer', kind: 'change', sizes: ['Small town', ' ', 'City'], fee: { share: 3, unit: 'percent' } },
+          { id: 'odd-fee', name: 'Odd fee', kind: 'buy', fee: { share: 3, unit: 'coins' } },
+        ],
+      },
+    };
+    const [changer, odd] = readTown([set])!.services;
+    expect(changer).toEqual({ id: 'reed-changer', name: 'Reed changer', kind: 'change', rate: null, note: '', sizes: ['Small town', 'City'], fee: { share: 3 } });
+    expect(odd).toEqual({ id: 'odd-fee', name: 'Odd fee', kind: 'buy', rate: null, note: '' });
+    expect(readTown([base])!.services[0]).toEqual({ id: 'buy-gear', name: 'Buy gear', kind: 'buy', rate: null, note: 'Rope, lamps and the like.' });
+  });
+
+  // Purpose: a money changer (kind `change`) is a place to go among the others, never a thing to do or a shop.
+  it('lists a money changer as a place to go', () => {
+    const rules = readTown([{ settlement: { services: [{ id: 'reed-changer', name: 'Reed changer', kind: 'change' }] } }]);
+    expect(townPlacesOf(rules)).toEqual([{ key: 'service:reed-changer', name: 'Reed changer', group: 'other', words: 'Other, changes coins', note: '' }]);
+    expect(thingsToDoOf(rules)).toEqual([]);
+  });
+
+  // Purpose: a stored place reads its fee (an amount, or a share with freeAfter) and its rulesRef; the top pack wins.
+  it('reads stored places across the stack', () => {
+    const low = { downtime: { storedPlaces: [{ name: 'Old vault', kind: 'vault' }] } };
+    const top = {
+      downtime: {
+        storedPlaces: [
+          { name: 'Heron strongbox', kind: 'safe', fee: { share: 2, unit: 'percent', freeAfter: 30 }, rulesRef: 'heron-banking' },
+          { name: 'Eel cellar', kind: 'cellar', fee: { sp: 5 } },
+          { name: 'Plain shelf', kind: 'shelf', fee: { share: 1 } },
+          { name: 'Bare hut', kind: 'hut' },
+          { kind: 'no name' },
+        ],
+      },
+    };
+    expect(readStoredPlaces([low])).toEqual([{ name: 'Old vault', kind: 'vault' }]);
+    expect(readStoredPlaces([low, top])).toEqual([
+      { name: 'Heron strongbox', kind: 'safe', fee: { share: 2, freeAfter: 30 }, rulesRef: 'heron-banking' },
+      { name: 'Eel cellar', kind: 'cellar', fee: { amount: '5 sp' } },
+      { name: 'Plain shelf', kind: 'shelf', fee: { share: 1 } },
+      { name: 'Bare hut', kind: 'hut' },
+    ]);
+    expect(readStoredPlaces([{ exploration: {} }])).toEqual([]);
+  });
+
+  // Purpose: a stored place behind an option is read only while its option is on.
+  it("keeps a stored place's option", () => {
+    const set = { downtime: { storedPlaces: [{ name: 'Guild vault', kind: 'vault', option: 'guild-vaults' }] } };
+    expect(readStoredPlaces([set])).toEqual([]);
+    expect(readStoredPlaces([set], { 'guild-vaults': 'on' })).toEqual([{ name: 'Guild vault', kind: 'vault' }]);
+  });
+
+  // Purpose: only `public: true` marks a settlement, its map or a place public; anything else is not public.
+  it('reads the public mark', () => {
+    expect(isPublic({ id: 'reedmouth', public: true })).toBe(true);
+    expect([isPublic({ public: 'yes' }), isPublic({ public: false }), isPublic({}), isPublic(null)]).toEqual([false, false, false, false]);
+  });
+
+  // Purpose: a map's key reads each line with a mark and a name, a number mark as words; none gives an empty key.
+  it("reads a map's key", () => {
+    const map = { id: 'reedmouth-map', type: 'map', key: [{ mark: 1, name: 'The Reed Market' }, { mark: 'A', name: 'Heron gate' }, { mark: '', name: 'No mark' }, { mark: 2 }, 'odd'] };
+    expect(mapKeyOf(map)).toEqual([
+      { mark: '1', name: 'The Reed Market' },
+      { mark: 'A', name: 'Heron gate' },
+    ]);
+    expect([mapKeyOf({ type: 'map' }), mapKeyOf({ key: 'none' }), mapKeyOf(undefined)]).toEqual([[], [], []]);
   });
 });
 
