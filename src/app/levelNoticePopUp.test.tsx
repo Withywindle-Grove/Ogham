@@ -4,7 +4,8 @@
 //   1. A character short of the next level's XP has no notice, and nothing is read for it.
 //   2. With the XP and no gate: "Ready for level 4", its pop-up one line and Level up, which opens the preview (LU11).
 //   3. Held by downtime and training: "Level 4 waits", the needs ticked or not, Rules › opening the rule's words over
-//      the pop-up, the training rule's words and page, and Got it; in downtime, Plan training (which says it comes next).
+//      the pop-up, the training rule's words and page, and Got it; in downtime, Plan training, which
+//      opens the training sheet for the character's own player (LU10) and says why it can't for anyone else.
 //   4. A level the GM gave: "Level 4", the GM's reason, and Level up.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

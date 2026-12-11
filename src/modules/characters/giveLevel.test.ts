@@ -37,7 +37,7 @@ const classXp = (w: ReturnType<typeof setup>) => (w.fake.tables.actors.find((a) 
 async function logLines(w: ReturnType<typeof setup>) {
   const none = new Map<string, string>();
   const names = { me: w.gm.id, people: none, characters: new Map([[w.wren, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none };
-  return groupEntries((await loadLog(w.db, w.camp))!.events).map((entry) => ({ words: describeEntry(entry, names), entry }));
+  return groupEntries((await loadLog(w.db, w.camp))!.events).map((entry) => ({ words: describeEntry(entry, names, registry), entry }));
 }
 
 describe('level.give (LU9, #831)', () => {
