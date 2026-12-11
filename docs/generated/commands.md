@@ -237,3 +237,8 @@ Every change goes through one of these commands, which checks `can(user, command
 | `way.open` | simple | GM: the GM can open a way that waits for an event | Player A: a player can't open a way<br>Outsider: an outsider can't open a way |
 | `weather.correct` | simple | GM: the GM can change today's weather | Player A: a player can't change today's weather |
 | `weather.enter` | simple | Player A: a player can enter the weather roll while players roll it<br>GM: the GM can enter the weather roll instead | Player A: a player can't enter the weather roll when the GM rolls it<br>Outsider: an outsider can't enter the weather roll |
+| `xp.addToParty` | simple | GM: the GM can add a line to party XP | Player A: a player can't add to party XP<br>Outsider: an outsider can't add to party XP |
+| `xp.editPartyLine` | simple | GM: the GM can edit a line of party XP | Player A: a player can't edit a line of party XP |
+| `xp.give` | simple | GM: the GM can give XP into party XP | Player A: a player can't give XP to a character<br>Outsider: an outsider can't give XP into party XP |
+| `xp.removePartyLine` | simple | GM: the GM can take a line out of party XP | Player B: a player can't take a line out of party XP |
+| `xp.shareOut` | simple | GM: the GM can share out party XP | Player A: a player can't share out party XP<br>Outsider: an outsider can't share out party XP |

@@ -42,7 +42,7 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | Split Loot | ✅ | — | Treasurer (from M8) | — (until M8 any player can send the GM a draft; M7b-1) |
 | Undo a Split Loot (if nothing changed since) | ✅ | — | whoever ran it | — |
 | Manage party treasure (Treasury screen) | ✅ | — | Treasurer (from M8) | — |
-| Award XP; edit XP waiting lines | ✅ | — | — | — |
+| Party XP: add, edit and take out a line, share it out, give XP (`xp.addToParty`, `xp.editPartyLine`, `xp.removePartyLine`, `xp.shareOut`, `xp.give`; the level-up loop, LU2) | ✅ | — | — | — (every member reads party XP, lu-1; a player reads their own character's share-out record, lu-10) |
 | Level up (in a Downtime-only campaign during an adventure: Ask the GM, who allows it) | ✅ | ✅ own | — | — |
 | Refresh an ability's uses by hand | ✅ | — | — | — |
 | Restore a character from a file (arrives waiting for approval) | ✅ approves | ✅ | — | — |

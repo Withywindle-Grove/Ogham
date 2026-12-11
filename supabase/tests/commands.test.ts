@@ -8,6 +8,7 @@ import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { setHp } from '../../src/modules/characters/hp.ts';
+import { toPartyXpLine } from '../../src/modules/characters/partyXp.ts';
 import { toClock, toExpedition, toSession } from '../../src/modules/expedition/play.ts';
 import { toCheckResult, toCheckReveal, toReminder } from '../../src/modules/expedition/reminderPlay.ts';
 import { toTablePin } from '../../src/modules/expedition/tablePins.ts';
@@ -157,6 +158,9 @@ beforeAll(async () => {
     async freshWaitingEncounter(campaignId) {
       const hit = await this.freshCheckResult(campaignId);
       return toWaitingEncounter(must(await world.admin.from('waiting_encounters').insert({ campaign_id: campaignId, check_result_id: hit.id }).select().single()));
+    },
+    async freshPartyXpLine(campaignId) {
+      return toPartyXpLine(must(await world.admin.from('party_xp_lines').insert({ campaign_id: campaignId, source: 'foes', amount: 12, what: 'Bog lurker' }).select().single()));
     },
     async freshTravel(group = 1) {
       const expedition = await this.freshExpedition(world.campaignId);

@@ -3413,6 +3413,72 @@ export type Database = {
           },
         ]
       }
+      party_xp_lines: {
+        Row: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_kind: string | null
+          from_ref: string | null
+          id: string
+          removed: boolean
+          shared_in: string | null
+          source: string
+          undone: boolean
+          updated_at: string
+          version: number
+          what: string
+        }
+        Insert: {
+          amount: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          from_kind?: string | null
+          from_ref?: string | null
+          id?: string
+          removed?: boolean
+          shared_in?: string | null
+          source: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          what: string
+        }
+        Update: {
+          amount?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          from_kind?: string | null
+          from_ref?: string | null
+          id?: string
+          removed?: boolean
+          shared_in?: string | null
+          source?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          what?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_xp_lines_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_xp_lines_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       piece_shows: {
         Row: {
           campaign_id: string
@@ -5140,6 +5206,70 @@ export type Database = {
           },
         ]
       }
+      xp_shares: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          given: number
+          id: string
+          parts: Json
+          share_out: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          given: number
+          id?: string
+          parts?: Json
+          share_out: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          given?: number
+          id?: string
+          parts?: Json
+          share_out?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "xp_shares_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "xp_shares_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "xp_shares_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -5178,6 +5308,38 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "camp_entries"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      add_party_xp: {
+        Args: {
+          amount: number
+          campaign: string
+          from_kind?: string
+          from_ref?: string
+          source: string
+          what: string
+        }
+        Returns: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_kind: string | null
+          from_ref: string | null
+          id: string
+          removed: boolean
+          shared_in: string | null
+          source: string
+          undone: boolean
+          updated_at: string
+          version: number
+          what: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "party_xp_lines"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -6145,6 +6307,36 @@ export type Database = {
         }
         Returns: undefined
       }
+      edit_party_xp_line: {
+        Args: {
+          amount: number
+          line: string
+          seen_version?: number
+          what: string
+        }
+        Returns: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_kind: string | null
+          from_ref: string | null
+          id: string
+          removed: boolean
+          shared_in: string | null
+          source: string
+          undone: boolean
+          updated_at: string
+          version: number
+          what: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "party_xp_lines"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       edit_place_piece: {
         Args: { body: string; kind: string; piece: string; seen?: number }
         Returns: {
@@ -6476,6 +6668,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      give_xp: {
+        Args: { campaign: string; gives: Json }
+        Returns: string[]
       }
       groups_meeting: {
         Args: { campaign: string }
@@ -7174,6 +7370,31 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "character_lights"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      remove_party_xp_line: {
+        Args: { line: string; seen_version?: number }
+        Returns: {
+          amount: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_kind: string | null
+          from_ref: string | null
+          id: string
+          removed: boolean
+          shared_in: string | null
+          source: string
+          undone: boolean
+          updated_at: string
+          version: number
+          what: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "party_xp_lines"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -8106,6 +8327,28 @@ export type Database = {
           to: "travel_groups"
           isOneToOne: true
           isSetofReturn: false
+        }
+      }
+      share_out_party_xp: {
+        Args: { campaign: string; lines: string[]; shares: Json }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          given: number
+          id: string
+          parts: Json
+          share_out: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "xp_shares"
+          isOneToOne: false
+          isSetofReturn: true
         }
       }
       shop_stock_default_check: {
