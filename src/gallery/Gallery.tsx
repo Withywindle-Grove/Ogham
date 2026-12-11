@@ -74,6 +74,7 @@ import { CreationGearSpecimens } from './CreationGearSpecimens.tsx';
 import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
+import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
 import { PackStandardSpecimens } from './PackStandardSpecimens.tsx';
@@ -979,6 +980,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (spec adventure-format, #374 T-1, for sitting C): new pictures. */}
       <Section id="source-list" title="A creature printed twice: its list of pages as one source line">
         <SourceListSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (loop 9a, RC-3 #981; page 84, 84-G1): new pictures. */}
+      <Section id="magic-rules" title="Magic rules: the setting's magic chapter, its headings as contents">
+        <MagicRulesSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

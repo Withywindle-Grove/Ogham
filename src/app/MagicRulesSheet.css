@@ -1,0 +1,84 @@
+/* The Magic rules sheet (84-G1; MagicRulesSheet.tsx): the contents at the left, the chosen section at the right in the
+   book format; under 700 px the contents alone, a section opening over them. The chapter's words keep the rule text's
+   own size, as 84-G1 draws them (mt-35's larger reading size is left to the final draft's audit). */
+.magic-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.magic-rules--two {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+.magic-rules__pack + .magic-rules__pack {
+  margin-block-start: var(--space-3);
+}
+
+/* A group's label, the small-capitals label of the Pack's group heads. */
+.magic-rules__pack-name {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  overflow-wrap: anywhere;
+}
+
+.magic-rules__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.magic-rules__entry {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-block-size: var(--tap);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-block-end: var(--row-rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-16);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.magic-rules__entry:active {
+  background: var(--tint);
+}
+
+.magic-rules__entry[aria-current='true'] {
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+}
+
+.magic-rules__section {
+  min-width: 0;
+}
+
+/* The section's name as an entry's in the book format (cef-2): Bitter 700, 24 px, the book label's colour. */
+.magic-rules__name {
+  margin: 0 0 var(--space-2);
+  color: var(--book-label);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.magic-rules__words {
+  font-family: var(--font-book-text);
+  overflow-wrap: anywhere;
+}
+
+.magic-rules__empty {
+  margin: 0;
+}
