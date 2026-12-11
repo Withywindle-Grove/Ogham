@@ -4,6 +4,7 @@ import { CODE_LENGTH, RESEND_SECONDS, codeFromAddress, isCompleteCode, normalize
 import type { Db } from '../core/supabase.ts';
 import { pendingInvite } from './pendingInvite.ts';
 import './SignIn.css';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 // Sign in by email code: enter email → enter the 6-digit code. Matches the approved SignIn design.
 export function SignIn({ db }: { db: Db }) {
@@ -191,17 +192,19 @@ export function SignIn({ db }: { db: Db }) {
         {busy ? 'Signing in…' : 'Sign in'}
       </button>
       <div className="auth__links">
-        <button
-          type="button"
-          className="button-secondary button-secondary--small"
-          aria-busy={busy}
-          onClick={() => (secondsLeft > 0 ? blocked.explain('Wait a moment', 'A new code can be sent when the countdown on the button ends. The last code still works until then.') : void emailMeACode())}
-        >
-          {secondsLeft > 0 ? `Send a new code (${secondsLeft}s)` : 'Send a new code'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={useDifferentEmail}>
-          Use a different email
-        </button>
+        <ButtonGroup>
+          <button
+            type="button"
+            className="button-secondary button-secondary--small"
+            aria-busy={busy}
+            onClick={() => (secondsLeft > 0 ? blocked.explain('Wait a moment', 'A new code can be sent when the countdown on the button ends. The last code still works until then.') : void emailMeACode())}
+          >
+            {secondsLeft > 0 ? `Send a new code (${secondsLeft}s)` : 'Send a new code'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={useDifferentEmail}>
+            Use a different email
+          </button>
+        </ButtonGroup>
       </div>
       {blocked.sheet}
     </form>

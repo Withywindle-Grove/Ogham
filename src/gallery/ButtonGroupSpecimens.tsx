@@ -5,6 +5,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { StackedButton } from '../ui/parts.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
@@ -43,6 +44,17 @@ export function ButtonGroupSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <button type="button" className={small}>+ Piece</button>
           <button type="button" className={small}>+ Picture</button>
           <button type="button" className={small}>Hide all</button>
+        </ButtonGroup>
+      </Specimen>
+      <Specimen name="Stacked buttons take the group's shape: the icon beside the word">
+        <ButtonGroup>
+          <StackedButton icon="open-book" label="What everyone knows" />
+          <StackedButton icon="scales" label="Rules" />
+        </ButtonGroup>
+      </Specimen>
+      <Specimen name="One button left standing keeps its own width">
+        <ButtonGroup>
+          <button type="button" className={small}>All done</button>
         </ButtonGroup>
       </Specimen>
       <Specimen name="Words that don't fit one row: the list, in reading order">

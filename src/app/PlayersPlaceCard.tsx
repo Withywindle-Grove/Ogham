@@ -24,6 +24,7 @@ import { loadShownPlaces } from '../modules/expedition/placePlay.ts';
 import type { PlayersRule } from '../modules/expedition/placeRules.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ListRow, OpenCard, RowList, StackedButton } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
@@ -139,7 +140,8 @@ export function PlayersLocationCard({
 }
 
 /**
- * "What everyone knows" and "Rules" under the place's name (sf-10; page 44, PS1 and PS3 A, approved 2026-11-26): two
+ * "What everyone knows" and "Rules" under the place's name (sf-10; page 44, PS1 and PS3 A, approved 2026-11-26; both
+ * standing, one button group, la-4, page 79, 79-4 G2: the icon beside the word, a list where the two don't fit): two
  * stacked buttons side by side in two halves of the row, the longer word taking its own width where a half is too
  * narrow for it (PS3's fix). Each only when it has something: one left stands alone in the first half (sb4-5); with
  * neither, no row. One shared section, or one rule, opens at once; more open their list. The sheets stand outside the
@@ -155,10 +157,16 @@ function PlayersPair({ here, over, knowledge, rules, turns }: { here: string; ov
   return (
     <>
       {buttons.length > 0 && (
-        <div className={`players-place__pair${buttons.length === 1 ? ' players-place__pair--one' : ''}`}>
-          {buttons.map((b) => (
-            <StackedButton key={b.label} icon={b.icon} label={b.label} aria-haspopup="dialog" onClick={b.onClick} />
-          ))}
+        <div className={`players-place__pair${buttons.length === 1 ? ' players-place__pair--one' : ' players-place__pair--group'}`}>
+          {buttons.length > 1 ? (
+            <ButtonGroup>
+              {buttons.map((b) => (
+                <StackedButton key={b.label} icon={b.icon} label={b.label} aria-haspopup="dialog" onClick={b.onClick} />
+              ))}
+            </ButtonGroup>
+          ) : (
+            buttons.map((b) => <StackedButton key={b.label} icon={b.icon} label={b.label} aria-haspopup="dialog" onClick={b.onClick} />)
+          )}
         </div>
       )}
       {known.sheets}

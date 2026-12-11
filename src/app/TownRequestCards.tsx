@@ -18,6 +18,7 @@ import { percent } from '../modules/library/percent.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StackedButton, StockToggle } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** What the GM's device reads from the pack for a buy or sell request (WaitingForYou, from the campaign's setting). */
 export interface TradeView {
@@ -214,12 +215,14 @@ export function GmStayCard({ request, who, onAnswer }: { request: Request; who: 
       </div>
       <NoteField value={note} onChange={setNote} />
       <div className="pack__actions">
-        <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`, cost.trim())}>
-          Yes
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `Not available: told ${who}`)}>
-          Not available
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`, cost.trim())}>
+            Yes
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `Not available: told ${who}`)}>
+            Not available
+          </button>
+        </ButtonGroup>
       </div>
     </li>
   );
@@ -238,12 +241,14 @@ export function GmTownActivityCard({ request, who, onAnswer }: { request: Reques
       <NoteField value={note} onChange={setNote} />
       <p className="auth__meta">Tell them what comes of it: your note goes with the answer. Money is in words until purses.</p>
       <div className="pack__actions">
-        <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}>
-          Yes
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-          No
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}>
+            Yes
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            No
+          </button>
+        </ButtonGroup>
       </div>
     </li>
   );
@@ -293,12 +298,14 @@ export function PricedAnswerCard({ request, words, onReply, accent = true }: { r
       {note && <p className="request__note">{note}</p>}
       <p className="request__text">{`“${request.text}”`}</p>
       <div className="pack__actions">
-        <button type="button" className="button-secondary" onClick={() => onReply(true)}>
-          {sell ? 'Accept' : 'Buy it'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => onReply(false)}>
-          {sell ? 'Decline' : 'Leave it'}
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => onReply(true)}>
+            {sell ? 'Accept' : 'Buy it'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" onClick={() => onReply(false)}>
+            {sell ? 'Decline' : 'Leave it'}
+          </button>
+        </ButtonGroup>
       </div>
     </article>
   );

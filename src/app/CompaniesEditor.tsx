@@ -14,6 +14,7 @@ import './CompaniesEditor.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { ErrorToast, NoticeToast } from '../ui/ToastHost.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 type Placed = { player: Player; character: PlayerCharacter };
 
@@ -293,12 +294,14 @@ function CompanyForm({
         </p>
       )}
       <div className="companies__form-actions">
-        <button type="submit" className="button-secondary" aria-busy={busy}>
-          {busy ? 'Saving…' : company ? 'Save' : 'Create company'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => onDone()}>
-          Cancel
-        </button>
+        <ButtonGroup>
+          <button type="submit" className="button-secondary" aria-busy={busy}>
+            {busy ? 'Saving…' : company ? 'Save' : 'Create company'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => onDone()}>
+            Cancel
+          </button>
+        </ButtonGroup>
       </div>
     </form>
   );
