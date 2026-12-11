@@ -761,7 +761,7 @@ describe("Edit", () => {
 
   // Purpose (#1050): the GM's Edit shows on each worked-out field's row (attack, movement, a save, the title, a skill)
   // the figure the player's sheet shows, never "Not written yet" while the sheet works it out (nothing typed).
-  it.fails("shows the GM every worked-out figure on its row, as the player's sheet shows it", async () => {
+  it("shows the GM every worked-out figure on its row, as the player's sheet shows it", async () => {
     const { me, gm } = fenWorld();
     await openSheet(me);
     const tile = [...document.querySelectorAll(".sheet__vitals .stat-tile")][1]!;
