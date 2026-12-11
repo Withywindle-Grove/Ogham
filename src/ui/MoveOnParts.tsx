@@ -253,6 +253,20 @@ export function ObstacleBlock({ obstacle }: { obstacle: ObstacleView }) {
   );
 }
 
+/**
+ * A lock's key and who carries it (elb-6 A; 69-10, 69-11 C): "Opens with the **Iron key**. Wren carries it." Move on's
+ * locked step and the door pop-up's locked door (82-8, Francis 11 Dec 2026) say it the same way.
+ */
+export function KeyLine({ keyName, carriers }: { keyName: string; carriers: string | null }) {
+  return (
+    <p className="obstacle-block__words">
+      {`${WAY_WORDS.opensWith} `}
+      <strong>{keyName}</strong>
+      {`.${carriers ? ` ${carriers}` : ''}`}
+    </p>
+  );
+}
+
 function LockedBlock({ obstacle, lock }: { obstacle: ObstacleView; lock: NonNullable<ObstacleView['lock']> }) {
   const heading = WAY_WORDS.lockedHead(obstacle.name ?? null);
   return (
@@ -262,13 +276,7 @@ function LockedBlock({ obstacle, lock }: { obstacle: ObstacleView; lock: NonNull
         <span>{heading}</span>
       </p>
       {obstacle.extra && <p className="obstacle-block__words">{obstacle.extra}</p>}
-      {lock.key && (
-        <p className="obstacle-block__words">
-          {`${WAY_WORDS.opensWith} `}
-          <strong>{lock.key}</strong>
-          {`.${lock.carriers ? ` ${lock.carriers}` : ''}`}
-        </p>
-      )}
+      {lock.key && <KeyLine keyName={lock.key} carriers={lock.carriers} />}
       {lock.note && <p className="obstacle-block__words">{lock.note}</p>}
       {obstacle.note && <p className="obstacle-block__words">{obstacle.note}</p>}
     </div>

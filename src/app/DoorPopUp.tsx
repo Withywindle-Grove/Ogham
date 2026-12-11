@@ -4,7 +4,9 @@
 // door, the first chosen), shows its chance with its die (la-12) or "No roll", and for Force it and Pick the lock asks
 // Opens / Stays shut. Opens keeps the door open and Spike it open spikes it, each at once through `door.setState`,
 // logged, with Undo (hard rule 10); Stays shut and Listen record nothing (the GM tells the story). No accent: the
-// answers are the GM's, as on Move on's "Do they get through?".
+// answers are the GM's, as on Move on's "Do they get through?". The four actions sit in two equal columns and the chance
+// line starts with its die (82-8; review fix round of PR 973). A locked door names its key and who in the party carries
+// it, as Move on's locked step does (Francis, 11 Dec 2026, ⚑ of #950; `KeyLine`, 69-10).
 // Mounted by nothing yet: "Door…" in the GM's Player Actions and the door on the map (spec dungeon-maps) open it; the
 // list "Door…" asks first (82 critique finding 6) has no frame (see #950's pr-text).
 import { useEffect, useRef, useState } from 'react';
@@ -16,9 +18,10 @@ import { readRoute } from '../modules/library/routes.ts';
 import { doorActionsOf, doorStateOf, DOOR_WORDS, loadDoorStates, type DoorAction, type DoorActionId } from '../modules/expedition/doors.ts';
 import { setDoorState, type DoorState } from '../modules/expedition/dungeonTurn.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
-import { loadWayStates } from '../modules/expedition/wayStates.ts';
-import { DiceWords } from '../ui/dice.tsx';
+import { loadKeysHeld, loadWayStates, WAY_WORDS } from '../modules/expedition/wayStates.ts';
+import { dieOf, RollRow } from '../ui/dice.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { KeyLine } from '../ui/MoveOnParts.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
@@ -39,6 +42,7 @@ export function DoorPopUp({
   onClose,
   preview = false,
   first = null,
+  lock = null,
 }: {
   counter: string;
   state: DoorState;
@@ -51,6 +55,8 @@ export function DoorPopUp({
   preview?: boolean;
   /** The action chosen as it opens (the layout page's frames). */
   first?: DoorActionId | null;
+  /** A locked door's key and who carries it ("Wren carries it."); shown only while the door is locked. Null: no key named. */
+  lock?: { key: string; carriers: string | null } | null;
 }) {
   const [chosen, setChosen] = useState<DoorActionId | null>(first);
   const [who, setWho] = useState<string | null>(characters[0] ?? null);
@@ -64,7 +70,8 @@ export function DoorPopUp({
   return (
     <Dialog label={DOOR_WORDS.title(state)} over={counter} onClose={onClose} preview={preview} wide>
       <div className="door-pop">
-        <ButtonRow label="What they do" options={actions.map((a) => ({ value: a.id, label: a.name }))} value={chosen} onChange={choose} />
+        {state === 'locked' && lock && <KeyLine keyName={lock.key} carriers={lock.carriers} />}
+        <ButtonRow label="What they do" options={actions.map((a) => ({ value: a.id, label: a.name }))} value={chosen} onChange={choose} grid />
         {action && (
           <>
             {characters.length > 0 && (
@@ -73,9 +80,9 @@ export function DoorPopUp({
                 <ButtonRow label={DOOR_WORDS.who(action.name)} options={characters.map((c) => ({ value: c, label: c }))} value={who} onChange={setWho} small />
               </>
             )}
-            <p className="door-pop__chance">
-              <DiceWords>{DOOR_WORDS.chance(action.id, action.chance)}</DiceWords>
-            </p>
+            <div className="door-pop__chance">
+              <RollRow die={action.chance?.die ? dieOf(action.chance.die) : null}>{DOOR_WORDS.chance(action.id, action.chance)}</RollRow>
+            </div>
             {action.answers === 'opens' && (
               <ButtonRow
                 label="Does it open?"
@@ -110,6 +117,7 @@ export function DoorWiring({
   there,
   characters,
   actions,
+  groupsHere,
   onClose,
 }: {
   db: Db;
@@ -126,6 +134,8 @@ export function DoorWiring({
   characters: readonly string[];
   /** The setting's common player actions (`readPlayerActions`). */
   actions: readonly PlayerAction[];
+  /** The party's groups at the door: only those in them count as carrying the key (as on Move on). Absent: the whole party. */
+  groupsHere?: ReadonlySet<number>;
   onClose: () => void;
 }) {
   const show = useToast();
@@ -133,6 +143,7 @@ export function DoorWiring({
   // A change in the log (an Undo there, or another device) reads the door again.
   const version = useLogVersion();
   const [state, setState] = useState<DoorState | null>(null);
+  const [lock, setLock] = useState<{ key: string; carriers: string | null } | null>(null);
   const [read, setRead] = useState(0);
   const busy = useRef(false);
 
@@ -147,6 +158,11 @@ export function DoorWiring({
         onClose();
         return;
       }
+      const keyId = found.locked?.keyItemId ?? null;
+      // The key's line is a help, not the door: a key that can't be read, or that no pack names, leaves the line out.
+      const key = keyId ? ((await loadKeysHeld(db, campaignId, packId, [keyId], groupsHere))?.get(keyId) ?? null) : null;
+      if (!live) return;
+      setLock(key?.name ? { key: key.name, carriers: WAY_WORDS.carriers(key.carriers) } : null);
       setState(doorStateOf(found, doors.get(route) ?? null, ways.open.has(route)));
     })();
     return () => {
@@ -180,5 +196,5 @@ export function DoorWiring({
     });
   }
 
-  return <DoorPopUp counter={DOOR_WORDS.between(here, there)} state={state} actions={doorActionsOf(actions)} characters={characters} onSet={(to, who) => void set(to, who)} onClose={onClose} />;
+  return <DoorPopUp counter={DOOR_WORDS.between(here, there)} state={state} actions={doorActionsOf(actions)} characters={characters} lock={lock} onSet={(to, who) => void set(to, who)} onClose={onClose} />;
 }
