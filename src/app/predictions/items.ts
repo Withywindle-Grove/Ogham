@@ -122,7 +122,7 @@ function onOneLine<P extends { lineId: string }>(shown: (payload: P) => StorePre
     version: (change) => {
       const own = lineVersion(change);
       const others = (payload(change) as { putAway?: string[] }).putAway ?? [];
-      // A Wield's put-away: their versions taken at send time from the same read (PR #1076).
+      // A Wield's put-away: their versions taken at send time from the same read (#1064).
       return own && others.length > 0 ? { ...own, versions: versionsOnScene(others) } : own;
     },
     undo: (change, was) => undo(payload(change), was),
