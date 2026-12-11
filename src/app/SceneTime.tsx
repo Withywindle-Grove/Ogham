@@ -34,6 +34,7 @@ import { showUndo, whenQueueEmpty, type StoreChange } from '../core/commandQueue
 import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
+import { addToPartyXp } from '../modules/characters/partyXp.ts';
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
@@ -1497,13 +1498,20 @@ export function SceneTime({
    * "Revealed" tap ("GM's Done ends it", Scene sitting, 27 Nov), so none is left that the GM can no longer reach; the
    * toast's Undo brings back both the card and the reveal, with the same words.
    */
-  async function doneWaiting(card: WaitingCard) {
+  async function doneWaiting(card: WaitingCard, foes?: { amount: number; what: string }) {
     // A card made at a place (EN5) has no hit, and so no reveal.
     const shown = card.hit ? revealOf(card) : null;
     const done = await actOn(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return;
     if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
+    // Add N XP in Foes' XP (LU13, lu-35): the card closed as Done closes it, then one line of party XP, source foes; its
+    // toast's Undo takes the line out, and the card's own log line brings the card back.
+    if (foes) {
+      const added = await actOn(addToPartyXp, { campaignId: campaign.id, source: 'foes', amount: foes.amount, what: foes.what, from: { kind: 'encounter', ref: card.encounter.id } });
+      if (added) show({ text: `Added ${foes.amount.toLocaleString('en')} XP to party XP.`, onUndo: () => void undoNewest('xp.addToParty', added.on) });
+      return;
+    }
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
       onUndo: () => void undoNewest('encounter.start', done.on, taken.length > 0 ? () => void showAgain(taken) : undefined),
@@ -2728,6 +2736,8 @@ export function SceneTime({
                 expedition={endShown}
                 setting={setting}
                 clockNow={clock?.seconds ?? null}
+                // The day the share-out is given, kept on each record for the player's Last share-out (LU13, lu-37).
+                shareWhen={bandDate.words}
                 act={act}
                 actOn={actOn}
                 undoNewest={(type, on) => void undoNewest(type, on)}
@@ -3221,6 +3231,7 @@ export function SceneTime({
                 statBlock={statBlockRef}
                 describe={describeRow}
                 onDone={(card) => void doneWaiting(card)}
+                onAddFoesXp={(card, amount, what) => void doneWaiting(card, { amount, what })}
                 onChange={(card, tap) => void changeRoll(card, tap)}
                 onShow={showWaiting}
                 shownFor={(card) => revealOf(card)?.words ?? null}
@@ -3651,6 +3662,7 @@ function EndSummary({
   expedition,
   setting,
   clockNow,
+  shareWhen,
   act,
   actOn,
   undoNewest,
@@ -3667,6 +3679,8 @@ function EndSummary({
   setting: CampaignSetting | null;
   /** The campaign clock, for the rows' bonus hit points (#716; `bonusHpNow`); null keeps a timed bonus. */
   clockNow: number | null;
+  /** The day in words ("Day 14"), kept on each share-out record (LU13, lu-37). */
+  shareWhen: string;
   act: <I, T, O>(command: Command<I, T, O>, input: I) => Promise<O | null>;
   /** `act` with the row the command changed, and its toast's Undo (Share party XP, LU4). */
   actOn: RunCommand;
@@ -3727,7 +3741,7 @@ function EndSummary({
           {staying}
         </>
       }
-      share={<ShareXpRow db={db} campaignId={campaign.id} setting={setting} safe={expedition.endedSafe} whoWent={expedition.whoWent} run={actOn} undo={undoNewest} />}
+      share={<ShareXpRow db={db} campaignId={campaign.id} setting={setting} safe={expedition.endedSafe} whoWent={expedition.whoWent} when={shareWhen} run={actOn} undo={undoNewest} />}
     >
       {asking && (
         <NightRestSheet

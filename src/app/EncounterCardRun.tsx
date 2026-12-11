@@ -28,6 +28,7 @@ import { stackOrder } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { encounterRulesOf } from './encounterRulesOf.ts';
 import { EncounterRun } from './EncounterRun.tsx';
+import { foesXpAskOf } from './FoesXp.tsx';
 import { encounterPiecesOf, type EncounterCardLoop, type StatBlockRef } from './EncounterWaiting.tsx';
 import { characterFigures } from './fromSetting.ts';
 import { callerOf } from './partyCircles.ts';
@@ -177,7 +178,9 @@ export function EncounterLoop({
     if (pieces.length === 0 || !mode) return null;
     const otherName = otherSideName(pieces);
     const start = () => openRun(card, otherName);
-    return { results: resultsList(answers.filter((a) => a.encounterId === card.encounter.id), order), onStart: start, onAgain: start };
+    const results = resultsList(answers.filter((a) => a.encounterId === card.encounter.id), order);
+    // Foes' XP at Done (LU13, lu-34): once an answer stands and a foe on the card has XP in the pack.
+    return { results, onStart: start, onAgain: start, foes: foesXpAskOf(card, results !== null, tables, setting) };
   };
 
   // Start encounter on a place's card (EN5): once the card made is drawn here, its item opens in "Waiting for you" and

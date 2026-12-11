@@ -6,7 +6,7 @@ import type { CarrierRef } from '../../modules/inventory/inventory.ts';
 import { editCharacter, type CharacterRef } from '../../modules/characters/commands.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
-import { shareOutPartyXp } from '../../modules/characters/partyXp.ts';
+import { addToPartyXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, removeStatus, setStatusTime, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -136,6 +136,8 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     const light = wrenLight(w, { line_id: torch.id, type_id: 'rushlight', name: 'Rushlight', lit_at: 0, burn_seconds: 3600, full_seconds: 3600, consumed: true });
     return { character: wrenForStatus(w), light, option: optionOf(lamp, 'Eel-oil lamp', eelLamp) };
   }),
+  // Foes' XP added at an encounter card's close (LU13, #1090): the line it made; its Undo takes the line out.
+  rowCase("the GM adds the foes' XP to party XP", addToPartyXp, 'gm', (w) => ({ campaignId: w.campaignId, source: 'foes', amount: 70, what: 'Bog lurker ×2', from: { kind: 'encounter', ref: 'encounter-1' } })),
   // Party XP shared out (LU4, #827): the first record it wrote; its Undo takes every character's XP and every line back.
   rowCase('the GM shares party XP out', shareOutPartyXp, 'gm', (w) => {
     Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { classes: [{ classRef: 'lantern-warden', level: 1, xp: 40 }] });

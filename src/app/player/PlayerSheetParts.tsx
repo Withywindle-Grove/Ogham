@@ -6,6 +6,7 @@ import { CharacterSheet, type PinnableRow, type SheetPins, type StoredSheet } fr
 import { BookPopUpScope } from '../../ui/Dialog.tsx';
 import { PlayerDetails } from './PlayerDetails.tsx';
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
+import type { LastShare } from '../useLastShare.ts';
 import { PlayerLevel } from './PlayerLevel.tsx';
 import { PlayerNotices, type NoticesHeld } from './PlayerNotices.tsx';
 import type { HeldRoll } from '../WeatherCard.tsx';
@@ -56,9 +57,12 @@ export function PlayerSheetParts({
   traits,
   stored,
   partyXp = null,
+  lastShare = null,
 }: {
   /** Party XP for the level block's row (LU3, 75-A1); null or absent, no row. */
   partyXp?: PartyXpPart | null;
+  /** The level block's Last share-out row (LU13, 86-C1); null or absent, no row. */
+  lastShare?: LastShare | null;
   /** The sheet's reads from the campaign store (a player's own Player tab, perf P4); left out, it reads its own. */
   stored?: StoredSheet | null | undefined;
   /** The pins (row P3): a pinned ability or trait leaves the foot's rows' lines, and its pop-up ends with Move up and Move down. */
@@ -105,7 +109,7 @@ export function PlayerSheetParts({
           {/* In one column the sheet's "Opening…", or its error with Try again, stands where the saves will be: beside,
               the full sheet's own section says it. */}
           {!beside && slots.saves && createPortal(parts ? parts.saves : status, slots.saves)}
-          {slots.level && createPortal(<PlayerLevel part={parts?.level} partyXp={partyXp} />, slots.level)}
+          {slots.level && createPortal(<PlayerLevel part={parts?.level} partyXp={partyXp} lastShare={lastShare} />, slots.level)}
           {slots.details && createPortal(<PlayerDetails part={parts?.details} characterId={characterId} />, slots.details)}
           {slots.top &&
             createPortal(

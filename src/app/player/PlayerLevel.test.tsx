@@ -4,7 +4,8 @@
 // opens how the level is worked out. Invented names only.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PartyXpLine } from '../../modules/characters/partyXp.ts';
+import type { PartyXpLine, XpShare } from '../../modules/characters/partyXp.ts';
+import { lastShareOf } from '../useLastShare.ts';
 import { partyXpOf, type PartyXpPart } from '../../modules/characters/partyXpRead.ts';
 import { xpSourcesOf } from '../../modules/library/levelUpRules.ts';
 import { ListRow, RowList } from '../../ui/parts.tsx';
@@ -214,5 +215,61 @@ describe('the Party XP row (LU3, 75-A1, A2)', () => {
     expect(within(pop).getAllByText('99,999')).toHaveLength(2);
     expect(within(pop).queryByText(/^Not counted yet/)).toBeNull();
     expect(pop.querySelector('.party-xp__rule')).toBeNull();
+  });
+});
+
+// LU13 (#1090; lu-37; frames 86-C1 to C4, approved 2026-12-11): the Last share-out row under Party XP, and where-from.
+const share = (over: Partial<XpShare> = {}): XpShare => ({
+  id: 's-1',
+  campaignId: 'c',
+  shareOut: 'out-1',
+  actorId: 'wren',
+  given: 77,
+  parts: { sources: [{ source: 'foes', amount: 70 }], bonuses: [{ name: 'Prime requisite', amount: 7 }], capLost: 0, trainingLost: 0, when: 'Day 14, in Brindle' },
+  undone: false,
+  createdAt: '',
+  ...over,
+});
+
+describe('the Last share-out row (LU13, 86-C1 to C4)', () => {
+  // Purpose (86-C1): under Party XP, "Last share-out, +77" with its day and place under it and its chevron; a tap opens
+  // where the share came from (LU5's where-from), the character's own record.
+  it('reads "Last share-out, +N" under Party XP and opens where-from', () => {
+    block({ partyXp: party([xpLine({})]), lastShare: lastShareOf(share(), 'Wren', null) });
+    const rows = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(rows.slice(1)).toEqual(['Party XP 35: open the sources', 'Last share-out, plus 77: where it came from']);
+    const row = screen.getByRole('button', { name: 'Last share-out, plus 77: where it came from' });
+    expect(row.textContent).toBe('Last share-out, +77Day 14, in Brindle');
+    expect(row.querySelector('.list-row__chevron')).not.toBeNull();
+    fireEvent.click(row);
+    const pop = screen.getByRole('dialog', { name: 'Wren’s 77 XP' });
+    expect(within(pop).getByRole('table', { name: 'Wren’s share' })).toBeTruthy();
+    expect(within(pop).getByText('Wren gets')).toBeTruthy();
+  });
+
+  // Purpose (86-C2): with no party XP waiting the Party XP row hides, as built, and Last share-out stays.
+  it('stays while Party XP is 0', () => {
+    block({ partyXp: party([]), lastShare: lastShareOf(share(), 'Wren', null) });
+    expect(screen.queryByRole('button', { name: /^Party XP/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Last share-out, plus 77: where it came from' })).toBeTruthy();
+  });
+
+  // Purpose: no row before the first share-out; a record that kept no day shows the row with no line under it.
+  it('draws no row before the first share-out, and no line for a record with no day', () => {
+    block({ partyXp: party([]), lastShare: null });
+    expect(screen.queryByRole('button', { name: /^Last share-out/ })).toBeNull();
+    cleanup();
+    block({ lastShare: lastShareOf(share({ parts: { sources: [{ source: 'foes', amount: 77 }] } }), 'Wren', null) });
+    expect(screen.getByRole('button', { name: /^Last share-out/ }).querySelector('.list-row__sub')).toBeNull();
+  });
+
+  // Purpose (86-C4, messy data): a seven-digit share and a 45-letter name read whole.
+  it('reads a seven-digit share and a long name whole', () => {
+    const long = 'Bartholomew Reedwater-Finch of the Lower Fens';
+    block({ lastShare: lastShareOf(share({ given: 1248820, parts: { sources: [{ source: 'foes', amount: 1248820 }], when: 'Day 999, in Brindle-under-the-Long-Reed-Marches' } }), long, null) });
+    const row = screen.getByRole('button', { name: 'Last share-out, plus 1,248,820: where it came from' });
+    expect(row.textContent).toBe('Last share-out, +1,248,820Day 999, in Brindle-under-the-Long-Reed-Marches');
+    fireEvent.click(row);
+    expect(screen.getByRole('dialog', { name: `${long}’ 1,248,820 XP` })).toBeTruthy();
   });
 });

@@ -13,7 +13,7 @@ import { describeEntry, groupEntries, loadLog } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { undoLatest } from '../../core/undo.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { addToPartyXp, loadPartyXpLines, shareOutPartyXp } from './partyXp.ts';
+import { addToPartyXp, loadLastShare, loadPartyXpLines, shareOutPartyXp } from './partyXp.ts';
 import { sharesOf, splitOf, type SharePerson } from './split.ts';
 
 const registry = createAppRegistry();
@@ -161,5 +161,40 @@ describe('xp.shareOut (LU4, #827)', () => {
     expect(describeEntry(entries[0]!, { me: w.gmId, people: none, characters: new Map([[w.wren, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none })).toBe(
       'You shared out party XP (Wren +300 kept past the one-level limit).',
     );
+  });
+});
+
+// LU13 (#1090; lu-37, 86-C1 to C4): each record keeps the day it was given out, for the player's Last share-out row.
+describe('the Last share-out record (LU13, #1090)', () => {
+  // Purpose: the share-out keeps its day and place in words on each record, and refuses anything else there, as the
+  // database reads none of the parts.
+  it('keeps the day and place as words, and refuses anything else', async () => {
+    const w = setup();
+    const input = await waiting(w);
+    const bad = await runCommand(registry, w.db, w.gm, shareOutPartyXp, { ...input, shares: input.shares.map((s) => ({ ...s, parts: { ...s.parts, when: 14 as unknown as string } })) });
+    expect(bad.ok).toBe(false);
+    const long = await runCommand(registry, w.db, w.gm, shareOutPartyXp, { ...input, shares: input.shares.map((s) => ({ ...s, parts: { ...s.parts, when: 'x'.repeat(121) } })) });
+    expect(long.ok).toBe(false);
+    expect(w.fake.tables.xp_shares).toHaveLength(0);
+    const done = await runCommand(registry, w.db, w.gm, shareOutPartyXp, { ...input, shares: input.shares.map((s) => ({ ...s, parts: { ...s.parts, when: 'Day 14, in Brindle' } })) });
+    expect(done.ok).toBe(true);
+    expect(w.fake.tables.xp_shares.map((r) => (r.parts as { when?: string }).when)).toEqual(['Day 14, in Brindle', 'Day 14, in Brindle']);
+  });
+
+  // Purpose: the row reads the character's last share not undone: none before the first, the newest after two, the
+  // earlier one once the newest is undone.
+  it('reads the last share not undone', async () => {
+    const w = setup();
+    expect(await loadLastShare(w.db, w.wren)).toBeNull();
+    const first = await waiting(w);
+    await runCommand(registry, w.db, w.gm, shareOutPartyXp, { ...first, shares: first.shares.map((s) => ({ ...s, parts: { ...s.parts, when: 'Day 3' } })) });
+    const second = await waiting(w);
+    // Only the lines still waiting go out the second time.
+    const fresh = second.lineIds.filter((id) => !first.lineIds.includes(id));
+    const done = await runCommand(registry, w.db, w.gm, shareOutPartyXp, { ...second, lineIds: fresh, shares: second.shares.map((s) => ({ ...s, parts: { ...s.parts, when: 'Day 14' } })) });
+    expect(done.ok).toBe(true);
+    expect(await loadLastShare(w.db, w.wren)).toMatchObject({ actorId: w.wren, parts: { when: 'Day 14' } });
+    expect((await undoLatest(registry, w.db, w.gm, w.camp, shareOutPartyXp.name, done.ok ? (done.target ?? null) : null)).kind).toBe('undone');
+    expect(await loadLastShare(w.db, w.wren)).toMatchObject({ actorId: w.wren, parts: { when: 'Day 3' } });
   });
 });
