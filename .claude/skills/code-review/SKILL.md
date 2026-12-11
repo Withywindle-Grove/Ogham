@@ -24,6 +24,10 @@ Before going further, confirm the fixed point resolves (`git rev-parse <fixed-po
 
 **In this repo, a green tip first:** for a pushed branch (a loop's integration branch, a pull request's head), run `npm run tip:green -- <branch>`. Exit 1 (red) or 2 (still running): stop, and report it to the driver; no review starts on a tip CI has not passed, since a red one goes to a fresh worker first. Exit 3: report that the checks could not be read (retro of fixes loop 3, finding 2: the review ran on a tip whose `database` check had been red for 3 hours, and spent an Important finding on it).
 
+**In this repo, the related tests 5 times:** run `npm run test:repeat -- --related <fixed-point>`. A test that fails in any run is an Important finding (a race), with its name and how many runs failed (retro of the device copy loop, finding 3: a race CI passed by luck failed 5 of 15 runs on the reviewed tip).
+
+**In this repo, the comment names its tip:** the review's comment ends with the line `Reviewed: <the full sha of the head reviewed>`, so `npm run review:covers` can tell what came after it (retro of the device copy loop, finding 1a).
+
 ### 2. Identify the spec source
 
 Look for the originating spec, in this order:
