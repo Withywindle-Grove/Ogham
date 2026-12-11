@@ -5,7 +5,10 @@
 //     patch that is the GM's; an open table and an open patch reach them;
 //   * the GM reads every entry;
 //   * a read naming one pack gets that pack's kinds only: a kind found only in another pack lends it nothing;
-//   * the outsider reads nothing.
+//   * the outsider reads nothing;
+//   * SB-3b (migration 20261211230000_sb3b_881_condition_entry_by_entry.sql): a condition is asked about entry by
+//     entry, so a player's library holds exactly the conditions the player's plain select of library_entries holds
+//     (where keep pack gaps KG-2 is applied, a condition with a gmOnly list is the GM's).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -18,6 +21,7 @@ const MAIN_ENTRIES = [
   { kind: 'spell', pack_entry_id: 'sb3-spell-glow', name: 'Reed glow', data: { level: 1 } },
   { kind: 'spell', pack_entry_id: 'sb3-spell-hush', name: 'Fen hush', data: { level: 2 } },
   { kind: 'condition', pack_entry_id: 'sb3-cond-damp', name: 'Damp', data: {} },
+  { kind: 'condition', pack_entry_id: 'sb3-cond-chill', name: 'Bog lurker\'s grip', data: { gmOnly: ['name'], appearsAs: 'Chilled' } },
   { kind: 'npc', pack_entry_id: 'sb3-npc-hobb', name: 'Hobb the Lantern Warden', data: { gmOnly: false } },
   { kind: 'location', pack_entry_id: 'sb3-loc-quay', name: 'The quay', data: {} },
   { kind: 'table', pack_entry_id: 'sb3-table-open', name: 'Quay names', data: { gmOnly: false, die: 'd4', rows: [{ min: 1, max: 4, result: 'Marda' }] } },
@@ -26,7 +30,8 @@ const MAIN_ENTRIES = [
   { kind: 'patch', pack_entry_id: 'sb3-patch-gm', name: 'Glow, secretly', data: { match: { kind: 'spell', ids: ['sb3-spell-glow'] }, change: { gmOnly: { set: ['level'] } } } },
 ];
 const OTHER_ENTRIES = [{ kind: 'lightType', pack_entry_id: 'sb3-light-rush', name: 'Rushlight', data: { turns: 3 } }];
-const PLAYER_SEES = ['sb3-spell-glow', 'sb3-spell-hush', 'sb3-cond-damp', 'sb3-table-open', 'sb3-patch-open'];
+// The conditions a player sees are not listed: they are what the player's plain select sends (conditionsRead).
+const PLAYER_SEES = ['sb3-spell-glow', 'sb3-spell-hush', 'sb3-table-open', 'sb3-patch-open'];
 
 type RawEntry = { kind: string; pack_entry_id: string; name: string; data: Record<string, unknown> };
 
@@ -59,11 +64,32 @@ const libraryAs = async (person: Person, packs?: string[]) => {
   return ((data ?? []) as { pack_id: string; pack_entry_id: string }[]).map((e) => e.pack_entry_id).sort();
 };
 
+// The conditions of the main pack that the person's plain select of library_entries sends (the read rule's answer).
+const conditionsRead = async (person: Person) => {
+  const rows = must(await person.db.from('library_entries').select('pack_entry_id').eq('pack_id', mainPack).eq('kind', 'condition')) as { pack_entry_id: string }[];
+  return rows.map((e) => e.pack_entry_id).sort();
+};
+
+// The conditions of the main pack that the campaign's library sends the person.
+const conditionsOf = async (person: Person) => {
+  const { data, error } = await person.db.rpc('campaign_library', { campaign: world.campaignId, packs: [mainPack] });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as { kind: string; pack_entry_id: string }[]).filter((e) => e.kind === 'condition').map((e) => e.pack_entry_id).sort();
+};
+
 describe('a player\'s library asks about each kind once (SB-3)', () => {
   it('sends a player the kinds players read, an open table and an open patch, and nothing else', async () => {
     // Purpose: the per-kind lookup answers as the per-entry test did: GM-only kinds, a closed table and a GM's patch stay hidden.
-    expect(await libraryAs(world.playerA, [mainPack])).toEqual([...PLAYER_SEES].sort());
-    expect(await libraryAs(world.playerA)).toEqual([...PLAYER_SEES, 'sb3-light-rush'].sort());
+    const conditions = await conditionsRead(world.playerA);
+    expect(conditions).toContain('sb3-cond-damp');
+    expect(await libraryAs(world.playerA, [mainPack])).toEqual([...PLAYER_SEES, ...conditions].sort());
+    expect(await libraryAs(world.playerA)).toEqual([...PLAYER_SEES, ...conditions, 'sb3-light-rush'].sort());
+  });
+
+  it('sends a player exactly the conditions the player\'s plain select of library_entries sends', async () => {
+    // Purpose: for conditions, the campaign's library sends a player exactly the entries that the player's plain select
+    // of library_entries sends: a condition whose answer reads its data (its gmOnly list) is asked about with that data.
+    expect(await conditionsOf(world.playerA)).toEqual(await conditionsRead(world.playerA));
   });
 
   it('sends the GM every entry', async () => {
