@@ -13,7 +13,9 @@
 #   A "ready" added while the opening review still runs cancels it and reviews once, at "ready": one review, not two.
 # - Claude reads only: Read, Grep, Glob, git diff/log and gh pr view/diff. It returns the review as text, and a
 #   separate job (which Claude never runs in) posts it as one comment, updated on each run. When there is no review
-#   (the credit is used up, Claude didn't start), that comment says so and why (2026-11-10).
+#   (the credit is used up, Claude didn't start), that comment says so and why (2026-11-10), and a failing commit
+#   status "automatic review" ("Not run: …") marks the pull request (retro of fixes loop 3, finding 1b: the run read
+#   green, and sitting C and the merge went ahead with no review). A review that runs sets it to success.
 # - Model: Sonnet by default, Opus when the pull request touches supabase/ (the access-rule pass matters most there).
 # - It is not a required check and every job may fail without failing anything else: findings never block a merge on
 #   their own. Branch protection and Francis do. Paid from ANTHROPIC_API_KEY (monthly cap set in the Anthropic console).
@@ -183,3 +185,38 @@ jobs:
             } > review.md
           fi
           bash .review-tools/.github/scripts/pr-comment.sh "${{ github.event.pull_request.number }}" grimoire-review review.md
+
+  # A commit status on the pull request's head (retro of fixes loop 3, finding 1b): failing "automatic review" when no
+  # review came back (the credit ran out, Claude stopped, the job timed out), so the pull request no longer reads all
+  # green while the "didn't run" comment waits unread; success when it ran, which also clears an earlier failure on the
+  # same commit. The review job may fail without failing the run (continue-on-error), so the run stays green: this
+  # status is what shows it. Not a required check: Francis and the driver read it (`.claude/agents/driver.md`, Review
+  # and merge). !cancelled(): a newer run that cancelled this one posts its own.
+  status:
+    needs: [pick, review]
+    if: ${{ !cancelled() && needs.pick.result == 'success' }}
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      statuses: write
+    steps:
+      - name: Say whether the review ran
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ needs.review.outputs.result }}
+          PROBLEM: ${{ needs.review.outputs.problem }}
+          REVIEW_JOB: ${{ needs.review.result }}
+        run: |
+          if [ -n "$RESULT" ]; then
+            state=success
+            why="Ran: its comment is on the pull request."
+          else
+            state=failure
+            why="Not run: ${PROBLEM:-the review job ended with no review ($REVIEW_JOB).}"
+          fi
+          # A status description holds at most 140 characters.
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" -f context="automatic review" \
+            -f description="${why:0:140}" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          echo "automatic review: $state. $why" | tee -a "$GITHUB_STEP_SUMMARY"
