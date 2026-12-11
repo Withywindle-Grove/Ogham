@@ -15,6 +15,7 @@ const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];
 
 /** Sections whose pictures are not approved yet, each with its one-line reason. Remove a line when they land. */
 const WAITING = {
+  'magic-rules': 'loop 9a, RC-3 #981: a new section (84-G1); its pictures land from CI with the spec\'s layout run',
 };
 
 const sectionIds = [...readFileSync(GALLERY, 'utf8').matchAll(/<Section\s+id="([^"]+)"/g)].map((match) => match[1]);
