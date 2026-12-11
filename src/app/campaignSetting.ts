@@ -40,7 +40,7 @@ export interface PacksAndEntries {
  * A read of the rows. `controller` aborts it when a newer read replaces it; its screens then get the newer read's
  * answer (`replacedBy`), never nothing.
  */
-type RowsRead = { promise: Promise<PacksAndEntries | null>; controller: AbortController; replacedBy?: RowsRead };
+type RowsRead = { promise: Promise<PacksAndEntries | null>; controller: AbortController; replacedBy?: RowsRead; replaced: boolean };
 const keptRows = new Map<string, RowsRead>();
 // At most one read of a campaign's rows out per person and campaign (performance review 2026-12-06; SB-2, #880): the
 // read still out, kept here through a forget until it ends. A forget means the rules changed, so a read asked after it
@@ -49,6 +49,25 @@ const keptRows = new Map<string, RowsRead>();
 // performance review it ran beside it: the live project's log showed 15 downloads of the library in 28 seconds from
 // one device, 8 of them at once.
 const runningRows = new Map<string, RowsRead>();
+// A storm of forgets (the GM changing the rules line by line; review of PR 906, finding 2): an aborted read frees the
+// device, but the database likely still runs it. So only the first replacement starts at once (#815); a read that
+// replaces a replacement still out first waits this settle, and a forget meanwhile replaces it before it is sent. A
+// storm costs its first read and its last (docs/09-new/sb-review-rules-read-storm.md).
+const STORM_SETTLE_MS = 500;
+
+/** Resolves after `ms`, or at once when the signal aborts. */
+const settle = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((done) => {
+    const timer = setTimeout(done, ms);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        done();
+      },
+      { once: true },
+    );
+  });
 
 /** What a read that was replaced answers before it hands over to its replacement. */
 const ABORTED = Symbol('aborted');
@@ -118,11 +137,15 @@ export async function loadCampaignPacksAndEntries(db: Db, userId: string | null,
   const key = `${userId}:${campaignId}`;
   let read = keptRows.get(key);
   if (!read) {
-    // After the rules were forgotten while a read was still out: that read is aborted, and this one starts at once.
+    // After the rules were forgotten while a read was still out: that read is aborted, and this one starts at once,
+    // unless the read it replaces itself replaced one (a storm): then it starts after the settle.
     const before = runningRows.get(key);
     const controller = new AbortController();
-    const mine: RowsRead = { controller, promise: Promise.resolve(null) };
-    mine.promise = readThroughStore(db, userId, campaignId, controller.signal).then((rows) => (rows === ABORTED ? (mine.replacedBy?.promise ?? null) : rows));
+    const mine: RowsRead = { controller, promise: Promise.resolve(null), replaced: before !== undefined };
+    const start = before?.replaced ? settle(STORM_SETTLE_MS, controller.signal) : Promise.resolve();
+    mine.promise = start
+      .then(() => (controller.signal.aborted ? ABORTED : readThroughStore(db, userId, campaignId, controller.signal)))
+      .then((rows) => (rows === ABORTED ? (mine.replacedBy?.promise ?? null) : rows));
     if (before) {
       before.replacedBy = mine;
       before.controller.abort();
@@ -177,7 +200,9 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
     const calendarRows = needsCalendarRows(rows.packs, rows.entries) ? (rows.calendarRows ?? (await loadCalendarRows(db, campaignId))) : [];
     if (!calendarRows) return null;
     if (rows.seenRev !== undefined) stamps.set(loading, stampOf(rows.packs, rows.seenRev, settings));
-    void storeCampaignExtras(userId, campaignId, { settings: settings ?? null, calendarRows });
+    // Replaced meanwhile (a forget, then a newer read): this read's settings are from before the change, and the newer
+    // read stores its own (review of PR 906, finding 7).
+    if (kept.get(key) === loading) void storeCampaignExtras(userId, campaignId, { settings: settings ?? null, calendarRows });
     const withCalendars = withCalendarRows(rows.packs, rows.entries, calendarRows);
     return settingInPlay(withCalendars.packs, withCalendars.entries, settings ?? null);
   });

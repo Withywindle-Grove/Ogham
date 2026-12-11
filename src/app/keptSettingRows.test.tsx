@@ -12,6 +12,8 @@ import { CampaignLog } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { forgetCampaignSetting, loadCampaignPacksAndEntries, loadCampaignSetting } from './campaignSetting.ts';
 import { GmReference } from './GmReference.tsx';
+import { readStoredCampaign, storeSettled, usePackStore } from './packCache.ts';
+import { memoryPackStore } from '../testing/memoryPackStore.ts';
 import { CampaignRules } from './RulesBrowser.tsx';
 import { SettingRules } from './SettingRules.tsx';
 
@@ -278,6 +280,32 @@ describe('the kept setting rules', () => {
     expect(Date.now() - asked).toBeLessThan(1000);
     expect(aborted).toBe(1);
     expect((await hung)?.entries).toHaveLength(2);
+  });
+
+  // Purpose (review of PR 906, finding 7): on a device with a store, when a newer read replaces an older one, the older
+  // read's settings (read before the change) are not stored over the newer read's: the newer read's settings are kept.
+  it("on a device with a store, the newer read's settings are the ones kept", async () => {
+    const user = await signedIn();
+    const reader = `${user.id}-kept-extras`;
+    usePackStore(memoryPackStore());
+    try {
+      entriesSlow = true;
+      const row = world.tables.campaigns.find((c) => c.id === campaignId);
+      if (!row) throw new Error('no campaign');
+      row.settings = { marker: 'old' };
+      const older = loadCampaignSetting(world.db, reader, campaignId);
+      await waitFor(() => expect(entryReads).toBe(1), { interval: 1 });
+      row.settings = { marker: 'new' };
+      forgetCampaignSetting(campaignId);
+      const newer = loadCampaignSetting(world.db, reader, campaignId);
+      await Promise.all([older, newer]);
+      await storeSettled();
+      // The store was used at all: without one the older read stores nothing, and the test would prove nothing.
+      expect(await readStoredCampaign(reader, campaignId)).toBeDefined();
+      expect((await readStoredCampaign(reader, campaignId))?.settings).toEqual({ marker: 'new' });
+    } finally {
+      usePackStore(null);
+    }
   });
 
   // Purpose: a read that fails, with no copy stored on the device, gives nothing and is not kept: the next screen tries again.
