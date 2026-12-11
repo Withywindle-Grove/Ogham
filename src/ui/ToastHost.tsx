@@ -18,8 +18,6 @@ export interface ToastRequest {
   warning?: string;
   /** A plain second line under the words: the split after damage (pp-33, page 66, "4 from bonus HP, 2 from HP"). */
   detail?: string;
-  /** The **icon Undo** variant: Undo as a small stacked button, the turned-back arrow above the word (the stash's Take, ⚑ 6). */
-  undoIcon?: boolean;
   /** Drawn in the book's faces (`.book-faces`): set for every toast shown from inside `BookToasts` (the Pack tab, K29). */
   book?: boolean;
 }
@@ -263,7 +261,6 @@ export function ToastHost({ children }: { children: ReactNode }) {
             detail={current.detail}
             warning={current.warning}
             error={current.error}
-            undoIcon={current.undoIcon}
             onDone={done}
             onUndo={
               current.onUndo

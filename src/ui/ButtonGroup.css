@@ -23,6 +23,11 @@
   overflow: hidden;
 }
 
+/* An icon keeps its drawn size: the words overflow instead, so the measure sees the cut and the list comes. */
+.button-group > * > svg {
+  flex: none;
+}
+
 .button-group--list {
   grid-auto-flow: row;
   grid-template-columns: minmax(0, 1fr);
@@ -68,4 +73,11 @@
    own width at the row's start. */
 .button-group:has(> :only-child) {
   display: flex;
+}
+
+/* Its words wrap rather than run past the row's edge on a narrow tile. */
+.button-group:has(> :only-child) > * {
+  flex: 0 1 auto;
+  max-inline-size: 100%;
+  white-space: normal;
 }

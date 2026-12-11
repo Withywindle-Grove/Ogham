@@ -940,7 +940,7 @@ function PackTab({
       onChanged?.();
       const said = takeToast(taker.name, line, qty, loadOf(taker, fresh ?? loaded));
       // Undo with the turned-back arrow above the word (⚑ 6, ruled 24 Nov).
-      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: undoTake(answeredRow(done)) });
+      show({ text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: undoTake(answeredRow(done)) });
     };
     /**
      * Take on the store, shown at once (perf P7b; pa-4; frame 71-A3): the stash's line drops at once and the toast says
@@ -954,7 +954,7 @@ function PackTab({
       const said = takeToast(taker.name, line, qty, loadOf(taker, after));
       const tap = runCommand(registry, db, user, moveItem, { line: { id: line.id, carrier: stash, version: line.version }, to: taker, qty, of: line.qty });
       const keys = [lineKey(line.id), ...(stash.locationId ? [carrierKey(stash.locationId)] : [])];
-      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), undoIcon: true, onUndo: () => void tap.then((done) => undoTake(answeredRow(done))()) }, { db, campaignId: campaign.id, keys }).then((done) => {
+      void tapToast(tap, { text: said.text, ...(said.warning ? { warning: said.warning } : {}), onUndo: () => void tap.then((done) => undoTake(answeredRow(done))()) }, { db, campaignId: campaign.id, keys }).then((done) => {
         setStashVersion((v) => v + 1);
         if (done.ok) onChanged?.();
       });
