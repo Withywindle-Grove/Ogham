@@ -425,10 +425,17 @@ function joinOf(e: LogEvent): { howGot: string; cost: string; note: string } | n
 }
 
 /** Groups events into lines (one per action), newest first. */
+/**
+ * Event types that stand as a line of their own inside another command's request: one log line each, though their
+ * Undo, like any, puts back the whole request (the step's one Undo, ap5-2).
+ */
+const OWN_LINE_TYPES = new Set(['town.reset']);
+
 export function groupEntries(events: LogEvent[]): LogEntry[] {
   const groups = new Map<string, LogEvent[]>();
   for (const event of events) {
-    const key = event.requestId ?? event.id;
+    // The morning's reset is written inside a step of time's request (CS2, #1097) but keeps its own line (sw-3).
+    const key = event.requestId && OWN_LINE_TYPES.has(event.type) ? `${event.requestId}:${event.type}` : (event.requestId ?? event.id);
     const group = groups.get(key);
     if (group) group.push(event);
     else groups.set(key, [event]);

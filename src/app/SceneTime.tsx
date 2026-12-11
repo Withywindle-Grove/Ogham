@@ -142,7 +142,7 @@ import { useRevealedWords } from './useRevealedWords.ts';
 import { usePlayerCalls } from './usePlayerCalls.ts';
 import { useSceneFinds } from './SceneFinds.tsx';
 import { darkMode, inDarkness } from '../modules/expedition/darkness.ts';
-import { loadTownSwitches, resetTownSwitches, setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
+import { loadTownSwitches, setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
 import { ACTIVE_NIGHT, afterFlip, flipToastWords, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { statusWordsOf } from './Statuses.tsx';
 import { useStatusBook } from './Statuses.tsx';
@@ -1246,7 +1246,7 @@ export function SceneTime({
     // However it ends, a read that throws included, an Undo tapped at once then runs (review B3).
     try {
       const moved = moving
-        ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: plan.seconds, clock, way: moving.way, rest: plan.rest ? restArg(plan.rest) : null, method: moving.method?.id ?? null, opens: moving.opens ? { route: moving.opens.route, label: moving.opens.label } : null })
+        ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: plan.seconds, clock, way: moving.way, rest: plan.rest ? restArg(plan.rest) : null, method: moving.method?.id ?? null, opens: moving.opens ? { route: moving.opens.route, label: moving.opens.label } : null, resetTown: plan.town !== null })
         : await act(command as ClockCommand, {
             campaignId: campaign.id,
             clock,
@@ -1254,6 +1254,7 @@ export function SceneTime({
             rest: plan.rest ? restArg(plan.rest) : null,
             ...(plan.camps.length ? { camps: plan.camps } : {}),
             ...(daysRead ? { days: daysRead } : {}),
+            resetTown: plan.town !== null,
           });
       if (!moved) {
         seasonSaved.current = season;
@@ -1269,8 +1270,9 @@ export function SceneTime({
         const after = startedRows?.get(d.group);
         return morning && before && after && after.day === d.day ? [dayStartWords(morning.travel, groupsInPlay.length > 1 ? groupName(d.group) : 'the party', d.day, before, after)] : [];
       });
-      // The town switches turn off at the next morning (sw-3): its own Simple log line, and a line on the card.
-      const townLines = await sendTownReset(plan.town);
+      // The town switches turned off at the next morning with the move (sw-3, CS2): its own Simple log line in the move's
+      // request, and a line on the card.
+      const townLines = townOff(plan.town);
       if (session) setResumedDone(session.id);
       if (plan.rest) setRestMinimised(false);
       // dec-4 piece d: after a move, its encounter check goes on the card as Encounter check (⋯) puts it there, at the
@@ -1384,12 +1386,13 @@ export function SceneTime({
 
   async function downtime(seconds: number, words: string) {
     if (!clock) return;
-    // The step plan (CS1): the jump, the reminders that fell due in the gap (one card with counts) and its words. Its
-    // town reset (ap5-6) is sent with the jump from CSP-3 (#1097); the jump sends none yet, as before.
+    // The step plan (CS1): the jump, the reminders that fell due in the gap (one card with counts) and its words. A jump
+    // past a morning turns the town switches off with it, in its request (ap5-6, sw-3; CS2): its Undo puts them back.
     const plan = stepPlan(stepScene(), { kind: 'downtime', from: now, seconds, words, schedules, info: scheduleInfo });
     if (!plan) return;
-    const moved = await actOn(passDowntime, { campaignId: campaign.id, clock, seconds: plan.seconds });
+    const moved = await actOn(passDowntime, { campaignId: campaign.id, clock, seconds: plan.seconds, resetTown: plan.town !== null });
     if (!moved) return;
+    townOff(plan.town);
     if (gm && plan.lines.length > 0) addToCard(plan.lines, plan.title);
     show({ text: plan.toast, onUndo: () => void undoNewest('time.downtime', moved.on) });
   }
@@ -1776,9 +1779,9 @@ export function SceneTime({
     if (!clock) return;
     const plan = stepPlan(stepScene(), { kind: 'town', from: now, mode: pickedMode });
     if (!plan) return show({ text: "This mode's step can't be read. Check its setting rules.", error: true });
-    const moved = await act(plan.command === 'partOfDay' ? nextPartOfDay : advanceTime, { campaignId: campaign.id, clock, seconds: plan.seconds });
+    const moved = await act(plan.command === 'partOfDay' ? nextPartOfDay : advanceTime, { campaignId: campaign.id, clock, seconds: plan.seconds, resetTown: plan.town !== null });
     if (!moved) return;
-    const town = await sendTownReset(plan.town);
+    const town = townOff(plan.town);
     const reset = town.length ? `, ${town[0]!.name}` : '';
     // The step put nothing on the card, so its Undo takes nothing off it.
     setLastFresh([]);
@@ -1815,13 +1818,11 @@ export function SceneTime({
   }
 
   /**
-   * The morning's reset (sw-3), when the step plan says the move reached it: both town switches off, as its own request
-   * and Simple log line (one request with the clock's from CSP-3, #1097). Gives the card's line once sent.
+   * The morning's reset (sw-3), when the step plan said the move reached it: the move's own request turned both town
+   * switches off (CS2, #1097), so they show off here at once. Gives the card's line.
    */
-  async function sendTownReset(line: CardLine | null): Promise<CardLine[]> {
+  function townOff(line: CardLine | null): CardLine[] {
     if (!line) return [];
-    const reset = await act(resetTownSwitches, { campaignId: campaign.id });
-    if (reset === null) return [];
     setSwitches({ ...SWITCHES_OFF });
     return [line];
   }
