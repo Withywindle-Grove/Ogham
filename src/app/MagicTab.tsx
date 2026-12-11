@@ -3,6 +3,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { castClosesFirstSpells, castSpell, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
+import { castingKindOf } from '../modules/characters/magicTabView.ts';
 import { magicTabLevels, prepareView, type MagicTabRow } from '../modules/characters/magicView.ts';
 import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
@@ -196,12 +197,20 @@ export function MagicTab({
     void castSpellNow(row.spell, row.level, choiceOf(row).name, row.usesPerDay ?? null);
   }
 
+  // The embers' colour, the caster chip's (mt-25; 84-M); the pin star at a row's start (mt-38 finding 5; 84-A1).
+  const kind = castingKindOf(figures.klass);
+  const byRowKey = new Map(rows.map((r) => [keyOf(r), r]));
+  const starOf = (key: string) => {
+    const row = byRowKey.get(key);
+    return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} onChanged={onChanged} named /> : null;
+  };
   const readyRow = (row: MagicTabRow): ReadySpellRow => {
     const choice = choiceOf(row);
-    const facts = headingsOf(row);
-    const fact = (label: string) => facts.find((h) => h.label === label)?.text ?? '';
+    const headings = headingsOf(row);
+    const fact = (label: string) => headings.find((h) => h.label === label)?.text ?? '';
     const line = [fact('Duration'), fact('Range')].filter(Boolean).join(', ');
-    return { key: keyOf(row), name: choice.name, ...(line ? { line } : {}), times: row.times, left: row.left, ...(row.usesPerDay ? { usesADay: true } : {}) };
+    const reverse = row.inPack ? facts.reverseOf(row.spell) : null;
+    return { key: keyOf(row), name: choice.name, ...(line ? { line } : {}), times: row.times, left: row.left, ...(row.usesPerDay ? { usesADay: true } : {}), ...(reverse ? { reverse } : {}) };
   };
 
   return (
@@ -238,6 +247,8 @@ export function MagicTab({
                   slots={l.slots}
                   atWill={l.group === 'always' && l.slots === 0}
                   fold={MAGIC_FOLD}
+                  kind={kind}
+                  star={starOf}
                   spells={l.rows.map(readyRow)}
                   onOpen={setOpen}
                   onCast={(key) => {

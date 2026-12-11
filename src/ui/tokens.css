@@ -65,6 +65,14 @@
   --neutral-5: #8a8886;
   --neutral-6: #5c5b58;
   --neutral-7: #191714;
+  /* embers (loop 9a, RC-5; mt-23, mt-25; 84-M): a casting left glows in the caster chip's colour, its core on the
+     glow's pale heart and middle. Divine's core is the lit-light glow's 3:1 gold (st-10), a shade under 84-M's drawn one */
+  --ember-arcane: #3a78c2;
+  --ember-arcane-heart: #e6f1ff;
+  --ember-arcane-glow: #86b6ec;
+  --ember-divine: #b97f1c;
+  --ember-divine-heart: #fff1c9;
+  --ember-divine-glow: #e6ba66;
 
   /* Spacing scale: space-1…space-8 = 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. No other values. */
   --space-1: 4px;
@@ -244,6 +252,13 @@
     --neutral-5: #827d74;
     --neutral-6: #aea99e;
     --neutral-7: #f1eadc;
+    /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
+    --ember-arcane: #6fa6e4;
+    --ember-arcane-heart: #e6f1ff;
+    --ember-arcane-glow: #86b6ec;
+    --ember-divine: #e0a445;
+    --ember-divine-heart: #fff1c9;
+    --ember-divine-glow: #e6ba66;
   }
 }
 
@@ -307,4 +322,11 @@
   --neutral-5: #827d74;
   --neutral-6: #aea99e;
   --neutral-7: #f1eadc;
+  /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
+  --ember-arcane: #6fa6e4;
+  --ember-arcane-heart: #e6f1ff;
+  --ember-arcane-glow: #86b6ec;
+  --ember-divine: #e0a445;
+  --ember-divine-heart: #fff1c9;
+  --ember-divine-glow: #e6ba66;
 }
