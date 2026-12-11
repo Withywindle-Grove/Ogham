@@ -8,7 +8,8 @@
 //   * removing the pinned pack clears the pick and the next pack's choice counts.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
-import { choicesInPlay, forgetCampaignSetting, groupChoice, loadCampaignSetting } from '../../app/campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from '../../app/campaignSetting.ts';
+import { choicesInPlay, groupChoice } from './settingInPlay.ts';
 import { acStyleOf } from '../../app/fromSetting.ts';
 import { updateCampaign } from '../../core/campaignCommands.ts';
 import type { Json } from '../../core/database.types.ts';

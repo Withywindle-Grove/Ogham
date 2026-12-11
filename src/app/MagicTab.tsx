@@ -13,7 +13,7 @@ import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { CastLight } from '../modules/expedition/spellLight.ts';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { prepareSource, PrepareScreen, slotsToFill } from './PrepareScreen.tsx';
 import { registry } from './services.ts';

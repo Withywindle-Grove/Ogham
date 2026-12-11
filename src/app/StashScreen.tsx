@@ -33,7 +33,7 @@ import { itemCount } from './packHelpers.ts';
 import { PackDress } from './PackParts.tsx';
 import { factWords, putInWords, recentWhen, recentWords, thingCount, thingWords } from './stashWords.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
 import './PackScreen.css';
 import './PurseSheet.css';
@@ -120,7 +120,14 @@ export function StashScreen({
   side,
   version,
   onChanged,
+  stored,
 }: {
+  /**
+   * A player's own Pack on the campaign store (perf P5, #729): the campaign's clock now and its GMs, from the store, so
+   * the history reads only the log (its own path, pa-9) and the campaign's settings (outside, pa-9). Left out, it reads
+   * the clock and the members itself.
+   */
+  stored?: { now: number; gmUserIds: ReadonlySet<string> } | undefined;
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
@@ -161,16 +168,21 @@ export function StashScreen({
   // Offline, Take's why opens under the button on a tablet, from the foot on a phone (⚑ 7, re-ruled "A" 25 Nov).
   const blocked = useBlockedSheet();
   const lineIds = lines.map((l) => l.id).join(',');
+  // From the store (P5): the clock's seconds and the GMs as a key, so a new answer with the same values reads nothing.
+  const storedNow = stored ? stored.now : null;
+  const gmKey = stored ? [...stored.gmUserIds].sort().join(',') : null;
 
   useEffect(() => {
     let live = true;
-    void Promise.all([loadClockNow(db, campaign.id), loadCampaignSettings(db, campaign.id)])
+    const gmUserIds = gmKey === null ? undefined : new Set(gmKey ? gmKey.split(',') : []);
+    void Promise.all([storedNow ?? loadClockNow(db, campaign.id), loadCampaignSettings(db, campaign.id)])
       .then(([seconds, settings]) =>
         loadStashHistory(db, campaign.id, {
           stashId: stash.locationId!,
           lineIds: lineIds ? lineIds.split(',') : [],
           clock: seconds === null ? null : { seconds, units: campaignUnits(settings, setting.rulesSets) },
           now: new Date().toISOString(),
+          ...(gmUserIds ? { gmUserIds } : {}),
         }),
       )
       .then(
@@ -180,7 +192,7 @@ export function StashScreen({
     return () => {
       live = false;
     };
-  }, [db, campaign.id, stash.locationId, lineIds, setting.rulesSets, version, again]);
+  }, [db, campaign.id, stash.locationId, lineIds, setting.rulesSets, version, again, storedNow, gmKey]);
 
   const names = new Map(carriers.flatMap((c) => (c.actorId ? [[c.actorId, c.name] as const] : [])));
   /** Who did it: "Your GM", the character, or, for a line a player made straight on the stash, their one character. */

@@ -39,10 +39,10 @@
   text-align: start;
 }
 
-/* The name's link in the book's brick (TW8's red in light), which holds its contrast on the dark band where the
-   accent does not. */
+/* The name's link in the book's brick (TW8's red; Francis, 2026-12-09: "back to red"), the book label's colour, which
+   holds its contrast on the dark band where the accent does not. */
 .stock-table .stock-table__name {
-  color: var(--book-subhead);
+  color: var(--book-label);
 }
 
 .stock-table__failed {

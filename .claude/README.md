@@ -26,7 +26,7 @@ Agent-facing files use the terms of the [Dictionary of AI Coding](https://github
 
 ## Roles and models
 
-Claude may change the roles, models and batching below under Technical ownership (`CLAUDE.md`), but not in a way that raises spend or the session or memory limits. Agents live in `.claude/agents/` (`claude --agent driver`). Fable is the advisor of every session (`advisorModel` in `.claude/settings.json`); workers inherit it, and an agent file cannot set it. Off from 2026-12-01 to the weekly reset; back on 2026-12-02 (`docs/09-decisions-log.md`).
+Claude may change the roles, models and batching below under Technical ownership (`CLAUDE.md`), but not in a way that raises spend or the session or memory limits. Agents live in `.claude/agents/` (`claude --agent driver`). Fable is the advisor of every session (`advisorModel` in `.claude/settings.json`); workers inherit it, and an agent file cannot set it.
 
 | Agent | Model, effort | Does |
 |---|---|---|
@@ -34,7 +34,7 @@ Claude may change the roles, models and batching below under Technical ownership
 | `designer` | Fable, medium | A short design sitting that ends in a ruling file, only for the cases in `designer.md`, Two ways you run. The loop's ordinary sitting (step 1) runs on Opus, medium. As a studio worker started from a brief (Opus), it draws mockups |
 | `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; after each milestone gate and on demand. Reports in `docs/health/project-review-<date>.md` |
 | `builder` | Sonnet for a row that meets the test in `builder.md`, Sonnet builders; Opus, medium for every other row | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
-| `reviewer` | Opus, high | Read-only review against `REVIEW.md` |
+| `reviewer` | Fable, high (Francis, 7 Dec 2026) | Read-only review against `REVIEW.md`; each review comment names the model it ran on |
 | Pack Creator | Fable, medium | Makes and updates packs by the pack creation skill (`.claude/skills/pack-creation/`): runs its procedure, starts its roles and the `pack-reviewer`, and hands over |
 | `pack-reviewer` | Opus, high | The one pack reviewer, read-only, in a fresh session: reads the pack, the book, 07, the ID plan and the app's code, and the builder's notes only after its own findings (`.claude/skills/pack-creation/roles/reviewer.md`) |
 | `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts (by the pack creation skill, `.claude/skills/pack-creation/`), changelog, the inventory's Code column |
@@ -57,11 +57,18 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 - One heavy job (a full check or a layout run) at a time.
 - Playwright runs use at most `--workers=2`.
 - Each worker has its own file, branch and task. Before the driver starts one, it checks what is in flight.
-- Builders are subagents of the driver's own session. A separate cloud session is the exception: extra machine power for one whole batch that shares no file with the work in the driver's session, only when the check queue is long. It works from the driver's brief, reports in its pull request's text and pushes nothing after `ready`.
+- The old driver session only (not a loop's build thread, not the coordinator): builders are subagents of the driver's own session. A separate cloud session is the exception: extra machine power for one whole batch that shares no file with the work in the driver's session, only when the check queue is long. It works from the driver's brief, reports in its pull request's text and pushes nothing after `ready`.
+
+**In the Projects coordinator** (from 2026-12-07, version d of `.claude/project-instructions.md`)
+- The coordinator is the driver of every new loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
+- A loop's build thread asks the coordinator for one thread per ticket (its brief and branch named), and builds no ticket in its own session (retro of fixes loop 3, finding 3: builders run as subagents of the build thread were stopped 11 times by session restarts).
+- No cap on threads at once unless Francis sets one. Only tickets that share no file, and whose blockers are merged, run at once (to limit rework).
+- The memory and one-slot rules below are for the PC only: each cloud thread has its own container and its own slot.
+- Fixes loop 2 and the performance loop finish in the old driver session.
 
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
-- **Home One** (the PC session) is a fourth builder seat, one batch at a time, through its own builder subagent from the driver's brief (sent in full with `send_message`; it reports by the bridge). It runs the PC checks: audits, TEST runs, WebKit layout. Its prompt: `.claude/briefs/home-one.md`.
+- **Home One** (the PC session, a Projects thread with Remote Control) takes only the work that needs the PC: a ticket that writes a migration, through its own builder subagent from the driver's brief; the TEST and MAIN databases; WebKit layout runs. It reports in its thread. The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads (retro of encounter loop B, finding 1). Its prompt: `.claude/briefs/home-one.md`.
   - Home One posts its builder's `pr-text.md` as a comment on the ticket, and sends the driver only the comment's link and the Output. The driver fetches the comment through REST.
   - Anything posted to GitHub holds no local path and no user name: Ogham is public, and the private-names scan stopped #241 on one.
 - A push to the main database: `.claude/agents/driver.md`, Database.
@@ -94,7 +101,7 @@ Where this section differs from the rules above or in `CLAUDE.md`, those rules w
 | 2 | Spec, a file in `docs/specs/` | `to-spec` | Opus, medium |
 | 3 | Tickets, GitHub issues, each sized for one fresh worker | `to-tickets` | Opus, medium |
 | 4 | Build: the driver orchestrates; a fresh `builder` per ticket | `implement-spec`, `tdd` | Opus, medium |
-| 5 | Review, once per spec | `code-review` (the project's copy) | Opus, high |
+| 5 | Review, once per spec | `code-review` (the project's copy) | Fable, high |
 | 6 | Retro, per spec | `retro`, `writing-for-agents` | Opus, high |
 | 7 | Every third loop: an architecture pass; it reports only | `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling` | Fable, high |
 
@@ -176,7 +183,7 @@ Used on drawings (mockup pages) and as reports on built screens; never handed to
 - Fresh session per topic; `/compact` before a long build step; point to files, never paste whole docs into prompts.
 - Read the spec section you need, not the file (specs are large); the scout fetches line ranges.
 - Subagents return summaries; never ask them to paste logs or files back.
-- Fable only as the advisor and through the `designer` and `project-review` agents (and loop step 7). A Fable session starts with the question and the files, not with history.
+- Fable only as the advisor, through the `designer`, `project-review` and `reviewer` agents, and in loop step 7. If Fable passes 35% of the week at the Thursday reset, the reviews of small pull requests go back to Opus, high; spec reviews stay on Fable. A Fable session starts with the question and the files, not with history.
 - Francis watches Settings → Usage weekly: Fable stays under 35% of the week; past that, the rest of the week's design runs on Opus. **This rule is off until 2026-12-01** (a larger plan for November); design sittings stay on Fable until then.
 - If the plan drops to a smaller one: `designer` switches to `model: opus`, effort high; Fable only for one or two approved decisions a month on credits.
 - The CI review, triage and CHANGELOG draft run on the repository secret `ANTHROPIC_API_KEY`, with a monthly spend cap set in the Anthropic console. When the cap is reached, the review job goes quiet and the local review is the only review.
@@ -195,8 +202,8 @@ During a gate, Claude Code collects Francis's feedback without acting on it unti
 
 When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, and `docs/testing.md`, The GitHub check. The push rule is under Workers.
 
-- **The layout job runs only on a pull request labelled `ready`.** The driver adds the label after the local review and its fixes, so the layout checks run once per spec (once per batch for plan work). After adding it, re-run the labelled run, not the push run. Before adding it, check the gallery line (`docs/testing.md`, Announced redraws). Docs-only pull requests never get the label.
-- **No updating for its own sake.** A pull request merely behind `main` is not updated; one that conflicts merges `main` in (`CLAUDE.md`, Things Claude gets wrong). When that merge stops on conflicts in `docs/05-features.md` or `docs/06-screens-and-design.md`, run `npm run docs:merge`: it keeps both sides' rows, line by line, and stages the file; when it refuses, it names the row both sides changed, which is merged by hand (retro of the creation loop, finding 4).
+- **The layout job runs only on a pull request labelled `ready`.** The driver adds the label after the local review and its fixes, so the layout checks run once per spec at its end (once per batch for plan work; a loop that moves screens also gets one run by hand mid-loop, `.claude/agents/driver.md`). After adding it, re-run the labelled run, not the push run. Once it is on, every push runs layout: leave it on, except where `docs/testing.md` (Announced redraws) asks for a fresh labelled run. Taking it off and putting it back starts a second full layout run and a second paid review on the same commit (retro of the creation entry format loop, finding 3). Before adding it, check the gallery line (`docs/testing.md`, Announced redraws). Docs-only pull requests never get the label.
+- **No updating for its own sake.** A pull request merely behind `main` is not updated (except an integration branch that lacks a tooling change: `.claude/agents/driver.md`, Start workers, `tooling:behind`); one that conflicts merges `main` in (`CLAUDE.md`, Things Claude gets wrong). When that merge stops on conflicts in `docs/05-features.md` or `docs/06-screens-and-design.md`, run `npm run docs:merge`: it keeps both sides' rows, line by line, and stages the file; when it refuses, it names the row both sides changed, which is merged by hand (retro of the creation loop, finding 4).
 - **Main's pictures sooner than the night run:** `gh workflow run check.yml --ref main`.
 - **Re-run only a machine fault.** A real failure goes to a fresh worker.
 - **Trial:** a local layout run before the push, to catch unannounced picture changes without a CI round (local renders differ slightly: a filter, not the final pictures).
@@ -207,7 +214,9 @@ When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, a
 
 ## Fix branches: tests first
 
-On a branch named `fix-…`, the first commit adds the failing test marked `it.fails` / `test.fails` (the check passes because it fails); the fix commit removes `.fails` and changes nothing else in that test, which must now pass. The history proves the test failed first; nothing is bypassed. The test guard hook (`scripts/guard-tests.mjs`, `docs/testing.md`) allows only those two edits to test files on a fix branch and says how when it blocks one.
+On a branch named `fix-…`, the first commit adds the failing test marked `it.fails` / `test.fails` (the check passes because it fails); the fix commit removes `.fails` and changes nothing else in that test, which must now pass. The history proves the test failed first; nothing is bypassed. The test guard hook (`scripts/guard-tests.mjs`, `docs/testing.md`) allows only those two edits to test files on a fix branch and says how when it blocks one. The commit hook (`scripts/guard-fix-commit.mjs`) refuses, on a fix branch, a commit that adds a test without `.fails` and also changes a file under `src/` outside the tests: the test and its fix in one commit (retro of the reader faults loop, finding 3). A ticket that fixes a fault is built on a `fix-<n>-…` branch, which its brief names (`.claude/agents/driver.md`, Brief every worker).
+
+**Test files change only through the Edit or Write tool** (the tools the test guard watches), never by a shell command (`sed`, a heredoc, a script). Write makes a new test file; that is not a breach (retro of encounter loop B, finding 7: #801 and #802 logged a breach for it).
 
 A test-only correction, where the test is wrong and the app is right, goes on a branch NOT named `fix-` (e.g. `tests-chrome-borders`): its pull request states the cause in one sentence, and the local review confirms no file under `src/` changed (Francis, "A", 2026-11-28; `docs/09-decisions-log.md`).
 

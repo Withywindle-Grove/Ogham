@@ -46,6 +46,29 @@ describe('references across a stack (T5)', () => {
     ]);
   });
 
+  // Purpose (EB1, #798): a statBlockRef or itemRef on a contents line, a treasure line or a person, and a route's lock's
+  // key, are references too: one another pack of the stack holds is counted, and one no pack holds is named.
+  it('names a setting entry or a key named from a place, a person or a route that no pack holds', () => {
+    const adventure = zine();
+    adventure.file = {
+      ...adventure.file,
+      locations: [{ id: 'mz-hut', name: 'The reed hut', contents: [{ statBlockRef: 'stack-fen-setting:bog-lurker', hp: 9 }], treasure: [{ text: 'A reed lamp', itemRef: 'stack-fen-setting:reed-lamp' }] }],
+      npcs: [{ id: 'mz-sedge', name: 'Mother Sedge', statBlockRef: 'stack-fen-setting:heron-keeper' }],
+      routes: [
+        { id: 'mz-door', from: 'mz-hut', to: 'mz-hut', locked: { keyItemId: 'peat-brick' } },
+        { id: 'mz-gate', from: 'mz-hut', to: 'mz-hut', locked: { keyItemId: 'moon-key' } },
+      ],
+    };
+    const { missing } = stackReferences([setting(), adventure]);
+    expect(missing).toEqual(expect.arrayContaining([
+      'Invented mire zine (#306), locations: "mz-hut": contents line 1: names "bog-lurker", which is a stat block in no pack of this stack.',
+      'Invented mire zine (#306), npcs: "mz-sedge": names "heron-keeper", which is a stat block in no pack of this stack.',
+      'Invented mire zine (#306), routes: "mz-gate": locked.keyItemId: names "moon-key", which is an item in no pack of this stack.',
+    ]));
+    expect(missing.filter((n) => n.includes('reed-lamp') || n.includes('peat-brick'))).toEqual([]);
+    expect(stackReferences([setting(), zine()]).missing.filter((n) => n.includes('stat block'))).toEqual([]);
+  });
+
   // Purpose: a class naming a pick-many group of another pack in the stack resolves (#304's groups), and without that
   // pack it is named; a group that is a pick many of kindreds doesn't take a class.
   it('resolves a pick-many member named from another pack, and names it when the group is missing or of the wrong kind', () => {

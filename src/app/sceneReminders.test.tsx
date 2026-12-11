@@ -213,7 +213,8 @@ describe('the reminder card (M5 step 6)', () => {
     await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     // A turn with nothing due says so in its toast (sf-3, ⚑ 4).
-    await screen.findByText('Turn 2, nothing due.');
+    // Its words lead with the heading's new time (review ⚑ 3, Francis, 9 Dec).
+    await screen.findByText('The Mustering Field, turn 2, nothing due.');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
@@ -355,6 +356,41 @@ describe('the reminder card (M5 step 6)', () => {
     await user.click(due.getByRole('button', { name: 'Recharge, Wand of Reeds recharges today' }));
     expect(await screen.findByText('Recharged Wand of Reeds by 2')).toBeTruthy();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-wand')!.charges_left).toBe(3);
+  });
+
+  // Purpose (review of #784, finding 2): with the wand's charges hidden, Recharge's Undo takes the charges back off the
+  // GM's count (the change is on the line's secret row; the database logs nothing on a line the recharge leaves as it is).
+  it('with hidden charges, Recharge’s Undo takes the charges back', async () => {
+    const { gm, campaign, wren } = table();
+    world.tables.inventory_lines.push({
+      id: 'line-wand',
+      campaign_id: campaign,
+      actor_id: wren,
+      location_id: null,
+      name: 'Wand of Reeds',
+      category: 'wand',
+      qty: 1,
+      charges_left: null,
+      charges_hidden: true,
+      charges_used: 0,
+      spent_shown: false,
+      item_data: { recharge: { amount: 2, every: 'day' } },
+      version: 1,
+      approval: 'approved',
+    });
+    world.tables.inventory_line_secrets.push({ id: 'line-wand', campaign_id: campaign, charges_total: 3, spent: false } as never);
+    const user = await openScene(gm, true);
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    const due = within(await screen.findByRole('region', { name: 'Due' }));
+    await user.click(due.getByRole('button', { name: 'Recharge, Wand of Reeds recharges today' }));
+    expect(await screen.findByText('Recharged Wand of Reeds by 2')).toBeTruthy();
+    const secret = () => world.tables.inventory_line_secrets.find((s) => s.id === 'line-wand')!;
+    await waitFor(() => expect(secret().charges_total).toBe(5));
+    // Like the database (private.log_change): `spent_shown` was already false, so the stand-in logs nothing on the line
+    // itself (FX3-15: the fake follows the real one); the change is on the secret row the command answers.
+    expect(world.tables.events.filter((e) => e.type === 'inventory.recharge').map((e) => e.target_table)).toEqual(['inventory_line_secrets']);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(secret().charges_total).toBe(3));
   });
 
   it('a check already run this period reads "Checked this turn, Check again" in a turn mode (ruled 2026-10-30); tapped, it has Hit / Miss and is logged Verbose', async () => {

@@ -213,15 +213,23 @@ describe("the players' Scene on the party's page (P1)", () => {
   });
 
   // Purpose (town-rest K1, TC14): the town no longer decides the page, so a failed read of the towns during an
-  // expedition leaves the players' page standing (it kept today's one column before, review nit 2).
+  // expedition leaves the players' page standing (it kept today's one column before, review nit 2). Since perf P2 the
+  // towns come in the Scene's one read (scene_for_players): their failure is a read with no answer, which keeps the
+  // page as it was (pst-4).
   it('keeps the players’ page when the towns can’t be read', async () => {
     const t = await table();
-    const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
-    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
-      name === 'scene_town' || name === 'scene_town_here' ? Promise.resolve({ data: null, error: { message: 'The network dropped.' } }) : real(name, args)) as never);
     const { container } = open(t, 'sam');
     expect(await screen.findByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
+    const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
+      name === 'scene_town' || name === 'scene_town_here' ? Promise.resolve({ data: null, error: { message: 'The network dropped.' } }) : real(name, args)) as never);
+    // The device comes back: the Scene reads again, and the towns fail.
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith('scene_town', expect.anything()));
+    await waitFor(() => expect(spy.mock.results.length).toBeGreaterThan(3));
     expect(container.querySelector('.players-page')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
+    expect(screen.queryByText("Couldn't load the party's groups. Check your connection and try again.")).toBeNull();
   });
 
   // Purpose (the local review, nit 1): a player whose characters are in two groups has a card for each group, and
@@ -340,9 +348,9 @@ describe("the players' place card on the page (P4)", () => {
 
   // Purpose (ppf-6, ppf-1, sf-10): once the jetty is shown and the GM has shared one section of the Area, the left
   // column holds the Location's card ("1. The Jetty" under the trail, in place of today's place line) with "What
-  // everyone knows" under its name, which opens the section's words; the right holds the Area's card, headed by the
-  // Area's name (shown with its Location), without the shared row; nothing of the section not shared is anywhere.
-  it("shows the Location's card with What everyone knows, the Area card, and nothing of what was not shared", async () => {
+  // everyone knows" under its name, which opens the section's words; no Area card while no other Location is known
+  // (fx3-5, 77-B1: its heading alone only repeated the map's title); nothing of the section not shared is anywhere.
+  it("shows the Location's card with What everyone knows, no empty Area card, and nothing of what was not shared", async () => {
     const t = await packTable();
     const visit = (await loadGroupPlaces(world.db, t.campaign, (world.tables.expeditions[0] as { id: string }).id))!.get(1)!;
     expect((await runCommand(t.registry, world.db, t.users.gm, showPiece, { campaignId: t.campaign, row: visit, piece: visit.pieces[0]! })).ok).toBe(true);
@@ -356,9 +364,7 @@ describe("the players' place card on the page (P4)", () => {
     expect(within(location).getByText('Black piles and a slick deck.')).toBeTruthy();
     expect(container.querySelector('.place-line')).toBeNull();
     const known = await within(location).findByRole('button', { name: 'What everyone knows' });
-    const card = container.querySelector<HTMLElement>('.players-area')!;
-    expect(within(card).getByRole('heading', { name: 'The Drowned Harbour' })).toBeTruthy();
-    expect(within(card).queryByRole('button', { name: /What everyone knows/ })).toBeNull();
+    expect(container.querySelector('.players-area')).toBeNull();
     expect(container.textContent).not.toContain('eel-mother');
     await userEvent.setup().click(known);
     expect(await screen.findByRole('dialog')).toBeTruthy();
@@ -435,8 +441,9 @@ describe("the players' map (P5; mc-37, dp-3; 01-08, 01-08c, PL1, PL2)", () => {
     expect(right.getByRole('region', { name: 'This place' })).toBeTruthy();
   });
 
-  // Purpose (PL9): when the map can't be read, the page says so with Try again in the map's place, never "No map shared
-  // yet." on a guess; Try again reads again, and the map comes once the read works.
+  // Purpose (PL9): when the map can't be read, the page says so with Try again, never "No map shared yet." on a guess;
+  // Try again reads again, and the map comes once the read works. Since perf P2 the map comes in the Scene's one read
+  // (scene_for_players), so a first read that fails says so in the page's place, as any part of that read would.
   it('says a failed read with Try again, never "No map shared yet."', async () => {
     const t = await table();
     await t.addMap(true);
@@ -448,15 +455,15 @@ describe("the players' map (P5; mc-37, dp-3; 01-08, 01-08c, PL1, PL2)", () => {
       return Object.assign(failed, { setHeader: () => failed });
     }) as never);
     const { container } = open(t, 'sam');
+    expect(await screen.findByText("Couldn't load the party's groups. Check your connection and try again.")).toBeTruthy();
+    expect(screen.queryByText('No map shared yet.')).toBeNull();
+    failing = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('heading', { name: 'Somewhere new' });
     const right = within(column(container, 'right'));
-    expect(await right.findByText("Couldn't load the map. Check your connection and try again.")).toBeTruthy();
-    expect(right.queryByText('No map shared yet.')).toBeNull();
-    failing = false;
-    await userEvent.click(right.getByRole('button', { name: 'Try again' }));
     // Read now, and nothing shown yet: PL2's dashed frame (the read sends nothing before a place is shown).
     expect(await right.findByText('No map shared yet.')).toBeTruthy();
-    expect(right.queryByText("Couldn't load the map. Check your connection and try again.")).toBeNull();
+    expect(screen.queryByText("Couldn't load the party's groups. Check your connection and try again.")).toBeNull();
     spy.mockRestore();
   });
 });

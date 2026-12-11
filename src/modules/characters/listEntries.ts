@@ -18,6 +18,8 @@ import type { AbilityRoll } from '../library/abilityRoll.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../library/stack.ts';
 import { countsHeading, type CountsContext } from './countsLine.ts';
 import { savesOf } from './play.ts';
+import { readSpread, spreadPageBlocks } from '../library/spread.ts';
+import type { RuleBlock } from '../library/ruleText.ts';
 
 /** A setting entry as the app holds it (a resolved library entry). */
 export interface ListedEntry {
@@ -52,6 +54,12 @@ export interface ValueEntry {
    * other entry, a class ability's included (M7's).
    */
   grantsTempHp?: { grant: Record<string, unknown>; sourceId: string };
+  /**
+   * A class's or kindred's spread as the book prints it (fx2-18, fx2-27; FX2-11a): the pages' blocks, the after-level
+   * text last under its headings (B24), and the source line reading the pack's pages ("Fen Almanac, pp. 18 to 19",
+   * B25); the pack it is from, for its links. Absent when the pack gives none: today's pop-up (fx2-28, B2).
+   */
+  spread?: { blocks: RuleBlock[]; source: string; packId: string | null };
 }
 
 /** What the entries are read from: the setting, and the character they're opened for. */
@@ -99,6 +107,14 @@ function withCounts(headings: EntryHeading[], counts: EntryHeading[]): EntryHead
 /** "Fen rules · p. 12": the pack's short name and the entry's page. */
 const sourceOf = (ctx: EntryContext, entry: ListedEntry) => packAndPage(ctx.packName(entry.packId), text(entry.data.source), ctx.packTitles?.(entry.packId));
 
+/** An entry's spread to open as pages (FX2-11a), or nothing: its after-level text is not shown without one (B5). */
+const spreadOf = (ctx: EntryContext, entry: ListedEntry): Pick<ValueEntry, 'spread'> => {
+  const spread = readSpread(entry.data);
+  if (!spread) return {};
+  const source = spread.sources.length > 0 ? packAndPage(ctx.packName(entry.packId), spread.sources.join('; '), ctx.packTitles?.(entry.packId)) : sourceOf(ctx, entry);
+  return { spread: { blocks: spreadPageBlocks(spread), source, packId: entry.packId ?? null } };
+};
+
 // A renamed entry's old id (a character's stored kindred or class) finds the entry now (`entryByRef`, #315).
 const findEntry = (ctx: EntryContext, kind: string, id: string | null) => entryByRef(ctx.all, kind, id) ?? null;
 
@@ -112,7 +128,7 @@ export function raceEntry(ctx: EntryContext, raceId: string | null): ValueEntry 
   const { acBonus, saveBonus, xpBonus, retainerLoyaltyBonus } = race.data;
   const counts = ctx.level !== undefined ? countsHeading({ acBonus, saveBonus, xpBonus, retainerLoyaltyBonus }, countsContext(ctx.rulesSets, ctx.level)) : [];
   const headings = withCounts(raceHeadings(race, ctx.scores, ctx.label, classNameOf, undefined, ctx.rulesSets), counts);
-  return { key: `race:${race.packEntryId}`, name: race.name, meta: sourceOf(ctx, race), lead: blurbOf(race.data), description: descriptionOf(race.data), headings };
+  return { key: `race:${race.packEntryId}`, name: race.name, meta: sourceOf(ctx, race), lead: blurbOf(race.data), description: descriptionOf(race.data), headings, ...spreadOf(ctx, race) };
 }
 
 /** A class's entry (the class step's headings), or null when the setting doesn't have it. */
@@ -122,7 +138,7 @@ export function classEntry(ctx: EntryContext, classId: string | null): ValueEntr
   const races = ctx.all.filter((e) => e.kind === 'race');
   const race = findEntry(ctx, 'race', ctx.raceRef);
   const raceWord = stepTitle(ctx.rulesSets, 'race', STEP_TITLES.race);
-  return { key: `class:${klass.packEntryId}`, name: klass.name, meta: sourceOf(ctx, klass), lead: blurbOf(klass.data), description: descriptionOf(klass.data), headings: classHeadings(klass, race, ctx.scores, ctx.rulesSets, ctx.label, races, raceWord, ctx.all.filter((e) => e.kind === 'spellList')) };
+  return { key: `class:${klass.packEntryId}`, name: klass.name, meta: sourceOf(ctx, klass), lead: blurbOf(klass.data), description: descriptionOf(klass.data), headings: classHeadings(klass, race, ctx.scores, ctx.rulesSets, ctx.label, races, raceWord, ctx.all.filter((e) => e.kind === 'spellList')), ...spreadOf(ctx, klass) };
 }
 
 /** An alignment's entry: its line from the pack's `alignmentNotes`, and the setting's general note. Null when the setting has none. */
@@ -190,7 +206,7 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
         meta: join(list ? ctx.packName(list.packId) : '', entry.source || step.list.source),
         lead: entry.blurb,
         headings: withCounts(
-          [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => h.label !== 'In short' && !h.powers), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
+          [{ label: 'From', text: step.list.name }, ...traitHeadings(step.list, entry, itemName, plan?.what).filter((h) => !h.bullets), ...(rolledWords ? [{ label: 'Rolled', text: rolledWords }] : [])],
           ctx.level !== undefined ? countsHeading(entry, countsContext(ctx.rulesSets, ctx.level)) : [],
         ),
         ...(rolledWords ? { rolled: rolledWords } : {}),

@@ -35,7 +35,12 @@ export function treasureSwitchWords(suggested: boolean, gmSwitch: TreasureSwitch
 export async function loadTreasureSwitches(db: Db, campaignId: string): Promise<Map<string, TreasureSwitch> | null> {
   const found = await db.from('actors').select('id, carrying_treasure').eq('campaign_id', campaignId);
   if (found.error) return null;
-  return new Map(found.data.map((a) => [a.id, a.carrying_treasure ?? null]));
+  return treasureSwitchesOf(found.data);
+}
+
+/** The switches as `loadTreasureSwitches` gives them, from its rows (or the campaign store's part, perf P4, #728). Pure. */
+export function treasureSwitchesOf(rows: readonly { id: string; carrying_treasure: boolean | null }[]): Map<string, TreasureSwitch> {
+  return new Map(rows.map((a) => [a.id, a.carrying_treasure ?? null]));
 }
 
 /** One character's switch; null when unread or not set. */
@@ -49,6 +54,7 @@ export const setCarryingTreasure = defineCommand({
   name: 'inventory.carryingTreasure',
   target: (input: { carrier: CarrierRef; on: TreasureSwitch }) => input.carrier,
   allowed: (user: CurrentUser, carrier: CarrierRef) => carrier.actorId !== null && isGm(user, carrier.campaignId),
+  wrote: (input) => (input.carrier.actorId === null ? null : { table: 'actors', id: input.carrier.actorId }),
   run: async (db, _user, input): Promise<CommandResult<TreasureSwitch>> => {
     // The Party stash (no actor) has no switch: refused as such, never sent to the database as an id of "null".
     if (input.carrier.actorId === null) return notAllowed('Only a character has Carrying treasure.');

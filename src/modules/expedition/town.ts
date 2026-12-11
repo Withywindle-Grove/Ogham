@@ -49,7 +49,6 @@ export interface TownRules {
 /** How the screen groups the places in town (ST3: shops, lodgings, temples, others; temples come with M8b). */
 export type TownGroup = 'shop' | 'lodging' | 'other';
 export const TOWN_GROUPS: readonly TownGroup[] = ['shop', 'lodging', 'other'];
-export const TOWN_GROUP_WORDS: Record<TownGroup, string> = { shop: 'Shops', lodging: 'Lodgings', other: 'Others' };
 const GROUP_ONE: Record<TownGroup, string> = { shop: 'Shop', lodging: 'Lodging', other: 'Other' };
 
 /** One place in town: its key in places.town, its name, its group, and what it does in a few words. */
@@ -306,6 +305,17 @@ export function withEntry(state: TownState | null | undefined, place: TownPlaceR
     out[key] = { name: place.name, kind: place.group, shown: change.shown === undefined ? (out[key]?.shown ?? false) : change.shown && i === 0, open };
   });
   return out;
+}
+
+/**
+ * Whether a logged change of a town's row touched this place (#847, FX3-14): its entry differs, under any key its list
+ * holds it by, between the change's `town` before and after. A toast's Undo on the town's row undoes its own place's
+ * change by it, never a newer change of another place on the same row.
+ */
+export function changedPlace(place: Pick<TownPlaceRef, 'key' | 'oldKeys'>): (change: { before: unknown; after: unknown }) => boolean {
+  const keys = [place.key, ...(place.oldKeys ?? [])];
+  const townOf = (fields: unknown) => (isRecord(fields) && isRecord(fields.town) ? fields.town : {});
+  return ({ before, after }) => keys.some((key) => JSON.stringify(townOf(before)[key] ?? null) !== JSON.stringify(townOf(after)[key] ?? null));
 }
 
 /** places.town as stored, read safely: entries that aren't written right are left out. */

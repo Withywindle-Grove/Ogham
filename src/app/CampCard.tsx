@@ -6,29 +6,33 @@
 // their own pack; the GM sees who hasn't eaten; Give food to a character with none, from your own pack); and the
 // watches, night check and sleep as lines until their step is built (part 2). The GM sees and does all of it; a
 // player does it for their own characters. Every change is at once, with Undo on the toast.
-import { useEffect, useState } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
-import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { showUndo, type StoreChange } from '../core/commandQueue.ts';
+import { dropUndo, undoGone } from '../core/tapUndo.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
+import { answeredRow, whyNotUndone } from './undoWords.ts';
+import { campFire, campFlags, mealsOf, mealWords, ordinal, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampEntryKind, type CampStep } from '../modules/expedition/camp.ts';
+import { setHp, splitHpChange } from '../modules/characters/hp.ts';
+import { useTapState, wentBackWords } from './tapShown.tsx';
 import { addStatus } from '../modules/expedition/statusPlay.ts';
 import { loadMarchingOrders } from '../modules/expedition/marchingPlay.ts';
 import { SleepStep, WatchesStep } from './CampNight.tsx';
-import { addCampFuel, loadCasters, campSleep, campTalk, cookAtCamp, eatAtCamp, setCampWatches, type CampActor, type CampRow } from '../modules/expedition/campPlay.ts';
+import { addCampFuel, campEntryKey, loadCasters, campSleep, campTalk, cookAtCamp, eatAtCamp, setCampWatches, type CampActor, type CampRow } from '../modules/expedition/campPlay.ts';
 import { cookPortions, foodChoices, type FoodLine } from '../modules/expedition/eating.ts';
 import { leftWords } from '../modules/expedition/lightPlay.ts';
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import { loadInventory, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { Chip, Note, SkeletonRows, Stepper } from '../ui/parts.tsx';
+import { Chip, Note, SkeletonRows, Stepper, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { CampInfo } from './campView.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import './CampCard.css';
 import { possessive } from '../core/nameWords.ts';
+import { useSeesAsGm } from './playerView.ts';
 
 export interface CampMember {
   id: string;
@@ -57,6 +61,17 @@ export interface CampCardProps {
   /** The group forced the march today: the Sleep step says "Rest due (forced march)" (ruled 2026-11-03, SC-4-3 A). */
   forcedMarch?: boolean;
   onChanged: () => void;
+  /**
+   * A player's own Scene on the campaign store (DC8; review S1 of the device copy loop): a camp tap shows at once, its
+   * sheet shuts at the tap, a second tap queues behind it instead of being held, and the step it waits on gets page 71's
+   * "waiting" tag and fade. Elsewhere (the GM, the GM's view as a player) a tap waits for its answer, as before.
+   */
+  atOnce?: boolean;
+  /**
+   * The GM's view as the player (pg32-3; #1071): whose characters are "mine" here. The card then shows what that player
+   * sees (no GM-only lines); the GM's taps still run as his, through `can()`.
+   */
+  player?: string;
 }
 
 type Sheet = { kind: 'fuel' } | { kind: 'cook' } | { kind: 'eat'; member: CampMember } | null;
@@ -74,9 +89,11 @@ export function effectWords(effects: readonly Record<string, unknown>[]): string
 
 const kindWord = (kind: string | null) => (kind ? ` (${kind})` : '');
 
-export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged }: CampCardProps) {
+export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false, player }: CampCardProps) {
   const show = useToast();
-  const gm = isGm(user, campaign.id);
+  // What the GM sees, but not in his view as a player, which shows the player's card exactly (pg32-3, #1071).
+  const gm = useSeesAsGm(user, campaign.id);
+  const me = player ?? user.id;
   const [lines, setLines] = useState<InventoryLine[] | null | 'error'>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState(false);
@@ -90,7 +107,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     };
   }, [db, campaign.id, linesKey]);
 
-  const mine = members.filter((m) => gm || m.ownerUserId === user.id);
+  const mine = members.filter((m) => gm || m.ownerUserId === me);
   const actorOf = (m: CampMember): CampActor => ({ campaignId: campaign.id, id: m.id, ownerUserId: m.ownerUserId });
   const carried = (actorId: string) => (lines === null || lines === 'error' ? [] : lines.filter((l) => l.actorId === actorId && l.approval === 'approved' && l.qty > 0));
   const fire = campFire(entries, now);
@@ -121,28 +138,46 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     };
   }, [db, campaign.id, camp.group]);
 
-  const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered (#711; FX3-15, #939): a camp entry, a
+   * status, a thing given. A tap shown at once (DC8, #894) is undone at once, found by its value's key (`shownKey`): a
+   * new camp entry's row is the database's, so the tap can't be found by it.
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null | undefined, shownKey?: string) => {
+    const shown = shownKey ? showUndo(db, user.id, campaign.id, type, { value: shownKey }) : null;
+    // With no row to undo on, the values shown back fade with the words, as the purse's (PurseSheet's `undo`).
+    if (!on && shown) dropUndo(shown, undoGone(shown) ? null : whyNotUndone({ kind: 'nothing' }));
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on, undefined, shown ?? undefined) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
 
-  async function write<I>(command: { name: string }, input: I, done: string): Promise<boolean> {
-    if (busy) return false;
-    setBusy(true);
+  async function write<I>(command: { name: string; change?: (input: I) => StoreChange | null }, input: I, done: string): Promise<boolean> {
+    const shownKey = command.change?.(input)?.values[0];
+    // On the store a camp tap shows at once (review S1): its sheet shuts now and it is never held by the one before.
+    const shown = atOnce && shownKey !== undefined && command.name.startsWith('camp.');
+    if (busy && !shown) return false;
+    if (shown) setSheet(null);
+    else setBusy(true);
     const result = await runCommand(registry, db, user, command as never, input as never);
-    setBusy(false);
+    if (!shown) setBusy(false);
     onChanged();
     if (!result.ok) {
       show({ text: result.message, error: true });
       return false;
     }
-    setSheet(null);
-    show({ text: done, onUndo: () => void undoNewest(command.name) });
+    if (!shown) setSheet(null);
+    show({ text: done, onUndo: () => void undoNewest(command.name, result.target, shownKey) });
     return true;
   }
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? 'Someone';
+  /** The values a step shows that a camp tap changes (campEntryKey): its tap's waiting tag and fade go on that step. */
+  const tapKeys = (step: CampStep): string[] => {
+    const kind = TAP_KINDS[step.part];
+    if (!kind) return [];
+    return kind === 'watches' ? [campEntryKey(camp.id, kind, null)] : members.map((m) => campEntryKey(camp.id, kind, m.id));
+  };
 
   function fireLine(): string {
     if (!fire.lit) return 'Not lit yet';
@@ -255,13 +290,18 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     }
   }
 
-  /** A good rest's heal (D19: offered, one confirm): each ticked character's HP up by the amount, to their most. */
+  /**
+   * A good rest's heal (D19: offered, one confirm): each ticked character's HP up by the amount, to their most, by the
+   * one rule (FX3-13): with no maximum the whole amount, and never lower than it was.
+   */
   async function healAll(healed: CampMember[], amount: number) {
     for (const m of healed) {
-      const to = Math.min(m.hpMax ?? 0, (m.hpCurrent ?? 0) + amount);
+      const max = m.hpMax ?? null;
+      const to = splitHpChange({ hp: m.hpCurrent ?? max ?? 0, max, bonus: 0, change: amount }).hp;
       const character = { id: m.id, campaignId: campaign.id, ownerType: 'user' as const, ownerUserId: m.ownerUserId, approval: 'approved' as const, archived: false };
       const result = await runCommand(registry, db, user, setHp, { character, hpCurrent: to });
-      if (!result.ok) return show({ text: result.message, error: true });
+      // Ruling 1's sentences, once the answer is in (P7b ⚑ 4).
+      if (!result.ok) return show({ text: wentBackWords(result), error: true });
     }
     onChanged();
     show({ text: `Healed ${amount} HP: ${healed.map((m) => m.name).join(', ')}` });
@@ -277,7 +317,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
     });
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoNewest('status.add') });
+    show({ text: `${condition.name}: ${marked.map((m) => m.name).join(', ')}`, onUndo: () => void undoNewest('status.add', answeredRow(result)) });
   }
 
   async function talkNow(outcome: 'worked' | 'failed') {
@@ -298,7 +338,9 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
             <li key={step.id} className="camp__step">
               <p className="camp__name">{step.name}</p>
               {step.note && <p className="camp__note">{step.note}</p>}
-              {stepBody(step)}
+              <StepTap db={atOnce ? db : null} campaignId={campaign.id} keys={tapKeys(step)}>
+                {stepBody(step)}
+              </StepTap>
             </li>
           ))}
         </ol>
@@ -335,7 +377,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
           pot={pot.left}
           bonus={cooking?.bonus ?? []}
           food={carried(sheet.member.id).filter(isFood)}
-          givers={members.filter((g) => g.id !== sheet.member.id && (gm || g.ownerUserId === user.id)).map((g) => ({ member: g, food: carried(g.id).filter(isFood) }))}
+          givers={members.filter((g) => g.id !== sheet.member.id && (gm || g.ownerUserId === me)).map((g) => ({ member: g, food: carried(g.id).filter(isFood) }))}
           onClose={() => setSheet(null)}
           onEat={(choice) =>
             void write(
@@ -358,6 +400,25 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
 }
 
 const isFood = (line: InventoryLine) => foodKindOf(line.details) !== null;
+
+/** The entry kind each step's camp tap makes (campPlay's taps shown at once: eat, fuel, watches, sleep). */
+const TAP_KINDS: Partial<Record<string, CampEntryKind>> = { fire: 'fuel', eat: 'meal', watches: 'watches', sleep: 'sleep' };
+
+/**
+ * A step's body with page 71's states of a camp tap on it (pst-2, pst-8; review S1): the body fades when the tap went
+ * back, and the dashed "waiting" tag follows it once the tap has waited a second. With `db` null, neither.
+ */
+function StepTap({ db, campaignId, keys, children }: { db: Db | null; campaignId: string; keys: readonly string[]; children: ReactNode }) {
+  const tap = useTapState(db, campaignId, keys);
+  return (
+    <>
+      <ValueReturn at={tap.returnedAt} className="camp__body">
+        {children}
+      </ValueReturn>
+      {tap.waiting && <SyncTag waiting />}
+    </>
+  );
+}
 
 function FuelSheet({ info, mine, carried, loading, onClose, onPut }: { info: CampInfo; loading: boolean; mine: readonly CampMember[]; carried: (id: string) => InventoryLine[]; onClose: () => void; onPut: (m: CampMember, line: InventoryLine, qty: number) => void }) {
   const fuel = info.fire?.fuelItem ?? null;

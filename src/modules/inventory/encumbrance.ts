@@ -9,7 +9,13 @@
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 
 export interface Tier {
+  /** The level's name; empty when the pack gives none (kept, not dropped: B16), unless another pack's names fill it (burdenWords.ts). */
   label: string;
+  /**
+   * The label as the pack wrote it, kept when `nameLevels` (burdenWords.ts) gives the level another word: the database's
+   * load word (carrier_loads.tier, private.load_tier_words) is still this one, so a reader of that word matches it here.
+   */
+  rawLabel?: string;
   /** The most this tier allows: coins in coin mode, slots in slot mode. */
   max: number;
   effect: string;
@@ -25,8 +31,11 @@ export interface EncumbranceRules {
     /** Item armour types to movement rows (`leather` → `light`), from the pack (ruled 2026-10-23). */
     armourTypes: Record<string, string>;
   } | null;
-  coin: { maxLoadCoin: number | null; tiers: Tier[]; overMax: string; miscGearCoin: number; miscGearCategories: string[] } | null;
-  slot: { baseSlots: number | null; tiers: Tier[]; overMax: string; bands?: SlotBands | null } | null;
+  coin: { maxLoadCoin: number | null; tiers: Tier[]; overMax: string; miscGearCoin: number; miscGearCategories: string[]; namesFrom?: string | null } | null;
+  /** `namesFrom` (coin and slot): the pack whose `levelNames` named the levels, when not the levels' own (fx2-17; `nameLevels`). */
+  slot: { baseSlots: number | null; tiers: Tier[]; overMax: string; bands?: SlotBands | null; namesFrom?: string | null } | null;
+  /** The burden's heading: the highest pack's `heading`, else "Encumbrance" (fx2-15; `nameLevels`, burdenWords.ts). Absent reads as "Encumbrance". */
+  heading?: string;
   treasureWeights: Record<string, number | null>;
   containers: 'add' | 'hold-only';
   /** Item categories that aren't carried (animals, tack, vehicles, boats): the Pack's "Other" section, outside the load (07, ruled 2026-10-24). */
@@ -144,18 +153,21 @@ function merge(a: unknown, b: unknown): unknown {
   return out;
 }
 
+// twin: private.load_tiers (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 function readTiers(value: unknown, maxKey: 'max' | 'maxSlots'): Tier[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter(isObject)
     .flatMap((tier): Tier[] => {
       const max = wholeOrNull(tier[maxKey]);
+      // A level with no label is kept (B16, FX2-5): its name comes from another pack, or it reads as built.
       const label = text(tier.label);
-      return max === null || label === '' ? [] : [{ label, max, effect: text(tier.effect), ...(movementText(tier.movement) ? { movement: movementText(tier.movement) } : {}) }];
+      return max === null ? [] : [{ label, max, effect: text(tier.effect), ...(movementText(tier.movement) ? { movement: movementText(tier.movement) } : {}) }];
     })
     .sort((a, b) => a.max - b.max);
 }
 
+// twin: private.campaign_encumbrance (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 /**
  * The encumbrance sections of the campaign's rules sets (already resolved for the optional rules chosen),
  * lowest priority first: each one higher in the stack fills in only what it says.
@@ -506,7 +518,7 @@ export function loadSpeed(load: CarriedLoad): { speed: number | null; why: strin
   if (speed === null) return null;
   const unit = speedUnitOf(load);
   if (load.mode === 'armour') return { speed, why: load.carriesTreasure ? 'the armour worn, carrying treasure' : 'the armour worn', ...(unit ? { unit } : {}) };
-  return { speed, why: load.tier ? `${load.tier.label} (your load)` : 'your load', ...(unit ? { unit } : {}) };
+  return { speed, why: load.tier?.label ? `${load.tier.label} (your load)` : 'your load', ...(unit ? { unit } : {}) };
 }
 
 /**

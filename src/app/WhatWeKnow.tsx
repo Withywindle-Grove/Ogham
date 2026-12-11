@@ -11,6 +11,7 @@ import { loadRevealedImages, loadShownPlaces, type RevealedImage, type ShownPlac
 import { Dialog } from '../ui/Dialog.tsx';
 import { OpenCard } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 import './WhatWeKnow.css';
 
 /** The card's line: "2 places · 1 map or handout · 3 earlier", or "Nothing shared yet". Pure. */
@@ -45,19 +46,27 @@ function PlaceList({ places }: { places: readonly ShownPlace[] }) {
   );
 }
 
-/** `asPlayer`: the GM's view as the player (C15f): the places shown to that player's groups. */
-export function WhatWeKnow({ db, campaignId, asPlayer }: { db: Db; campaignId: string; asPlayer?: string }) {
+/**
+ * `asPlayer`: the GM's view as the player (C15f): the places shown to that player's groups. `storeUser`: the signed-in
+ * player reading their own Scene (perf P3c, #733), whose places come from the campaign store; the revealed maps and
+ * handouts (pictures, outside the store, ⚑ 14) are read again with each answer of the store. Null: own reads.
+ */
+export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db: Db; campaignId: string; asPlayer?: string; storeUser?: string | null }) {
   const logVersion = useLogVersion();
   const [known, setKnown] = useState<{ places: ShownPlaces; images: RevealedImage[] } | null>(null);
   const [open, setOpen] = useState(false);
+  const onStore = storeUser !== null;
+  const stored = usePlayersScene(db, storeUser, campaignId).value?.shown;
+  const readKey = onStore ? 0 : logVersion;
 
   useEffect(() => {
+    if (onStore && !stored) return;
     let current = true;
-    void Promise.all([loadShownPlaces(db, campaignId, asPlayer), loadRevealedImages(db, campaignId)]).then(([places, images]) => current && setKnown({ places: places ?? { current: [], earlier: [] }, images }));
+    void Promise.all([stored ?? loadShownPlaces(db, campaignId, asPlayer), loadRevealedImages(db, campaignId)]).then(([places, images]) => current && setKnown({ places: places ?? { current: [], earlier: [] }, images }));
     return () => {
       current = false;
     };
-  }, [db, campaignId, logVersion, asPlayer]);
+  }, [db, campaignId, readKey, asPlayer, onStore, stored]);
 
   const summary = known ? knownSummary(known.places.current.length, known.images.length, known.places.earlier.length) : 'Opening…';
   const nothing = known !== null && known.places.current.length === 0 && known.places.earlier.length === 0 && known.images.length === 0;

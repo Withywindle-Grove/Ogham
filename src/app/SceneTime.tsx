@@ -29,22 +29,28 @@ import { isGm, runCommand, type Command, type CurrentUser } from '../core/comman
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoChange, undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
-import { setHp } from '../modules/characters/hp.ts';
+import { undoChange, undoLatest, type ChangeTarget } from '../core/undo.ts';
+import { showUndo, whenQueueEmpty, type StoreChange } from '../core/commandQueue.ts';
+import { dropUndo, undoGone } from '../core/tapUndo.ts';
+import { undoAnswered, whyNotUndone } from './undoWords.ts';
+import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
+import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
 import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
 import { askRequests, escapePromptOf, loadRequests } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
+import { METHOD_WORDS } from '../core/moveWords.ts';
+import { chainAreaOf } from '../modules/expedition/areas.ts';
+import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { moveOn as placeMoveOn } from '../modules/expedition/placeMove.ts';
 import { useSticky } from './stickyState.ts';
 import { groupName, groupsOf, type GroupOf } from '../core/partyGroups.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
 import { checkPrompt, isEncounterCheck, type TableCandidate } from '../modules/expedition/checks.ts';
-import { calendarStartOf, dateAfter, elapsedSteps, dateOnClock, isPartOfDay, morningStarts, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, unitName, type CalendarStart, type TimeUnits } from '../modules/expedition/clock.ts';
+import { calendarStartOf, dateAfter, dueStep, elapsedSteps, dateOnClock, isPartOfDay, morningStarts, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, unitName, type CalendarStart, type TimeUnits } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Icon, type Mode } from '../modules/expedition/modes.ts';
 import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/expedition/reminders.ts';
 import {
@@ -97,6 +103,7 @@ import {
   fullRest,
   leaveBySafePaths,
   latestClockMove,
+  clockKey,
   dayStartsAfter,
   loadRecentPlaces,
   loadScene,
@@ -111,8 +118,11 @@ import {
   setTime,
   startExpedition,
   startSession,
+  setSessionNumber,
   shownAgainWords,
   stepUnit,
+  stepsFromOf,
+  changeMethod,
   timeWords,
   type Expedition,
   type ProcedureSummary,
@@ -123,7 +133,7 @@ import {
 import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
 import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
-import { answerOf, answerRest, callRest, flipped, forcedRestGroups, forcedWithoutCamp, pushedOn, restArg, restFlows, restToApply, withForcedOpen, type RestFlow } from '../modules/expedition/restFlow.ts';
+import { answerOf, answerRest, callRest, flipped, forcedRestGroups, forcedWithoutCamp, pushedOn, restArg, nextRestDue, restFlows, restToApply, withForcedOpen, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { RestPanel, RestPrompt, RestRule, type RestLine } from './RestPrompt.tsx';
 import { PromptSlot } from './PromptSlot.tsx';
@@ -136,11 +146,12 @@ import { loadTownSwitches, resetTownSwitches, setActiveNight, setOutDay } from '
 import { ACTIVE_NIGHT, afterFlip, anyOn, endedWords, flipToastWords, OUT_DAY, reachesMorning, runsNow, switchesLine, SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { statusWordsOf } from './Statuses.tsx';
 import { useStatusBook } from './Statuses.tsx';
+import { useGmClock, usePlayersScene } from './useCampaignStore.ts';
 import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, ranOutLine, setTime as correctTime, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaName, departMethodOf, departModeOf, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaMethod, departAreaName, departMethodOf, departModeOf, departSetByLine, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
@@ -149,7 +160,7 @@ import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, r
 import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } from '../modules/expedition/endCard.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { campInfo } from './campView.ts';
-import { loadOpenCamps, openCamp, whyNoCamp } from '../modules/expedition/campPlay.ts';
+import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
 import { dayStartWords, loadTravelView, travelDayStarts } from './travelView.ts';
 import { morningLines, ordinal, watchesOf } from '../modules/expedition/camp.ts';
@@ -167,9 +178,11 @@ import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOn
 import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
-import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
+import { useToast, useToastSwap, type ToastRequest } from '../ui/ToastHost.tsx';
+import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
-import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
@@ -200,6 +213,9 @@ import { entryByRef } from '../modules/library/stack.ts';
 
 /** An item line that recharges on a timer, as the GM's device read it. */
 type RechargeItem = Awaited<ReturnType<typeof loadRecharging>>[number];
+
+/** The GM's facts the main advance changes, worked out by the database: they wait for the Scene's read (DC4, #887). */
+const MOVE_BRINGS: ReadonlySet<Fact['id']> = new Set<Fact['id']>(['light', 'rest']);
 
 export function SceneTime({
   db,
@@ -241,6 +257,16 @@ export function SceneTime({
   // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
   const readAs = player !== undefined && player !== user.id ? player : undefined;
   const logVersion = useLogVersion();
+  // A player's own Scene reads the time part's player path from the campaign store (perf P3a, #726): the same slice as
+  // the party groups part, so one read serves both. The GM's Scene and his view as a player keep their own reads (⚑ 17).
+  const onStore = !isGm(user, campaign.id) && player === undefined;
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  const storeTime = onStore ? (fromStore.value?.time ?? null) : null;
+  // The GM's own Scene reads its clock from the campaign store too (DC4, #887; dc-3): the heading shows the main
+  // advance's new time at the tap, and the fade if it goes back (80-C1, C4). The rest of his Scene keeps its own reads.
+  const clockOnStore = gm && !compact;
+  const gmClock = useGmClock(db, clockOnStore ? user.id : null, campaign.id);
+  const clockTap = useTapState(clockOnStore ? db : null, campaign.id, [clockKey(campaign.id)]);
   // The GM's place page holds the screen's accent (Move on): the main advance is then plain (5b).
   const accentHeld = useAccentHeld();
   const waitingAccent = useWaitingAccentItem();
@@ -253,22 +279,31 @@ export function SceneTime({
   const toasts = useToastSwap();
   // End's toast (6 s, with Undo): taken down when downtime starts, so its Undo can't un-end an expedition mid-downtime.
   const endToast = useRef<number | null>(null);
-  const [scene, setScene] = useState<SceneState | null | 'error'>(null);
+  const [ownScene, setScene] = useState<SceneState | null | 'error'>(null);
+  // On the store: its scene; while its first read is out, loading; refused, or no answer with nothing read, the error.
+  const scene: SceneState | null | 'error' = !onStore ? ownScene : storeTime ? storeTime.scene : fromStore.status === 'refused' || fromStore.failed || fromStore.value ? 'error' : null;
   // st-11: how many scene reads had begun, and which of them the shown `scene` is (for the band's hold below).
   const readsBegun = useRef(0);
   const [sceneBegun, setSceneBegun] = useState(0);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   // The town switches (M5b step 6.0, sw-1 … sw-4): kept with the campaign, read again with the log.
-  const [switches, setSwitches] = useState<TownSwitches | null>(null);
+  const [ownSwitches, setSwitches] = useState<TownSwitches | null>(null);
+  const switches = storeTime ? storeTime.switches : ownSwitches;
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
   const [version, setVersion] = useState(0);
   const [ended, setEnded] = useState<Expedition | null>(null);
+  // The row End expedition answered it changed (FX3-15): the end card's Undo takes back that end.
+  const endRow = useRef<ChangeTarget | null>(null);
   // Start downtime's full rest (M5b step 6a): who rested, shown with Undo until closed; null when none to show.
   const [downtimeBegan, setDowntimeBegan] = useState<WentCharacter[] | null | 'none'>('none');
+  // The row Start downtime answered it changed (FX3-15): the panel's Undo takes back that change.
+  const downtimeRow = useRef<ChangeTarget | null>(null);
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | null>(null);
+  // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
+  const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
   // light (the audit of #86, pick 1).
   const refocusLight = useRef(false);
@@ -298,7 +333,9 @@ export function SceneTime({
   // expedition under way started. All the GM's alone (DG9).
   const [placeText, setPlaceText] = useState('');
   const [recent, setRecent] = useState<StartPlace[]>([]);
-  const [startPlace, setStartPlace] = useState<StartPlace | null>(null);
+  // Where the expedition under way started (DG1), with the expedition it belongs to: Start sets it from the Where?
+  // picked, so the heading names the place from the first frame the expedition shows; the read below confirms it.
+  const [startPlaceOf, setStartPlaceOf] = useState<{ trip: string; place: StartPlace | null } | null>(null);
   // Where? through the picker (pull request 2): what was picked, the campaign's recent places, the packs' places
   // (for the picked place's words) and, under way, the region the party is in (⚑ 7).
   const [wherePicked, setWherePicked] = useState<PickedPlace | null>(null);
@@ -343,11 +380,14 @@ export function SceneTime({
   const waitingForSeason = useRef<{ go: (season: string | null) => void; landsAt: number } | null>(null);
   // The words of a calendar start "Which season?" has just saved for the step that waited for it (its toast's Undo
   // must survive the step's toast).
-  const seasonSaved = useRef<string | null>(null);
+  const seasonSaved = useRef<{ words: string; on: ChangeTarget | null } | null>(null);
   const [modeId, setModeId] = useState<string | null>(null);
   // The Depart sheet's own pick of how the party explores (#864's review): kept to the sheet, cleared when it closes or
   // starts, so a pick never changes the town's step.
   const [departPick, setDepartPick] = useState<string | null>(null);
+  // The method a pack's place gave the Depart sheet, with its line (FX2-13; 72-G1): shown while that method is still
+  // the pick; a tap by hand, or a place that gives none, clears it.
+  const [departFrom, setDepartFrom] = useState<{ method: string; line: string } | null>(null);
   // The reminder card (this device's, the GM's): what came due, merged with counts, and what the last advance added.
   const [card, setCard] = useSticky<CardLine[]>(sticky('card'), []);
   // The due encounter checks this device dismissed (check.dismiss, EN6), by the dismissal's id: an Undo of one, from the
@@ -411,7 +451,8 @@ export function SceneTime({
   const [recorded, setRecorded] = useSticky<Map<string, string>>(sticky('recorded'), new Map());
   const [rollFor, setRollFor] = useState<CardLine | null>(null);
   const [recharging, setRecharging] = useState<{ line: CardLine; item: RechargeItem } | null>(null);
-  const [reminders, setReminders] = useState<Reminder[] | null>([]);
+  const [ownReminders, setReminders] = useState<Reminder[] | null>([]);
+  const reminders = storeTime ? storeTime.reminders : ownReminders;
   const [rechargeItems, setRechargeItems] = useState<RechargeItem[]>([]);
   // Encounter tables, full screen (M5b step g3, B2): which opened them (a hit, or Explore's row), and the GM's pins
   // for this session (null until read).
@@ -419,17 +460,22 @@ export function SceneTime({
   const [pins, setPins] = useState<TablePin[] | null>(null);
   // Everyone's lit lights (M5 step 7), named with their characters: they burn on the clock (the database burns them
   // out as it moves); the engine says which warn or burn out on an advance, and what Set time… runs out.
-  const [lights, setLights] = useState<Awaited<ReturnType<typeof loadPartyLights>>>([]);
+  const [ownLights, setLights] = useState<Awaited<ReturnType<typeof loadPartyLights>>>([]);
+  const lights = storeTime ? storeTime.lights : ownLights;
   // The party's groups in play (DG14): with a split, each group gets its own wandering checks on the same schedule.
   const [groupNumbers, setGroupNumbers] = useState<number[]>([1]);
   // Statuses and rest (M5 step 9): the statuses on now (their timers on the hour track and in Set time…'s line), who
   // is in play (names, and a player's own characters for Rest this turn), and everyone's rest choices.
-  const { book: statusBook } = useStatusBook(db, user, campaign.id, logVersion + version);
-  const [marchers, setMarchers] = useState<Marcher[]>([]);
-  const [rests, setRests] = useState<CharacterRest[]>([]);
+  // On the store (perf P3a) it reads again with each answer, not with the log.
+  const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : logVersion + version, onStore ? storeTime : undefined);
+  const [ownMarchers, setMarchers] = useState<Marcher[]>([]);
+  const marchers = storeTime ? storeTime.marchers : ownMarchers;
+  const [ownRests, setRests] = useState<CharacterRest[]>([]);
+  const rests = storeTime ? storeTime.rests : ownRests;
   const [restAbout, setRestAbout] = useState(false);
   // The rest flow (B5): which group each character is in (one flow per group), and the GM's Minimise on this device.
-  const [members, setMembers] = useState<GroupOf | null>(null);
+  const [ownMembers, setMembers] = useState<GroupOf | null>(null);
+  const members = storeTime ? storeTime.members : ownMembers;
   const [restMinimised, setRestMinimised] = useSticky<boolean>(sticky('restMinimised'), false);
   // The rest panel as a sheet (S8b; T2: a row's Answer… opens it), by the group it answers for.
   const [restSheet, setRestSheet] = useState<number | null>(null);
@@ -438,19 +484,19 @@ export function SceneTime({
   const busy = useRef(false);
   // Today's weather (M5b; ruled 2026-10-30, D1, S2-1, A8–A12): the players' card, folding away (the Weather fact keeps it, S15);
   // the GM's is the Weather fact and its sheet (S10, T6), opened by the fact or by "Weather: to roll" in Waiting for you.
-  const weather = useWeather(db, user, campaign.id, version);
+  const weather = useWeather(db, user, campaign.id, version, onStore ? storeTime : undefined);
   const weatherFold = useWeatherFold(weather.view);
   const [weatherOpen, setWeatherOpen] = useState(false);
   // The calls to adventure and rumours sent to this player (P7; page 40): read again with the log, last in the slot;
   // read only while the players' slot is drawn (its table view, once the time has loaded).
-  const playerCalls = usePlayerCalls(db, user, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version);
+  const playerCalls = usePlayerCalls(db, user, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version, storeTime?.calls);
   // K18d: the find card for the player's own active character, in the calls' place (p45-3, p45-23). None in the GM's
   // view of a player's Scene (⚑ F5's lean, as on the Pack).
   const findsFor = gm || compact || !tableView || player !== undefined ? null : (marchers.find((m) => m.kind === 'pc' && m.ownerUserId === user.id)?.id ?? null);
   const findCard = useSceneFinds({ db, user, campaignId: campaign.id, characterId: findsFor, onOpenPack });
   // The encounter results the GM revealed (sf-7b; EN5): the words alone, a card each in the slot until "Got it" puts it
   // away on this device (sf-23); read, like the calls, only while the players' slot is drawn.
-  const revealed = useRevealedWords(db, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version);
+  const revealed = useRevealedWords(db, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version, storeTime?.revealed);
   const revealedGotIt = (id: string) => {
     revealed.gotIt(id);
     // The button goes with its card: focus moves to the next revealed card's "Got it", if one stands and the player
@@ -464,8 +510,10 @@ export function SceneTime({
 
   const underWay = scene !== null && scene !== 'error' && scene.expedition !== null;
   const expeditionId = scene !== null && scene !== 'error' ? (scene.expedition?.id ?? null) : null;
-  const shownPlaces = shownRead.trip === expeditionId ? shownRead.places : new Map<number, string>();
-  const playersChecks = shownRead.trip === expeditionId ? shownRead.checks : [];
+  const startPlace = startPlaceOf && startPlaceOf.trip === expeditionId ? startPlaceOf.place : null;
+  // On the store (perf P3a): its last answer's, during an expedition only, as the players' own read below.
+  const shownPlaces = storeTime ? (expeditionId ? storeTime.lastShown : new Map<number, string>()) : shownRead.trip === expeditionId ? shownRead.places : new Map<number, string>();
+  const playersChecks = storeTime ? (expeditionId ? storeTime.checks : []) : shownRead.trip === expeditionId ? shownRead.checks : [];
   // Starts empty on each mount (no expedition shown yet), so one already in play when the strip is drawn again counts.
   const shownExpedition = useRef<string | null>(null);
   useEffect(() => {
@@ -508,7 +556,7 @@ export function SceneTime({
     };
   }, [db, gm, campaign.id, expeditionId, logVersion, version]);
   useEffect(() => {
-    if (gm || compact || !expeditionId) return;
+    if (gm || compact || !expeditionId || onStore) return;
     let current = true;
     void Promise.all([loadLastShownPlaces(db, campaign.id, readAs), loadPlayersCheck(db, campaign.id, readAs)]).then(([places, checks]) => {
       if (!current) return;
@@ -520,12 +568,12 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, gm, compact, campaign.id, expeditionId, logVersion, version, readAs]);
+  }, [db, gm, compact, campaign.id, expeditionId, logVersion, version, readAs, onStore]);
   // Where? (DG1), the GM's alone: recent places between expeditions, and where the one under way started.
   useEffect(() => {
     if (!gm || compact) return;
     let current = true;
-    if (expeditionId) void loadStartPlace(db, expeditionId).then((found) => current && setStartPlace(found));
+    if (expeditionId) void loadStartPlace(db, expeditionId).then((found) => current && setStartPlaceOf({ trip: expeditionId, place: found }));
     else void loadRecentPlaces(db, campaign.id).then((found) => current && setRecent(found));
     if (!expeditionId) void loadRecentPlaceRows(db, campaign.id).then((found) => current && setRecentRows(found));
     void (expeditionId ? loadRegionNow(db, campaign.id, expeditionId) : Promise.resolve(null)).then((found) => current && setRegionNow(found));
@@ -582,23 +630,23 @@ export function SceneTime({
   // The compact strip between expeditions shows nothing, so it reads nothing more than the scene.
   const idle = compact && !underWay;
   useEffect(() => {
-    if (idle) return;
+    if (idle || onStore) return;
     let current = true;
     void loadReminders(db, campaign.id).then((found) => current && setReminders(found));
     return () => {
       current = false;
     };
-  }, [db, idle, campaign.id, logVersion, version]);
+  }, [db, idle, onStore, campaign.id, logVersion, version]);
   useEffect(() => {
-    if (idle) return;
+    if (idle || onStore) return;
     let current = true;
     void loadPartyLights(db, campaign.id).then((found) => current && setLights(found));
     return () => {
       current = false;
     };
-  }, [db, idle, campaign.id, logVersion, version]);
+  }, [db, idle, onStore, campaign.id, logVersion, version]);
   useEffect(() => {
-    if (idle) return;
+    if (idle || onStore) return;
     let current = true;
     void Promise.all([loadGroupMembers(db, campaign.id), loadMarchers(db, campaign.id)]).then(([members, marchers]) => {
       if (!current || !members || !marchers) return;
@@ -608,9 +656,9 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, gm, idle, campaign.id, logVersion, version]);
+  }, [db, gm, idle, onStore, campaign.id, logVersion, version]);
   useEffect(() => {
-    if (idle) return;
+    if (idle || onStore) return;
     let current = true;
     void Promise.all([loadMarchers(db, campaign.id), loadRests(db, campaign.id)]).then(([found, chosen]) => {
       if (!current) return;
@@ -620,7 +668,7 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, idle, campaign.id, logVersion, version]);
+  }, [db, idle, onStore, campaign.id, logVersion, version]);
   useEffect(() => {
     if (!gm || idle) return;
     let current = true;
@@ -670,10 +718,15 @@ export function SceneTime({
   // Camp (M5b step 4, D20): the camps Next day hasn't applied yet; it applies them with the move (the GM's). With the
   // travel rows they also say which groups forced the march today and are in camp tonight: their rest is due in camp's
   // Sleep step (ruled 2026-11-03, SC-4-3 A). Everyone reads them (a player: their own group's, row-level security).
-  const [openCamps, setOpenCamps] = useState<Awaited<ReturnType<typeof loadOpenCamps>>>([]);
-  const [travelRows, setTravelRows] = useState<Awaited<ReturnType<typeof loadTravelGroups>>>(null);
+  const [ownOpenCamps, setOpenCamps] = useState<Awaited<ReturnType<typeof loadOpenCamps>>>([]);
+  const [ownTravelRows, setTravelRows] = useState<Awaited<ReturnType<typeof loadTravelGroups>>>(null);
+  // On the store (perf P3a): the expedition's camps not applied yet, picked once per answer.
+  const storeCamps = storeTime?.camps;
+  const storeOpenCamps = useMemo(() => (storeCamps ? openCampsIn(storeCamps) : null), [storeCamps]);
+  const openCamps = storeOpenCamps ?? ownOpenCamps;
+  const travelRows = storeTime ? storeTime.travel : ownTravelRows;
   useEffect(() => {
-    if (!expeditionId) return;
+    if (!expeditionId || onStore) return;
     let current = true;
     void Promise.all([loadOpenCamps(db, campaign.id, expeditionId), loadTravelGroups(db, campaign.id, expeditionId)]).then(([camps, rows]) => {
       if (!current) return;
@@ -683,7 +736,7 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, expeditionId, logVersion, version]);
+  }, [db, campaign.id, expeditionId, onStore, logVersion, version]);
   // A row's one-line description at every level (B2): its note, or the stat block's description it names.
   const statBlockLines = useMemo(() => {
     const map = new Map<string, string>();
@@ -697,7 +750,7 @@ export function SceneTime({
   // Start's stat block references (read-only): the stat block's name and one-line description, and the whole block
   // laid out as its pack says (pf-13), with its source line (December 5c; the GM's alone: this console is the GM's).
   const statBlockRef = (id: string) => {
-    const entry = (setting?.all ?? []).find((e) => e.kind === 'statBlock' && e.packEntryId === id);
+    const entry = entryByRef(setting?.all, 'statBlock', id);
     if (!entry) return null;
     const entryName = (ref: string) => (setting?.all ?? []).find((e) => e.packEntryId === ref)?.name;
     const pack = setting?.packs.find((p) => p.packId === entry.packId);
@@ -736,6 +789,7 @@ export function SceneTime({
   const noneHere = placeCheck?.inForce === true && placeCheck.none;
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     const begun = (readsBegun.current += 1);
     const land = (found: SceneState | 'error') => {
@@ -750,21 +804,25 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion, version]);
+  }, [db, campaign.id, onStore, logVersion, version]);
+  // The campaign's settings stay outside the store (pa-9); on it they read again with each of its answers, not the log.
+  const settingsKey = onStore ? storeTime : logVersion;
   useEffect(() => {
+    if (settingsKey === null) return;
     let current = true;
     void loadCampaignSettings(db, campaign.id).then((found) => current && setSettings(found));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion]);
+  }, [db, campaign.id, settingsKey]);
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void loadTownSwitches(db, campaign.id).then((found) => current && setSwitches(found));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion, version]);
+  }, [db, campaign.id, onStore, logVersion, version]);
   useEffect(() => {
     let current = true;
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
@@ -780,6 +838,31 @@ export function SceneTime({
   // after Start's command.
   const bandHeld = heldUntil !== null && sceneRead !== null && !sceneRead.expedition && sceneBegun <= heldUntil;
   useStripPaused(gm && !compact && !!sceneRead && !sceneRead.session);
+  // DC4 (#887; pst-2, 80-C2): the time the heading shows (the GM's clock slice, the advance shown at once) and the time
+  // the rest of the Scene was read at. While they differ, what the move brings (the light, the rest) waits for the
+  // Scene's own read after the answer: after a second its facts get the waiting tag, until that read lands (or the
+  // time goes back).
+  const sliceClock = clockOnStore && gmClock.status === 'read' ? (gmClock.value?.clock ?? null) : null;
+  const sceneClockNow = sceneRead?.clock ?? null;
+  const shownSeconds = sliceClock?.seconds ?? null;
+  const sceneSeconds = sceneClockNow?.seconds ?? null;
+  // A Scene read of a newer clock than the slice's (a move the slice has not heard of yet: a refusal's "the latest", a
+  // tick still settling) reads the slice again, once for each such version; a tap shown at once stays on it meanwhile.
+  const sliceBehind = sliceClock !== null && sceneClockNow !== null && sceneClockNow.version > sliceClock.version ? sceneClockNow.version : null;
+  const retryClock = gmClock.retry;
+  useEffect(() => {
+    if (sliceBehind !== null) retryClock();
+  }, [sliceBehind, retryClock]);
+  const following = shownSeconds !== null && sceneSeconds !== null && shownSeconds !== sceneSeconds;
+  // Which pair of times has waited a second (a new pair starts its own second).
+  const followingPair = following ? `${shownSeconds}|${sceneSeconds}` : null;
+  const [latePair, setLatePair] = useState<string | null>(null);
+  useEffect(() => {
+    if (followingPair === null) return;
+    const timer = setTimeout(() => setLatePair(followingPair), WAITING_AFTER);
+    return () => clearTimeout(timer);
+  }, [followingPair]);
+  const followingLate = followingPair !== null && latePair === followingPair;
 
   // The compact strip stays out of the way until there's an expedition to show (and quietly, if the time can't load:
   // Scene says so).
@@ -799,7 +882,15 @@ export function SceneTime({
         <p className="form-error" role="alert">
           Couldn't load the time. Check your connection and try again.
         </p>
-        <button type="button" className="button-secondary" onClick={() => setVersion((v) => v + 1)}>
+        {/* On the store (perf P3a), Try again reads the store again. */}
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => {
+            setVersion((v) => v + 1);
+            fromStore.retry();
+          }}
+        >
           Try again
         </button>
         {/* B18: the marching order and the place still show when only the time can't load. */}
@@ -811,7 +902,7 @@ export function SceneTime({
   const rulesSets = setting?.rulesSets ?? [];
   const units = campaignUnits(settings, rulesSets);
   const exploration = readExploration(rulesSets);
-  const choices = setting ? choicesInPlay(setting) : {};
+  const choices = setting ? settledChoices(setting) : {};
   const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
   // Between expeditions (dt-2, M5b step 6a): in Adventure ("in town": End expedition leaves the party there, and End
   // downtime comes back to it), or in Downtime (Start downtime).
@@ -856,6 +947,12 @@ export function SceneTime({
    * error toast from the command's own message (a tap that closed its pop-up names what wasn't saved).
    */
   async function act<I, T, O>(command: Command<I, T, O>, input: I, failed?: (message: string) => string): Promise<O | null> {
+    const done = await actOn(command, input, failed);
+    return done ? done.value : null;
+  }
+
+  /** `act`, with the row the command answers it changed (FX3-15): its toast's Undo takes back that change, on that row. */
+  async function actOn<I, T, O>(command: Command<I, T, O>, input: I, failed?: (message: string) => string): Promise<{ value: O; on: ChangeTarget | null } | null> {
     if (busy.current) return null;
     busy.current = true;
     const result = await runCommand(registry, db, user, command, input);
@@ -866,12 +963,15 @@ export function SceneTime({
       show({ text: failed ? failed(result.message) : result.message, error: true });
       return null;
     }
-    return result.value;
+    return { value: result.value, on: result.target ?? null };
   }
 
-  /** Undoes this person's newest change of a kind (the same Undo as the log). */
-  async function undoNewest(type: string, then?: () => void) {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
+  /**
+   * Undoes this person's newest change of a kind on the row its command answered (#711, FX3-15; the same Undo as the
+   * log): no row answered is nothing to undo, never a search of every row.
+   */
+  async function undoNewest(type: string, on: ChangeTarget | null, then?: () => void) {
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, type, row), on));
     setVersion((v) => v + 1);
     logChanged();
     if (notUndone) show({ text: notUndone, error: true });
@@ -990,22 +1090,22 @@ export function SceneTime({
   }
 
   /** Calendar start, saved with the campaign's settings (logged; Undo from the toast unless `toast` is false). */
-  async function saveStart(next: CalendarStart, text = `The calendar starts on ${startWords(months, next)}`, toast = true): Promise<boolean> {
-    const saved = await act(updateCampaign, { campaignId: campaign.id, settings: { ...(settings ?? {}), calendarStart: { month: next.month, day: next.day } } as Json });
-    if (saved === null) return false;
+  async function saveStart(next: CalendarStart, text = `The calendar starts on ${startWords(months, next)}`, toast = true): Promise<{ on: ChangeTarget | null } | null> {
+    const saved = await actOn(updateCampaign, { campaignId: campaign.id, settings: { ...(settings ?? {}), calendarStart: { month: next.month, day: next.day } } as Json });
+    if (saved === null) return null;
     setSettings((s) => ({ ...(s ?? {}), calendarStart: { month: next.month, day: next.day } }));
-    if (toast) show({ text, onUndo: () => void undoNewest('campaign.update') });
-    return true;
+    if (toast) show({ text, onUndo: () => void undoNewest('campaign.update', saved.on) });
+    return { on: saved.on };
   }
 
   /** The first day's start time (B13): the setting and the unmoved clock in one logged change (Undo from the toast). */
-  async function saveStartTime(next: StartTime, toast = true): Promise<boolean> {
-    if (!clock) return false;
-    const saved = await act(setStartTime, { campaignId: campaign.id, start: next, clock, units });
-    if (saved === null) return false;
+  async function saveStartTime(next: StartTime, toast = true): Promise<{ on: ChangeTarget | null } | null> {
+    if (!clock) return null;
+    const saved = await actOn(setStartTime, { campaignId: campaign.id, start: next, clock, units });
+    if (saved === null) return null;
     setSettings((s) => ({ ...(s ?? {}), startTime: { hour: next.hour, minute: next.minute } }));
-    if (toast) show({ text: `The first day starts at ${startTimeWords(next)}`, onUndo: () => void undoNewest('time.start') });
-    return true;
+    if (toast) show({ text: `The first day starts at ${startTimeWords(next)}`, onUndo: () => void undoNewest('time.start', saved.on) });
+    return { on: saved.on };
   }
 
   /**
@@ -1017,20 +1117,22 @@ export function SceneTime({
     const was = startTimeOf(settings?.startTime);
     const time = next.time && (!was || next.time.hour !== was.hour || next.time.minute !== was.minute) ? next.time : null;
     if (next.date && time) {
-      if (!(await saveStart(next.date, undefined, false))) return false;
-      if (!(await saveStartTime(time, false))) {
+      const dated = await saveStart(next.date, undefined, false);
+      if (!dated) return false;
+      const timed = await saveStartTime(time, false);
+      if (!timed) {
         // The date saved and the hour didn't: the date keeps its own toast and Undo.
-        show({ text: `The calendar starts on ${startWords(months, next.date)}`, onUndo: () => void undoNewest('campaign.update') });
+        show({ text: `The calendar starts on ${startWords(months, next.date)}`, onUndo: () => void undoNewest('campaign.update', dated.on) });
         return false;
       }
       show({
         text: `The calendar starts on ${startWords(months, next.date)}; the first day starts at ${startTimeWords(time)}`,
-        onUndo: () => void undoNewest('time.start', () => void undoNewest('campaign.update')),
+        onUndo: () => void undoNewest('time.start', timed.on, () => void undoNewest('campaign.update', dated.on)),
       });
       return true;
     }
-    if (next.date) return saveStart(next.date);
-    if (time) return saveStartTime(time);
+    if (next.date) return (await saveStart(next.date)) !== null;
+    if (time) return (await saveStartTime(time)) !== null;
     return true;
   }
 
@@ -1059,9 +1161,13 @@ export function SceneTime({
     // unanswered get the condition, stacked) and restarts their countdown; one log line is the record, and one
     // information line on the card says so.
     // SC-g6-3 (ruled B, 2026-11-03): the countdown restarts where the move starts, so the next rest falls due a rest
-    // period on; the log line names it as the strip counts it ("next rest due turn 20").
+    // period on; the log line names it as the strip counts it ("next rest due turn 20"). A crossing (EB7) starts the
+    // band's count where the party arrives, in the new method's step.
     const nextDueAt = rest ? result.from + rest.every : null;
-    const nextDue = nextDueAt !== null && perStep ? { at: nextDueAt, unit: stepWord, number: elapsedSteps(nextDueAt, expedition.startedAt, perStep) } : null;
+    const crossMode = moving?.method ? (modeById(exploration.modes, moving.method.id) ?? modeById(FALLBACK_MODES, moving.method.id)) : null;
+    const crossStep = crossMode ? stepSeconds(crossMode, units) : null;
+    const crossing = crossMode && crossStep ? { from: result.to, seconds: crossStep, unit: stepUnit(crossMode, units) } : null;
+    const nextDue = nextDueAt !== null && perStep ? nextRestDue({ at: nextDueAt, from: stepsFromOf(expedition), seconds: perStep, unit: stepWord, crossing }) : null;
     // Camp (D20): a move into a new day applies the evening's camps in the same request (one Undo), and the card gets
     // the morning's camp line: the fire out and the bundles used, who didn't eat, how the night went.
     const dayOf = (at: number) => (perStep && mode?.pace === 'day' ? Math.max(0, elapsedSteps(at, expedition.startedAt, perStep) - 1) : -1);
@@ -1102,88 +1208,141 @@ export function SceneTime({
     // A move into a new day starts each group's travel day with it (fix F86/F87): the day's budget is worked out here,
     // from the travel view read at the time the move reaches (that day's weather, the travellers' speeds now), and
     // the database starts the days with the clock, so the day's record never waits for a travel card to be open.
-    const morning =
+    // DC4 (#887): read, not waited for: the command waits for the days at its send, so the time shows at the tap.
+    let travelUnread = false;
+    const morningRead =
       !moving && command !== nextPartOfDay && dayOf(result.to) > dayOf(result.from) && setting && settings && members
-        ? await loadTravelView(db, campaign.id, { clock: { ...clock, seconds: result.to }, session, expedition, seasonNotNow: seasonDeclined }, setting, settings as Record<string, Json | undefined>, members, marchers, { userId: me, gm })
+        ? loadTravelView(db, campaign.id, { clock: { ...clock, seconds: result.to }, session, expedition, seasonNotNow: seasonDeclined }, setting, settings as Record<string, Json | undefined>, members, marchers, { userId: me, gm }).catch(() => {
+            // The day still moves; its toast says the travel days did not start (cs-22; review B7).
+            travelUnread = true;
+            return null;
+          })
         : null;
-    const days = morning ? travelDayStarts(morning) : [];
-    const moved = moving
-      ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: result.to - result.from, clock, way: moving.way, rest: applying ? restArg(applying) : null })
-      : await act(command as ClockCommand, {
-          campaignId: campaign.id,
-          clock,
-          seconds: result.to - result.from,
-          rest: applying ? restArg(applying) : null,
-          ...(campsNow.length ? { camps: campsNow.map((c) => c.camp.id) } : {}),
-          ...(days.length ? { days } : {}),
-        });
-    if (!moved) return false;
-    // What the morning brought each group: not a new toast, but the one the travel card's own start showed until now
-    // (the same words, at the same moment, on Scene only): the day's points, what went unused, an arrival or what's owed.
-    const startedRows = morning && days.length ? await loadTravelGroups(db, campaign.id, expedition.id) : null;
-    const dayWords = days.flatMap((d) => {
-      const before = morning?.rows.get(d.group);
-      const after = startedRows?.get(d.group);
-      return morning && before && after && after.day === d.day ? [dayStartWords(morning.travel, groupsInPlay.length > 1 ? groupName(d.group) : 'the party', d.day, before, after)] : [];
-    });
-    // The town switches turn off at the next morning (sw-3): its own Simple log line, and a line on the card.
-    const townLines = await resetAtMorning(result.from, result.to);
-    const campLines: CardLine[] = campsNow.flatMap((c) => {
-      const members = groupsInPlay.find((g) => g.number === c.camp.group)?.ids ?? [];
-      const said = morningLines({ entries: c.entries, now: result.to, names: nameOf, members, eating: !!campRule?.steps.some((s) => s.part === 'eat'), sleeping: !!campRule?.steps.some((s) => s.part === 'sleep') });
-      const who = groupsInPlay.length > 1 ? `, Group ${c.camp.group}` : '';
-      return [{ key: `camp:${c.camp.id}`, group: 'rest', decision: 'info' as const, name: `Camp${who}, ${said.length ? said.join(', ') : 'the night passed'}`, icon: 'camp' as const, count: 1, note: c.camp.quick ? 'Quick camp' : null, check: null, tableId: null, recharge: null, nextAt: null, stepId: null }];
-    });
-    if (session) setResumedDone(session.id);
-    if (applying) setRestMinimised(false);
-    const restWordsNow = [restedNow.length ? `rested: ${restedNow.join(', ')}` : '', pushedNow.length ? `pushed on: ${pushedNow.join(', ')}` : ''].filter(Boolean).join(', ');
-    const restedLine: CardLine[] = applying
-      ? [{ key: `rested:${result.from}`, group: 'rest', decision: 'info', name: `Rest, ${restWordsNow}`, icon: 'rest', count: 1, note: null, check: null, tableId: null, recharge: null, nextAt: null, stepId: null }]
-      : [];
-    // dec-4 piece d: after a move, its encounter check goes on the card as Encounter check (⋯) puts it there, at the
-    // time the move lands; a crossing that passes a place with its own check uses that place's (frame 13).
-    const moveCheck = moving ? moveCheckLines(command as MoveCommand, result.to) : [];
-    const fresh = [...night.move, ...restedLine, ...campLines, ...townLines, ...moveCheck];
-    addToCard(fresh, title, false);
-    setRecorded(new Map());
-    setNotes(settings?.hideProcedureNotes === true ? '' : noteLine(result));
+    const daysRead = morningRead?.then((found) => (found ? travelDayStarts(found) : []));
     // When "Which season?" has just set the calendar's start for this step, its toast ("Today is …") would be replaced
     // at once: the step's toast says it first and its one Undo takes back both, the step then the start.
     const season = seasonSaved.current;
     seasonSaved.current = null;
-    const undo = season ? () => void undoClock().then(() => undoNewest('campaign.update')) : () => void undoClock();
-    // A light that burnt out with the move is not an item of "Waiting for you" (st-1, S8b): the step's toast says it, and
-    // the log keeps its line ("Torch burnt out."). Without the panel (a town) it stays a line on the card, as before.
-    const ended = panelOn && gm && !compact ? fresh.filter((l) => l.key.startsWith('light-out:')).map((l) => `${l.name}.`) : [];
-    const said = (text: string) => [season ? `${season}. ${text}` : text, ...ended].join(' ');
-    // sf-3, ⚑ 4 (page 44, PS2 C): no "<title>, nothing due" line stands on the Scene during an expedition, so the
-    // step's toast says it, where the step brought nothing and nothing else waits on the card (the line's own rule).
-    const countsHere = (lines: CardLine[]) => (panelOn && gm ? lines.filter((l) => !l.key.startsWith('light-out:')) : lines);
-    const nothingDue = countsHere(fresh).length === 0 && countsHere(card).length === 0;
-    const quiet = (text: string) => (nothingDue ? `${text.replace(/\.$/, '')}, nothing due.` : text);
-    // The compact strip (DG2) has no card of its own: a toast says what came due, with Undo for the move.
-    if (compact) {
-      const due = fresh.filter((l) => l.decision !== 'info').length;
-      show({ text: said(`${title}, ${due === 0 ? 'nothing due' : due === 1 ? '1 thing on the card' : `${due} things on the card`}`), onUndo: undo });
-    } else {
-      // One toast a group, as when each group's travel card started its own day (the last one stays up).
-      // Next turn's Undo is in the toast (mc-57; the band has no Undo button, st-1): on the last day's toast, else on
-      // one that names the step reached; a Move on's names where the party moved ("Moved to The jetty.").
-      dayWords.forEach((text, i) => show(i === dayWords.length - 1 ? { text: said(quiet(text)), onUndo: undo } : { text }));
-      if (dayWords.length === 0 && moving) show({ text: said(quiet(`${title}.`)), onUndo: undo });
-      else if (dayWords.length === 0 && mode) {
-        const reached = stepOfLine(expeditionLine(mode, expedition, result.to, units), mode.name);
-        show({ text: said(quiet(`${reached.charAt(0).toUpperCase()}${reached.slice(1)}.`)), onUndo: undo });
+    // dc-3 (DC4, #887; 80-C1): the main advance shows the new time at the tap, in the heading (the command's change on
+    // the GM's clock slice) and in its toast, with Undo; the step's own toast takes its place once the move has answered.
+    // Its Undo shows the time back at once too, and runs once this advance has finished, so it takes back what came.
+    let undoTapped = false;
+    let finish = () => {};
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    const undoAtOnce = () => {
+      undoTapped = true;
+      const shown = showUndo(db, user.id, campaign.id, advanceTime.name, { value: clockKey(campaign.id) });
+      void finished.then(() => undoClock(shown)).then((undid) => (season && undid ? undoNewest('campaign.update', season.on) : undefined));
+    };
+    // Its words are the heading's new time ("Dungeon, turn 2."), as page 80 draws (review ⚑ 3, Francis, 9 Dec).
+    const atOnce = command === advanceTime && !compact && !busy.current && !moving && mode ? headingAt(result.to) : null;
+    const shownAt = atOnce === null ? null : toasts.show({ text: `${season ? `${season.words}. ` : ''}${atOnce}.`, onUndo: undoAtOnce });
+    // However it ends, a read that throws included, an Undo tapped at once then runs (review B3).
+    try {
+      const moved = moving
+        ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: result.to - result.from, clock, way: moving.way, rest: applying ? restArg(applying) : null, method: moving.method?.id ?? null, opens: moving.opens ? { route: moving.opens.route, label: moving.opens.label } : null })
+        : await act(command as ClockCommand, {
+            campaignId: campaign.id,
+            clock,
+            seconds: result.to - result.from,
+            rest: applying ? restArg(applying) : null,
+            ...(campsNow.length ? { camps: campsNow.map((c) => c.camp.id) } : {}),
+            ...(daysRead ? { days: daysRead } : {}),
+          });
+      if (!moved) {
+        seasonSaved.current = season;
+        return false;
       }
+      const morning = (await morningRead) ?? null;
+      const days = (await daysRead) ?? [];
+      // What the morning brought each group: not a new toast, but the one the travel card's own start showed until now
+      // (the same words, at the same moment, on Scene only): the day's points, what went unused, an arrival or what's owed.
+      const startedRows = morning && days.length ? await loadTravelGroups(db, campaign.id, expedition.id) : null;
+      const dayWords = days.flatMap((d) => {
+        const before = morning?.rows.get(d.group);
+        const after = startedRows?.get(d.group);
+        return morning && before && after && after.day === d.day ? [dayStartWords(morning.travel, groupsInPlay.length > 1 ? groupName(d.group) : 'the party', d.day, before, after)] : [];
+      });
+      // The town switches turn off at the next morning (sw-3): its own Simple log line, and a line on the card.
+      const townLines = await resetAtMorning(result.from, result.to);
+      const campLines: CardLine[] = campsNow.flatMap((c) => {
+        const members = groupsInPlay.find((g) => g.number === c.camp.group)?.ids ?? [];
+        const said = morningLines({ entries: c.entries, now: result.to, names: nameOf, members, eating: !!campRule?.steps.some((s) => s.part === 'eat'), sleeping: !!campRule?.steps.some((s) => s.part === 'sleep') });
+        const who = groupsInPlay.length > 1 ? `, Group ${c.camp.group}` : '';
+        return [{ key: `camp:${c.camp.id}`, group: 'rest', decision: 'info' as const, name: `Camp${who}, ${said.length ? said.join(', ') : 'the night passed'}`, icon: 'camp' as const, count: 1, note: c.camp.quick ? 'Quick camp' : null, check: null, tableId: null, recharge: null, nextAt: null, stepId: null }];
+      });
+      if (session) setResumedDone(session.id);
+      if (applying) setRestMinimised(false);
+      const restWordsNow = [restedNow.length ? `rested: ${restedNow.join(', ')}` : '', pushedNow.length ? `pushed on: ${pushedNow.join(', ')}` : ''].filter(Boolean).join(', ');
+      const restedLine: CardLine[] = applying
+        ? [{ key: `rested:${result.from}`, group: 'rest', decision: 'info', name: `Rest, ${restWordsNow}`, icon: 'rest', count: 1, note: null, check: null, tableId: null, recharge: null, nextAt: null, stepId: null }]
+        : [];
+      // dec-4 piece d: after a move, its encounter check goes on the card as Encounter check (⋯) puts it there, at the
+      // time the move lands; a crossing that passes a place with its own check uses that place's (frame 13).
+      const moveCheck = moving ? moveCheckLines(command as MoveCommand, result.to) : [];
+      const fresh = [...night.move, ...restedLine, ...campLines, ...townLines, ...moveCheck];
+      addToCard(fresh, title, false);
+      setRecorded(new Map());
+      setNotes(settings?.hideProcedureNotes === true ? '' : noteLine(result));
+      const undo = shownAt !== null ? undoAtOnce : season ? () => void undoClock().then((undid) => (undid ? undoNewest('campaign.update', season.on) : undefined)) : () => void undoClock();
+      // A light that burnt out with the move is not an item of "Waiting for you" (st-1, S8b): the step's toast says it, and
+      // the log keeps its line ("Torch burnt out."). Without the panel (a town) it stays a line on the card, as before.
+      const ended = panelOn && gm && !compact ? fresh.filter((l) => l.key.startsWith('light-out:')).map((l) => `${l.name}.`) : [];
+      const said = (text: string) => [season ? `${season.words}. ${text}` : text, ...ended, ...(travelUnread ? ["The day's travel didn't start: the travel couldn't be read."] : [])].join(' ');
+      // sf-3, ⚑ 4 (page 44, PS2 C): no "<title>, nothing due" line stands on the Scene during an expedition, so the
+      // step's toast says it, where the step brought nothing and nothing else waits on the card (the line's own rule).
+      const countsHere = (lines: CardLine[]) => (panelOn && gm ? lines.filter((l) => !l.key.startsWith('light-out:')) : lines);
+      const nothingDue = countsHere(fresh).length === 0 && countsHere(card).length === 0;
+      const quiet = (text: string) => (nothingDue ? `${text.replace(/\.$/, '')}, nothing due.` : text);
+      // The compact strip (DG2) has no card of its own: a toast says what came due, with Undo for the move.
+      if (compact) {
+        const due = fresh.filter((l) => l.decision !== 'info').length;
+        show({ text: said(`${title}, ${due === 0 ? 'nothing due' : due === 1 ? '1 thing on the card' : `${due} things on the card`}`), onUndo: undo });
+      } else {
+        // One toast a group, as when each group's travel card started its own day (the last one stays up).
+        // Next turn's Undo is in the toast (mc-57; the band has no Undo button, st-1): on the last day's toast, else on
+        // one that names the step reached; a Move on's names where the party moved ("Moved to The jetty.").
+        const finals: ToastRequest[] = dayWords.map((text, i) => (i === dayWords.length - 1 ? { text: said(quiet(text)), onUndo: undo } : { text }));
+        // A crossing (EB7; 69-17, 69-18 B): "Moved to 0. Arrival. Now exploring by Wilderness."; the move's one Undo puts the method back too.
+        // A lock's Yes (EB8; 69-11 D): "Moved to 7. The Strongroom. The strongroom door is open."; its Undo locks it again.
+        if (dayWords.length === 0 && moving) finals.push({ text: said(`${quiet(`${title}.`)}${moving.opens ? ` ${moving.opens.words}` : ''}${moving.method ? ` ${METHOD_WORDS.now(moving.method.name)}` : ''}`), onUndo: undo });
+        else if (dayWords.length === 0 && mode) {
+          const reached = stepOfLine(expeditionLine(mode, expedition, result.to, units), mode.name);
+          // Shown at the tap, the answer keeps the heading's time in its words (⚑ 3) and adds what the step brought.
+          const words = shownAt !== null ? headingAt(result.to) : `${reached.charAt(0).toUpperCase()}${reached.slice(1)}`;
+          finals.push({ text: said(quiet(`${words}.`)), onUndo: undo });
+        }
+        // Shown at the tap (DC4): the last of them takes the tap's toast's place, unless its Undo was tapped already.
+        const last = finals[finals.length - 1];
+        if (shownAt === null) finals.forEach(show);
+        // `turn`, not `replace`: another toast that took the place does not drop the step's last words and Undo (B8).
+        else if (last && !undoTapped) toasts.turn(shownAt, last);
+      }
+      return true;
+    } finally {
+      finish();
     }
-    return true;
   }
 
-  async function undoClock() {
+  /**
+   * Puts back the clock's newest move (the toast's Undo). `shown`: the advance's Undo shown at once (DC4, #887; DC1's
+   * `showUndo`), run as its `event.undo` once the queue is empty; its tap went back, nothing is undone. Gives back
+   * whether the clock went back, so the season's Undo after it reaches no earlier change (review B9).
+   */
+  async function undoClock(shown: StoreChange | null = null): Promise<boolean> {
+    if (shown) {
+      await whenQueueEmpty(db, campaign.id);
+      if (undoGone(shown)) {
+        dropUndo(shown, null);
+        return false;
+      }
+    }
     const eventId = await latestClockMove(db, campaign.id, user.id);
     if (!eventId) {
-      show({ text: "Nothing to undo: the clock hasn't moved since it was last put back." });
-      return;
+      const nothing = "Nothing to undo: the clock hasn't moved since it was last put back.";
+      dropUndo(shown, nothing);
+      show({ text: nothing });
+      return false;
     }
     // The travel days the move itself started go back with it (the same request, fix F86/F87). Those the card started
     // after this move (its fallback, each in its own request) go back with it too, newest first, so
@@ -1191,7 +1350,8 @@ export function SceneTime({
     // the card never sees its day behind the clock and starts it again.
     // Only the days the groups were moved on to; a first day (a new expedition, a group split off since) stays.
     const starts = expedition ? await dayStartsAfter(db, campaign.id, expedition.id, eventId) : [];
-    const undone = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
+    const undone = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id, ...(shown ? { shown } : {}) });
+    dropUndo(shown, undone.ok ? null : undone.message);
     const whose = (group: number) => (groupsInPlay.length > 1 ? `Group ${group}'s` : "the party's");
     let travelRefused: string | null = starts === null ? "the day's travel stays: the travel days couldn't be read" : null;
     if (undone.ok) {
@@ -1205,7 +1365,10 @@ export function SceneTime({
     }
     setVersion((v) => v + 1);
     logChanged();
-    if (!undone.ok) return show({ text: undone.message, error: true });
+    if (!undone.ok) {
+      show({ text: undone.message, error: true });
+      return false;
+    }
     // What that move brought comes off the card again (read now: the card's update runs after the ref is cleared).
     const taking = lastFreshNow.current;
     setCard((c) => {
@@ -1218,36 +1381,38 @@ export function SceneTime({
     // Set-aside lines (an ended expedition) are none now too, as main's last lines are: none come back later.
     setEndedLines((e) => (e ? { ...e, lines: [] } : e));
     setNotes('');
-    if (travelRefused) return show({ text: `Put the clock back, but ${travelRefused}`, error: true });
-    show({ text: 'Put the clock back' });
+    if (travelRefused) show({ text: `Put the clock back, but ${travelRefused}`, error: true });
+    else show({ text: 'Put the clock back' });
+    return true;
   }
 
   async function downtime(seconds: number, words: string) {
     if (!clock || seconds < 1) return;
-    const moved = await act(passDowntime, { campaignId: campaign.id, clock, seconds });
+    const moved = await actOn(passDowntime, { campaignId: campaign.id, clock, seconds });
     if (!moved) return;
     // The reminders that fell due in the gap, merged into one card with counts.
     const due = dueOnJump(schedules, now, now + seconds);
     if (gm && due.length > 0) addToCard(cardFrom({ prompts: [], rest: null, reminders: due, to: now + seconds }, { info: scheduleInfo }), words.startsWith('to ') ? `To ${words.slice(3)}` : words);
-    show({ text: words.startsWith('to ') ? `Moved on ${words}` : `${words.charAt(0).toUpperCase()}${words.slice(1)} passed`, onUndo: () => void undoNewest('time.downtime') });
+    show({ text: words.startsWith('to ') ? `Moved on ${words}` : `${words.charAt(0).toUpperCase()}${words.slice(1)} passed`, onUndo: () => void undoNewest('time.downtime', moved.on) });
   }
 
   // The card's buttons --------------------------------------------------------------------------------------------
 
   const stepWord = mode ? stepUnit(mode, units) : 'turn';
   const nextWords = (line: CardLine) =>
-    line.nextAt !== null && perStep && expedition ? `next at ${stepWord} ${elapsedSteps(line.nextAt, expedition.startedAt, perStep)}` : null;
+    line.nextAt !== null && perStep && expedition ? `next at ${stepWord} ${dueStep(line.nextAt, stepsFromOf(expedition), perStep)}` : null;
 
   async function record(line: CardLine, outcome: 'hit' | 'miss') {
     if (!line.check) return;
     // "Check again" (a check already run this period) is logged as checking again, in the Verbose log; Check now (DG3)
     // as checking now.
     const command = line.check.now ? recordCheckNow : line.check.again ? recordCheckAgain : recordCheck;
-    const result = await act(command, {
+    const recorded = await actOn(command, {
       campaignId: campaign.id,
       record: { checkKey: line.key, name: line.name, source: line.check.source, outcome, modifiers: line.check.modifiers, note: null, secret: line.check.secret },
     });
-    if (!result) return;
+    if (!recorded) return;
+    const result = recorded.value;
     // D11 (M5b step 2): an encounter check's hit queues its Encounter waiting card on the console (no extra tap).
     if (outcome === 'hit' && hitQueuesEncounter(line.check, reminders)) await act(queueEncounter, { campaignId: campaign.id, result });
     setCard((c) => takeOne(c, line.key));
@@ -1259,7 +1424,7 @@ export function SceneTime({
     show({
       text: `${line.name}: ${outcome === 'miss' ? 'a miss' : rollsTable(line) ? 'to roll on its table' : 'a hit'}${next ? `, ${next}` : ''}${result.revealed ? ', players see it' : ''}`,
       onUndo: () =>
-        void undoNewest(command.name, () => {
+        void undoNewest(command.name, recorded.on, () => {
           setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
           setHit(null);
           setTablesOpen(null);
@@ -1274,14 +1439,15 @@ export function SceneTime({
   async function tapRow(tap: TableTap, unlight: () => void) {
     if (tablesOpen === 'hit' && hit) {
       const before = hit.result;
-      const saved = await act(setCheckRoll, { campaignId: campaign.id, result: before, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
-      if (!saved) return unlight();
+      const set = await actOn(setCheckRoll, { campaignId: campaign.id, result: before, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+      if (!set) return unlight();
+      const saved = set.value;
       setHit({ line: hit.line, result: saved });
       setRecorded((m) => new Map(m).set(hit.line.key, `Hit: ${tap.rowText}`));
       show({
         text: tapToast(tap),
         onUndo: () =>
-          void undoNewest('check.setRoll', () => {
+          void undoNewest('check.setRoll', set.on, () => {
             unlight();
             setHit((h) => (h ? { ...h, result: { ...before, version: saved.version + 1 } } : h));
             setRecorded((m) => new Map(m).set(hit.line.key, before.rowText ? `Hit: ${before.rowText}` : 'Hit'));
@@ -1289,34 +1455,34 @@ export function SceneTime({
       });
       return;
     }
-    const read = await act(readTableByHand, { campaignId: campaign.id, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+    const read = await actOn(readTableByHand, { campaignId: campaign.id, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
     if (!read) return unlight();
-    show({ text: tapToast(tap), onUndo: () => void undoNewest('tables.readByHand', unlight) });
+    show({ text: tapToast(tap), onUndo: () => void undoNewest('tables.readByHand', read.on, unlight) });
   }
 
   /** B2: a pin in the Table library › (prep), for this session, or the next between sessions; Undo from the toast. */
   async function pinNow(tableId: string, on: boolean) {
     const name = tables.get(tableId)?.name ?? tableId;
     if (on) {
-      const made = await act(pinTable, { campaignId: campaign.id, tableId });
+      const made = await actOn(pinTable, { campaignId: campaign.id, tableId });
       if (!made) return;
-      show({ text: `Pinned ${name} for ${session ? 'this' : 'the next'} session`, onUndo: () => void undoNewest('tables.pin') });
+      show({ text: `Pinned ${name} for ${session ? 'this' : 'the next'} session`, onUndo: () => void undoNewest('tables.pin', made.on) });
       return;
     }
     const pin = pins?.find((p) => p.tableId === tableId);
     if (!pin) return;
-    const done = await act(unpinTable, { campaignId: campaign.id, pin });
+    const done = await actOn(unpinTable, { campaignId: campaign.id, pin });
     if (!done) return;
-    show({ text: `Unpinned ${name}`, onUndo: () => void undoNewest('tables.unpin') });
+    show({ text: `Unpinned ${name}`, onUndo: () => void undoNewest('tables.unpin', done.on) });
   }
 
   /** Reveal (ruled 2026-10-29): the GM shows one secret result to the players now; logged, with Undo. */
   async function reveal() {
     if (!hit) return;
-    const shown = await act(revealCheck, { campaignId: campaign.id, result: hit.result });
+    const shown = await actOn(revealCheck, { campaignId: campaign.id, result: hit.result });
     if (!shown) return;
-    setHit({ line: hit.line, result: shown });
-    show({ text: `Showed the players ${hit.line.name}`, onUndo: () => void undoNewest('check.reveal', () => setHit((h) => (h ? { ...h, result: { ...h.result, revealed: false, version: h.result.version + 1 } } : h))) });
+    setHit({ line: hit.line, result: shown.value });
+    show({ text: `Showed the players ${hit.line.name}`, onUndo: () => void undoNewest('check.reveal', shown.on, () => setHit((h) => (h ? { ...h, result: { ...h.result, revealed: false, version: h.result.version + 1 } } : h))) });
   }
 
   /**
@@ -1329,13 +1495,13 @@ export function SceneTime({
   async function doneWaiting(card: WaitingCard) {
     // A card made at a place (EN5) has no hit, and so no reveal.
     const shown = card.hit ? revealOf(card) : null;
-    const done = await act(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
+    const done = await actOn(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return;
     if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
-      onUndo: () => void undoNewest('encounter.start', taken.length > 0 ? () => void showAgain(taken) : undefined),
+      onUndo: () => void undoNewest('encounter.start', done.on, taken.length > 0 ? () => void showAgain(taken) : undefined),
     });
   }
 
@@ -1346,13 +1512,14 @@ export function SceneTime({
    */
   async function changeRoll(card: EncounterCard, tap: TableTap) {
     const shown = revealOf(card);
-    const saved = await act(setCheckRoll, { campaignId: campaign.id, result: card.hit, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
-    if (!saved) return;
+    const set = await actOn(setCheckRoll, { campaignId: campaign.id, result: card.hit, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+    if (!set) return;
+    const saved = set.value;
     const before = card.hit;
     setHit((h) => (h && h.result.id === saved.id ? { ...h, result: saved } : h));
     show({
       text: `${tap.roll}: ${tap.words}${shown ? '. Players still see the earlier words.' : ''}`,
-      onUndo: () => void undoNewest('check.setRoll', () => setHit((h) => (h && h.result.id === before.id ? { ...h, result: { ...before, version: saved.version + 1 } } : h))),
+      onUndo: () => void undoNewest('check.setRoll', set.on, () => setHit((h) => (h && h.result.id === before.id ? { ...h, result: { ...before, version: saved.version + 1 } } : h))),
     });
   }
 
@@ -1418,18 +1585,18 @@ export function SceneTime({
    * the undone dismissal is read back (below). Refused, the line comes back at once with the reason.
    */
   async function dismissEncounterCheckNow(line: CardLine) {
-    const made = await act(dismissEncounterCheck, { campaignId: campaign.id, checkKey: line.key, name: line.name });
+    const made = await actOn(dismissEncounterCheck, { campaignId: campaign.id, checkKey: line.key, name: line.name });
     if (!made) {
       setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
       return;
     }
-    setDismissedHere((was) => ({ ...was, [made.id]: line }));
-    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss') });
+    setDismissedHere((was) => ({ ...was, [made.value.id]: line }));
+    show({ text: 'Encounter check dismissed.', onUndo: () => void undoNewest('check.dismiss', made.on) });
   }
 
   async function rechargeNow(line: CardLine, item: RechargeItem, amount: number, roll?: string) {
     const row = item.line;
-    const done = await act(recharge, {
+    const done = await actOn(recharge, {
       line: {
         id: item.lineId,
         carrier: { campaignId: campaign.id, actorId: (row.actor_id as string | null) ?? null, locationId: (row.location_id as string | null) ?? null, ownerUserId: null, archived: false },
@@ -1440,7 +1607,8 @@ export function SceneTime({
     });
     if (done === null) return;
     setCard((c) => takeOne(c, line.key));
-    show({ text: `Recharged ${item.name} by ${amount}`, onUndo: () => void undoNewest('inventory.recharge') });
+    // Hidden charges are counted on the line's secret row (same id): the command answers which row holds its change.
+    show({ text: `Recharged ${item.name} by ${amount}`, onUndo: () => void undoNewest('inventory.recharge', done.on) });
   }
 
   const party = marchers.map((m) => ({ id: m.id, campaignId: m.campaignId, ownerUserId: m.ownerUserId }));
@@ -1462,8 +1630,8 @@ export function SceneTime({
       if (done) show({ text: `${restDay ? 'Resting today' : 'Resting this turn'}. The GM's next move applies it.` });
       return;
     }
-    const done = await act(callRest, { character: own[0]! });
-    if (done) show({ text: 'You called a rest for the group. Everyone answers Rest or Push on.', onUndo: () => void undoNewest('rest.call') });
+    const done = await actOn(callRest, { character: own[0]! });
+    if (done) show({ text: 'You called a rest for the group. Everyone answers Rest or Push on.', onUndo: () => void undoNewest('rest.call', done.on) });
   }
 
   /** "Wren called a rest." for a flow called out of turn. */
@@ -1567,7 +1735,7 @@ export function SceneTime({
         if (!made) return false;
         placeId = made.id;
       }
-      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true };
+      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null };
       return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn });
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
@@ -1631,8 +1799,9 @@ export function SceneTime({
     if (party === null) return show({ text: "Couldn't read the characters. Check your connection and try again.", error: true });
     const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.data ?? null) : null);
     const refills = restRefills(party.map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef) })));
-    const done = await act(startDowntime, { campaignId: campaign.id, refills });
+    const done = await actOn(startDowntime, { campaignId: campaign.id, refills });
     if (!done) return;
+    downtimeRow.current = done.on;
     if (endToast.current !== null) toasts.take(endToast.current);
     endToast.current = null;
     setEnded(null);
@@ -1641,10 +1810,10 @@ export function SceneTime({
   }
 
   async function finishDowntime() {
-    const done = await act(endDowntime, { campaignId: campaign.id });
+    const done = await actOn(endDowntime, { campaignId: campaign.id });
     if (!done) return;
     setDowntimeBegan('none');
-    show({ text: 'Downtime ended, back to adventure time', onUndo: () => void undoNewest('downtime.end') });
+    show({ text: 'Downtime ended, back to adventure time', onUndo: () => void undoNewest('downtime.end', done.on) });
   }
 
   /**
@@ -1666,20 +1835,20 @@ export function SceneTime({
   /** Out and about today, Active tonight (sw-1, sw-2): the GM's, kept with the campaign; one Simple log line each, with Undo. */
   async function flipSwitch(which: keyof TownSwitches, on: boolean) {
     const command = which === 'outDay' ? setOutDay : setActiveNight;
-    const saved = await act(command, { campaignId: campaign.id, on });
+    const saved = await actOn(command, { campaignId: campaign.id, on });
     if (saved === null) return;
     // One or the other (sm-1): a turn-on puts the other half out too, at once (the command did the same in the database).
     const before = switches;
     setSwitches((s) => afterFlip(s, which, on));
-    show({ text: flipToastWords(before, which, on), onUndo: () => void undoNewest(command.name) });
+    show({ text: flipToastWords(before, which, on), onUndo: () => void undoNewest(command.name, saved.on) });
   }
 
   /** Travelling in darkness (S2-7): kept with the campaign's settings, so players' screens follow it; logged, with Undo. */
   async function travelInDarkness(on: boolean) {
-    const saved = await act(updateCampaign, { campaignId: campaign.id, settings: { ...(settings ?? {}), travellingInDarkness: on } as Json });
+    const saved = await actOn(updateCampaign, { campaignId: campaign.id, settings: { ...(settings ?? {}), travellingInDarkness: on } as Json });
     if (saved === null) return;
     setSettings((s) => ({ ...(s ?? {}), travellingInDarkness: on }));
-    show({ text: on ? 'Travelling in darkness: players without a light see the dark' : 'Travelling in daylight again', onUndo: () => void undoNewest('campaign.update') });
+    show({ text: on ? 'Travelling in darkness: players without a light see the dark' : 'Travelling in daylight again', onUndo: () => void undoNewest('campaign.update', saved.on) });
   }
 
   function confirmRecharge(line: CardLine) {
@@ -1735,7 +1904,12 @@ export function SceneTime({
   // else the rules set's, else the app's own five.
   const strip = procedureInForce({ chain: placeChain, modeId: mode && !mode.fallback ? mode.id : null, rulesSets });
 
-  const title = expedition && mode ? expeditionLine(mode, expedition, now, units) : inTown ? betweenLine(pickedMode, now, units) : 'Downtime';
+  const titleAt = (at: number) => (expedition && mode ? expeditionLine(mode, expedition, at, units) : inTown ? betweenLine(pickedMode, at, units) : 'Downtime');
+  const title = titleAt(now);
+  // The GM's heading: the time his clock slice shows (DC4, #887), the advance's new time from the tap.
+  // A Scene read newer than the slice's (a move not shown at once: Move on, Set the date, the log's Undo) leads (B2).
+  const headingNow = sliceBehind !== null ? now : (shownSeconds ?? now);
+  const headingTitle = headingNow === now ? title : titleAt(headingNow);
   // Leave the dungeon (DG17): the pack's dungeon-exit rule, on, in a turn-by-turn mode; absent otherwise (leaving is
   // narrative then). Resumed mid-dungeon (DG16): the session started after the expedition under way did; said until
   // the first advance of this session on this device.
@@ -1756,7 +1930,7 @@ export function SceneTime({
   /** End expedition itself (⋯, or the leave sheet's End without rolls): the end, and its toast with Undo (S19, T11). */
   async function endWithToast(): Promise<boolean> {
     const ending = await endNow();
-    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void undoNewest('expedition.end', unEnd(ending.taken)) });
+    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void undoNewest('expedition.end', ending.on, unEnd(ending.taken)) });
     return !!ending;
   }
 
@@ -1771,10 +1945,12 @@ export function SceneTime({
    * ends it", Scene sitting, 27 Nov), so nothing carries into the next expedition. Read afresh, so a reveal from another
    * GM device counts too. Gives back the ended expedition and the reveals taken back (for End's Undo).
    */
-  async function endNow(): Promise<{ done: Expedition; taken: CheckReveal[] } | null> {
+  async function endNow(): Promise<{ done: Expedition; taken: CheckReveal[]; on: ChangeTarget | null } | null> {
     if (!expedition) return null;
-    const done = await act(endExpedition, { campaignId: campaign.id, expedition });
-    if (!done) return null;
+    const ended = await actOn(endExpedition, { campaignId: campaign.id, expedition });
+    if (!ended) return null;
+    const done = ended.value;
+    endRow.current = ended.on;
     const standing = (await loadCheckReveals(db, campaign.id)) ?? reveals;
     const taken: CheckReveal[] = [];
     for (const reveal of standing) if (await takeBackNow(reveal)) taken.push(reveal);
@@ -1796,14 +1972,14 @@ export function SceneTime({
     setEndedQuiet(true);
     setHit(null);
     setNotes('');
-    return { done, taken };
+    return { done, taken, on: ended.on };
   }
 
   /** Use safe paths (of-5, sq-2): logged once per expedition, with Undo; the pack's note shows either way. */
   async function safePathsUsed() {
     if (!expedition || expedition.safePaths) return;
-    const done = await act(leaveBySafePaths, { campaignId: campaign.id, expedition });
-    if (done) show({ text: 'Left by safe paths', onUndo: () => void undoNewest('expedition.safePaths') });
+    const done = await actOn(leaveBySafePaths, { campaignId: campaign.id, expedition });
+    if (done) show({ text: 'Left by safe paths', onUndo: () => void undoNewest('expedition.safePaths', done.on) });
   }
 
   /**
@@ -1835,7 +2011,7 @@ export function SceneTime({
     const ending = await endNow();
     if (!ending) return;
     // Tracked like End's toast: Start downtime takes it down, so its Undo can't un-end the expedition during downtime.
-    endToast.current = toasts.show({ text: where ? `The party left ${where}.` : 'The party left the dungeon.', onUndo: () => void undoNewest('expedition.end', unEnd(ending.taken)) });
+    endToast.current = toasts.show({ text: where ? `The party left ${where}.` : 'The party left the dungeon.', onUndo: () => void undoNewest('expedition.end', ending.on, unEnd(ending.taken)) });
   }
 
   /** The tent (S2): Make camp's sheet where the setting has Quick camp; else it makes camp at once, with Undo. */
@@ -1867,11 +2043,12 @@ export function SceneTime({
   /** Leave the dungeon: one escape roll request per character (or one for the party), with the depth worked out. */
   async function askForRolls(rule: RolledExit, levelsDown: number) {
     // Only what players need goes in the prompt; the doom table stays with the rule on the GM's side.
-    const asked = await act(askRequests, { campaignId: campaign.id, kind: 'escapeRoll', who: rule.who, prompt: escapePromptOf(rule, levelsDown) as unknown as Record<string, unknown> });
-    if (!asked) return;
+    const askedFor = await actOn(askRequests, { campaignId: campaign.id, kind: 'escapeRoll', who: rule.who, prompt: escapePromptOf(rule, levelsDown) as unknown as Record<string, unknown> });
+    if (!askedFor) return;
+    const asked = askedFor.value;
     setAsking(null);
     setAskedRolls(true);
-    show({ text: asked.length === 1 ? 'Asked for the escape roll, answer it under Players' : `Asked for ${asked.length} escape rolls, answer them under Players`, onUndo: () => void undoNewest('request.ask', () => setAskedRolls(false)) });
+    show({ text: asked.length === 1 ? 'Asked for the escape roll, answer it under Players' : `Asked for ${asked.length} escape rolls, answer them under Players`, onUndo: () => void undoNewest('request.ask', askedFor.on, () => setAskedRolls(false)) });
   }
   // Travelling in darkness (S2-7): a switch in day-by-day modes (turn modes are dark without a light anyway).
   const travellingInDarkness = settings?.travellingInDarkness === true;
@@ -1887,16 +2064,17 @@ export function SceneTime({
     if (!expedition || !perStep || !campRule) return;
     const day = Math.max(0, elapsedSteps(now, expedition.startedAt, perStep) - 1);
     const fire = campRule.fire ? { typeId: campRule.fire.typeId, name: campRule.fire.name, fuelItem: campRule.fire.fuelItem } : null;
-    let made = 0;
+    // Each camp made, by the row its command answered (FX3-15, #939): Undo takes back these camps, not another evening's.
+    const made: ChangeTarget[] = [];
     for (const g of groupsInPlay) {
-      const camp = await act(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire });
-      if (camp) made++;
+      const camp = await actOn(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire });
+      if (camp?.on) made.push(camp.on);
     }
-    if (made === 0) return;
+    if (made.length === 0) return;
     show({
       text: quick ? 'Quick camp made' : groupsInPlay.length > 1 ? `Camp made, ${groupsInPlay.length} groups` : 'Camp made',
       onUndo: () => void (async () => {
-        for (let i = 0; i < made; i++) await undoNewest('camp.open');
+        for (const on of made) await undoNewest('camp.open', on);
       })(),
     });
   }
@@ -1913,11 +2091,13 @@ export function SceneTime({
     return camp ? watchesOf(camp.entries).map((w, i) => `${ordinal(i + 1)} watch${STORED_SEPARATOR}${w.map(nameOf).join(', ')}`) : null;
   };
   async function setWatch(card: EncounterCard, watch: string) {
-    const done = await act(setEncounterWatch, { campaignId: campaign.id, encounter: card.encounter, watch });
-    if (done) show({ text: `Awake: ${shownWatch(watch)}`, onUndo: () => void undoNewest('encounter.watch') });
+    const done = await actOn(setEncounterWatch, { campaignId: campaign.id, encounter: card.encounter, watch });
+    if (done) show({ text: `Awake: ${shownWatch(watch)}`, onUndo: () => void undoNewest('encounter.watch', done.on) });
   }
   // The band's heading (S1), also the over-line of the sheets the band opens (T6b).
-  const bandHeadingNow = bandHeading({ state: sessionNow, place: startPlace?.name ?? null, modeName: expedition && mode ? mode.name : null, step: expedition && mode ? stepOfLine(title, mode.name) : null, fallback: title });
+  // The band's heading at a time: the heading now, and the main advance's toast at the tap (review ⚑ 3).
+  const headingAt = (at: number, line = titleAt(at)) => bandHeading({ state: sessionNow, place: startPlace?.name ?? null, modeName: expedition && mode ? mode.name : null, step: expedition && mode ? stepOfLine(line, mode.name) : null, fallback: line });
+  const bandHeadingNow = headingAt(headingNow, headingTitle);
   // The band's menu (S3, st-4; page 16, T6b and T5): what the band's icon buttons don't hold, each with its icon. Make
   // camp, Quick camp and Encounter check went to the band (S2). The town's two switches and Start downtime stay until
   // their own rows (S6's tile; the town's top) give them a home.
@@ -1954,6 +2134,12 @@ export function SceneTime({
         {(expedition || inTown) && (switches?.activeNight || usesSwitch('activeNight')) && (
           <MenuItem icon="darkness" onClick={() => void flipSwitch('activeNight', !switches?.activeNight)}>
             {switches?.activeNight ? `${ACTIVE_NIGHT}: On` : `${ACTIVE_NIGHT}: Off`}
+          </MenuItem>
+        )}
+        {/* The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): its own pop-up, a pick acts at once with Undo. */}
+        {expedition && (
+          <MenuItem icon="journey" onClick={() => setAsking('method')}>
+            Exploration method…
           </MenuItem>
         )}
         {/* Set time… folded into Advance by… (B12): forward by an amount, or a chosen time as a correction. */}
@@ -1997,8 +2183,8 @@ export function SceneTime({
             icon="power-button"
             sub="Stop playing for today; the clock keeps its place"
             onClick={async () => {
-              const done = await act(endSession, { campaignId: campaign.id, session });
-              if (done) show({ text: `Ended session ${done.number}`, onUndo: () => void undoNewest('session.end') });
+              const done = await actOn(endSession, { campaignId: campaign.id, session });
+              if (done) show({ text: `Ended session ${done.value.number}`, onUndo: () => void undoNewest('session.end', done.on) });
             }}
           >
             End session
@@ -2025,7 +2211,8 @@ export function SceneTime({
         const today = next ? dateAfter(months, startIndex(months, next)!, daysOn) : null;
         const words = today ? `Today is ${showDate(today)}` : next ? `The calendar starts on ${startWords(months, next)}` : null;
         // The step that waited says the start in its own toast, with one Undo for both (the advance's toast block).
-        if (next && words && (await saveStart(next, words)) && waiting) seasonSaved.current = words;
+        const dated = next && words ? await saveStart(next, words) : null;
+        if (dated && words && waiting) seasonSaved.current = { words, on: dated.on };
         waiting?.go(season);
       }}
       onNotNow={async () => {
@@ -2116,15 +2303,15 @@ export function SceneTime({
       units={units}
       now={now}
       onSave={async (fields, reminder) => {
-        const saved = reminder ? await act(editReminder, { campaignId: campaign.id, reminder, changes: fields }) : await act(addReminder, { campaignId: campaign.id, fields });
+        const saved = reminder ? await actOn(editReminder, { campaignId: campaign.id, reminder, changes: fields }) : await actOn(addReminder, { campaignId: campaign.id, fields });
         if (!saved) return false;
-        show({ text: reminder ? `Changed the reminder ${saved.label}` : `Made the reminder ${saved.label}`, onUndo: () => void undoNewest(reminder ? 'reminder.edit' : 'reminder.add') });
+        show({ text: reminder ? `Changed the reminder ${saved.value.label}` : `Made the reminder ${saved.value.label}`, onUndo: () => void undoNewest(reminder ? 'reminder.edit' : 'reminder.add', saved.on) });
         return true;
       }}
       onStop={async (reminder, active) => {
-        const saved = await act(editReminder, { campaignId: campaign.id, reminder, changes: { active } });
+        const saved = await actOn(editReminder, { campaignId: campaign.id, reminder, changes: { active } });
         if (!saved) return false;
-        show({ text: active ? `Started the reminder ${saved.label} again` : `Stopped the reminder ${saved.label}`, onUndo: () => void undoNewest('reminder.edit') });
+        show({ text: active ? `Started the reminder ${saved.value.label} again` : `Stopped the reminder ${saved.value.label}`, onUndo: () => void undoNewest('reminder.edit', saved.on) });
         return true;
       }}
     />
@@ -2137,11 +2324,23 @@ export function SceneTime({
     </SheetScope.Provider>
   );
 
+  /**
+   * Set the session number (FX2-14; 72-G2, G3): the running session's, else the latest's. The toast says it, "Session 4
+   * is now Session 2.", with Undo (the log's reversing event). The same number again changes nothing and says nothing.
+   */
+  async function setNumber(from: number, to: number) {
+    setNumberOpen(false);
+    if (from === to) return;
+    const done = await actOn(setSessionNumber, { campaignId: campaign.id, number: to });
+    if (!done) return;
+    show({ text: `Session ${from} is now Session ${done.value.number}.`, onUndo: () => void undoNewest('session.setNumber', done.on) });
+  }
+
   /** Start session, or Resume session after a pause (B7): one tap, Undo in the toast. */
   async function beginSession() {
-    const started = await act(startSession, { campaignId: campaign.id });
+    const started = await actOn(startSession, { campaignId: campaign.id });
     if (!started) return;
-    show({ text: `Started session ${started.number}`, onUndo: () => void undoNewest('session.start') });
+    show({ text: `Started session ${started.value.number}`, onUndo: () => void undoNewest('session.start', started.on) });
   }
 
   // Who may open the procedure from the strip's title (B5): the GM during an expedition; players when the setting's
@@ -2200,7 +2399,8 @@ export function SceneTime({
   const bandDate: DateLine = {
     icon: seasonIconOf(seasonWords),
     // The season said apart from the date, so a phone can leave it to the icon (T8a).
-    words: dateWords({ date, season: null, dayNumber: units.day ? Math.floor(now / units.day) + 1 : 1 }),
+    // The GM's: at the time his heading shows (DC4, #887); the light and the season follow with the Scene's read.
+    words: dateWords({ date: headingNow === now || !start ? date : dateOnClock(months, start, headingNow, 0, units), season: null, dayNumber: units.day ? Math.floor(headingNow / units.day) + 1 : 1 }),
     season: date ? seasonWords : null,
     // Between expeditions no light (mc-69; T5 draws none): in town the part of the day in its place (T4).
     // In a dark mode (a dungeon) the sun's line is hidden; Light is the only light fact (⚑ 1 on #958, "yes, b").
@@ -2332,7 +2532,7 @@ export function SceneTime({
     }
     try {
       const command = line.check.now ? recordCheckNow : line.check.again ? recordCheckAgain : recordCheck;
-      const result = await act(
+      const recorded = await actOn(
         command,
         {
           campaignId: campaign.id,
@@ -2340,9 +2540,11 @@ export function SceneTime({
         },
         unsaved,
       );
-      if (!result) return;
+      if (!recorded) return;
+      const result = recorded.value;
       if (hitQueuesEncounter(line.check, reminders)) await act(queueEncounter, { campaignId: campaign.id, result });
-      const saved = await act(setCheckRoll, { campaignId: campaign.id, result, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+      const set = await actOn(setCheckRoll, { campaignId: campaign.id, result, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
+      const saved = set?.value ?? null;
       setCard((c) => takeOne(c, line.key));
       setRecorded((m) => new Map(m).set(line.key, saved ? `Rolled: ${tap.rowText}` : 'Rolled'));
       setHit({ line, result: saved ?? result });
@@ -2353,7 +2555,7 @@ export function SceneTime({
       };
       show({
         text: `${saved ? `${tap.roll}: ${tap.words}` : `${line.name}: the row wasn't saved`}${(saved ?? result).revealed ? ', players see it' : ''}`,
-        onUndo: () => void (saved ? undoNewest('check.setRoll', () => void undoNewest(command.name, restore)) : undoNewest(command.name, restore)),
+        onUndo: () => void (set ? undoNewest('check.setRoll', set.on, () => void undoNewest(command.name, recorded.on, restore)) : undoNewest(command.name, recorded.on, restore)),
       });
     } finally {
       rollingRow.current = false;
@@ -2425,7 +2627,7 @@ export function SceneTime({
                 title={cardTitle}
                 card={[line]}
                 stepSeconds={perStep}
-                startedAt={expedition?.startedAt ?? null}
+                startedAt={expedition ? stepsFromOf(expedition) : null}
                 stepWord={stepWord}
                 pace={mode?.pace ?? 'turn'}
                 single={{ accent: accentOn(id), clearable: cardClearable }}
@@ -2520,10 +2722,11 @@ export function SceneTime({
                 campaign={campaign}
                 expedition={endShown}
                 setting={setting}
+                clockNow={clock?.seconds ?? null}
                 act={act}
                 // Without a provider (no panel anywhere) nothing else claims the accent while the card is up.
                 accent={waitingAccent === undefined ? owner !== 'session' : accentOn(endId)}
-                onUndo={() => void undoNewest('expedition.end', () => setEnded(null))}
+                onUndo={() => void undoNewest('expedition.end', endRow.current, () => setEnded(null))}
                 onAnswer={async (safe) => {
                   const done = await act(answerSafePlace, { campaignId: campaign.id, expedition: endShown, safe });
                   if (done) setEnded(done);
@@ -2551,7 +2754,7 @@ export function SceneTime({
     if (busy.current) return;
     // st-11: the band holds from here until the reload lands.
     setHeldUntil(Infinity);
-    const started = await act(startExpedition, {
+    const started = await actOn(startExpedition, {
       campaignId: campaign.id,
       mode: departMode.id,
       place: picked.kind === 'other' ? picked.name : null,
@@ -2563,14 +2766,37 @@ export function SceneTime({
       setHeldUntil(null);
       return;
     }
+    // The place picked, for the heading at once (st-1); the start place's read confirms it.
+    const named = picked.kind === 'other' ? picked.name.trim() : picked.kind === 'unnamed' ? '' : picked.place.name;
+    setStartPlaceOf({ trip: started.value.id, place: named ? { name: named, mode: departMode.id } : null });
     // Every read begun until now (the command's own included) releases it only by showing the expedition (st-11).
     setHeldUntil(readsBegun.current);
     setAsking(null);
     setDepartPick(null);
+    setDepartFrom(null);
     setPlaceText('');
     setWherePicked(null);
-    show({ text: `Started an expedition: ${departMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.backShown)}`, onUndo: () => void undoNewest('expedition.start') });
+    show({ text: `Started an expedition: ${departMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.value.backShown)}`, onUndo: () => void undoNewest('expedition.start', started.on) });
   }
+  // The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): "Exploration method…" in the band's ⋯ opens Depart's own
+  // switch (the grid, fx2-24) in a pop-up, a sheet from the foot on a phone, over the name of the Area the party is in
+  // (else the band's heading). A pick acts at once: one line, a toast "Now exploring by Dungeon." with Undo; the step
+  // count starts again at 1. The method in force again closes it and changes nothing. It holds until the next crossing.
+  const methodNow = mode ? (methods.find((m) => m.id === mode.id) ?? null) : null;
+  async function changeMethodTo(id: string) {
+    setAsking(null);
+    const picked = methods.find((m) => m.id === id);
+    if (!expedition || !picked || picked.id === methodNow?.id) return;
+    const done = await actOn(changeMethod, { campaignId: campaign.id, expedition, mode: picked.id });
+    if (done) show({ text: METHOD_WORDS.now(picked.name), onUndo: () => void undoNewest('expedition.method', done.on) });
+  }
+  const methodDialog = asking === 'method' && gm && expedition && (
+    <SheetScope.Provider value>
+      <Dialog label="Exploration method" over={chainAreaOf(placeChain)?.name ?? bandHeadingNow} onClose={() => setAsking(null)}>
+        <ButtonRow label="Exploration method" grid options={methods.map((m) => ({ value: m.id, label: m.name }))} value={methodNow?.id ?? null} onChange={(id) => void changeMethodTo(id)} />
+      </Dialog>
+    </SheetScope.Provider>
+  );
   // The picked place on the sheet (DP1): its name, a Location's with its key ("1. The Jetty") and its Area under it.
   const whereShown = !wherePicked ? null : wherePicked.kind === 'pack' ? { name: keyedName(wherePicked.place.key, wherePicked.place.name), area: packPlaces ? departAreaName(packPlaces, wherePicked.place) : null } : { name: placeText, area: null };
   const departDialog = asking === 'depart' && gm && !expedition && (
@@ -2581,6 +2807,7 @@ export function SceneTime({
         onClose={() => {
           setAsking(null);
           setDepartPick(null);
+          setDepartFrom(null);
           setNeedPlace(false);
         }}
       >
@@ -2599,13 +2826,24 @@ export function SceneTime({
               <UiIcon name="chevron" size={20} />
             </button>
           </div>
-          {/* "Exploration method" (p2p-5): the campaign's modes and Point to point, sharing the row; unset until Where? or a
-              tap, a tap shown at once; a place picked after fills it in again (DG1's rule, latest wins). */}
+          {/* "Exploration method" (p2p-5): the campaign's modes and Point to point, a grid of two equal columns (fx2-24;
+              72-G1, P5); unset until Where? or a tap, a tap shown at once; a place picked after fills it in again (DG1's
+              rule, latest wins). Under it, one quiet line when a pack's place gave the method (FX2-13), none by hand. */}
           <div className="depart-sheet__field">
             <span className="label" aria-hidden="true">
               Exploration method
             </span>
-            <ButtonRow label="Exploration method" sides small options={methods.map((m) => ({ value: m.id, label: m.name }))} value={departMode?.id ?? null} onChange={setDepartPick} />
+            <ButtonRow
+              label="Exploration method"
+              grid
+              options={methods.map((m) => ({ value: m.id, label: m.name }))}
+              value={departMode?.id ?? null}
+              onChange={(id) => {
+                setDepartPick(id);
+                setDepartFrom(null);
+              }}
+            />
+            {departFrom && departMode?.id === departFrom.method && <p className="depart-sheet__source">{departFrom.line}</p>}
           </div>
           {pickingWhere && (
             // The picker keeps its own Wide pop-up (docs/06, Place picker), not the sheet it opens from (#864's review).
@@ -2620,15 +2858,25 @@ export function SceneTime({
                 recent={recentRows}
                 current={null}
                 onClose={() => setPickingWhere(false)}
-                onPick={(picked) => {
+                onPick={(picked, read) => {
                   setPickingWhere(false);
                   if (picked.kind === 'unnamed') return;
                   setWherePicked(picked);
                   const words = picked.kind === 'other' ? picked.name : picked.kind === 'place' ? placeWords(picked.place, packPlaces) : wordsFor(packPlaces ?? [picked.place], picked.place);
                   setPlaceText(words);
+                  // The Area's `mode` fills in the method, "Set by <the Area>." under it (EB2, elb-2; 69-16), by EB1's one
+                  // function; the line goes once the GM picks another. An Area with no `mode`, or none: as built, below.
+                  const byArea = picked.kind === 'pack' ? departAreaMethod(read, picked.place, exploration.modes) : null;
+                  const areaGiven = byArea ? methods.find((m) => m.id === byArea.method) : undefined;
+                  if (byArea && areaGiven) {
+                    setDepartFrom({ method: areaGiven.id, line: departSetByLine(byArea.area) });
+                    return setDepartPick(areaGiven.id);
+                  }
                   // The place fills in the method (p2p-5): a Location is point to point (`placeMethodOf`).
                   const fromPlace = picked.kind === 'pack' ? placeMethodOf(picked.place) : null;
-                  if (fromPlace && methods.some((m) => m.id === fromPlace)) return setDepartPick(fromPlace);
+                  const given = fromPlace ? methods.find((m) => m.id === fromPlace) : undefined;
+                  setDepartFrom(given && picked.kind === 'pack' ? { method: given.id, line: departSourceLine(given.name, picked.place) } : null);
+                  if (given) return setDepartPick(given.id);
                   // Else a place started in a mode before picks that mode again (DG1: a dungeon place picks Dungeon mode).
                   const name = picked.kind === 'other' ? picked.name : picked.place.name;
                   const before = recent.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
@@ -2691,13 +2939,21 @@ export function SceneTime({
   // Whether the top shows whole (p2p-20; the players' too since sf-11): always between expeditions, where there is no
   // fold mark.
   const topShown = !expedition || topOpen;
+  // The session line (S1), its "Session 4." the GM's link to the number (FX2-14; 72-G2).
+  const shownNumber = session?.number ?? scene.lastSession ?? null;
+  const gmLine = sessionLineParts({ state: sessionNow, campaignName: campaign.name, sessionNumber: shownNumber, region: regionName });
+  const numberSheet = numberOpen && gm && shownNumber !== null && (
+    <SessionNumberSheet db={db} campaignId={campaign.id} sessionId={session?.id ?? null} number={shownNumber} onSet={(to) => void setNumber(shownNumber, to)} onClose={() => setNumberOpen(false)} />
+  );
   const gmBand = (
     <BookFaces>
       <SceneBand
-        over={sessionLine({ state: sessionNow, campaignName: campaign.name, sessionNumber: session?.number ?? scene.lastSession ?? null, region: regionName })}
+        over={gmLine.rest}
+        overLink={gmLine.session ? { words: gmLine.session, label: `${gmLine.session} Change the number`, onTap: () => setNumberOpen(true) } : null}
         heading={bandHeadingNow}
         onHeading={procedureOpen && sessionNow !== 'none' ? () => setAsking('checklist') : undefined}
         date={bandDate}
+        returnedAt={clockTap.returnedAt}
         under={resumed ? `${resumed}.` : null}
         actions={bandActions}
         menu={menu}
@@ -2706,7 +2962,7 @@ export function SceneTime({
         fold={expedition ? { open: topOpen, onToggle: () => setTopOpen(!topOpen), due: bandFacts } : null}
       />
       {/* Between expeditions the few facts stand centred (ap-8; T4, T5), never stretched. */}
-      {topShown && <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} />}
+      {topShown && <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} waiting={followingLate ? MOVE_BRINGS : undefined} />}
       {/* The strip, in every state of the Scene (S7, mc-53; page 16, T1 to T5, T8), unless the GM folded the top away. */}
       {topShown && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
@@ -2717,8 +2973,10 @@ export function SceneTime({
       {whyDialog}
       {remindersDialog}
       {departDialog}
+      {methodDialog}
       {weatherSheet}
       {dateSheet}
+      {numberSheet}
     </BookFaces>
   );
 
@@ -2752,7 +3010,7 @@ export function SceneTime({
           lines={lightSheetLines(lightGroups, stepWord)}
           // pp-15: "The rule." a lit light type with `notes`, its link marks read over this person's setting.
           rules={lightRuleLines(lightGroups, (id) => {
-            const entry = (setting?.all ?? []).find((e) => e.kind === 'lightType' && e.packEntryId === id);
+            const entry = entryByRef(setting?.all, 'lightType', id);
             return entry ? { name: entry.name, notes: entry.data.notes, packId: entry.packId } : undefined;
           })}
           links={settingLinks}
@@ -2774,7 +3032,7 @@ export function SceneTime({
 
   return (
     <section className="time-strip" aria-label="Time">
-      {gm && !compact && <OfferMover mover={mover} check={moveCheck} />}
+      {gm && !compact && <OfferMover mover={mover} check={moveCheck} method={expedition ? { current: expedition.mode, modes: exploration.modes, methods } : null} />}
       {gm && gmBand}
       {!gm && playersBand}
       {/* The town switches' line stays until the sun and moon tile replaces it (plan S6). */}
@@ -2841,7 +3099,7 @@ export function SceneTime({
               // Once today's weather is in (from anyone's device), its line leaves the card (A8).
               card={cardItemsShown}
               stepSeconds={perStep}
-              startedAt={expedition?.startedAt ?? null}
+              startedAt={expedition ? stepsFromOf(expedition) : null}
               stepWord={stepWord}
               pace={mode?.pace ?? 'turn'}
               roll={cardRoll}
@@ -2963,7 +3221,6 @@ export function SceneTime({
                   const standing = revealOf(card);
                   if (standing) void takeBack(standing);
                 }}
-                onMessage={messaging ? (_card, words) => messaging.open({ kind: 'new', text: words }) : undefined}
                 // A hit with no row picked yet opens its tables again, as the hit's own card did (B2).
                 rollFor={(card) => (hit?.result.id === card.hit.id && tables.size > 0 ? () => setTablesOpen('hit') : null)}
                 noteFor={(card) => (hit?.result.id === card.hit.id ? (hit.line.check?.hit.note ?? null) : null)}
@@ -2984,7 +3241,7 @@ export function SceneTime({
             <EncounterTables
               key={tablesOpen === 'hit' && hit ? hit.result.id : 'explore'}
               title={tablesOpen === 'hit' && hit ? `${hit.line.name}, Hit` : 'Encounter tables'}
-              meta={expedition && perStep ? `${stepWord.charAt(0).toUpperCase()}${stepWord.slice(1)} ${elapsedSteps(now, expedition.startedAt, perStep)}` : undefined}
+              meta={expedition && perStep ? `${stepWord.charAt(0).toUpperCase()}${stepWord.slice(1)} ${elapsedSteps(now, stepsFromOf(expedition), perStep)}` : undefined}
               context={tablesOpen === 'hit' && hit ? `${hit.line.name}, Hit` : 'Rolled by hand'}
               list={(tablesOpen === 'hit' ? hitList : exploreList).rows}
               missing={(tablesOpen === 'hit' ? hitList : exploreList).missing}
@@ -3007,11 +3264,11 @@ export function SceneTime({
                 <CloseButton onClose={() => setDowntimeBegan('none')} />
               </div>
               <div className="time-strip__controls">
-                <button type="button" className="button-secondary" onClick={() => void undoNewest('downtime.start', () => setDowntimeBegan('none'))}>
+                <button type="button" className="button-secondary" onClick={() => void undoNewest('downtime.start', downtimeRow.current, () => setDowntimeBegan('none'))}>
                   Undo
                 </button>
               </div>
-              <FullRestPanel db={db} user={user} campaign={campaign} setting={setting} who={downtimeBegan} none="No characters in play." />
+              <FullRestPanel db={db} user={user} campaign={campaign} setting={setting} clockNow={clock?.seconds ?? null} who={downtimeBegan} none="No characters in play." />
             </div>
           )}
           {/* The card after an expedition ends (S19): an item of "Waiting for you", first of all; drawn here while no panel shows. */}
@@ -3040,9 +3297,9 @@ export function SceneTime({
                 // runs; timers and lights move with the clock, and what runs out ends quietly with one line (the database
                 // burns the lights out in the same request, so the log line says it too), and so are status timers.
                 const correction = correctTime({ now, lights: lights ?? [], effects: [], statuses: engineStatuses(liveStatuses, statusSecrets, now, nameOf) }, to);
-                const moved = await act(setTime, { campaignId: campaign.id, clock, to });
+                const moved = await actOn(setTime, { campaignId: campaign.id, clock, to });
                 const ranOut = correction ? ranOutLine(correction) : null;
-                if (moved) show({ text: `Set the time to ${clockWords(to, units)}${ranOut ? `, ${ranOut}` : ''}`, onUndo: () => void undoNewest('time.set') });
+                if (moved) show({ text: `Set the time to ${clockWords(to, units)}${ranOut ? `, ${ranOut}` : ''}`, onUndo: () => void undoNewest('time.set', moved.on) });
               }}
             />
           )}
@@ -3386,6 +3643,7 @@ function EndSummary({
   campaign,
   expedition,
   setting,
+  clockNow,
   act,
   accent,
   onUndo,
@@ -3398,6 +3656,8 @@ function EndSummary({
   campaign: OpenCampaign;
   expedition: Expedition;
   setting: CampaignSetting | null;
+  /** The campaign clock, for the rows' bonus hit points (#716; `bonusHpNow`); null keeps a timed bonus. */
+  clockNow: number | null;
   act: <I, T, O>(command: Command<I, T, O>, input: I) => Promise<O | null>;
   /** The item holds the page's accent (Full rest, then Done). */
   accent: boolean;
@@ -3480,7 +3740,7 @@ function EndSummary({
           }}
         />
       )}
-      {rested && <FullRestPanel db={db} user={user} campaign={campaign} setting={setting} who={went} none="No characters went." leftOut={leftOut} notBack={notBack} />}
+      {rested && <FullRestPanel db={db} user={user} campaign={campaign} setting={setting} clockNow={clockNow} who={went} none="No characters went." leftOut={leftOut} notBack={notBack} />}
     </EndCard>
   );
 }
@@ -3495,6 +3755,7 @@ function FullRestPanel({
   user,
   campaign,
   setting,
+  clockNow,
   who,
   none,
   leftOut = [],
@@ -3504,6 +3765,8 @@ function FullRestPanel({
   user: CurrentUser;
   campaign: OpenCampaign;
   setting: CampaignSetting | null;
+  /** The campaign clock, for the rows' bonus hit points (#716); null keeps a timed bonus. */
+  clockNow: number | null;
   who: WentCharacter[] | null;
   none: string;
   /** Who the rest prompt left out (on ✕), named in the line (mm-8); none for Start downtime's. */
@@ -3513,7 +3776,7 @@ function FullRestPanel({
 }) {
   const show = useToast();
   const [healing, setHealing] = useState<WentCharacter | null>(null);
-  const card = who === null ? null : endCardRows(who);
+  const card = who === null ? null : endCardRows(who, clockNow);
   return (
     <>
       <RestLines
@@ -3531,16 +3794,21 @@ function FullRestPanel({
             start={1}
             healing
             onConfirm={async (amount, heal) => {
-              const was = healing.hpCurrent ?? healing.hpMax ?? 0;
-              const hp = heal ? (healing.hpMax === null ? was + amount : Math.max(was, Math.min(healing.hpMax, was + amount))) : was - amount;
+              // The one rule (FX3-13): a heal stops at the most and never lowers; damage takes bonus hit points first.
+              const held = bonusHpNow(healing.bonusHp, clockNow)?.amount ?? 0;
+              const after = splitHpChange({ hp: healing.hpCurrent ?? healing.hpMax ?? 0, max: healing.hpMax, bonus: held, change: heal ? amount : -amount });
+              const hp = after.hp;
               setHealing(null);
-              const saved = await runCommand(registry, db, user, setHp, { character: healing.ref, hpCurrent: hp });
-              if (!saved.ok) show({ text: saved.message, error: true });
+              const bonusLeft = after.fromBonus > 0 ? { bonusLeft: after.bonus } : {};
+              const saved = await runCommand(registry, db, user, setHp, { character: healing.ref, hpCurrent: hp, ...bonusLeft });
+              // Ruling 1's sentences, once the answer is in (P7b ⚑ 4).
+              if (!saved.ok) show({ text: wentBackWords(saved), error: true });
               else
                 show({
                   text: heal ? `Healed ${amount}, HP ${hp}` : `Took ${amount} damage, HP ${hp}`,
                   onUndo: async () => {
-                    await undoLatest(registry, db, user, campaign.id, 'character.setHp');
+                    // The row the command answers (FX3-15, #941).
+                    if (saved.target) await undoLatest(registry, db, user, campaign.id, 'character.setHp', saved.target);
                   },
                 });
             }}
@@ -3551,9 +3819,12 @@ function FullRestPanel({
   );
 }
 
-/** Offers the GM's full strip's mover and the move's check to Move on (sceneMove.tsx), anew each render; draws nothing. */
-function OfferMover({ mover, check }: { mover: SceneMover; check: MoveCheck | null }) {
-  useSceneMoverListener(mover, check);
+/**
+ * Offers the GM's full strip's mover, the move's check and the expedition's method (EB7) to Move on (sceneMove.tsx),
+ * anew each render; draws nothing.
+ */
+function OfferMover({ mover, check, method }: { mover: SceneMover; check: MoveCheck | null; method: MethodNow | null }) {
+  useSceneMoverListener(mover, check, method);
   return null;
 }
 
@@ -3561,4 +3832,4 @@ function OfferMover({ mover, check }: { mover: SceneMover; check: MoveCheck | nu
 type ClockCommand = typeof advanceTime | typeof advanceTimeBy | typeof nextPartOfDay;
 
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
-type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean } };
+type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens'] } };

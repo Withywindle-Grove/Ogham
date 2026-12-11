@@ -141,6 +141,19 @@ describe('A place in town opened in the wide sheet (piece G, TC3)', () => {
     expect(document.querySelector('.town-sheet--two')).toBeNull();
   });
 
+  // Purpose (FX3-3, #813; fx3-7): a place in town opens as the centred card on a tablet and the PC, never the Side
+  // panel beside the rail; it is the Wide card (720 px, cef-8's cap, so a shop's stock table keeps TW3's one row), and
+  // the Sheet, so on a phone it rises from the foot.
+  it('opens as the centred card, the sheet from the foot on a phone', async () => {
+    seed(OWN);
+    show(await inTown());
+    await userEvent.setup().click(await rowOf('1. The Lantern Chapel'));
+    const card = await sheetOf('1. The Lantern Chapel');
+    expect(card.className).toContain('dialog--wide');
+    expect(card.className).toContain('dialog--sheet');
+    expect(card.className).not.toContain('dialog--side');
+  });
+
   // Purpose (seam 1): focus goes back to the row that opened the sheet on ✕, on Escape and on a tap outside.
   it('gives focus back to the row on ✕, Escape and a tap outside', async () => {
     seed(OWN);
@@ -199,8 +212,24 @@ describe('A place in town opened in the wide sheet (piece G, TC3)', () => {
     const user = userEvent.setup();
     const row = await rowOf('1. The Lantern Chapel');
     const from = world.db.from.bind(world.db) as unknown as (table: string) => unknown;
-    const failing = { select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) }) }) }) }) };
-    const spy = vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'library_entries' ? failing : from(table))) as unknown as typeof world.db.from);
+    // The shared read of library entries (entryRead.ts) names the kind with `in`: only the place's own read fails.
+    const chain: Record<string, unknown> = {};
+    Object.assign(chain, { in: () => chain, eq: () => chain, order: () => chain, range: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) });
+    const failing = (query: { select: (columns: string) => unknown }) => {
+      const select = query.select.bind(query);
+      return Object.assign(query, {
+        select: (columns: string) => {
+          const read = select(columns) as { in: (column: string, values: unknown[]) => unknown };
+          const within = read.in.bind(read);
+          read.in = (column, values) => (column === 'kind' && values.includes('location') ? chain : within(column, values));
+          return read;
+        },
+      });
+    };
+    const spy = vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { select: (columns: string) => unknown };
+      return table === 'library_entries' ? failing(query) : query;
+    }) as unknown as typeof world.db.from);
     await user.click(row);
     const sheet = within(await sheetOf('1. The Lantern Chapel'));
     await sheet.findByText("Couldn't read the words of 1. The Lantern Chapel. Check your connection and try again.");

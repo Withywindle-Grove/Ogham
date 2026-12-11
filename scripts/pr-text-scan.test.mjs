@@ -46,6 +46,17 @@ describe('the pull request text scan', () => {
     ]);
   });
 
+  // "No picture" after a verb of change says nothing moved on screen, not that a picture is missing, so it passes
+  // (retro of the reader faults loop, finding 7: a review's text was refused); a missing picture still fails.
+  it('lets "changes no picture." through and still finds a missing picture', () => {
+    const text = [
+      'The diff adds no element and changes no picture.',
+      'It redraws no picture, so the gallery line says none.',
+      'Undo: no picture.',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([{ line: 3, kind: 'no picture' }]);
+  });
+
   // The CI reads one announcing line, so a second one fails the scan (retro of loop 7, specs B and C: #393 and #400
   // each had two from a fix worker, two red runs).
   it('finds a second "Gallery pictures expected to change:" line, in any case', () => {
@@ -106,6 +117,52 @@ describe('the pull request text scan', () => {
     expect(findPaperworkErrors(text)).toEqual([
       { line: 5, kind: 'untagged Not done' },
       { line: 13, kind: 'untagged Not done' },
+    ]);
+  });
+
+  // Retro of the kindred abilities line, finding 4: a picture renamed by hand as built, with no layout-screens name
+  // on its line, is refused; the same picture named beside its layout-screens name, or in a quoted line, passes.
+  it('finds a built picture renamed by hand with no layout-screens name beside it', () => {
+    const text = [
+      '- 73-A1 (tablet, light) beside `781-built-A1-tablet-light.png`: the five rows say the line as drawn.',
+      '- 73-A2 beside `layout-screens/73-A2-tablet-dark.png` (posted as `781-built-A2-tablet-dark.png`).',
+      '- 73-P1 beside `layout-screens/73-P1-375-dark.png`.',
+      '> 781-built-P2-phone-light.png, quoted from the ticket.',
+      '- The built screen matches the frame.',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([{ line: 1, kind: 'built picture name' }]);
+  });
+
+  // Retro of encounter loop B, finding 2: a shared part reached screens nobody took a picture of. Each line under
+  // "Screens affected" names a picture or says "no visible change"; a "?" left from screens:affected is refused, and
+  // a line outside the section is not read.
+  it('finds a Screens affected line with no picture and no "no visible change"', () => {
+    const text = [
+      '### Screens affected',
+      '',
+      '- TravelCard (through PlacePicker): layout-screens/69-3A-where-tablet-light.png',
+      '- GmPlacePage (through PlacePicker): no visible change (the list is the same rows)',
+      '- PlaceCard (through PlacePicker): ?',
+      '',
+      '### 5. ⚑ for Francis',
+      '- Lantern Warden row: ?',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([{ line: 5, kind: 'screen without picture' }]);
+  });
+
+  // Review of #922: the section under a numbered status heading has indented items, and a picture named beside a "?"
+  // left at the end is still an open line.
+  it('reads indented and numbered Screens affected items, and refuses a line still ending in "?"', () => {
+    const text = [
+      '9. **Screens affected**',
+      '   - WardenCard: layout-screens/77-A1-tablet-light.png',
+      '   - LanternPage: ?',
+      '   1. GmMarsh: layout-screens/77-B1-tablet-light.png ?',
+      '   2. BogScreen: no visible change',
+    ].join('\n');
+    expect(findPaperworkErrors(text)).toEqual([
+      { line: 3, kind: 'screen without picture' },
+      { line: 4, kind: 'screen without picture' },
     ]);
   });
 

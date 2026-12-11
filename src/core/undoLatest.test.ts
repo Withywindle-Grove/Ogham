@@ -6,7 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { createRegistry, defineCommand, isMember, ok, failed, runCommand, type CurrentUser } from './commands.ts';
-import { findLatestChange, undoChange, undoLatest } from './undo.ts';
+import { registerStoreMapping } from './commandQueue.ts';
+import { findLatestChange, latestChange, undoChange, undoLatest } from './undo.ts';
 
 const setCount = (name: string) =>
   defineCommand({
@@ -36,7 +37,8 @@ const as = (user: CurrentUser, command: typeof addSome, qty: number) => {
 };
 const undoAs = (user: CurrentUser, type: string) => {
   world.signInAs(user.id);
-  return undoLatest(registry, world.db, user, campaign, type);
+  // Any row: these tests change one line, the rope.
+  return undoLatest(registry, world.db, user, campaign, type, null);
 };
 const findAs = (user: CurrentUser, type: string) => {
   world.signInAs(user.id);
@@ -140,6 +142,57 @@ describe('undoLatest: undo my newest change of this kind', () => {
   });
 });
 
+describe('Undo on its own row (#711): two rows, one kind of change', () => {
+  const LAMP = 'line-lamp';
+  const lamp = () => world.tables.inventory_lines.find((l) => l.id === LAMP)!;
+  beforeEach(() => {
+    world.tables.inventory_lines.push({ ...rope(), id: LAMP, name: 'Hooded lamp', qty: 1 });
+  });
+  const addTo = (lineId: string, qty: number) => {
+    world.signInAs(sam.id);
+    return runCommand(registry, world.db, sam, addSome, { campaignId: campaign, lineId, qty });
+  };
+
+  // Purpose: Undo on the rope's row undoes the rope's change and leaves the lamp's, made after it, as it is.
+  it('undoLatest on the first row leaves the second row’s later change', async () => {
+    await addTo(ROPE, 5);
+    await addTo(LAMP, 3);
+    world.signInAs(sam.id);
+    expect(await undoLatest(registry, world.db, sam, campaign, 'inventory.add', { table: 'inventory_lines', id: ROPE })).toMatchObject({ kind: 'undone', result: { ok: true } });
+    expect(rope().qty).toBe(2);
+    expect(lamp().qty).toBe(3);
+  });
+
+  // Purpose: with no change of that kind on that row, Undo answers "nothing to undo", though another row has one.
+  it('undoLatest on a row with no change answers nothing, and the other row’s change stands', async () => {
+    await addTo(LAMP, 3);
+    world.signInAs(sam.id);
+    expect(await undoLatest(registry, world.db, sam, campaign, 'inventory.add', { table: 'inventory_lines', id: ROPE })).toEqual({ kind: 'nothing' });
+    expect(lamp().qty).toBe(3);
+    expect(reverts()).toHaveLength(0);
+  });
+
+  // Purpose: with `null` (any row, said at the call), Undo undoes the newest of the kind on any row.
+  it('undoLatest with null undoes the newest of the kind on any row', async () => {
+    await addTo(ROPE, 5);
+    await addTo(LAMP, 3);
+    world.signInAs(sam.id);
+    expect(await undoLatest(registry, world.db, sam, campaign, 'inventory.add', null)).toMatchObject({ kind: 'undone', result: { ok: true } });
+    expect(rope().qty).toBe(5);
+    expect(lamp().qty).toBe(1);
+  });
+
+  // Purpose: latestChange takes the same target: the rope's change, not the lamp's later one; none on a row without one.
+  it('latestChange on one row finds that row’s change only', async () => {
+    await addTo(ROPE, 5);
+    await addTo(LAMP, 3);
+    const onRope = world.tables.events.find((e) => e.type === 'inventory.add' && e.target_id === ROPE);
+    world.signInAs(sam.id);
+    expect(await latestChange(world.db, campaign, 'inventory.add', sam.id, { table: 'inventory_lines', id: ROPE })).toBe(onRope?.id);
+    expect(await latestChange(world.db, campaign, 'inventory.add', sam.id, { table: 'inventory_lines', id: 'line-none' })).toBeNull();
+  });
+});
+
 describe('findLatestChange: the look-up alone (ub-4)', () => {
   // Purpose: the look-up finds this person's newest change of that kind, the later one of two, and undoes nothing.
   it('the change found: the newest of the kind', async () => {
@@ -180,6 +233,68 @@ describe('findLatestChange: the look-up alone (ub-4)', () => {
       expect(await findAs(sam, 'inventory.add')).toEqual({ kind: 'couldNotCheck', message: 'Failed to fetch' });
     } finally {
       spy.mockRestore();
+    }
+  });
+});
+
+describe('an Undo behind a tap shown at once (perf P7b, #730)', () => {
+  /** A raise of the count shown at once (a declared change), whose write waits until the test opens its gate. */
+  function heldTap() {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (open = done));
+    const addShown = defineCommand({
+      name: 'inventory.add',
+      target: (input: { campaignId: string; lineId: string; qty: number }) => ({ campaignId: input.campaignId }),
+      allowed: (user, target) => isMember(user, target.campaignId),
+      change: (input) => ({ campaignId: input.campaignId, kind: 'test.add', values: [`line:${input.lineId}`], payload: null }),
+      run: async (db, user, input, meta) => {
+        await gate;
+        return addSome.run(db, user, input, meta);
+      },
+    });
+    const shown = createRegistry();
+    for (const command of [addShown, undoChange]) shown.register(command as never);
+    return { shown, addShown, open };
+  }
+
+  // Purpose: an Undo tapped while a tap shown at once still waits looks up the newest change only once the queue is
+  // empty, so it undoes that tap and not the change before it (Undo stays tappable; spec, Taps shown at once).
+  it('undoLatest waits for the queue before it looks for the newest change', async () => {
+    const stop = registerStoreMapping({ slices: () => [], version: () => null });
+    try {
+      await as(sam, addSome, 5);
+      const { shown, addShown, open } = heldTap();
+      world.signInAs(sam.id);
+      const tap = runCommand(shown, world.db, sam, addShown, { campaignId: campaign, lineId: ROPE, qty: 9 });
+      const undone = undoLatest(shown, world.db, sam, campaign, 'inventory.add', null);
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      expect(reverts()).toHaveLength(0);
+      open();
+      expect(await tap).toMatchObject({ ok: true });
+      expect(await undone).toMatchObject({ kind: 'undone', result: { ok: true } });
+      expect(rope().qty).toBe(5);
+    } finally {
+      stop();
+    }
+  });
+
+  // Purpose: the same for one row's own change (undoLatest with a target): it looks only once the tap before it has answered.
+  it('undoLatest on one row waits for the queue before it looks for the row’s change', async () => {
+    const stop = registerStoreMapping({ slices: () => [], version: () => null });
+    try {
+      await as(sam, addSome, 5);
+      const { shown, addShown, open } = heldTap();
+      world.signInAs(sam.id);
+      const tap = runCommand(shown, world.db, sam, addShown, { campaignId: campaign, lineId: ROPE, qty: 9 });
+      const undone = undoLatest(shown, world.db, sam, campaign, 'inventory.add', { table: 'inventory_lines', id: ROPE });
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      expect(reverts()).toHaveLength(0);
+      open();
+      expect(await tap).toMatchObject({ ok: true });
+      expect(await undone).toMatchObject({ kind: 'undone', result: { ok: true } });
+      expect(rope().qty).toBe(5);
+    } finally {
+      stop();
     }
   });
 });

@@ -3,10 +3,12 @@
 // Locations' order under their Areas (`areaSections`, which the players' rows share, playersWays.ts), what the players
 // read on a row not shown, each way's button and word, and what one way's step says. No reading here and no screen.
 
-import type { RouteWay } from '../library/routes.ts';
-import type { Check } from './modes.ts';
+import type { Barrier, RouteWay } from '../library/routes.ts';
+import { crossingOf, type ChainPlace } from './areas.ts';
+import type { Check, Mode } from './modes.ts';
 import { obstacleExtraWords, obstacleNameOf, obstacleRowWords, takesWords, thenWords, throughCheckOf, wayTimeWords, type MoveCheck } from './moveOn.ts';
 import { shownOf, wayKeyOf, type MoveOnRead, type ShownToPlayers, type WayFromHere } from './moveOnWays.ts';
+import { WAY_WORDS } from './wayStates.ts';
 import { placeCheckOf } from './placeRules.ts';
 import { byMapNumber, keyedName } from './placeTree.ts';
 
@@ -32,6 +34,13 @@ export interface DestinationOf {
   /** The heading it stands under (WT1 A): the place it sits in, by its name; null when the list has one Area only. */
   area: string | null;
   obstacle: string | null;
+  /** A shut lock on a way to it (EB8; 69-11 D): "Locked: the strongroom door."; null without one. */
+  lock: string | null;
+  /**
+   * A way to it that waits for the GM to open it (EB8; 69-12 B): its route's id, the row's line ("Not open: when three
+   * lamps are lit.") and what the button and its toast name ("5. The Reed Gate"); null without one.
+   */
+  closed: { route: string; line: string; to: string } | null;
   ways: WayChoiceOf[];
 }
 
@@ -86,15 +95,18 @@ export const wayWordOf = (way: Pick<RouteWay, 'name'>): string => way.name || 'M
 /** The name of the place a crossing passes, from the read; null without one. */
 const throughNameOf = (read: MoveOnRead, through: string | null): string | null => (through ? (read.throughs.get(through)?.[0]?.name ?? null) : null);
 
+/** A shut lock's name (EB1: "the block reads 'Locked:' with the barrier's name"): its obstacle's, else none. */
+export const lockNameOf = (read: MoveOnRead, barrier: Barrier | null): string | null => (barrier ? obstacleNameOf(barrier, throughNameOf(read, barrier.through)) : null);
+
 /** The far end's name, from the read (the id when the pack has no such place). */
 const farNameOf = (read: MoveOnRead, id: string): string => read.farEnds.get(id)?.name ?? id;
 
 /**
  * The GM's destinations, one row a place, in the Locations' order (`byMapNumber`, Q1: no map number first, in the pack's
  * order of its links, then by number): every way of every link to it as a button; "Hidden from players" only when
- * every link to it is hidden; under one not shown, what its players read; the first obstacle met on its ways as the
- * row's warning. Where the far ends sit in more than one place, the rows stand under their names (WT1 A,
- * `areaSections`): the party's own Area first.
+ * every link to it is hidden (an opened `onlyAfter` way is not: #805 A); under one not shown, what its players read; the
+ * first obstacle met on its ways as the row's warning. Where the far ends sit in more than one place, the rows stand
+ * under their names (WT1 A, `areaSections`): the party's own Area first.
  */
 export function destinationsOf(read: MoveOnRead): DestinationOf[] {
   const rows = numberedDestinationsOf(read);
@@ -109,17 +121,26 @@ function numberedDestinationsOf(read: MoveOnRead): DestinationOf[] {
   return byMapNumber(order, (id) => read.farEnds.get(id)?.number).map((id) => {
     const links = read.ways.filter((w) => w.farEnd === id);
     const far = read.farEnds.get(id);
-    const met = links.find((l) => l.barrier)?.barrier ?? null;
-    const shown = shownOf(links.every((l) => l.route.hidden), far?.shown ?? false);
+    // A shut lock says itself on the row in place of its obstacle's warning (69-11 D); a way not open offers Open the way
+    // in place of its ways (69-12 B).
+    const lockedLink = links.find((l) => l.locked && !l.closed);
+    const closedLink = links.find((l) => l.closed);
+    const open = links.filter((l) => !l.closed);
+    const met = open.find((l) => l.barrier && !l.locked)?.barrier ?? null;
+    // An opened `onlyAfter` way is sent to players even when `hidden` (#805's ⚑ 1, ruled A, 9 Dec 2026).
+    const shown = shownOf(links.every((l) => l.route.hidden && !(l.route.onlyAfter && !l.closed)), far?.shown ?? false);
     return {
       id,
       number: far?.number ?? null,
       name: farNameOf(read, id),
       shown,
-      players: shown === 'unshown' ? playersLineOf(read, id) : null,
+      // A far end reached only by a way not open yet: its players read no row, so there is no line of theirs (69-12 B).
+      players: shown === 'unshown' && !links.every((l) => l.closed) ? playersLineOf(read, id) : null,
       area: null,
       obstacle: met ? obstacleRowWords(met, obstacleNameOf(met, throughNameOf(read, met.through))) : null,
-      ways: links.flatMap((l) => l.route.ways.map((way) => ({ key: wayKeyOf(l.route.id, way), word: wayWordOf(way), time: wayTimeWords(way), by: way.by, ...(way.icon ? { icon: way.icon } : {}) }))),
+      lock: lockedLink ? WAY_WORDS.lockedRow(lockNameOf(read, lockedLink.barrier)) : null,
+      closed: closedLink ? { route: closedLink.route.id, line: WAY_WORDS.notOpen(closedLink.route.onlyAfter?.note ?? ''), to: keyedName(far?.number, farNameOf(read, id)) } : null,
+      ways: open.flatMap((l) => l.route.ways.map((way) => ({ key: wayKeyOf(l.route.id, way), word: wayWordOf(way), time: wayTimeWords(way), by: way.by, ...(way.icon ? { icon: way.icon } : {}) }))),
     };
   });
 }
@@ -157,13 +178,44 @@ export function intoNoneOf(read: Pick<MoveOnRead, 'farChains' | 'switches'>, des
 }
 
 /**
- * What one way's step says (MoveOnParts' `WayMove`), as frames 12 and 13 have it, redrawn by page 24's WY1a (B9): the
- * title is the way's word and where to, "Row to 1. The Jetty" (the title says where, so there is no Where line).
+ * The expedition's method now and the methods it may change to (EB7), as the time strip shares them with Move on
+ * (sceneMove.tsx): `current` the expedition's mode id, `modes` the campaign's (`readExploration`), `methods` the
+ * methods offered with their names (`methodsOf`).
  */
-export function wayMoveOf(read: MoveOnRead, destinationId: string, key: string, check: MoveCheck | null) {
+export interface MethodNow {
+  current: string;
+  modes: readonly Mode[];
+  methods: readonly Pick<Mode, 'id' | 'name'>[];
+}
+
+/** A crossing's change, as the step and the move need it: the method's id and name, and the Area that plays it. */
+export interface MethodChange {
+  id: string;
+  name: string;
+  area: string;
+}
+
+/**
+ * The method a move to `destinationId` changes to (EB7, elb-2 C; `crossingOf`): only when the far end sits in another
+ * Area, with a `mode`, played by a method other than the expedition's, and that method is one the campaign offers.
+ * Null otherwise, and without the strip's method (`method` null).
+ */
+export function methodChangeOf(read: { hereChain: readonly ChainPlace[]; farChains: ReadonlyMap<string, readonly ChainPlace[]> }, destinationId: string, method: MethodNow | null): MethodChange | null {
+  if (!method) return null;
+  const crossing = crossingOf(read.hereChain, read.farChains.get(destinationId) ?? [], method.modes, method.current);
+  const offered = crossing ? method.methods.find((m) => m.id === crossing.method) : undefined;
+  return crossing && offered ? { id: offered.id, name: offered.name, area: crossing.area } : null;
+}
+
+/**
+ * What one way's step says (MoveOnParts' `WayMove`), as frames 12 and 13 have it, redrawn by page 24's WY1a (B9): the
+ * title is the way's word and where to, "Row to 1. The Jetty" (the title says where, so there is no Where line). A
+ * crossing adds its line under "Then" (EB7; 69-18 A): "Changes to Wilderness, as The Shingle Beach is played."
+ */
+export function wayMoveOf(read: MoveOnRead, destinationId: string, key: string, check: MoveCheck | null, method: MethodNow | null = null) {
   const found = wayOf(read, destinationId, key);
   const to = keyedName(read.farEnds.get(destinationId)?.number, farNameOf(read, destinationId));
-  if (!found) return { title: `To ${to}`, takes: '', then: null, obstacle: null };
+  if (!found) return { title: `To ${to}`, takes: '', then: null, changes: null, obstacle: null, opens: null };
   const { link, way } = found;
   const barrier = link.barrier;
   const throughName = throughNameOf(read, barrier?.through ?? null);
@@ -174,6 +226,34 @@ export function wayMoveOf(read: MoveOnRead, destinationId: string, key: string, 
     title: `${wayWordOf(way)} to ${to}`,
     takes: takesWords(way, barrier),
     then: thenWords(quiet ? null : check, through),
-    obstacle: barrier ? { name: obstacleNameOf(barrier, throughName), extra: obstacleExtraWords(barrier), note: barrier.note, needsApproval: barrier.needsApproval } : null,
+    changes: changesWords(methodChangeOf(read, destinationId, method)),
+    obstacle: link.locked ? lockedObstacleOf(read, link.route.locked ?? null, barrier, throughName) : barrier ? { name: obstacleNameOf(barrier, throughName), extra: obstacleExtraWords(barrier), note: barrier.note, needsApproval: barrier.needsApproval } : null,
+    // A shut lock's Yes leaves it open for the campaign, in the move's own request (EB8, elb-6 A).
+    opens: link.locked ? { route: link.route.id, label: barrier ? obstacleNameOf(barrier, throughName) : null } : null,
   };
+}
+
+/**
+ * A shut lock's block on the step (EB8; 69-10, 69-11 B, C, F): "Locked: <the obstacle's name>", the key the pack names
+ * ("Opens with the Iron key.") and who carries it ("Wren carries it.", "No one in the party carries it."), then the lock's
+ * note and the obstacle's. A lock that names no key (or a key no pack has) shows the lock and the notes only. Always the
+ * GM's question, "Do they get through?" (`obstacleOf`).
+ */
+function lockedObstacleOf(read: MoveOnRead, lock: { keyItemId: string | null; note: string } | null, barrier: Barrier | null, throughName: string | null) {
+  const key = lock?.keyItemId ? read.keys.get(lock.keyItemId) : undefined;
+  return {
+    name: barrier ? obstacleNameOf(barrier, throughName) : null,
+    extra: barrier ? obstacleExtraWords(barrier) : '',
+    note: barrier?.note ?? '',
+    needsApproval: true,
+    lock: { key: key?.name ?? null, carriers: key?.name ? WAY_WORDS.carriers(key.carriers) : null, note: lock?.note ?? '' },
+  };
+}
+
+/**
+ * The step's "Changes" line (EB7; 69-18 A): "to Wilderness, as The Shingle Beach is played."; null with no change. The
+ * method's and the Area's names are the packs'; the toast's and the log's words are core's (`METHOD_WORDS`).
+ */
+export function changesWords(change: MethodChange | null): string | null {
+  return change ? `to ${change.name}, as ${change.area} is played.` : null;
 }

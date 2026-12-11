@@ -27,6 +27,17 @@ describe('durations', () => {
     expect(readDuration({ formula: '0', unit: 'turn' }, units)).toBeNull();
   });
 
+  // #573: "6 Turns", "6 TURNS" and "6 turns" in a pack's duration start the same timer; words stay words.
+  it('reads a duration\'s unit without regard to case, as a value, a formula and a roll', () => {
+    for (const unit of ['turns', 'Turns', 'TURNS', 'Turn']) {
+      expect(readDuration({ value: 6, unit }, units)).toEqual({ kind: 'timed', seconds: 6 * TURN });
+      expect(readDuration({ formula: '2 + level', unit }, units, 4)).toEqual({ kind: 'timed', seconds: 6 * TURN });
+      expect(readDuration({ roll: '1d6', unit }, units)).toEqual({ kind: 'roll', dice: '1d6', unit: 'turn' });
+    }
+    expect(readDuration({ value: 1, unit: 'Rest' }, units)).toEqual({ kind: 'untilRest' });
+    expect(readDuration('Until dawn', units)).toEqual({ kind: 'words', text: 'Until dawn' });
+  });
+
   it('names the figures a formula asks for: the level, then the spell\'s level; none for a number, a roll or words', () => {
     expect(durationFigures({ formula: 'level', unit: 'day' })).toEqual(['level']);
     expect(durationFigures({ formula: '1 + spellLevel', unit: 'turn' })).toEqual(['spellLevel']);

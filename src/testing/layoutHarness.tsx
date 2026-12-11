@@ -11,6 +11,7 @@
 //               (&armour=on|off: its load in armour mode, and `window.__gmSetsTreasure()` for the GM's Carrying
 //               treasure switch on Jo's new character, page 59: `on` with no treasure, `off` with 999 coins' weight)
 //               (&kitNotes=1: the Warden's kit with notes and an added line, and a kit at 999 with a long name; 63-B)
+//               (&spread=1|messy: the Lantern Warden's and the Bog folk's spreads in creation's entry; 72-B7)
 //               (&capped=1|long: the stone kin's score changes capped at the setting's range; 63-C)
 //   &gmWaiting=1  "The Fen Reckoning" on the invented fixture pack, Jo's Tam waiting for the GM (?as=gm), no score rolled;
 //               with &spelllist=1 Tam is a Reed Witch who picked a spell list with a long name (cl-18)
@@ -18,11 +19,15 @@
 //               joined with no character: guided creation reaches every step (Method, Patron, the hit points row,
 //               Roll for a name, First spells, Gear's pick and trinket sheets, Languages, Weapon skills, backgrounds,
 //               Details); walked in tests/layout/creationWorld.spec.ts
+//               (&marked=1: the Marsh Chaplain offered only by Kindred, then calling, and a third method, Point buy,
+//               that hides it; FX7, #708, tests/layout/markedClass.spec.ts)
 //   &send=refuse   the send command (Send to the GM) comes back refused while online
 //   &send=offline  the send fails as offline: the device reads offline and the request errors, for the page's life (Try again never succeeds)
 //   &slow=1     every answer from the stand-in database waits 600 ms, so creation's loading state (300 ms) shows
 //   &skills=1   Wren is a level 3 Lantern Warden with two skills (the pop-up scene); off by default, so the
 //               gallery's pictures of Wren stay as they are
+//   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
+//               than the screen (FX2-7, #748; frame 72-B3); tests/layout/popupsFit.spec.ts
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list, `way` one way chosen,
@@ -30,6 +35,10 @@
 //               `proposal` a proposed way (1 of 3), `proposal-plain` one with no obstacle (2 of 3), `players` Where to?
 //               with your proposal, `players-other` with another's, `queue` the proposals' queue worked by hand
 //   ?placePage=spots|spot|hand|none  the GM's place page (dec-7 piece 5b): see the block that builds it, below
+//   &hidden=kind:field,…  those fields kept in each entry's hidden part (#844); &unread=1 never kept at all; see below;
+//               tests/layout/gmHiddenFacts.spec.ts
+//   &presets=lost  River Rules' presets on a rules set Fen Rules wins (#842); &titled=1 River Rules' book named by its
+//               title (#842); tests/layout/ruleSourcesPictures.spec.ts
 //   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
 //   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
@@ -191,6 +200,39 @@ world.tables.library_entries.push(
 );
 // River Rules is attached to the campaign, with one optional rule changed.
 world.tables.campaign_packs.push({ id: 'campaign-pack-river', campaign_id: campaign, pack_id: 'pack-river', option_choices: { 'lantern-oil': 'off', 'ac-style': 'desc' }, priority: 1 });
+// Page 73's rules (the kindred abilities line, ticket #781; mockup december/73), only with ?kindreds=1: a switch on, a
+// switch off, three choices, a long line with a 52-letter kindred (cut, "and 4 more ›"), and a rule that gives nothing,
+// with the kindreds they give to, in River Rules. Open lineages and the long rule ask first, for the "Change <rule>?"
+// pop-up's paragraph (ticket #782, frame 73-A3).
+if (new URLSearchParams(window.location.search).get('kindreds') === '1') {
+  const onOff = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
+  const words: Record<string, string> = {
+    'Bog sight': "Sees through mist and murky water as far as a thrown stone.",
+    'Reed step': 'Moves through reeds and shallows without slowing.',
+    'Lantern eye': "A faint glow in the eyes lights a hand's breadth ahead.",
+    'Mire walk': 'Never sinks in mud or bog.',
+    'Eel grip': 'Cannot be made to drop a held thing by a slippery surface.',
+    'Still breath': 'Holds breath twice as long.',
+    'Frog call': 'Mimics marsh creatures well enough to fool a listener.',
+  };
+  const ability = (name: string) => (words[name] ? { name, note: words[name] } : { name });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) => ({ id: `entry-${id}`, pack_id: 'pack-river', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  world.tables.library_entries.push(
+    entry('option', 'open-lineages', 'Open lineages', { default: 'off', changeLater: 'warn', source: 'p. 12', choices: onOff }),
+    entry('option', 'hill-blood', 'Hill blood', { default: 'off', changeLater: 'allow', source: 'p. 13', choices: onOff }),
+    entry('option', 'old-pacts', 'Old pacts', { default: 'closed', changeLater: 'allow', source: 'p. 14', choices: [{ id: 'closed', name: 'Closed' }, { id: 'some', name: 'Some' }, { id: 'open', name: 'Open' }] }),
+    entry('option', 'drowned-compact', 'The drowned compact', { default: 'off', changeLater: 'warn', source: 'p. 15', choices: onOff }),
+    entry('option', 'torch-smoke', 'Torch smoke', { default: 'off', changeLater: 'allow', source: 'p. 16', choices: onOff }),
+    entry('race', 'drowned-kin', 'Children of the Drowned Lantern Marshes and Their Kin', { optionalAbilities: { whenOption: 'drowned-compact=on', abilities: ['Bog sight', 'Reed step', 'Lantern eye'].map(ability) } }),
+    entry('race', 'fenfolk', 'Fenfolk', {
+      optionalAbilities: { whenOption: 'open-lineages=on', abilities: ['Bog sight', 'Reed step'].map(ability) },
+      byOption: { 'drowned-compact=on': { abilities: ['Mire walk', 'Eel grip', 'Still breath', 'Frog call', 'Reed weave', 'Mist step'].map(ability) } },
+    }),
+    entry('race', 'hillfolk', 'Hillfolk', { byOption: { 'hill-blood=on': { abilities: [ability('Stone sense')] } } }),
+    entry('race', 'marsh-kin', 'Marsh-kin', { byOption: { 'old-pacts=open': { abilities: ['Reed step', 'Lantern eye'].map(ability) } } }),
+  );
+  Object.assign(world.tables.campaign_packs.at(-1)!.option_choices as Record<string, string>, { 'open-lineages': 'on', 'old-pacts': 'some', 'drowned-compact': 'on' });
+}
 // A spell with formulas, for the level picker.
 world.tables.library_entries.push({ id: 'entry-glimmer', pack_id: 'pack-river', kind: 'spell', pack_entry_id: 'glimmer', name: 'Glimmer', data: { id: 'glimmer', name: 'Glimmer', range: '30 ft', duration: { formula: '2 + level', unit: 'turn' }, damage: { formula: '1d6 + level / 2' } } });
 // A second pack above it with its own Lantern Warden, so the browser has another version to show.
@@ -533,6 +575,29 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     Object.assign(wrenRow, { spell_book: ['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'long-lantern', 'heron-hush', 'frog-song'] });
     world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }, { spell: 'long-lantern', level: 2 }], uses_spent: {}, ac_override: null, form_id: null, version: 1 });
   }
+  // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
+  // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
+  // (bold, first); long: level 1 holds the four as given plus a 70-letter spell, chosen once (bold, wrapping beside its
+  // stepper); none: level 1 as given, nothing chosen (72-P6, its line as built, "None chosen"; #753 review, Francis: A).
+  // Invented names.
+  const prepareListFlag = new URLSearchParams(window.location.search).get('prepareList');
+  if (magicFlag === '1' && (prepareListFlag === '999' || prepareListFlag === 'long' || prepareListFlag === 'none')) {
+    (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.type = 'divine';
+    const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
+    const one = lore.levels.find((l) => l.level === 1)!;
+    const row = world.tables.character_play.find((r) => r.actor_id === wren)!;
+    if (prepareListFlag === '999') {
+      for (let n = one.spells.length + 1; n <= 999; n += 1) spell(`fen-chant-${n}`, `Fen chant ${n}`, { range: '30 ft', duration: '1 turn' });
+      one.spells.push(...Array.from({ length: 999 - one.spells.length }, (_, i) => `fen-chant-${one.spells.length + i + 1}`));
+      row.chosen = [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }];
+    } else if (prepareListFlag === 'none') {
+      row.chosen = [];
+    } else {
+      spell('reed-crown', 'The reed crown of the drowned abbot that sings beneath the black water', { range: 'self', duration: '1 hour' });
+      one.spells.push('reed-crown');
+      row.chosen = [{ spell: 'reed-crown', level: 1 }];
+    }
+  }
   // The cantrip group (the magic loop, MG2; page 68), only with ?magic=1&glimmers=…: the list calls level 0 "Glimmers"
   // and the class's `known` block says how they are ready. always: three in the book, at will (68-A1 to A3); prepared:
   // 3 a day, Spark of the Fen chosen twice and Mote of moss cast (68-B1 to B4); twelve: twelve at will, one with a
@@ -720,6 +785,8 @@ if (new URLSearchParams(window.location.search).get('links') === '1') {
 if (new URLSearchParams(window.location.search).get('stash') === '1') {
   line('line-beads', null, 'Glass trade beads from the drowned market at the edge of the long fen', { weight_coin: 0, qty: 999, stack: 999 });
   line('line-chest', null, 'Iron-bound reed chest', { weight_coin: 5000 });
+  // The stash's worded way back (fx3-8, frame 77-F1), with &stashName=long as well: Wren's name at 45 letters.
+  if (new URLSearchParams(window.location.search).get('stashName') === 'long') world.tables.actors.find((a) => a.id === wren)!.name = 'Wren of the Lantern Wardens, Keeper of Fenmor';
 }
 // The full sheet's Combat tiles (sheet plan order 4), only with ?combat=1: a long shield beside the coat, so AC's
 // caption has two parts ("Quilted coat · Barge-plank tower shield") that can't share a line in a phone's tile, and
@@ -1013,6 +1080,20 @@ world.tables.library_entries.push(
 );
 world.tables.campaign_packs.push({ id: 'campaign-pack-causeway', campaign_id: causeway, pack_id: 'pack-causeway', option_choices: {}, overrides: {}, priority: 1 });
 world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1200;
+// &torch=1 (FX2-4, fx2-9; page 72, frames 72-A1, A3, P1): three reed torches in Bram's pack, so "No light" has its one
+// action and the notices box reads "No light · Light a torch" and lights one in one tap. Invented.
+if (new URLSearchParams(window.location.search).get('torch') === '1') {
+  world.tables.library_entries.push({
+    id: 'entry-causeway-torch',
+    pack_id: 'pack-causeway',
+    kind: 'lightType',
+    pack_entry_id: 'torch',
+    name: 'Torch',
+    data: { id: 'torch', name: 'Torch', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
+  });
+  line('line-causeway-torches', bram, 'Reed torches', { category: 'light', qty: 3, stack: 10, item_data: { lightTypeId: 'torch' } });
+  Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-causeway-torches')!, { campaign_id: causeway });
+}
 /**
  * A session under way in a campaign whose expedition is running (plan dec-9-the-whole-scene S9: with no session the
  * GM's band offers Start session in Next turn's place, so the harness's adventures are mid-session, as at the table).
@@ -1167,6 +1248,10 @@ if (townFlag === 'town' || townFlag === 'downtime') {
         modes: [
           { id: 'quay', name: 'Market town', step: { value: 1, unit: 'partOfDay' }, procedure: [], checks: [] },
           { id: 'cellars', name: 'Under the quay', step: { value: 1, unit: 'turn' }, procedure: [], checks: [] },
+          // Depart's grid at 4 and 5 methods (FX2-13, fx2-24; page 72, 72-G1, P5), only with ?methods=4|5.
+          ...['By boat', 'Day by day by the long causeway']
+            .slice(0, Math.max(0, Number(new URLSearchParams(window.location.search).get('methods') ?? 3) - 3))
+            .map((name, i) => ({ id: `quay-more-${i}`, name, step: { value: 1, unit: 'hour' }, procedure: [], checks: [] })),
         ],
       },
     },
@@ -1176,6 +1261,15 @@ if (townFlag === 'town' || townFlag === 'downtime') {
   // The afternoon of day 2 (the morning starts at 06:00 and a part is 8 hours): past the first day, so the date line is no longer the tap that sets the hour.
   world.tables.campaign_clocks.find((c) => c.campaign_id === quay)!.seconds = (24 + 14) * HOUR;
   sessionUnderWay(quay);
+  // The session number (FX2-14, #755; page 72, 72-G2 and G3), only with ?sessionNo=N: the running session is session N,
+  // after sessions 1 to 3 (ended, one a day earlier each), so the pop-up can say a number is used; N=999 the messy case.
+  const sessionNo = Number(new URLSearchParams(window.location.search).get('sessionNo') ?? 0);
+  if (sessionNo >= 1) {
+    for (const n of [1, 2, 3]) {
+      world.tables.sessions.push({ id: `session-quay-${n}`, campaign_id: quay, number: n, started_at: `2026-10-2${n}T09:00:00Z`, ended_at: `2026-10-2${n}T13:00:00Z`, started_by: gm, ended_by: gm, undone: false, version: 1 });
+    }
+    world.tables.sessions.find((s) => s.id === `session-${quay}`)!.number = sessionNo;
+  }
   // The Depart sheet's Where? with Locations (plan scene-point-to-point B7; page 24, DP1), only with ?places=isle: an
   // adventure pack of two Areas and their Locations, one name long enough to wrap. Names are invented. The Harbour's
   // Locations are out of order in the pack, with a 0 and a 10, so the list's own order shows (Q1, F1 a).
@@ -1227,6 +1321,24 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     for (const data of reed) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     // The party stood at the isle's Wreck before: Recently visited, and the Area last played (⚑ 10).
     world.tables.places.push({ id: 'place-quay-wreck', campaign_id: quay, name: 'The Wreck', description: '', pack_id: 'pack-isle', pack_entry_id: 'i05-wreck', pack_type: 'location', pack_parent_id: 'i02-harbour', pack_key: '2', version: 1, undone: false, created_by: gm, created_at: '2026-11-25T12:00:00Z', updated_at: '2026-11-25T12:00:00Z' });
+  }
+  // Depart at an Area (EB2, #799; page 69, 69-1, 69-3, 69-9, 69-16), only with ?places=mill: an adventure of three
+  // Areas. The Sunken Mill (`dungeon`) names its arrival place "0. Arrival"; Fenwick Hole names none; a 44-letter Area
+  // of 999 places names one. Names are invented.
+  if (placesFlag === 'mill') {
+    world.tables.packs.push({ id: 'pack-mill', owner_user_id: gm, campaign_id: null, name: 'The Sunken Mill', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-08T12:00:00Z' });
+    world.tables.campaign_packs.push({ id: 'link-mill', campaign_id: quay, pack_id: 'pack-mill', pack_name: 'The Sunken Mill', option_choices: {}, overrides: {}, priority: 2 });
+    const millNames = ['Arrival', 'The Sluice Gate', 'The Wheel Pit', 'The Miller’s Rooms', 'The Grain Loft', 'The Mill Race'];
+    const mill = [
+      { id: 'm01-isle', name: 'Saltwick Island', type: 'region', parentId: null },
+      { id: 'm02-mill', name: 'The Sunken Mill', type: 'area', parentId: 'm01-isle', mode: 'dungeon', arrivalId: 'm-0' },
+      ...millNames.map((name, n) => ({ id: `m-${n}`, name, type: 'location', parentId: 'm02-mill', key: String(n) })),
+      { id: 'm03-fen', name: 'Fenwick Hole', type: 'area', parentId: 'm01-isle' },
+      ...['The Ford', 'The Drowned Jetty', 'The Reeve’s Post', 'The Hole'].map((name, n) => ({ id: `f-${n}`, name, type: 'location', parentId: 'm03-fen', key: String(n + 1) })),
+      { id: 'm04-bar', name: 'The Drowned Harbour and the Wreck of the Bar', type: 'area', parentId: 'm01-isle', arrivalId: 'b-0' },
+      ...Array.from({ length: 999 }, (_, n) => ({ id: `b-${n}`, name: n === 0 ? 'Arrival' : `Berth ${n}`, type: 'location', parentId: 'm04-bar', key: String(n) })),
+    ];
+    for (const data of mill) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-mill', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   }
 }
 
@@ -1367,6 +1479,18 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
     for (const found of fenPack[list] ?? []) world.tables.library_entries.push({ id: `entry-gear-${kind}-${String(found.id)}`, pack_id: 'pack-fen-gear', kind, pack_entry_id: String(found.id), name: String(found.name ?? found.id), data: found });
 }
 
+// A class's and a kindred's spread in creation (FX2-11b, #758; frame 72-B7), only with ?gear=1&spread=1|messy: in The
+// Fen Muster the Lantern Warden and the Bog folk get layoutP1Spread.ts's spreads (`messy`: the class named at 45 letters,
+// its table to level 999); Stone kin keeps none, so its panel is today's.
+const gearSpread = new URLSearchParams(window.location.search).get('gear') === '1' ? new URLSearchParams(window.location.search).get('spread') : null;
+if (gearSpread === '1' || gearSpread === 'messy') {
+  const { withSpread } = await import('./layoutP1Spread.ts');
+  for (const found of world.tables.library_entries.filter((e) => e.pack_id === 'pack-fen-gear' && (e.kind === 'class' || e.kind === 'race'))) {
+    found.data = withSpread(gearSpread === 'messy' ? 'spreadmessy' : 'spread', String(found.kind), found.data as Record<string, unknown>);
+    found.name = String((found.data as Record<string, unknown>).name ?? found.name);
+  }
+}
+
 // A kit's notes on Gear (cl-5, cl-14; page 63, frames 63-B1 to 63-B4), only with ?gear=1&kitNotes=1: in The Fen Muster
 // the Warden's kit carries notes and one line marked `added` (read as any other), and the Lantern Warden has a second
 // kit with a long name at 999, so the rows and the entry wrap as the frames draw them.
@@ -1447,12 +1571,38 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
           },
     ),
   });
+  // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
+  // its row and the Languages step draws its row with no ⓘ. Only with the flag.
+  const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
+  const withBareTongue = (rules: Record<string, unknown>): Record<string, unknown> => {
+    const languages = rules.languages as { list?: Record<string, unknown>[] } | undefined;
+    if (!bareTongue || !languages?.list) return rules;
+    return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
+  };
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? { ...found, ...addRules } : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
+  // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only
+  // (`creationMethodsOnly`, offered by "Kindred, then calling" alone), and a third method the players choose among,
+  // "Point buy", leaves it out, so it is hidden there and a pick of Point buy over it clears it with Undo. New objects
+  // in the stand-in database only: the fixture files and the scene without the flag stay as they were.
+  if (new URLSearchParams(window.location.search).get('marked') === '1') {
+    const entry = (kind: string, id: string) => world.tables.library_entries.find((e) => e.id === `entry-full-${kind}-${id}`)!;
+    const path = entry('option', 'creation-path');
+    const pathData = path.data as { choices: Record<string, unknown>[] };
+    path.data = {
+      ...pathData,
+      choices: [
+        ...pathData.choices.map((c) => (c.id === 'players-choose' ? { ...c, methods: [...(c.methods as string[]), 'point-buy'] } : c)),
+        { id: 'point-buy', name: 'Point buy', short: 'Point buy', races: 'required' },
+      ],
+    };
+    const chaplain = entry('class', 'marsh-chaplain');
+    chaplain.data = { ...(chaplain.data as Record<string, unknown>), creationMethods: ['kindred-first'], creationMethodsOnly: true };
+  }
   world.tables.campaign_packs.push({
     id: 'campaign-pack-full', campaign_id: census, pack_id: 'pack-fen-full', pack_name: 'Fen sample', overrides: {}, priority: 1,
     option_choices: { 'creation-path': 'players-choose', 'fen-weapon-drill': 'on', 'fen-kin-limits': 'lifted', 'fen-patrons': 'on' },
@@ -2008,6 +2158,8 @@ if (p1Page && p1Head) {
 //   &shared=1|2  with spot: one or two sections of the jetty's knowledge shared with group 1 (sf-10: the players'
 //               "What everyone knows").
 //   &ids=1  with spot: the jetty's pieces name the pack's entries by id (Q7: the GM's small line names them).
+//   &bare=1  with spot: the jetty made with no words for the players and no treasure, so it has no pieces and its fold
+//               keeps the book's words (fx3-10; page 77, 77-H: a place with pieces drops them).
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
@@ -2016,6 +2168,8 @@ if (p1Page && p1Head) {
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
+//   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
+//               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
 //                (the Strongbox, as page 30 draws it: 240 herons, moon opals ×2, swords ×4, daggers ×5 and a hooded
 //                lantern) and the lantern's truth as a piece of its own (Lantern of the Drowned); the description shown,
@@ -2035,15 +2189,23 @@ if (p1Page && p1Head) {
 //                lantern sent to Wren at the jetty, before the party came here (50-3 A); `messy`: a long-named lantern,
 //                oil flask ×999, the iron key and one thing no attached pack has (50-4 A, C); `before-messy` (#228):
 //                `messy`'s things, the long-named lantern and the oil flask ×999 sent to Wren at the jetty.
+//   &carries=coin|coin-only|coin-unlisted|coin-messy  with wreck (EB4, #801; 69-13 B, 74-C1 to 74-C3, 74-P7): her lantern,
+//                key, 240 herons and a string of rings worth 160 (`coin`); her 240 herons alone (`coin-only`); 2 herons and
+//                7 zz, a coin the setting doesn't list (`coin-unlisted`, #805 round 2, ruled (a)); 999,999 herons with a
+//                long note, 0 herons, the rings and a long name (`coin-messy`).
 //   &details=1|own|messy  with wreck (spec scene-pack, piece B, #205; page 44, DT1, DT2): the Ferryman ×3 and the Mud
 //                crab ×4 on their pieces, the lamp oil's crate, an Eel no piece shows and Old Harl, who lives here on the
 //                Ferryman's block (the fold's short row); `own`: Old Harl with a block of his own; `messy`: a long name,
 //                ×999 and a creature no attached pack has. The crate is shown (no label over its row since fxl-2).
 //                With &sf8 too, the Crate's lamp oil ×8 and the Bronze ring are the pack's items, on their hoards' pieces.
 //   &fx1=1       with details=1 (fixes loop FX1, #655; page 67, 67-3, 67-4, 67-10, 67-11 B): in the crate's place a
-//                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row drops the name,
-//                fxl-6), and a Crate of six flasks of marsh-fire, a weapon with Damage and Range and its words in
-//                `notes` (fxl-7); both shown. `&fx1=messy`: the lamp oil ×999, and the flask a long name and long notes.
+//                Treasure piece whose words are only its thing's name, "Lamp oil." ×12 (its row keeps the name,
+//                "Lamp oil ×12", fx3-13), and a Crate of six flasks of marsh-fire, a weapon with a bonus of +1 (77-G1's
+//                stand-in, fx3-9), Damage and Range and its words in `notes` (fxl-7); both shown. `&fx1=messy`: the
+//                lamp oil ×999, and the flask a bonus of +999, a long name and long notes.
+//   &eb5=1|messy with details=1 (EB5, #802; 69-14 B and D): the hold's creature, a coil of rope and Old Harl's block
+//                named from the setting ("river-rules:…"); the hold's line with its own hit points (9; `messy`: a long
+//                name, ×999 and 999); a Loft whose creature is of a pack not attached, which draws no row.
 const placePageFlag = new URLSearchParams(window.location.search).get('placePage');
 // The jetty's own book text for the GM (gt-1, page 15 BT1; the whole Scene's S14): paragraphs, a list, a boxed aside.
 const JETTY_BOOK_TEXT = {
@@ -2081,6 +2243,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     name: harbourName,
     type: p2pKinds ? 'area' : 'region',
     parentId: 'saltwick-island',
+    ...(new URLSearchParams(window.location.search).get('arrival') === '1' ? { arrivalId: 'the-breakwater' } : {}),
     identity: 'A silted harbour of five spots, crossed by boat or by swimming.',
     playerView: {
       text: 'A silted harbour: black water, a dry bar, a mast that shows at every tide.',
@@ -2216,14 +2379,31 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const wreckView = (spots[1] as unknown as { playerView: Record<string, unknown> }).playerView;
       wreckView.people = [{ npcId: 'reed-mother-sedge', description: 'A tall woman in a salt-stiff coat, a lantern on a pole at her side.' }];
       const messy = carries === 'messy' || carries === 'before-messy';
-      const holds = [
+      // EB4 (#801; 69-13 B, 74-C1 to 74-C3, 74-P7): her coin and a priced lump; `coin-only` her coin alone; `coin-messy`
+      // 999,999 herons with a long note, 0 herons and a long name.
+      const purse = { text: '240 herons', coins: { heron: 240 }, note: 'In a purse at her belt' };
+      const rings = { text: 'A string of rings', value: { heron: 160 } };
+      const coinHolds: Record<string, unknown[]> = {
+        coin: [{ itemId: 'reed-wardens-lantern', note: 'A lantern on a pole' }, { itemId: 'reed-iron-key', note: 'On a cord at her neck' }, purse, rings],
+        'coin-only': [purse],
+        // #805 round 2's ⚑, ruled (a): 2 herons and 7 of a coin the setting doesn't list; once the herons are sent, the
+        // "7 zz" row's sheet offers no send and says why.
+        'coin-unlisted': [{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }],
+        'coin-messy': [
+          { text: '999,999 herons', coins: { heron: 999_999 }, note: 'In nine iron-bound chests on the cart, each sealed with the Reeve’s own wax and the mark of the Outer Bar' },
+          { text: '0 herons', coins: { heron: 0 }, note: 'An empty purse' },
+          rings,
+        ],
+      };
+      const holds = coinHolds[carries] ?? [
         { itemId: 'reed-wardens-lantern', note: messy ? 'Carried on a pole; it never goes out' : 'A lantern on a pole' },
         ...(messy ? [{ itemId: 'reed-oil-flask', qty: 999, note: 'In a crate under the desk' }] : []),
         { itemId: 'reed-iron-key', note: 'On a cord at her neck' },
         ...(messy ? [{ itemId: 'reed-moon-bell' }] : []),
       ];
+      const sedgeName = carries === 'coin-messy' ? 'Mother Sedge of the Customs Shed, Keeper of the Outer Bar’s Tally' : 'Mother Sedge';
       for (const [kind, id, name, data] of [
-        ['npc', 'reed-mother-sedge', 'Mother Sedge', { id: 'reed-mother-sedge', name: 'Mother Sedge', holds }],
+        ['npc', 'reed-mother-sedge', sedgeName, { id: 'reed-mother-sedge', name: sedgeName, holds }],
         ['item', 'reed-wardens-lantern', messy ? 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay' : 'Warden’s lantern', {}],
         ['item', 'reed-iron-key', 'Iron key', {}],
         ['item', 'reed-oil-flask', 'Oil flask', {}],
@@ -2287,7 +2467,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           'reed-marsh-fire',
           fx1Messy ? 'Stoppered Flask of Green Marsh-fire from the Drowned Stills of Saltwick' : 'Flask of marsh-fire',
           {
-            weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'] },
+            weapon: { damage: '1d8', range: '10 / 30 / 50 ft', qualities: ['Thrown'], magicBonus: fx1Messy ? 999 : 1 },
             notes: fx1Messy
               ? 'Thrown and lit, it bursts where it lands and burns for two rounds; water does not put it out, and anyone standing in the burning ground at the start of their turn takes the damage again until they leave it or the fire dies.'
               : 'Thrown and lit, it bursts where it lands and burns for two rounds.',
@@ -2296,6 +2476,25 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ['npc', 'reed-old-harl', 'Old Harl', { role: 'a ferryman', locationId: 'the-wreck', statBlockId: details === 'own' ? 'reed-old-harl-stats' : 'reed-ferryman', playerView: { description: 'Works the ferry at the jetty.' } }],
       ] as const)
         world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+      // &eb5=1|messy (EB5, #802; 69-14 B and D): the hold's creature, a find and Old Harl's block named from the setting
+      // (River Rules, "river-rules:…"), the hold's line with its own hit points (9; messy: a long name, ×999 and 999),
+      // and a Loft whose creature is of a pack not attached (no row). Invented.
+      const eb5 = new URLSearchParams(window.location.search).get('eb5');
+      if (eb5 === '1' || eb5 === 'messy') {
+        const eb5Messy = eb5 === 'messy';
+        const wreckData = spots[1] as unknown as { contents: Record<string, unknown>[]; treasure: Record<string, unknown>[] };
+        wreckData.contents[1] = { statBlockRef: 'river-rules:bar-lurker', count: eb5Messy ? 999 : 1, hp: eb5Messy ? 999 : 9, appearance: 'Black water to the knee. Something moves in it.' };
+        wreckData.contents.push({ statBlockRef: 'farshore:rag-nester', appearance: 'The loft: a nest of rags. Its maker is out.' });
+        wreckData.treasure.push({ text: 'A coil of tarred rope, dry.', itemRef: 'river-rules:river-rope' });
+        world.tables.library_entries.push(
+          { id: 'entry-river-bar-lurker', pack_id: 'pack-river', kind: 'statBlock', pack_entry_id: 'bar-lurker', name: eb5Messy ? 'Bar lurker of the Outer Sands and the Drowned Bell' : 'Bar lurker', data: { id: 'bar-lurker', name: 'Bar lurker', ...level('2', '7', '2d8', 'Bite (+1, 1d6)', '60 swimming', '8') } },
+          { id: 'entry-river-rope', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'river-rope', name: 'Tarred rope', data: { id: 'river-rope', name: 'Tarred rope', weight: 2, description: 'Fifty feet, tarred against the wet.' } },
+        );
+        const harl = world.tables.library_entries.find((e) => e.id === 'entry-reed-old-harl')!;
+        const { statBlockId: _own, ...harlData } = harl.data as Record<string, unknown>;
+        void _own;
+        harl.data = { ...harlData, statBlockRef: 'river-rules:bar-lurker' };
+      }
     }
   }
   for (const data of [island, harbour, ...spots]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
@@ -2405,6 +2604,27 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 9, hp_max: 14 });
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 6, hp_max: 8 });
     world.tables.marching_orders.push({ id: 'marching-eight', campaign_id: campaign, group_number: 1, rows: [[ash, wren], [ids[0]!, ids[1]!], [ids[2]!, ids[3]!], [ids[4]!, ids[5]!]], presets: [], last_preset: null, locked: false, version: 1 });
+  }
+  // &party=names (FX2-16, item 21; page 72, D1 and P4): page 72's marching order. Rank one: Ash and a 45-letter name,
+  // carrying the lit rushlight; rank two: Tam (Exhausted ×2), Old Mother Heronfoot at 0 of 999, and Pell.
+  if (new URLSearchParams(window.location.search).get('party') === 'names') {
+    const more = [
+      ['Bartholomew Reedwater-Finch of the Lower Fens', 19, 22],
+      ['Tam', 11, 11],
+      ['Old Mother Heronfoot', 0, 999],
+      ['Pell', 4, 9],
+    ] as const;
+    const ids = more.map(([name, now, most]) => {
+      const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+      Object.assign(world.tables.actors.find((a) => a.id === id)!, { hp_current: now, hp_max: most });
+      return id;
+    });
+    Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 9, hp_max: 12 });
+    // Wren, not placed, walks in a rank of her own at the rear.
+    world.tables.marching_orders.push({ id: 'marching-names', campaign_id: campaign, group_number: 1, rows: [[ash, ids[0]!], [ids[1]!, ids[2]!, ids[3]!]], presets: [], last_preset: null, locked: false, version: 1 });
+    status('status-names-tam', { actor_id: ids[1], name: 'Exhausted', icon: 'stone', stacks: 2, stacking: true });
+    world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
+    await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
   // &split=1 (P8; page 18, PL6): Ash goes off to a group of their own, so Sam's Wren is in the party's group alone and
   // the player's order reads "Your group. Ash is elsewhere."
@@ -2540,7 +2760,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     }
   }
   if (placePageFlag === 'spots' || placePageFlag === 'spot') {
-    const data = placePageFlag === 'spots' ? harbour : spots[0]!;
+    const bare = placePageFlag === 'spot' && new URLSearchParams(window.location.search).get('bare') === '1';
+    const data = placePageFlag === 'spots' ? harbour : bare ? { ...spots[0]!, playerView: {}, treasure: [] } : spots[0]!;
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: data.id, name: data.name, data } });
     const row = started.data ? (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1) : undefined;
     if (placePageFlag === 'spots' && row) for (const piece of row.pieces.slice(0, 2)) await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece });
@@ -2599,10 +2820,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // 65-14): an "An encounter" card whose row names the bog lurker ("Lurkers", its short name; with invented figures, so
   // its creature row shows a stat line, as 65-1 draws it; sitting C, C1), so it has Start
   // encounter; with `after`, a whole run logged through the real commands (Lurkers surprised, 40 feet, the party first,
-  // Neutral), so the card has its results line and Again and the log its four lines; with `skipped`, only Surprise
-  // (Both) and Initiative (Tie). A reaction table rides along for the run's last sheet. Invented names.
+  // Neutral), so the card has its results and Again and the log its four lines; with `skipped`, only Surprise
+  // (Both) and Initiative (Tie); with `long` (encounter steps, ES3; 78-5 C), the whole run with a 45-letter other side
+  // who won the initiative, 0 feet and a long reaction. A reaction table rides along for the run's last sheet. Invented names.
   const encounterFlag = new URLSearchParams(window.location.search).get('encounter');
-  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped')) {
+  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped' || encounterFlag === 'long')) {
     world.tables.library_entries.push(
       { id: 'entry-reed-loop-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-lurker', name: 'Bog lurker', data: { id: 'reed-loop-lurker', name: 'Bog lurker', shortName: 'Lurkers', description: 'A grey shape under the duckweed.', hp: '2d8', hpAverage: 9, fields: { AC: '7', Move: '30 ft', Attacks: '1 grab (1d4)' } } },
       {
@@ -2622,7 +2844,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (encounterFlag !== 'before') {
       const { answerSurprise, answerDistance, answerInitiative, answerReaction } = await import('../modules/expedition/encounterSteps.ts');
       const step = { campaignId: campaign, encounterId: 'waiting-reed-loop', run: 1, otherName: 'Lurkers' };
-      if (encounterFlag === 'after') {
+      if (encounterFlag === 'long') {
+        const long = { ...step, otherName: 'Bartholomew Reedwater-Finch of the Lower Fens' };
+        await runCommand(registry, world.db, asGm, answerSurprise, { ...long, answer: 'neither' });
+        await runCommand(registry, world.db, asGm, answerDistance, { ...long, distance: 0, unit: 'feet' });
+        await runCommand(registry, world.db, asGm, answerInitiative, { ...long, answer: 'others' });
+        await runCommand(registry, world.db, asGm, answerReaction, { ...long, result: 'Friendly, offers help or company and a seat by the fire' });
+      } else if (encounterFlag === 'after') {
         await runCommand(registry, world.db, asGm, answerSurprise, { ...step, answer: 'others' });
         await runCommand(registry, world.db, asGm, answerDistance, { ...step, distance: 40, unit: 'feet' });
         await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'party' });
@@ -2667,6 +2895,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     });
     world.tables.check_reveals.push({ id: 'reveal-reed', campaign_id: campaign, check_result_id: 'check-reed-revealed', words, shown_at: '2026-11-14T11:01:00Z', taken_back: false, created_at: '2026-11-14T11:01:00Z', updated_at: '2026-11-14T11:01:00Z' });
   }
+}
+
+// &endbonus=1 (FX2-13, #716; page 72, 72-E2): the end card's rows with bonus hit points that outlast a full rest (a
+// timed bonus, not until rest): Wren 3 of 999 with +999 (the long name and the messy case), Ash 6 of 8 with +4.
+if (new URLSearchParams(window.location.search).get('endbonus') === '1') {
+  Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 3, hp_max: 999, bonus_hp: 999, bonus_hp_source: { name: 'Oath of the reeds' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
+  Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 6, hp_max: 8, bonus_hp: 4, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
 }
 
 // The players' town (loop 5b piece K1, TC14; page 54, 54-1, 54-3 to 54-6), only with ?playersTown=N (0 to 12): Reedmouth,
@@ -2735,10 +2970,19 @@ if (playersTownFlag !== null) {
   const fail = query.get('fail');
   if (fail === 'list' || fail === 'sheet') {
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
-    // `sheet`: only the reads made while a sheet is open fail.
+    // `sheet`: only the reads made while a sheet is open fail. The read that fails is the town's own on a player's
+    // Scene since perf P3c (#733): its pictures (the pieces come in the campaign store's one read).
     (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-      name === 'scene_town_pieces' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+      name === 'scene_town_pictures' && (fail === 'list' || document.querySelector('[role="dialog"]')) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
   }
+}
+
+// ?importFails=1 (FX2-15; the #764 review, V3): the pack's save (`import_pack`) comes back as a dropped connection does,
+// so the Rules library's import card shows its failed state.
+if (new URLSearchParams(window.location.search).get('importFails') === '1') {
+  const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+    name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
@@ -2840,6 +3084,97 @@ if (new URLSearchParams(window.location.search).get('fx3') === '1') {
   });
 }
 
+// The Pack's item rows (FX3-16, #867; pir-1, pir-2; page 76, frames 76-B1, 76-P1), only with ?pir=1: Wren's things with
+// a short description each (the coat's own notes stand for its description), the sack weighing what it holds, and the
+// stash's ewer with one. With ?pir=messy (76-B2, 76-P2) as well: 999 reed arrows, and a magic cloak with a long name,
+// 999 coins' weight and a long description. Invented words and figures.
+const pirScene = new URLSearchParams(window.location.search).get('pir');
+if (pirScene === '1' || pirScene === 'messy') {
+  const describe = (id: string, description: string, extra: Record<string, unknown> = {}) => {
+    const row = world.tables.inventory_lines.find((l) => l.id === id)!;
+    Object.assign(row, extra);
+    row.item_data = { ...(row.item_data as Record<string, unknown>), description };
+  };
+  describe('line-pearls', 'Small grey pearls from the reed beds.');
+  describe('line-chalk', 'For marking walls, doors and the way back.');
+  describe('line-wand', 'A reed wand that gives a pale light when shaken.');
+  describe('line-arrows', 'Light arrows fletched with heron feathers.', pirScene === 'messy' ? { qty: 999 } : {});
+  describe('line-sack', 'A plain hemp sack with a drawstring.', { item_data: { container: { capacityCoin: 200, weightEmpty: 5, weightFull: 600 } } });
+  describe('line-ewer', 'A tall ewer with a heron for its spout.');
+  if (pirScene === 'messy') {
+    line('line-storm-cloak', wren, 'Lantern Warden’s oiled storm cloak of the far marsh', {
+      category: 'magic-wand',
+      weight_coin: 999,
+      item_data: { description: 'A heavy cloak of oiled wool that sheds the marsh rain and keeps a lantern’s flame alive in any wind.' },
+    });
+  }
+}
+
+// The item's pop-up (FX2-8, #749; fx2-6, fx2-7; page 72, frames 72-B4, B5, B5b, B5c and P2), only with ?fx2item=1: on
+// Wren, the four kinds as the frames draw them (a reed sling with its pouch of 12 sling stones, a reed-plate coat, a storm
+// lantern and a silver heron brooch), and the messy case, a 45-letter spear with eight qualities, three of them with no
+// words. River rules names the qualities' words, the categories' words, the heron coin and the brooch's category as
+// treasure. Invented names, words and figures.
+if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  const enc = rules.encumbrance as Record<string, unknown>;
+  rules.encumbrance = { ...enc, treasureWeights: { ...(enc.treasureWeights as Record<string, unknown>), jewellery: null } };
+  if (!Array.isArray(rules.currency)) rules.currency = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons', valueInBase: 1 }];
+  rules.itemCategories = [
+    { id: 'weapon', name: 'Weapons', singular: 'Weapon' },
+    { id: 'light', name: 'Lights', singular: 'Light' },
+    { id: 'jewellery', name: 'Jewellery' },
+  ];
+  rules.itemQualities = [
+    { name: 'Missile', text: 'Close: +1 to hit. Far: −2 to hit.' },
+    { name: 'Blunt', text: 'Strikes without an edge.' },
+    { name: 'Quiet', text: 'Makes no sound.' },
+    { name: 'Snag', text: 'Catches in brush.' },
+    { name: 'Floats', text: 'Worn in water, it keeps its wearer up.' },
+    { name: 'Melee', text: 'Used hand to hand.' },
+  ];
+  const stones = { id: 'sling-stone', name: 'Sling stones', category: 'ammunition', unitName: 'sling stone', pluralName: 'sling stones', weightCoin: 1 };
+  line('line-sling-stones', wren, 'Sling stones', { category: 'ammunition', qty: 12, stack: 20, weight_coin: 1, source_entry_id: 'sling-stone', item_data: stones });
+  line('line-reed-sling', wren, 'Reed sling', {
+    category: 'weapon',
+    weight_coin: 15,
+    equipped: true,
+    item_data: {
+      id: 'reed-sling', name: 'Reed sling', category: 'weapon', slot: 'hand', hands: 1, weightCoin: 15, value: { heron: 3 }, source: 'Fen Almanac, p. 58',
+      blurb: 'A fen child’s sling.',
+      description: 'A cord of twisted reed and a leather cup; a fen child’s first weapon, and a poacher’s last.',
+      weapon: { damage: '1d3', qualities: ['Missile (30/60/90)', 'Blunt', 'Quiet', 'Snag'], modes: { button: 'pouch', list: [{ id: 'stones', name: 'Sling stones', draws: { itemId: 'sling-stone' } }] } },
+      weaponTags: ['Missile', 'Blunt'],
+    },
+  });
+  line('line-reed-coat', wren, 'Reed-plate coat', {
+    category: 'armour',
+    weight_coin: 150,
+    item_data: { id: 'reed-coat', name: 'Reed-plate coat', category: 'armour', slot: 'armour', armourType: 'light', armour: { aac: 13, type: 'light' }, qualities: ['Floats'], weightCoin: 150, value: { heron: 30 }, description: 'Bundled reeds lacquered hard and laced in rows.' },
+  });
+  line('line-storm-lantern', wren, 'Storm lantern', {
+    category: 'light',
+    weight_coin: 30,
+    item_data: { id: 'storm-lantern', name: 'Storm lantern', category: 'light', weightCoin: 30, value: { heron: 10 }, description: 'Shuttered on three sides; it keeps its flame in fen wind.', fields: { Burns: '4 turns a refill of oil' } },
+  });
+  line('line-heron-brooch', wren, 'Silver heron brooch', {
+    category: 'jewellery',
+    weight_coin: 1,
+    item_data: { id: 'heron-brooch', name: 'Silver heron brooch', category: 'jewellery', weightCoin: 1, value: { heron: 40 }, description: 'A heron in flight, its eye a chip of green glass.' },
+  });
+  const spear = 'The long hooked eel-spear of the drowned ferry';
+  line('line-eel-spear', wren, spear, {
+    category: 'weapon',
+    weight_coin: 999,
+    item_data: {
+      id: 'eel-spear', name: spear, category: 'weapon', slot: 'hand', hands: 2, weightCoin: 999, value: { heron: 999 },
+      description: 'Black bog-oak, iron-shod, with a barbed hook behind the blade for pulling eels and ferrymen out of the water.',
+      weapon: { damage: '1d10', qualities: ['Melee', 'Snag', 'Missile (10/20/30)', 'Blunt', 'Hooked', 'Reach of the long pole', 'Slow'] },
+      weaponTags: ['Melee', 'Missile'],
+    },
+  });
+}
+
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
 // place and ways.
@@ -2888,11 +3223,75 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &send=offline  the send fails as it does when the connection drops: the device reads offline, the send errors.
 //                  The device stays offline for the page's life, so Try again never succeeds in this world.
 //   &slow=1        every answer from the database waits 600 ms, past the 300 ms before creation's loading state shows
+//   &reads=…       the campaign store's read functions (scene_for_players, player_tab_for_players, pack_for_players;
+//                  page 71, perf P8) from the first: `none` gets no answer, `offline` too with the device offline (for
+//                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
+//                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
+//                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
+//   &taps=…        the taps shown at once (page 71, perf P7b; DC4, DC7): their writes (hit points' update of `actors`,
+//                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
+//                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
+//                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
 // With none of them, the database itself, untouched.
+const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
+// `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
+// `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
+// #892; review S5; page 71's states on these values).
+const TAP_RPCS = new Set(['move_into_stack', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light']);
+/** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
+function tapsAnswered(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessTaps?: string };
+  w.harnessTaps = first === 'live' ? undefined : first;
+  const refusal = (mode: string, args: unknown) =>
+    mode === 'refuse'
+      ? { code: '42501', message: "You don't have permission to do that." }
+      : mode === 'stale'
+        ? { code: 'GR409', message: 'Saved from an old copy.' }
+        : { code: 'GR422', message: 'Short.', details: JSON.stringify({ name: world.tables.actors.find((a) => a.id === (args as { actor?: string }).actor)?.name ?? 'Wren', coin: 'heron', has: 8 }) };
+  // A request's stand-in: its headers and signal taken and dropped, its answer the mode's (`hold`: none ever).
+  const answered = (mode: string, args: unknown) => {
+    const answer = mode === 'hold' ? new Promise<never>(() => undefined) : Promise.resolve({ data: null, error: refusal(mode, args) });
+    const request = { setHeader: () => request, abortSignal: () => request, then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => answer.then(done, fail) };
+    return request;
+  };
+  const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+  (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => (TAP_RPCS.has(name) && w.harnessTaps ? answered(w.harnessTaps, args) : rpc(name, args));
+  // Hit points: the update of `actors` (setHp's one write) is answered in its place.
+  const from = db.from.bind(db) as (table: string) => { update: (patch: unknown) => unknown };
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    if (table !== 'actors') return query;
+    const update = query.update.bind(query);
+    query.update = (patch: unknown) => {
+      const mode = w.harnessTaps;
+      if (!mode) return update(patch);
+      const stand = answered(mode === 'short' ? 'refuse' : mode, null);
+      const chain: Record<string, unknown> = { then: stand.then, eq: () => chain, select: () => chain, setHeader: () => chain, abortSignal: () => chain };
+      return chain;
+    };
+    return query;
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
   const slow = params.get('slow') === '1';
+  const reads = params.get('reads');
+  if (reads) {
+    const w = window as unknown as { harnessReads?: string };
+    w.harnessReads = reads === 'live' ? undefined : reads;
+    if (reads === 'offline') Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => {
+      const mode = STORE_READS.has(name) ? w.harnessReads : undefined;
+      if (mode === 'hold') return new Promise(() => undefined);
+      if (mode === 'none' || mode === 'offline') return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
+      if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
+      return rpc(name, args);
+    };
+  }
+  if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);
@@ -2930,6 +3329,60 @@ function harnessDb(db: typeof world.db): typeof world.db {
   });
 }
 
+// &presets=lost (#842, SP4; Francis, 9 Dec: "Each pack's own, everywhere"): River Rules' rules set names two presets,
+// and Fen Rules, above it in the stack, has a rules set of the same id that wins it. Rules for this campaign still
+// lists River Rules' own presets in its group.
+if (new URLSearchParams(window.location.search).get('presets') === 'lost') {
+  Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>, {
+    optionPresets: [
+      { id: 'river-gentle', name: 'Gentle river', notes: 'Lanterns burn without oil.' },
+      { id: 'river-hard', name: 'Hard river', notes: 'Lanterns need oil.' },
+    ],
+  });
+  world.tables.library_entries.push({ id: 'entry-fen-river-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'river-rules', name: 'Fen river rules', data: { id: 'river-rules', name: 'Fen river rules' } });
+}
+
+// &titled=1 (#842, SP4): River Rules names its book by a code ("rr") with the book's title in its sources map (G-212),
+// and its Armour class rule cites a page of it, so set-up's step 3 names the rule's book by its title, not its code.
+if (new URLSearchParams(window.location.search).get('titled') === '1') {
+  const river = world.tables.packs.find((p) => p.id === 'pack-river')!;
+  river.extra_meta = { ...((river.extra_meta ?? {}) as Record<string, unknown>), sourceTitles: { rr: 'The Ferryman’s Book' } };
+  Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-ac-style')!.data as Record<string, unknown>, { source: 'rr p. 12' });
+}
+
+// &hidden=kind:field,… (#844, arch2-8): those fields of every entry of that kind kept in the entry's hidden part, as a
+// pack that lists them in its gmOnly does (the database splits them into library_entry_secrets): the GM's screens read
+// them back through the shared read of library entries; a player never does. As the database's split does
+// (private.split_hidden_fields, 20261130200000_g70_one_hidden_field.sql), the gmOnly list itself goes to the hidden
+// part with the fields it names, and the readable part keeps neither.
+// &unread=1 with it: the hidden part is not kept at all, as a read that never lays it over would see the entry, so a
+// layout spec can tell a fact the screen reads from the hidden part from one it holds elsewhere.
+const hiddenFlag = new URLSearchParams(window.location.search).get('hidden');
+const hiddenUnread = new URLSearchParams(window.location.search).get('unread') === '1';
+if (hiddenFlag) {
+  for (const [kind, field] of hiddenFlag.split(',').map((pair) => pair.split(':'))) {
+    for (const entry of world.tables.library_entries) {
+      const data = (entry.data ?? {}) as Record<string, unknown>;
+      if (entry.kind !== kind || !field || !(field in data)) continue;
+      const { [field]: kept, gmOnly: readableList, ...rest } = data;
+      entry.data = rest;
+      if (hiddenUnread) continue;
+      const secret = world.tables.library_entry_secrets.find((s) => s.id === entry.id);
+      const secretData = (secret?.data ?? {}) as Record<string, unknown>;
+      const listed = [readableList, secretData.gmOnly].flatMap((list) => (Array.isArray(list) ? (list as string[]) : []));
+      const hidden = { ...secretData, gmOnly: [...new Set([...listed, field])], [field]: kept };
+      if (secret) secret.data = hidden;
+      else world.tables.library_entry_secrets.push({ id: entry.id, pack_id: entry.pack_id, data: hidden });
+    }
+  }
+}
+
+// Like the database (campaign_packs.pack_name is never empty): a link keeps its pack's name. The links pushed above
+// by hand mostly leave it out, and a read that needs it then fails (the attach command's rule sources, review of #848).
+for (const link of world.tables.campaign_packs) {
+  link.pack_name ??= world.tables.packs.find((pack) => pack.id === link.pack_id)?.name ?? '';
+}
+
 // The device's theme and text size, as the app applies them before it starts (src/main.tsx).
 applyThemeChoice(getThemeChoice());
 applyTextSize(getTextSize());
@@ -2941,7 +3394,17 @@ const knowledge = new URLSearchParams(window.location.search).get('knowledge');
 const placeCard = new URLSearchParams(window.location.search).get('placeCard');
 const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps');
 const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
-if (encounterRun) {
+const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
+if (popupsFit) {
+  // Pop-ups fit the screen (FX2-7, #748; frame 72-B3): every form of the pop-up opened on a scrolled page.
+  const { PopupsFitLayoutPage } = await import('../gallery/PopupsFitSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <PopupsFitLayoutPage />
+    </StrictMode>,
+  );
+} else if (encounterRun) {
   // The encounter run alone (the encounter loop, EN3a; page 65): no screen opens it until EN4's Start encounter, so the
   // page opens it over a plain page, the GM signed in, on a waiting encounter of its own.
   const { EncounterRunLayoutPage, LAYOUT_RUN_ENCOUNTER } = await import('../gallery/EncounterRunSpecimens.tsx');

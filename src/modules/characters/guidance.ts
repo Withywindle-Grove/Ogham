@@ -37,6 +37,33 @@ export function hpModifierOf(filled: Record<string, unknown>): { value: number; 
   return null;
 }
 
+/**
+ * Whether the scores' HP modifier counts at this level (#562, M1): false only where the class's progression row in
+ * force (the highest at or below the level, as the fills read it) says `conModifierApplies: false`. True with no
+ * class, no row or no flag. The one place that reads the flag: the HP caption, its pop-up and creation's prompt ask it.
+ */
+export function conModifierApplies(klass: Record<string, unknown> | null | undefined, level: number): boolean {
+  const rows = (Array.isArray(klass?.progression) ? klass.progression : []).filter(isRecord);
+  const row = rows.filter((r) => typeof r.level === 'number' && r.level <= level).sort((a, b) => (b.level as number) - (a.level as number))[0];
+  return row?.conModifierApplies !== false;
+}
+
+/**
+ * The dice the scores' HP modifier counts for at creation, at a level whose class row stops it (#562; Francis, sitting
+ * C, 9 December, "CON on the earlier dice"): the dice of the highest row below the stop where it still counts, so the
+ * dice earned before the stop keep it; `before` is the level where it stops. Null where it counts at the level (every
+ * die). A count of 0 where no earlier row has it.
+ */
+export function conModifierDice(klass: Record<string, unknown> | null | undefined, level: number): { count: number; before: number } | null {
+  if (conModifierApplies(klass, level)) return null;
+  const rows = (Array.isArray(klass?.progression) ? klass.progression : []).filter(isRecord).filter((r) => typeof r.level === 'number' && r.level <= level);
+  const byLevel = rows.sort((a, b) => (a.level as number) - (b.level as number));
+  const last = [...byLevel].reverse().find((r) => conModifierApplies(klass, r.level as number));
+  const stop = byLevel.find((r) => (r.level as number) > ((last?.level as number | undefined) ?? 0) && r.conModifierApplies === false);
+  const dice = typeof last?.hitDice === 'string' ? /^\s*(\d*)d\d+/i.exec(last.hitDice) : null;
+  return { count: dice ? Number(dice[1] || '1') : 0, before: (stop?.level as number | undefined) ?? level };
+}
+
 /** Alignment's ⓘ: the pack's general note and each alignment's line, else the fallback (words batch 1, §3). */
 export function alignmentAbout(rulesSets: readonly Record<string, unknown>[]): string {
   const notes = top(rulesSets, 'alignmentNotes');

@@ -6,9 +6,11 @@
 // keeps every value; Next checks and says what's wrong, never disabled. The app never rolls: scores are rolled at
 // the table and typed in. What's chosen then fills "Who are they?" (Characters.tsx).
 import { packAndPage } from '../modules/library/sourceTitles.ts';
+import { readSpread, spreadPageBlocks } from '../modules/library/spread.ts';
+import { SpreadPages } from '../ui/SpreadPages.tsx';
 import { entryByRef, stackOrder } from '../modules/library/stack.ts';
 import { alphabetical } from '../modules/characters/creationOrder.ts';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { abilityDescription, abilityKeys, abilityNote, cappedLine, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodHides, methodsToPick, offeredToKindred, raceAsPlayed, raceScores, raceStep, readScore, withRace, type CappedScore, type CreationMethod, type ScoreLimits } from '../modules/characters/creation.ts';
 import { adjustmentRule, scoreLimitsOf, scoresRule, startOverTriggered } from '../modules/characters/creationRules.ts';
 import {
@@ -64,7 +66,7 @@ import { useBackWord, useCreationLeave, useLeaveWord } from '../ui/creation.tsx'
 import { Note, WarningLine } from '../ui/parts.tsx';
 import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow, PrimeXpTable, ScoresStrip, ScoreTile, ScoreTiles, StartOverCallout, TradeChips } from '../ui/creation.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { choiceInPlay, groupChoice, type CampaignSetting } from './campaignSetting.ts';
+import { groupChoice, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronFitTo, patronNotOpen, patronRowLine, patronsFor } from '../modules/characters/patrons.ts';
 import { useCreationSplit } from './useWide.ts';
 
@@ -105,7 +107,7 @@ function methodsOf(setting: CampaignSetting): CreationMethod[] {
   const winner = groupChoice(setting, 'creation-method');
   const methods = creationMethods(
     setting.all.filter((e) => e.kind === 'option' && (!winner || (e.packEntryId === winner.optionId && e.packId === winner.packId))),
-    (optionId) => (winner && optionId === winner.optionId ? winner.choiceId : choiceInPlay(setting, optionId)),
+    (optionId) => (winner && optionId === winner.optionId ? winner.choiceId : settledChoices(setting)[optionId]),
   );
   return methodsToPick(methods);
 }
@@ -158,7 +160,7 @@ export function adjustShown(setting: CampaignSetting, choice: GuidedChoice | nul
 }
 
 /** The chosen choice of an option, as the campaign set it (else the option's default). */
-const optionChoice = (setting: CampaignSetting, optionId: string): string | undefined => choiceInPlay(setting, optionId);
+const optionChoice = (setting: CampaignSetting, optionId: string): string | undefined => settledChoices(setting)[optionId];
 
 /**
  * Whether a rule gated by an option applies (a start-over or re-roll rule's `option`, read from the pack): on unless
@@ -387,12 +389,23 @@ export function GuidedCreation({
     // The page alone when it names its book already (07 meta.sourceTitles, retest 4 T6).
     return packAndPage(pack?.shortName ?? pack?.name ?? '', page, pack?.sourceTitles);
   };
+  // A class's or kindred's spread as the book's pages in its entry (FX2-11b, #758; fx2-27, frame 72-B7), Pick at their
+  // foot; the source line reads the pack's pages ("Fen Almanac, pp. 18 to 19", B25). No level in creation, so no row
+  // is bold. No spread: undefined, and the entry is today's (fx2-28, B2).
+  const pagesOf = (entry: ResolvedEntry) => {
+    const spread = readSpread(entry.data);
+    if (!spread) return undefined;
+    const pack = setting.packs.find((p) => p.packId === entry.packId);
+    const source = spread.sources.length > 0 ? packAndPage(pack?.shortName ?? pack?.name ?? '', spread.sources.join('; '), pack?.sourceTitles) : sourceOf(entry);
+    const blocks = spreadPageBlocks(spread);
+    return (foot: ReactNode) => <SpreadPages key={entry.packEntryId} name={entry.name} blocks={blocks} source={source} foot={foot} />;
+  };
   // "From Fen rules" under a race's or class's name, only when another pack has one of the same name (sn-1, plan dec-1 1d).
   const fromOf = namesakeSource(entriesInPlay(setting.all), (packId) => {
     const pack = setting.packs.find((p) => p.packId === packId);
     return pack?.shortName ?? pack?.name ?? '';
   }, setting.packs);
-  const classNameOf = (packEntryId: string) => everyClass.find((c) => c.packEntryId === packEntryId)?.name;
+  const classNameOf = (classId: string) => entryByRef(everyClass, 'class', classId)?.name;
   // A class the method being played hides (fxb-1, fxb-2) is not offered at all, but for the one this draft holds (fxb-4).
   const hiddenHere = (c: ResolvedEntry) => methodHides(c, method) && c.packEntryId !== klass?.packEntryId;
   // Nor is it an Open classes chip on the Kindred step (FX7 b).
@@ -483,6 +496,8 @@ export function GuidedCreation({
         },
       });
     };
+    // A method's entry (its row's ⓘ reads the same, cef-9): what it means, always one line.
+    const methodHeadings = (m: CreationMethod) => [{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }];
     return (
       <CreationStep
         onLeave={leaveHere}
@@ -511,12 +526,13 @@ export function GuidedCreation({
                   picked={method?.id === m.id}
                   onPick={() => pickMethod(m)}
                   onOpen={() => setOpened(isOpen ? null : m.id)}
+                  entry={{ headings: methodHeadings(m) }}
                 />
                 {isOpen && (
                   <EntryPanel
                     name={m.name}
                     meta={option ? sourceOf(option) : undefined}
-                    headings={[{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }]}
+                    headings={methodHeadings(m)}
                     picked={method?.id === m.id}
                     onPick={() => {
                       pickMethod(m);
@@ -692,6 +708,7 @@ export function GuidedCreation({
         description={descriptionOf(chipEntry.data)}
         headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
         extra={levelTableOf(chipEntry)}
+        pages={pagesOf(chipEntry)}
         onClose={() => setChipClass(null)}
         backTo={openEntry ? openEntry.name : undefined}
         asSheet={!wide}
@@ -706,6 +723,7 @@ export function GuidedCreation({
         picked={race?.packEntryId === openEntry.packEntryId}
         onPick={() => pickRace(openEntry)}
         onChip={setChipClass}
+        pages={pagesOf(openEntry)}
         onClose={() => setOpened(null)}
         asSheet={!wide}
       />
@@ -729,6 +747,7 @@ export function GuidedCreation({
           setChipClass(null);
           setOpened(opened === r.packEntryId ? null : r.packEntryId);
         }}
+        entry={{ lead: blurbOf(r.data), description: descriptionOf(r.data), headings: raceHeadings(r, rolled, fullName, classNameOf, classOffered, setting.rulesSets) }}
       />
     );
     return (
@@ -823,6 +842,8 @@ export function GuidedCreation({
       } else if (cleared) say();
     };
     // With no row there is no entry to open (fxb-1).
+    // One reading of a class's headings for its row and its pop-up, so the two never disagree (the row's ⓘ, cef-9).
+    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists);
     const openEntry = classes.find((c) => c.packEntryId === opened && !hiddenHere(c)) ?? null;
     const openPicked = !!openEntry && klass?.packEntryId === openEntry.packEntryId;
     // Closed and not yet asked for: the sign and why, the rule in words, and Ask the GM to allow it (final drafts C).
@@ -834,8 +855,9 @@ export function GuidedCreation({
         meta={sourceOf(openEntry)}
         lead={blurbOf(openEntry.data)}
         description={descriptionOf(openEntry.data)}
-        headings={classHeadings(openEntry, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
+        headings={headingsOf(openEntry)}
         extra={levelTableOf(openEntry)}
+        pages={pagesOf(openEntry)}
         picked={openPicked}
         onPick={openBlocked ? undefined : () => pickClass(openEntry)}
         onClose={() => setOpened(null)}
@@ -870,6 +892,7 @@ export function GuidedCreation({
           closed={!!fit.blocked && !picked}
           onPick={() => pickClass(c)}
           onOpen={() => setOpened(opened === c.packEntryId ? null : c.packEntryId)}
+          entry={{ lead: blurbOf(c.data), description: descriptionOf(c.data), headings: headingsOf(c), part: levelTableOf(c) }}
         />
       );
     };
@@ -973,16 +996,18 @@ export function GuidedCreation({
           picked={p.id === picked?.id}
           onPick={() => pickPatron(p.id)}
           onOpen={() => setPatronOpen(p.id)}
+          entry={entryOf(p) ?? undefined}
         />
       );
     };
     const open = offered.find((o) => o.patron.id === patronOpen) ?? null;
     const names = {
       spell: (spellId: string) => entryByRef(setting.all, 'spell', spellId)?.name,
-      klass: (classId: string) => everyClass.find((c) => c.packEntryId === classId)?.name,
+      klass: (classId: string) => entryByRef(everyClass, 'class', classId)?.name,
     };
     // The ⓘ entry as #636 built it (picture 15; Francis, 2026-11-12: it stays as built).
-    const entry = open ? patronEntry(open.patron, names, setting.packs.find((pk) => pk.packId === open.patron.packId)?.name ?? '') : null;
+    const entryOf = (p: (typeof offered)[number]['patron']) => patronEntry(p, names, setting.packs.find((pk) => pk.packId === p.packId)?.name ?? '');
+    const entry = open ? entryOf(open.patron) : null;
     return (
       <CreationStep
         onLeave={leaveHere}
@@ -1194,8 +1219,8 @@ export function GuidedCreation({
 function restoreKept(kept: KeptPicks, picks: CreationMethod[], races: ResolvedEntry[], classes: ResolvedEntry[], rulesSets: CampaignSetting['rulesSets'], hasAdjust: boolean) {
   const method = picks.find((m) => m.id === kept.method) ?? (picks.length === 1 ? picks[0]! : null);
   const mode = raceStep(method, races, defaultRace(rulesSets, races) !== null);
-  const race = kept.race && mode !== 'none' ? (races.find((r) => r.packEntryId === kept.race!.id) ?? null) : null;
-  const klass = kept.klass ? (classes.find((c) => c.packEntryId === kept.klass!.id) ?? null) : null;
+  const race = kept.race && mode !== 'none' ? (entryByRef(races, 'race', kept.race.id) ?? null) : null;
+  const klass = entryByRef(classes, 'class', kept.klass?.id) ?? null;
   const gone = (name: string) => `${name} isn't in this campaign's rules any more. Pick again.`;
   let step: GuidedStep = kept.step;
   let notice: { step: 'race' | 'class'; text: string } | null = null;

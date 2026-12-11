@@ -113,9 +113,16 @@ describe('the keeper’s box (piece H, TC4)', () => {
       const query = from(table as never);
       if (table !== 'library_entries' || !failing) return query;
       const select = query.select.bind(query);
+      // The shared read of library entries (entryRead.ts) names the kind with `in`: only the people's read fails.
+      const chain: Record<string, unknown> = {};
+      Object.assign(chain, { in: () => chain, eq: () => chain, order: () => chain, range: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) });
       return Object.assign(query, {
-        select: (columns: string) =>
-          columns === 'pack_entry_id, name, data' ? { eq: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) }) } : select(columns as never),
+        select: (columns: string) => {
+          const read = select(columns as never) as unknown as { in: (column: string, values: unknown[]) => unknown };
+          const within = read.in.bind(read);
+          read.in = (column, values) => (column === 'kind' && values.includes('npc') ? chain : within(column, values));
+          return read;
+        },
       });
     }) as unknown as typeof world.db.from);
     const sheet = within(await open(CHAPEL));

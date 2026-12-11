@@ -134,13 +134,13 @@ describe('Adjust scores in the book format (dec-10 B; picture creation/final 17-
 describe("creation's section headings (dec-10 D; pictures creation/final 19-D1, 19-D4)", () => {
   it("a step's group headings (Hit points, Who they are, Body) take the book's sub-heading style inside creation", async () => {
     // Purpose: inside creation a pick group's title and a field group's legend read as the book's sub-headings (Bitter
-    // 800, the sub-heading's colour), as the entries' do (S3); outside creation they are as before.
+    // 700, the sub-heading's colour; page 70, cef-10), as the entries' do (S3); outside creation they are as before.
     const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
     const css = fs.readFileSync('src/ui/creation.css', 'utf8').replace(/\s+/g, ' ');
     const at = css.indexOf('.book-type :is(.pick-group__title, .campaign-fields__legend)');
     expect(at).toBeGreaterThan(-1);
     const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
-    for (const rule of ['font-family: var(--font-book-text);', 'font-weight: var(--weight-book-subhead);', 'color: var(--book-subhead);']) expect(body).toContain(rule);
+    for (const rule of ['font-family: var(--font-book-text);', 'font-weight: var(--weight-book-name);', 'color: var(--book-subhead);']) expect(body).toContain(rule);
   });
 });
 

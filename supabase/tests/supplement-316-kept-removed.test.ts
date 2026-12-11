@@ -15,7 +15,8 @@
 //   6. A later file that brings Mud step back makes it an entry like any other, no longer marked.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
-import { lineInPlay, settingFrom } from '../../src/app/campaignSetting.ts';
+import { lineInPlay } from '../../src/app/lineInPlay.ts';
+import { settingInPlay } from '../../src/modules/library/settingInPlay.ts';
 import { runCommand } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -137,7 +138,7 @@ describe('a removed entry still in use (#316)', () => {
     // Pell's player's device: the campaign's setting as it is read for his sheet.
     for (const person of [world.playerA, world.gm]) {
       const [packs, entries] = await Promise.all([loadCampaignPacks(asDb(person), world.campaignId), loadCampaignEntries(asDb(person), world.campaignId)]);
-      const setting = settingFrom(packs!, entries!, null);
+      const setting = settingInPlay(packs!, entries!, null);
       const mudStep = entryByRef(setting.all, 'spell', 'mud-step');
       expect(mudStep?.name).toBe('Mud step');
       expect(mudStep?.optionOff).toBe(REMOVED_OFF);

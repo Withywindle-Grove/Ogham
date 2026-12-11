@@ -6,20 +6,27 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--gutter);
+  /* Clear of the notch and the home bar too (B20, FX2-7): a card centred here never reaches under either. */
+  padding: calc(var(--gutter) + env(safe-area-inset-top)) var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
   background: var(--scrim);
 }
 
+/* Pop-ups fit the screen (FX2-7, #748; item 11; frame 72-B3, approved 2026-12-07): every form but the full screen is
+   never taller than the screen less its margins and the safe areas (B20), wherever the page is scrolled; a short one is
+   as high as its words. `--dialog-ground` is the card's colour, which its head and foot take while they stay in view
+   (below); `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
 .dialog {
+  --dialog-ground: var(--popup);
+  --dialog-pad-end: var(--pad);
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   width: min(var(--popup-width-min), 100%);
-  max-height: calc(100dvh - 2 * var(--gutter));
+  max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
-  padding: var(--pad);
+  padding: var(--pad) var(--pad) var(--dialog-pad-end);
   border-radius: var(--radius-sheet);
-  background: var(--popup);
+  background: var(--dialog-ground);
   color: var(--ink);
   box-shadow: var(--shadow-popup);
   outline: none;
@@ -36,6 +43,45 @@
   /* Air between the title and the sheet's first line, usually its small line (mc-42a: "crowded at the top"), on every
      sheet: the card's gap plus one step. On the head itself, so no later rule on the first line takes it away. */
   margin-block-end: var(--space-1);
+}
+
+/* A head that holds the book's heading (an entry's name): the card's 8 px gap alone under it, so a two-line name keeps
+   that distance from what follows (finding 4 of page 70, frames A1 and F3). */
+.dialog__head:has(> .book-heading, > .dialog__titles > .book-heading) {
+  margin-block-end: 0;
+}
+
+/* The head stays in view (FX2-7): when the words scroll inside the card, its name and ✕ stay at its top, on the card's
+   colour, over the words. It reaches up through the card's top padding (and fills it again), so where it stands
+   unscrolled is unchanged. */
+.dialog:not(.dialog--preview) > .dialog__head {
+  position: sticky;
+  top: calc(0px - var(--pad));
+  z-index: 2;
+  margin-block-start: calc(0px - var(--pad));
+  padding-block-start: calc(var(--pad) - var(--space-2));
+  background: var(--dialog-ground);
+}
+
+/* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, Got it's), directly in the card or at
+   the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding. */
+.dialog:not(.dialog--preview, .dialog--full) > .dialog__actions:last-child,
+.dialog:not(.dialog--preview, .dialog--full) > :last-child > .dialog__actions:last-child {
+  position: sticky;
+  bottom: calc(0px - var(--dialog-pad-end));
+  z-index: 2;
+  margin-block-end: calc(0px - var(--dialog-pad-end));
+  padding-block-end: var(--dialog-pad-end);
+  background: var(--dialog-ground);
+}
+
+/* Words longer than the card (`.dialog--overflows`, Dialog.tsx measures it): the foot has a hair rule over it, as 72-B3
+   draws it, so the words are seen to go on under it. Got it's foot too: cef-7 took its rule away only where nothing
+   scrolls under it (Francis, 9 Dec, decision card: a long Got it pop-up gets the line, as FX2-7 gives every other). */
+.dialog--overflows > .dialog__actions:last-child,
+.dialog--overflows > :last-child > .dialog__actions:last-child {
+  padding-block-start: var(--space-2);
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .dialog__head .dialog__title {
@@ -126,11 +172,11 @@
   width: auto;
 }
 
-/* A reading pop-up's foot (tfb-2, 2026-11-19; page M2, approved 2026-11-19): "Got it", the plain button, at the right
-   over the foot's rule, as an entry from the book ends (`.entry-panel__foot` in creation.css). */
+/* A reading pop-up's foot (tfb-2, 2026-11-19; page M2, approved 2026-11-19): "Got it", the plain button, alone at the
+   right with no rule over it (cef-7), as an entry from the book ends (`.entry-panel__foot` in creation.css); when its
+   words scroll under it, the rule over a long pop-up's foot (above) is its too (Francis, 9 Dec). */
 .dialog__got-it {
   padding-block-start: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .dialog--preview {
@@ -146,7 +192,8 @@
    A): on every screen, on a tablet either way up and on a desktop, every card pop-up opens in the middle of the screen
    (the backdrop centres it; nothing places it beside its button) and fits its content: as wide as its longest line,
    440 px at least, 720 px at most, never wider than the screen less its margins (the backdrop's padding), a long one's
-   lines wrapping at 720. Wide, Full, Side, Table, Picture and the drawer never take it; a pop-up fitted to a form of
+   lines wrapping at 720. Wide, Full, Table, Picture and the drawer never take it (the Side panel, retired by fx3-7,
+   #813, opens here too); a pop-up fitted to a form of
    its own (Hit points, PlayerScreen.css) keeps its own width. Under 700 px the sheet comes up from the bottom, as
    before. */
 @media (min-width: 700px) {
@@ -161,7 +208,7 @@
    PC) and the screen's height, so its body takes what the head leaves; the whole screen on a phone (below). */
 .dialog--picture {
   width: min(var(--card-widest), 100%);
-  height: calc(100dvh - 2 * var(--gutter));
+  height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow: hidden;
 }
 
@@ -202,7 +249,7 @@
     max-height: none;
     border-radius: 0;
     padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
   }
 
   .dialog--picture.dialog--preview {
@@ -221,7 +268,7 @@
     max-height: none;
     border-radius: 0;
     padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
   }
 }
 
@@ -240,7 +287,7 @@
     max-height: 90dvh;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     padding-top: var(--pad);
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
     animation: sheet-up 200ms ease-out;
   }
 }
@@ -268,7 +315,7 @@
 @media (min-width: 700px) {
   .dialog--sheet {
     max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
   }
 }
 
@@ -386,10 +433,10 @@
   height: 100dvh;
   gap: 0;
   border-radius: 0;
-  background: var(--sheet);
+  --dialog-ground: var(--sheet);
   border-inline-end: var(--line-hair) solid var(--rule);
   padding-top: calc(var(--pad) + env(safe-area-inset-top));
-  padding-bottom: env(safe-area-inset-bottom);
+  --dialog-pad-end: env(safe-area-inset-bottom);
   overscroll-behavior: contain;
 }
 
@@ -398,67 +445,4 @@
   box-shadow: none;
 }
 
-/* Side (plan dec-9 piece B, ds-6a; pictures december/08-01 to 08-03): the drawer's twin at the right, the whole height
-   over the dimmed page on a tablet and the whole screen on a phone. It doesn't scroll as a whole: its head and ✕ stay
-   in view and its body (`.dialog__side-body`) scrolls under them. Content that fills the body (`flex: 1`, `min-height:
-   0`) can scroll a part of itself instead, as "About this app" scrolls its rows under its Credits line. Notes reuse it. */
-.dialog__backdrop--side {
-  align-items: stretch;
-  justify-content: flex-end;
-  padding: 0;
-}
-
-.dialog--side {
-  width: min(480px, 100%);
-  height: 100dvh;
-  max-height: none;
-  overflow: hidden;
-  border-radius: 0;
-  background: var(--sheet);
-  border-inline-start: var(--line-hair) solid var(--rule);
-  padding-top: calc(var(--pad) + env(safe-area-inset-top));
-  padding-bottom: env(safe-area-inset-bottom);
-  overscroll-behavior: contain;
-}
-
-.dialog__side-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.dialog--side.dialog--preview {
-  height: 560px;
-  box-shadow: none;
-}
-
-@media (max-width: 699px) {
-  .dialog--side {
-    width: 100%;
-    border-inline-start: none;
-  }
-}
-
-/* Side, wide (town-rest piece G, TC3; page 19 TW2, TW2 at 375, TW3, approved ap-8): a place opened from the town's
-   list. The Side sheet made wide: on a landscape tablet it stands beside the folded rail (`--rail-edge`, from the
-   shell's edge; the shell is 1,240 px at most and centred) and is at most the widest card; under 1,024 px, where the
-   sections are tabs, it is the whole screen. */
-.dialog--side-wide {
-  width: 100%;
-  border-inline-start: none;
-}
-
-@media (min-width: 1024px) {
-  .dialog--side-wide {
-    width: min(var(--card-widest), calc(100vw - max(var(--rail-edge), (100vw - 1240px) / 2 + var(--rail-edge))));
-    border-inline-start: var(--line-hair) solid var(--rule);
-  }
-}
-
-.dialog--side-wide.dialog--preview {
-  width: 100%;
-}
 

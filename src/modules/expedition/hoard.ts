@@ -13,6 +13,7 @@
 //     gives both rows.
 import { plainLinks } from '../library/linkMarks.ts';
 import { amountWords, type Denomination } from '../inventory/coinWords.ts';
+import { idsInFacts, type GmFacts } from './pieceNames.ts';
 import { chunksOf, hoardWordsOf, magicItemOf } from './placeFromPack.ts';
 import { PLACE_TEXT_MAX } from './placePlay.ts';
 
@@ -122,7 +123,8 @@ function coinRow(entry: Record<string, unknown>, index: number, text: string, se
 }
 
 function thingRow(entry: Record<string, unknown>, index: number, text: string, items: ReadonlySet<string>): ThingRow {
-  const id = words(entry.itemId);
+  // An `itemRef` names the setting's item (EB5): "<meta.id>:<id>", found in `items` by those words.
+  const id = words(entry.itemId) || words(entry.itemRef);
   const qty = whole(entry.qty) && entry.qty >= 1 ? entry.qty : 1;
   const magic = magicItemOf(entry);
   const row: ThingRow = { kind: 'thing', entry: index, text, itemId: id && items.has(id) ? id : null, worth: worthOf(entry.value), valuedAs: treasureValueOf(entry), qty, magic: magic?.name ?? null, noticed: magic?.noticed || null };
@@ -134,7 +136,7 @@ function thingRow(entry: Record<string, unknown>, index: number, text: string, i
 function rowsOf(entry: Record<string, unknown>, index: number, setting: readonly Denomination[], items: ReadonlySet<string>): HoardRow[] {
   const text = plainLinks(words(entry.text));
   const hasCoins = isObject(entry.coins);
-  const isThing = !!words(entry.itemId) || !hasCoins || entry.value !== undefined;
+  const isThing = !!words(entry.itemId) || !!words(entry.itemRef) || !hasCoins || entry.value !== undefined;
   return [...(isThing ? [thingRow(entry, index, text, items)] : []), ...(hasCoins ? [coinRow(entry, index, text, setting)] : [])];
 }
 
@@ -163,6 +165,31 @@ export function hoardRows(piece: { kind: string; text: string; lead?: string | n
   const name = words(tapped.hoard) || null;
   const members = entries.flatMap((e, index) => (isObject(e) && words(e.text) !== '' && (index === at || (name !== null && words(e.hoard) === name)) ? [[e, index] as const] : []));
   return { name, words: null, rows: members.flatMap(([e, index]) => rowsOf(e, index, coins, items)) };
+}
+
+/**
+ * The thing a piece that names one hands out (FX3-11, fx3-12; page 77, 77-I1: "Lantern of the Drowned" carries Give…):
+ * a magic item's piece (`magicPieceOf`), or a piece whose GM facts name an item ("Item: <id>", `idsInFacts`) that one
+ * of the place's treasure entries is. The hoard is that entry's thing row alone, keyed as the Treasure piece's own row,
+ * so a send from either piece is one send of one row. A Treasure piece (its hoard is `hoardRows`) and a person's piece
+ * hand out nothing here; no such entry: no rows. Never throws; changes nothing it is given.
+ */
+export function thingPieceHoard(
+  piece: { kind: string; lead?: string | null; gm?: GmFacts },
+  place: Record<string, unknown>,
+  coins: readonly Denomination[],
+  items: ReadonlySet<string>,
+): Hoard {
+  const none: Hoard = { name: null, words: null, rows: [] };
+  if (piece.kind === 'treasure' || piece.kind === 'person' || !Array.isArray(place.treasure)) return none;
+  const entries = place.treasure as unknown[];
+  const magic = magicPieceOf(piece, place);
+  const named = piece.gm ? idsInFacts(piece.gm).find((id) => id.kind === 'item')?.id : undefined;
+  const at = magic ? magic.entry : named ? entries.findIndex((e) => isObject(e) && words(e.text) !== '' && (words(e.itemId) === named || words(e.itemRef) === named)) : -1;
+  const entry = at < 0 ? undefined : entries[at];
+  if (!isObject(entry)) return none;
+  const thing = rowsOf(entry, at, coins, items).filter((r) => r.kind === 'thing');
+  return { name: magic?.name ?? null, words: null, rows: thing };
 }
 
 /**

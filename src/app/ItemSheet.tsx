@@ -7,7 +7,7 @@ import { useContext, useId, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { capitalised, chargeUnitOf, countOf, gmChargeUnitOf, spendOneWords, type ChargeUnit } from '../core/chargeUnit.ts';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type ChangeTarget, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { diceRange, recordRoll } from '../core/rolls.ts';
 import { chargesOf, recharge, setCharges, type ChargeRules } from '../modules/inventory/charges.ts';
@@ -31,6 +31,9 @@ import {
 } from '../modules/inventory/inventory.ts';
 import { amountText, EQUIP_SLOTS, isContainer, isWornSlot, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
+import { itemFields } from '../modules/library/itemFields.ts';
+import { modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
+import { ItemFieldLines } from './ItemFields.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
@@ -38,8 +41,9 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { countWords, shownName } from '../modules/inventory/packView.ts';
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
-import { undoRunResult } from './undoWords.ts';
+import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
+import { inHandWords, putAwayOnWield } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { Breakdown, ListRow, PinStar, RowList, WarningSign } from '../ui/parts.tsx';
@@ -49,7 +53,8 @@ import { Icon } from '../ui/icons.tsx';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
-import { chargeFact, homebrewItem, type Run } from './packHelpers.ts';
+import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
+import { chargeFact, homebrewItem, runAtOnce, type Run } from './packHelpers.ts';
 import './PackScreen.css';
 import './RulesBrowser.css';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -122,6 +127,8 @@ const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'fields', 'w
 interface ItemSheetProps {
   /** The item's category's singular name (k22-3, ⚑ 4): what an emptied "Appears as" reads as. */
   categorySingular?: string;
+  /** The setting's rules sets, lowest first: the item's fields read its qualities' words from them (FX2-8). */
+  rulesSets?: readonly Record<string, unknown>[];
   /**
    * The GM's view as the player (pg32-4): the weapon's figures hidden from its player, in the GM's words, for the GM's
    * line ("Old bronze sword, magic −1"). From `CarrierItems`; empty outside the view.
@@ -217,6 +224,7 @@ export function ItemSheet(props: ItemSheetProps) {
     atHand = null,
     gmFacts = [],
     categorySingular = '',
+    rulesSets = [],
   } = props;
   const id = useId();
   const inBook = useContext(BookTypeScope);
@@ -250,6 +258,12 @@ export function ItemSheet(props: ItemSheetProps) {
   // Empty… on a container (ruled 2026-10-24): what's inside.
   const inside = isContainer(line) ? lines.filter((l) => l.containerLineId === line.id) : [];
   const toast = useToast();
+  // The player's own Pack on the campaign store: Give to… shows at once (perf P7b).
+  const atOnce = useContext(AtOnce);
+  const tapToast = useTapToast();
+  // On the store a count, or At hand's hide, is sent while another tap waits (review S3): `held` only off the store.
+  const held = busy && !atOnce;
+  const tapRun: Run = (write, close) => runAtOnce(atOnce !== null, run, write, close);
   const hasCount = line.chargesLeft !== null || secret?.total != null;
   const amount = amountText(line, mode, rules, lines);
   // The version this copy shows: a change made from it is refused if someone changed the item since.
@@ -263,10 +277,25 @@ export function ItemSheet(props: ItemSheetProps) {
   // "Category" reads the setting's word for the line's category (fxl-5): `categorySingular`, the shared rule's word
   // (`categoryWord`), given by the Pack; without it, the stored word tidied.
   const categoryOf = (category: string) => (category === line.category && categorySingular ? categorySingular : undefined);
-  const shown = describeEntry({ kind: 'item', packEntryId: line.sourceEntryId ?? line.id, name: line.name, data: detailData }, () => undefined, { categoryWord: categoryOf });
+  // The weapon's drawn stack and its count, the ammunition's line (FX2-8; frame 72-B4): the mode in use's, as At hand reads it.
+  const modes = weaponModesOf({ ...(entry?.data ?? {}), ...line.details });
+  const drawn = modes ? modeState(modes, line.modeId ?? null, lines, carrier.actorId) : null;
+  const ammunition = drawn?.mode?.draws && drawn.stack ? countWords(drawn.stack, drawn.left) : null;
+  // The item's fields as words, from the one reader Add item, the stock table and the weapon skills step read too (FX2-8,
+  // fx2-6, fx2-7): the line's copy alone, so an unidentified one tells its face and no more. Its weight in the campaign's
+  // mode ("30 coins for 3"); a weightless one none.
+  const weight = amount === '' ? undefined : amount === '—' ? '' : `${amount}${stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}`;
+  const fields = itemFields(
+    { name: shownName(line.name), data: detailData },
+    { rulesSets, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, ...(weight !== undefined ? { weight } : {}) },
+  );
+  // The item's own words for the At hand pop-up, as built (its description and notes).
+  const ownNotes = ['description', 'notes'].map((key) => detailData[key]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
   const lookLines = looks && typeof line.details.description !== 'string' ? [looks] : [];
-  const lineNotes = line.notes && !shown.notes.includes(line.notes) ? [line.notes] : [];
+  const lineNotes = line.notes && !fields.paragraphs.includes(line.notes) && !ownNotes.includes(line.notes) ? [line.notes] : [];
+  // The first paragraph is the item's description (else its blurb), set in italic (frames 72-B4, B5).
+  const described = [detailData.description, detailData.blurb].some((d) => typeof d === 'string' && d.trim() !== '');
   // pp-10: the notes' link marks as the Link in text, each found in the link's pack, else the item's own.
   const links = useLinkDetails(db, campaign.id);
   const linksHome = entry?.packId ?? line.sourcePackId;
@@ -299,22 +328,39 @@ export function ItemSheet(props: ItemSheetProps) {
    * Undo of that change. Giving part of a stack inside the party splits it; Undo merges the part back (ruled
    * 2026-10-26). If the receiver used some, what's left comes back and a toast says how much was used (5b).
    */
-  async function leaving(type: string, write: () => Promise<{ ok: true; value: unknown } | { ok: false; message: string }>, text: string) {
-    const done = await run(write, true);
+  async function leaving(type: string, write: () => Promise<CommandResult<unknown>>, text: string) {
+    const left = keepingRow(write);
+    const done = await run(left.write, true);
     if (!done) return;
-    toast({
-      text,
-      onUndo: () =>
-        void (async () => {
-          let back = null as CameBack | null;
-          const undone = await run(async () => {
-            const result = undoRunResult(await undoLatest(registry, db, user, campaign.id, type));
-            if (result.ok) back = result.value;
-            return result;
-          });
-          const said = undone ? cameBackText(back) : null;
-          if (said) toast({ text: said });
-        })(),
+    toast({ text, onUndo: undoLeaving(type, left.row()) });
+  }
+  /**
+   * A leaving toast's Undo: the log's Undo of the newest change of that kind on that line (#711: this thing, not another
+   * row's), and what came back if some was used. `on` is the row the command answered (FX3-15): emptying changes the
+   * things inside, not the container, and answers one of them.
+   */
+  const undoLeaving = (type: string, on: ChangeTarget | null) => () =>
+    void (async () => {
+      let back = null as CameBack | null;
+      const undone = await run(async () => {
+        const result = undoRunResult(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, type, row), on));
+        if (result.ok) back = result.value;
+        return result;
+      });
+      const said = undone ? cameBackText(back) : null;
+      if (said) toast({ text: said });
+    })();
+  /**
+   * Give to… on the player's own Pack on the campaign store, shown at once (perf P7b; frame 71-B1): the sheet shuts, the
+   * thing leaves the pack and the stash's count moves, with the toast and Undo; refused or unanswered, it comes back and
+   * the toast turns into the error toast (pst-1). Saved, the pack is read as after any change.
+   */
+  function giveAtOnce(input: Parameters<typeof moveItem.run>[2], text: string) {
+    const tap = runCommand(registry, db, user, moveItem, input);
+    onClose();
+    // The toast shows before the answer: its Undo waits for it, then takes back the row the move answered (FX3-15).
+    void tapToast(tap, { text, onUndo: () => void tap.then((done) => undoLeaving(moveItem.name, answeredRow(done))()) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
+      if (done.ok) void run(async () => done);
     });
   }
   function onMove(qty: number, place: Placement | null, action = moving) {
@@ -324,10 +370,15 @@ export function ItemSheet(props: ItemSheetProps) {
     if (action === 'drop') return void leaving('inventory.remove', () => runCommand(registry, db, user, removeItem, { line: ref, qty, of: line.qty }), `Dropped ${words}`);
     if (!place) return;
     if (place.kind === 'away') return void leaving('inventory.giveAway', () => runCommand(registry, db, user, giveAway, { line: ref, qty, of: line.qty, to: place.to }), `Gave ${words} away to ${place.to}`);
-    if (place.kind === 'give') return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, { line: ref, to: place.to, qty, of: line.qty }), `Gave ${words} to ${place.to.name}`);
+    if (place.kind === 'give') {
+      const given = { line: ref, to: place.to, qty, of: line.qty };
+      if (atOnce) return giveAtOnce(given, `Gave ${words} to ${place.to.name}`);
+      return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, given), `Gave ${words} to ${place.to.name}`);
+    }
     if (place.kind === 'equip') return void putOnOrOff();
-    if (place.kind === 'carried') return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }), true);
-    return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, containerLineId: place.containerId, qty, of: line.qty }), true);
+    // Ruling 1's sentences on a refusal, once the answer is in (P7b ⚑ 4).
+    if (place.kind === 'carried') return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }).then(inRefusalWords), true);
+    return void run(() => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, containerLineId: place.containerId, qty, of: line.qty }).then(inRefusalWords), true);
   }
   /** Once it's on: gear that stops casting says so in a toast, with Undo (takes it off again; B25). */
   function afterOn(check: EquipCheck, done: boolean) {
@@ -335,13 +386,32 @@ export function ItemSheet(props: ItemSheetProps) {
     // Undo takes it off again, whatever the copy says now (the put-on just changed it).
     toast({ text: check.stopsCasting.short, onUndo: () => void run(() => runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier }, equipped: false })) });
   }
+  /**
+   * Puts it on with At hand's Wield's hands rule (sc-3, fx3-11): what `putAwayOnWield` puts away goes in the same request.
+   * With something put away, the toast names it (sc-4) and its Undo is the log's Undo of the put-on, which brings it back;
+   * with nothing, as before (the stops-casting toast only). `first`: what the warning's offer takes off first.
+   */
+  async function putOn(anyway: boolean, check: EquipCheck, first: readonly InventoryLine[] = []) {
+    const away = putAwayOnWield(line, lines).filter((l) => !first.some((f) => f.id === l.id));
+    const putAway = away.map((l) => ({ id: l.id, version: l.version }));
+    const on = keepingRow(() =>
+      anyway ? runCommand(registry, db, user, equipAnyway, { line: ref, putAway }) : runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }),
+    );
+    const done = await run(async () => {
+      for (const other of first) {
+        const off = await runCommand(registry, db, user, equipItem, { line: { id: other.id, carrier }, equipped: false });
+        if (!off.ok) return off;
+      }
+      return on.write();
+    }, true);
+    if (!done || away.length === 0) return afterOn(check, done);
+    toast({ text: [inHandWords(line, away), check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
+  }
   async function putOnOrOff() {
     if (line.equipped || !carrier.actorId) return run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: !line.equipped }), true);
     const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, line, lines);
     for (const hookId of check.skipped) void runCommand(registry, db, user, noteRuleSkipped, { campaignId: campaign.id, hookId });
-    if (check.blocked.length === 0 && check.warnings.length === 0) {
-      return afterOn(check, await run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true }), true));
-    }
+    if (check.blocked.length === 0 && check.warnings.length === 0) return putOn(false, check);
     setWarned(check);
   }
   /** Pin or unpin (plan C): the star beside ✕; the sheet closes and a toast says so, with Undo. */
@@ -385,7 +455,7 @@ export function ItemSheet(props: ItemSheetProps) {
           {atHand.top}
           {atHand.describe && (
             <>
-              {[...shown.notes, ...lineNotes].map((note) => (
+              {[...ownNotes, ...lineNotes].map((note) => (
                 <p key={note}>
                   <LinkedNote text={note} home={linksHome} links={links} />
                 </p>
@@ -403,7 +473,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   icon={<Icon name="cancel" size={24} />}
                   title="Hide from At hand"
                   chevron={false}
-                  onOpen={() => (busy ? undefined : void run(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: true }), true))}
+                  onOpen={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: true }), true))}
                 />
               )}
               <ListRow
@@ -431,8 +501,13 @@ export function ItemSheet(props: ItemSheetProps) {
         )}
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
         {traits && <p className="pack__traits">{traits}</p>}
-        {[...lookLines, ...shown.notes, ...lineNotes].map((note) => (
+        {lookLines.map((note) => (
           <p key={note}>
+            <LinkedNote text={note} home={linksHome} links={links} />
+          </p>
+        ))}
+        {[...fields.paragraphs, ...lineNotes].map((note, n) => (
+          <p key={note} className={n === 0 && described ? 'item-fields__desc' : undefined}>
             <LinkedNote text={note} home={linksHome} links={links} />
           </p>
         ))}
@@ -441,8 +516,7 @@ export function ItemSheet(props: ItemSheetProps) {
             <span className="pack__notice">What you notice.</span> {notice}
           </p>
         )}
-        {amount && amount !== '—' && <p>{mode === 'slot' ? 'Takes' : 'Weight'}: {amount}{stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}.</p>}
-        {shown.lines.length > 0 && <Lines lines={shown.lines} kv />}
+        <ItemFieldLines fields={fields} />
         {/* The GM's line under the item's figures, after its details (M3g2; audit fix 7, 2026-11-24). */}
         {gmLine && <GmLine>{gmLine}</GmLine>}
         {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}
@@ -624,11 +698,11 @@ export function ItemSheet(props: ItemSheetProps) {
                       type="button"
                       className="button-quiet"
                       aria-label={`One fewer ${line.name}`}
-                      onClick={() => (busy ? undefined : line.qty <= 1 ? toast({ text: `One is the fewest. To be rid of it, Drop it.` }) : void run(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty - 1 })))}
+                      onClick={() => (held ? undefined : line.qty <= 1 ? toast({ text: `One is the fewest. To be rid of it, Drop it.` }) : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty - 1 })))}
                     >
                       −
                     </button>
-                    <button type="button" className="button-quiet" aria-label={`One more ${line.name}`} onClick={() => (busy ? undefined : void run(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty + 1 })))}>
+                    <button type="button" className="button-quiet" aria-label={`One more ${line.name}`} onClick={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty + 1 })))}>
                       +
                     </button>
                   </span>
@@ -647,7 +721,7 @@ export function ItemSheet(props: ItemSheetProps) {
               {carrier.actorId && !pinnable && (
                 <ListRow
                   title={line.atHandHidden ? 'Show in At hand' : 'Hide from At hand'}
-                  onOpen={() => (busy ? undefined : void run(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: !line.atHandHidden }), true))}
+                  onOpen={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: !line.atHandHidden }), true))}
                   chevron={false}
                 />
               )}
@@ -688,24 +762,8 @@ export function ItemSheet(props: ItemSheetProps) {
                 check={warned}
                 busy={busy}
                 onKeep={() => setWarned(null)}
-                onAnyway={() =>
-                  void run(() => runCommand(registry, db, user, equipAnyway, { line: ref }), true).then((done) => {
-                    afterOn(warned, done);
-                    setWarned(null);
-                  })
-                }
-                onOffer={(first) =>
-                  void run(async () => {
-                    for (const other of first) {
-                      const off = await runCommand(registry, db, user, equipItem, { line: { id: other.id, carrier }, equipped: false });
-                      if (!off.ok) return off;
-                    }
-                    return runCommand(registry, db, user, equipItem, { line: ref, equipped: true });
-                  }, true).then((done) => {
-                    afterOn(warned, done);
-                    setWarned(null);
-                  })
-                }
+                onAnyway={() => void putOn(true, warned).then(() => setWarned(null))}
+                onOffer={(first) => void putOn(false, warned, first).then(() => setWarned(null))}
               />
             )}
             {emptying && (

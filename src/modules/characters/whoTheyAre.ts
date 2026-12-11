@@ -5,6 +5,7 @@
 import { alignmentFit, type AlignmentLimit } from '../library/classLimits.ts';
 import { showFilled, type Filled } from '../library/fills.ts';
 import { layoutKeys } from '../library/optionGate.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import { rowOf, tableOf, type CreationTable } from './kindredTables.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -42,7 +43,15 @@ export interface HpRoll {
   modifier: { value: number; ability: string; score?: number } | null;
   /** The pack's lowest starting hit points, when it gives one. */
   minimum: number | null;
+  /**
+   * How many dice the modifier counts for, when not every die (#562: at a level whose class row stops it, only the dice
+   * earned before; `before` is that level). Absent: every die.
+   */
+  modifierDice?: { count: number; before: number };
 }
+
+/** How many dice the modifier counts for: every die, or only the earlier ones (#562). */
+const modifierCount = (rule: HpRoll) => rule.modifierDice?.count ?? diceRange(rule.dice)?.count ?? 1;
 
 /** The roll as typed, as a whole number; null when empty or not a whole number. */
 const readRoll = (text: string): number | null => (/^\s*\d+\s*$/.test(text) ? Number(text.trim()) : null);
@@ -67,8 +76,7 @@ const hpFloor = (rule: HpRoll) => rule.minimum ?? 1;
 export function hpFromRoll(text: string, rule: HpRoll): number | null {
   if (hpProblem(text, rule)) return null;
   const roll = readRoll(text)!;
-  const count = diceRange(rule.dice)?.count ?? 1;
-  const hp = roll + (rule.modifier?.value ?? 0) * count;
+  const hp = roll + (rule.modifier?.value ?? 0) * modifierCount(rule);
   return Math.max(hp, hpFloor(rule));
 }
 
@@ -112,11 +120,12 @@ export function hpAskLine(rule: HpRoll): string {
 
 /** "+1 for Grit 13", with several dice counted for each and said so: "+2 for Grit 13 (1 a die)"; '' with none. */
 function modifierWords(rule: HpRoll): string {
-  const count = diceRange(rule.dice)?.count ?? 1;
+  const count = modifierCount(rule);
   const value = rule.modifier?.value ?? 0;
   const added = value * count;
   if (!rule.modifier || added === 0) return '';
-  return `${added > 0 ? '+' : '−'}${Math.abs(added)} for ${modifierSource(rule.modifier)}${count > 1 ? ` (${Math.abs(value)} a die)` : ''}`;
+  const earlier = rule.modifierDice ? `, on the ${count === 1 ? 'die' : `${count} dice`} from before level ${rule.modifierDice.before}` : '';
+  return `${added > 0 ? '+' : '−'}${Math.abs(added)} for ${modifierSource(rule.modifier)}${count > 1 || earlier ? ` (${Math.abs(value)} a die${earlier})` : ''}`;
 }
 
 const hpWords = (hp: number) => `${hp} ${hp === 1 ? 'hit point' : 'hit points'}`;
@@ -129,7 +138,7 @@ export function hpWorkedLine(text: string, rule: HpRoll): string {
   const hp = hpFromRoll(text, rule);
   if (hp === null) return '';
   const roll = readRoll(text)!;
-  const added = (rule.modifier?.value ?? 0) * (diceRange(rule.dice)?.count ?? 1);
+  const added = (rule.modifier?.value ?? 0) * modifierCount(rule);
   const mod = modifierWords(rule);
   const floored = roll + added < hpFloor(rule) ? `, never below ${hpFloor(rule)}` : '';
   return `${roll} rolled${mod ? `, ${mod}` : ''}: ${hpWords(hp)}${floored}`;
@@ -313,7 +322,7 @@ export function tableFields(fields: readonly { key: string; label: string; type:
   return fields.flatMap((field) => {
     const from = layoutFrom.get(field.key) ?? '';
     if (field.hidden || !from || (field.type !== 'text' && field.type !== 'longtext')) return [];
-    const entry = tables.find((t) => t.packEntryId === from);
+    const entry = ofKindByRef(tables, 'table', from);
     const table = entry ? tableOf(entry) : null;
     return table ? [{ key: field.key, label: field.label, table }] : [];
   });

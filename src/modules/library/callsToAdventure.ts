@@ -11,6 +11,7 @@
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainHook, readStoredHook, type StoredHook } from './adventureHooks.ts';
+import { readablePart, readEntries, rowsOf } from './entryRead.ts';
 import { plainLinks } from './linkMarks.ts';
 import { readRumourTable, type RumourGive, type RumourTable } from './rumours.ts';
 
@@ -51,7 +52,6 @@ export interface Calls {
   gives: RumourGive[];
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const key = (packId: string, hookId: string) => `${packId}/${hookId}`;
 
@@ -162,6 +162,16 @@ export function toHookSend(row: SendRow): HookSend {
 }
 
 /**
+ * A hook entry's data as the GM's calls to adventure read it: its text and pays, which fill the words Send passes to
+ * send_hook, from the part players may read (`readablePart`: a field its gmOnly list names is left out, as before the
+ * shared read; hard rule 5, review of #848); the rest (its giver, its order) as the shared read lays it over for the GM.
+ */
+function sendable(data: Record<string, unknown>): Record<string, unknown> {
+  const readable = readablePart(data);
+  return { ...data, text: readable.text, pays: readable.pays };
+}
+
+/**
  * The campaign's adventures with their hooks and rumours tables, and the live sends and gives (the GM's device; a player
  * reads no hook entries and no table). An adventure is an attached pack of kind adventure that has at least one hook or
  * one rumours table. Null if it couldn't be read.
@@ -175,23 +185,25 @@ export async function loadCalls(db: Db, campaignId: string): Promise<Calls | nul
     .map((l) => ({ packId: l.pack_id, name: l.packs?.name ?? 'Adventure' }));
   if (packs.length === 0) return { adventures: [], sends: [], gives: [] };
   const packIds = packs.map((p) => p.packId);
-  const [entries, tables, sends] = await Promise.all([
-    db.from('library_entries').select('pack_id, pack_entry_id, name, data').eq('kind', 'adventureHook').in('pack_id', packIds),
+  const [hookRead, tableRead, sends] = await Promise.all([
+    readEntries(db, { packIds, kinds: ['adventureHook'] }),
     // An adventure's tables, its rumours tables picked out here (piece E): the GM's alone, as every table is.
-    db.from('library_entries').select('pack_id, pack_entry_id, name, data').eq('kind', 'table').in('pack_id', packIds),
+    readEntries(db, { packIds, kinds: ['table'] }),
     db.from('hook_sends').select('id, campaign_id, pack_id, hook_key, actor_id, name, body, pays, clock_seconds, created_at, undone, kind').eq('campaign_id', campaignId).eq('undone', false),
   ]);
-  if (entries.error || tables.error || sends.error) return null;
+  const entries = rowsOf(hookRead);
+  const tables = rowsOf(tableRead);
+  if (!entries || !tables || sends.error) return null;
   const adventures = packs
     .map((pack) => ({
       ...pack,
-      hooks: entries.data
-        .filter((e) => e.pack_id === pack.packId)
-        .map((e) => plainHook(readStoredHook({ packEntryId: e.pack_entry_id, name: e.name, data: e.data })))
+      hooks: entries
+        .filter((e) => e.packId === pack.packId)
+        .map((e) => plainHook(readStoredHook({ packEntryId: e.packEntryId, name: e.name, data: sendable(e.data) })))
         .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
-      rumours: tables.data
-        .filter((e) => e.pack_id === pack.packId && isObject(e.data))
-        .flatMap((e) => readRumourTable(pack.packId, e.pack_entry_id, e.name, e.data as Record<string, unknown>) ?? []),
+      rumours: tables
+        .filter((e) => e.packId === pack.packId)
+        .flatMap((e) => readRumourTable(pack.packId, e.packEntryId, e.name, e.data) ?? []),
     }))
     .filter((a) => a.hooks.length > 0 || a.rumours.length > 0);
   const rows = sends.data as SendRow[];

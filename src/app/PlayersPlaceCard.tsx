@@ -5,7 +5,7 @@
 //   PlayersAreaCard, the right column's card: the Area's name as its heading only once the group was shown the Area (no
 //     stand-in heading), then the other Locations of the Area the group knows, each with its number ("2. The Wreck")
 //     and, under it on one line, the first piece the group was shown there (ppf-4, as PL1b draws it); a tap opens its
-//     shown pieces in the standard sheet, p4s-4. Nothing to show: no card. "What everyone knows" and the Rules row left
+//     shown pieces in the standard sheet, p4s-4. No other known Location: no card, heading or not (fx3-5; 77-B1). "What everyone knows" and the Rules row left
 //     it for the Location's card (sf-10; page 44, PS1, approved 2026-11-26).
 //   PlayersLocationCard, the left column's card (PL1b, PL1c, PL1d): the trail of shown names, "1. The Jetty", the rule's
 //     icon button and the small picture button at the right of the head, then "What everyone knows" and "Rules" side by
@@ -16,7 +16,7 @@
 //     Scene, in place of today's place line.
 // Hidden means hidden: every word here comes from the players' reads (place_card_for_players, knowledge_for_players,
 // place_rules_for_players, known_places_campaign), which send only what this group was shown.
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
 import { bookFormat, loadPlayersKnowledge, loadPlayersPlaceCards, numbered, sharedLine, type KnownPlace, type PlayersPlaceCard, type SharedKnowledge, type ShownPiece, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
@@ -26,13 +26,15 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, OpenCard, RowList, StackedButton } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { namedParts, PictureFailed, PlacePicture, usePlacePicture } from './PlaceCard.tsx';
 import { SectionWords } from './PlaceFacts.tsx';
 import { PlaceRuleButtons, usePlayersRules } from './PlaceRules.tsx';
 import './PlayersPlaceCard.css';
 
-/** Whether the Area's card has anything to show (a heading or another known Location). */
-export const areaCardShows = (card: PlayersPlaceCard | null): boolean => !!card && (card.area !== null || card.known.length > 0);
+/** Whether the Area's card has anything to show: another known Location. With none, no card, not even the Area's
+ * heading, which only repeats the map's title (fx3-5, F-006; page 77, 77-B1). */
+export const areaCardShows = (card: PlayersPlaceCard | null): boolean => !!card && card.known.length > 0;
 
 /**
  * The shown pieces in the book's format (p2p-24; PL1b): the description first, its words that name another shown piece
@@ -271,11 +273,27 @@ export function PlayersAreaCard({
   );
 }
 
+/** A player's cards and shared knowledge. */
+type CardsRead = { cards: ReadonlyMap<number, PlayersPlaceCard>; knowledge: readonly SharedKnowledge[] };
+/** None: before the first read, and on a screen emptied by a refusal. */
+const NO_CARDS: CardsRead = Object.freeze({ cards: new Map<number, PlayersPlaceCard>(), knowledge: Object.freeze([]) as readonly SharedKnowledge[] });
+
 /**
- * A player's cards and shared knowledge, read now and again with every log line or group signal; a failed read keeps the
- * last good one (as the rules do, review of #726), so a network blip never empties the card. Nothing for the GM.
+ * A player's cards and shared knowledge; a failed read keeps the last good one (as the rules do, review of #726), so a
+ * network blip never empties the card. Nothing for the GM. With `storeUser` (a player's own Scene, perf P2) they come
+ * from the campaign store, read again on the campaign's tick; a refused read empties them. Without it (the GM's view as
+ * the player, `asPlayer`, ⚑ 17) they are read here, again with every log line or group signal.
  */
-export function usePlayersPlaceCards(db: Db, campaignId: string, player: boolean, asPlayer?: string): { cards: ReadonlyMap<number, PlayersPlaceCard>; knowledge: readonly SharedKnowledge[] } {
+export function usePlayersPlaceCards(db: Db, campaignId: string, player: boolean, asPlayer?: string, storeUser: string | null = null): CardsRead {
+  const scene = usePlayersScene(db, player ? storeUser : null, campaignId);
+  const own = useCardsRead(db, campaignId, player && storeUser === null, asPlayer);
+  const stored = scene.value;
+  const fromStore = useMemo(() => (stored ? { cards: stored.cards, knowledge: stored.knowledge } : NO_CARDS), [stored]);
+  return storeUser === null ? own : fromStore;
+}
+
+/** The cards and knowledge read on their own, now and again with every log line or group signal. */
+function useCardsRead(db: Db, campaignId: string, player: boolean, asPlayer?: string): CardsRead {
   const logVersion = useLogVersion();
   const [read, setRead] = useState<{ cards: ReadonlyMap<number, PlayersPlaceCard>; knowledge: readonly SharedKnowledge[] }>({ cards: new Map(), knowledge: [] });
   useEffect(() => {

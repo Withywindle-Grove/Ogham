@@ -16,16 +16,28 @@ import { registry } from './services.ts';
 
 type Read = { campaignId: string; sends: CallSend[]; seen: Map<string, string> };
 
-/** The slot's calls (null until the first good read, and for the GM), and "Got it". */
-export function usePlayerCalls(db: Db, user: CurrentUser, campaignId: string, on: boolean, reloadKey: number): { calls: CallsInSlot | null; gotIt: (send: CallSend) => void } {
+/**
+ * The slot's calls (null until the first good read, and for the GM), and "Got it". `stored`: a player's own Scene on
+ * the campaign store (perf P3a) gives the calls read there, and nothing is read here.
+ */
+export function usePlayerCalls(
+  db: Db,
+  user: CurrentUser,
+  campaignId: string,
+  on: boolean,
+  reloadKey: number,
+  stored?: { sends: CallSend[]; seen: Map<string, string> },
+): { calls: CallsInSlot | null; gotIt: (send: CallSend) => void } {
   const show = useToast();
-  const [read, setRead] = useState<Read | null>(null);
+  const [own, setRead] = useState<Read | null>(null);
+  const onStore = stored !== undefined;
+  const read = useMemo(() => (stored ? { campaignId, ...stored } : own), [stored, campaignId, own]);
   // Marks given on this device before the next read brings them back (so the card folds at once).
   const [marked, setMarked] = useState<{ campaignId: string; marks: ReadonlyMap<string, string> } | null>(null);
   const sending = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!on) return;
+    if (!on || onStore) return;
     let current = true;
     void loadPlayerCalls(db, campaignId, user.id).then((found) => {
       // A failed read keeps the last good one (nothing hidden is guessed, nothing shown is lost).
@@ -34,7 +46,7 @@ export function usePlayerCalls(db: Db, user: CurrentUser, campaignId: string, on
     return () => {
       current = false;
     };
-  }, [db, on, campaignId, user.id, reloadKey]);
+  }, [db, on, onStore, campaignId, user.id, reloadKey]);
 
   const calls = useMemo(() => {
     if (!on || !read || read.campaignId !== campaignId) return null;

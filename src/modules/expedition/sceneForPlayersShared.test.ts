@@ -1,0 +1,74 @@
+// The shared readers' parts of the players' one read, turned into what each reader's own read gave (perf P3b, #727;
+// docs/specs/performance-store.md, The store (the five shared readers)). Pure; invented names only (hard rule 2).
+// What it checks, in plain words:
+//   1. The characters in play are picked from the campaign's characters with the messages read's own filters.
+//   2. The inventory is read as loadInventory gives it: a truth applies only to a line that points at one; more than one
+//      stash refuses as the stash read does.
+//   3. The carriers are picked as loadCarriers' read picks them: approved and not archived, then the stashes.
+//   4. What is new reads the character, its mark, the GMs and its purse from the parts; a purse is one or none.
+//   5. The answer's heading, and no shared part when the answer has none (someone named: the GM's view as a player).
+import { describe, expect, it } from 'vitest';
+import { findsStoredOf } from '../characters/findsSeen.ts';
+import { carriersOf, inventoryOf } from '../inventory/inventory.ts';
+import { charactersInPlayOf } from '../messages/messages.ts';
+import { playersSceneOf } from './sceneForPlayers.ts';
+
+const actor = (id: string, name: string, more: Record<string, unknown> = {}) => ({
+  id, campaign_id: 'c1', name, kind: 'pc', owner_type: 'user', owner_user_id: `user-${id}`, approval: 'approved', status: 'active', ...more,
+});
+const lineRow = (id: string, name: string, itemData: Record<string, unknown> = {}) => ({ id, campaign_id: 'c1', actor_id: 'wren', location_id: null, name, qty: 1, item_data: itemData, version: 1 });
+
+describe("the shared readers' parts (P3b)", () => {
+  // Purpose 1.
+  it('picks the characters in play with the messages read’s filters', () => {
+    const actors = [actor('ash', 'Ash'), actor('moss', 'Moss', { status: 'retired' }), actor('pike', 'Pike', { kind: 'hireling' }), actor('reed', 'Reed', { approval: 'draft' }), actor('wren', 'Wren')];
+    expect(charactersInPlayOf(actors)).toEqual([
+      { id: 'ash', name: 'Ash', ownerUserId: 'user-ash' },
+      { id: 'wren', name: 'Wren', ownerUserId: 'user-wren' },
+    ]);
+  });
+
+  // Purpose 2.
+  it('applies a truth only to a line that points at one, and refuses two stashes', () => {
+    const truths = [{ line_id: 'l2', name: 'Weir-warden’s ring', body: 'Calms the eels.' }];
+    const read = inventoryOf([lineRow('l1', 'Reed rope'), lineRow('l2', 'Grey ring', { truthPiece: 'ring' })], [{ id: 'stash' }], truths)!;
+    expect(read.lines.map((l) => l.name)).toEqual(['Reed rope', 'Weir-warden’s ring']);
+    expect(read.stashId).toBe('stash');
+    // No line points at a truth: none applies, whatever was sent.
+    expect(inventoryOf([lineRow('l2', 'Grey ring')], [], truths)!.lines[0]!.name).toBe('Grey ring');
+    expect(inventoryOf([], [{ id: 's1' }, { id: 's2' }], [])).toBeNull();
+  });
+
+  // Purpose 3.
+  it('picks the carriers as loadCarriers does', () => {
+    const actors = [actor('ash', 'Ash'), actor('moss', 'Moss', { status: 'archived' }), actor('reed', 'Reed', { approval: 'draft' })];
+    expect(carriersOf('c1', actors, [{ id: 'stash', name: 'Party stash' }]).map((c) => c.name)).toEqual(['Ash', 'Party stash']);
+  });
+
+  // Purpose 4.
+  it('reads what is new from the parts', () => {
+    const parts = {
+      actors: [actor('wren', 'Wren')],
+      findsSeen: [{ actor_id: 'wren', seen_at: '2026-12-01T10:00:00Z' }],
+      members: [{ user_id: 'gm', base_role: 'gm' }],
+      purses: [{ id: 'purse-wren', actor_id: 'wren' }, { id: 'purse-ash', actor_id: 'ash' }],
+    };
+    expect(findsStoredOf('wren', parts)).toEqual({
+      actor: { id: 'wren', campaign_id: 'c1', owner_type: 'user', owner_user_id: 'user-wren', approval: 'approved', status: 'active' },
+      seenAt: '2026-12-01T10:00:00Z',
+      members: parts.members,
+      purseId: 'purse-wren',
+    });
+    expect(findsStoredOf('ash', { ...parts, findsSeen: [] })).toMatchObject({ actor: null, seenAt: null, purseId: 'purse-ash' });
+  });
+
+  // Purpose 5.
+  it('reads the heading, and no shared part when the answer has none', () => {
+    const named = playersSceneOf({ role: 'gm', campaign: { name: 'The Eel Weirs', sigil_asset_id: 'asset-1' }, parts: {} });
+    expect(named.heading).toEqual({ name: 'The Eel Weirs', sigilAssetId: 'asset-1' });
+    expect(named.shared).toBeNull();
+    const own = playersSceneOf({ role: 'player', campaign: { name: 'The Eel Weirs', sigil_asset_id: null }, parts: { messages: [], actors: [actor('wren', 'Wren')], character_play: [{ actor_id: 'wren', uses_spent: { 'Reed whistle': 1 } }] } }, 'c1');
+    expect(own.shared!.characters.map((c) => c.name)).toEqual(['Wren']);
+    expect(own.shared!.play.get('wren')!.usesSpent).toEqual({ 'Reed whistle': 1 });
+  });
+});

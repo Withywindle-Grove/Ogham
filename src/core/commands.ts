@@ -4,8 +4,10 @@
 // The database's access rules stay the real gate. Event writing is added inside run() in M2.
 import { forgetOwnRequest, noteOwnRequest, ownWriteDone } from './ownWrites.ts';
 import type { PostgrestError } from '@supabase/supabase-js';
+import { enqueueCommand, type StoreChange } from './commandQueue.ts';
 import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
+import type { Database } from './database.types.ts';
 
 export type BaseRole = 'gm' | 'player';
 
@@ -17,8 +19,25 @@ export interface CurrentUser {
   retired?: readonly string[];
 }
 
+/**
+ * The one row a change is on: its table and id, as the log keeps them (`events.target_table`, `target_id`). The table
+ * is one the database has, by name, so a misspelt one is a type error rather than an Undo that finds nothing.
+ */
+export interface ChangeTarget {
+  table: keyof Database['public']['Tables'];
+  id: string;
+}
+
 export type CommandResult<T> =
-  | { ok: true; value: T }
+  | {
+      ok: true;
+      value: T;
+      /**
+       * The row that holds the event the command wrote, for its Undo (FX3-15, #866): present only on a command that
+       * declares it (`Command.wrote`); null when it changed no row.
+       */
+      target?: ChangeTarget | null;
+    }
   | {
       ok: false;
       /** 'stale': saved from an old copy, refused (STALE); show the latest and let the person try again. */
@@ -31,6 +50,19 @@ export type CommandResult<T> =
 /** What a command's run knows about itself: the request id every request it makes carries. */
 export interface RunMeta {
   requestId: string;
+  /**
+   * A queued versioned tap's seen version, taken at send time (perf P7a, commandQueue.ts): sent in place of the one in
+   * its input. Absent: the input's own.
+   */
+  seenVersion?: number;
+  /** A queued tap's other rows' versions, taken at send time from the same read (a Wield's put-away, #1064). */
+  seenVersions?: Record<string, number>;
+  /**
+   * A tap shown at once that makes more than one request (review B1 of the device copy loop): called once its first
+   * request has changed the database. From then on the queue never cancels it at its limit, and a failure of a later
+   * request counts as "may have changed" (its slices are read again), not as a refusal.
+   */
+  landed?: () => void;
 }
 
 export interface Command<Input, Target, Output> {
@@ -53,6 +85,23 @@ export interface Command<Input, Target, Output> {
   fiat?(user: CurrentUser, target: Target): boolean;
   /** True only for bringing a retired campaign back: every other command in a retired campaign is refused. */
   whileRetired?: boolean;
+  /**
+   * A tap shown at once (perf P7a, #730): its change to the campaign store, naming its campaign, shown before the
+   * database answers and kept or taken back on the answer (commandQueue.ts). Null: nothing to show.
+   */
+  change?(input: Input): StoreChange | null;
+  /** The row and version its answer carries, for a queued versioned tap behind it. */
+  answered?(output: Output): { key: string; version: number } | null;
+  /**
+   * What a tap shown at once must have before it is sent, read while it shows (review B1 of the device copy loop: the
+   * travel days of Next day): its send waits for it, and its limit (TAP_LIMIT) counts from then. Null: nothing.
+   */
+  ready?(input: Input): Promise<unknown> | null;
+  /**
+   * The row that holds the event it wrote (FX3-15, #866), from its input and its answer; null when it changed none.
+   * runCommand puts it on the ok result as `target`, so a toast's Undo takes back this change, not another row's.
+   */
+  wrote?(input: Input, output: Output): ChangeTarget | null;
 }
 
 /** Helps TypeScript infer a command's types from its definition. */
@@ -102,8 +151,24 @@ function inRetiredCampaign(user: CurrentUser, target: unknown): boolean {
   return typeof campaignId === 'string' && (user.retired ?? []).includes(campaignId);
 }
 
+/**
+ * The campaign whose queue a command joins (commandQueue.ts): its target's campaignId, or that of the target's `from` or
+ * `to` (a move's); null for a target that names none (an account's command), which never waits.
+ */
+function campaignOf(target: unknown): string | null {
+  const named = (value: unknown): string | null => {
+    const id = typeof value === 'object' && value !== null ? (value as { campaignId?: unknown }).campaignId : undefined;
+    return typeof id === 'string' ? id : null;
+  };
+  if (typeof target !== 'object' || target === null) return null;
+  const { from, to } = target as { from?: unknown; to?: unknown };
+  return named(target) ?? named(from) ?? named(to);
+}
+
+type RunContext = { reason?: string; requestId?: string };
+
 /** Runs a command: checks permission first, never throws (errors come back as a failed result). */
-export async function runCommand<Input, Target, Output>(
+export function runCommand<Input, Target, Output>(
   registry: CommandRegistry,
   db: Db,
   user: CurrentUser | null,
@@ -113,25 +178,65 @@ export async function runCommand<Input, Target, Output>(
    * The reason for a GM ruling, if this run is one (see Command.fiat); and the request id, when this is the same
    * command tried again (a retry keeps its first id, so the database applies it once).
    */
-  context: { reason?: string; requestId?: string } = {},
+  context: RunContext = {},
 ): Promise<CommandResult<Output>> {
-  if (!registry.has(command.name)) return failed(`"${command.name}" isn't a registered command.`);
-  const target = command.target(input);
-  if (user && !command.whileRetired && inRetiredCampaign(user, target)) return notAllowed(RETIRED);
-  if (!user || !registry.can(user, command.name, target)) return notAllowed();
+  let target: Target;
+  try {
+    if (!registry.has(command.name)) return Promise.resolve(failed(`"${command.name}" isn't a registered command.`));
+    target = command.target(input);
+    if (user && !command.whileRetired && inRetiredCampaign(user, target)) return Promise.resolve(notAllowed(RETIRED));
+    if (!user || !registry.can(user, command.name, target)) return Promise.resolve(notAllowed());
+    // A tap shown at once, or any command while one waits, goes through its campaign's queue (perf P7a).
+    const change = command.change?.(input) ?? null;
+    const campaignId = change?.campaignId ?? campaignOf(target);
+    const queued =
+      campaignId === null
+        ? null
+        : enqueueCommand<Output>({
+            db,
+            userId: user.id,
+            campaignId,
+            change,
+            answered: command.answered?.bind(command),
+            ready: command.ready?.(input) ?? null,
+            send: (signal, version, landed, versions) => send(db, user, command, input, target, context, signal, version, landed, versions),
+          });
+    if (queued) return queued;
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return send(db, user, command, input, target, context);
+}
+
+/** Sends a command allowed to run; with `signal` (a tap shown at once), its requests are cancelled when it is. */
+async function send<Input, Target, Output>(
+  db: Db,
+  user: CurrentUser,
+  command: Command<Input, Target, Output>,
+  input: Input,
+  target: Target,
+  context: RunContext,
+  signal?: AbortSignal,
+  seenVersion?: number,
+  landed?: () => void,
+  seenVersions?: Record<string, number>,
+): Promise<CommandResult<Output>> {
   const requestId = context.requestId ?? crypto.randomUUID();
   try {
     // The database logs every change this command makes under its name (see eventTags.ts).
     const log = command.log ?? 'simple';
     const fiat = command.fiat?.(user, target) ?? false;
     const tagged =
-      log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId });
+      log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId }, signal);
     // Its log lines will come back over the live connection: they are this page's own (ownWrites.ts).
     if (log !== 'none') noteOwnRequest(requestId);
     let done = false;
     try {
-      const result = await command.run(tagged, user, input, { requestId });
+      const meta: RunMeta = { requestId, ...(seenVersion === undefined ? {} : { seenVersion }), ...(seenVersions === undefined ? {} : { seenVersions }), ...(landed ? { landed } : {}) };
+      const result = await command.run(tagged, user, input, meta);
       done = result.ok;
+      // The row it wrote, for its Undo (FX3-15): only a command that declares it says it.
+      if (result.ok && command.wrote) return { ...result, target: command.wrote(input, result.value) };
       return withRequest(result, requestId);
     } finally {
       // Not done (refused, failed, or no answer): its lines, should they still come, reload the screens as before.

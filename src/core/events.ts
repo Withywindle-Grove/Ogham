@@ -6,7 +6,7 @@ import type { LogLevel } from './eventTags.ts';
 import { readsChanged } from './readFetch.ts';
 import { moveWords, readRows } from './marchingRows.ts';
 import { groupName, groupWords } from './partyGroups.ts';
-import { MOVE_ON_WORDS } from './moveWords.ts';
+import { METHOD_WORDS, MOVE_ON_WORDS, WAY_LOG_WORDS } from './moveWords.ts';
 import { timeWords } from './timeWords.ts';
 import { TRAVEL_PLACE_WORDS } from './travelWords.ts';
 import { isJoin } from './undo.ts';
@@ -117,6 +117,11 @@ export interface LogNames {
    * a name only once that place has been shown to their group; null until then).
    */
   partyMoves?: Map<string, { turns: number; to: string | null; from: string | null }>;
+  /**
+   * The exploration methods' names by id (EB7), from the setting the reader's device has: a change of method's line
+   * names the method ("Now exploring by Wilderness."); without one it says the method changed.
+   */
+  modeNames?: Map<string, string>;
 }
 
 const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
@@ -218,88 +223,70 @@ export async function loadTargetLog(db: Db, campaignId: string, targetTable: str
   return groupEntries([...byId.values()].map(toLogEvent));
 }
 
-/** The most rows the database sends for one read (supabase/config.toml, max_rows). */
-const MAX_ROWS = 1000;
+/** One read of public.log_names: each key one table's rows as loadLogNames used to read them on their own. */
+type LogNameRows = {
+  members: { user_id: string; base_role: string; profiles: { display_name: string } | null }[];
+  actors: { id: string; name: string }[];
+  companies: { id: string; name: string }[];
+  field_definitions: { id: string; label: string }[];
+  campaign_packs: { id: string; pack_name: string }[];
+  inventory_lines: ItemLineNames[];
+  locations: { id: string; name: string; kind: string }[];
+  character_lights: { id: string; actor_id: string; name: string }[];
+  character_statuses: { id: string; actor_id: string; name?: unknown; levels?: unknown; level?: unknown }[];
+  character_rests: { id: string; actor_id: string }[];
+  places: { id: string; name: string }[];
+  group_places: { id: string; place_id: string | null }[];
+  gm_messages: { id: string; body: string }[];
+  place_pieces: { id: string; body: string }[];
+  piece_shows: { id: string; piece_id: string; group_number: number }[];
+  safe_ends: { id: string }[];
+  sheet_changes: { id: string; actor_id: string; label: string; to_value: number }[];
+  purses: { id: string; actor_id: string }[];
+  party_moves: { clock_event_id: string; turns: number; to_name: string | null; from_name: string | null }[];
+  gone_lines: { target_id: string | null; before: unknown }[];
+  expedition_events: { reverts_event_id: string | null }[];
+};
 
 /**
- * Every row a read matches, a page at a time (ordered by a unique column), or null if a page couldn't be read. The
- * same paging as the library's allRows (src/modules/library/allRows.ts), which core may not import (hard rule 6);
- * one page after another, as the log's reads are rarely more than one.
+ * Names of the people, characters, companies and fields the reader can see in this campaign: one read
+ * (public.log_names, perf P3e, #739), each table's rows under the reader's own read rules. A failed read leaves every
+ * name out (each table's read on its own used to leave out only its own).
  */
-async function readAllPages<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += MAX_ROWS) {
-    const { data, error } = await page(from, from + MAX_ROWS - 1);
-    if (error || !data) return null;
-    rows.push(...data);
-    if (data.length < MAX_ROWS) return rows;
-  }
-}
-
-/** Names of the people, characters, companies and fields the reader can see in this campaign. */
 export async function loadLogNames(db: Db, campaignId: string, me: string): Promise<LogNames> {
-  const [members, actors, companies, fields, packs, items, places, lights, statuses, rests, placeNames, groupPlaces, messages, pieces, pieceShows, safeEnds, sheetChanges, purses, partyMoves, goneLines, expeditionEvents] = await Promise.all([
-    db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', campaignId),
-    db.from('actors').select('id, name').eq('campaign_id', campaignId),
-    db.from('companies').select('id, name').eq('campaign_id', campaignId),
-    db.from('field_definitions').select('id, label').eq('campaign_id', campaignId),
-    db.from('campaign_packs').select('id, pack_name').eq('campaign_id', campaignId),
-    db.from('inventory_lines').select('id, name, category, item_data, stack, qty, actor_id, location_id, container_line_id').eq('campaign_id', campaignId),
-    db.from('locations').select('id, name, kind').eq('campaign_id', campaignId),
-    db.from('character_lights').select('id, actor_id, name').eq('campaign_id', campaignId),
-    db.from('character_statuses').select('id, actor_id, name, levels, level').eq('campaign_id', campaignId),
-    db.from('character_rests').select('id, actor_id').eq('campaign_id', campaignId),
-    db.from('places').select('id, name').eq('campaign_id', campaignId),
-    db.from('group_places').select('id, place_id').eq('campaign_id', campaignId),
-    db.from('gm_messages').select('id, body').eq('campaign_id', campaignId),
-    db.from('place_pieces').select('id, body').eq('campaign_id', campaignId),
-    db.from('piece_shows').select('id, piece_id, group_number').eq('campaign_id', campaignId),
-    db.from('expeditions').select('id').eq('campaign_id', campaignId).eq('ended_safe', true),
-    db.from('sheet_changes').select('id, actor_id, label, to_value').eq('campaign_id', campaignId),
-    // December step 6b: only the purses the reader may read (the read rule decides), so a line names whose it is.
-    db.from('purses').select('id, actor_id').eq('campaign_id', campaignId),
-    db.rpc('party_moves', { campaign: campaignId }),
-    // The log's copies of item lines that are gone (used up, dropped, given out of the party), oldest first: earlier
-    // lines keep their names and kinds ("fired a reed arrow", not "used an item"; the #552 look-back). Read under the
-    // log's own rules, so a reader gets only copies already in their log.
-    // A page at a time: the database sends at most 1,000 rows a read, and a long campaign has more such lines.
-    readAllPages((from, to) =>
-      db.from('events').select('target_id, before, seq').eq('campaign_id', campaignId).eq('target_table', 'inventory_lines').is('after', null).order('seq', { ascending: true }).range(from, to),
-    ),
-    // The expeditions' changes the reader may see, for which were undone: an End that was undone isn't the one the
-    // GM answered In a safe place? for.
-    db.from('events').select('reverts_event_id').eq('campaign_id', campaignId).eq('target_table', 'expeditions'),
-  ]);
-  const characters = new Map((actors.data ?? []).map((a) => [a.id, a.name]));
-  const lines = itemLinesWithGone(items.data ?? [], goneLines ?? []);
+  const { data, error } = await db.rpc('log_names', { campaign: campaignId });
+  const read = (error || !data || typeof data !== 'object' ? {} : data) as Partial<LogNameRows>;
+  const rows = <K extends keyof LogNameRows>(key: K): LogNameRows[K] => (Array.isArray(read[key]) ? read[key] : []) as LogNameRows[K];
+  const characters = new Map(rows('actors').map((a) => [a.id, a.name]));
+  const lines = itemLinesWithGone(rows('inventory_lines'), rows('gone_lines'));
   return {
     me,
-    people: new Map((members.data ?? []).map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'])),
-    gms: new Set((members.data ?? []).filter((m) => m.base_role === 'gm').map((m) => m.user_id)),
+    people: new Map(rows('members').map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'])),
+    gms: new Set(rows('members').filter((m) => m.base_role === 'gm').map((m) => m.user_id)),
     characters,
-    companies: new Map((companies.data ?? []).map((c) => [c.id, c.name])),
-    fields: new Map((fields.data ?? []).map((f) => [f.id, f.label])),
-    packs: new Map((packs.data ?? []).map((p) => [p.id, p.pack_name])),
+    companies: new Map(rows('companies').map((c) => [c.id, c.name])),
+    fields: new Map(rows('field_definitions').map((f) => [f.id, f.label])),
+    packs: new Map(rows('campaign_packs').map((p) => [p.id, p.pack_name])),
     items: new Map(lines.map((i) => [i.id, i.name])),
     itemKinds: new Map(
       lines.map((i) => [i.id, { category: String(i.category ?? ''), details: (i.item_data && typeof i.item_data === 'object' ? i.item_data : {}) as Record<string, unknown>, stack: Number(i.stack ?? 1), qty: Number(i.qty ?? 1) }]),
     ),
     itemPlaces: new Map(lines.map((i) => [i.id, { actor_id: i.actor_id, location_id: i.location_id, container_line_id: i.container_line_id }])),
-    places: new Map((places.data ?? []).map((l) => [l.id, l.name])),
-    stashIds: new Set((places.data ?? []).filter((l) => l.kind === 'stash').map((l) => l.id)),
-    lights: new Map((lights.data ?? []).map((l) => [l.id, { who: characters.get(l.actor_id) ?? '', name: l.name }])),
-    statuses: new Map((statuses.data ?? []).map((st) => [st.id, { who: characters.get(st.actor_id) ?? '', name: statusRowName(st) }])),
-    rests: new Map((rests.data ?? []).map((r) => [r.id, characters.get(r.actor_id) ?? ''])),
-    placeNames: new Map((placeNames.data ?? []).map((p) => [p.id, p.name])),
-    groupPlaces: new Map((groupPlaces.data ?? []).flatMap((g) => (g.place_id ? [[g.id, g.place_id] as [string, string]] : []))),
-    messages: new Map((messages.data ?? []).map((m) => [m.id, m.body])),
-    pieces: new Map((pieces.data ?? []).map((p) => [p.id, p.body])),
-    pieceShows: new Map((pieceShows.data ?? []).map((sh) => [sh.id, { piece: sh.piece_id, group: sh.group_number }])),
-    safeEnds: new Set((safeEnds.data ?? []).map((x) => x.id)),
-    undoneExpeditionChanges: new Set((expeditionEvents.data ?? []).flatMap((e) => (e.reverts_event_id ? [e.reverts_event_id] : []))),
-    sheetChanges: new Map((sheetChanges.data ?? []).map((c) => [c.id, { actorId: c.actor_id, label: c.label, to: c.to_value }])),
-    purses: new Map((purses.data ?? []).map((p) => [p.id, { actorId: p.actor_id }])),
-    partyMoves: new Map((partyMoves.data ?? []).map((m) => [m.clock_event_id, { turns: m.turns, to: m.to_name || null, from: m.from_name || null }])),
+    places: new Map(rows('locations').map((l) => [l.id, l.name])),
+    stashIds: new Set(rows('locations').filter((l) => l.kind === 'stash').map((l) => l.id)),
+    lights: new Map(rows('character_lights').map((l) => [l.id, { who: characters.get(l.actor_id) ?? '', name: l.name }])),
+    statuses: new Map(rows('character_statuses').map((st) => [st.id, { who: characters.get(st.actor_id) ?? '', name: statusRowName(st) }])),
+    rests: new Map(rows('character_rests').map((r) => [r.id, characters.get(r.actor_id) ?? ''])),
+    placeNames: new Map(rows('places').map((p) => [p.id, p.name])),
+    groupPlaces: new Map(rows('group_places').flatMap((g) => (g.place_id ? [[g.id, g.place_id] as [string, string]] : []))),
+    messages: new Map(rows('gm_messages').map((m) => [m.id, m.body])),
+    pieces: new Map(rows('place_pieces').map((p) => [p.id, p.body])),
+    pieceShows: new Map(rows('piece_shows').map((sh) => [sh.id, { piece: sh.piece_id, group: sh.group_number }])),
+    safeEnds: new Set(rows('safe_ends').map((x) => x.id)),
+    undoneExpeditionChanges: new Set(rows('expedition_events').flatMap((e) => (e.reverts_event_id ? [e.reverts_event_id] : []))),
+    sheetChanges: new Map(rows('sheet_changes').map((c) => [c.id, { actorId: c.actor_id, label: c.label, to: c.to_value }])),
+    purses: new Map(rows('purses').map((p) => [p.id, { actorId: p.actor_id }])),
+    partyMoves: new Map(rows('party_moves').map((m) => [m.clock_event_id, { turns: m.turns, to: m.to_name || null, from: m.from_name || null }])),
   };
 }
 
@@ -715,6 +702,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
   // An inventory line: its item's name, "×3" when there's more than one, and where it's carried.
   const item = (row: Record<string, unknown> = after, id: unknown = main.targetId) =>
     String(row.name ?? '') || named(names.items, id, 'an item');
+  // The lines a put-on took out of hand in the same request (fx3-11, sc-4): "; Boat hook put away", else nothing.
+  const putAwayWords = () => {
+    const away = entry.events.filter((e) => e !== main && e.targetTable === 'inventory_lines' && e.before?.equipped === true && e.after?.equipped === false);
+    return away.length === 0 ? '' : `; ${listWords(away.map((e) => item(e.after ?? {}, e.targetId)))} put away`;
+  };
   const counted = (name: string, qty: unknown) => (typeof qty === 'number' && qty > 1 ? `${name} ×${qty}` : name);
   // A count in the item's own words (K28; as the Pack's countWords says it, kept here as core imports no module): its
   // `unitName` for one and `pluralName` for more ("2 torches"), else "Torch ×2".
@@ -894,8 +886,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       // A move between linked places undone (Move on; ruled by the lead, 2026-11-11): the line says the party is back,
       // and where. The GM's copy has the move's record in it; a player's has the clock's part alone, and names a place
       // only when it has been shown to their group (public.party_moves).
-      if (main.targetTable === 'campaign_clocks' && (names.partyMoves?.has(main.revertsEventId ?? '') || names.eventTypes?.get(main.revertsEventId ?? '') === 'place.moveOn')) {
-        const move = names.partyMoves?.get(main.revertsEventId ?? '');
+      // A crossing's Undo (EB7) puts the method back too: its expedition's change may lead the line, so the clock's
+      // part is looked for among all of the line's changes.
+      const clockBack = main.targetTable === 'campaign_clocks' ? main : entry.events.find((e) => e.targetTable === 'campaign_clocks');
+      if (clockBack && (names.partyMoves?.has(clockBack.revertsEventId ?? '') || names.eventTypes?.get(clockBack.revertsEventId ?? '') === 'place.moveOn')) {
+        const move = names.partyMoves?.get(clockBack.revertsEventId ?? '');
         if (!entry.events.some((e) => e.targetTable === 'place_moves')) return MOVE_ON_WORDS.playerUndone(move?.from ?? null);
         // The visit the move made is the one marked undone; the visit it left is current again.
         const made = entry.events.find((e) => e.targetTable === 'group_places' && e.after?.undone === true);
@@ -927,6 +922,8 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
         const kind = UNDONE_KIND[names.eventTypes?.get(main.revertsEventId ?? '') ?? ''] ?? 'that';
         return by(`undid ${kind}: ${back === 1 ? `${counted(item(), after.qty)} is` : `${back} items are`} ${backWith(after)}`);
       }
+      // Open the way undone (EB8): the way is closed again; the GM's line alone.
+      if (main.targetTable === 'way_states' && after.undone === true) return by(WAY_LOG_WORDS.gmClosed(typeof after.label === 'string' ? after.label : null));
       // Starting a session or an expedition undone (M5 step 5): the record is marked undone, never removed.
       if ((main.targetTable === 'sessions' || main.targetTable === 'expeditions') && after.undone === true) {
         return by(`undid starting ${main.targetTable === 'sessions' ? 'a session' : 'an expedition'}`);
@@ -1040,10 +1037,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     }
     case 'inventory.setQty':
       return by(`set ${item()} to ${String(after.qty)} (was ${String(before.qty)})`);
+    // A weapon put in hand names what it put away (sc-4): the request's other lines taken out of hand.
     case 'inventory.equip':
-      return after.equipped ? by(`equipped ${item()}`) : by(`took off ${item()}`);
+      return after.equipped ? by(`equipped ${item()}${putAwayWords()}`) : by(`took off ${item()}`);
     case 'inventory.equipAnyway':
-      return by(`equipped ${item()} despite a warning`);
+      return by(`equipped ${item()} despite a warning${putAwayWords()}`);
     case 'inventory.setBaseArmour':
       // bq3-8 (ruled 2026-11-04): a base the wearer's class can't wear takes the armour off in the same change.
       return before.equipped === true && after.equipped === false
@@ -1310,6 +1308,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by(`started session ${String(after.number ?? '')}`.trim());
     case 'session.end':
       return by('ended the session');
+    // FX2-14 (B29): "set session 4 to session 2".
+    case 'session.setNumber':
+      return by(`set session ${String(before.number ?? '')} to session ${String(after.number ?? '')}`);
     case 'calendar.seasonNotNow':
       return by('left the season unset until the next session');
     case 'expedition.start': {
@@ -1366,6 +1367,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // Leave the dungeon's Use safe paths (of-5, sq-2).
     case 'expedition.safePaths':
       return by('led the party out by safe paths');
+    // The method by hand (EB7, elb-13 A): "changed the exploration method to Dungeon".
+    case 'expedition.method':
+      return by(METHOD_WORDS.gmChanged(typeof after.mode === 'string' ? (names.modeNames?.get(after.mode) ?? null) : null));
     // In a safe place? (m8b-0 delivery 5): the GM's answer, its own Verbose line.
     case 'expedition.safePlace':
       return by(after.ended_safe === true ? 'said the party ended in a safe place' : after.ended_safe === false ? 'said the party ended somewhere not safe' : 'took back the answer to In a safe place?');
@@ -1425,13 +1429,22 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     case 'place.moveOn': {
       const clock = entry.events.find((e) => e.targetTable === 'campaign_clocks' && e.type === 'place.moveOn');
       const record = entry.events.find((e) => e.targetTable === 'place_moves' && e.before === null)?.after;
+      // A crossing (EB7; 69-18 D): the move changed the expedition's method in the same request; the line says which. An
+      // expeditions row that kept its method (the row is whole before and after) is no crossing.
+      const crossed = entry.events.find((e) => e.targetTable === 'expeditions' && typeof e.after?.mode === 'string' && e.before?.mode !== e.after.mode)?.after?.mode;
+      const methodName = typeof crossed === 'string' ? (names.modeNames?.get(crossed) ?? null) : null;
       if (!record) {
         const move = names.partyMoves?.get(clock?.id ?? '');
-        return `${MOVE_ON_WORDS.playerMoved(move?.to ?? null, move?.turns ?? null)}${ranOutWords()}`;
+        const now = typeof crossed === 'string' ? ` ${METHOD_WORDS.playerNow(methodName)}` : '';
+        return `${MOVE_ON_WORDS.playerMoved(move?.to ?? null, move?.turns ?? null)}${now}${ranOutWords()}`;
       }
       const passed = timeWords(Number(clock?.after?.seconds ?? 0) - Number(clock?.before?.seconds ?? 0));
       const way = typeof record.way_name === 'string' ? record.way_name.trim() : '';
-      return `${by(MOVE_ON_WORDS.gmMoved(placeFromEntry(), way || null, typeof record.turns === 'number' ? record.turns : null, passed))}${ranOutWords()}`;
+      const now = typeof crossed === 'string' ? ` ${methodName ? METHOD_WORDS.now(methodName) : 'The exploration method changed.'}` : '';
+      // A lock's Yes (EB8; 69-11 D): the way left open in the same request; the GM's line alone says so (the row is the GM's).
+      const lock = entry.events.find((e) => e.targetTable === 'way_states' && e.before === null)?.after;
+      const opened = lock ? ` ${WAY_LOG_WORDS.isOpen(typeof lock.label === 'string' ? lock.label : null)}` : '';
+      return `${by(MOVE_ON_WORDS.gmMoved(placeFromEntry(), way || null, typeof record.turns === 'number' ? record.turns : null, passed))}${opened}${now}${ranOutWords()}`;
     }
     // A place picked from a pack (M8b slice 0): the GM's line alone; its pieces come unshown with it.
     case 'place.fromPack': {
@@ -1779,6 +1792,9 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     case 'encounter.initiative':
     case 'encounter.reaction':
       return encounterAnswerLine(main.type, after) ?? main.type;
+    // Open the way (EB8, elb-7 A; 69-12 C): the GM's line alone, by where the way leads.
+    case 'way.open':
+      return by(WAY_LOG_WORDS.gmOpened(typeof after.label === 'string' ? after.label : null));
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);

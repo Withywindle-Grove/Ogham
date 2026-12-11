@@ -21,6 +21,7 @@ export function PackRow({
   lead,
   onOpen,
   actions,
+  fresh = false,
   children,
 }: {
   name: string;
@@ -39,11 +40,16 @@ export function PackRow({
   /** The row's text as one button (set-up step 2: it opens the pack's Browse with Pick at the foot, lr-5). */
   onOpen?: () => void;
   actions?: ReactNode;
+  /**
+   * The **New** variant (fx2-11; page 72, 72-H2 and P7): the pack just imported, marked, its last line "New, version 1"
+   * while the import's card shows.
+   */
+  fresh?: boolean;
   children?: ReactNode;
 }) {
   const Text = onOpen ? 'button' : 'div';
   return (
-    <li className={`pack-row${onOpen ? ' pack-row--opens' : ''}`}>
+    <li className={`pack-row${onOpen ? ' pack-row--opens' : ''}${fresh ? ' pack-row--new' : ''}`}>
       <div className="pack-row__main">
         {lead && <div className="pack-row__lead">{lead}</div>}
         <Text className="pack-row__text" {...(onOpen ? { type: 'button' as const, onClick: onOpen } : {})}>
@@ -57,7 +63,9 @@ export function PackRow({
           )}
           <span className="pack-row__holds">{holds || 'Nothing in it yet'}</span>
           <span className="pack-row__use">
-            {usedBy ? (
+            {fresh ? (
+              `New${version ? `, version ${version}` : ''}`
+            ) : usedBy ? (
               <>
                 Used by <strong>{usedBy.first}</strong>
                 {usedBy.more > 0 && ` and ${usedBy.more} more`}
@@ -65,7 +73,11 @@ export function PackRow({
             ) : (
               'Not used by a campaign'
             )}
-            {version && `, version ${version}`}, updated {updated}
+            {!fresh && (
+              <>
+                {version && `, version ${version}`}, updated {updated}
+              </>
+            )}
           </span>
         </Text>
         {actions && <div className="pack-row__actions">{actions}</div>}

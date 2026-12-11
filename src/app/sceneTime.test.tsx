@@ -26,6 +26,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
+import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -203,7 +204,7 @@ describe('the time strip (M5 step 5)', () => {
     expect(loggedTypes()).toEqual(['time.advance']);
 
     // The strip has no Undo of its own (st-1): the toast of the step reached carries it.
-    await user.click(await toastUndo('Turn 2, nothing due.'));
+    await user.click(await toastUndo('The Mustering Field, turn 2, nothing due.'));
     expect(await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeTruthy();
     expect(clock().seconds).toBe(0);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -347,6 +348,30 @@ describe('the time strip (M5 step 5)', () => {
     await user.click(pad.getByRole('button', { name: 'Heal 2' }));
     expect(await screen.findByText('Healed 2, HP 7')).toBeTruthy();
     expect(world.tables.actors.find((a) => a.id === wren)!.hp_current).toBe(7);
+  });
+
+  // Purpose (P7b ⚑4, Francis: A): a heal from the Damage or heal pad that the database refuses (no row matched: the
+  // access rules) says ruling 1's sentence in the error toast once the answer is in, and the hit points stay.
+  it("says a refused heal in ruling 1's sentence", async () => {
+    const { gm, wren } = restTable();
+    const user = await openRestPrompt(gm);
+    await user.click(within(await screen.findByRole('dialog', { name: "A night's rest" })).getByRole('button', { name: 'Apply rest' }));
+    const before = world.tables.actors.find((a) => a.id === wren)!.hp_current;
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((name: string) => {
+      const query = from(name as never) as unknown as { update: (patch: unknown) => unknown; then: unknown };
+      if (name !== 'actors') return query;
+      query.update = () => {
+        query.then = (done?: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(done);
+        return query;
+      };
+      return query;
+    }) as never);
+    await user.click(await screen.findByRole('button', { name: 'Heal Wren' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Damage or heal' })).getByRole('button', { name: 'Heal 1' }));
+    expect((await screen.findByText("You can't change this now.")).closest('.toast')).toBeTruthy();
+    expect(world.tables.actors.find((a) => a.id === wren)!.hp_current).toBe(before);
+    vi.restoreAllMocks();
   });
 
   // Purpose (dec-8 piece D, mp-5): Full rest asks who gets their magic back; a caster left on ✓ gets the spells chosen
@@ -509,6 +534,111 @@ describe('the time strip (M5 step 5)', () => {
     expect(await screen.findByText("That's changed since. Here's the latest.")).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 3' })).toBeTruthy());
     expect(clock().seconds).toBe(1200);
+  });
+
+  /** Holds the stand-in database's answer to `rpc` until the returned function is called (a slow server). */
+  function holdRpc(rpc: string): () => void {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      const call = real(name, args);
+      if (name !== rpc) return call;
+      const then = call.then.bind(call);
+      return Object.assign(call, { then: (done?: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => held.then(() => then(done, fail)) });
+    }) as never);
+    return release;
+  }
+
+  // Purpose (dc-3, DC4 #887; 80-C1, C2): the GM's Next turn shows the new turn in the heading and its toast with Undo
+  // at the tap, before the database answers; the move is saved when it answers, and the heading stays.
+  it("shows Next turn's new time at the tap, before the database answers", async () => {
+    const { gm, clock } = table();
+    const user = await openGmScene(gm);
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    const release = holdRpc('advance_clock');
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeTruthy();
+    // Review ⚑ 3 (Francis, 9 Dec): the toast at the tap repeats the heading's new time.
+    expect(await toastUndo('The Mustering Field, turn 2.')).toBeTruthy();
+    expect(clock().seconds).toBe(0);
+    release();
+    await waitFor(() => expect(clock().seconds).toBe(600));
+    expect(await toastUndo('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  // Purpose (dc-3, DC4 #887): Undo of Next turn shows the turn before at once, before the database answers the Undo,
+  // and the clock is put back when it does.
+  it("shows Next turn's Undo at once, and the clock goes back when the database answers", async () => {
+    const { gm, clock } = table();
+    const user = await openGmScene(gm);
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    const undo = await toastUndo('The Mustering Field, turn 2, nothing due.');
+    await waitFor(() => expect(clock().seconds).toBe(600));
+    const release = holdRpc('undo_request_said');
+    await user.click(undo);
+    expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeTruthy();
+    expect(clock().seconds).toBe(600);
+    release();
+    await waitFor(() => expect(clock().seconds).toBe(0));
+    expect(await screen.findByText('Put the clock back')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  // Purpose (dc-3, DC4 #887; review S4; 80-C1, C2): in a mode that steps by the day, with a camp up and its night
+  // check answered, Next day shows the new day at the tap (the heading, the date line, and the toast in the heading's
+  // words) after one read of the night checks and before the database answers; the travel day it starts is sent with
+  // the move, so when the database answers the clock is a day on, the camp applied, and the group's new travel day
+  // started.
+  it("shows Next day's new day at the tap, and the travel day and the camp follow with the answer", async () => {
+    const { gm, campaign, clock } = table();
+    const pack = JSON.parse(fenTrek) as Record<string, Record<string, unknown>[]>;
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-11-03T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
+    for (const [list, kind] of [['rulesSets', 'rulesSet'], ['items', 'item'], ['lightTypes', 'lightType'], ['tables', 'table']] as const) {
+      for (const data of pack[list] ?? []) world.tables.library_entries.push({ id: `entry-${kind}-${String(data.id)}`, pack_id: 'pack-fen', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
+    }
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
+    const live = <T extends { undone?: unknown }>(rows: T[]) => rows.filter((r) => r.undone !== true);
+    const user = await openGmScene(gm);
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: /^The Mustering Field, day 1/ });
+    await waitFor(() => expect(live(world.tables.travel_groups).map((r) => r.day)).toEqual([0]));
+    const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
+    await user.click(await quick('Make camp'));
+    await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
+    await user.click(await quick('Encounter check'));
+    await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Prowlers, now' }));
+    await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    const reads: string[] = [];
+    vi.spyOn(world.db, 'from').mockImplementation(((name: string) => {
+      reads.push(name);
+      return from(name);
+    }) as never);
+    const release = holdRpc('advance_clock');
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(await screen.findByRole('heading', { name: /^The Mustering Field, day 2/ })).toBeTruthy();
+    expect(screen.getByText('Day 2')).toBeTruthy();
+    expect(await toastUndo('The Mustering Field, day 2.')).toBeTruthy();
+    expect(screen.queryByText('The night check first, then Next day again')).toBeNull();
+    expect(reads.filter((t) => t === 'check_results')).toHaveLength(1);
+    expect(clock().seconds).toBe(0);
+    expect(live(world.tables.camps)[0]!.applied_at).toBeNull();
+    release();
+    await waitFor(() => expect(clock().seconds).toBe(24 * 3600));
+    await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).not.toBeNull());
+    await waitFor(() => expect(live(world.tables.travel_groups).map((r) => r.day)).toEqual([1]));
+    expect(screen.getByRole('heading', { name: /^The Mustering Field, day 2/ })).toBeTruthy();
+    vi.restoreAllMocks();
   });
 });
 
@@ -676,7 +806,7 @@ it('after End expedition, and after a town Next turn, the card shows no "nothing
   await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
   // The first turn brings nothing: its toast says so, and no line stands on the Scene (sf-3, ⚑ 4).
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  expect(await screen.findByText('Turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   expect(screen.queryByText(/, nothing due$/)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
@@ -747,7 +877,7 @@ it("after End expedition after a turn that brought nothing, a new expedition bef
   // Nothing falls due in a fallback mode: the step's toast says so (sf-3, ⚑ 4: no line stands on the Scene).
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('Turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -852,7 +982,7 @@ it("after Undo of End expedition after a turn that brought nothing, the Scene sh
   // Nothing falls due in a fallback mode: the step's toast says so (sf-3, ⚑ 4: no line stands on the Scene).
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('Turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -873,7 +1003,7 @@ it('End expedition undone from the log after a turn that brought nothing: no not
   // A turn that brings nothing: its toast says so (sf-3, ⚑ 4).
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('Turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   await screen.findByText('Expedition ended');
@@ -1336,5 +1466,25 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     cleanup();
     await openTimeGroup(gm);
     expect(await screen.findByRole('button', { name: 'Set start time' })).toBeTruthy();
+  });
+});
+
+// A heal or damage by one rule (FX3-13, #835): the full rest's Damage or heal pad takes bonus hit points first, as the
+// HP box does (pp-32).
+describe("the full rest's Damage or heal pad (FX3-13)", () => {
+  // Purpose: damage from the pad takes the character's bonus hit points first and only the rest from hit points.
+  it('damage takes bonus hit points first', async () => {
+    const { gm, wren } = restTable();
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { bonus_hp: 3, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
+    const user = await openRestPrompt(gm);
+    await user.click(within(await screen.findByRole('dialog', { name: "A night's rest" })).getByRole('button', { name: 'Apply rest' }));
+    await user.click(await screen.findByRole('button', { name: 'Heal Wren' }));
+    const pad = within(screen.getByRole('dialog', { name: 'Damage or heal' }));
+    await user.click(pad.getByRole('button', { name: 'Damage' }));
+    await user.click(pad.getByRole('button', { name: '+1' }));
+    await user.click(pad.getByRole('button', { name: 'Take 2 damage' }));
+    expect(await screen.findByText('Took 2 damage, HP 5')).toBeTruthy();
+    const row = world.tables.actors.find((a) => a.id === wren)!;
+    expect([row.hp_current, row.bonus_hp]).toEqual([5, 1]);
   });
 });

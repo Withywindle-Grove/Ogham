@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import type { PackEntry } from '../modules/library/packFile.ts';
-import { choicesInPlay } from './campaignSetting.ts';
+import { choicesInPlay } from '../modules/library/settingInPlay.ts';
 import { loadMethodOf, loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
 
 const rulesSet: PackEntry = {

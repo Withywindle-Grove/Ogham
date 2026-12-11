@@ -10,6 +10,7 @@ import { usePlayerView } from './playerView.ts';
 import { Portrait } from './Portrait.tsx';
 import { ShellDrawer, ShellMenuItems } from './shellMenu.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
 import { usePhone } from './useWide.ts';
 
@@ -26,6 +27,9 @@ export function BelowTopRowProvider({ below, children }: { below: ReactNode; chi
   return <BelowTopRow.Provider value={below}>{children}</BelowTopRow.Provider>;
 }
 
+/** The "Catching up…" pill's sentence, tapped (pst-6). */
+export const CATCHING_UP_SAY = 'Showing the last values read. Fresh ones are on the way.';
+
 export function TopRow({
   back,
   backShort,
@@ -38,14 +42,20 @@ export function TopRow({
   logTab = false,
   standard = false,
   named = false,
+  worded = false,
   children,
+  catchingUp,
+  bare = false,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
   /** `back` on a phone, so it never truncates: "Campaigns" for "Your campaigns" (gate walk, Francis 2026-11-05). */
   backShort?: string;
-  /** Instead of `back`: the campaign whose sigil and name the back link shows. `version` reloads them after a rename. */
-  campaign?: { db: Db; campaign: OpenCampaign; version?: number };
+  /**
+   * Instead of `back`: the campaign whose sigil and name the back link shows. `version` reloads them after a rename.
+   * `heading`: they come from the campaign store (a player's own screen, perf P3b) and are not read here.
+   */
+  campaign?: { db: Db; campaign: OpenCampaign; version?: number; heading?: StoredHeading };
   onBack: () => void;
   /** The ⋯ button's name for screen readers. */
   menuLabel?: string;
@@ -74,8 +84,25 @@ export function TopRow({
    * place (the GM's view as the player: page 32, M3c, M3j; pg32-2).
    */
   named?: boolean;
+  /**
+   * With `standard` and `back`: the back link in words, the Pack tab's own part ("‹ Wren’s pack", `.top-row__back`),
+   * at the start on a phone too, in ≡'s place; a long name ends in "…" on screen, and its spoken name is whole,
+   * "Back to Wren’s pack" (the Party stash, fx3-8, frame 77-F1). The ⋯ stays as `drawer` trims it.
+   */
+  worded?: boolean;
   /** The screen's own ⋯ options, shown first. */
   children?: ReactNode;
+  /**
+   * The campaign store's "Catching up…" pill (pst-3, pst-12; page 71, C1, C2, P3, P3t), shown while `catchingUp` is
+   * given: before the icons on a tablet, with its sentence as a pop-up under it while `open`; in the title's place on a
+   * phone, where the screen puts the sentence in its page's flow (`CatchingUpSay`).
+   */
+  catchingUp?: { open: boolean; onToggle: () => void };
+  /**
+   * Variant **"Bare"** (pst-5; page 71, E2, P6): a screen that can no longer be read names nothing: no way back, no
+   * title, no Log, Messages or Reference; only ⋯, with the app's menu.
+   */
+  bare?: boolean;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -138,6 +165,21 @@ export function TopRow({
     };
   }, []);
 
+  if (bare) {
+    return (
+      <div ref={row} className="top-row top-row--standard">
+        <span />
+        <span />
+        <div className="top-row__end">
+          <MoreSheet label={menuLabel}>
+            <ShellMenuItems />
+          </MoreSheet>
+        </div>
+      </div>
+    );
+  }
+
+  const pill = catchingUp && <OfflinePill kind="catching-up" onOpen={catchingUp.onToggle} />;
   if (standard) {
     const own = children ? <MenuItems>{children}</MenuItems> : null;
     const moved = inMore && (messagesRow || reference.item) ? (
@@ -148,8 +190,12 @@ export function TopRow({
     ) : null;
     return (
       <div ref={row} className="top-row top-row--standard">
-        <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${campaign && !withDrawer ? ' top-row__lead--worded' : ''}`}>
-          {withDrawer ? (
+        <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${(campaign && !withDrawer) || (worded && back) ? ' top-row__lead--worded' : ''}`}>
+          {worded && back ? (
+            <button type="button" className="button-quiet top-row__back" aria-label={`Back to ${back}`} onClick={onBack}>
+              ‹ {back}
+            </button>
+          ) : withDrawer ? (
             <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} bare />
           ) : campaign ? (
             <button type="button" className="button-quiet top-row__back" onClick={onBack}>
@@ -165,7 +211,9 @@ export function TopRow({
             </button>
           )}
         </div>
-        {shownTitle ? (
+        {phone && pill ? (
+          <span className="top-row__pill-title">{pill}</span>
+        ) : shownTitle ? (
           <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
             {shownTitle}
           </span>
@@ -173,6 +221,16 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
+          {!phone && pill && (
+            <span className="top-row__pill">
+              {pill}
+              {catchingUp.open && (
+                <span className="catching-up-say" role="status">
+                  {CATCHING_UP_SAY}
+                </span>
+              )}
+            </span>
+          )}
           {actions}
           {/* The Log (the open book) before Messages, as frame P1 of december/14 draws the bar (Francis's fix 4, 19 Nov 2026). */}
           {!(phone && logTab) && <LogButton />}
@@ -252,13 +310,23 @@ export function DrawerStart({ title, drawerTitle = title, onYourCampaigns, bare 
   );
 }
 
+/**
+ * The heading from the campaign store (perf P3b, #727; a player's own screen): the name and the sigil's id as read
+ * there; null until its first read (the campaign's name as opened shows, and nothing is read here).
+ */
+export type StoredHeading = { name: string; sigilAssetId: string | null } | null;
+
 // "‹ [sigil] The Ash Barrows": the sigil only when the campaign has a picture; a long name ends in "…" on
-// screen (the whole name stays in the text, for screen readers).
-function CampaignBack({ db, campaign, version = 0 }: { db: Db; campaign: OpenCampaign; version?: number }) {
+// screen (the whole name stays in the text, for screen readers). The sigil's picture is read by `Portrait`, outside
+// the store (⚑ 14).
+function CampaignBack({ db, campaign, version = 0, heading: stored }: { db: Db; campaign: OpenCampaign; version?: number; heading?: StoredHeading }) {
   const logVersion = useLogVersion();
-  const [heading, setHeading] = useState<{ name: string; sigilAssetId: string | null }>({ name: campaign.name, sigilAssetId: null });
+  const onStore = stored !== undefined;
+  const [ownHeading, setHeading] = useState<{ name: string; sigilAssetId: string | null }>({ name: campaign.name, sigilAssetId: null });
+  const heading = onStore ? (stored ?? { name: campaign.name, sigilAssetId: null }) : ownHeading;
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     loadCampaignHeading(db, campaign.id).then(
       (found) => current && found && setHeading(found),
@@ -267,7 +335,7 @@ function CampaignBack({ db, campaign, version = 0 }: { db: Db; campaign: OpenCam
     return () => {
       current = false;
     };
-  }, [db, campaign.id, version, logVersion]);
+  }, [db, campaign.id, version, logVersion, onStore]);
 
   return (
     <>

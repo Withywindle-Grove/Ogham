@@ -1,19 +1,14 @@
-// An item's full entry at creation (R3-10, 2026-11-08: "the pack's full text"), opened from a weapon skill's row or a
-// shop row: the pack's description (and notes), then its qualities, damage and use, cost and weight as kv lines (the
-// Pack tab's item sheet's `Lines kv`, #552), then the source, then Pick at the foot (the EntryPanel's). Nothing of the
-// app's own words beyond the labels; a part the pack doesn't give is left out.
+// An item's full entry at creation (R3-10, 2026-11-08: "the pack's full text"), opened from a weapon skill's row, a
+// shop row or the GM's stock table: the item's fields from the one reader the Pack's pop-up reads too (FX2-8, #749;
+// `itemFields`): the description, the kind's lines, every quality in full, Cost and Weight; then the source, then Pick at
+// the foot (the EntryPanel's). A part the pack doesn't give is left out.
 import type { ReactNode } from 'react';
-import type { Line } from '../modules/library/describe.ts';
 import type { DamageRule } from '../modules/characters/weaponDamage.ts';
-import { weaponLine } from '../modules/characters/weaponSkills.ts';
+import { itemFields, type ItemFields } from '../modules/library/itemFields.ts';
 import { EntryPanel } from '../ui/creation.tsx';
-import { priceText } from '../modules/inventory/coinWords.ts';
-import { Lines } from './RulesBrowser.tsx';
+import type { EntryContent } from '../ui/entryHasMore.ts';
+import { ItemFieldLines } from './ItemFields.tsx';
 import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-const words = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 
 interface ItemLike {
   packEntryId: string;
@@ -23,28 +18,16 @@ interface ItemLike {
   packId?: string;
 }
 
-/**
- * The entry's parts in the ruled order (R3-10): description paragraphs (the pack's `description`, else its `blurb`,
- * then `notes`), the kv lines (Qualities, Damage and use, Cost, Weight) and the source.
- */
-export function itemEntryParts(item: ItemLike, { damageRule = null, cost }: { damageRule?: DamageRule | null; cost?: string } = {}): { paragraphs: string[]; lines: Line[]; source: string } {
-  const d = item.data;
-  const weapon = isRecord(d.weapon) ? d.weapon : null;
-  const paragraphs = [text(d.description) || text(d.blurb), text(d.notes)].filter(Boolean);
-  // The tags and hands are in Damage and use (weaponLine); qualities are the pack's own list.
-  const qualities = [...words(d.qualities), ...(weapon ? words(weapon.qualities) : [])];
-  const use = weapon ? weaponLine(item, damageRule) : '';
-  const price = cost ?? priceText(d.value);
-  const weightCoin = typeof d.weightCoin === 'number' ? d.weightCoin : null;
-  const slots = typeof d.slots === 'number' ? d.slots : null;
-  const weight = [weightCoin !== null ? `${weightCoin} coins` : '', slots !== null ? `${slots} ${slots === 1 ? 'slot' : 'slots'}` : ''].filter(Boolean).join(', ');
-  const lines: Line[] = [
-    ...(qualities.length > 0 ? [{ label: 'Qualities', value: [...new Set(qualities)].join(', ') }] : []),
-    ...(use ? [{ label: 'Damage and use', value: use }] : []),
-    ...(price ? [{ label: 'Cost', value: price }] : []),
-    ...(weight ? [{ label: 'Weight', value: weight }] : []),
-  ];
-  return { paragraphs, lines, source: text(d.source) };
+/** Whether the entry draws anything after its paragraphs: a line of the item's fields, or its source. */
+const hasPart = (f: ItemFields) => f.lines.length + f.qualities.length + f.figures.length > 0 || !!f.ammunition || !!f.source;
+
+/** What the item's entry holds, for its row's ⓘ (cef-9): its paragraphs, and its fields and source as the part after. */
+export function itemEntryContent(
+  item: ItemLike,
+  { damageRule = null, cost, rulesSets = [] }: { damageRule?: DamageRule | null; cost?: string; rulesSets?: readonly Record<string, unknown>[] } = {},
+): EntryContent {
+  const f = itemFields(item, { damageRule, rulesSets, ...(cost !== undefined ? { cost } : {}) });
+  return { headings: [], description: f.paragraphs, part: hasPart(f) };
 }
 
 /** The item's entry as a sheet (or beside the list), Pick at its foot (the EntryPanel's); `extra` after the source. */
@@ -59,6 +42,7 @@ export function ItemEntry({
   asSheet = true,
   extra,
   links,
+  rulesSets = [],
 }: {
   item: ItemLike;
   damageRule?: DamageRule | null;
@@ -75,21 +59,30 @@ export function ItemEntry({
    * entries (pp-10). Without it every link is its label.
    */
   links?: LinkDetails | null;
+  /** The setting's rules sets, lowest first: the qualities' words, the category's word, the coins (FX2-8). */
+  rulesSets?: readonly Record<string, unknown>[];
 }) {
-  const parts = itemEntryParts(item, { damageRule, cost });
+  const parts = itemFields(item, { damageRule, rulesSets, ...(cost !== undefined ? { cost } : {}) });
+  // The item's own description reads in italic, its notes after it upright (frames 72-B4, B5).
+  const described = [item.data.description, item.data.blurb].some((d) => typeof d === 'string' && d.trim() !== '') ? 1 : 0;
   return (
     <EntryPanel
       name={item.name}
       description={parts.paragraphs.map((paragraph, n) => (
-        <LinkedNote key={n} text={paragraph} home={item.packId ?? null} links={links} />
+        <span key={n} className={n < described ? 'item-fields__desc' : undefined}>
+          <LinkedNote text={paragraph} home={item.packId ?? null} links={links} />
+        </span>
       ))}
       headings={[]}
+      // Only when there is something to draw: the entry says "nothing more" exactly when its row shows no ⓘ (cef-9).
       extra={
-        <>
-          {parts.lines.length > 0 && <Lines lines={parts.lines} kv />}
-          {parts.source && <p className="auth__meta item-entry__source">{parts.source}</p>}
-          {extra}
-        </>
+        hasPart(parts) || extra ? (
+          <>
+            <ItemFieldLines fields={parts} />
+            {parts.source && <p className="auth__meta item-entry__source">{parts.source}</p>}
+            {extra}
+          </>
+        ) : undefined
       }
       picked={picked}
       pickedLabel={pickedLabel}

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 76, the Pack's item rows: the weight at the right on the name's line, a short description under the name (Francis, 9 December 2026, on PR 820's picture 71-A4). Drawn 2026-12-09 on the built app (layout page, the stand-in pack). Ruled 2026-12-09 (pir-1 to pir-3): 76-B approved by Francis, the phone by Claude</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css. The frames are pictures of the built Pack tab
+     (layout.html?as=player, the stand-in pack) with the proposal laid over its own rows; no part is redrawn. */
+  :root { --space-2:8px; --space-4:16px; --space-5:24px; --space-6:32px; --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px;
+    --font-heading:Georgia, serif; --font-body:system-ui, sans-serif; --page:#FAFAF7; --ink:#191714; --muted:#5E574C; --rule:#D6D3CC; }
+  body { margin:0; padding:var(--space-6); background:var(--page); color:var(--ink); font:var(--text-16)/1.5 var(--font-body); max-width:1240px; }
+  h1 { font:600 var(--text-24)/1.2 var(--font-heading); } h2 { font:600 var(--text-20)/1.2 var(--font-heading); margin-top:var(--space-6); }
+  figure { margin:var(--space-4) 0 var(--space-6); } figcaption { color:var(--muted); font-size:var(--text-14); margin-top:var(--space-2); }
+  img { max-width:100%; border:1px solid var(--rule); }
+  .pair { display:flex; gap:var(--space-4); flex-wrap:wrap; align-items:flex-start; }
+  .pair figure { margin:0; flex:1 1 360px; }
+  .phone img { width:375px; }
+  td, th { text-align:left; vertical-align:top; padding:var(--space-2); border-bottom:1px solid var(--rule); } table { border-collapse:collapse; }
+</style>
+</head>
+<body>
+<h1>Page 76 · The Pack's item rows</h1>
+<p><b>Francis, 9 Dec 2026</b> (on PR 820's picture 71-A4): "I want the weight right justified on row with the name. A short description of [if] available should show underneath." Read as: the weight at the right of the name's line; under the name a short description when the item has one.</p>
+<p><b>Status:</b> ruled 2026-12-09 (<code>../../rulings/pack-item-rows-2026-12-09.md</code>): 76-B approved by Francis (pir-1); "small" for small gear (pir-2), redrawn in 76-B1, B2, P1, P2; built in fixes loop 3 (pir-3). The phone approved by Claude. 76-A not taken.</p>
+
+<h2>Today, as built (page 08, PK1)</h2>
+<figure><img src="png/76-0-built-today-tablet-light.png" alt="The built Pack tab: each row is the name, then a quiet line such as 'Worn, 100 coins'"><figcaption>76-0. The weight is the last word of the quiet line; a row with no state and no weight shows its name only.</figcaption></figure>
+
+<h2>76-B · Recommended: weight at the right, one quiet line</h2>
+<p>The weight sits at the right of the name's line, just before the chevron, 16 px in the quiet colour, figures lined up. The quiet line under the name keeps its state words first (Worn, Magic, Treasure, charges, Waiting for the GM), then the item's description, on <b>one line</b>, cut with "…". The row keeps today's height.</p>
+<div class="pair">
+<figure><img src="png/76-B1-rows-tablet-light.png" alt="76-B1 tablet light"><figcaption>76-B1 · tablet, light</figcaption></figure>
+<figure><img src="png/76-B1-rows-tablet-dark.png" alt="76-B1 tablet dark"><figcaption>76-B1 · tablet, dark</figcaption></figure>
+</div>
+<div class="pair">
+<figure><img src="png/76-B2-messy-tablet-light.png" alt="76-B2 messy tablet light"><figcaption>76-B2 · messy data: a long name (cut, as the tablet cuts names today), 999 coins, ×999, a long description, a bag that fills</figcaption></figure>
+<figure><img src="png/76-B2-messy-tablet-dark.png" alt="76-B2 messy tablet dark"><figcaption>76-B2 · the same, dark</figcaption></figure>
+</div>
+
+<h2>76-A · Alternative: the description on its own line</h2>
+<p>The same weight at the right; the state words keep their own line and the description takes a second quiet line. Easier to read, but a row with both is about a third taller, so the list scrolls more.</p>
+<div class="pair">
+<figure><img src="png/76-A1-two-lines-tablet-light.png" alt="76-A1 tablet light"><figcaption>76-A1 · tablet, light</figcaption></figure>
+<figure><img src="png/76-A1-two-lines-tablet-dark.png" alt="76-A1 tablet dark"><figcaption>76-A1 · tablet, dark</figcaption></figure>
+</div>
+
+<h2>The phone (76-B), Claude's to approve</h2>
+<div class="pair phone">
+<figure><img src="png/76-P1-rows-375-light.png" alt="76-P1 phone light"><figcaption>76-P1 · 375 px, light</figcaption></figure>
+<figure><img src="png/76-P1-rows-375-dark.png" alt="76-P1 phone dark"><figcaption>76-P1 · 375 px, dark</figcaption></figure>
+<figure><img src="png/76-P2-messy-375-light.png" alt="76-P2 phone messy light"><figcaption>76-P2 · messy, light: the long name wraps beside the weight; the weight never wraps</figcaption></figure>
+<figure><img src="png/76-P2-messy-375-dark.png" alt="76-P2 phone messy dark"><figcaption>76-P2 · messy, dark</figcaption></figure>
+</div>
+
+<h2>What the rows say</h2>
+<table>
+<tr><th>Case</th><th>At the right</th><th>The quiet line</th></tr>
+<tr><td>An item with a weight</td><td>Its stack's weight: "100 coins", "1 slot"</td><td>State words, then the description</td></tr>
+<tr><td>No weight of its own (small gear, a weightless tiny thing)</td><td>"small" for small gear (pir-2); "—" for a weightless tiny thing</td><td>As above</td></tr>
+<tr><td>A bag whose weight changes as it fills</td><td>What it weighs now: "40 coins"</td><td>"Holds 40 of 600, half full", then the description</td></tr>
+<tr><td>No description</td><td>As above</td><td>State words only; nothing at all if there are none (the name centred, as today)</td></tr>
+<tr><td>Where the description comes from</td><td colspan="2">The item's <code>description</code>, else its <code>notes</code>, the order the GM's item rows already use (fxl-7). Cut on screen only: a screen reader hears it whole, and the item's pop-up shows it whole (as fxl-10).</td></tr>
+<tr><td>Out of this page</td><td colspan="2">At hand rows (they carry an action, not a chevron, and no weight); sorting and column heads (F-021, the Pack tab loop); the item sheet's "new format" (#707).</td></tr>
+</table>
+<p><b>The descriptions in the pictures are invented</b> for the stand-in items; the stand-in pack has none.</p>
+
+<h2>Critique (impeccable critique, on 76-B)</h2>
+<p>Heuristics, 0 to 4: status 3 · the user's words 4 · control 4 · consistency 3 · error prevention 4 · recognition 4 · efficiency 4 · minimalism 3 · recovery 4 · help 3. Total 36 / 40.</p>
+<ol>
+<li><b>"—" reads as "missing".</b> Chalk and Rushlights count as small gear, so they have no weight of their own. A dash can read as "the app doesn't know". Fix: say "small" for small gear (⚑ 1).</li>
+<li><b>River pearls show "—"</b> though treasure counts toward the load in this mode. That is the stand-in data, but a builder must check how treasure's weight is shown, or the column will look wrong exactly where weight matters.</li>
+<li><b>The cut description hides the end.</b> On a phone, state words plus a description fill one line fast ("Worn. Padded cloth armour, stitched in tight di…"). Fix: none needed if the pop-up shows it whole; 76-A is the fix if he wants more text.</li>
+<li><b>The weight is quiet, not bold.</b> The name stays the first thing the eye finds; the weight is the second. Making it ink-coloured would make a second column that competes with the name. Kept quiet.</li>
+<li><b>The row is still one tap.</b> The weight is not a target of its own; the whole row opens the pop-up, as today. 44 px and more held on every row.</li>
+<li><b>The tablet cuts a long name</b> ("Lantern Warden's oiled stor…") as it does today; the weight now takes about 90 px of that line. Fix: none; the pop-up has the whole name.</li>
+</ol>
+<p>Personas: a player at the table glances for "what's heavy" and now reads one column; a GM checking a load reads weights without opening rows; a screen-reader user hears "Quilted coat, 100 coins, Worn, Padded cloth armour…" (the weight said after the name, as it sits).</p>
+
+<h2>Phone audit (impeccable audit, 76-P1 and 76-P2)</h2>
+<ul>
+<li>375 px: no overflow; a long name wraps beside the weight; the weight and the chevron never wrap or move.</li>
+<li>Targets: every row 52 px or taller; the whole row is the one target.</li>
+<li>Contrast: the quiet colour on the page 6.8:1 (light), 8.3:1 (dark); the 14 px line passes.</li>
+<li>Tokens only: the 14 and 16 px sizes, the quiet colour, the row's own gaps; no new token.</li>
+<li>Result: passes. Phone approved by Claude 2026-12-09.</li>
+</ul>
+
+<h2>Ruled (Francis, 2026-12-09, on decision cards)</h2>
+<ol>
+<li>pir-1: 76-B, one quiet line.</li>
+<li>pir-2: small gear reads "small".</li>
+<li>pir-3: now, a ticket in fixes loop 3.</li>
+</ol>
+</body>
+</html>

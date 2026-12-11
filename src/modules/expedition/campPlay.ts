@@ -8,7 +8,7 @@
 //   camp.eat   a character eats: a portion from the pot, or food from their own pack.
 // The GM writes for anyone; a player for their own characters, from their own pack (the database checks it too).
 // Give food is the inventory's own move (inventory.move): from the giver's pack to the hungry character's.
-import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { CampEntry, CampEntryKind } from './camp.ts';
@@ -100,9 +100,29 @@ async function loadCampsWhere(db: Db, campaignId: string, expeditionId: string, 
   if (rows.length === 0) return [];
   const entries = await db.from('camp_entries').select('*').in('camp_id', rows.map((r) => r.id)).eq('undone', false).order('created_at');
   if (entries.error) return null;
-  const all = (entries.data ?? []).map((e) => toCampEntry(e as Record<string, unknown>));
-  return rows.map((camp) => ({ camp, entries: all.filter((e) => e.campId === camp.id) }));
+  return withEntries(rows, (entries.data ?? []) as Record<string, unknown>[]);
 }
+
+/** Each camp with its entries (rows of camp_entries, in their order). Pure. */
+function withEntries(camps: readonly CampRow[], entryRows: readonly Record<string, unknown>[]): { camp: CampRow; entries: CampEntry[] }[] {
+  const all = entryRows.map(toCampEntry);
+  return camps.map((camp) => ({ camp, entries: all.filter((e) => e.campId === camp.id) }));
+}
+
+/**
+ * The expedition's camps from their rows (each camp not undone, and its entries not undone, oldest first), each with its
+ * entries. Pure: the players' Scene on the campaign store (perf P3a, public.scene_for_players) reads them through it;
+ * `openCamps` and `campsOn` pick from them as `loadOpenCamps` and `loadCamps` do.
+ */
+export function readCamps(campRows: readonly Record<string, unknown>[], entryRows: readonly Record<string, unknown>[]): { camp: CampRow; entries: CampEntry[] }[] {
+  return withEntries(campRows.map(toCampRow), entryRows);
+}
+
+/** Of these camps, the ones Next day hasn't applied yet (as `loadOpenCamps`). Pure. */
+export const openCamps = <T extends { camp: CampRow }>(camps: readonly T[]): T[] => camps.filter((c) => c.camp.appliedAt === null);
+
+/** Of these camps, one evening's, by group (as `loadCamps`). Pure. */
+export const campsOn = <T extends { camp: CampRow }>(camps: readonly T[], day: number): Map<number, T> => new Map(camps.filter((c) => c.camp.day === day).map((c) => [c.camp.group, c]));
 
 /** Which of these characters cast (D18's warning): their class (actors.classes[].classRef) is one of `casterClasses`. */
 export async function loadCasters(db: Db, ids: readonly string[], casterClasses: ReadonlySet<string>): Promise<Set<string>> {
@@ -119,6 +139,10 @@ async function rpcRow<T>(call: PromiseLike<{ data: unknown; error: { code?: stri
   const row = Array.isArray(data) ? data[0] : data;
   return isRecord(row) && typeof row.id === 'string' ? ok(as(row)) : fromError({ code: '42501', message: '' });
 }
+
+/** The row a camp command wrote (FX3-15, #939): the camp it made, or the entry it added (each logged on insert). */
+const onCamp = (camp: { id: string }): ChangeTarget => ({ table: 'camps', id: camp.id });
+const onEntry = (entry: { id: string }): ChangeTarget => ({ table: 'camp_entries', id: entry.id });
 
 /**
  * Why Make camp is blocked now, as the pop-up says it, or null when camp may be made (plan scene-point-to-point B18;
@@ -172,7 +196,35 @@ export const openCamp = defineCommand({
       }),
       toCampRow,
     ),
+  wrote: (_input, camp) => onCamp(camp),
 });
+
+/**
+ * A camp entry shown at once (DC8, #894; docs/specs/device-copy.md, The taps): the entry the tap makes, as far as the
+ * tap itself says it. The database gives its id and its time (the clock's now); what it works out from the line (the
+ * food's name and kind, the firewood's name) shows with the read that follows.
+ */
+export interface CampEntryChange {
+  campId: string;
+  kind: CampEntryKind;
+  actorId: string;
+  qty: number;
+  seconds: number;
+  lineId: string | null;
+  fromPot: boolean;
+  outcome: CampEntry['outcome'];
+  detail: CampEntry['detail'];
+  watches?: string[][];
+}
+
+/** The key a tap's camp entry is known by while it waits or goes back, and by which its toast's Undo finds it. */
+export const campEntryKey = (campId: string, kind: CampEntryKind, actorId: string | null): string => `camp:${campId}:${kind}${actorId === null ? '' : `:${actorId}`}`;
+
+/** The store change of a tap that makes one camp entry (watches are the camp's, so their key names no one). */
+function campEntryChange(actor: CampActor, entry: Omit<CampEntryChange, 'actorId'>) {
+  const payload: CampEntryChange = { ...entry, actorId: actor.id };
+  return { campaignId: actor.campaignId, kind: `camp.${entry.kind === 'meal' ? 'eat' : entry.kind}`, values: [campEntryKey(entry.campId, entry.kind, entry.kind === 'watches' ? null : actor.id)], payload };
+}
 
 /** Add firewood from packs (D16): bundles from one line of a character's pack, each burning the light type's length. */
 export const addCampFuel = defineCommand({
@@ -180,7 +232,10 @@ export const addCampFuel = defineCommand({
   log: 'simple',
   target: (input: { campId: string; actor: CampActor; lineId: string; qty: number; secondsEach: number }) => input.actor,
   allowed: mayActInCamp,
+  change: (input) =>
+    campEntryChange(input.actor, { campId: input.campId, kind: 'fuel', qty: input.qty, seconds: input.qty * input.secondsEach, lineId: input.lineId, fromPot: false, outcome: null, detail: [] }),
   run: (db, _user, input) => rpcRow(db.rpc('add_camp_fuel', { camp: input.campId, actor: input.actor.id, line: input.lineId, qty: input.qty, seconds_each: input.secondsEach }), toCampEntry),
+  wrote: (_input, entry) => onEntry(entry),
 });
 
 /** Cook (D15): ingredients from the cook's pack become portions in the pot. */
@@ -199,6 +254,7 @@ export const cookAtCamp = defineCommand({
       }),
       toCampEntry,
     ),
+  wrote: (_input, entry) => onEntry(entry),
 });
 
 /** Campfire talk (D17): it worked, or it didn't. */
@@ -208,6 +264,7 @@ export const campTalk = defineCommand({
   target: (input: { campId: string; actor: CampActor; outcome: 'worked' | 'failed' }) => input.actor,
   allowed: mayActInCamp,
   run: (db, _user, input) => rpcRow(db.rpc('camp_talk', { camp: input.campId, actor: input.actor.id, outcome: input.outcome }), toCampEntry),
+  wrote: (_input, entry) => onEntry(entry),
 });
 
 /** Eat (D14): a portion from the pot, or one of a food line from the character's own pack. Once per camp. */
@@ -216,7 +273,10 @@ export const eatAtCamp = defineCommand({
   log: 'verbose',
   target: (input: { campId: string; actor: CampActor; fromPot: boolean; lineId?: string | null }) => input.actor,
   allowed: mayActInCamp,
+  change: (input) =>
+    campEntryChange(input.actor, { campId: input.campId, kind: 'meal', qty: 1, seconds: 0, lineId: input.fromPot ? null : (input.lineId ?? null), fromPot: input.fromPot, outcome: null, detail: [] }),
   run: (db, _user, input) => rpcRow(db.rpc('eat_at_camp', { camp: input.campId, actor: input.actor.id, from_pot: input.fromPot, line: input.lineId ?? undefined }), toCampEntry),
+  wrote: (_input, entry) => onEntry(entry),
 });
 
 /** Set the watches (D18): the group's order, each watch 1–3 of its characters. `actor` is who set it. */
@@ -225,7 +285,9 @@ export const setCampWatches = defineCommand({
   log: 'simple',
   target: (input: { campId: string; actor: CampActor; watches: string[][] }) => input.actor,
   allowed: mayActInCamp,
+  change: (input) => campEntryChange(input.actor, { campId: input.campId, kind: 'watches', qty: 0, seconds: 0, lineId: null, fromPot: false, outcome: null, detail: [], watches: input.watches }),
   run: (db, _user, input) => rpcRow(db.rpc('set_camp_watches', { camp: input.campId, actor: input.actor.id, watches: input.watches as unknown as Json }), toCampEntry),
+  wrote: (_input, entry) => onEntry(entry),
 });
 
 /** Sleep (D19): a character's roll and how they slept; the GM may change the difficulty. */
@@ -234,11 +296,23 @@ export const campSleep = defineCommand({
   log: 'verbose',
   target: (input: { campId: string; actor: CampActor; difficulty?: string | null; roll?: string | null; outcome?: 'good' | 'bad' | null }) => ({ ...input.actor, setsDifficulty: !!input.difficulty }),
   allowed: (user, target: CampActor & { setsDifficulty: boolean }) => mayActInCamp(user, target) && (!target.setsDifficulty || isGm(user, target.campaignId)),
+  change: (input) =>
+    campEntryChange(input.actor, {
+      campId: input.campId,
+      kind: 'sleep',
+      qty: 0,
+      seconds: 0,
+      lineId: null,
+      fromPot: false,
+      outcome: input.outcome ?? null,
+      detail: [{ name: '', qty: 0, difficulty: input.difficulty?.trim() || null, roll: input.roll?.trim() || null }],
+    }),
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('camp_sleep', { camp: input.campId, actor: input.actor.id, difficulty: input.difficulty ?? undefined, roll: input.roll ?? undefined, outcome: input.outcome ?? undefined }),
       toCampEntry,
     ),
+  wrote: (_input, entry) => onEntry(entry),
 });
 
 /**

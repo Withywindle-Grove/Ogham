@@ -9,7 +9,8 @@ import { workOutAc } from '../modules/characters/play.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { readPackJson } from '../modules/library/packFile.ts';
-import { choiceWords, lineInPlay, settingFrom, type CampaignSetting } from './campaignSetting.ts';
+import { lineInPlay } from './lineInPlay.ts';
+import { choiceWords, settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 
 const base = readPackJson(fixture);
 const materials = readPackJson(materialsFixture);
@@ -31,7 +32,7 @@ function campaign(metal?: string, fenChoices: Record<string, string> = {}): Camp
     overrides: {},
     campaignHomebrew: false,
   });
-  return settingFrom([link('fixture-fen-options', 'Fen options', 'setting', 1, fenChoices), link('fixture-mire-materials', 'Mire materials', 'homebrew', 2, metal ? { 'mire-metals': metal } : {})], entries, {});
+  return settingInPlay([link('fixture-fen-options', 'Fen options', 'setting', 1, fenChoices), link('fixture-mire-materials', 'Mire materials', 'homebrew', 2, metal ? { 'mire-metals': metal } : {})], entries, {});
 }
 
 const item = (setting: CampaignSetting, id: string) => setting.items.find((e) => e.packEntryId === id)!;

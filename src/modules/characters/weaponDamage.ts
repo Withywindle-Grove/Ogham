@@ -3,6 +3,7 @@
 // (at hand, the Weapon skills step); the items themselves are untouched, and the line names the reason
 // ("d6 · All weapons d6"). The rules browser and the GM reference keep the book's die (X3). Pure.
 import { byOptionKeyOn, specParts } from '../library/optionGate.ts';
+import { inWeaponCategory } from '../inventory/equipWarnings.ts';
 
 export interface DamageRule {
   /** The die every weapon reads ("d6"). */
@@ -35,11 +36,13 @@ export function ruleWeaponDamage(rulesSets: readonly Record<string, unknown>[]):
 }
 
 /**
- * The every-weapon die as it applies to one weapon (pp-7): only a weapon whose own `weapon.damage` is words takes the
- * rule's die; a net with none keeps none. Every reader of the die goes through this.
+ * The every-weapon die as it applies to one item: only an item in a weapon category, read through its base
+ * (inWeaponCategory; pp-22, S4-F1, #561), whose own `weapon.damage` is words takes the rule's die. Gear with a combat
+ * row (a thrown Bog lamp) keeps its own die; a net with none keeps none (pp-7). Every reader of the die goes through this.
  */
-export function ruleDieFor(weapon: unknown, rulesSets: readonly Record<string, unknown>[]): string | null {
-  return isRecord(weapon) && words(weapon.damage) ? ruleWeaponDamage(rulesSets) : null;
+export function ruleDieFor(item: unknown, rulesSets: readonly Record<string, unknown>[]): string | null {
+  if (!isRecord(item) || !inWeaponCategory(item)) return null;
+  return isRecord(item.weapon) && words(item.weapon.damage) ? ruleWeaponDamage(rulesSets) : null;
 }
 
 /** A `byOption` key's chosen parts in words: each choice's name ("All weapons d6"), else its option's name. */

@@ -10,7 +10,7 @@
 //   purse.take    a player takes from the stash, or from a Down or dead character's purse (ruled 2026-10-29), into
 //                 their own character's; the GM from any purse into any character's
 // The coin line and its sheets are piece (c): src/app/PurseSheet.tsx, on the Pack tab (K9, K10).
-import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { amountWords, type Denomination } from './coinWords.ts';
@@ -73,6 +73,15 @@ export function tooMuchWords(name: string, coin: string, names?: CoinNames): str
   return `${name} can't hold more than 999,999,999 ${names?.[coin] ?? coin}.`;
 }
 
+/**
+ * What a purse holds now, read back from the "short" refusal's words for that purse ("Wren has 8 herons." → "8
+ * herons"), or null for any other words: a spend shown at once says it in its refusal (perf P7b, ⚑ 1: the value now).
+ */
+export function heldNow(message: string, name: string): string | null {
+  const head = `${name} has `;
+  return message.startsWith(head) && message.endsWith('.') && /^\d/.test(message.slice(head.length)) ? message.slice(head.length, -1) : null;
+}
+
 /** A database refusal as a result: "short" and "too much" in the approved words (the setting's coin name), the rest as usual. */
 export function purseResult(error: { code?: string; message: string; details?: string | null } | null, names?: CoinNames): CommandResult<null> {
   if (!error) return ok(null);
@@ -105,10 +114,44 @@ export async function loadStashCoin(db: Db, campaignId: string, locationId: stri
   return wholeCoins(await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('location_id', locationId).maybeSingle());
 }
 
+/**
+ * A carrier's purse row (#711): what a coin toast's Undo is on, so Undo on one purse leaves another's change of the same
+ * kind. Null when there is no row, or it couldn't be read.
+ */
+export async function purseRowOf(db: Db, campaignId: string, carrier: { actorId: string | null; locationId: string | null }): Promise<{ table: 'purses'; id: string } | null> {
+  const query = db.from('purses').select('id').eq('campaign_id', campaignId);
+  const { data, error } = await (carrier.actorId ? query.eq('actor_id', carrier.actorId) : query.eq('location_id', carrier.locationId ?? '')).maybeSingle();
+  return !error && data ? { table: 'purses', id: data.id } : null;
+}
+
+/**
+ * A coin change done, with the purse it answers for its Undo (FX3-15, #941): the purse functions return nothing, so the
+ * row of the purse the person acted on is read after (a purse is made with its owner and never changes id). Null when it
+ * can't be read; refused, the refusal's words as before.
+ */
+async function coinChanged(
+  db: Db,
+  error: Parameters<typeof purseResult>[0],
+  names: CoinNames | undefined,
+  campaignId: string,
+  on: { actorId: string | null; locationId: string | null },
+): Promise<CommandResult<string | null>> {
+  const done = purseResult(error, names);
+  if (!done.ok) return done;
+  return ok((await purseRowOf(db, campaignId, on))?.id ?? null);
+}
+
+/** The purse row a coin change answers, from the id it read. */
+const onPurse = <Input>(_input: Input, id: string | null): ChangeTarget | null => (id === null ? null : { table: 'purses', id });
+
 /** A purse row's coins as whole numbers of 1 or more (anything else left out); null for no row or an error. */
 function wholeCoins({ data, error }: { data: { coins: Json } | null; error: unknown }): Coins | null {
   if (error || !data) return null;
-  const coins = data.coins;
+  return coinsOf(data.coins);
+}
+
+/** A purse's stored coins as whole numbers of 1 or more, anything else left out (the campaign store's purses too, perf P5). Pure. */
+export function coinsOf(coins: unknown): Coins {
   if (typeof coins !== 'object' || coins === null || Array.isArray(coins)) return {};
   const whole: Record<string, number> = {};
   for (const [key, n] of Object.entries(coins)) if (typeof n === 'number' && Number.isInteger(n) && n > 0) whole[key] = n;
@@ -126,7 +169,8 @@ export const addCoin = defineCommand({
   name: 'purse.add',
   target: (input: { to: PurseRef; coins: Coins; names?: CoinNames }) => input.to,
   allowed: (user, to) => isGm(user, to.campaignId) && !othersDraft(user, to),
-  run: async (db, _user, input): Promise<CommandResult<null>> => {
+  wrote: onPurse,
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const { error } = await db.rpc('purse_add', {
       campaign: input.to.campaignId,
@@ -134,7 +178,7 @@ export const addCoin = defineCommand({
       location: input.to.locationId as string,
       coins: input.coins as Json,
     });
-    return purseResult(error, input.names);
+    return coinChanged(db, error, input.names, input.to.campaignId, input.to);
   },
 });
 
@@ -142,7 +186,8 @@ export const removeCoin = defineCommand({
   name: 'purse.remove',
   target: (input: { from: PurseRef; coins: Coins; names?: CoinNames }) => input.from,
   allowed: (user, from) => isGm(user, from.campaignId) && !othersDraft(user, from),
-  run: async (db, _user, input): Promise<CommandResult<null>> => {
+  wrote: onPurse,
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const { error } = await db.rpc('purse_remove', {
       campaign: input.from.campaignId,
@@ -150,15 +195,52 @@ export const removeCoin = defineCommand({
       location: input.from.locationId as string,
       coins: input.coins as Json,
     });
-    return purseResult(error, input.names);
+    return coinChanged(db, error, input.names, input.from.campaignId, input.from);
   },
 });
+
+/** A spend shown at once (perf P7a): the character whose purse it comes out of, and the coin. */
+export interface SpendChange {
+  actorId: string;
+  coins: Coins;
+}
+
+/** The key a character's coin is known by while a tap on it waits or goes back (perf P7a). */
+export const coinKey = (actorId: string): string => `coin:${actorId}`;
+
+/** Whose coin: a character's purse (by its actor) or a stash's (by its place). */
+export type CoinHolder = Pick<PurseRef, 'actorId' | 'locationId'>;
+
+/** A purse's coin key (DC7, #892): a character's by its actor, a stash's by its place (`coin:<id>` either way). */
+export const purseKey = (holder: CoinHolder): string => coinKey((holder.actorId ?? holder.locationId)!);
+
+/** Coin moved from one purse to another, shown at once (DC7, #892): a give or a take. */
+export interface CoinMoveChange {
+  from: CoinHolder;
+  to: CoinHolder;
+  coins: Coins;
+}
+
+/** A give's or a take's change, or null when its amount isn't one the database takes (nothing to show). */
+function coinMove(kind: string, from: CoinHolder, to: CoinHolder, campaignId: string, coins: Coins) {
+  if (!isAmount(coins) || (from.actorId ?? from.locationId) === null || (to.actorId ?? to.locationId) === null) return null;
+  const payload: CoinMoveChange = { from: { actorId: from.actorId, locationId: from.locationId }, to: { actorId: to.actorId, locationId: to.locationId }, coins };
+  return { campaignId, kind, values: [purseKey(from), purseKey(to)], payload };
+}
 
 export const spendCoin = defineCommand({
   name: 'purse.spend',
   target: (input: { from: PurseRef; coins: Coins; whatFor?: string; names?: CoinNames }) => input.from,
   allowed: owns,
-  run: async (db, _user, input): Promise<CommandResult<null>> => {
+  wrote: onPurse,
+  // Shown at once (perf P7a): the coin out of the character's purse.
+  change: (input) => {
+    const { actorId, campaignId } = input.from;
+    if (actorId === null || !isAmount(input.coins)) return null;
+    const payload: SpendChange = { actorId, coins: input.coins };
+    return { campaignId, kind: 'purse.spend', values: [coinKey(actorId)], payload };
+  },
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const whatFor = input.whatFor?.trim().slice(0, 500) ?? '';
     const { error } = await db.rpc('purse_spend', {
@@ -167,7 +249,7 @@ export const spendCoin = defineCommand({
       coins: input.coins as Json,
       ...(whatFor ? { what_for: whatFor } : {}),
     });
-    return purseResult(error, input.names);
+    return coinChanged(db, error, input.names, input.from.campaignId, input.from);
   },
 });
 
@@ -179,7 +261,11 @@ export const giveCoin = defineCommand({
     t.to.campaignId === t.from.campaignId &&
     approvedOrStash(t.to) &&
     (t.to.locationId !== null || (t.to.actorId !== null && t.to.actorId !== t.from.actorId && !t.to.archived)),
-  run: async (db, _user, input): Promise<CommandResult<null>> => {
+  // Shown at once (DC7, #892): the coin out of the giver's purse and into the other purse or the stash.
+  change: (input) => coinMove('purse.give', input.from, input.to, input.from.campaignId, input.coins),
+  // The giver's purse (both hold an event of the one change).
+  wrote: onPurse,
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const { error } = await db.rpc('purse_give', {
       campaign: input.from.campaignId,
@@ -188,7 +274,7 @@ export const giveCoin = defineCommand({
       to_location: input.to.locationId as string,
       coins: input.coins as Json,
     });
-    return purseResult(error, input.names);
+    return coinChanged(db, error, input.names, input.from.campaignId, input.from);
   },
 });
 
@@ -201,7 +287,11 @@ export const takeCoin = defineCommand({
     t.from.actorId !== t.to.actorId &&
     approvedOrStash(t.to) &&
     ((isGm(user, t.to.campaignId) && !othersDraft(user, t.from)) || (owns(user, t.to) && (t.from.locationId !== null || t.from.downOrDead))),
-  run: async (db, _user, input): Promise<CommandResult<null>> => {
+  // Shown at once (DC7, #892): the coin out of the stash (or a Down character's purse) and into the taker's.
+  change: (input) => coinMove('purse.take', input.from, input.to, input.to.campaignId, input.coins),
+  // The taker's purse, which the taker can always read (both hold an event of the one change).
+  wrote: onPurse,
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
     const { error } = await db.rpc('purse_take', {
       campaign: input.to.campaignId,
@@ -210,6 +300,6 @@ export const takeCoin = defineCommand({
       to_actor: input.to.actorId as string,
       coins: input.coins as Json,
     });
-    return purseResult(error, input.names);
+    return coinChanged(db, error, input.names, input.to.campaignId, input.to);
   },
 });

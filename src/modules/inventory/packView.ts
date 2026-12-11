@@ -130,6 +130,41 @@ export function amountText(
 }
 
 /**
+ * The Pack row's weight at the right of the name's line (pir-1, pir-2; page 76): the stack's weight as `amountText`
+ * gives it, but "small" for small gear (a line the coin mode counts in the small-gear lump, with no weight of its own)
+ * and, for a bag whose weight changes as it fills, what it weighs now, with "Holds 300 of 600, half full" for the row's
+ * line (`holds`). A weightless tiny thing keeps "—". Pure.
+ */
+export function rowWeight(
+  line: InventoryLine,
+  mode: EncumbranceMode,
+  rules: EncumbranceRules,
+  lines: readonly InventoryLine[] = [],
+  { tiny = false }: { tiny?: boolean } = {},
+): { weight: string; holds: string | null } {
+  if ((mode === 'coin' || mode === 'slot') && isContainer(line)) {
+    const bag = toLoadLine(line);
+    const fill = bagFill(bag, [bag, ...lines.filter((l) => l.id !== line.id).map(toLoadLine)], mode);
+    const box = bag.container;
+    if (fill && box && box.weightEmpty !== box.weightFull) {
+      return { weight: mode === 'coin' ? plural(fill.weight, 'coin', 'coins') : plural(fill.weight, 'slot', 'slots'), holds: `Holds ${fill.weight} of ${fill.full}, ${fillWords(fill.fill)}` };
+    }
+  }
+  // Small gear as the load counts it (carriedLoad's `misc`): no weight of its own, a small-gear kind, not a sealed bag.
+  const small =
+    mode === 'coin' && !tiny && line.weightCoin === null && (rules.coin?.miscGearCategories ?? []).includes(line.category) && toLoadLine(line).container?.fixedWeightCoin === undefined;
+  return { weight: small ? 'small' : amountText(line, mode, rules, lines, { tiny }), holds: null };
+}
+
+/**
+ * The Pack row's one quiet line (pir-1): the state words with commas, then the item's description after ". ". Either
+ * alone stands alone; with neither, no line. The screen cuts it at one line; the words stay whole for a screen reader.
+ */
+export function packRowLine(state: readonly string[], description: string | null): string {
+  return [state.filter(Boolean).join(', '), description?.trim() ?? ''].filter(Boolean).join('. ');
+}
+
+/**
  * Whether an item's slot is worn rather than held: armour (one at a time), or `worn` (mb-5, ruled 2026-11-04:
  * gloves, rings, belts; any number, taking no hand and not the armour place).
  */

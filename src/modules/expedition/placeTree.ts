@@ -4,6 +4,7 @@
 // name or map number, and "Near here" (the current place's own places and its neighbours). The pack's full entries
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
+import type { AreaMode } from './areas.ts';
 import { resolveReplaced } from '../library/stack.ts';
 
 /** One place of a pack, as the picker lists it (a few fields of the library entry, never its GM side). */
@@ -27,6 +28,10 @@ export interface PackPlace {
   terrain: string | null;
   /** The ids the entry had before (07 entry `replaces`), so a place made under an old id still finds it; absent if none. */
   replaces?: readonly string[];
+  /** An Area's `mode` (lb-19, `readArea`); absent or null for any other place, or an Area with none the app reads (EB2). */
+  areaMode?: AreaMode | null;
+  /** An Area's `arrivalId` (lb-19, `readArea`), the Location the party arrives at; absent or null where none (EB2). */
+  arrivalId?: string | null;
 }
 
 /**
@@ -46,6 +51,7 @@ export type PlaceType = (typeof PLACE_TYPES)[number];
 /** The words of format versions 1 to 3 that read differently in version 4 (lb-18): `site` was the Area, `area` the Location. */
 const OLD_WORDS: Readonly<Record<string, PlaceType>> = { site: 'area', area: 'location' };
 
+// twin: private.place_type (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 /**
  * A place's type in the new words, read by its pack's format version (lb-18, E-D2): in versions 1 to 3 `site` is an
  * `area` and `area` a `location`; in version 4 the type is as written; `region`, `floor`, `room` and `building` are alike
@@ -77,8 +83,13 @@ export function placeTypeIn(type: PlaceType, formatVersion: number): string {
  */
 export function keyedName(key: string | null | undefined, name: string): string {
   if (!key || name === key) return name;
-  const rest = name.startsWith(`${key}. `) ? name.slice(key.length + 2) : name.startsWith(`${key} `) ? name.slice(key.length + 1) : name;
-  return `${key}. ${rest}`;
+  return `${key}. ${nameWithoutKey(key, name)}`;
+}
+
+/** A place's name with its map number taken off its front ("2. The wreck", "2 The wreck": "The wreck"); '' for the number alone. */
+export function nameWithoutKey(key: string, name: string): string {
+  if (name === key) return '';
+  return name.startsWith(`${key}. `) ? name.slice(key.length + 2) : name.startsWith(`${key} `) ? name.slice(key.length + 1) : name;
 }
 
 /** A Location (p2p-1): a `location` that isn't a hex. A hex reads "Hex" and waits for the wilderness sitting. */

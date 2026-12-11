@@ -21,6 +21,7 @@ import { groupActions, readPlayerActions } from '../expedition/playerActions.ts'
 import { sourceWords } from './sourceTitles.ts';
 import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
+import { ENCOUNTER_RULE_PATHS, WORDS_KEYS } from './encounterRules.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
 import { pursuitWithoutParts } from './situational.ts';
@@ -72,18 +73,16 @@ export const STANDARD_TITLES: Record<StandardPanel, string> = {
 const COMBAT_SECTIONS: readonly [path: string[], heading: string][] = [
   [['initiative'], 'Initiative'],
   [['surprise'], 'Surprise'],
-  [['procedures', 'encounter'], 'Encounters'],
   // 07 lets a rules set keep its encounter rules at the top level too (reference only); it doesn't say which wins
-  // when both are there, so both show, the procedure first (the area-4 re-check, 2026-11-04).
-  [['encounter'], 'Encounters'],
+  // when both are there, so both show, the procedure first (the area-4 re-check, 2026-11-04). The encounter run's rules
+  // pop-up reads the same paths (encounterRules.ts, ES1).
+  ...ENCOUNTER_RULE_PATHS.map((path): [string[], string] => [[...path], 'Encounters']),
   [['combat'], 'Fighting'],
   [['morale'], 'Morale'],
   [['death'], 'Death and dying'],
   [['pursuit'], 'Pursuit'],
 ];
 
-/** Keys whose words are the entry's own paragraphs, not a labelled line. */
-const WORDS = ['note', 'notes', 'explain', 'text', 'description'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 // Words as the pack gives them; rule text set out in blocks (pf-18a) reads as its plain words. A string is unchanged.
@@ -92,6 +91,13 @@ const words = (value: unknown): string | null => {
   if (isRuleTextBlocks(value)) return ruleTextWords(readRuleText(value).value) || null;
   return null;
 };
+// The same words as paragraphs, one to each line the pack writes (G71, #744): a plain text's line breaks and a text in
+// blocks' list items each stand alone, so a list never runs together. Blank lines are left out.
+const paragraphsOf = (value: unknown): string[] =>
+  (words(value) ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
 const at = (data: Record<string, unknown>, path: string[]): unknown => path.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), data);
 
 /** A page reference: a string as it is, a list of pages as one line (sourceWords); one keyed by class, every class's page. */
@@ -105,13 +111,13 @@ function sourceOf(value: unknown, nameOf: (id: string) => string | undefined): s
 /** One section of the pack as an entry: its words as paragraphs, the rest as lines. Null when it holds nothing. */
 function sectionEntry(key: string, heading: string, value: unknown, nameOf: (id: string) => string | undefined, group: string | null = null): RefEntry | null {
   if (typeof value === 'string') {
-    const text = words(value);
-    return text ? { key, heading, group, paragraphs: [text], lines: [], tableId: null, source: null } : null;
+    const paragraphs = paragraphsOf(value);
+    return paragraphs.length > 0 ? { key, heading, group, paragraphs, lines: [], tableId: null, source: null } : null;
   }
   if (Array.isArray(value)) value = { list: value };
   if (!isRecord(value)) return null;
-  const paragraphs = WORDS.map((k) => words(value[k])).filter((text): text is string => text !== null);
-  const rest = Object.fromEntries(Object.entries(value).filter(([k]) => !WORDS.includes(k) || words(value[k]) === null));
+  const paragraphs = WORDS_KEYS.flatMap((k) => paragraphsOf(value[k]));
+  const rest = Object.fromEntries(Object.entries(value).filter(([k]) => !WORDS_KEYS.includes(k) || words(value[k]) === null));
   const { lines } = describeEntry({ kind: 'rulesSet', packEntryId: key, name: heading, data: rest }, nameOf, { gm: true });
   if (paragraphs.length === 0 && lines.length === 0) return null;
   return { key, heading, group, paragraphs, lines, tableId: null, source: sourceOf(value.source, nameOf) };
@@ -240,9 +246,9 @@ function extraPanels(rulesSets: Record<string, unknown>[], topLevel: Record<stri
       if (!title) return;
       const entries = (Array.isArray(panel.entries) ? panel.entries.filter(isRecord) : []).flatMap((entry, e): RefEntry[] => {
         const heading = words(entry.heading);
-        const text = words(entry.text);
-        if (!heading && !text) return [];
-        return [{ key: `${id}:${e}`, heading: heading ?? '', group: null, paragraphs: text ? [text] : [], lines: [], tableId: words(entry.tableId), source: words(entry.source) }];
+        const paragraphs = paragraphsOf(entry.text);
+        if (!heading && paragraphs.length === 0) return [];
+        return [{ key: `${id}:${e}`, heading: heading ?? '', group: null, paragraphs, lines: [], tableId: words(entry.tableId), source: words(entry.source) }];
       });
       if (entries.length > 0 && !panels.some((known) => known.id === `ref:${id}`)) panels.push({ id: `ref:${id}`, title, from: 'book', entries });
     });

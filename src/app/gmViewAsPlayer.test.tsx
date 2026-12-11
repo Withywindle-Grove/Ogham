@@ -178,7 +178,7 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
     };
     // Move: Steady flame up, above Oath of light.
     let before = world.tables.events.length;
-    await user.click(within(await entryOf(/^Steady flame, pinned/, 'Steady flame')).getByRole('button', { name: 'Move up' }));
+    await user.click(within(await entryOf(/^Steady flame, pinned/, 'Steady flame')).getByRole('button', { name: 'Move Steady flame up in At hand' }));
     await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Steady flame' }, { kind: 'trait', key: 'Oath of light' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
     // Unpin from the entry's star, then Undo.

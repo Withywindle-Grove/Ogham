@@ -70,6 +70,120 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(repo, 'hook-ran'))).toBe(true);
   });
 
+  /**
+   * A repository with the real .githooks/pre-merge-commit beside a pre-commit that passes or fails, hooks on, and a
+   * branch `side` one commit apart from main, so `git merge --no-ff side` makes a merge commit.
+   */
+  function withMergeHook(preCommit, extraEnv = {}) {
+    const ctx = setUp(extraEnv);
+    const { repo, env } = ctx;
+    const hooks = join(repo, 'hooks');
+    mkdirSync(hooks);
+    writeFileSync(join(hooks, 'pre-commit'), preCommit);
+    chmodSync(join(hooks, 'pre-commit'), 0o755);
+    const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+    git('checkout', '-q', '-b', 'main');
+    git('commit', '-q', '--allow-empty', '-m', 'start');
+    git('checkout', '-q', '-b', 'side');
+    writeFileSync(join(repo, 'b.txt'), 'b');
+    git('add', 'b.txt');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    writeFileSync(join(hooks, 'pre-merge-commit'), readFileSync(fileURLToPath(new URL('../.githooks/pre-merge-commit', import.meta.url)), 'utf8'));
+    chmodSync(join(hooks, 'pre-merge-commit'), 0o755);
+    git('config', 'core.hooksPath', hooks);
+    return { ...ctx, git };
+  }
+
+  // A merge through the slot runs the check by itself (retro of the kindred line, finding 1): when the check fails, the
+  // merge makes no commit; when it passes, the merge commit is made.
+  it('makes no merge commit when the check fails, and makes it when the check passes', () => {
+    const failing = withMergeHook('#!/bin/sh\necho "check: FAILED"\nexit 1\n');
+    const start = failing.git('rev-parse', 'HEAD');
+    const refused = failing.run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    expect(refused.status).not.toBe(0);
+    expect(refused.stdout + refused.stderr).toContain('check: FAILED');
+    expect(failing.git('rev-parse', 'HEAD')).toBe(start);
+    rmSync(root, { recursive: true, force: true });
+
+    const passing = withMergeHook('#!/bin/sh\ntouch "$PWD/check-ran"\n');
+    const before = passing.git('rev-parse', 'HEAD');
+    expect(passing.run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side').status).toBe(0);
+    expect(passing.git('rev-parse', 'HEAD^1')).toBe(before);
+    expect(existsSync(join(passing.repo, 'check-ran'))).toBe(true);
+  });
+
+  // A merge through the slot with no pre-merge-commit on the hooks path is refused: it would run no check.
+  it('refuses a merge when the hooks path has no pre-merge-commit', () => {
+    const { repo, env, run } = setUp();
+    mkdirSync(join(repo, 'hooks'));
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), '#!/bin/sh\n');
+    chmodSync(join(repo, 'hooks', 'pre-commit'), 0o755);
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    const result = run('git', 'merge', 'side');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('this merge would run no check');
+  });
+
+  /**
+   * withMergeHook with a passing check, an origin on GitHub, and the tip's check runs read from a file in place of
+   * GitHub (OGHAM_TIP_GREEN_RUNS): `database` with this conclusion, or still running when it is null.
+   */
+  function withTip(databaseConclusion) {
+    const runs = join(tmpdir(), `tip-runs-${process.pid}-${Date.now()}.json`);
+    const database = databaseConclusion === null ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: databaseConclusion };
+    writeFileSync(runs, JSON.stringify({ pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }] }));
+    const ctx = withMergeHook('#!/bin/sh\ntouch "$PWD/check-ran"\n', { OGHAM_TIP_GREEN_RUNS: runs });
+    ctx.git('remote', 'add', 'origin', 'https://github.com/example/repo.git');
+    return { ...ctx, runs };
+  }
+
+  // A merge onto a tip whose database check is red is refused before any check runs, with the way to merge the fix
+  // and an end line (retro of fixes loop 3, finding 2: 6 merges landed on a red tip unread).
+  it('refuses a merge onto a red tip, and says how to merge its fix', () => {
+    const { git, run, log, runs, repo } = withTip('failure');
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('database: failure');
+    expect(refused.stdout).toContain('--fixes-red <fix branch>');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+    expect(log()).toMatch(/ end tip rc=1 secs=0 /);
+  });
+
+  // A tip still being checked is not green either: the merge waits.
+  it('refuses a merge onto a tip still being checked', () => {
+    const { run, runs } = withTip(null);
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('still being checked');
+  });
+
+  // The fix of a red tip, named with --fixes-red, merges onto it; the flag never reaches git.
+  it('merges the branch named with --fixes-red onto a red tip', () => {
+    const { git, run, runs, repo } = withTip('failure');
+    const before = git('rev-parse', 'HEAD');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', '--fixes-red', 'side');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('--fixes-red names side as its fix');
+    expect(git('rev-parse', 'HEAD^1')).toBe(before);
+    expect(git('log', '-1', '--format=%s')).toBe('merge side');
+    expect(existsSync(join(repo, 'check-ran'))).toBe(true);
+  });
+
+  // A green tip lets the merge through as before.
+  it('merges onto a green tip', () => {
+    const { run, runs } = withTip('success');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('is green');
+  });
+
   /** Hooks on, with a pre-commit that writes "free" or "held": whether the slot's lock was held while it ran. */
   function withLockProbe() {
     const ctx = setUp();

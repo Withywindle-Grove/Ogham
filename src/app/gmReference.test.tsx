@@ -25,6 +25,19 @@ import {
 } from "./GmReference.tsx";
 import { TopRow } from "./TopRow.tsx";
 
+// The rows a campaign loads, handed in by the db the test passes (ap4-1): the screen's own load is stood in for, and
+// what it does with the rows is the screen's. Any other db loads as the app does.
+vi.mock("./campaignSetting.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./campaignSetting.ts")>();
+  return {
+    ...actual,
+    loadCampaignPacksAndEntries: (db: Db, ...rest: [string | null, string]) =>
+      "rows" in (db as object)
+        ? Promise.resolve((db as unknown as { rows: unknown }).rows)
+        : actual.loadCampaignPacksAndEntries(db, ...rest),
+  };
+});
+
 vi.mock("./services.ts", async () => {
   const { createAppRegistry } = await import("./commandRegistry.ts");
   return { db: null, missingSettings: [], registry: createAppRegistry() };
@@ -257,5 +270,27 @@ describe("the way in to the reference", () => {
   it("The screen says so when the setting rules cannot be loaded", async () => {
     render(<GmReference db={brokenDb} campaign={campaign("gm")} />);
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  // Purpose: the GM reference lists only what is in play (ap4-1): an item from a toolkit part the campaign never
+  // switched on is not listed, while the same pack's item outside the part is.
+  it("An entry from a part the campaign switched off is not listed", async () => {
+    const user = userEvent.setup();
+    const moss: CampaignPack = {
+      ...pack("moss", "Moss Notes", "homebrew"),
+      parts: [{ id: "bog-tales", name: "Bog tales", kind: "toolkit" }],
+    };
+    const mudLamp: CampaignEntry = {
+      ...item("moss", "mud-lamp", "Mud lamp", "Burns lantern oil in the bog."),
+      data: { category: "gear", description: "Burns lantern oil in the bog.", part: "bog-tales" },
+    };
+    const rows = {
+      packs: [moss, pack("a", "Base rules")],
+      entries: [mudLamp, item("moss", "oil", "Flask", "Holds lantern oil.")],
+    };
+    render(<GmReference db={{ rows } as unknown as Db} campaign={campaign("gm")} />);
+    await user.type(await screen.findByLabelText("Search the rules"), "lantern oil");
+    expect(screen.getByRole("article", { name: "Flask" })).toBeTruthy();
+    expect(screen.queryByRole("article", { name: "Mud lamp" })).toBeNull();
   });
 });

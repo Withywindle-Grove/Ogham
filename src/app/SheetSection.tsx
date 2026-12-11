@@ -45,6 +45,7 @@ export function SheetSection({
   labelLine = null,
   labelLineInfo = null,
   labelInfo,
+  headingsInside = false,
   children,
 }: {
   /** The heading, and what a screen reader calls the section. */
@@ -80,6 +81,11 @@ export function SheetSection({
    * move", pg28-7, frame M4e). `label` is what it explains ("About <label>"). Only on a section that doesn't fold.
    */
   labelInfo?: { label: string; onOpen: () => void };
+  /**
+   * The children draw the headings, each over its own card (Movement beside the burden's heading, fx2-15, B19; frame
+   * 72-A1): no heading row here, and `label` still names the section. Only on a section that doesn't fold.
+   */
+  headingsInside?: boolean;
   children: ReactNode;
 }) {
   const phone = usePhone();
@@ -133,7 +139,7 @@ export function SheetSection({
         </FoldedGroup>
       ) : (
         <>
-          {labelInfo ? (
+          {headingsInside ? null : labelInfo ? (
             // The heading at the left and its ⓘ at the right of the row (pg28-7), as a rule line sits (`.rule-heading`).
             <div className="rule-heading">
               {heading}

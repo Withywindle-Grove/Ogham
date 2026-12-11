@@ -193,6 +193,43 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
   }, [card]);
 }
 
+/** Whether a pop-up's words are longer than it (FX2-7, #748; frame 72-B3): the card holds more than it shows. */
+function overflows(card: HTMLElement): boolean {
+  return card.scrollHeight > card.clientHeight + 1;
+}
+
+/**
+ * Pop-ups fit the screen (FX2-7): keeps the card's `--dialog-head-block` at its head's height (a strip that sticks in
+ * the card, the long table's, sticks under the head, which stays in view), and says whether its words are longer than
+ * it (the foot then takes its rule, `.dialog--overflows`). Measured on open, on a resize and when its content changes.
+ */
+function useFit(card: RefObject<HTMLElement | null>): boolean {
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    let open = true;
+    const run = () => {
+      if (!open) return;
+      const head = el.querySelector<HTMLElement>(':scope > .dialog__head');
+      el.style.setProperty('--dialog-head-block', `${head?.offsetHeight ?? 0}px`);
+      setLong(overflows(el));
+    };
+    run();
+    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null;
+    size?.observe(el);
+    const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
+    content?.observe(el, { subtree: true, childList: true, characterData: true });
+    void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
+    return () => {
+      open = false;
+      size?.disconnect();
+      content?.disconnect();
+    };
+  }, [card]);
+  return long;
+}
+
 /** Whether this pop-up is the newest one open (each opens into the body, so the last in the page is on top). */
 function onTop(card: HTMLElement | null): boolean {
   const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
@@ -218,12 +255,12 @@ export function Dialog({
   onBack,
   onEscape,
   drawer = false,
-  side = false,
   table = false,
   headAction,
   bookHeading = false,
   picture = false,
   over,
+  overNode,
   figure,
   reading = false,
   readingAction,
@@ -259,15 +296,6 @@ export function Dialog({
    */
   drawer?: boolean;
   /**
-   * Variant "Side" (plan dec-9 piece B, ds-6a; pictures december/08-01 to 08-03): the drawer's twin at the right, the
-   * whole height over the dimmed page on a tablet, the whole screen on a phone; its head and ✕ stay in view while what
-   * is under them scrolls in its own body (`.dialog__side-body`; content that fills it may scroll a part of itself, as
-   * "About this app" does). Notes reuse it. A tap outside, ✕ or Escape closes it. Variant **"Side, wide"** (`side="wide"`;
-   * town-rest piece G, TC3; page 19 TW2, TW2 at 375, TW3, approved ap-8): a place opened from the town's list, beside
-   * the folded rail from 1,024 px (`--rail-edge`), at most the widest card (`--card-widest`), the whole screen under that.
-   */
-  side?: boolean | 'wide';
-  /**
    * Variant "Table" (T4, retest 4): a table sheet (a describing table, names, a kit's rolls) takes the screen's width
    * on a tablet, up to the page's; on a phone it is the sheet from the bottom.
    */
@@ -284,6 +312,11 @@ export function Dialog({
   picture?: boolean;
   /** A small line over the title, saying whose it is ("Reedmouth" over "The map"; mockup december/01, M3). */
   over?: string;
+  /**
+   * The line over the title drawn as a node, in place of `over`'s words (the encounter run's counter, "Encounter" a
+   * link to the setting's encounter rules; es-3, page 78, 78-1). `over` stays the words the pop-up is named by.
+   */
+  overNode?: ReactNode;
   /**
    * Variant "Figure head" (plan dec-player-figure-sheet, the lead's ruling on ⚑ 2; mockup december/14 frames P7, P7b):
    * a figure's sheet (a save, a score, armour class, attack) carries its number large at the right of the head, level
@@ -323,13 +356,15 @@ export function Dialog({
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
   useStackedFeet(card);
+  const long = useFit(card);
   // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
-  const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !side;
+  const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture;
   // One rule off the phone (pw-1 to pw-4, loop 6): every card on every screen opens in the middle (the dimmed page
   // centres it; nothing places it beside its button) and fits its content, 440 to 720 px (`.dialog--centred`, from
   // 700 px). Wide keeps its own 720 px (and the phone's whole screen), centred but never fitted to its content; Full,
-  // Side, Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css).
-  const centred = !full && !preview && !drawer && !picture && !side && !table && !wide;
+  // Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css). The Side
+  // panel at the right is retired (fx3-7, #813): what opened there opens here.
+  const centred = !full && !preview && !drawer && !picture && !table && !wide;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
   // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar), and
@@ -393,24 +428,15 @@ export function Dialog({
   // The "preview" variant (the component gallery): the open card in place, without the dimmed page or the focus trap.
   if (preview) {
     return (
-      <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
+      <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
           <Title label={label} over={over} bookHeading={titled} plain={plainTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
         </div>
-        {side ? (
-          <div className="dialog__side-body">
-            {children}
-            {gotIt}
-          </div>
-        ) : (
-          <>
-            {children}
-            {gotIt}
-          </>
-        )}
+        {children}
+        {gotIt}
       </div>
     );
   }
@@ -442,7 +468,7 @@ export function Dialog({
     // there to take that click and the tap never also lands on what lies under it; a mouse closes it on the press, as
     // before (its click doesn't fall through).
     <div
-      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${side ? ' dialog__backdrop--side' : ''}${side === 'wide' ? ' dialog__backdrop--side-wide' : ''}${book}`}
+      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${book}`}
       onPointerDown={(event) => {
         const outside = event.target === event.currentTarget;
         const finger = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -465,7 +491,7 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${side ? ' dialog--side' : ''}${side === 'wide' ? ' dialog--side-wide' : ''}${bookCard}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={over ? `${over}: ${label}` : label}
@@ -506,22 +532,13 @@ export function Dialog({
               </button>
             )
           )}
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} />
+          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
         </div>
-        {side ? (
-          <div className="dialog__side-body">
-            {children}
-            {gotIt}
-          </div>
-        ) : (
-          <>
-            {children}
-            {gotIt}
-          </>
-        )}
+        {children}
+        {gotIt}
       </div>
     </div>,
     document.body,
@@ -544,7 +561,7 @@ export function GotItFoot({ onClose, action }: { onClose: () => void; /** A plai
 }
 
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, bookHeading, plain = false }: { label: string; over?: string; bookHeading: boolean; plain?: boolean }) {
+function Title({ label, over, bookHeading, plain = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean }) {
   const title = <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}`}>{label}</h2>;
   if (!over) return title;
   return (

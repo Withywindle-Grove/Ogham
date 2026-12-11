@@ -17,7 +17,8 @@ import { savesOf, skillsOf } from '../modules/characters/play.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
-import { forgetCampaignSetting, loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterFigures, unclaimed } from './fromSetting.ts';
 
 vi.mock('./services.ts', async () => {

@@ -21,7 +21,7 @@ import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { inUnit, toSeconds, type TimeUnits } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
-import { campaignUnits, loadParty } from '../modules/expedition/play.ts';
+import { campaignUnits, loadParty, type WentCharacter } from '../modules/expedition/play.ts';
 import { anyCaps, capAsk, capAskTitle, capLine, capOn, capSource, castersFor, capsOfClass, runningUnder, runningWords, type CapAsk, type Caster } from '../modules/expedition/statusCaps.ts';
 import {
   addStatus,
@@ -71,6 +71,7 @@ import { ButtonRow, Chip, ListRow, RowList, StatusSymbol, Stepper, Switch, Toggl
 import { StatusRing, StatusRingMark, StatusRingMore, StatusRingRow, type RingLayout } from '../ui/StatusRing.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
@@ -98,10 +99,18 @@ export interface StatusBook {
   names?: ReadonlyMap<string, string>;
 }
 
-/** pp-17: the casters and the names of the characters in play, when a class of the setting carries a `cap`. */
-async function loadCasters(db: Db, campaignId: string, all: readonly ResolvedEntry[] | undefined): Promise<Pick<StatusBook, 'casters' | 'names'>> {
+/**
+ * pp-17: the casters and the names of the characters in play, when a class of the setting carries a `cap`. `stored`: the
+ * party and the names from the campaign store (perf P3d, #738), read there instead.
+ */
+async function loadCasters(
+  db: Db,
+  campaignId: string,
+  all: readonly ResolvedEntry[] | undefined,
+  stored?: { party: WentCharacter[]; names: ReadonlyMap<string, string> },
+): Promise<Pick<StatusBook, 'casters' | 'names'>> {
   if (!anyCaps(all)) return {};
-  const [party, actors] = await Promise.all([loadParty(db, campaignId), loadActorNames(db, campaignId)]);
+  const [party, actors] = stored ? [stored.party, stored.names] : await Promise.all([loadParty(db, campaignId), loadActorNames(db, campaignId)]);
   // Unread, the caps count nothing on this device until the next read (the add still goes on, uncounted).
   if (!party) return {};
   // A ward may be on anyone the reader sees, a hireling too: their names from every actor read, the party's as a fallback.
@@ -114,24 +123,54 @@ async function loadCasters(db: Db, campaignId: string, all: readonly ResolvedEnt
   };
 }
 
-/** The campaign's statuses as this person may see them (a player's device never gets secret timers). */
-export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, refresh: number): { book: StatusBook | null | 'error'; reload: () => void } {
+/**
+ * The campaign's statuses as this person may see them (a player's device never gets secret timers). `stored`: a
+ * player's own Scene on the campaign store (perf P3a) gives the statuses and the clock read there (null: its first
+ * read is still out, so nothing is read yet), and the casters' party and names (perf P3d, #738); the campaign's
+ * settings and setting rules stay outside the store (pa-9) and are read here as before.
+ */
+export function useStatusBook(
+  db: Db,
+  user: CurrentUser,
+  campaignId: string,
+  refresh: number,
+  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null }; party?: WentCharacter[]; names?: ReadonlyMap<string, string> } | null,
+): { book: StatusBook | null | 'error'; reload: () => void } {
   const [book, setBook] = useState<StatusBook | null | 'error'>(null);
   const [version, setVersion] = useState(0);
   // The GM's view as the player reads no secret timers: it shows the player's statuses exactly (pg32-3).
   const gm = useSeesAsGm(user, campaignId);
+  const storedStatuses = stored?.statuses;
+  const storedNow = stored ? (stored.scene.clock?.seconds ?? 0) : undefined;
+  const storeUnread = stored === null;
+  const storedParty = stored?.party;
+  const storedNames = stored?.names;
+  const onStore = stored !== undefined;
+  // On the store (review S2 of the device copy loop): the settings and setting rules, which stay outside it (pa-9), are
+  // read beside the book, again with each value of the store as before, and the book is drawn from the last read of
+  // them, so a change of the store's value (a tap shown at once) draws at once, not one round trip later.
+  const [aside, setAside] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null } | null>(null);
   useEffect(() => {
+    if (!onStore || storeUnread) return;
+    let current = true;
+    void Promise.all([loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]).then(([settings, setting]) => current && setAside({ settings, setting }));
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, campaignId, refresh, version, onStore, storeUnread, storedStatuses, storedNow]);
+  useEffect(() => {
+    if (storeUnread || (onStore && !aside)) return;
     let current = true;
     void Promise.all([
-      loadStatuses(db, campaignId),
+      storedStatuses ?? loadStatuses(db, campaignId),
       gm ? loadStatusSecrets(db, campaignId) : Promise.resolve(new Map<string, StatusSecret>()),
-      loadClockNow(db, campaignId),
-      loadCampaignSettings(db, campaignId),
-      loadCampaignSetting(db, user.id, campaignId),
+      storedNow ?? loadClockNow(db, campaignId),
+      aside ? aside.settings : loadCampaignSettings(db, campaignId),
+      aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
     ]).then(async ([statuses, secrets, now, settings, setting]) => {
       if (!current) return;
       if (!statuses || !secrets || now === null) return setBook('error');
-      const caps = await loadCasters(db, campaignId, setting?.all);
+      const caps = await loadCasters(db, campaignId, setting?.all, storedParty && storedNames ? { party: storedParty, names: storedNames } : undefined);
       if (!current) return;
       setBook({
         campaignId,
@@ -149,7 +188,7 @@ export function useStatusBook(db: Db, user: CurrentUser, campaignId: string, ref
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version]);
+  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, onStore, aside]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
 }
@@ -332,7 +371,10 @@ export function CharacterStatuses({
     show({
       text: words,
       onUndo: async () => {
-        const notUndone = whyNotUndone(await undoLatest(registry, db, user, character.campaignId, command.name));
+        // The row the command answers (#711; FX3-15, #941): Undo on one status leaves another's change of the same kind,
+        // and a secret timer's time is undone on the GM's row, where its change is.
+        const on = result.target;
+        const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, character.campaignId, command.name, on) : { kind: 'nothing' });
         onChanged();
         if (notUndone) show({ text: notUndone, error: true });
       },

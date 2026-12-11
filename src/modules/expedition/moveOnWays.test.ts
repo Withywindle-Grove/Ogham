@@ -61,6 +61,13 @@ describe('the unit of a step in point to point (p2p-6)', () => {
     expect(stepUnitHere({ ways: [] })).toBe('turn');
   });
 
+  // Purpose (EB8): a way not open yet stands on the GM's list but can't be taken, so its unit has no say in the step's,
+  // as the players' own read, which never has it, reads the step.
+  it('leaves out a way not open yet', () => {
+    const [open, shut] = waysFrom([plain(route('a', 'jetty', 'islet', { ways: [way('sail', 1, 'day')] })), plain(route('b', 'jetty', 'crypt', { ways: [way('climb', 2, 'turn')] }))], 'jetty');
+    expect(stepUnitHere({ ways: [open!, { ...shut!, closed: true }] })).toBe('day');
+  });
+
   // Purpose: a way whose unit is blank says nothing about the unit: the other ways decide, and where every way's unit
   // is blank the step is a turn, as with no way at all.
   it('passes over a way with a blank unit', () => {
@@ -271,6 +278,35 @@ describe('the GM’s read', () => {
     expect(open?.map((r) => r.route.id)).toEqual(['jetty-loft']);
   });
 
+  // Purpose (EB1, #798): a way that waits for the GM to open it (`onlyAfter`) is not among the GM's open routes, with or
+  // without another route waiting for a visit; the routes beside it are as built.
+  it('keeps a way that waits for the GM closed', async () => {
+    const t = await mere();
+    const plain: Route = { id: 'jetty-loft', from: 'jetty', to: 'loft', hidden: false, oneWay: false, ways: [{ by: '', name: '', value: 1, unit: 'turn' }] };
+    const waits: Route = { ...plain, id: 'jetty-crypt', to: 'crypt', onlyAfter: { note: 'Once the bell is rung.' } };
+    const visit: Route = { ...plain, id: 'jetty-attic', opensAfter: 'islet' };
+    const db = t.world.db as unknown as Db;
+    expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: plain }, { route: waits }], new Map()))?.map((r) => r.route.id)).toEqual(['jetty-loft']);
+    expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: waits }, { route: visit }], new Map()))?.map((r) => r.route.id)).not.toContain('jetty-crypt');
+  });
+
+  // Purpose (EB8, elb-7 A): once the GM has opened that way in this campaign it is open for every reader of the GM's,
+  // the way out's included (which reads the opened ways itself); an opening undone, or one in another campaign or pack,
+  // keeps it closed.
+  it('opens a way that waits for the GM once the GM opened it in this campaign', async () => {
+    const t = await mere();
+    const waits: Route = { id: 'jetty-crypt', from: 'jetty', to: 'crypt', hidden: false, oneWay: false, ways: [{ by: '', name: '', value: 1, unit: 'turn' }], onlyAfter: { note: 'Once the bell is rung.' } };
+    const db = t.world.db as unknown as Db;
+    const state = (id: string, extra: Record<string, unknown>) => t.world.tables.way_states.push({ id, campaign_id: t.campaign, pack_id: 'pack-mere', route_entry_id: 'jetty-crypt', state: 'opened', label: null, undone: false, ...extra });
+    state('ws-undone', { undone: true });
+    state('ws-other-pack', { pack_id: 'pack-other' });
+    state('ws-other-campaign', { campaign_id: 'campaign-other' });
+    state('ws-lock', { state: 'open' });
+    expect(await openRoutes(db, t.campaign, 'pack-mere', [{ route: waits }], new Map())).toEqual([]);
+    state('ws-opened', {});
+    expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: waits }], new Map()))?.map((r) => r.route.id)).toEqual(['jetty-crypt']);
+  });
+
   // Purpose (Q1, F1 a): the GM's "Where to?" rows are in the Locations' order: a far end with no map number first, in
   // the pack's order of its links, then by number as numbers (0 before 2, 2 before 10).
   it('orders the GM’s rows by map number, those with none first', async () => {
@@ -332,6 +368,22 @@ describe('the GM’s read', () => {
     const t = await mere({ jettyShown: false });
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
     expect(destinationsOf(read).map((r) => r.shown)).toEqual(['unshown', 'unshown', 'hidden']);
+  });
+
+  // Purpose (#805's ⚑ 1, ruled A, 9 Dec 2026): a hidden way that waits for the GM (`onlyAfter`) reads "hidden" while
+  // closed; once the GM opens it the players are sent it, so the row no longer says hidden; its Undo makes it hidden again.
+  it('stops calling an opened `onlyAfter` way hidden, as campaign_ways_on sends it', async () => {
+    const t = await mere();
+    const db = t.world.db as unknown as Db;
+    const tower = t.world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty-tower')!;
+    tower.data = { ...(tower.data as Record<string, unknown>), onlyAfter: {} };
+    const towerRow = async () => destinationsOf((await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead).find((r) => r.name === 'The Tower')!;
+    expect((await towerRow()).shown).toBe('hidden');
+    const opened = { id: 'state-tower', campaign_id: t.campaign, pack_id: 'pack-mere', route_entry_id: 'jetty-tower', state: 'opened', label: '5. The Tower', undone: false };
+    t.world.tables.way_states.push(opened);
+    expect((await towerRow()).shown).toBe('unshown');
+    opened.undone = true;
+    expect((await towerRow()).shown).toBe('hidden');
   });
 
   // Purpose: a piece shown during an expedition that was later undone doesn't count, as campaign_ways_on has it.
@@ -463,6 +515,15 @@ describe('a place made before its entry was renamed (#315 part c)', () => {
     ]);
     expect(read.farEnds.get('islet-camp')!.placeId).toBe('place-islet');
     expect(t.world.tables.places.map((p) => p.pack_entry_id)).toEqual(['jetty', 'islet']);
+  });
+
+  // Purpose (#905, arch2-7): a route that still names a renamed far end by its old id shows that far end by its name and
+  // number, read from the renamed entry.
+  it('names a far end a route still names by its old id', async () => {
+    const t = await mere();
+    rename(t, 'islet', 'islet-camp', false);
+    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
+    expect(destinationsOf(read).find((r) => r.name === 'The Islet')?.number).toBe('2');
   });
 
   // Purpose: a route that opens after a visit to a renamed place opens on a visit to the place made under its old id.

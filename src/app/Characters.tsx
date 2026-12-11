@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter } from '../core/campaignCommands.ts';
 import { hpRequiredOf, joinsAtOnce, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, parseHpMax, type MyCharacter } from '../core/myCharacters.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, myCharactersOf, parseHpMax, type MyCharacter, type MyCharacterRow } from '../core/myCharacters.ts';
 import { loadSavedExpertise } from '../core/characterSheet.ts';
 import { whenWords } from './SheetParts.tsx';
 import type { Db } from '../core/supabase.ts';
@@ -11,13 +11,14 @@ import { classXpTable, startingXp } from '../modules/characters/startingXp.ts';
 import { createCharacter, deleteCharacter, editCharacter, resubmitCharacter, sendCharacter } from '../modules/characters/commands.ts';
 import { speedMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { companiesOn, loadCompanies, type Company } from '../core/companies.ts';
+import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
-import { alignmentAbout, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
+import { alignmentAbout, conModifierDice, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CampaignHeading } from './CampaignHeading.tsx';
 import { PartyList } from './PartyList.tsx';
 import { PlayerScreen } from './PlayerScreen.tsx';
+import { CampaignGone } from './player/PlayerStates.tsx';
 import { useWide } from './useWide.ts';
 import { DownloadCopyButton, RemoveCharacter } from './RemoveCharacter.tsx';
 import { PhotoError, shrinkImage } from './image.ts';
@@ -35,7 +36,8 @@ import {
 } from '../modules/characters/fields.ts';
 import { RetiredBanner } from './Retired.tsx';
 import { aClass, GuidedCreation, guidedStepCount, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
-import { loadCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, pickedBonuses, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
 import { StartingGear } from './StartingGear.tsx';
@@ -77,6 +79,7 @@ import { CampaignMenuProvider, ShellMenuItems } from './shellMenu.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import './Characters.css';
 import { useLogVersion } from './campaignLog.tsx';
+import { playersSceneFromBefore, usePlayersScene } from './useCampaignStore.ts';
 import { CastingStatus, equipCheckWith } from './EquipWarning.tsx';
 import { StatusMarks, useStatusBook } from './Statuses.tsx';
 import { Breakdown, ChoiceCard, StackedButton, Stepper } from '../ui/parts.tsx';
@@ -604,19 +607,24 @@ function CreateCharacterSteps({
     if (!fill || !explainDraft || !setting) return null;
     return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses, classAc) : explainDraft(fill) };
   };
-  // The HP prompt says what to roll and what to add (A6; words batch 1, §2).
+  // The HP prompt says what to roll and what to add (A6; words batch 1, §2). From a level whose class row stops the
+  // modifier (#562), only the dice earned before the stop keep it (Francis, sitting C, 9 December): the hint names no
+  // modifier, and the sum under the roll counts it on those dice only.
+  const earlierDice = chosen ? conModifierDice(chosen.klass.data, level) : null;
+  const hpScoreModifier = chosen && (earlierDice === null || earlierDice.count > 0) ? hpModifierOf(guidedFills) : null;
   const hpAsk = rules && hpRequiredOf(rules.settings)
-    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: hpModifierOf(guidedFills) }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
+    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: earlierDice === null ? hpScoreModifier : null }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
     : null;
   // Who they are (cr-12): the roll typed, the class's dice and the HP modifier shown, the pack's minimum applied.
   // The modifier's ability by its full name ("for your Grit", after-test A7/A9).
-  const hpModifier = hitDice ? hpModifierOf(guidedFills) : null;
+  const hpModifier = hitDice ? hpScoreModifier : null;
   const hpRule: HpRoll | null =
     chosen && setting && hpAsk
       ? {
           dice: hitDice ?? '',
           modifier: hpModifier && { ...hpModifier, ability: abilityNames(setting.rulesSets, fieldDefs)(hpModifier.ability).long, ...(typeof chosen.scores[hpModifier.ability] === 'number' ? { score: chosen.scores[hpModifier.ability] } : {}) },
           minimum: hitDice ? hpMinimum(setting.rulesSets) : null,
+          ...(earlierDice && earlierDice.count > 0 ? { modifierDice: earlierDice } : {}),
         }
       : null;
   // The die's average, prefilled in the stepper until touched (final drafts A5, C); null without dice.
@@ -1160,7 +1168,7 @@ function CreateCharacterSteps({
         };
         const money = moneyOf(creation, coinsOf(rs), pickName);
         // Gear as lines (cw-11): each kit with what it gave, each pick's things, the given gear folded, the count and load.
-        const gear = gearGroups(creation, data.lines, load ? gearLoadWords(load, data.treasureSwitch) : '', (listId) => lists.find((l) => l.id === listId)?.name ?? 'From a pick', (tableId) => setting?.all.find((e) => e.kind === 'table' && e.packEntryId === tableId)?.name ?? tableId);
+        const gear = gearGroups(creation, data.lines, load ? gearLoadWords(load, data.treasureSwitch) : '', (listId) => lists.find((l) => l.id === listId)?.name ?? 'From a pick', (tableId) => entryByRef(setting?.all, 'table', tableId)?.name ?? tableId);
         parts.push({
           id: 'gear',
           title: guideTitle(rs, 'gear', GEAR_TITLE),
@@ -1188,7 +1196,7 @@ function CreateCharacterSteps({
         if (!putOffs.includes('languages')) checks.push({ step, problem: languagesProblem(languagePlan, picksFromSaved(languagePlan, values[languagesField.key]), false) });
       } else if (step === 'weaponSkills' && weapons) {
         const picks = weaponSkillsOf(c.weaponSkills);
-        const named = (itemId: string) => setting?.items.find((i) => i.packEntryId === itemId)?.name ?? itemId;
+        const named = (itemId: string) => entryByRef(setting?.items, 'item', itemId)?.name ?? itemId;
         parts.push({
           id: 'weaponSkills',
           title: guideTitle(rs, 'weaponSkills', 'Weapon skills'),
@@ -1365,6 +1373,7 @@ function CreateCharacterSteps({
         <FirstSpellsStep
           key="spells"
           plan={spellPlan}
+          tables={setting.all}
           picks={cleanPicks(spellPlan, spellPicks)}
           onPicks={setSpellPicks}
           title={spellsTitle(setting.rulesSets, spellPlan)}
@@ -1498,6 +1507,7 @@ function CreateCharacterSteps({
           proficiency={weapons.proficiency}
           allowed={weapons.allowed}
           damageRule={weapons.damage}
+          rulesSets={setting.rulesSets}
           chosen={stepPicks.weaponSkills ?? []}
           onPicks={(picks) => setStepPicks((was) => ({ ...was, weaponSkills: picks }))}
           carried={[]}
@@ -1613,6 +1623,7 @@ function CreateCharacterSteps({
         <TraitListStep
           key={step}
           list={trait.list}
+          tables={setting.all}
           chosen={pickNow}
           rollPlan={(entry) => entryRollPlan(entry.spellRoll, setting.all)}
           powerSpell={(spellId) => powerSpell(spellId, setting.all)}
@@ -1876,7 +1887,8 @@ function CreateCharacterSteps({
       text: `${what} changed: ${done.value.classChanged ? CLASS_CLEARED_WORDS : CLEARED_WORDS}.`,
       onUndo: () => {
         void (async () => {
-          const undone = await undoLatest(registry, db, user, campaign.id, 'creation.redo');
+          // On the row the command answers (FX3-15, #941).
+          const undone = done.target ? await undoLatest(registry, db, user, campaign.id, 'creation.redo', done.target) : ({ kind: 'nothing' } as const);
           if (undone.kind !== 'undone') return toast({ text: "Couldn't undo that. Check your connection and try again." });
           if (!undone.result.ok) return toast({ text: undone.result.message });
           // Back to the draft as it was: the old choice, the review read again.
@@ -2054,6 +2066,13 @@ function CreateCharacterSteps({
     const check = whoCheck;
     // A table row's entry (cw-5): the house's name, its alignment and source, its note; Pick at its foot. A sheet on a
     // phone, beside the step from 700 px (final drafts C).
+    // What a table row's entry holds (its row's ⓘ reads the same, cef-9): its note or words, and its alignment's line.
+    const tableRowContent = (row: (typeof fromTables)[number]['table']['rows'][number]) => ({
+      lead: row.note ?? (row.name && row.name !== row.text ? row.text : undefined),
+      headings: row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : [],
+    });
+    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9).
+    const alignmentEntryOf = (name: string) => (alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null);
     const rowEntry = (asSheet: boolean) => {
       const field = tableRowOpen ? fromTables.find((f) => f.key === tableRowOpen.key) : undefined;
       const row = field && tableRowOpen ? field.table.rows[tableRowOpen.at] : undefined;
@@ -2065,8 +2084,7 @@ function CreateCharacterSteps({
           meta={field.table.source || undefined}
           // The book format (dec-10 S3): the book alone is the last line; the alignment its own line, in the pack's word.
           source={field.table.source ?? ''}
-          lead={row.note ?? (row.name && row.name !== row.text ? row.text : undefined)}
-          headings={row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : []}
+          {...tableRowContent(row)}
           picked={picked}
           onPick={() => {
             pickFromTable(field.key, picked ? null : row.text);
@@ -2233,6 +2251,7 @@ function CreateCharacterSteps({
                       picked={at === pickedAt}
                       onPick={() => pickFromTable(field.key, at === pickedAt ? null : row.text)}
                       onOpen={() => setTableRowOpen({ key: field.key, at })}
+                      entry={tableRowContent(row)}
                     />
                   ))}
                 </TableFold>
@@ -2287,6 +2306,7 @@ function CreateCharacterSteps({
                     onPick={() => setField(alignmentKey, picked ? '' : row.name)}
                     // A closed row (cw-8) has no Pick: the row's text explains why in a sheet, which offers Ask the GM to allow it.
                     onOpen={() => (row.closed && !asked ? setAlignmentClosed(row.name) : setAlignmentOpen(row.name))}
+                    entry={alignmentEntryOf(row.name) ?? undefined}
                   />
                 );
               };
@@ -2322,7 +2342,7 @@ function CreateCharacterSteps({
           />
         )}
         {(() => {
-          const opened = alignmentOpen && alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, alignmentOpen) : null;
+          const opened = alignmentOpen ? alignmentEntryOf(alignmentOpen) : null;
           return opened ? (
             <EntryPanel
               name={opened.name}
@@ -2429,6 +2449,9 @@ function CreateCharacterSteps({
   );
 }
 
+/** No characters (a refused store read), the same list each render. */
+const NO_CHARACTERS: MyCharacter[] = [];
+
 // A player's page for one campaign: the active character's Player screen, or (with none, or from
 // ⋯ → Your characters) the list of their characters: switch, make another, portraits, archived.
 export function PlayerCampaign({
@@ -2447,10 +2470,39 @@ export function PlayerCampaign({
   /** Opens on Your characters or Setting rules (an item of creation's ⋯, final draft 9). */
   opening?: 'list' | 'rules';
 }) {
-  const [characters, setCharacters] = useState<MyCharacter[] | null | 'error'>(null);
+  const [ownCharacters, setCharacters] = useState<MyCharacter[] | null | 'error'>(null);
   const [version, setVersion] = useState(0);
   // An undo from the log reloads this in place.
   const logVersion = useLogVersion();
+  // The host of a player's own screen, on every tab, reads the campaign store (perf P3d, #738): the player's characters
+  // (and so the Player screen's character and its vitals' hit points), the campaign's character fields and companies,
+  // and the cards' statuses; one read serves every tab. Outside, each on its own path (pa-9): the campaign's settings
+  // and the setting rules (read again with each answer of the store, not with the log) and the "From your GM" line's
+  // hand-overs (the log, read only while the list of characters shows). This page is a player's only: the GM's own
+  // character and his view as a player are hosted elsewhere and keep their own reads (⚑ 17).
+  const onStore = !isGm(user, campaign.id);
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  // The store keeps a slice's last content while nothing shows it (making a character, the campaigns list) and reads
+  // again when it is next shown: an answer kept from before when this page opens makes the page wait for the next one
+  // ("Opening…", as its own read did) rather than open on characters that may have changed. An answer another part of
+  // the app got while it listened (the messages, which subscribe while this page's piece still loads) is current: the
+  // page opens on it, as no next answer may come (#736).
+  const [openedOn] = useState(() => (onStore && playersSceneFromBefore(db, user.id, campaign.id) ? fromStore.value : null));
+  const fresh = fromStore.value !== openedOn || openedOn === null;
+  const shared = onStore && fresh ? (fromStore.value?.shared ?? null) : null;
+  const storeTime = onStore ? (fromStore.value?.time ?? null) : null;
+  const storeRetry = fromStore.retry;
+  const host = shared?.host ?? null;
+  // The store's rows turned once per answer, so the Player screen's character is the same object until the next one.
+  const storeCharacters = useMemo(() => (host ? myCharactersOf(host.characters as unknown as MyCharacterRow[], host.activeId, host.alignments) : null), [host]);
+  const storeCompanies = useMemo(() => (host ? companiesOf(host.companies) : null), [host]);
+  // No answer before the first: the host reads its own, as before the store, so the Player screen opens on its one
+  // error with Try again (C11), which reads the store again. Refused (no longer in the campaign, ⚑ 6): emptied, no
+  // characters, as its own read gave someone outside (pst-5's words are P8's).
+  const hostOnStore = onStore && !(fromStore.failed && !host);
+  const characters: MyCharacter[] | null | 'error' = hostOnStore ? (fromStore.status === 'refused' ? NO_CHARACTERS : storeCharacters) : ownCharacters;
+  // Each answer of the store reads again what stays outside it; off the store, each log version.
+  const readAgain: unknown = hostOnStore ? fromStore.value : logVersion;
   const [showList, setShowList] = useState(opening === 'list');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(opening === 'rules');
@@ -2460,6 +2512,7 @@ export function PlayerCampaign({
   const [givenAt, setGivenAt] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
+    if (hostOnStore) return;
     let current = true;
     loadMyCharacters(db, campaign.id, user.id).then(
       (found) => {
@@ -2473,7 +2526,19 @@ export function PlayerCampaign({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, user.id, version, logVersion]);
+  }, [db, campaign.id, user.id, version, logVersion, hostOnStore]);
+  // On the store, the hand-overs (the log, pa-9) are read only while the list of characters shows, the one place their
+  // line is drawn, and again when the characters there change.
+  const listShown = showList || (Array.isArray(characters) && !characters.some((c) => c.active && !c.archived));
+  const storeIds = Array.isArray(characters) ? characters.map((c) => c.id).join(',') : null;
+  useEffect(() => {
+    if (!hostOnStore || !listShown || storeIds === null) return;
+    let current = true;
+    void givenToMe(db, user.id, storeIds ? storeIds.split(',') : []).then((given) => current && setGivenAt(given));
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, hostOnStore, listShown, storeIds, version]);
   const fromGm = (id: string) => {
     const at = givenAt.get(id);
     return at ? <span className="auth__meta character-card__line">{fromGmWords(at)}</span> : null;
@@ -2481,13 +2546,15 @@ export function PlayerCampaign({
 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [campaignFields, setFieldDefs] = useState<FieldDefinition[]>([]);
+  const [ownFields, setFieldDefs] = useState<FieldDefinition[]>([]);
+  const campaignFields = hostOnStore ? (host?.fields ?? []) : ownFields;
   // A field whose option is off isn't on the cards (of-9), nor one not for the character's class or kindred (cs-3).
   const [gates, setGates] = useState<{ fieldsOff?: ReadonlySet<string>; fieldsFor?: ReadonlyMap<string, FieldFor> } | null>(null);
   const fieldDefs = fieldsInPlay(campaignFields, gates?.fieldsOff);
   const offFor = (character: MyCharacter) => fieldsOffFor(gates, character);
   const fieldDefsFor = (character: MyCharacter) => fieldsInPlay(campaignFields, offFor(character));
-  const [companies, setCompanies] = useState<Company[]>([]);
+  const [ownCompanies, setCompanies] = useState<Company[]>([]);
+  const companies = hostOnStore ? (storeCompanies ?? []) : ownCompanies;
   // A sent-back character open full screen on its review (B18).
   const [reviewing, setReviewing] = useState<string | null>(null);
   // A character open on its sheet's form from Edit on its card (tfr-4).
@@ -2499,8 +2566,9 @@ export function PlayerCampaign({
   const [lists, setLists] = useState<TraitList[]>([]);
   const lookup = traitLookup(lists);
   const toast = useToast();
-  // Statuses on the cards (M5 step 9): the symbols, read only (tap the character to see them in play).
-  const { book: statusBook } = useStatusBook(db, user, campaign.id, logVersion + version);
+  // Statuses on the cards (M5 step 9): the symbols, read only (tap the character to see them in play). On the store
+  // they come from it, and only while the list shows (null: nothing read); the Player screen reads its own book.
+  const { book: statusBook } = useStatusBook(db, user, campaign.id, hostOnStore ? version : logVersion + version, hostOnStore ? (listShown ? storeTime : null) : undefined);
 
   useEffect(() => {
     let current = true;
@@ -2513,9 +2581,10 @@ export function PlayerCampaign({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, logVersion]);
+  }, [db, user.id, campaign.id, readAgain]);
 
   useEffect(() => {
+    if (hostOnStore) return;
     let current = true;
     loadFieldDefinitions(db, campaign.id).then(
       (found) => current && found && setFieldDefs(found),
@@ -2528,7 +2597,7 @@ export function PlayerCampaign({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, version, logVersion]);
+  }, [db, campaign.id, version, logVersion, hostOnStore]);
   const companyOf = (character: MyCharacter) => companies.find((c) => c.id === character.companyId)?.name ?? null;
 
   const onCard = (character: MyCharacter) => {
@@ -2536,9 +2605,15 @@ export function PlayerCampaign({
     return summary ? <p className="auth__meta">{summary}</p> : null;
   };
 
-  const reload = (message?: string) => {
+  /**
+   * After a change: the list read again. On the store, a change made here reads the store again at once; one made on
+   * the Player screen (`read: false`) does not, as the Player screen reads its own slices after its own changes (a
+   * second read of the Scene's slice after a move on the Pack was #736's double read).
+   */
+  const reload = (message?: string, { read = true }: { read?: boolean } = {}) => {
     setNotice(message ?? null);
     setVersion((v) => v + 1);
+    if (onStore && read) storeRetry();
   };
 
   const list = Array.isArray(characters) ? characters : [];
@@ -2613,6 +2688,10 @@ export function PlayerCampaign({
       {screen}
     </CampaignMenuProvider>
   );
+
+  // Refused (no longer in the campaign, ⚑ 6): the emptied screen, on every tab and the list alike (pst-5, pst-11; page
+  // 71, E2 and P6), with nothing that named the campaign or a character (perf P8).
+  if (onStore && fromStore.status === 'refused') return <CampaignGone onGo={onBack} />;
 
   // A sent-back character, or a draft not sent yet, opens on its review (B18; ruled 2026-10-26).
   const sentBack = current.find((c) => c.id === reviewing && (c.approval === 'rejected' || c.approval === 'draft'));
@@ -2710,13 +2789,16 @@ export function PlayerCampaign({
         fieldDefs={fieldDefs}
         onHpChange={() => setSheetRefresh((n) => n + 1)}
         onDataChange={() => {
-          reload();
+          reload(undefined, { read: false });
           setSheetRefresh((n) => n + 1);
         }}
         // On a landscape tablet the two columns (dec-13 C1): the full sheet's parts sit in them, read once.
         wide={wide}
         sheetRefresh={sheetRefresh}
-        onSheetSaved={() => reload()}
+        // The full sheet's saves on the Player screen read the store's slices there (the hosted sheet, the sheet beside
+        // Magic), so here only what stays outside the store is read again (off the store, the list too), never the store
+        // (#810).
+        onSheetSaved={() => reload(undefined, { read: false })}
         companyOpen={companyOpen}
         onCompanyDone={() => setCompanyOpen(false)}
         onBack={onBack}

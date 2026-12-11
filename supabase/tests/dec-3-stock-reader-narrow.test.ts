@@ -84,7 +84,7 @@ describe("a pack shop's stock: the GM's stored answers only (sh-1 a)", () => {
     expect(await set(STALL, HIDE, 'in', DAY)).toMatchObject({ ok: true });
     expect(await set(STALL, OIL, 'out', DAY)).toMatchObject({ ok: true });
     expect(await set(STALL, REEDS, 'in', DAY)).toMatchObject({ ok: true });
-    expect(await as(world.gm, resetStock, { campaignId: world.campaignId, serviceId: STALL, day: DAY, itemIds: [REEDS] })).toMatchObject({ ok: true, value: 1 });
+    expect(await as(world.gm, resetStock, { campaignId: world.campaignId, serviceId: STALL, day: DAY, itemIds: [REEDS] })).toMatchObject({ ok: true, value: { count: 1 } });
     expect(await set(STALL, WAND, 'in', DAY)).toMatchObject({ ok: true });
     expect(await set(STALL, 'nr-no-such-thing', 'in', DAY)).toMatchObject({ ok: true });
     expect(await readIn(world.playerA, STALL, DAY)).toEqual([HIDE]);

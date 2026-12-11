@@ -20,6 +20,24 @@ describe('the G-07 exploration checks', () => {
     expect(formatNotes(sample())).toEqual([]);
   });
 
+  // Purpose (EB1, #798): a mode's `forArea` names an unknown kind of Area, or a second mode marked for one kind; a
+  // pack whose marks are one per kind, or that writes none, earns no note from them.
+  it('notes forArea on two modes for one kind, and a kind the app doesn’t know', () => {
+    const step = { value: 1, unit: 'turn' };
+    const notes = formatNotes(withModes([
+      { id: 'delve', step, forArea: 'dungeon' },
+      { id: 'crawl', step, forArea: 'dungeon' },
+      { id: 'roam', step: { value: 1, unit: 'day' }, forArea: 'pointToPoint' },
+      { id: 'town', step: { value: 1, unit: 'partOfDay' }, forArea: 'settlement' },
+    ])).filter((n) => n.includes('forArea'));
+    expect(notes).toEqual([
+      'rulesSets: "r", mode "crawl": forArea "dungeon" is also on mode "delve"; the first wins, so mark one mode for each kind of Area.',
+      'rulesSets: "r", mode "town": forArea "settlement" isn\'t one of dungeon, pointToPoint; the mode is read as marked for no Area.',
+    ]);
+    expect(formatNotes(withModes([{ id: 'delve', step, forArea: 'dungeon' }, { id: 'roam', step: { value: 1, unit: 'day' }, forArea: 'pointToPoint' }])).filter((n) => n.includes('forArea'))).toEqual([]);
+    expect(formatNotes(sample()).filter((n) => n.includes('forArea'))).toEqual([]);
+  });
+
   it('counts exploration modes, activities and dungeon exits', () => {
     expect(formatCounts(sample())).toMatchObject({ 'exploration modes': 2, 'exploration activities': 4, 'rules sets with dungeonExit': 1 });
   });
@@ -116,7 +134,7 @@ describe('the G-07 exploration checks', () => {
       { id: 'creep', camp: { sameAs: 'roam' }, checks: [{ id: 'c', onlyWithOption: 'nope', onHit: { tableId: 't', tableChoices: ['u'], regionTables: 'yes' } }] },
       { id: 'roam' },
     ]);
-    pack.options = [{ id: 'fen-weather' }];
+    pack.options = [{ id: 'fen-weather', choices: [{ id: 'on' }] }];
     const notes = formatNotes(pack);
     expect(notes).toEqual([
       'rulesSets: "r", mode "creep", check "c": onlyWithOption names "nope", which isn\'t an option in this pack (fine if another attached pack has it).',

@@ -57,21 +57,27 @@ export function shareOf(shares: readonly KnowledgeShare[], at: { group: number; 
   return newest?.shared ? newest : null;
 }
 
-/** The GM's eye on a section of a place's Knowledge (p4s-2, mc-35): shared with the group, or taken back. Logged, with Undo. */
+/**
+ * The GM's eye on a section of a place's Knowledge (p4s-2, mc-35): shared with the group, or taken back. Logged, with
+ * Undo. Its answer is the section's share row (its id), what the toast's Undo is on (#711); null when nothing changed.
+ */
 export const setKnowledgeShare = defineCommand({
   name: 'placeKnowledge.eye',
   target: (input: { campaignId: string; group: number; packId: string; entryId: string; sectionAt: number; share: boolean }) => ({ campaignId: input.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),
-  run: async (db, _user, input): Promise<CommandResult<boolean>> => {
-    const { error } = await db.rpc('set_knowledge_share', { campaign: input.campaignId, group_no: input.group, pack: input.packId, entry_id: input.entryId, section_at: input.sectionAt, share: input.share });
-    return error ? fromError(error) : ok(input.share);
+  wrote: (_input, shareId: string | null) => (shareId ? { table: 'knowledge_shares', id: shareId } : null),
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+    const { data, error } = await db.rpc('set_knowledge_share', { campaign: input.campaignId, group_no: input.group, pack: input.packId, entry_id: input.entryId, section_at: input.sectionAt, share: input.share });
+    const row = data as { id?: unknown } | null;
+    return error ? fromError(error) : ok(typeof row?.id === 'string' ? row.id : null);
   },
 });
 
 export const PLACE_KNOWLEDGE_COMMANDS = [setKnowledgeShare] as const;
 
-/** What the "turn N" words need: the expedition's start and step on the clock, and the campaign's units. */
+/** What the "turn N" words need: where the step count starts and the step on the clock, and the campaign's units. */
 export interface TurnClock {
+  /** Where the count starts: the last change of method, else the expedition's start (`turnClockOf`, EB7). */
   startedAt: number;
   step: Amount;
   units: TimeUnits;

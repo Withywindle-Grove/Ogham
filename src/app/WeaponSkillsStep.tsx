@@ -14,8 +14,9 @@ import type { DamageRule } from '../modules/characters/weaponDamage.ts';
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { picksUsed, weaponLine, type Proficiency, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { CreationStep, FoldedGroup, OtherRow, PickGroup, PickRow } from '../ui/creation.tsx';
-import { ItemEntry } from './ItemEntry.tsx';
+import { ItemEntry, itemEntryContent } from './ItemEntry.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { idsOfEntry, ofKindByRef } from '../modules/library/stack.ts';
 
 interface Weapon {
   packEntryId: string;
@@ -75,6 +76,7 @@ export function WeaponSkillsStep({
   counter,
   locked = [],
   damageRule = null,
+  rulesSets = [],
   onPicks,
   onSave,
   onLater,
@@ -96,6 +98,8 @@ export function WeaponSkillsStep({
   locked?: string[];
   /** A rule that sets every weapon's die (of-8): the weapons' lines read it, with its reason. */
   damageRule?: DamageRule | null;
+  /** The setting's rules sets, lowest first: the weapon's entry reads its qualities' words from them (FX2-8). */
+  rulesSets?: readonly Record<string, unknown>[];
   /** Told of every change, so Back keeps the picks (cr-2). */
   onPicks?: (picks: WeaponSkill[]) => void;
   onSave: (picks: WeaponSkill[]) => Promise<boolean>;
@@ -118,12 +122,12 @@ export function WeaponSkillsStep({
   // Every weapon the step lists: the class's, then those it may not use (pickable with the sign, R3-5).
   const shownRestricted = proficiency.restricted ? restricted : [];
   const all = [...groups.flatMap((g) => g.items), ...shownRestricted];
-  const isRestricted = (itemId: string) => shownRestricted.some((w) => w.packEntryId === itemId);
+  const isRestricted = (itemId: string) => !!ofKindByRef(shownRestricted, 'item', itemId);
   // Read once as the step opens: the fold starts open only with a pick inside (a pick is never hidden).
   const [restrictedOpen] = useState(() => chosen.some((p) => isRestricted(p.itemId)));
   // A typed Other… keeps its name as its id (ct-8).
-  const nameOf = (itemId: string) => all.find((w) => w.packEntryId === itemId)?.name ?? itemId;
-  const typed = picks.filter((p) => p.other || !all.some((w) => w.packEntryId === p.itemId));
+  const nameOf = (itemId: string) => ofKindByRef(all, 'item', itemId)?.name ?? itemId;
+  const typed = picks.filter((p) => p.other || !ofKindByRef(all, 'item', p.itemId));
   const count = weaponCountLine(picks, proficiency, allowed);
   const pickedWords = (pick: WeaponSkill | undefined) => (pick?.specialised ? 'Specialised ✓✓' : undefined);
 
@@ -171,8 +175,9 @@ export function WeaponSkillsStep({
     <ItemEntry
       item={open}
       damageRule={damageRule}
-      picked={picks.some((p) => p.itemId === open.packEntryId)}
-      pickedLabel={pickedWords(picks.find((p) => p.itemId === open.packEntryId))}
+      rulesSets={rulesSets}
+      picked={picks.some((p) => idsOfEntry(open).includes(p.itemId))}
+      pickedLabel={pickedWords(picks.find((p) => idsOfEntry(open).includes(p.itemId)))}
       onPick={() => {
         tap(open.packEntryId, open.name);
         setOpened(null);
@@ -208,7 +213,7 @@ export function WeaponSkillsStep({
       {groups.map((group) => (
         <PickGroup key={group.name} title={group.name} meta={group.items.some((w) => carried.includes(w.packEntryId)) ? 'you carry one' : undefined}>
           {group.items.map((weapon) => {
-            const pick = picks.find((p) => p.itemId === weapon.packEntryId);
+            const pick = picks.find((p) => idsOfEntry(weapon).includes(p.itemId));
             return (
               <PickRow
                 key={weapon.packEntryId}
@@ -219,6 +224,7 @@ export function WeaponSkillsStep({
                 pickedLabel={pickedWords(pick)}
                 onPick={() => tap(weapon.packEntryId, weapon.name)}
                 onOpen={() => setOpened(opened === weapon.packEntryId ? null : weapon.packEntryId)}
+                entry={itemEntryContent(weapon, { damageRule, rulesSets })}
               />
             );
           })}
@@ -242,7 +248,7 @@ export function WeaponSkillsStep({
         // Collapsed under its fold row, the pack's rule text its line (R3-5); each row pickable with the sign.
         <FoldedGroup label={`Not your class's weapons: ${restricted.length}`} note={proficiency.restricted.note || undefined} open={restrictedOpen}>
           {restricted.map((weapon) => {
-            const pick = picks.find((p) => p.itemId === weapon.packEntryId);
+            const pick = picks.find((p) => idsOfEntry(weapon).includes(p.itemId));
             return (
               <PickRow
                 key={weapon.packEntryId}
@@ -254,6 +260,7 @@ export function WeaponSkillsStep({
                 pickedLabel={pickedWords(pick)}
                 onPick={() => tap(weapon.packEntryId, weapon.name)}
                 onOpen={() => setOpened(opened === weapon.packEntryId ? null : weapon.packEntryId)}
+                entry={itemEntryContent(weapon, { damageRule, rulesSets })}
               />
             );
           })}

@@ -776,9 +776,12 @@ describe('invites', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await pickOption(user, 'Lantern Warden');
     const alignment = within(await screen.findByRole('group', { name: 'Alignment' }));
-    // The row's text opens its entry (ct3-11); Pick at its foot picks.
+    // This setting gives its alignments no notes, so each entry has nothing beyond its row (cef-9, #705): no ⓘ, the
+    // name is text and opens nothing; Pick picks.
     await user.click(alignment.getByText('Neutral', { selector: '.pick-row__name' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Neutral' })).getByRole('button', { name: 'Pick Neutral' }));
+    expect(screen.queryByRole('dialog', { name: 'Neutral' })).toBeNull();
+    expect(alignment.queryByRole('button', { name: /Neutral/ })).toBeNull();
+    await user.click(alignment.getByRole('checkbox', { name: 'Pick Neutral' }));
     expect(alignment.getByRole('checkbox', { name: 'Pick Neutral' }).getAttribute('aria-checked')).toBe('true');
     await user.click(alignment.getByRole('checkbox', { name: 'Pick Chaotic' }));
     expect(alignment.getByRole('checkbox', { name: 'Pick Chaotic' }).getAttribute('aria-checked')).toBe('true');
@@ -1587,7 +1590,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
@@ -1681,7 +1684,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
@@ -1713,11 +1716,11 @@ describe('invites', () => {
   });
 
   // Prepare for a caster who chooses from the whole list, and a yesterday that no longer fits. Purposes, in plain words:
-  //   * the chosen spells come first and the rest are folded under "N more at level 1", their names in the summary (mp-1),
-  //     the fold carrying the + square (fix 1, 2026-11-18);
+  //   * the chosen spells come first, then every other spell of the list, each its own row with its stepper, and no
+  //     folded "N more at level 1" row (mp-1; fx2-14, FX2-12); the chosen one's name is bold (finding 12);
   //   * Same as yesterday when yesterday's set no longer fits the slots: a tap picks nothing and says why (the lead's
   //     answer 2), never a disabled button.
-  it('Prepare: the whole list folds the rest; Same as yesterday that no longer fits explains and picks nothing', async () => {
+  it('Prepare: the whole list shows every spell, the chosen first; Same as yesterday that no longer fits explains and picks nothing', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -1738,18 +1741,16 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
-    expect(one.getByRole('group', { name: 'Mending hands' })).toBeTruthy();
-    expect(one.getByText('2 more at level 1')).toBeTruthy();
-    expect(one.getByText('Candle ward, Still water')).toBeTruthy();
-    // The fold's mark is the + square frame 06 draws, not creation's chevron (Francis's fix 1, 2026-11-18).
-    const fold = one.getByText('2 more at level 1').closest('details')!;
-    expect(fold.querySelector('.creation-fold__square')).not.toBeNull();
-    expect(fold.querySelector('.creation-fold__mark')).toBeNull();
+    expect(one.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Mending hands', 'Candle ward', 'Still water']);
+    expect(one.queryByText(/more at level/)).toBeNull();
+    expect(prepare.getByRole('region', { name: 'Level 1' }).querySelector('details')).toBeNull();
+    expect(one.getByText('Mending hands').closest('.prepare__chosen')).not.toBeNull();
+    expect(one.getByText('Candle ward').closest('.prepare__chosen')).toBeNull();
 
     // Yesterday's set no longer fits (two ready, one slot): Pick stays tappable, explains and picks nothing.
     await user.click(prepare.getByRole('button', { name: 'Pick the same as yesterday' }));
@@ -1785,7 +1786,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
@@ -1828,7 +1829,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText('Choose in Prepare. What you choose is ready at once.')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Prepare, Ready at once. 2 slots empty' }));
 
@@ -1898,7 +1899,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
     expect(await screen.findByText('Nothing ready')).toBeTruthy();
     expect(screen.queryByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
@@ -1939,7 +1940,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is Prepare's screen (piece C).
     expect((await screen.findByRole('region', { name: 'Spells' })).closest('.book-type')).not.toBeNull();
@@ -2009,7 +2010,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     const zero = within(await screen.findByRole('region', { name: 'Level 0' }));
     await user.click(zero.getByRole('button', { name: 'Tinder spark, Touch' }));
@@ -2059,7 +2060,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
 
     const glimmers = within(await screen.findByRole('region', { name: 'Glimmers' }));
     expect(screen.queryByRole('region', { name: 'Level 0' })).toBeNull();
@@ -3747,8 +3748,11 @@ describe('the rules library', () => {
     expect(world.tables.packs).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: 'Save to your library' }));
-    expect(await screen.findByText('River Rules was added to your library.')).toBeTruthy();
+    // The import's card in place of the toast (FX2-15); the new row reads "New, version 0.1" until the card is closed.
+    expect(await screen.findByRole('heading', { name: 'River Rules is in your library.' })).toBeTruthy();
     expect(await screen.findByText('1 race, 2 items')).toBeTruthy();
+    expect(screen.getByText('New, version 0.1')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByText(/Not used by a campaign, version 0\.1, updated/)).toBeTruthy();
     expect(world.tables.library_entries).toHaveLength(3);
   });
@@ -3803,7 +3807,7 @@ describe('the rules library', () => {
     await openLibrary(user);
     await user.upload(screen.getByLabelText('Import a file'), packJson('0.1', [{ id: 'rope-50ft', name: 'Rope, 50 ft', slots: 1 }, { id: 'lantern', name: 'Lantern' }]));
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
-    await screen.findByText('River Rules was added to your library.');
+    await screen.findByRole('heading', { name: 'River Rules is in your library.' });
 
     await user.upload(
       screen.getByLabelText('Update River Rules from a file'),
@@ -3877,7 +3881,7 @@ describe('the rules library', () => {
     expect(screen.getByText('1 item, 1 stat block.')).toBeTruthy();
     expect(screen.getByText(`item "Rope, 50 ft": "wt" isn't a key ${BRAND.appName} knows; it was left out.`)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save to your library' }));
-    expect(await screen.findByText('Table gear was added to your library.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Table gear is in your library.' })).toBeTruthy();
     expect(world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-lurker')?.data).toMatchObject({ hp: '3d8', hpAverage: 13, fields: { AC: '6' } });
   });
 });
@@ -5358,7 +5362,7 @@ describe('the Pack tab (M4 step 4)', () => {
     packWorld('coin');
     const user = openApp();
     await openPack(user);
-    expect(screen.getByRole('button', { name: 'Unhurried' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Unhurried,/ })).toBeTruthy();
     expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
     expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
 
@@ -5390,7 +5394,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
     const banner = await screen.findByText('Wren is now Loaded');
     expect(banner.className).toBe('pack__banner pack__banner--warn');
-    expect(screen.getByRole('button', { name: 'Loaded' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Loaded,/ })).toBeTruthy();
   });
 
   it('Drop on a stack asks how many, from the whole stack; the item closes after and the toast offers Undo (B23, B24)', async () => {
@@ -5455,6 +5459,25 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Chalk')).toMatchObject({ container_line_id: 'line-sack' }));
   });
 
+  // Purpose (P7b ⚑4, Francis: A): a move into a container or back to carried that the database refuses (here, the line
+  // changed since the screen read it) says ruling 1's sentence once the answer is in, and the line stays where it was.
+  it.each([
+    ['into a container', null, /^Sack/, 'Put in Sack'],
+    ['back to carried', 'line-sack', /^Carried/, 'Carry it'],
+  ])('a refused move %s says ruling 1’s sentence', async (_name, inside, where, verb) => {
+    const { wren, line } = packWorld('coin');
+    line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
+    line(wren, 'Chalk', { id: 'line-chalk', container_line_id: inside });
+    const user = openApp();
+    await openPack(user);
+    // Someone changes the chalk after the screen read it.
+    world.tables.inventory_lines.find((l) => l.id === 'line-chalk')!.version = 7;
+    await user.click(screen.getByRole('button', { name: /^Chalk/ }));
+    await moveTo(user, 'Chalk', where, verb);
+    expect(await screen.findByText('Someone changed this first.')).toBeTruthy();
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-chalk')).toMatchObject({ container_line_id: inside });
+  });
+
   it("a container's explanation is one tap away, behind an ⓘ", async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
@@ -5496,6 +5519,31 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(second.getByText('Drop everything in the Satchel?')).toBeTruthy();
     await user.click(second.getByRole('button', { name: 'Drop all' }));
     await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Pebble')).toBe(false));
+  });
+
+  // Purpose (FX3-15, #849): Undo on "Emptied …: 2 things dropped" puts back what that Empty dropped, both things, in
+  // the container: it looks on the row the Empty answered, not one the screen picked.
+  it('Undo after Drop all puts back everything the Empty dropped', async () => {
+    const { wren, line } = packWorld('coin');
+    line(wren, 'Satchel', { id: 'line-satchel', item_data: { container: { capacityCoin: 100 } } });
+    line(wren, 'Pebble', { container_line_id: 'line-satchel' });
+    line(wren, 'Flint', { container_line_id: 'line-satchel' });
+    const user = openApp();
+    await openPack(user);
+    await user.click(screen.getByRole('button', { name: /^Satchel/ }));
+    await user.click(screen.getByRole('button', { name: 'Empty…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Empty the Satchel' }));
+    await user.click(dialog.getByRole('button', { name: 'Drop all…' }));
+    await user.click(dialog.getByRole('button', { name: 'Drop all' }));
+    expect(await screen.findByText('Emptied Satchel: 2 things dropped')).toBeTruthy();
+    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => ['Pebble', 'Flint'].includes(String(l.name)))).toHaveLength(0));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() =>
+      expect(world.tables.inventory_lines.filter((l) => ['Pebble', 'Flint'].includes(String(l.name))).map((l) => [l.name, l.container_line_id])).toEqual([
+        ['Pebble', 'line-satchel'],
+        ['Flint', 'line-satchel'],
+      ]),
+    );
   });
 
   // Purpose: a container whose name starts with "The" is not called "the The …" on its Empty sheet (withThe, #50).
@@ -5663,9 +5711,9 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     expect(screen.getByText('8 of 14 slots')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Laden' }));
-    const burden = screen.getByRole('dialog', { name: 'Burden' });
-    expect(within(within(burden).getByRole('region', { name: 'Burden by slots' })).getByRole('row', { name: /^Straining/ }).textContent).toBe('Straining14 slots');
+    await user.click(screen.getByRole('button', { name: /^Encumbrance: Laden,/ }));
+    const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
+    expect(within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getByRole('row', { name: /^Straining/ }).textContent).toBe('Straining14 slots');
     // Each level is said once, in the table: its effect is not listed under it (fb-3, approved with this fix 2026-11-21).
     expect(burden.querySelectorAll('.book-line')).toHaveLength(0);
     expect(burden.textContent).not.toContain('Crawling');
@@ -5680,11 +5728,11 @@ describe('the Pack tab (M4 step 4)', () => {
     line(wren, 'Bedroll', { slots: 6 });
     const user = openApp();
     await openPack(user);
-    const tier = screen.getByRole('button', { name: 'Laden' });
+    const tier = screen.getByRole('button', { name: /^Encumbrance: Laden,/ });
     await user.click(tier);
-    const burden = screen.getByRole('dialog', { name: 'Burden' });
+    const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(burden).getByText('Laden: 8 of 14 slots.')).toBeTruthy();
-    const rows = within(within(burden).getByRole('region', { name: 'Burden by slots' })).getAllByRole('row').slice(1);
+    const rows = within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getAllByRole('row').slice(1);
     expect(rows.map((r) => r.textContent)).toEqual(['Light6 slots', 'Laden, yours10 slots', 'Straining14 slots']);
     // Each level is said once, in the table: no effect line under it, and the limit, already in the first line and the
     // table, is not said again (fb-3; approved from the built screen with this fix, 2026-11-21).
@@ -5692,7 +5740,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(within(burden).getByText('From your setting: Fen Rules')).toBeTruthy();
     expect(document.querySelector('.pack__explain')).toBeNull();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Burden' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
     expect(document.activeElement).toBe(tier);
   });
 
@@ -5702,8 +5750,9 @@ describe('the Pack tab (M4 step 4)', () => {
     line(wren, 'Rope');
     let user = openApp();
     await openPack(user);
-    expect(screen.getByRole('button', { name: 'Move 70 ft' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Pearls.*Treasure.*3 coins’ weight, counted/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Encumbrance: Move 70 ft,/ })).toBeTruthy();
+    // The weight at the right of the name's line, heard after the name, then the row's line (pir-1).
+    expect(screen.getByRole('button', { name: /Pearls.*3 coins’ weight, counted.*Treasure/ })).toBeTruthy();
     // Open the first time on a device (ruled 2026-10-26).
     expect(screen.getByRole('button', { name: /^Rope/ })).toBeTruthy();
     expect(fold('Gear').open).toBe(true);
@@ -5819,31 +5868,24 @@ describe('the Pack tab (M4 step 4)', () => {
   // Purpose: when the pack can't be read again while the stash's screen is open (a reload that fails), the screen goes
   // back to the pack, so the bar never reads "Party stash" over something that isn't the stash (automatic review of #66,
   // nit 2, picked by Francis 2026-11-26).
-  it('a failed read while the stash is open goes back to the pack: the bar no longer reads "Party stash" (K11)', async () => {
+  it('a refused read while the stash is open empties the screen: the bar no longer reads "Party stash" (K11, pst-5)', async () => {
     const { line } = packWorld('coin');
     line(null, 'Silver ewer', { weight_coin: 30 });
     const user = openApp();
     await openPack(user);
     await openStash(user);
     expect(document.querySelector('.top-row__title')!.textContent).toBe('Party stash');
-    const from = world.db.from.bind(world.db);
-    // The stash's place can't be read: the pack's read fails as a whole.
-    const failed = () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
-    const failing = () => {
-      const query: Record<string, unknown> = { then: (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => failed().then(ok, bad), maybeSingle: failed, single: failed };
-      for (const step of ['eq', 'neq', 'in', 'order']) query[step] = () => query;
-      return query;
-    };
-    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
-      const query = from(table as never) as unknown as { select: (c: string) => unknown };
-      if (table === 'locations') query.select = failing;
-      return query;
-    }) as typeof world.db.from);
+    // The pack's read fails as a whole: on a player's own Pack, on the campaign store (perf P5, #729), its read is
+    // refused (a read with no answer keeps the last content, pst-4; a refused one empties it, pst-5).
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
+      name === 'pack_for_players' ? Promise.resolve({ data: { refused: true }, error: null }) : rpc(name, args)) as never);
     try {
       // Coming back to the app reads everything again.
       window.dispatchEvent(new Event('focus'));
-      expect(await screen.findByText('Couldn’t open the pack. Check your connection and try again.')).toBeTruthy();
-      await waitFor(() => expect(document.querySelector('.top-row__title')?.textContent).toBe('Wren’s pack'));
+      // A refused read empties the screen (pst-5, P8): its bar names nothing.
+      expect(await screen.findByText('You can no longer see this.')).toBeTruthy();
+      expect(document.querySelector('.top-row__title')).toBeNull();
       expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
     } finally {
       vi.restoreAllMocks();

@@ -248,7 +248,7 @@ describe("a forced march's Undo by the player who marched (fm-1)", () => {
     expect([row.total, row.spent, row.forced, row.pending]).toEqual([7, 6, 1, null]);
     expect(await placeOf(t)).toBe('The Sunken Causeway');
     // The toast's Undo finds the player's own line (the newest travel.forceMarch they made and can read).
-    const mine = await latestChange(asDb(world.playerA), t.campaignId, 'travel.forceMarch', world.playerA.id);
+    const mine = await latestChange(asDb(world.playerA), t.campaignId, 'travel.forceMarch', world.playerA.id, null);
     expect(mine).not.toBeNull();
     // Moss's player is in the group: reads the line, can't undo it (asked of the database itself).
     expect(await linesOf(world.playerB, t, row.id)).toContain('travel.forceMarch');

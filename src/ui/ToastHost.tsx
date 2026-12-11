@@ -29,17 +29,19 @@ type Show = (toast: ToastRequest) => void;
  * For a waiting word ("Checking for a new version…", AppUpdate.tsx) and its answer, acting only on that toast by its
  * id: `show` shows it and gives back its id; `take` takes it down if it is still showing; `replace` puts the answer in
  * its place, or shows the answer if no toast is showing, and drops it if another toast has taken over (never knocking
- * out another toast's Undo).
+ * out another toast's Undo). `turn` is a tap's refusal (pst-1, perf P7b): in its toast's place while that toast shows,
+ * else a fresh toast, whatever shows (the toast that said the tap has gone; the refusal is not dropped).
  */
 interface Swap {
   show: (toast: ToastRequest) => number;
   take: (id: number) => void;
   replace: (id: number, toast: ToastRequest) => void;
+  turn: (id: number, toast: ToastRequest) => void;
 }
 
 const ToastContext = createContext<Show>(() => undefined);
 const ToastShowing = createContext(false);
-const ToastSwap = createContext<Swap>({ show: () => 0, take: () => undefined, replace: () => undefined });
+const ToastSwap = createContext<Swap>({ show: () => 0, take: () => undefined, replace: () => undefined, turn: () => undefined });
 
 /** Shows a toast: past tense, what moved ("Dropped 3 torches"), and Undo where it can be undone. */
 export function useToast(): Show {
@@ -52,8 +54,23 @@ export function useToast(): Show {
  */
 export function BookToasts({ children }: { children: ReactNode }) {
   const show = useContext(ToastContext);
+  const swap = useContext(ToastSwap);
   const inBook = useCallback<Show>((toast) => show({ ...toast, book: true }), [show]);
-  return <ToastContext.Provider value={inBook}>{children}</ToastContext.Provider>;
+  // A tap's toast and its turn (useToastSwap) in the book's faces too.
+  const swapInBook = useMemo<Swap>(
+    () => ({
+      show: (toast) => swap.show({ ...toast, book: true }),
+      take: swap.take,
+      replace: (id, toast) => swap.replace(id, { ...toast, book: true }),
+      turn: (id, toast) => swap.turn(id, { ...toast, book: true }),
+    }),
+    [swap],
+  );
+  return (
+    <ToastContext.Provider value={inBook}>
+      <ToastSwap.Provider value={swapInBook}>{children}</ToastSwap.Provider>
+    </ToastContext.Provider>
+  );
 }
 
 /** Whether a toast is on screen now: a notice that waits its turn (the new version's, AppUpdate.tsx) never covers one. */
@@ -141,9 +158,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
   // pop-up is the sheet from the foot, the toast sits just above the sheet's top edge, so it never covers a row or the
   // foot. The sheet gives up the toast's height at its top (`--toast-above-height`, parts.css), so a sheet at full height
   // never pushes the toast over its title or ✕ (Home Two's audit of #50, finding 1); it keeps that room until it closes,
-  // so it doesn't jump back when the toast goes. A Side sheet that asks for it by name (`data-toast-above="side"`: the
-  // Imported panel, fxl-11 and fxl-12; page 67, 67-19 A) is the whole screen on a phone: it gives up the same room at its
-  // top, so the toast stands above it too. Elsewhere, and on a tablet, the screen's foot.
+  // so it doesn't jump back when the toast goes. Elsewhere, and on a tablet, the screen's foot (over the dimmed page,
+  // under the centred card).
   const host = useRef<HTMLDivElement>(null);
   const [lift, setLift] = useState<{ top: number; height: number } | null>(null);
   useLayoutEffect(() => {
@@ -151,7 +167,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
     const place = () => {
       const open = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
       const card = open[open.length - 1];
-      const asks = card?.classList.contains('dialog--sheet') ? '[data-toast-above]' : card?.classList.contains('dialog--side') ? '[data-toast-above="side"]' : null;
+      const asks = card?.classList.contains('dialog--sheet') ? '[data-toast-above]' : null;
       const above = card && asks && window.innerWidth < SHEET_PHONE && card.querySelector(asks);
       const height = above ? (host.current?.firstElementChild?.getBoundingClientRect().height ?? 0) : 0;
       if (above) card.style.setProperty('--toast-above-height', `${Math.ceil(height)}px`);
@@ -168,6 +184,44 @@ export function ToastHost({ children }: { children: ReactNode }) {
       window.removeEventListener('resize', place);
     };
   }, [current]);
+  // A screen's one accent button that asks for it (`data-toast-clear`: the Pack's Add item, #807; frame 71-A4) is never
+  // covered: where the toast in its own place would stand over that button, it stands just above it instead. Read at
+  // the toast's own place each time (the rise taken off first), on a scroll, a resize or a change of the page. With a
+  // pop-up open, only a button inside the top one counts: the page behind it keeps its boxes, and the toast over a
+  // pop-up stays at the screen's foot (docs/06, Toast).
+  const [clearTop, setClearTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!current) return;
+    const place = () => {
+      const toast = host.current?.firstElementChild;
+      if (!host.current || !toast || host.current.classList.contains('toast-host--lifted')) return setClearTop(null);
+      host.current.classList.remove('toast-host--clear');
+      host.current.style.removeProperty('--toast-clear-top');
+      const at = toast.getBoundingClientRect();
+      const open = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      const top = open[open.length - 1];
+      const under = [...document.querySelectorAll<HTMLElement>('[data-toast-clear]')]
+        .filter((button) => !top || top.contains(button))
+        .map((button) => button.getBoundingClientRect())
+        .filter((b) => b.height > 0 && b.top < at.bottom && b.bottom > at.top && b.left < at.right && b.right > at.left);
+      const next = under.length > 0 ? Math.floor(Math.min(...under.map((b) => b.top))) : null;
+      if (next !== null) {
+        host.current.style.setProperty('--toast-clear-top', `${next}px`);
+        host.current.classList.add('toast-host--clear');
+      }
+      setClearTop(next);
+    };
+    place();
+    const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(place) : null;
+    watch?.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      watch?.disconnect();
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [current, lift]);
   const swap = useMemo<Swap>(
     () => ({
       show,
@@ -176,6 +230,11 @@ export function ToastHost({ children }: { children: ReactNode }) {
         lastId.current += 1;
         const next = { ...toast, id: lastId.current };
         setCurrent((showing) => (showing === null || showing.id === id ? next : showing));
+      },
+      // One place for a toast: in place and fresh are the same here (a new id, so the error toast keeps its whole time).
+      turn: (_id, toast) => {
+        lastId.current += 1;
+        setCurrent({ ...toast, id: lastId.current });
       },
     }),
     [show],
@@ -188,8 +247,14 @@ export function ToastHost({ children }: { children: ReactNode }) {
       {current && (
         <div
           ref={host}
-          className={`toast-host${lift ? ' toast-host--lifted' : ''}${current.book ? ' book-faces' : ''}`}
-          style={lift ? ({ '--toast-lift-top': `${lift.top}px`, '--toast-height': `${lift.height}px` } as CSSProperties) : undefined}
+          className={`toast-host${lift ? ' toast-host--lifted' : ''}${!lift && clearTop !== null ? ' toast-host--clear' : ''}${current.book ? ' book-faces' : ''}`}
+          style={
+            lift
+              ? ({ '--toast-lift-top': `${lift.top}px`, '--toast-height': `${lift.height}px` } as CSSProperties)
+              : clearTop !== null
+                ? ({ '--toast-clear-top': `${clearTop}px` } as CSSProperties)
+                : undefined
+          }
         >
           <Toast
             key={current.id}

@@ -365,6 +365,17 @@ describe('the workflow uses the plan', () => {
     expect(workflow).toContain('node scripts/ci-jobs.mjs');
   });
 
+  // Retro of the creation entry format loop, finding 3: a labelled run that starts after the head moved on cancels
+  // itself in a job of its own, before any shard starts; only that job may cancel, so only it holds actions: write.
+  it('cancels a labelled run whose commit is no longer the head', () => {
+    const stale = /\n {2}stale-label:\n[\s\S]*?\n {2}# Works out what/.exec(workflow)?.[0] ?? '';
+    expect(stale).toContain("if: github.event_name == 'pull_request' && github.event.action == 'labeled'");
+    expect(stale).toContain('[ "$now" != "$HEAD" ]');
+    expect(stale).toContain('actions/runs/$GITHUB_RUN_ID/cancel');
+    expect(stale).toContain('actions: write');
+    expect(workflow.split('actions: write').length - 1).toBe(1);
+  });
+
   // Docs-only pull requests never take the ready label: their "docs" answer still comes from scripts/docs-only.mjs,
   // and that answer makes layout skip (green) rather than wait.
   it('decides docs-only with scripts/docs-only.mjs, so docs-only changes merge without the label', () => {
@@ -573,7 +584,27 @@ describe('the workflow uses the plan', () => {
     const images = [...workflow.matchAll(/image: mcr\.microsoft\.com\/playwright:v([^\s-]+)-(\w+)/g)];
     expect(images.map(([, v, base]) => `${v}-${base}`)).toEqual([`${version}-noble`]);
     expect(workflow).not.toContain('install-deps');
-    expect(workflow).not.toContain('playwright install');
+    // Only the layout shards must do without an install; the request counter's step in database shard 1 installs
+    // Chromium itself (ticket #722), so look at the layout shards' part of the file.
+    const layoutShards = workflow.slice(workflow.indexOf('\n  layout-shard:'), workflow.indexOf('\n  layout:'));
+    expect(layoutShards.length).toBeGreaterThan(1000);
+    expect(layoutShards).not.toContain('playwright install');
+  });
+
+  // The request counter's gate (ticket #722, Francis 6 Dec): it runs in database shard 1 only, after that shard's
+  // database tests, and shards 2 and 3 skip a pull request that changes only screen files.
+  it('runs the request counter in database shard 1 only, after its database tests', () => {
+    const shard = workflow.slice(workflow.indexOf('\n  database-shard:'), workflow.indexOf('\n  database:'));
+    const tests = shard.indexOf('npm run test:db -- --shard=');
+    const install = shard.indexOf('playwright install --with-deps chromium');
+    const count = shard.indexOf('npm run perf:count');
+    expect(tests).toBeGreaterThan(0);
+    expect(install).toBeGreaterThan(tests);
+    expect(count).toBeGreaterThan(install);
+    expect(shard.match(/npm run perf:count/g)).toHaveLength(1);
+    expect(shard.match(/if: matrix\.shard == 1/g)).toHaveLength(2);
+    expect(shard).toContain("\n    if: needs.changes.outputs.database_plan == 'run'\n");
+    expect(shard).toContain("shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3]') }}");
   });
 });
 
@@ -621,14 +652,19 @@ describe('which machine runs the jobs', () => {
   // A label that isn't "review" (ready, preview) must not cancel a review that is running. Such a label also starts
   // the Review workflow, and its run then skips. In the review's own group it cancelled the review first: 16 of the
   // last 40 review runs were cancelled and 4 finished (found 2026-11-10). A run that will skip gets a group of its own.
-  it("doesn't let a label other than review cancel a running review", () => {
+  // Since the retro of fixes loop 2 (choice B), "ready" reviews too, so it joins "review" on the run side.
+  it("doesn't let a label other than review or ready cancel a running review", () => {
     const review = read('review');
-    const reviews = "(github.event.action != 'labeled' || github.event.label.name == 'review')";
+    const reviews =
+      "(github.event.action != 'labeled' || github.event.label.name == 'review' || github.event.label.name == 'ready')";
     // The group's name ends in "run" for an event that reviews and in "skip" for a label that doesn't.
     expect(review).toContain(`group: review-\${{ github.event.pull_request.number }}-\${{ ${reviews} && 'run' || 'skip' }}`);
     expect(review).toMatch(/\n {2}cancel-in-progress: true\n/);
-    // The job skips on such a label by the very same condition, so the group and the job can't drift apart.
-    expect(review).toContain(`github.actor != 'dependabot[bot]' && ${reviews}`);
+    // The jobs review on a label only when it is one of the same two, so the group and the jobs can't drift apart.
+    const flat = review.replace(/\s+/g, ' ');
+    expect(flat).toContain("github.event.action == 'labeled' && github.event.label.name == 'ready'");
+    expect(flat).toContain("github.event.action == 'labeled' && github.event.label.name == 'review'");
+    expect(flat.match(/github\.event\.label\.name == '(?!review'|ready')/g)).toBeNull();
   });
 });
 

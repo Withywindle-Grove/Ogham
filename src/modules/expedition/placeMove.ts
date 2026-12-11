@@ -4,7 +4,8 @@
 // place, the clock, the lights and whatever the clock's move ended or used up. The clock's side of it is Advance
 // by…'s own (lights burn down, status timers end, the open rest flows' answers apply when sent). The GM only; the
 // party's own group (no split party in this cut). The app sends what the GM picked (the place, the way's `by` and
-// `name`, its turns); the database reads no route. No screen here: the Move on sheet (piece b) calls this.
+// `name`, its turns); the database reads no route, but a lock's (EB8: the route a Yes leaves open must have one). No
+// screen here: the Move on sheet (piece b) calls this; Open the way (EB8) is here too.
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { toClock, type Clock } from './play.ts';
@@ -29,6 +30,16 @@ export interface MoveOnInput {
   way?: WayTaken | null;
   /** As Advance by…: the open rest flows' answers to apply with the move. */
   rest?: Json | null;
+  /**
+   * A crossing into an Area played another way (EB7, elb-2 C): the method's id, changed in the same request after the
+   * clock has moved, so the move's one Undo puts the method back too. The app decides the crossing; only the id is sent.
+   */
+  method?: string | null;
+  /**
+   * A locked way the GM let them through (EB8, elb-6 A): the route's pack id, recorded open for the campaign in the same
+   * request, so the move's one Undo locks it again; `label` is the lock's name for the line ("the strongroom door").
+   */
+  opens?: { route: string; label: string | null } | null;
 }
 
 /** Move on's answer: the new visit's row id, how many pieces came back shown (0: a first visit), and the clock. */
@@ -51,6 +62,8 @@ export const moveOn = defineCommand({
   log: 'simple',
   target: (input: MoveOnInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // The group's new visit (FX3-15, #938), as Where now?'s.
+  wrote: (_input, moved: MovedOn) => (moved.id ? { table: 'group_places', id: moved.id } : null),
   run: async (db, _user, input): Promise<CommandResult<MovedOn>> => {
     if (!Number.isInteger(input.turns) || input.turns < 1 || !Number.isInteger(input.seconds) || input.seconds < 1) {
       return failed('A move takes a whole number of turns, 1 or more.');
@@ -66,6 +79,8 @@ export const moveOn = defineCommand({
       ...(by ? { way_by: by } : {}),
       ...(name ? { way_name: name } : {}),
       ...(input.rest ? { rest: input.rest } : {}),
+      ...(input.method?.trim() ? { mode_id: input.method.trim() } : {}),
+      ...(input.opens?.route.trim() ? { open_route: input.opens.route.trim(), ...(input.opens.label?.trim() ? { open_label: input.opens.label.trim() } : {}) } : {}),
     });
     if (error) return fromError(error);
     const made = isRecord(data) ? data : null;
@@ -76,5 +91,35 @@ export const moveOn = defineCommand({
   },
 });
 
+/** What the GM opens with "Open the way" (EB8, elb-7 A): a way of an adventure pack that waits for an event. */
+export interface OpenWayInput {
+  campaignId: string;
+  /** The adventure pack the route is in, and the route's own id in it. */
+  packId: string;
+  route: string;
+  /** Where the way leads, as the GM's row names it ("5. The Reed Gate"), for the line. */
+  label: string;
+}
+
+/**
+ * Open the way (way.open; elb-7 A): a way with `onlyAfter` opens for the campaign, the players' ways on gain it, and
+ * Undo closes it again. The GM's alone; the database checks the route waits to be opened.
+ */
+export const openWay = defineCommand({
+  name: 'way.open',
+  log: 'simple',
+  target: (input: OpenWayInput) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  wrote: (_input, opened: { id: string }) => ({ table: 'way_states', id: opened.id }),
+  run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
+    const label = input.label.trim();
+    const { data, error } = await db.rpc('open_way', { campaign: input.campaignId, pack: input.packId, route: input.route, ...(label ? { label } : {}) });
+    if (error) return fromError(error);
+    const made = isRecord(data) ? data : null;
+    if (!made || typeof made.id !== 'string') return fromError({ code: '42501', message: '' });
+    return ok({ id: made.id });
+  },
+});
+
 /** Registered by the expedition module (index.ts), beside PLACE_COMMANDS. */
-export const PLACE_MOVE_COMMANDS = [moveOn] as const;
+export const PLACE_MOVE_COMMANDS = [moveOn, openWay] as const;

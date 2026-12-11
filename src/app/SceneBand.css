@@ -64,6 +64,23 @@
   line-height: var(--line-body);
 }
 
+/* The GM's "Session 4." (FX2-14; page 72, 72-G2): a quiet link, underlined in the accent as "Set the date" is, 44 px
+   tall; the line's own small capitals and colour. */
+.scene-band__over-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+
 /* While the date is unset the line is the tap (st-2): underlined words, 44 px tall. */
 .scene-band__date-line--tap {
   column-gap: 0;
@@ -552,6 +569,11 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* The waiting tag after the GM's advance (DC4, pst-2; 80-C2): whole, after the small line, which gives way. */
+.scene-fact__sub .sync-tag {
+  flex: none;
 }
 
 /* Due (st-1): the warm edge and ground, its small line in ink and bold. */

@@ -22,6 +22,8 @@ Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so th
 
 Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
 
+**In this repo, a green tip first:** for a pushed branch (a loop's integration branch, a pull request's head), run `npm run tip:green -- <branch>`. Exit 1 (red) or 2 (still running): stop, and report it to the driver; no review starts on a tip CI has not passed, since a red one goes to a fresh worker first. Exit 3: report that the checks could not be read (retro of fixes loop 3, finding 2: the review ran on a tip whose `database` check had been red for 3 hours, and spent an Important finding on it).
+
 ### 2. Identify the spec source
 
 Look for the originating spec, in this order:
@@ -60,6 +62,10 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 **In this repo (local change):** spawn each sub-agent as the `reviewer` agent, never as a general agent (a general agent runs on a smaller model here). The Standards sub-agent also runs passes 1 (Bugs) and 2 (Rules) of `REVIEW.md`, and reports them under `## Bugs and rules` before `## Standards`; the word limit below does not apply to that part. The Spec sub-agent is pass 3 of `REVIEW.md`, with the spec in place of the plan.
 
 Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
+
+**Every sub-agent prompt in this repo also carries two lines** (retro of the reader faults loop, finding 5: a pass cut off by the usage limit handed back nothing, and the review waited about 10 hours for a full re-run):
+- "You have a budget of about 100 tool calls. Near it, stop and hand back what you have, with a list of what you did not reach."
+- "Before you call a database test or a layout check 'not run', read the tip's check runs (`gh api repos/<owner>/<repo>/commits/<sha>/check-runs`) or the files the brief names: CI runs them." Where the reviewer has no `gh`, give it the check runs as a file.
 
 **Standards sub-agent prompt** should include:
 

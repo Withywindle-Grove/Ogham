@@ -7,8 +7,8 @@
 //      "Got it".
 //   3. The same pop-up opened anywhere else keeps the Sheet's own heading: the book's pop-ups are the Player tab's.
 //   4. A figure's pop-up (the breakdown sheet) is a pop-up to read wherever it opens, the full sheet's page too.
-//   5. The red heading reads on the pop-up's ground at the figures page M2 measured: 5.35 to 1 in light, 5.26 to 1 in
-//      dark (both over 4.5).
+//   5. The red heading reads on the pop-up's ground at the figures measured: 5.35 to 1 in light (page M2), 6.10 to 1
+//      in dark (the rose brick, cef-11, page 70; both over 4.5).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -95,10 +95,10 @@ describe('the book format of the Player tab’s pop-ups', () => {
     expect(pop.querySelector('.dialog__head .dialog__figure')?.textContent).toBe('16');
   });
 
-  it('the red heading reads on the pop-up’s ground: 5.35 to 1 in light, 5.26 to 1 in dark', () => {
+  it('the red heading reads on the pop-up’s ground: 5.35 to 1 in light, 6.10 to 1 in dark', () => {
     const light = colours('light');
     const dark = colours('dark');
     expect(contrast(light['book-label']!, light.popup!)).toBeCloseTo(5.35, 2);
-    expect(contrast(dark['book-label']!, dark.popup!)).toBeCloseTo(5.26, 2);
+    expect(contrast(dark['book-label']!, dark.popup!)).toBeCloseTo(6.1, 2);
   });
 });

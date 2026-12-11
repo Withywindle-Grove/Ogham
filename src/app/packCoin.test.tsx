@@ -363,6 +363,27 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await waitFor(async () => expect((await coinRow()).textContent).toBe('30 herons'));
   });
 
+  // Purpose (#711): the toast's Undo reverses the give on Wren's purse, not the GM's later give of the same kind to Moss.
+  it('Undo on Wren’s give leaves a later give of the same kind to Moss', async () => {
+    await coinWorld({ wren: { heron: 30 }, moss: { heron: 5 } });
+    const user = await openAsGm();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Give coin…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '40');
+    await user.click(within(sheet()).getByRole('button', { name: 'Give Wren 40 herons' }));
+    expect(await screen.findByText('You gave Wren 40 herons')).toBeTruthy();
+    // Meanwhile the GM gives Moss coin too (another screen, the same kind of change), after Wren's.
+    const { runCommand } = await import('../core/commands.ts');
+    const { createAppRegistry } = await import('./commandRegistry.ts');
+    const { addCoin } = await import('../modules/inventory/purse.ts');
+    const toMoss = { campaignId: campaign, actorId: moss, locationId: null, ownerUserId: tess, archived: false };
+    expect(await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' } }, addCoin, { to: toMoss, coins: { heron: 7 } })).toMatchObject({ ok: true });
+    expect(purseOf(moss)).toEqual({ heron: 12 });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
+    expect(purseOf(moss)).toEqual({ heron: 12 });
+  });
+
   it('takes: "Take 10 herons", the toast "You took 10 herons from Wren" (⚑ 11), a log line, and Undo puts it back', async () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openAsGm();
@@ -433,7 +454,12 @@ describe('hidden means hidden, and coin weighs nothing', () => {
     expect((await coinRow()).textContent).toBe('7 crowns');
     expect(document.body.textContent).not.toMatch(/30 herons/);
     expect(asked.every((id) => id === moss)).toBe(true);
-    expect(asked).toContain(moss);
+    // On the campaign store (perf P5, #729) the Pack asks by no character: its one read of the coin carries every purse
+    // the read rule gives her, Moss's and never Wren's.
+    const { data } = await world.db.rpc('pack_for_players', { campaign });
+    const purses = (data as { parts: { purses: { actor_id: string | null }[] } }).parts.purses.map((p) => p.actor_id);
+    expect(purses).toContain(moss);
+    expect(purses).not.toContain(wren);
   });
 
   it('the database sends a player no other living character’s purse, whatever the Pack asks', async () => {
@@ -737,5 +763,157 @@ describe('a name ending in s takes the mark alone (Home Two audit of #50, findin
     await screen.findByRole('region', { name: 'Party stash' });
     const room = screen.getByRole('region', { name: 'Lantern Wardens’ room' });
     expect(within(room).getByRole('heading', { name: 'Lantern Wardens’ room' })).toBeTruthy();
+  });
+});
+
+describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)', () => {
+  /** Holds the database's answer to the next spend until the test lets it go. */
+  function holdSpend() {
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    const sent: string[] = [];
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      if (name !== 'purse_spend') return rpc(name, args);
+      sent.push(name);
+      // The real request, with its headers and signal, sent once the gate opens.
+      const real = rpc(name, args) as PromiseLike<unknown> & { setHeader: (k: string, v: string) => unknown; abortSignal?: (s: AbortSignal) => unknown };
+      const builder = {
+        setHeader: (key: string, value: string) => (real.setHeader(key, value), builder),
+        abortSignal: (signal: AbortSignal) => (real.abortSignal?.(signal), builder),
+        then: (done: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => gate.then(() => real).then(done, fail),
+      };
+      return builder;
+    }) as never);
+    return { release, sent };
+  }
+
+  // Purpose (⚑ 16, sitting B): on the store, a typed amount over what she has is still refused under its row in the
+  // sheet, the sheet stays, nothing is sent and no toast shows; only the database's refusal becomes the error toast.
+  it('keeps the inline alert for the typed amount, sends nothing and shows no toast', async () => {
+    await coinWorld({ wren: { heron: 30 } });
+    const user = await openPack();
+    const held = holdSpend();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '45');
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend 45 herons' }));
+    expect(within(sheet()).getByRole('alert').textContent).toBe('Wren has 30 herons.');
+    expect(held.sent).toEqual([]);
+    expect(document.querySelector('.toast')).toBeNull();
+  });
+
+  // Purpose: the spend shows before the database answers: the sheet shuts, the line drops and the toast with Undo shows
+  // at once; after a second still waiting, the dashed "waiting" tag stands after the coin (pst-2); saved, it goes.
+  it('shows the spend at once, the waiting tag after a second, and nothing more once saved', async () => {
+    await coinWorld({ wren: { heron: 30 } });
+    const user = await openPack();
+    const held = holdSpend();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '4');
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend 4 herons' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Wren spent 4 herons')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    await waitFor(async () => expect((await coinRow()).querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('26 herons'));
+    expect((await coinRow()).querySelector('.sync-tag')).toBeNull();
+    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag--waiting')!.textContent).toBe('waiting'), { timeout: 2000 });
+    expect((await coinRow()).getAttribute('aria-label')).toBe('Coin: 26 herons, waiting');
+    held.release();
+    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 26 }));
+    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag')).toBeNull());
+    expect((await coinRow()).querySelector('.value-return')).toBeNull();
+  });
+
+  // Purpose (pst-1, pst-8; ⚑ 1 of P7b, C): refused because the purse holds less by then, the coin comes back with the
+  // fade, and the toast turns into the error toast saying so and what it holds now, with no Undo and no Try again.
+  it('turns the toast into "Someone changed this first. It’s 8 herons now." and brings the coin back with the fade', async () => {
+    await coinWorld({ wren: { heron: 30 } });
+    const user = await openPack();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '12');
+    // Spent elsewhere meanwhile: the database holds 8, the screen still 30.
+    purseOf(wren).heron = 8;
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend 12 herons' }));
+    const refusal = await screen.findByRole('alert');
+    expect(refusal.textContent).toBe("Someone changed this first. It's 8 herons now.");
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    const line = await coinRow();
+    expect(line.querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons');
+    expect(line.querySelector('.value-return')).toBeTruthy();
+    expect(purseOf(wren)).toEqual({ heron: 8 });
+    // The fade is once: the coin line drawn again later (after the stash's screen) does not fade again.
+    await user.click(screen.getByRole('button', { name: /^Party stash/ }));
+    await screen.findByRole('region', { name: 'Party stash' });
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    expect((await coinRow()).querySelector('.value-return')).toBeNull();
+  });
+});
+
+describe('a give shown at once on the store (DC7, #892)', () => {
+  /** Holds the database's answer to the next give until the test lets it go. */
+  function holdGive() {
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      if (name !== 'purse_give') return rpc(name, args);
+      const real = rpc(name, args) as PromiseLike<unknown> & { setHeader: (k: string, v: string) => unknown; abortSignal?: (s: AbortSignal) => unknown };
+      const builder = {
+        setHeader: (key: string, value: string) => (real.setHeader(key, value), builder),
+        abortSignal: (signal: AbortSignal) => (real.abortSignal?.(signal), builder),
+        then: (done: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => gate.then(() => real).then(done, fail),
+      };
+      return builder;
+    }) as never);
+    return { release };
+  }
+
+  // Purpose: Put in shows before the database answers: the sheet shuts, the coin line drops and the toast with Undo
+  // shows at once, with the waiting tag after a second; saved, the purse holds it; Undo then puts it back.
+  it('shuts the sheet, drops the coin line and shows the toast before the answer; Undo puts the coin back', async () => {
+    await coinWorld({ wren: { heron: 30 } });
+    const user = await openPack();
+    const held = holdGive();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
+    await user.click(within(sheet()).getByRole('radio', { name: 'Party stash' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Put in 10 herons' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Wren put 10 herons in the stash')).toBeTruthy();
+    await waitFor(async () => expect((await coinRow()).querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('20 herons'));
+    expect(purseOf(wren)).toEqual({ heron: 30 });
+    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag--waiting')).toBeTruthy(), { timeout: 2000 });
+    held.release();
+    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 20 }));
+    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await coinRow()).querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons'));
+    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
+    expect(world.tables.purses.find((p) => p.location_id !== null)!.coins).toEqual({});
+  });
+
+  // Purpose (pst-1, pst-8): a give refused because the purse holds less by then brings the coin back with the fade, and
+  // the toast turns into the error toast with what it holds now, with no Undo.
+  it('turns the toast into "Someone changed this first. It’s 8 herons now." and brings the coin back with the fade', async () => {
+    await coinWorld({ wren: { heron: 30 } });
+    const user = await openPack();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '12');
+    await user.click(within(sheet()).getByRole('radio', { name: 'Moss' }));
+    purseOf(wren).heron = 8;
+    await user.click(within(sheet()).getByRole('button', { name: 'Give Moss 12 herons' }));
+    const refusal = await screen.findByRole('alert');
+    expect(refusal.textContent).toBe("Someone changed this first. It's 8 herons now.");
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    const line = await coinRow();
+    expect(line.querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons');
+    expect(line.querySelector('.value-return')).toBeTruthy();
+    expect(purseOf(moss)).toEqual({});
   });
 });

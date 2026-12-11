@@ -10,7 +10,7 @@ import { useEffect, useId, useState } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { readClock } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
@@ -31,8 +31,9 @@ import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { useOneAtATime } from './useOneAtATime.ts';
 import { StockChance } from './TownRequestCards.tsx';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import './StockTable.css';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** An item as the table opens its entry. */
 interface Entry {
@@ -49,6 +50,8 @@ interface StockRead {
   things: (StockThing & { entry: Entry | null })[];
   day: number;
   lines: StockLine[];
+  /** The setting's rules sets, lowest first: an opened item reads its qualities' words from them (FX2-8). */
+  rulesSets: readonly Record<string, unknown>[];
 }
 
 /** The title bar's words for a setting's shop, which names no goods list (the pack's shop gives its own name). */
@@ -72,11 +75,11 @@ async function readStock(db: Db, user: CurrentUser, campaignId: string, shop: St
   const items = entriesInPlay(setting.items);
   const things = packShop
     ? packShop.lines.map((line) => {
-        const entry = items.find((e) => e.packEntryId === line.itemId) ?? null;
+        const entry = entryByRef(items, 'item', line.itemId) ?? null;
         return { itemId: line.itemId, name: entry?.name ?? line.itemId, price: priceText(line.price) || priceText(entry?.data.value), availability: line.availability ?? entry?.data.availability, entry };
       })
     : items.filter(forSale).map((entry) => ({ itemId: entry.packEntryId, name: entry.name, price: priceText(entry.data.value), availability: entry.data.availability, entry }));
-  return { listName: packShop?.name || SETTING_LIST, things, day, lines };
+  return { listName: packShop?.name || SETTING_LIST, things, day, lines, rulesSets: setting.rulesSets };
 }
 
 export interface StockTableProps {
@@ -118,8 +121,9 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   // One change at a time: a second flip before the first lands is ignored.
   const once = useOneAtATime();
   const again = () => setVersion((n) => n + 1);
-  const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaignId, type));
+  /** Undoes this person's newest change of a kind on the stock row its command answered (#711, FX3-15): this thing at this shop. */
+  const undoNewest = async (type: string, on: ChangeTarget | null) => {
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaignId, type, row), on));
     again();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -150,7 +154,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       const done = await runCommand(registry, db, user, setStock, { campaignId, serviceId: shop.stockKey, itemId: row.itemId, day, answer });
       if (!done.ok) return show({ text: done.message, error: true });
       again();
-      show({ text: `${row.name}: ${answer === 'in' ? 'in stock today' : 'not in stock today'}`, onUndo: () => void undoNewest(setStock.name) });
+      show({ text: `${row.name}: ${answer === 'in' ? 'in stock today' : 'not in stock today'}`, onUndo: () => void undoNewest(setStock.name, answeredRow(done)) });
     });
 
   const reset = () =>
@@ -160,7 +164,8 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       const done = await runCommand(registry, db, user, resetStock, { campaignId, serviceId: shop.stockKey, day, itemIds });
       if (!done.ok) return show({ text: done.message, error: true });
       again();
-      show({ text: `Stock reset: ${itemIds.length} ${itemIds.length === 1 ? 'thing' : 'things'} back on “?”`, onUndo: () => void undoNewest(resetStock.name) });
+      // The row the reset answered it put back on "?" (#711, FX3-15): Undo takes back this shop's reset, not another's.
+      show({ text: `Stock reset: ${itemIds.length} ${itemIds.length === 1 ? 'thing' : 'things'} back on “?”`, onUndo: () => void undoNewest(resetStock.name, answeredRow(done)) });
     });
 
   const cells = (row: StockRow) => {
@@ -190,6 +195,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
   }
 
   const opened = reading?.entry ?? null;
+  const sold = reading ? availabilityLines(reading.availability) : [];
   return (
     <div className="stock-table__wrap">
       {form.long && (
@@ -218,16 +224,18 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
       {opened && reading && (
         // The entry opened from the sheet keeps its own form (a pop-up, not placed in the sheet).
         <SheetScope.Provider value={false}>
-          <ItemEntry item={opened} cost={reading.price || undefined} extra={<AvailabilityLines availability={reading.availability} />} links={links} onClose={() => setReading(null)} />
+          <ItemEntry item={opened} rulesSets={read.rulesSets} cost={reading.price || undefined} extra={sold.length > 0 ? <Lines lines={sold} kv /> : undefined} links={links} onClose={() => setReading(null)} />
         </SheetScope.Provider>
       )}
     </div>
   );
 }
 
-/** Where the thing is sold and its rarity, in its entry (TW8b): the lines the row never shows. */
-function AvailabilityLines({ availability }: { availability: unknown }) {
+/**
+ * Where the thing is sold and its rarity, in its entry (TW8b): the lines the row never shows. None when it says
+ * nothing, so the entry passes no part and says "nothing more" (cef-9; review of PR 713, nit 2).
+ */
+function availabilityLines(availability: unknown): { label: string; value: string }[] {
   // An availability in words (tac-6) is said as it is written.
-  const lines = typeof availability === 'string' && availability.trim() ? [{ label: 'Sold in', value: availability.trim() }] : availabilityEntryLines(availability);
-  return lines.length > 0 ? <Lines lines={lines} kv /> : null;
+  return typeof availability === 'string' && availability.trim() ? [{ label: 'Sold in', value: availability.trim() }] : availabilityEntryLines(availability);
 }

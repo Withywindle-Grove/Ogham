@@ -2,7 +2,7 @@
 // Every setting, creature, person, table and number here is invented.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { distanceOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
+import { distanceAfter, distanceModeOf, distanceOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
 import { pointToPoint, readMode, FALLBACK_MODES, type Mode } from './modes.ts';
 
 const fenSteps = [
@@ -101,6 +101,15 @@ describe('the encounter sequence a campaign shows', () => {
     expect(actions.kind === 'actions' && actions.reaction?.table).toEqual({ id: 'fen-moods', name: 'Moods in the fen' });
   });
 
+  // Purpose (#905, arch2-7): a step naming its table by an id the table had before (its `replaces`) still reads that
+  // table, not the first reaction table found by its use.
+  it("reads the step's own table renamed since, by its old id", () => {
+    const other: EncounterTable = { packEntryId: 'zine-moods', name: 'Zine moods', data: { die: 'd6', uses: ['encounters.reaction'], rows: [{ min: 1, max: 6, result: 'Grumpy' }] } };
+    const renamed: EncounterTable = { ...moods, packEntryId: 'fen-moods-2', data: { ...moods.data, replaces: ['fen-moods'] } };
+    const actions = read({ tables: [other, renamed] }).find((s) => s.kind === 'actions')!;
+    expect(actions.kind === 'actions' && actions.reaction?.table).toEqual({ id: 'fen-moods-2', name: 'Moods in the fen' });
+  });
+
   // Purpose: the actions step returns the modifier column it names, and none when it names none (SB-6).
   it("returns the actions step's modifier column, or none", () => {
     const named = read().find((s) => s.kind === 'actions')!;
@@ -191,6 +200,88 @@ describe("the distance's unit and numbers", () => {
     expect(readDistanceRoll('1d6')).toEqual({ count: 1, sides: 6, multiplier: 1, average: 3 });
     expect(readDistanceRoll('3d4*5')!.average).toBe(37);
     expect(readDistanceRoll('1d6 * 3')).toEqual({ count: 1, sides: 6, multiplier: 3, average: 10 });
+  });
+});
+
+describe('the distance when someone is surprised (es-1, ES1)', () => {
+  const wary = (roll: Record<string, unknown> = { distanceRollSurprised: '1d6 * 5' }) => readMode({ id: 'creep', step: { value: 1, unit: 'turn' }, distanceUnit: 'feet', distanceRoll: '1d8 * 10', ...roll })!;
+
+  // Purpose: the mode reader keeps the second roll exactly as the pack wrote it, beside the first.
+  it('keeps distanceRollSurprised as written', () => {
+    expect(wary()).toMatchObject({ distanceRoll: '1d8 * 10', distanceRollSurprised: '1d6 * 5' });
+    expect(wary({ distanceRollSurprised: ' 2d6+4 ' }).distanceRollSurprised).toBe('2d6+4');
+    expect(wary({ distanceRollSurprised: undefined })).not.toHaveProperty('distanceRollSurprised');
+  });
+
+  // Purpose: when the party, the other side or both are surprised, the field opens at the surprised roll's average and steps by its multiplier, flagged as that roll.
+  it("opens at the surprised roll's numbers when anyone is surprised", () => {
+    for (const surprise of ['party', 'others', 'both'] as const)
+      expect(distanceAfter(distanceOf(wary()), surprise), surprise).toEqual({ unit: 'feet', average: 17, step: 5, surprisedRoll: true });
+  });
+
+  // Purpose: with nobody surprised, or no surprise answer in this run, the numbers are the normal roll's, as built.
+  it('keeps the normal roll with Neither or no surprise answer', () => {
+    for (const surprise of ['neither', null] as const)
+      expect(distanceAfter(distanceOf(wary()), surprise), String(surprise)).toEqual({ unit: 'feet', average: 45, step: 10, surprisedRoll: false });
+  });
+
+  // Purpose: with no surprised roll, or one the app can't read, a surprise changes nothing: the numbers are as built.
+  it('keeps the normal roll when the surprised roll is missing or unreadable', () => {
+    for (const roll of [{}, { distanceRollSurprised: '2d6+4' }, { distanceRollSurprised: 'close' }, { distanceRollSurprised: '1d4 * 0' }])
+      expect(distanceAfter(distanceOf(wary(roll)), 'party'), JSON.stringify(roll)).toEqual({ unit: 'feet', average: 45, step: 10, surprisedRoll: false });
+  });
+
+  // Purpose: a readable surprised roll on a mode whose normal roll is missing still gives the surprised numbers, and Neither then opens empty, as built.
+  it('reads the surprised roll even without a normal one', () => {
+    const only = readMode({ id: 'm', step: { value: 1, unit: 'day' }, distanceRollSurprised: '1d6 * 10' })!;
+    expect(distanceAfter(distanceOf(only), 'both')).toEqual({ unit: 'yards', average: 35, step: 10, surprisedRoll: true });
+    expect(distanceAfter(distanceOf(only), 'neither')).toEqual({ unit: 'yards', average: null, step: 1, surprisedRoll: false });
+  });
+
+  // Purpose: the distance step the sheets read carries the surprised roll's numbers, so the sheet can open at them once the run's surprise answer is known.
+  it("carries the surprised roll's numbers on the distance step", () => {
+    const step = read({ mode: wary() }).find((s) => s.kind === 'distance');
+    expect(step?.kind === 'distance' && step.distance).toEqual({ unit: 'feet', average: 45, step: 10, whenSurprised: { average: 17, step: 5 } });
+  });
+});
+
+describe("the distance's unit from the Area, at Point to point (EB3)", () => {
+  const trudging = readMode({ id: 'trudge', name: 'Trudging', step: { value: 1, unit: 'day' }, distanceUnit: 'yards', distanceRoll: '2d6 * 10' })!;
+  const townDay = readMode({ id: 'town', name: 'About town', step: { value: 1, unit: 'partOfDay' }, distanceUnit: 'paces' })!;
+  const modes = [creeping, trudging];
+  const p2p = pointToPoint(modes);
+  const unitAt = (area: Parameters<typeof distanceModeOf>[1], from: readonly Mode[] = modes, mode: Mode = p2p) => distanceOf(distanceModeOf(mode, area, from));
+
+  // Purpose: a cellar (a `dungeon` Area) played point to point reads the setting's turn-by-turn way: its unit and roll.
+  it("reads a dungeon Area by the setting's turn-by-turn way", () => {
+    expect(unitAt({ mode: 'dungeon' })).toEqual({ unit: 'feet', average: 45, step: 10 });
+  });
+
+  // Purpose: a moor (any other Area) played point to point reads the setting's longer way, yards and its roll.
+  it("reads any other Area by the setting's longer way", () => {
+    expect(unitAt({ mode: 'pointToPoint' })).toEqual({ unit: 'yards', average: 70, step: 10 });
+    expect(unitAt({ mode: 'settlement' })).toEqual({ unit: 'yards', average: 70, step: 10 });
+    expect(unitAt({ mode: null })).toEqual({ unit: 'yards', average: 70, step: 10 });
+  });
+
+  // Purpose: the mode the pack marks for an Area's kind wins (EB1's function), and a town's part of the day is never the longer way.
+  it("follows the pack's mark, and passes over a town's way", () => {
+    const marked = readMode({ id: 'wade', name: 'Wading', step: { value: 1, unit: 'hour' }, distanceUnit: 'paces', forArea: 'pointToPoint' })!;
+    expect(unitAt({ mode: 'pointToPoint' }, [creeping, trudging, marked]).unit).toBe('paces');
+    expect(unitAt({ mode: 'pointToPoint' }, [creeping, townDay, trudging]).unit).toBe('yards');
+  });
+
+  // Purpose: with no such way in the setting, or no Area, point to point reads as built (feet, the field empty).
+  it('keeps point to point as built with no such way or no Area', () => {
+    expect(unitAt({ mode: 'dungeon' }, [roaming], pointToPoint([roaming]))).toEqual({ unit: 'feet', average: null, step: 1 });
+    expect(unitAt({ mode: 'pointToPoint' }, [creeping], pointToPoint([creeping]))).toEqual({ unit: 'feet', average: null, step: 1 });
+    expect(unitAt(null)).toEqual({ unit: 'feet', average: null, step: 1 });
+  });
+
+  // Purpose: where the expedition plays a setting's own mode, the Area changes nothing.
+  it("leaves a setting's own mode as built", () => {
+    expect(unitAt({ mode: 'pointToPoint' }, modes, creeping)).toEqual({ unit: 'feet', average: 45, step: 10 });
+    expect(unitAt({ mode: 'dungeon' }, modes, trudging)).toEqual({ unit: 'yards', average: 70, step: 10 });
   });
 });
 

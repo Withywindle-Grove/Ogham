@@ -15,11 +15,11 @@ import type { Choices } from '../modules/library/options.ts';
 import { stepSeconds, weatherNow } from '../modules/expedition/procedure.ts';
 import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type WeatherTags } from '../modules/expedition/travel.ts';
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
-import { loadWeather } from '../modules/expedition/weatherPlay.ts';
+import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
-import { choicesInPlay, type CampaignSetting } from './campaignSetting.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { speedOf, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad } from '../modules/inventory/packView.ts';
@@ -61,7 +61,7 @@ export const terrainOf = (mode: Pick<Mode, 'terrain'>, id: string | null | undef
 
 /**
  * A traveller's speed from the load line the database keeps for them (carrier_loads.tier): in coin and slot modes the
- * tier's label, read as the first whole number in that tier's movement; in armour mode the line is "Move " and the
+ * tier's label as the pack wrote it (`rawLabel` when renamed), read as the first whole number in that tier's movement; in armour mode the line is "Move " and the
  * armour row's movement (private.load_tier_words), read as its first whole number, the same number `speedOf` gives
  * for that load (m5b-engine-reconcile §2.6). Null when the campaign tracks no load, the tier has no movement, or the
  * line has no number ("Over the limit"): the budget then asks the GM.
@@ -73,7 +73,10 @@ export function speedFromTier(rules: EncumbranceRules, mode: EncumbranceMode, ti
     return moved ? Number(moved[1]) : null;
   }
   const tiers = mode === 'coin' ? rules.coin?.tiers : mode === 'slot' ? rules.slot?.tiers : undefined;
-  const found = tiers?.find((t) => t.label === tier)?.movement?.match(/\d+/);
+  // The database's word is the label as the pack wrote it, before `nameLevels` renamed it (#764); a word that matches no
+  // such label is read as the level's name.
+  const level = tiers?.find((t) => (t.rawLabel ?? t.label) === tier) ?? tiers?.find((t) => t.label === tier);
+  const found = level?.movement?.match(/\d+/);
   return found ? Number(found[0]) : null;
 }
 
@@ -128,6 +131,11 @@ export async function loadTravelView(
   members: GroupOf,
   marchers: readonly Marcher[],
   viewer?: { userId: string; gm: boolean },
+  /**
+   * A player's own Scene on the campaign store (perf P3a): the expedition's travel rows, lost groups, weather, load tiers
+   * and town switches as read there, so none of them is read here. The pack bands' inventory is still read here.
+   */
+  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches },
 ): Promise<TravelView | null> {
   const { expedition, clock } = scene;
   if (!expedition || !clock) return null;
@@ -142,15 +150,17 @@ export async function loadTravelView(
   const months = monthsOf(setting.calendar);
   const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
   const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
-  const now = weatherNow({ rules: exploration, mode, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: choicesInPlay(setting), season: date?.season ?? null } });
+  const now = weatherNow({ rules: exploration, mode, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
   const ids = marchers.map((m) => m.id);
-  const [rows, lost, weather, loads, switches] = await Promise.all([
-    loadTravelGroups(db, campaignId, expedition.id),
-    loadLost(db, campaignId, expedition.id),
-    now ? loadWeather(db, expedition.id, now.period) : Promise.resolve(null),
-    loadLoadTiers(db, ids),
-    loadTownSwitches(db, campaignId),
-  ]);
+  const [rows, lost, weather, loads, switches] = stored
+    ? [stored.travel, stored.lost, now ? (stored.weather.find((w) => w.period === now.period) ?? null) : null, new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches]
+    : await Promise.all([
+        loadTravelGroups(db, campaignId, expedition.id),
+        loadLost(db, campaignId, expedition.id),
+        now ? loadWeather(db, expedition.id, now.period) : Promise.resolve(null),
+        loadLoadTiers(db, ids),
+        loadTownSwitches(db, campaignId),
+      ]);
   if (!rows || !lost || weather === undefined) return null;
   const tierOf = loads;
   const encumbranceMode = encumbranceModeOf(settings);
@@ -180,7 +190,7 @@ export async function loadTravelView(
     gettingLost: gettingLostOf(settings),
     units,
     season: date?.season ?? null,
-    choices: choicesInPlay(setting),
+    choices: settledChoices(setting),
     switches: switches ?? SWITCHES_OFF,
     party,
   };

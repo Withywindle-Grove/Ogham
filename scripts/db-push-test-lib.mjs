@@ -33,7 +33,9 @@ export function remoteOnlyVersions(listOutput) {
       .map((m) => String(m.remote));
   }
   const rows = listOutput.split(/\r?\n/).filter((line) => line.includes('|'));
-  const cells = (line) => line.split('|').map((cell) => cell.trim());
+  // The CLI may wrap each value in backticks, an empty one included (` `; seen 2026-12-06 on the PC: every held
+  // version was missed, and the CLI's push then refused).
+  const cells = (line) => line.split('|').map((cell) => cell.replaceAll('`', '').trim());
   const header = rows.findIndex((line) => {
     const [first, second] = cells(line);
     return first === 'Local' && second === 'Remote';
@@ -43,6 +45,8 @@ export function remoteOnlyVersions(listOutput) {
   for (const line of rows.slice(header + 1)) {
     const [local = '', remote = ''] = cells(line);
     if (/^-+$/.test(local) || /^-+$/.test(remote)) continue;
+    // A value that is neither empty nor a version means a format this can't read: stop instead of pushing blind.
+    if (![local, remote].every((value) => value === '' || /^\d{14}$/.test(value))) throw new Error(`could not read the migration list (the row "${line.trim()}").`);
     if (local === '' && /^\d{14}$/.test(remote)) versions.push(remote);
   }
   return versions;
@@ -143,6 +147,8 @@ export async function lookThenPush({ dbUrl, held, work, yes, ask, run = runCli, 
     if (look.status !== 0) throw new Error('the dry run failed: applied nothing.');
     pending = pendingFromDryRun(look.stdout ?? '');
   } catch (error) {
+    // The CLI says why it refused on stdout (the JSON output's place); without it the person sees no reason.
+    if (look.status !== 0) io.stderr(look.stdout ?? '');
     io.stderr(look.stderr ?? '');
     io.error(`db:push:test stopped: ${error.message}`);
     return 1;

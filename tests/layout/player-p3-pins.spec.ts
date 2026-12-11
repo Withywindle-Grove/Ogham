@@ -74,11 +74,11 @@ for (const scheme of ['light', 'dark'] as const) {
         // The block's own pop-up: it is last, so Move up and no Move down; a tap moves it first, the pop-up still open.
         await list(page).locator('.pinned-box--block').getByRole('button', { name: /^Steady flame/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Steady flame' });
-        await expect(sheet.getByRole('button', { name: 'Move down' })).toHaveCount(0);
-        const up = sheet.getByRole('button', { name: 'Move up' });
+        await expect(sheet.getByRole('button', { name: 'Move Steady flame down in At hand' })).toHaveCount(0);
+        const up = sheet.getByRole('button', { name: 'Move Steady flame up in At hand' });
         expect((await up.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
         await up.click();
-        await expect(sheet.getByRole('button', { name: 'Move down' })).toBeVisible();
+        await expect(sheet.getByRole('button', { name: 'Move Steady flame down in At hand' })).toBeVisible();
         await expect(list(page).locator('.pinned-box').first()).toHaveClass(/pinned-box--block/);
         expect(await layoutProblems(page)).toEqual([]);
       });

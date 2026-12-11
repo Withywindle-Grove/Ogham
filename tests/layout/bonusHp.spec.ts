@@ -45,7 +45,7 @@ async function openBarkHide(page: Page) {
   // Opened once on this device, it stays open on the next visit.
   if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  const tap = details.getByRole('button', { name: /^Bark hide.*: open its entry$/ });
+  const tap = details.getByRole('button', { name: /: Bark hide.*\. Open$/ });
   await tap.scrollIntoViewIfNeeded();
   await tap.click();
   const entry = page.getByRole('dialog', { name: 'Bark hide' });

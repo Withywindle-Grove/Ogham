@@ -1,10 +1,10 @@
 // Use a charge, wherever it appears (At hand's row, the light's row, the item's sheet): one way to spend it, say so and
 // take it back (finding 9 of frame 47-3, ruled "A" by Francis, 28 Nov 2026: a toast with Undo everywhere).
 import { aUnit, chargeUnitOf } from '../core/chargeUnit.ts';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { undoRunResult } from './undoWords.ts';
+import { keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { seemsSpent, useCharge } from '../modules/inventory/charges.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { shownName } from '../modules/inventory/packView.ts';
@@ -54,9 +54,10 @@ export function useSpendCharge({
   gmHere: boolean;
 }): () => void {
   const toast = useToast();
-  const undo = () =>
+  // On the row the use answered (FX3-15, #849): the line, or its secret row for hidden charges.
+  const undo = (on: ChangeTarget | null) => () =>
     void run(async () => {
-      return undoRunResult(await undoLatest(registry, db, user, campaign.id, useCharge.name));
+      return undoRunResult(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, useCharge.name, row), on));
     });
   return () => {
     if (busy) return;
@@ -64,10 +65,11 @@ export function useSpendCharge({
     if (!line.chargesHidden && (line.chargesLeft ?? 0) <= 0) return onNote(noneLeftWords(line));
     void (async () => {
       const ref = { id: line.id, carrier, version: line.version };
-      const done = await run(() => runCommand(registry, db, user, useCharge, { line: ref, hidden: line.chargesHidden }));
+      const used = keepingRow(() => runCommand(registry, db, user, useCharge, { line: ref, hidden: line.chargesHidden }));
+      const done = await run(used.write);
       if (!done) return;
       const spent = line.chargesHidden && !gmHere && (await seemsSpent(db, line.id));
-      toast({ text: chargeUsedWords(line, spent), onUndo: undo });
+      toast({ text: chargeUsedWords(line, spent), onUndo: undo(used.row()) });
     })();
   };
 }

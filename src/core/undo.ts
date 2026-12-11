@@ -6,7 +6,9 @@
 // of brings back what's left, and says how much was used (5b, ruled 2026-10-26). A thing that joined a same-name stack
 // (Q2, sw-4) comes back off it the same way, the stack never going below what it had; a whole line a move merged in
 // is made again (sw-9).
-import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
+import { showUndo, whenQueueEmpty, type StoreChange } from './commandQueue.ts';
+import { dropUndo, undoGone } from './tapUndo.ts';
+import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type ChangeTarget, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
 import type { Db } from './supabase.ts';
 
 /**
@@ -102,6 +104,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // The encounter loop (EN2): a card made at a place, each step's answer (Back uses the same Undo), and a due check
   // dismissed (G-225); each marked undone, never removed.
   'encounter.meet', 'encounter.surprise', 'encounter.distance', 'encounter.initiative', 'encounter.reaction', 'check.dismiss',
+  // EB8 (elb-7 A): Open the way makes the way's state row (Undo marks it undone, and the way closes again). A lock's
+  // Yes makes its row inside place.moveOn, listed above.
+  'way.open',
 ];
 
 /**
@@ -131,13 +136,17 @@ export function isJoin(type: string, event: { before: unknown; after: unknown })
   return (type === 'inventory.add' || type === UNDOABLE_SPLIT) && was !== null && now !== null && now > was;
 }
 
+/** The one row a change is on (commands.ts, where a command answers it). */
+export type { ChangeTarget } from './commands.ts';
+
 /**
  * The newest change of a kind this person made in the campaign ("inventory.remove"): what a toast's Undo undoes
- * (B23, ruled 2026-10-25; the same Undo as the log, with the same rules). Null when there's none to find.
+ * (B23, ruled 2026-10-25; the same Undo as the log, with the same rules). Null when there's none to find. `on`: only a
+ * change to that one row (#711), so Undo on Wren's row never reaches Ash's. Required: a caller that means any row
+ * passes `null` and says why at the call.
  */
-export async function latestChange(db: Db, campaignId: string, type: string, userId: string): Promise<string | null> {
-  // Any target: the newest of the kind is what this asks for.
-  const found = await findLatestChange(db, campaignId, type, userId, null);
+export async function latestChange(db: Db, campaignId: string, type: string, userId: string, on: ChangeTarget | null): Promise<string | null> {
+  const found = await findLatestChange(db, campaignId, type, userId, on);
   return found.kind === 'found' ? found.eventId : null;
 }
 
@@ -147,15 +156,29 @@ export async function latestChange(db: Db, campaignId: string, type: string, use
  */
 export type LatestChange = { kind: 'found'; eventId: string } | { kind: 'nothing' } | { kind: 'couldNotCheck'; message: string };
 
-export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string, on: { table: string; id: string } | null): Promise<LatestChange> {
+/**
+ * Which of a row's changes is this toast's (#847, FX3-14): a row that holds several things at once (a town's list of
+ * places) says, from a change's logged fields, whether the change touched this one. The newest that did is undone; a
+ * newer change of another thing on the row stays, and the database's own rules then answer (refused while the row has
+ * changed since, as the log's Undo of that line is).
+ */
+export type ChangeOfOwn = (change: { before: unknown; after: unknown }) => boolean;
+
+/** How far back `which` looks among this person's changes of a kind to the row (a toast's Undo is of a recent one). */
+const OWN_CHANGE_LOOK_BACK = 50;
+
+export async function findLatestChange(db: Db, campaignId: string, type: string, userId: string, on: ChangeTarget | null, which?: ChangeOfOwn): Promise<LatestChange> {
   // `on`: only a change to that one row (a character's HP box undoes its own character's change, not the newest of
   // the kind this person made to anyone; review of #651, finding 4). Required, so each caller says which row its change
   // is on, or `null` with its reason where any row is meant (retro of #651, item 3).
-  let query = db.from('events').select('id').eq('campaign_id', campaignId).eq('type', type).eq('actor_user_id', userId);
+  let query = db.from('events').select(which ? 'id, before, after' : 'id').eq('campaign_id', campaignId).eq('type', type).eq('actor_user_id', userId);
   if (on) query = query.eq('target_table', on.table).eq('target_id', on.id);
-  const { data, error } = await query.order('seq', { ascending: false }).limit(1);
+  const { data, error } = await query.order('seq', { ascending: false }).limit(which ? OWN_CHANGE_LOOK_BACK : 1);
   if (error) return { kind: 'couldNotCheck', message: error.message };
-  const newest = data?.[0];
+  // The columns are picked at run time (`which` adds before and after), so the client's types can't name them: the
+  // rows are read as the select asked for them.
+  const rows = (data ?? []) as unknown as { id: string; before?: unknown; after?: unknown }[];
+  const newest = which ? rows.find((row) => which({ before: row.before ?? null, after: row.after ?? null })) : rows[0];
   return newest ? { kind: 'found', eventId: newest.id } : { kind: 'nothing' };
 }
 
@@ -171,37 +194,58 @@ export type UndoLatest =
 /**
  * A toast's Undo (arch1-4): finds this person's newest change of a kind in the campaign and undoes it through
  * `runCommand` and `undoChange`, as the log's Undo does. It shows nothing and refreshes nothing: the screen does both.
- * The registry and the database come from the caller, as for `runCommand` (hard rule 6).
+ * The registry and the database come from the caller, as for `runCommand` (hard rule 6). `on` (#711): the row the
+ * toast's change was on, so Undo on one row leaves another row's change of the same kind (the encounter run's Back,
+ * review of #647 F4, is one such row). Required: `null` (the newest of the kind on any row) only with its reason at the call.
+ * `which` (#847): on a row that holds several things, only a change that touched this toast's one (`ChangeOfOwn`).
  */
-export async function undoLatest(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string): Promise<UndoLatest> {
-  // Any target: a toast's Undo of "the newest change of this kind" (arch1-4); a row's own change is undoChangeOn's.
-  const found = await findLatestChange(db, campaignId, type, user.id, null);
-  if (found.kind !== 'found') return found;
-  const result = await runCommand(registry, db, user, undoChange, { campaignId, eventId: found.eventId, authorUserId: user.id });
-  return { kind: 'undone', result };
+export async function undoLatest(
+  registry: CommandRegistry,
+  db: Db,
+  user: CurrentUser,
+  campaignId: string,
+  type: string,
+  on: ChangeTarget | null,
+  which?: ChangeOfOwn,
+  /**
+   * The Undo shown at once (DC1, #884), when the caller found it itself (`showUndo`, before a read of its own); left
+   * out, it is found here by `on`. Null: none.
+   */
+  shown?: StoreChange | null,
+): Promise<UndoLatest> {
+  // A tap shown at once is undone at once (DC1): its values go back now, before the look-up below.
+  const atOnce = shown !== undefined ? shown : on ? showUndo(db, user.id, campaignId, type, { row: on }) : null;
+  // A tap shown at once may still wait for its answer (perf P7b): the newest change is looked for once the queue is empty.
+  await whenQueueEmpty(db, campaignId);
+  // Its tap went back (refused or no answer): it changed nothing, so its Undo reaches no earlier change.
+  if (atOnce && undoGone(atOnce)) {
+    dropUndo(atOnce, null);
+    return { kind: 'nothing' };
+  }
+  const found = await findLatestChange(db, campaignId, type, user.id, on, which);
+  if (found.kind !== 'found') {
+    if (atOnce) dropUndo(atOnce, found.kind === 'nothing' ? NOTHING_TO_UNDO : found.message);
+    return found;
+  }
+  return { kind: 'undone', result: await undoEvent(registry, db, user, campaignId, found.eventId, atOnce) };
 }
 
+/** The words of an Undo that found nothing (as src/app/undoWords.ts says it), and of one whose event was not found. */
+const NOTHING_TO_UNDO = 'Nothing to undo.';
+export const COULD_NOT_UNDO = "Couldn't undo that. Check your connection and try again.";
+
 /**
- * Undo one row's own change (the encounter run's Back and its closing toast, review of #647 F4): the event of kind
- * `type` this person made on that row, undone as the log's Undo does. Not "the newest of that kind", which may be
- * another row's.
+ * Undoes this person's own event (`event.undo`), handing it the Undo shown at once (DC1), if one is. With no event
+ * (its look-up failed), or refused before it was sent, the shown values go back (src/core/tapUndo.ts, `dropUndo`).
  */
-export async function undoChangeOn(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, type: string, targetTable: string, targetId: string): Promise<UndoLatest> {
-  const { data, error } = await db
-    .from('events')
-    .select('id')
-    .eq('campaign_id', campaignId)
-    .eq('type', type)
-    .eq('actor_user_id', user.id)
-    .eq('target_table', targetTable)
-    .eq('target_id', targetId)
-    .order('seq', { ascending: false })
-    .limit(1);
-  if (error) return { kind: 'couldNotCheck', message: error.message };
-  const found = data?.[0];
-  if (!found) return { kind: 'nothing' };
-  const result = await runCommand(registry, db, user, undoChange, { campaignId, eventId: found.id, authorUserId: user.id });
-  return { kind: 'undone', result };
+export async function undoEvent(registry: CommandRegistry, db: Db, user: CurrentUser, campaignId: string, eventId: string | null, shown: StoreChange | null): Promise<CommandResult<CameBack | null>> {
+  if (!eventId) {
+    dropUndo(shown, COULD_NOT_UNDO);
+    return failed(COULD_NOT_UNDO);
+  }
+  const result = await runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: user.id, ...(shown ? { shown } : {}) });
+  dropUndo(shown, result.ok ? null : result.message);
+  return result;
 }
 
 /** What came back when a give was undone after some of it was used (5b): `left` of `of`, held by `by`. */
@@ -228,12 +272,14 @@ const asCameBack = (data: unknown): CameBack | null => {
 
 export const undoChange = defineCommand({
   name: 'event.undo',
-  target: (input: { campaignId: string; eventId: string; authorUserId: string | null }) => ({
+  target: (input: { campaignId: string; eventId: string; authorUserId: string | null; shown?: StoreChange }) => ({
     campaignId: input.campaignId,
     authorUserId: input.authorUserId,
   }),
   allowed: (user, target) =>
     isMember(user, target.campaignId) && (isGm(user, target.campaignId) || target.authorUserId === user.id),
+  // An Undo shown at once (DC1, #884): it runs as a tap of its own, kept or put back on its answer.
+  change: (input) => input.shown ?? null,
   run: async (db, _user, input): Promise<CommandResult<CameBack | null>> => {
     const { data, error } = await db.rpc('undo_request_said', { event_id: input.eventId });
     if (!error) return ok(asCameBack(data));

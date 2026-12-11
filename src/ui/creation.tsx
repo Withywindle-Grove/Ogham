@@ -30,7 +30,9 @@ import type { SetIconName } from './iconSet.ts';
 import { useToast } from './ToastHost.tsx';
 import { nameFromWords } from '../modules/library/namesakes.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
+import type { TableOf } from '../modules/expedition/placeRules.ts';
 import { RuleText } from './RuleText.tsx';
+import { entryHasMore, type EntryContent } from './entryHasMore.ts';
 import './creation.css';
 
 export interface FitPart {
@@ -603,6 +605,7 @@ export function PickRow({
   pickedSpoken,
   onPick,
   onOpen,
+  entry,
   closed,
   given = false,
   times = 0,
@@ -644,6 +647,12 @@ export function PickRow({
   onPick: () => void;
   /** The row's text: opens the entry's full rules (the same button at its foot). Left out (an alignment, with no entry), the text picks too. */
   onOpen?: () => void;
+  /**
+   * What `onOpen` opens (cef-9): an entry with nothing beyond its short line (`entryHasMore`) leaves the row with no ⓘ,
+   * its column kept empty so the names line up, and its name and lines as text, not a button; Pick picks. A closed row
+   * keeps its ⓘ: its entry says why and asks the GM. Left out: the ⓘ as ever.
+   */
+  entry?: EntryContent;
   /** Not allowed (cw-8): full contrast, no Pick button; the row's text taps through to `onOpen ?? onPick`, which explains. */
   closed?: boolean;
   /**
@@ -685,27 +694,42 @@ export function PickRow({
     </>
   );
   const hasLines = !!(blurb || price || (fit && fit.length > 0) || note || source || from);
+  // An entry with nothing more to read (cef-9): no ⓘ and nothing to open; the name and lines are text.
+  const nothingMore = !!onOpen && !!entry && !closed && !entryHasMore(entry);
   const open = onOpen ?? onPick;
   // The name's button and the Pick: Pick sits beside the name (after-test A6); a row with the takes mark (`pickedSpoken`,
   // ✓✓✓…) lets it drop under the name, at the right, only once its ticks no longer leave the name room (pick-row--takes;
   // pf-16, as #671 approved). Outside creation a long name also lets it wrap under.
   const head = (
     <>
-      {/* Without an entry the text is a second target for the same pick: hidden from a screen reader (the button names it). */}
-      <button
-        type="button"
-        className="pick-row__body"
-        onClick={open}
-        {...(onOpen ? {} : { tabIndex: -1, 'aria-hidden': true })}
-        {...(creation && hasLines && onOpen ? { 'aria-describedby': linesId } : {})}
-      >
-        <span className="pick-row__name">
-          {/* ⓘ marks a name that opens its entry (cw-11); a row with no entry has none. */}
-          {onOpen && <Icon name="info" size={20} />}
-          {name}
+      {nothingMore ? (
+        <span className="pick-row__body pick-row__body--text">
+          <span className="pick-row__name">
+            {/* The ⓘ's room kept empty (cef-9; frame 70-F4), so this name lines up with its neighbours'. */}
+            <span className="pick-row__no-info">
+              <Icon name="info" size={20} />
+            </span>
+            {name}
+          </span>
+          {!creation && lines}
         </span>
-        {!creation && lines}
-      </button>
+      ) : (
+        // Without an entry the text is a second target for the same pick: hidden from a screen reader (the button names it).
+        <button
+          type="button"
+          className="pick-row__body"
+          onClick={open}
+          {...(onOpen ? {} : { tabIndex: -1, 'aria-hidden': true })}
+          {...(creation && hasLines && onOpen ? { 'aria-describedby': linesId } : {})}
+        >
+          <span className="pick-row__name">
+            {/* ⓘ marks a name that opens its entry (cw-11); a row with no entry has none. */}
+            {onOpen && <Icon name="info" size={20} />}
+            {name}
+          </span>
+          {!creation && lines}
+        </button>
+      )}
       {given ? (
         <span className="pick-row__given">Given</span>
       ) : (
@@ -730,7 +754,7 @@ export function PickRow({
           <div className="pick-row__top">{head}</div>
           {hasLines && (
             // The lines under the row (cs-5); a tap on them is the name's tap (cs-3). The name's button is the keyboard's way.
-            <span className="pick-row__lines" id={linesId} onClick={open}>
+            <span className="pick-row__lines" id={linesId} {...(nothingMore ? {} : { onClick: open })}>
               {lines}
             </span>
           )}
@@ -748,7 +772,11 @@ export interface EntrySection {
   text?: string;
   /** The text is a warning (A4): drawn with the warning sign, bold in the warning colour. */
   warn?: boolean;
-  bullets?: { name: string; effect: string }[];
+  /**
+   * The list's items: a bold lead-in and its words; `after`, a part after the words (a trait's power's "Casts <spell>"
+   * with the spell as the Link in text: finding 6 of creation-entry-format sitting A, #706).
+   */
+  bullets?: { name: string; effect: string; after?: ReactNode }[];
   /**
    * In the book format, the bullets are a ladder of labelled lines under this one (a patron's garb and marks, a tier a
    * line; C3) rather than a list under a sub-heading.
@@ -779,7 +807,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void }) {
+function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
@@ -790,7 +818,7 @@ function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: 
       {warns.map((h) => (
         <WarningLine key={h.label}>{h.text}</WarningLine>
       ))}
-      {typeof lead === 'string' ? lead && <p className="book-paragraph">{lead}</p> : lead && <RuleText text={lead} className="rule-text--book" />}
+      {typeof lead === 'string' ? lead && <p className="book-paragraph">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} className="rule-text--book" />}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">
           {paragraph}
@@ -829,6 +857,7 @@ function BookBody({ tagline, lead, description, headings, onChip }: { tagline?: 
                 <li key={n}>
                   <b>{leadIn(b.name)}</b>
                   {b.effect ? ` ${b.effect}` : ''}
+                  {b.after}
                 </li>
               ))}
             </ul>
@@ -986,7 +1015,15 @@ export function EntryPanel({
   action,
   backIcon,
   headAction,
+  tableOf,
+  pages,
 }: {
+  /**
+   * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
+   * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
+   * The closed sign and the way back to another entry stay above them. Without it, today's entry (fx2-28, B2).
+   */
+  pages?: (foot: ReactNode) => ReactNode;
   /**
    * A button beside ✕ in the sheet's head (the Player tab's Pin star on an ability's or trait's entry, row P4 of plan
    * test-feedback-2026-11-19; euf-2, page 26's fix 1). Only as a sheet.
@@ -1050,6 +1087,12 @@ export function EntryPanel({
   closed?: { why: string; note: string; onAsk?: () => void };
   /** A part after the headings (a kit's rolled picks, each with its own Change: `RolledPicks`). */
   extra?: ReactNode;
+  /**
+   * The tables the viewer's setting holds (`tablesOf`), so a table the lead's blocks name by id (`tableRef`) draws where
+   * it stands, as in the other entry readers (ruling C on ⚑ #623, #706; pp-9); without it, or for a table the setting
+   * lacks (a GM-only one on a player's device), nothing.
+   */
+  tableOf?: TableOf;
 }) {
   // Inside creation's book type the entry reads as the book prints it (dec-10 S3; cs-4); elsewhere, as before.
   const book = useContext(BookTypeScope);
@@ -1105,8 +1148,8 @@ export function EntryPanel({
           <p className="book-paragraph">{closed.note}</p>
         </div>
       )}
-      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} />
-      {headings.length === 0 && !list?.length && !lead && !description?.length && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
+      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} tableOf={tableOf} />
+      {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {sourceWords && <p className="book-source">{`From your setting\u2019s rules: ${sourceWords}${/[.!?]$/.test(sourceWords) ? '' : '.'}`}</p>}
@@ -1125,7 +1168,31 @@ export function EntryPanel({
       {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
     </>
   );
-  const body = book ? (
+  // The spread in pages (FX2-11b): the foot's one button beside the page count, as the entry's own foot would hold it.
+  const askButton = closed?.onAsk && !onPick && (
+    <button type="button" className="button-secondary" onClick={closed.onAsk}>
+      Ask the GM to allow it
+    </button>
+  );
+  const pagedBody = pages && (
+    <>
+      {backTop && (
+        <button type="button" className="button-quiet book-back" onClick={onClose}>
+          Back to {backTop}
+        </button>
+      )}
+      {closed && (
+        <div className="entry-panel__closed">
+          <WarningLine>{closed.why}</WarningLine>
+          <p className={book ? 'book-paragraph' : 'entry-panel__lead'}>{closed.note}</p>
+        </div>
+      )}
+      {pages(pickButton || askButton || (!onPick && asSheet && footWord && !backTop ? wayOut(footWord) : null))}
+    </>
+  );
+  const body = pagedBody ? (
+    pagedBody
+  ) : book ? (
     bookBody
   ) : (
     <>
@@ -1135,13 +1202,13 @@ export function EntryPanel({
           <p className="entry-panel__lead">{closed.note}</p>
         </div>
       )}
-      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{lead}</p> : lead && <RuleText text={lead} />}
+      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
       {description?.map((paragraph, n) => (
         <p key={n} className="entry-panel__lead entry-panel__description">
           {paragraph}
         </p>
       ))}
-      {headings.length === 0 && !list?.length && !lead && !description?.length &&<p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
+      {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {headings.length > 0 && (
         <dl className="entry-panel__list">
           {headings.map((h) => (
@@ -1157,6 +1224,7 @@ export function EntryPanel({
                       <li key={n}>
                         <b>{b.name}</b>
                         {b.effect ? ` — ${b.effect}` : ''}
+                        {b.after}
                       </li>
                     ))}
                   </ul>
@@ -2133,7 +2201,9 @@ function scrollUnder(target: Element | null | undefined, strip: HTMLElement | nu
   const sheet = target.closest('.dialog');
   const scroller = sheet ?? document.scrollingElement;
   if (!scroller) return;
-  const stuckBottom = (sheet ? sheet.getBoundingClientRect().top + sheet.clientTop : 0) + strip.offsetHeight;
+  // In a pop-up the strip sticks under its head, which stays in view too (FX2-7).
+  const head = sheet?.querySelector<HTMLElement>(':scope > .dialog__head')?.offsetHeight ?? 0;
+  const stuckBottom = (sheet ? sheet.getBoundingClientRect().top + sheet.clientTop + head : 0) + strip.offsetHeight;
   scroller.scrollTop += target.getBoundingClientRect().top - stuckBottom;
 }
 

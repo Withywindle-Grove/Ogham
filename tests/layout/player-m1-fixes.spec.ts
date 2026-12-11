@@ -81,7 +81,7 @@ for (const scheme of SCHEMES) {
         expect(atHand.caps).toBe('small-caps');
         expect(atHand.transform).toBe('lowercase');
         for (const name of ['Scores', 'Saves', 'Movement', 'Abilities and traits', 'Skills', 'Languages']) {
-          const heading = await typeOf(page, `.player section[aria-label="${name}"] > h2.sheet__label, .player section[aria-label="${name}"] .rule-heading h2.sheet__label`);
+          const heading = await typeOf(page, `.player section[aria-label="${name}"] > h2.sheet__label, .player section[aria-label="${name}"] .rule-heading h2.sheet__label, .player section[aria-label="${name}"] .sheet__pair-col > h2.sheet__label`);
           expect({ name, ...heading }).toEqual({ name, ...atHand });
         }
         // Details: the words in its fold button take the heading's look.

@@ -111,10 +111,11 @@ function seed() {
 }
 
 /** The party at a place: one of the pack's, or one typed by hand. */
-async function at(where: 'harbour' | 'jetty' | 'typed') {
+async function at(where: 'harbour' | 'jetty' | 'typed' | 'bare-jetty') {
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
   const trip = started.data!.id;
-  const data = where === 'harbour' ? HARBOUR : JETTY;
+  // 'bare-jetty': the jetty made with no words for the players, so the party's place has no pieces (fx3-10).
+  const data = where === 'harbour' ? HARBOUR : where === 'bare-jetty' ? { ...JETTY, playerView: {} } : JETTY;
   const moved =
     where === 'typed'
       ? await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null })
@@ -253,7 +254,24 @@ describe('the GM’s place page', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  // Purpose (B3; p2p-10, p2p-11; page 23, LA1): the pieces stand in the book's format with no "Pieces" heading: the
+  // Purpose (#711): a piece's eye toast Undo hides that piece again, not another piece shown after it.
+  it('Undo on one piece’s show leaves a later show of another piece', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await at('jetty');
+    page(trip, row);
+    const description = wordsOf(await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` }));
+    await user.click(within(description.closest('li') as HTMLElement).getByRole('button', { name: 'Show players' }));
+    expect(await screen.findByText(/Shown to the party: Black piles/)).toBeTruthy();
+    // Meanwhile the GM shows the ring (another piece, the same kind of change), after the description.
+    const ring = world.tables.place_pieces.find((p) => String(p.body).startsWith('Green copper'))!;
+    expect(await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: { id: String(ring.id) } })).toMatchObject({ ok: true });
+    const shownIds = () => world.tables.piece_shows.filter((s) => s.shown === true && !s.undone).map((s) => s.piece_id);
+    expect(shownIds()).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(shownIds()).toEqual([ring.id]));
+  });
+
+  // Purpose (B3; p2p-10, p2p-11; page 23, LA1): the pieces stand in the book’s format with no "Pieces" heading: the
   // description once, first, the words in it that name another piece bold and underlined; each further piece led by
   // its own word in bold, a piece with none by its words alone, and no kind word anywhere; each with its bare eye. The
   // count and Hide all stand at the foot, beside "+ Piece" (hx-2: Hide all only while something is shown). No
@@ -423,6 +441,29 @@ describe('the GM’s place page', () => {
     await vi.waitFor(() => expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone)).toHaveLength(0));
   });
 
+  // Purpose (#711): the eye's toast Undo takes back its own section's share, not a later share of another section.
+  it("Undo on one section's share leaves a later share of another section", async () => {
+    const entry = world.tables.library_entries.find((e) => e.id === `entry-${HARBOUR.id}`)!;
+    entry.data = { ...HARBOUR, gm: { sections: [...HARBOUR.gm.sections, { heading: 'What the ferrymen say', text: 'The bar moves every spring.' }] } };
+    const user = userEvent.setup();
+    const { trip, row } = await at('harbour');
+    page(trip, row);
+    await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left');
+    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
+    const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
+    // Two sections show folded; the first one's fold opens to its eye.
+    await user.click(within(sheet).getByRole('button', { name: /^What everyone knows/ }));
+    await user.click(await within(sheet).findByRole('switch', { name: 'Share with the party: What everyone knows' }));
+    expect(await within(sheet).findByText('1 of 2 sections shared.')).toBeTruthy();
+    // Meanwhile the GM shares the other section (the same kind of change, another row), after the first.
+    const { setKnowledgeShare } = await import('../modules/expedition/placeKnowledge.ts');
+    expect(await runCommand(registry, world.db, gm(), setKnowledgeShare, { campaignId: campaign, group: 1, packId: 'pack-reed', entryId: HARBOUR.id, sectionAt: 1, share: true })).toMatchObject({ ok: true });
+    const shared = () => world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => Number(k.section_at));
+    expect(shared().sort()).toEqual([0, 1]);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await vi.waitFor(() => expect(shared()).toEqual([1]));
+  });
+
   // Purpose (#465; ruled A, 2026-12-03; hard rule 5): after an Update renames the place's entry, Knowledge opens the same
   // sheet, a section shared before the rename reads as shared, and the GM's tap takes it back.
   it('at a place an Update renamed, Knowledge opens the same sheet and takes back what was shared before', async () => {
@@ -534,12 +575,12 @@ describe('the GM’s place page', () => {
 });
 
 describe('the book’s text for the GM (gt-1; page 15, home B)', () => {
-  // Purpose: a place whose book gives the GM text of its own shows it as one folded row under its description, "From
-  // the book, for the GM" with the book's first line and no crossed eye (F17, Q6); a tap opens it in place with its
-  // list and boxed aside, and folds it again.
+  // Purpose: a place with no pieces whose book gives the GM text of its own shows it as one folded row under its head,
+  // "From the book, for the GM" with the book's first line and no crossed eye (F17, Q6); a tap opens it in place with
+  // its list and boxed aside, and folds it again (fx3-10: a place with no pieces keeps the book's words).
   it('folded to the first line under the description; a tap opens it in place with its list and box', async () => {
     const user = userEvent.setup();
-    const { trip, row } = await at('jetty');
+    const { trip, row } = await at('bare-jetty');
     page(trip, row);
     const fold = await screen.findByRole('button', { name: /From the book, for the GM/ });
     expect(fold.getAttribute('aria-expanded')).toBe('false');
@@ -566,6 +607,17 @@ describe('the book’s text for the GM (gt-1; page 15, home B)', () => {
     await user.click(fold);
     expect(fold.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('region', { name: 'From the book, for the GM' })).toBeNull();
+  });
+
+  // Purpose (fx3-10; page 77, 77-H1): on the jetty, whose pieces say the book's words and which leaves no stat line or
+  // item for the fold, the fold is not drawn, its words not repeated.
+  it('a place with pieces and no row left has no fold', async () => {
+    const { trip, row } = await at('jetty');
+    page(trip, row);
+    await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left');
+    await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
+    expect(screen.queryByRole('button', { name: /From the book, for the GM/ })).toBeNull();
+    expect(screen.queryByText(/The ferrymen moor here/)).toBeNull();
   });
 
   // Purpose: a place whose book gives no such text has no row at all (a part with nothing behind it is absent).

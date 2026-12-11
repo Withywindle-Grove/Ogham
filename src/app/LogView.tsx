@@ -16,6 +16,7 @@ import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '../core/undo.ts';
 import { runOfEntry, undoActivity } from '../modules/expedition/activityPlay.ts';
+import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { coinAmountIn } from '../modules/inventory/purse.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -78,7 +79,9 @@ export function LogView({
         loadLog(db, campaignId, { verbose }),
         loadLogNames(db, campaignId, user.id),
         loadNotes(db, campaignId),
-        loadParty(db, campaignId),
+        // The party, for the note form's About chips: the full log's only. The Scene's "Recently" lines never show it,
+        // so they read none (perf P3f, #759).
+        recent === undefined ? loadParty(db, campaignId) : null,
         // The setting's coin names for the purse lines (December step 6b); without them a coin shows by its key.
         loadCampaignSetting(db, user.id, campaignId).catch(() => null),
       ]).then(
@@ -87,7 +90,9 @@ export function LogView({
           // Spells by their pack id (dec-8 B): a cast's line names the spell ("cast Mire lamp for Wren"), from the setting the reader's device has.
           // A pack's people by their pack id (dec5-gaps E, dg-16): a held send's GM line names whose it was; only the GM's read has them.
           const byKind = (kind: string) => new Map((setting?.all ?? []).filter((e) => e.kind === kind).map((e) => [e.packEntryId, e.name]));
-          setNames({ ...found, coinAmount: coinAmountIn(denominationsOf(setting?.rulesSets ?? [])), spells: byKind('spell'), heldPeople: byKind('npc') });
+          // The exploration methods by id (EB7): a change of method's line names the method ("Now exploring by Wilderness.").
+          const modeNames = new Map(methodsOf(readExploration(setting?.rulesSets ?? []).modes).map((m) => [m.id, m.name]));
+          setNames({ ...found, coinAmount: coinAmountIn(denominationsOf(setting?.rulesSets ?? [])), spells: byKind('spell'), heldPeople: byKind('npc'), modeNames });
           setNotes(foundNotes ?? []);
           setParty(foundParty ?? []);
           if (!page) return setEvents('error');
@@ -107,7 +112,7 @@ export function LogView({
       stop();
       if (pending.current) clearTimeout(pending.current);
     };
-  }, [db, campaignId, user.id, verbose, version]);
+  }, [db, campaignId, user.id, verbose, version, recent]);
 
   async function older() {
     if (!Array.isArray(events) || events.length === 0) return;

@@ -29,8 +29,12 @@
 //      no log lines.
 //      The Pack's own read (`readPackFinds`) asks it so: as the GM on his own character, the mark, the log, the
 //      members and the purse are never asked for.
-//  18. Finding 3: the Pack starts its read of what is new beside its own reads, not after the inventory has come.
-import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+//  18. Finding 3: the Pack starts its read of what is new beside its own reads, not after the inventory has come; on
+//      a player's own Pack, on the campaign store (perf P5), it reads none of its own: the Player screen's, already in.
+// The local review of #819 (nit 2):
+//  19. "Got it" empties the card even when a new read landed while the mark was being written: the emptying applies
+//      to the read in hand when it runs, not the one shown at the tap.
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -44,6 +48,8 @@ import { addCoin } from '../modules/inventory/purse.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
+import { CampaignLog } from './campaignLog.tsx';
+import { ownWriteDone } from '../core/ownWrites.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -486,15 +492,18 @@ describe('The local review of #158', () => {
   it('starts the read of what is new beside the Pack’s own reads', async () => {
     await findsWorld();
     await send('Bronze ring');
-    // Hold the Pack's inventory read until the read of what is new has asked for the mark.
+    // Hold the Pack's inventory read until the read of what is new has asked for the mark. The hold starts at the Pack
+    // tab: the Player screen's host reads its characters from the campaign store (perf P3d), whose one read reads the
+    // lines too, so a hold from the start would keep the Player screen from opening.
     let release = () => {};
     const held = new Promise<void>((done) => (release = done));
+    let holding = false;
     const asked: string[] = [];
     const from = world.db.from.bind(world.db);
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
       asked.push(table);
       const query = from(table as never) as unknown as PromiseLike<unknown> & { then: PromiseLike<unknown>['then'] };
-      if (table !== 'inventory_lines') return query;
+      if (table !== 'inventory_lines' || !holding) return query;
       const then = query.then.bind(query);
       query.then = ((done: never, fail: never) => held.then(() => then(done, fail))) as never;
       return query;
@@ -503,12 +512,40 @@ describe('The local review of #158', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     const packTab = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ });
-    // Only what the Pack asks for: the Player screen's own read of the count (K19b) asked before it opened.
-    await waitFor(() => expect(asked).toContain('finds_seen'));
+    // Only what the Pack asks for: the Player screen's count (K19b) reads its mark from the campaign store (perf P3b),
+    // whose one read is already in, so it asks for no mark of its own meanwhile.
+    holding = true;
     asked.length = 0;
     await user.click(packTab);
-    await waitFor(() => expect(asked).toContain('finds_seen'));
-    release();
+    // On the campaign store (perf P5, #729) a player's own Pack reads what is new not at all: its card is the Player
+    // screen's one read of it, already in, so it shows with the store's lines and waits for no inventory read.
     expect(await screen.findByRole('heading', { name: 'New in your pack' })).toBeTruthy();
+    expect(asked).not.toContain('finds_seen');
+    release();
+  });
+});
+
+describe('The local review of #819', () => {
+  // Purpose 19 (nit 2): "Got it" empties the card even when a new read landed while the mark was being written.
+  it('"Got it" empties the read that landed during the write, not only the one shown at the tap', async () => {
+    await findsWorld();
+    await send('Bronze ring');
+    const asSam = { id: sam, roles: { [campaign]: 'player' as const } };
+    const { result } = renderHook(() => usePackFinds(world.db, asSam, campaign, { id: wren, ownerUserId: sam }), {
+      wrapper: ({ children }) => (
+        <CampaignLog db={world.db} user={asSam} campaignId={campaign}>
+          {children}
+        </CampaignLog>
+      ),
+    });
+    await waitFor(() => expect(result.current[0]?.entries).toHaveLength(1));
+    const atTap = result.current[0];
+    const seenAtTap = result.current[1];
+    // The write answers and the log reads again before "Got it" settles: the same find arrives in a new read.
+    act(() => ownWriteDone());
+    await waitFor(() => expect(result.current[0]).not.toBe(atTap));
+    expect(result.current[0]?.entries).toHaveLength(1);
+    act(() => seenAtTap());
+    expect(result.current[0]?.entries).toEqual([]);
   });
 });

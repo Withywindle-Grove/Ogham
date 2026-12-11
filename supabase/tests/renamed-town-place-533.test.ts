@@ -136,7 +136,7 @@ describe('a place in town shown before an Update renamed it (#533)', () => {
     expect((await gmList()).says).toEqual([['place:chapel-now', false]]);
     expect(await playerLines()).toEqual([]);
     expect(await playerReads('scene_town_pieces')).toEqual([]);
-    expect((await undoLatest(registry, asDb(world.gm), await gmUser(), campaignId, showTownPlace.name)).kind).toBe('undone');
+    expect((await undoLatest(registry, asDb(world.gm), await gmUser(), campaignId, showTownPlace.name, null)).kind).toBe('undone');
     expect(await playerLines()).toEqual([['place:chapel', 'A small chapel']]);
     expect(await playerReads('scene_town_pieces')).toHaveLength(1);
   });

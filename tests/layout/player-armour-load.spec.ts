@@ -53,8 +53,8 @@ for (const scheme of SCHEMES) {
     test(`the top line opens the burden's levels (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       await openPlayer(page);
-      await page.getByRole('region', { name: 'Movement' }).getByRole('button', { name: 'Carrying treasure' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Burden' });
+      await page.getByRole('region', { name: 'Movement' }).getByRole('button', { name: /^Encumbrance: Carrying treasure,/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText('Movement by armour')).toBeVisible();
     });

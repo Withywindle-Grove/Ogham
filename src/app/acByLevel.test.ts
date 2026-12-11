@@ -4,7 +4,7 @@
 // replaces it. Read through the figures the sheet, the Player tab and creation share (fromSetting.ts). Every name and
 // number is invented (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterAcBonuses, characterClassAc, characterFigures, creationAcLines, creationAcParts, withCreationAc } from './fromSetting.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { CLASS_AC_USED, type WornGear } from '../modules/characters/play.ts';

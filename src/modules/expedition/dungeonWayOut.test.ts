@@ -256,6 +256,21 @@ describe('the GM’s read', () => {
     expect(await loadWayOut(t.db, t.campaign, t.expedition)).toEqual({ kind: 'at', leadsTo: ['moor'] });
   });
 
+  // Purpose (#805's ⚑ 1, ruled A, 9 Dec 2026): the hidden shaft that waits for the GM (`onlyAfter`) is no way out
+  // while closed; once the GM opens it, the players' Scene sends it, hidden or not, so the read says AT; its Undo
+  // closes it again.
+  it('reads AT once the GM opens a hidden way out that waits for it, NOT before and after its Undo', async () => {
+    const t = await chapelWorld('ossuary');
+    const shaft = t.world.tables.library_entries.find((e) => e.pack_entry_id === 'ossuary-shaft')!;
+    shaft.data = { ...(shaft.data as Record<string, unknown>), onlyAfter: { note: 'Once the bell is rung.' } };
+    expect(await loadWayOut(t.db, t.campaign, t.expedition)).toEqual({ kind: 'not' });
+    const opened = { id: 'state-shaft', campaign_id: t.campaign, pack_id: 'pack-chapel', route_entry_id: 'ossuary-shaft', state: 'opened', label: 'The moor', undone: false };
+    t.world.tables.way_states.push(opened);
+    expect(await loadWayOut(t.db, t.campaign, t.expedition)).toEqual({ kind: 'at', leadsTo: ['moor'] });
+    opened.undone = true;
+    expect(await loadWayOut(t.db, t.campaign, t.expedition)).toEqual({ kind: 'not' });
+  });
+
   // Purpose: until something of here has been shown, the players' Scene sends no ways at all (mc-28b), so a way out
   // doesn't count yet.
   it('reads NOT while nothing of here has been shown', async () => {

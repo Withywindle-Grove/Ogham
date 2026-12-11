@@ -39,7 +39,9 @@ describe('the gallery’s Pack on the standard', () => {
     const chain = pack.getByRole('button', { name: /^Chain shirt/ });
     expect(chain.querySelector('.pack__not-allowed')!.textContent).toBe('Not allowed');
     expect(chain.querySelector('.pack__not-allowed .warning-sign')).toBeTruthy();
-    expect(chain.querySelector('.pack__not-allowed + .pack__sub')!.textContent).toBe('Worn, 200 coins');
+    // The weight sits at the right of the name's line, not in the row's line (pir-1).
+    expect(chain.querySelector('.pack__not-allowed + .pack__sub')!.textContent).toBe('Worn');
+    expect(chain.querySelector('.pack__weight')!.textContent).toBe('200 coins');
     // A fold's list ends with the ellipsis alone; "Not counted for speed" is its second line.
     const gear = screen.getByText('Gear', { selector: '.creation-fold__label' }).closest('details')!;
     expect(gear.querySelector('.creation-fold__note')!.textContent).toMatch(/…$/);
@@ -59,13 +61,14 @@ describe('the gallery’s Pack on the standard', () => {
     expect(screen.getAllByText('Put in…').length).toBeGreaterThan(0);
   });
 
-  // Purpose: the item's sheet shows its details as kv rows, the label at the left and the value at the right edge, as
-  // Weight and How many do: the Lantern's "Slot" and "Hand" (Design on #552; the app's word with a capital, fxl-5).
-  it('shows the Lantern’s Slot as a kv row', () => {
+  // Purpose (FX2-8, #749; frames 72-B4, B5): the item's sheet shows its fields as the book's labelled lines, with no
+  // raw Slot row: the Lantern's "Weight 30 coins".
+  it('shows the Lantern’s Weight as a field line, and no Slot row', () => {
     render(<PackStandardSpecimens Specimen={Specimen} />);
-    const slot = screen.getAllByText('Slot', { selector: 'dt' })[0]!;
-    expect(slot.closest('dl')!.classList.contains('rules-browser__lines--kv')).toBe(true);
-    expect(slot.nextElementSibling!.tagName).toBe('DD');
-    expect(slot.nextElementSibling!.textContent).toBe('Hand');
+    const lantern = screen.getByRole('region', { name: 'Lantern' });
+    const lines = [...lantern.querySelectorAll('.item-fields .book-line')].map((l) => l.textContent);
+    expect(lines).toContain('Weight 30 coins');
+    expect(lantern.querySelector('dt')).toBeNull();
+    expect(lantern.textContent).not.toContain('Slot');
   });
 });

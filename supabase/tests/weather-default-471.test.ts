@@ -9,7 +9,8 @@
 //   * where the option switches the weather on in the rules set, through its `byOption` (#486);
 //   * in a character's load tier, where the option changes the load tiers (#529).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { choicesInPlay, loadCampaignSetting, type CampaignSetting } from '../../src/app/campaignSetting.ts';
+import { loadCampaignSetting } from '../../src/app/campaignSetting.ts';
+import { choicesInPlay, type CampaignSetting } from '../../src/modules/library/settingInPlay.ts';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';

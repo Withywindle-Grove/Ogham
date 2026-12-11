@@ -1,6 +1,7 @@
 import { moved, SortableList } from '../ui/SortableList.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import { ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
@@ -24,7 +25,7 @@ import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homeb
 import { importPack, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions } from '../modules/library/options.ts';
 import type { EntryKind, PackEntry, ReadPack } from '../modules/library/packFile.ts';
-import { missingFromCampaign, notAttachedWords, ruleClashes, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
+import { missingFromCampaign, notAttachedWords, ruleClashes, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { metaIdOf } from './CampaignSetupSteps.tsx';
 import { entryKey, stackOrder } from '../modules/library/stack.ts';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -299,16 +300,8 @@ export function SettingRules({
   const movable = Array.isArray(attached) && attached.length > 1 && !campaign.retiredAt;
   // "New choice for <topic>" (07): each pack's choice side by side; tapping one makes it the campaign's. Only the
   // topics just added, and only while they still clash.
-  const sources: RuleSource[] = Array.isArray(attached)
-    ? withExtends(stackOrder(attached).map((link) => ({
-        packId: link.packId,
-        name: link.name,
-        shortName: link.shortName,
-        kind: link.kind,
-        rules: readOptions(entries.filter((e) => e.kind === 'option' && e.packId === link.packId)),
-        choices: link.optionChoices,
-      })))
-    : [];
+  // The sources from the one builder (spec setting-in-play), so a pack in chapters reads as one here too.
+  const sources: RuleSource[] = Array.isArray(attached) ? ruleSourcesOf(attached, (packId) => entries.filter((e) => e.packId === packId)) : [];
   const offered = newChoices.length > 0 ? ruleClashes(sources, ruleGroupPicksOf(settings)).filter((clash) => newChoices.some((c) => c.ruleKey === clash.ruleKey)) : [];
   /**
    * Dragging a pack several places is that many one-step moves (each logged), then one reload. The pack shows in its

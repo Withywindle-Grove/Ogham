@@ -10,7 +10,7 @@
 // first use the version they read, so two taps at once can't both spend the same charge.
 import { defineCommand, failed, fromWrite, isGm, ok, requestIdOf, type CommandResult } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { changeLine, mayChangeCarrier, type InventoryLine, type LineRef } from './inventory.ts';
+import { changeLine, lineKey, mayChangeCarrier, onLine, type InventoryLine, type LineRef } from './inventory.ts';
 
 /** What the setting rules say about charges (rulesSets[].magicItems.charges, the part players receive). */
 export interface ChargeRules {
@@ -84,15 +84,26 @@ export const setCharges = defineCommand({
   },
 });
 
+/** A charge spent shown at once (DC5, #889): the line, and whether its charges are hidden (counted up, not down). */
+export interface ChargeChange {
+  lineId: string;
+  hidden: boolean;
+}
+
 /**
  * Spend one charge (logged). Hidden charges are counted on the line; the GM's total decides when it's spent. Used
  * again with none left, nothing happens: the database marks it spent for the holder (ruled 2026-10-24), and the
- * result says so (`fizzled`).
+ * result says so (`fizzled`). Shown at once (DC5, #889): one charge off the line's count (hidden: one more use counted).
  */
 export const useCharge = defineCommand({
   name: 'inventory.useCharge',
   target: (input: { line: LineRef; hidden: boolean }) => input.line.carrier,
   allowed: mayChangeCarrier,
+  change: (input) => {
+    const payload: ChargeChange = { lineId: input.line.id, hidden: input.hidden };
+    return { campaignId: input.line.carrier.campaignId, kind: 'inventory.useCharge', values: [lineKey(input.line.id)], payload };
+  },
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
     // Read fresh, and saved only if nothing changed in between (two taps at once spend two charges, never one).
     const found = fromWrite(await db.from('inventory_lines').select('charges_left, charges_used, version').eq('id', input.line.id));
@@ -115,6 +126,9 @@ export const recharge = defineCommand({
   name: 'inventory.recharge',
   target: (input: { line: LineRef; amount: number; hidden: boolean; roll?: string }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  // Hidden charges are counted on the line's secret row (same id): the line itself changes only when it showed as spent,
+  // and the database logs no change that changes nothing (review of #784, finding 2).
+  wrote: (input) => (input.hidden ? { table: 'inventory_line_secrets', id: input.line.id } : onLine(input.line.id)),
   run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
     if (!Number.isInteger(input.amount) || input.amount < 1) return failed('Add a whole number of charges, 1 or more.');
     if (!input.hidden) {

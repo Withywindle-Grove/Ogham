@@ -366,7 +366,7 @@ const SCENES: Scene[] = [
   },
   {
     // Encounter waiting (M5b step 2): two cards on the GM console, newest first, one with a long row (messy data),
-    // one with no row yet; since sf-4 the newest is the encounter's one card (Reveal…, Message…, Done), the older a row
+    // one with no row yet; since sf-4 the newest is the encounter's one card (Reveal… and Done; no Message…, es-2), the older a row
     // with its Done.
     name: 'gm-encounter-waiting',
     open: async (page) => {
@@ -642,12 +642,14 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
-      const box = page.getByRole('button', { name: /^\d+ notices?, open them$/ });
+      // Nothing to light in Bram's pack: the box says the one notice's words, and a tap opens the sheet (fx2-9, B4); the
+      // notice is in the box alone, nowhere else in the page.
+      const box = page.getByRole('button', { name: 'No light, open it' });
       await expect(box).toBeVisible();
       await expect(box).toHaveClass(/notices-box--lit/);
-      await expect(page.getByText('No light', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('No light', { exact: true })).toHaveCount(1);
       await box.click();
-      await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('No light', { exact: true })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('Nothing to light in your pack.')).toBeVisible();
       await expect(page.locator('html')).not.toHaveAttribute('data-darkness', /.+/);
       await expect(page.locator('.darkness')).toHaveCount(0);
     },
@@ -1284,7 +1286,8 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
-      await page.getByRole('button', { name: /^\d+ notices?, open them$/ }).click();
+      // One notice with no one-tap action: the box says its words, and a tap opens the sheet (fx2-9, B4).
+      await page.getByRole('button', { name: 'Weather due: roll d6, open it' }).click();
       await expect(page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6')).toBeVisible();
     },
   },
@@ -1427,15 +1430,15 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await expect(page.getByRole('navigation', { name: 'Where it sits' }).getByRole('button', { name: 'The Drowned Harbour' })).toBeVisible();
       await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();
-      await expect(page.getByRole('button', { name: /From the book, for the GM/ })).toBeVisible();
     },
   },
   {
     // The jetty's book text for the GM opened in place (gt-1; page 15 BT1, home B; the whole Scene's S14): its list and
-    // its boxed aside, under the row, above Knowledge and Rules.
+    // its boxed aside, under the row, above Knowledge and Rules; the jetty with no pieces (`&bare=1`), as a place with
+    // pieces drops the book's words (fx3-10).
     name: 'gm-place-page-book-text',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm&placePage=spot');
+      await page.goto('/layout.html?as=gm&placePage=spot&bare=1');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await page.getByRole('button', { name: /From the book, for the GM/ }).click();
       await expect(page.getByRole('region', { name: 'From the book, for the GM' }).getByText('If the party asks the ferrymen about the ring.')).toBeVisible();

@@ -16,6 +16,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `campaign_pack_secrets` | the GM reads | — | the GM changes | — |
 | `campaign_packs` | members read | the GM attaches their own | the GM changes | the GM detaches |
 | `campaign_rules_revs` | members read | — | — | — |
+| `campaign_ticks` | members the campaign's, each person their own | — | — | — |
 | `campaigns` | members read | — | GM edits | — |
 | `camps` | the GM, and players for their own group | — | undone by the GM or the group's players | — |
 | `carrier_loads` | read like the character | — | — | — |
@@ -83,4 +84,5 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `undoable_makings` | everyone signed in reads | — | — | — |
 | `undoable_tables` | everyone signed in reads | — | — | — |
 | `waiting_encounters` | the GM reads | the GM queues one | the GM starts or dismisses one | — |
+| `way_states` | the GM reads | — | an undo by the GM | — |
 | `weather_rolls` | members read | a member enters one | the GM changes one, the entrant undoes it | — |

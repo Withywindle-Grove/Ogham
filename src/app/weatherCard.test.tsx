@@ -128,12 +128,15 @@ describe("the players' weather roll (M5b)", () => {
     world.signInAs(gm);
     await world.db.rpc('start_session', { campaign });
     const user = await open(sam, 'Player');
-    await user.click(await screen.findByRole('button', { name: '1 notice, open them' }));
+    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
     const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
     await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');
     await user.click(notices.getByRole('button', { name: 'Enter roll' }));
     await waitFor(() => expect(screen.queryByLabelText('Weather due: roll d6')).toBeNull());
     expect(weatherOf()).toMatchObject([{ result: 'Drizzle' }]);
+    // The Scene's store slice is open from the Player tab too (perf P3b): it reads the roll with the campaign's tick,
+    // after the tick's settle, not on the Scene's opening. The roll is in before the Scene opens once that read is.
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
     await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
     // It was in before this screen opened: folded, the Weather fact says it (S15; the icon by the date went with the
     // old head), and the fact opens it.
@@ -228,7 +231,7 @@ describe("the players' weather roll (M5b)", () => {
   it("players wait while the season is unknown, in the card and the Player tab's notices box", async () => {
     const { sam } = await table({ start: false });
     const user = await open(sam, 'Player');
-    await user.click(await screen.findByRole('button', { name: '1 notice, open them' }));
+    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
     expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('Weather: no season set yet.')).toBeTruthy();
   });
 
@@ -264,7 +267,7 @@ describe("the weather prompt in the GM's view as the player (C15c)", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
-    await user.click(await screen.findByRole('button', { name: '1 notice, open them' }));
+    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
     const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
     const before = world.tables.events.length;
     await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');

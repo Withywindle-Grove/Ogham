@@ -12,10 +12,10 @@
 //   the pack's chance, recorded as the GM's secret check (GM-only until Downtime; never in the request); then Yes
 //   (the cost comes off the group's budget, one Undo puts both back) or No, with a note.
 import { useEffect, useId, useRef, useState } from 'react';
-import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange, undoLatest, type CameBack } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { findLatestChange, undoChange, undoLatest, type CameBack, type ChangeTarget } from '../core/undo.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { activityModifierWords } from '../modules/expedition/activities.ts';
 import { depthWords } from '../modules/expedition/dungeonExit.ts';
 import { recordCheck } from '../modules/expedition/reminderPlay.ts';
@@ -54,6 +54,7 @@ import { TableRoll } from './EncounterTables.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { registry } from './services.ts';
 import { useSticky } from './stickyState.ts';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { GmBuyCard, GmSellCard, GmStayCard, GmTownActivityCard, PricedAnswerCard, waitsForReply, type TradeView } from './TownRequestCards.tsx';
 import { replyRequest, undoBuy, readBuyPrompt, readSellPrompt, readStayPrompt, readTownActivityPrompt } from '../modules/requests/townRequests.ts';
 import { loadCarriers, loadInventory } from '../modules/inventory/inventory.ts';
@@ -61,10 +62,11 @@ import { denominationsOf, readCost } from '../modules/inventory/coinWords.ts';
 import { loadPurse } from '../modules/inventory/purse.ts';
 import { purchaseToast } from './purchaseToast.ts';
 import { useSpendSheet } from './spendSheet.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { copyOf, oneOffCopy } from './itemCopy.ts';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 
 // The player's side ------------------------------------------------------------------------------------------------
 
@@ -72,8 +74,17 @@ import { possessive } from '../core/nameWords.ts';
 export function PlayerRequests({ db, user, campaign, setting = null, player = user.id }: { db: Db; user: CurrentUser; campaign: OpenCampaign; setting?: CampaignSetting | null; player?: string }) {
   const logVersion = useLogVersion();
   const show = useToast();
-  const [requests, setRequests] = useState<Request[] | null>(null);
+  const [ownRequests, setRequests] = useState<Request[] | null>(null);
   const [version, setVersion] = useState(0);
+  // A player's own Scene reads the requests from the campaign store (perf P3c, #733): the first 50 of its newest, as
+  // the read below takes them; the GM's view as the player keeps its own read (⚑ 17).
+  const onStore = !isGm(user, campaign.id);
+  const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
+  const stored = fromStore.value ? (fromStore.value.shared?.requests.slice(0, 50) ?? []) : fromStore.status === 'refused' || fromStore.failed ? [] : null;
+  const requests = onStore ? stored : ownRequests;
+  // After this device's own change, read again at once (the store's read, or the own read).
+  const storeRetry = fromStore.retry;
+  const reread = () => (onStore ? storeRetry() : setVersion((v) => v + 1));
   // Answers this device has read ("Got it"); kept while the app is open.
   const [seen, setSeen] = useSticky<string[]>(`${user.id}:${campaign.id}:requests:seen`, []);
   // In the GM's view as the player, the player's own answers and Cancel open a pop-up instead (pg32-5, pg32-6).
@@ -83,21 +94,28 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
   const spendSheet = useSpendSheet(db, user);
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void loadRequests(db, campaign.id).then((found) => current && setRequests(found ?? []));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, logVersion, version]);
+  }, [db, campaign.id, logVersion, version, onStore]);
 
   async function run<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O | null> {
+    const done = await runOn(command, input);
+    return done ? done.value : null;
+  }
+
+  /** `run`, with the row the command answers it changed (FX3-15): its toast's Undo takes back that change, on that row. */
+  async function runOn<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<{ value: O; on: ChangeTarget | null } | null> {
     const result = await runCommand(registry, db, user, command, input);
-    setVersion((v) => v + 1);
+    reread();
     if (!result.ok) {
       show({ text: result.message, error: true });
       return null;
     }
-    return result.value;
+    return { value: result.value, on: result.target ?? null };
   }
 
   /**
@@ -113,7 +131,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     const price = request.answer && 'price' in request.answer ? request.answer.price : '';
     if (accept && request.kind === 'buy') {
       const prompt = readBuyPrompt(request.prompt);
-      const entry = prompt?.itemId ? setting?.items.find((e) => e.packEntryId === prompt.itemId) : undefined;
+      const entry = entryByRef(setting?.items, 'item', prompt?.itemId);
       input = { ...input, buy: { carrier, item: entry ? copyOf(entry) : oneOffCopy(prompt?.item ?? request.text), cost: price } };
     }
     if (accept && request.kind === 'sell') {
@@ -122,7 +140,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
       if (!prompt || !line) return show({ text: "That item isn't in your pack any more.", error: true });
       input = { ...input, sell: { line: { id: line.id, carrier, version: line.version }, qty: Math.min(prompt.qty, line.qty), of: line.qty } };
     }
-    const done = await run(replyRequest, input);
+    const done = await runOn(replyRequest, input);
     if (!done) return;
     setSeen((s) => [...s, request.id]);
     if (accept && request.kind === 'buy') {
@@ -141,7 +159,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
         const undone = await run(undoBuy, { request });
         if (!undone) return;
         setSeen((s) => s.filter((id) => id !== request.id));
-        setVersion((v) => v + 1);
+        reread();
       };
       return show(
         purchaseToast({
@@ -154,7 +172,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
           onSpend: (spend) =>
             buyer &&
             purse &&
-            spendSheet.open({ carrier: buyer, recipients: (carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => setVersion((v) => v + 1) }),
+            spendSheet.open({ carrier: buyer, recipients: (carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => reread() }),
           onUndo: () => void undoPurchase(),
         }),
       );
@@ -162,10 +180,10 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
     const words = request.kind === 'sell' ? (accept ? `Sold for ${price}` : 'Declined the offer') : accept ? `Bought for ${price}: it's in your pack` : 'Left it';
     // runCommand never throws and each failure is shown, so the toast can let go of the promise.
     const undoReply = async () => {
-      const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, replyRequest.name));
+      const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, replyRequest.name, row), done.on));
       if (notUndone) show({ text: notUndone, error: true });
       else setSeen((s) => s.filter((id) => id !== request.id));
-      setVersion((v) => v + 1);
+      reread();
     };
     show({ text: words, onUndo: () => void undoReply() });
   }
@@ -352,9 +370,9 @@ export function GmRequestCard({
   // C7 (M5 gate): "Enter for <name>", for a player without a device; the entry is logged as the GM's.
   const [entering, setEntering] = useState(false);
 
-  /** The log's own Undo of this GM's newest event of a command: why nothing was undone, or null when it was undone. */
-  async function undoNewest(command: string) {
-    return whyNotUndone(await undoLatest(registry, db, user, campaign.id, command));
+  /** The log's own Undo of this GM's newest event of a command on one row (#711): why nothing was undone, or null. */
+  async function undoNewest(command: string, on: ChangeTarget | null) {
+    return whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, command, row), on));
   }
 
   async function enterFor(entry: EscapeEntry) {
@@ -391,12 +409,12 @@ export function GmRequestCard({
     setRolled(outcome);
     show({
       text: `${outcome === 'hit' ? 'Hit' : 'Miss'} recorded for ${secret.activity.name}`,
-      onUndo: () => void undoRoll(),
+      onUndo: () => void undoRoll(result.target ?? null),
     });
   }
 
-  async function undoRoll() {
-    const notUndone = await undoNewest('check.record');
+  async function undoRoll(on: ChangeTarget | null) {
+    const notUndone = await undoNewest('check.record', on);
     if (notUndone) show({ text: notUndone, error: true });
     else setRolled(null);
   }
@@ -415,21 +433,21 @@ export function GmRequestCard({
     then?.();
     show({
       text: words,
-      onUndo: () => void undoAnswer(),
+      onUndo: () => void undoAnswer(result.target ?? null),
     });
     onChanged();
   }
 
-  async function undoAnswer() {
-    const notUndone = await undoNewest(answerRequest.name);
+  async function undoAnswer(on: ChangeTarget | null) {
+    const notUndone = await undoNewest(answerRequest.name, on);
     if (notUndone) show({ text: notUndone, error: true });
     else show({ text: `Put ${possessive(who)} request back` });
     onChanged();
   }
 
   /** The Undo of a buy answer: the answer, then the stock lines its flips wrote, newest first; the first refusal stops the rest and is said. */
-  async function undoBuyAnswer(wrote: string[]) {
-    const notUndone = await undoNewest(answerRequest.name);
+  async function undoBuyAnswer(on: ChangeTarget | null, wrote: string[]) {
+    const notUndone = await undoNewest(answerRequest.name, on);
     let back: CommandResult<CameBack | null> | null = null;
     for (const eventId of notUndone === null ? [...wrote].reverse() : []) {
       back = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id });
@@ -456,6 +474,8 @@ export function GmRequestCard({
     const prompt = readBuyPrompt(request.prompt);
     const item = prompt?.item ?? request.text;
     setBusy(true);
+    // The row the answer answers it changed (FX3-15): the toast's Undo takes back that answer, on that row.
+    let answeredOn: ChangeTarget | null = null;
     const done = await (async () => {
       if (stock && prompt?.serviceId && prompt.itemId) {
         const seconds = units ? await loadClockNow(db, campaign.id) : null;
@@ -472,7 +492,9 @@ export function GmRequestCard({
         if (after && after !== before) stockLines.current = [...stockLines.current, after];
       }
       const answered = await runCommand(registry, db, user, answerRequest, { request, answer: { kind: 'buy', result, price, note: '' } });
-      return answered.ok ? null : answered.message;
+      if (!answered.ok) return answered.message;
+      answeredOn = answered.target ?? null;
+      return null;
     })();
     setBusy(false);
     if (done !== null) {
@@ -483,7 +505,7 @@ export function GmRequestCard({
     stockLines.current = [];
     show({
       text: result === 'notHere' ? `Not here: told ${who}` : `${who}: ${item}, ${price}`,
-      onUndo: () => void undoBuyAnswer(wrote),
+      onUndo: () => void undoBuyAnswer(answeredOn, wrote),
     });
     onChanged();
     return true;
@@ -672,10 +694,11 @@ export function GmBasePickCard({
       return onChanged();
     }
     onChanged();
-    toast({ text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`, onUndo: () => void undoPick() });
+    const on = answeredRow(result);
+    toast({ text: result.value.cameOff ?? `${line.name}: ${nameOf(id)}`, onUndo: () => void undoPick(on) });
   }
-  async function undoPick() {
-    await undoLatest(registry, db, user, line.campaignId, 'inventory.setBaseArmour');
+  async function undoPick(on: ChangeTarget | null) {
+    await undoAnswered((row) => undoLatest(registry, db, user, line.campaignId, 'inventory.setBaseArmour', row), on);
     onChanged();
   }
   return (

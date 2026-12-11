@@ -14,13 +14,15 @@
 //   Undo). What a player's device receives is
 //   decided by the database (public.place_rules_for_players, public.encounter_check_for_players); the functions here
 //   are the GM's view of the same rules and the words both screens show. Pure, apart from the loaders and commands.
-import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { capitalised } from '../../core/chargeUnit.ts';
 import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readEntry } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import { readPackLocations, renamedLocationId, type PackLocationReads } from './renamedPlaces.ts';
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
@@ -174,7 +176,9 @@ export function tablesOf(entries: readonly { kind: string; packEntryId: string; 
   const tables = entries.filter((e) => e.kind === 'table' && !e.optionOff);
   return (tableId) => {
     const id = tableId.trim();
-    const named = tables.filter((e) => e.packEntryId === id);
+    // The entry the id names now, a renamed table by its old id (arch2-7); then every pack's copy of it, the home pack's first.
+    const now = ofKindByRef(tables, 'table', id);
+    const named = now ? tables.filter((e) => e.packEntryId === now.packEntryId) : [];
     const found = named.find((e) => home !== null && e.packId === home) ?? named[0];
     return found ? readTable(found.packEntryId, found.name, found.data) : null;
   };
@@ -462,22 +466,22 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string, ol
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
-  const location = (id: string) => db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', packId).eq('kind', 'location').eq('pack_entry_id', id).maybeSingle();
+  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id });
   let next = entryId;
   while (next && chain.length < CHAIN_MAX && !chain.some((c) => c.entryId === next)) {
     let read = await location(next);
-    if (read.error) return null;
-    if (!read.data) {
+    if (read.kind === 'couldNotRead') return null;
+    if (read.kind === 'nothing') {
       // An id the pack no longer has: the entry that replaced it, when one did (#315 part c; the stored id stays).
       const renamed = await renamedLocationId(db, packId, next, oldIdsReads);
       if (renamed === null) return null;
       if (!renamed || chain.some((c) => c.entryId === renamed)) break;
       read = await location(renamed);
-      if (read.error) return null;
+      if (read.kind === 'couldNotRead') return null;
     }
-    const data = read.data;
-    if (!data) break;
-    const entry: ChainEntry = { packId, entryId: String(data.pack_entry_id), name: typeof data.name === 'string' ? data.name : '', data: withPlaceType((data.data ?? {}) as Record<string, unknown>, version) };
+    if (read.kind !== 'found') break;
+    const { row } = read;
+    const entry: ChainEntry = { packId, entryId: row.packEntryId, name: row.name, data: withPlaceType(row.data, version) };
     chain.push(entry);
     next = typeof entry.data.parentId === 'string' ? entry.data.parentId : '';
   }
@@ -518,7 +522,12 @@ export function chainAfterRead(last: readonly ChainEntry[], read: { chain: Chain
 export async function loadPlayersRules(db: Db, campaignId: string, asPlayer?: string): Promise<PlayersRule[] | null> {
   const { data, error } = await db.rpc('place_rules_for_players', readsAs(campaignId, asPlayer));
   if (error) return null;
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+  return readPlayersRules((data ?? []) as Record<string, unknown>[]);
+}
+
+/** The rows of public.place_rules_for_players (its own read, or the part of the players' Scene read, perf P2). Pure. */
+export function readPlayersRules(rows: readonly Record<string, unknown>[]): PlayersRule[] {
+  return rows.map((r) => ({
     group: Number(r.group_number),
     placeName: String(r.place_name ?? ''),
     name: String(r.name ?? ''),
@@ -531,7 +540,15 @@ export async function loadPlayersRules(db: Db, campaignId: string, asPlayer?: st
 export async function loadPlayersCheck(db: Db, campaignId: string, asPlayer?: string): Promise<PlayersCheck[] | null> {
   const { data, error } = await db.rpc('encounter_check_for_players', readsAs(campaignId, asPlayer));
   if (error) return null;
-  return ((data ?? []) as Record<string, unknown>[]).map((r) => {
+  return readPlayersCheck((data ?? []) as Record<string, unknown>[]);
+}
+
+/**
+ * The rows of public.encounter_check_for_players as each group's check. Pure: `loadPlayersCheck` and the players' Scene
+ * on the campaign store (perf P3a, public.scene_for_players) share it.
+ */
+export function readPlayersCheck(rows: readonly Record<string, unknown>[]): PlayersCheck[] {
+  return rows.map((r) => {
     const raw = isObject(r.checked) ? r.checked : {};
     const check = readCheck({ ...raw, id: 'place-check', when: null });
     if (raw.none === true) return { group: Number(r.group_number), placeName: String(r.place_name ?? ''), eachMove: false, every: null, chance: null, none: true };
@@ -541,14 +558,24 @@ export async function loadPlayersCheck(db: Db, campaignId: string, asPlayer?: st
 
 type SwitchInput = { campaignId: string; packId: string; entryId: string };
 
+/** The switch row a rule's switch gave back (#711: what its toast's Undo is on); null when none came back. */
+const switchIdOf = (data: unknown): string | null => {
+  const row: unknown = Array.isArray(data) ? data[0] : data;
+  return row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string' ? (row as { id: string }).id : null;
+};
+
+/** The switch row a command answers (FX3-15, #938): what its toast's Undo is on; null when none came back. */
+const switchRow = (id: string | null): ChangeTarget | null => (id ? { table: 'place_rule_switches', id } : null);
+
 /** The GM's eye on a place's rule (mc-51): open to the players, or closed. At once, logged, with Undo. */
 export const setRuleEye = defineCommand({
   name: 'placeRule.eye',
   target: (input: SwitchInput & { ruleId: string; open: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnlyRule,
-  run: async (db, _user, input): Promise<CommandResult<boolean>> => {
-    const { error } = await db.rpc('set_place_rule_switch', { campaign: input.campaignId, pack: input.packId, entry_id: input.entryId, rule_id: input.ruleId, which: 'eye', value: input.open });
-    return error ? fromError(error) : ok(input.open);
+  wrote: (_input, switchId: string | null) => switchRow(switchId),
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+    const { data, error } = await db.rpc('set_place_rule_switch', { campaign: input.campaignId, pack: input.packId, entry_id: input.entryId, rule_id: input.ruleId, which: 'eye', value: input.open });
+    return error ? fromError(error) : ok(switchIdOf(data));
   },
 });
 
@@ -557,9 +584,10 @@ export const setCheckInForce = defineCommand({
   name: 'placeRule.inForce',
   target: (input: SwitchInput & { on: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnlyRule,
-  run: async (db, _user, input): Promise<CommandResult<boolean>> => {
-    const { error } = await db.rpc('set_place_rule_switch', { campaign: input.campaignId, pack: input.packId, entry_id: input.entryId, rule_id: CHECK_RULE_ID, which: 'inForce', value: input.on });
-    return error ? fromError(error) : ok(input.on);
+  wrote: (_input, switchId: string | null) => switchRow(switchId),
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+    const { data, error } = await db.rpc('set_place_rule_switch', { campaign: input.campaignId, pack: input.packId, entry_id: input.entryId, rule_id: CHECK_RULE_ID, which: 'inForce', value: input.on });
+    return error ? fromError(error) : ok(switchIdOf(data));
   },
 });
 

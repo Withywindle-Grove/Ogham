@@ -7,12 +7,13 @@ import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, requestIdOf, ru
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { refreshesOf } from '../expedition/refreshPlaces.ts';
-import { allRows } from './allRows.ts';
+import { readEntries, rowsOf } from './entryRead.ts';
 import { checkEntry } from './editor.ts';
 import { keepOnSave } from './keptEntries.ts';
 import { packWords, requiredIds } from './libraryList.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
+import { packWasUpdated } from './packUpdated.ts';
 import { withStoredLists } from './storedLists.ts';
 
 export interface LibraryPack {
@@ -50,22 +51,24 @@ export async function loadLibrary(db: Db, userId: string): Promise<LibraryPack[]
     .is('campaign_id', null);
   if (packs.error) return null;
   const ids = packs.data.map((pack) => pack.id);
-  const [entries, guides, uses] = await Promise.all([
+  const [entryRead, guideRead, uses] = await Promise.all([
     // A kept entry (#316: removed from the pack, kept while something uses it) isn't counted: it is in no list.
-    allRows((from, to) => db.from('library_entries').select('id, pack_id, kind, removed').in('pack_id', ids).order('id').range(from, to)),
+    readEntries(db, { packIds: ids, removed: false, fields: [] , order: 'id' }),
     // Only the creation guide of each rules set, not the whole set: its step titles are the pack's words for kinds.
-    allRows((from, to) => db.from('library_entries').select('id, pack_id, guide:data->creationGuide').in('pack_id', ids).eq('kind', 'rulesSet').order('id').range(from, to)),
+    readEntries(db, { packIds: ids, kinds: ['rulesSet'], fields: ['creationGuide'] , order: 'id' }),
     db.from('campaign_packs').select('pack_id, campaigns(name)').in('pack_id', ids),
   ]);
+  const entries = rowsOf(entryRead);
+  const guides = rowsOf(guideRead);
   if (!entries || !guides || uses.error) return null;
   return packs.data
     .map((pack) => {
       const counts: Partial<Record<EntryKind, number>> = {};
       for (const entry of entries) {
-        if (entry.pack_id === pack.id && entry.removed !== true) counts[entry.kind as EntryKind] = (counts[entry.kind as EntryKind] ?? 0) + 1;
+        if (entry.packId === pack.id) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
       }
       const extraMeta = (pack.extra_meta ?? {}) as Record<string, unknown>;
-      const guide = guides.find((row) => row.pack_id === pack.id)?.guide;
+      const guide = guides.find((row) => row.packId === pack.id)?.data.creationGuide;
       return {
         id: pack.id,
         ownerUserId: userId, // the query reads only this account's own library packs
@@ -90,36 +93,13 @@ export async function loadLibrary(db: Db, userId: string): Promise<LibraryPack[]
 }
 
 /**
- * Entries' hidden fields (an item's gmOnly ones), put back for those who may see them: the pack's owner and the
- * GM of a campaign using it. Everyone else gets nothing from the database, so their entries stay as they are.
- */
-export async function withHiddenFields<T extends { id: string; data: Record<string, unknown> }>(
-  db: Db,
-  packIds: string[],
-  rows: T[],
-): Promise<T[] | null> {
-  if (rows.length === 0) return rows;
-  // By pack, not by entry: a list of a thousand entry ids is too long for one request.
-  const found = await allRows((from, to) => db.from('library_entry_secrets').select('id, data').in('pack_id', packIds).order('id').range(from, to));
-  if (!found) return null;
-  const hidden = new Map(found.map((row) => [row.id, (row.data ?? {}) as Record<string, unknown>]));
-  return rows.map((row) => (hidden.has(row.id) ? { ...row, data: { ...row.data, ...hidden.get(row.id) } } : row));
-}
-
-/**
  * A pack's entries (what the database lets this person see). An entry kept, marked removed (#316), is left out: it is
  * no longer one of the pack's entries (the library's list, the preview's compare, an export, an entry edit and a copy
  * never see it); the campaigns using the pack still read it by name.
  */
 export async function loadPackEntries(db: Db, packId: string): Promise<PackEntry[] | null> {
-  const rows = await allRows((from, to) =>
-    db.from('library_entries').select('id, kind, pack_entry_id, name, data, removed').eq('pack_id', packId).order('id').range(from, to),
-  );
-  if (!rows) return null;
-  const data = rows.filter((row) => row.removed !== true);
-  const whole = await withHiddenFields(db, [packId], data.map((row) => ({ ...row, data: (row.data ?? {}) as Record<string, unknown> })));
-  if (!whole) return null;
-  return whole.map((row) => ({ kind: row.kind as EntryKind, packEntryId: row.pack_entry_id, name: row.name, data: row.data }));
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], removed: false , order: 'id' }));
+  return rows && rows.map((row) => ({ kind: row.kind, packEntryId: row.packEntryId, name: row.name, data: row.data }));
 }
 
 /**
@@ -158,13 +138,8 @@ export async function loadStoredPack(db: Db, packId: string): Promise<ReadPack |
  * writes back as they were (spec review, finding 3). Null if they couldn't be read.
  */
 export async function loadKeptEntries(db: Db, packId: string): Promise<PackEntry[] | null> {
-  const rows = await allRows((from, to) =>
-    db.from('library_entries').select('id, kind, pack_entry_id, name, data').eq('pack_id', packId).eq('removed', true).order('id').range(from, to),
-  );
-  if (!rows) return null;
-  const whole = await withHiddenFields(db, [packId], rows.map((row) => ({ ...row, data: (row.data ?? {}) as Record<string, unknown> })));
-  if (!whole) return null;
-  return whole.map((row) => ({ kind: row.kind as EntryKind, packEntryId: row.pack_entry_id, name: row.name, data: row.data }));
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], removed: true , order: 'id' }));
+  return rows && rows.map((row) => ({ kind: row.kind, packEntryId: row.packEntryId, name: row.name, data: row.data }));
 }
 
 /**
@@ -350,6 +325,7 @@ export const updatePack = defineCommand({
     if (!keep || uses.error || !places) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
     const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
     if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't update the setting rules. Nothing was changed; try again.");
+    packWasUpdated();
     return ok({ packId: data, updateId: requestIdOf(meta), otherCampaigns: uses.data.filter((use) => !isGm(user, use.campaign_id)).length });
   },
 });

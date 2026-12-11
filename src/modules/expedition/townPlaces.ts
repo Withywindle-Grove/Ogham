@@ -5,9 +5,10 @@
 // (town.showPlace) and Open / Closed (town.openPlace) are each one Verbose log line with Undo (the old value back).
 // Where the party is for the screen: each group's current place in the newest expedition, under way or ended (after
 // End expedition the party stays where it is, dt-2), so the screen works in town and in Downtime too.
-import { defineCommand, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { loadGroupPlaces, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
 import { withEntry, type TownPlaceRef, type TownState } from './town.ts';
 
@@ -15,6 +16,9 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town';
 
 type Change = { campaignId: string; place: Place; entry: TownPlaceRef };
+
+/** The town's own row (FX3-15, #938; #711): its list of places is a field of it, so Undo on it leaves another town's. */
+const townListRow = (input: Change): ChangeTarget => ({ table: 'places', id: input.place.id });
 
 /**
  * The key of the id a renamed place in town was made with in the campaign (#533); null when it has had no other id, or was
@@ -64,6 +68,7 @@ export const showTownPlace = defineCommand({
   log: 'verbose',
   target: (input: Change & { shown: boolean; others?: readonly Change['entry'][]; alsoShow?: { visitId: string; pieceId: string } | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => townListRow(input),
   run: async (db, _user, input) => {
     const made = input.shown ? await madeKeyOf(db, input) : ok(null);
     if (!made.ok) return made;
@@ -81,6 +86,7 @@ export const openTownPlace = defineCommand({
   log: 'verbose',
   target: (input: Change & { open: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  wrote: (input) => townListRow(input),
   run: (db, _user, input) => writeTown(db, input, { open: input.open }),
 });
 
@@ -91,11 +97,10 @@ export const TOWN_PLACE_COMMANDS = [showTownPlace, openTownPlace] as const;
  * with kind `'shop'` (piece F), the kind Ask for… reads (piece C). Null if it couldn't be read.
  */
 export async function loadShopPlaces(db: Db, packId: string): Promise<Set<string> | null> {
-  const { data, error } = await db.from('library_entries').select('pack_entry_id, location:data->locationId').eq('pack_id', packId).eq('kind', 'shop');
-  if (error) return null;
-  return new Set((data ?? []).flatMap((row) => {
-    // The aliased JSON path (`location:data->locationId`) is not in the generated row type.
-    const at = (row as Record<string, unknown>).location;
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['shop'], fields: ['locationId'] }));
+  if (!rows) return null;
+  return new Set(rows.flatMap((row) => {
+    const at = row.data.locationId;
     return typeof at === 'string' && at.trim() ? [at.trim()] : [];
   }));
 }
@@ -126,8 +131,13 @@ export interface SceneTown {
 export async function loadSceneTowns(db: Db, campaignId: string, asPlayer?: string): Promise<Map<number, SceneTown> | null> {
   const { data, error } = await db.rpc('scene_town', readsAs(campaignId, asPlayer));
   if (error) return null;
+  return readSceneTowns(data ?? []);
+}
+
+/** The rows of public.scene_town (its own read, or the part of the players' Scene read, perf P2), by group. Pure. */
+export function readSceneTowns(rows: readonly Record<string, unknown>[]): Map<number, SceneTown> {
   const out = new Map<number, SceneTown>();
-  for (const row of data ?? []) {
+  for (const row of rows) {
     const group = Number(row.group_number);
     const town = out.get(group) ?? { group, name: String(row.place_name ?? ''), places: [] };
     town.places.push({ key: String(row.entry_key), name: String(row.name ?? ''), kind: String(row.kind ?? ''), open: row.open !== false, mapNumber: row.map_number ? String(row.map_number) : null });

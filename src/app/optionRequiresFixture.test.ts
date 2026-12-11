@@ -8,7 +8,7 @@ import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { readOptions, readPresets } from '../modules/library/options.ts';
 import { readPackJson, type PackEntry } from '../modules/library/packFile.ts';
 import { offeredSources, presetChanges, withExtends, type RuleSource } from '../modules/library/ruleGroups.ts';
-import { choicesInPlay, settingFrom } from './campaignSetting.ts';
+import { choicesInPlay, settingInPlay } from '../modules/library/settingInPlay.ts';
 import { loadMethodOf } from './loadMethod.ts';
 
 const entriesOf = (raw: string): PackEntry[] => {
@@ -54,9 +54,9 @@ describe('the Lantern fen fixtures (A1, A3, A8)', () => {
   it('reads the add-ons at their defaults while their parent is off', () => {
     const entries = [...base.map((e) => ({ ...e, packId: 'fen' })), ...overlay.map((e) => ({ ...e, packId: 'reed' }))];
     const stored = { 'lantern-chorus': 'on', 'lantern-echo': 'on' };
-    const off = choicesInPlay(settingFrom([link('fen', 'setting', 1, stored), link('reed', 'homebrew', 2, { 'reed-hymnal-night': 'on' })], entries, {}));
+    const off = choicesInPlay(settingInPlay([link('fen', 'setting', 1, stored), link('reed', 'homebrew', 2, { 'reed-hymnal-night': 'on' })], entries, {}));
     expect(off).toMatchObject({ 'lantern-songs': 'off', 'lantern-chorus': 'off', 'lantern-echo': 'off', 'reed-hymnal-night': 'off' });
-    const on = choicesInPlay(settingFrom([link('fen', 'setting', 1, { ...stored, 'lantern-songs': 'on' }), link('reed', 'homebrew', 2, { 'reed-hymnal-night': 'on' })], entries, {}));
+    const on = choicesInPlay(settingInPlay([link('fen', 'setting', 1, { ...stored, 'lantern-songs': 'on' }), link('reed', 'homebrew', 2, { 'reed-hymnal-night': 'on' })], entries, {}));
     expect(on).toMatchObject({ 'lantern-chorus': 'on', 'lantern-echo': 'on', 'reed-hymnal-night': 'on' });
   });
 

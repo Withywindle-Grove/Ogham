@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -15,13 +15,15 @@ import { Dialog } from '../../ui/Dialog.tsx';
 import { atTimesHeard, ListRow, RowList, StatRow, StatTile } from '../../ui/parts.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { BaseArmourChoice } from '../BaseArmour.tsx';
-import { loadCampaignSetting, type CampaignSetting } from '../campaignSetting.ts';
+import { loadCampaignSetting } from '../campaignSetting.ts';
+import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { figureSourceOf } from '../CharacterSheet.tsx';
 import type { characterFigures } from '../fromSetting.ts';
 import { HpInPlace, type ShownHp } from '../HpInPlace.tsx';
 import { useSeesAsGm } from '../playerView.ts';
 import { lineNow, pickBaseArmour } from '../pickBase.ts';
 import { registry } from '../services.ts';
+import { answeredRow, undoAnswered } from '../undoWords.ts';
 
 /** A caption's parts joined by commas, never a middle dot (plan m5b-players-screens-standard A2): "Melee +1, Missile +0". */
 const commas = (text: string) => text.replace(/ · /g, ', ');
@@ -46,7 +48,13 @@ export function PlayerVitals({
   onAcSaved,
   hpShown,
   clockNow,
+  units = null,
+  underHp,
 }: {
+  /** The campaign's lengths of time, for the bonus band's time left (#715). */
+  units?: Readonly<Record<string, number>> | null;
+  /** What sits right under the hit points: on a phone, the notices box's place (72-P1, finding 17). */
+  underHp?: ReactNode;
   /** The campaign clock, from the screen's status book: bonus hit points past their end go at once (pp-33). */
   clockNow?: number | null;
   db: Db;
@@ -141,7 +149,7 @@ export function PlayerVitals({
     toast({
       text: result.value.cameOff ?? `${choosingFor.name}: ${figures.baseArmour(id)?.name ?? id}`,
       onUndo: async () => {
-        await undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour');
+        await undoAnswered((on) => undoLatest(registry, db, user, character.campaignId, 'inventory.setBaseArmour', on), answeredRow(result));
         onAcSaved?.();
       },
     });
@@ -189,7 +197,8 @@ export function PlayerVitals({
 
   return (
     <section className="vitals" aria-label="Vitals">
-      <HpInPlace db={db} user={user} character={character} downAt={downAt} onSaved={onSaved} onMaxSaved={onMaxSaved} shown={hpShown} {...(clockNow !== undefined ? { clockNow } : {})} />
+      <HpInPlace db={db} user={user} character={character} downAt={downAt} onSaved={onSaved} onMaxSaved={onMaxSaved} shown={hpShown} units={units} {...(clockNow !== undefined ? { clockNow } : {})} />
+      {underHp}
       {(showAc || attackShown !== null) && (
         <StatRow>
           {showAc &&

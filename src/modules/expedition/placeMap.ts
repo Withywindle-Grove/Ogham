@@ -10,8 +10,9 @@
 // One copy per campaign (⚑ 1 of the plan, settled by frame 2c): a map that belongs to several of the pack's places is
 // asked for once. The place it was added at holds the tie; every other place whose map it is finds it there.
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath } from '../../core/files.ts';
+import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath, splitPackPicturePath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
 import type { Place } from './placePlay.ts';
 
@@ -54,6 +55,8 @@ export const setPlaceMap = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; place: Pick<Place, 'id' | 'version'>; assetId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // The place's row (FX3-15, #938): the tie is a field of it.
+  wrote: (input) => ({ table: 'places', id: input.place.id }),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     const written = fromWrite(await db.from('places').update({ map_asset_id: input.assetId, version: input.place.version }).eq('id', input.place.id).select('id'));
     if (!written.ok) return written;
@@ -74,6 +77,8 @@ export const shareMap = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; assetId: string; shown: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // The copy's own row (FX3-15, #938): its visibility is a field of it.
+  wrote: (input) => ({ table: 'assets', id: input.assetId }),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     const written = fromWrite(await db.from('assets').update({ visibility: input.shown ? 'all' : 'gm' }).eq('id', input.assetId).eq('campaign_id', input.campaignId).eq('kind', 'map').select('id'));
     return written.ok ? ok(null) : written;
@@ -180,9 +185,10 @@ export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place
   const self = places.find((p) => p.id === place.id) ?? { id: place.id, packId: place.pack?.packId ?? null, entryId: place.pack?.entryId ?? null, mapAssetId: null };
   let maps: PackMap[] = [];
   if (self.packId) {
-    const entries = await db.from('library_entries').select('pack_entry_id, name, data').eq('pack_id', self.packId).eq('kind', 'map').order('pack_entry_id');
-    if (entries.error) return null;
-    maps = (entries.data ?? []).map((e) => readStoredMap({ packEntryId: String(e.pack_entry_id), name: String(e.name ?? ''), data: e.data }));
+    // In the database's order of the entries' ids, as before the shared read (it decides which map comes first for a place with several).
+    const entries = rowsOf(await readEntries(db, { packIds: [self.packId], kinds: ['map'], order: 'packEntryId' }));
+    if (!entries) return null;
+    maps = entries.map((e) => readStoredMap({ packEntryId: e.packEntryId, name: e.name, data: e.data }));
   }
   const state = resolvePlaceMap(self, maps, places, new Map(), upTrail);
   // The pack's picture is offered only for a place that is a row of the campaign (the tie is written on that row).
@@ -248,9 +254,16 @@ export async function loadPlaceTie(db: Db, placeId: string): Promise<{ version: 
   return { version: Number(data.version), mapAssetId: data.map_asset_id ? String(data.map_asset_id) : null };
 }
 
-/** The picture that came with the pack for a wanted map (its `packed` path); null when it can't be fetched. */
+/**
+ * The picture that came with the pack for a wanted map (its `packed` path); null when it can't be fetched. Read past the
+ * storage's cache by the picture's last save (#769: the hosted storage served the old file for up to about a minute
+ * after a save): an unchanged picture keeps its address, a replaced one gets a new one; with no stamp, a fresh one.
+ */
 export async function loadPackPicture(db: Db, path: string): Promise<Blob | null> {
-  const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path);
+  const { folder, name } = splitPackPicturePath(path);
+  const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
+  const savedAt = listed.data?.find((file) => file.name === name)?.updated_at;
+  const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path, { cacheNonce: savedAt ?? String(Date.now()) });
   return error ? null : data;
 }
 
@@ -267,5 +280,10 @@ export interface PlayersMap {
 export async function loadPlayersMaps(db: Db, campaignId: string): Promise<Map<number, PlayersMap> | null> {
   const { data, error } = await db.rpc('map_for_players', { campaign: campaignId });
   if (error) return null;
-  return new Map((data ?? []).map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
+  return readPlayersMaps(data ?? []);
+}
+
+/** The rows of public.map_for_players (its own read, or the part of the players' Scene read, perf P2), by group. Pure. */
+export function readPlayersMaps(rows: readonly { group_number: unknown; asset_id: unknown; title?: unknown }[]): Map<number, PlayersMap> {
+  return new Map(rows.map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
 }

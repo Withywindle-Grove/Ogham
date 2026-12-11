@@ -145,7 +145,7 @@ describe('the record in the stand-in database', () => {
     for (const [itemId, answer] of [['lantern', 'in'], ['rope', 'out'], ['eel-trap', 'in']] as const) {
       expect(await runCommand(registry, w.db, w.gm, setStock, { ...base, itemId, answer })).toMatchObject({ ok: true });
     }
-    expect(await runCommand(registry, w.db, w.gm, resetStock, { ...base, itemIds: ['eel-trap'] })).toMatchObject({ ok: true, value: 1 });
+    expect(await runCommand(registry, w.db, w.gm, resetStock, { ...base, itemIds: ['eel-trap'] })).toMatchObject({ ok: true, value: { count: 1 } });
     expect((await loadStockLines(w.db, base.campaignId, 'svc-general', 1))?.map((l) => [l.itemId, l.answer]).sort()).toEqual([['eel-trap', 'undecided'], ['lantern', 'in'], ['rope', 'out']]);
     w.fake.signInAs(w.playerId);
     expect((await loadStockLines(w.db, base.campaignId, 'svc-general', 1))?.map((l) => l.itemId)).toEqual([]);
@@ -242,7 +242,8 @@ describe('the record in the stand-in database', () => {
     const w = await setup();
     w.fake.signInAs(w.gmId);
     const undoLast = async (type: string) => {
-      const eventId = await latestChange(w.db, base.campaignId, type, w.gmId);
+      // Any row: each call undoes the newest change of its kind, as the test steps them one at a time.
+      const eventId = await latestChange(w.db, base.campaignId, type, w.gmId, null);
       return runCommand(registry, w.db, w.gm, undoChange, { campaignId: base.campaignId, eventId: eventId!, authorUserId: w.gmId });
     };
     await runCommand(registry, w.db, w.gm, setStock, { ...base, itemId: 'lantern', answer: 'in' });

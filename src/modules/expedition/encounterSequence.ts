@@ -2,11 +2,16 @@
 // `docs/design/rulings/encounter-loop-a-2026-12-05.md`; 07, Encounters and fights; 11 G-291 to G-293). One reader: given
 // the campaign's rules sets, the mode in play and the campaign's tables, it returns the steps to show, in order, each
 // with its kind, heading, words and source; for `actions` the reaction rows and the modifier column; for `distance`
-// the unit, the opening number and the size of a step. The sheets read this and nothing else. The free-form
-// `surprise`, `encounter` and `encounters` sections stay reference text (the GM reference screen); `wildEncounters`
-// is untouched. And one function for the other side's name. Nothing is written and nothing is rolled. Pure.
+// the unit, the opening number and the size of a step, and the surprised roll's (es-1; `distanceAfter` picks by the
+// run's surprise answer). The sheets read this and nothing else. The free-form `surprise`, `encounter` and
+// `encounters` sections stay reference text (the GM reference screen; the run's rules pop-up, encounterRules.ts);
+// `wildEncounters` is untouched. And one function for the other side's name. Nothing is written and nothing is
+// rolled. Pure.
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
-import { isPointToPoint, type Mode } from './modes.ts';
+import { ofKindByRef } from '../library/stack.ts';
+import { methodOfArea, type AreaFields } from './areas.ts';
+import { isPartOfDay } from './clock.ts';
+import { isPointToPoint, modeById, type Mode } from './modes.ts';
 import { readRow, rowLabel } from './tables.ts';
 
 /** The step kinds the app has a sheet for (enc-13). */
@@ -41,6 +46,16 @@ export interface DistanceNumbers {
   unit: string;
   average: number | null;
   step: number;
+  /** The mode's `distanceRollSurprised`, read (es-1): its average and step, used when anyone is surprised; absent with none readable. */
+  whenSurprised?: { average: number; step: number };
+}
+
+/** The numbers the field opens with in this run (`distanceAfter`), and whether they came from the surprised roll (its quiet line). */
+export interface DistanceOpening {
+  unit: string;
+  average: number | null;
+  step: number;
+  surprisedRoll: boolean;
 }
 
 interface StepBase {
@@ -111,7 +126,7 @@ function reactionRows(data: Record<string, unknown>): ReactionRow[] {
  * table whose uses include `encounters.reaction`, top pack first. Null with none that has a readable row.
  */
 function reactionOf(tableId: string | null, tables: readonly EncounterTable[]): { table: { id: string; name: string }; rows: ReactionRow[] } | null {
-  const named = tableId ? tables.find((t) => t.packEntryId === tableId) : undefined;
+  const named = ofKindByRef(tables, 'table', tableId);
   const table = named ?? tables.find((t) => usesOf(t.data).includes(REACTION_USE));
   const rows = table ? reactionRows(table.data) : [];
   return table && rows.length > 0 ? { table: { id: table.packEntryId, name: table.name }, rows } : null;
@@ -139,12 +154,42 @@ export function readDistanceRoll(value: unknown): DistanceRoll | null {
 /**
  * The distance's unit and numbers for the mode in play (enc-15, enc-23). The unit: the mode's `distanceUnit` as
  * written; else feet where the mode's step is a turn or shorter, yards where it is longer; the app's point to point
- * feet (until G-254). The opening number is the roll's average and a step its multiplier; no readable roll, empty and 1.
+ * feet (in an Area, `distanceModeOf` hands this the Area's mode, EB3). The opening number is the roll's average and a
+ * step its multiplier; no readable roll, empty and 1.
  */
 export function distanceOf(mode: Mode): DistanceNumbers {
   const unit = mode.distanceUnit ?? (isPointToPoint(mode) || mode.pace === 'turn' ? 'feet' : 'yards');
   const roll = readDistanceRoll(mode.distanceRoll);
-  return { unit, average: roll?.average ?? null, step: roll?.multiplier ?? 1 };
+  const surprised = readDistanceRoll(mode.distanceRollSurprised);
+  return { unit, average: roll?.average ?? null, step: roll?.multiplier ?? 1, ...(surprised ? { whenSurprised: { average: surprised.average, step: surprised.multiplier } } : {}) };
+}
+
+/**
+ * The distance field's numbers given this run's surprise answer (es-1; spec encounter-steps, ES1): with the party, the
+ * other side or both surprised and a readable surprised roll, its average and step, flagged; else (Neither, no answer
+ * in this run, no surprised roll) the numbers as built. The answer is the run's own as logged (any other words read as
+ * no one surprised), never one read from elsewhere.
+ */
+export function distanceAfter(numbers: DistanceNumbers, surprise: string | null): DistanceOpening {
+  const { unit, average, step, whenSurprised } = numbers;
+  const anyone = surprise === 'party' || surprise === 'others' || surprise === 'both';
+  return anyone && whenSurprised ? { unit, ...whenSurprised, surprisedRoll: true } : { unit, average, step, surprisedRoll: false };
+}
+
+/**
+ * The mode whose unit and roll the distance reads (EB3; spec encounter-loop-b, "The distance's unit"; elb-5, 69-7).
+ * Where the party plays the app's Point to point and stands in an Area, the Area decides: the mode the Area is played by
+ * (`methodOfArea`, EB1) where that is one of the setting's; else a `dungeon` Area keeps point to point's (the setting
+ * has no turn-by-turn way), and any other Area takes the setting's longer way: its first mode stepped by more than a
+ * turn, never a town's part of the day. With no such mode, or no Area, or a setting's own mode in play: `mode`, as built.
+ * `modes` are the campaign's (`readExploration`). Pure.
+ */
+export function distanceModeOf(mode: Mode, area: Pick<AreaFields, 'mode'> | null, modes: readonly Mode[]): Mode {
+  if (!isPointToPoint(mode) || !area) return mode;
+  const method = methodOfArea(area.mode, modes);
+  if (!isPointToPoint(method)) return modeById(modes, method) ?? mode;
+  if (area.mode === 'dungeon') return mode;
+  return modes.find((m) => !isPointToPoint(m) && m.pace === 'day' && !isPartOfDay(m.step.unit)) ?? mode;
 }
 
 /** One step as the sheets read it; null when it has nothing to show. */
@@ -190,7 +235,7 @@ export interface EncounterPiece {
 export const shortNameOf = (data: Record<string, unknown> | null | undefined): string | null => (data ? text(data.shortName) : null);
 
 /**
- * The other side's name (enc-16), read by the buttons, the results line and the log: one kind, its `shortName`, else
+ * The other side's name (enc-16), read by the buttons, the card's results and the log: one kind, its `shortName`, else
  * its name as written; two or more kinds, or none the packs name, "The others". The app never cuts or pluralises a name.
  */
 export function otherSideName(pieces: readonly EncounterPiece[]): string {

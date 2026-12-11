@@ -4,7 +4,7 @@
 // (src/modules/library/replaces.ts), as the database's private.location_now does
 // (supabase/migrations/20261202180000_supplement_315c_renamed_places.sql). A stored id is never rewritten.
 import type { Db } from '../../core/supabase.ts';
-import { allRows } from '../library/allRows.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import { replacedBy } from '../library/replaces.ts';
 
@@ -54,7 +54,9 @@ export type PackLocationReads = Map<string, Promise<PackLocations | null>>;
 export function readPackLocations(db: Db, packId: string, reads: PackLocationReads): Promise<PackLocations | null> {
   const reading =
     reads.get(packId) ??
-    allRows((from, to) => db.from('library_entries').select('pack_entry_id, replaces:data->replaces').eq('pack_id', packId).eq('kind', 'location').order('id').range(from, to)).then((rows) => (rows ? locationsOf(rows) : null));
+    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['replaces'] , order: 'id' })
+      .then(rowsOf)
+      .then((rows) => (rows ? locationsOf(rows.map((row) => ({ pack_entry_id: row.packEntryId, replaces: row.data.replaces }))) : null));
   reads.set(packId, reading);
   return reading;
 }

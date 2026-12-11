@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   afterPlus,
+  bandSourceWords,
   bonusHpNow,
   bonusTakeOf,
   bonusWords,
@@ -172,5 +173,65 @@ describe('bonus hit points on the screen', () => {
   it("the taking's toast", () => {
     expect(tookBonusWords(4, 'Bark hide')).toBe('Took 4 bonus hit points from Bark hide');
     expect(tookBonusWords(1, 'Bark hide')).toBe('Took 1 bonus hit point from Bark hide');
+  });
+});
+
+// FX2-4 (#715; B8, ruled 2026-12-07; page 72, frame 72-E1, approved 2026-12-07). Seam 1, the band's words.
+describe("the bonus band's words for the time left (B8)", () => {
+  // Invented lengths: a turn of 10 minutes, an hour of 60.
+  const units = { minute: 60, turn: 600, hour: 3600, day: 86400 };
+  const bark = { source: { name: 'Bark hide' }, untilRest: false };
+
+  it('a bonus a clock ends reads in turns below one hour, rounded up: "6 turns left", "1 turn left"', () => {
+    expect(bandSourceWords(bark, 3300, units)).toBe('Bark hide, 6 turns left');
+    expect(bandSourceWords(bark, 3599, units)).toBe('Bark hide, 6 turns left');
+    expect(bandSourceWords(bark, 600, units)).toBe('Bark hide, 1 turn left');
+    expect(bandSourceWords(bark, 1, units)).toBe('Bark hide, 1 turn left');
+  });
+
+  it('from one hour up it reads in hours, rounded up: "1 hour left", "2 hours left"', () => {
+    expect(bandSourceWords(bark, 3600, units)).toBe('Bark hide, 1 hour left');
+    expect(bandSourceWords(bark, 3601, units)).toBe('Bark hide, 2 hours left');
+    expect(bandSourceWords(bark, 7200, units)).toBe('Bark hide, 2 hours left');
+  });
+
+  it('a bonus a rest ends keeps "until you rest", as built', () => {
+    expect(bandSourceWords({ ...bark, untilRest: true }, null, units)).toBe('Bark hide, until you rest');
+    expect(bandSourceWords({ ...bark, untilRest: true })).toBe('Bark hide, until you rest');
+  });
+
+  it('with the time left or the campaign\'s lengths not known, the source alone, as built; with no source, the time alone', () => {
+    expect(bandSourceWords(bark, null, units)).toBe('Bark hide');
+    expect(bandSourceWords(bark, 3300, null)).toBe('Bark hide');
+    expect(bandSourceWords(bark, 3300, { hour: 3600 })).toBe('Bark hide');
+    expect(bandSourceWords({ source: { name: '' }, untilRest: false }, 3300, units)).toBe('6 turns left');
+  });
+});
+
+// One rule for a heal or damage of N (FX3-13, #835): the camp rest, the scene's rest pad and the HP box share it.
+describe('hit points after a heal or damage of N (FX3-13)', () => {
+  // A variable, not a literal, so the call reads `max` whatever the build (the fix adds it to `splitHpChange`).
+  const after = (hp: number, max: number | null, bonus: number, change: number) => {
+    const input = { hp, max, bonus, change };
+    return splitHpChange(input);
+  };
+
+  // Purpose: a heal adds N with no maximum, stops at the maximum, never lowers HP above it, and never refills the
+  // bonus; damage takes the bonus band first, then hit points, below 0 too.
+  it('heals with no maximum, at the maximum, above it; damage goes through the bonus band first', () => {
+    // No maximum: the amount is added.
+    expect(after(4, null, 0, 3)).toEqual({ bonus: 0, hp: 7, fromBonus: 0, fromHp: 0 });
+    // Below the maximum: up to it, never past it.
+    expect(after(6, 8, 0, 1)).toEqual({ bonus: 0, hp: 7, fromBonus: 0, fromHp: 0 });
+    expect(after(6, 8, 0, 5)).toEqual({ bonus: 0, hp: 8, fromBonus: 0, fromHp: 0 });
+    // At the maximum: stays.
+    expect(after(8, 8, 0, 3)).toEqual({ bonus: 0, hp: 8, fromBonus: 0, fromHp: 0 });
+    // Above the maximum (set by hand): a heal never lowers it.
+    expect(after(11, 8, 0, 3)).toEqual({ bonus: 0, hp: 11, fromBonus: 0, fromHp: 0 });
+    // The bonus band: a heal leaves it; damage takes it first, then hit points, with no floor.
+    expect(after(5, 8, 2, 4)).toEqual({ bonus: 2, hp: 8, fromBonus: 0, fromHp: 0 });
+    expect(after(5, 8, 2, -1)).toEqual({ bonus: 1, hp: 5, fromBonus: 1, fromHp: 0 });
+    expect(after(5, 8, 2, -9)).toEqual({ bonus: 0, hp: -2, fromBonus: 2, fromHp: 7 });
+    expect(after(5, null, 999, -999)).toEqual({ bonus: 0, hp: 5, fromBonus: 999, fromHp: 0 });
   });
 });

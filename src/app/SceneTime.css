@@ -129,24 +129,12 @@
   overflow-wrap: anywhere;
 }
 
-/* "Exploration method" (B7, p2p-5; DP1, DP1b): the two-sided switch's dress, its sides sharing the row's width with
-   no blank space at the right (it hugged its two sides before: scene-test-small-fixes). A side's words never break;
-   sides that can't all fit move down whole. */
-.depart-sheet__field > .button-row--switch {
-  display: flex;
-}
-
-.depart-sheet__field > .button-row--switch > button {
-  flex: 1 1 auto;
-  justify-content: center;
-  padding-inline: var(--space-2);
-  white-space: nowrap;
-}
-
-@media (max-width: 599px) {
-  .depart-sheet__field > .button-row--switch > button {
-    padding-inline: var(--space-1);
-  }
+/* "Exploration method" (fx2-24; page 72, 72-G1, P5): the Button row's grid variant (parts.css); under it, one quiet
+   line saying where a method a pack's place gave came from (FX2-13). */
+.depart-sheet__source {
+  margin: 0;
+  font-size: var(--text-14);
+  color: var(--muted);
 }
 
 /* Depart's Where? list as one view (sf-2; page 44, DP3, DP3b): the search, Recently visited, each Area a group that
@@ -210,6 +198,46 @@
 .depart-pick__count {
   flex: none;
   white-space: nowrap;
+}
+
+/* An Area's heading with Arrive (EB2; 69-3 A): name, count, Arrive and the fold mark on one row, a long name wrapping
+   beside them. On a phone the count sits under the name (69-9 B, the audit's 375 px fix). */
+@media (max-width: 599px) {
+  .depart-pick__head--arrive {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'name arrive fold'
+      'count arrive fold';
+    column-gap: var(--space-2);
+  }
+
+  .depart-pick__head--arrive .depart-pick__area {
+    grid-area: name;
+  }
+
+  .depart-pick__head--arrive .depart-pick__count {
+    grid-area: count;
+  }
+
+  .depart-pick__head--arrive .place-pick__arrive {
+    grid-area: arrive;
+  }
+
+  .depart-pick__head--arrive .depart-pick__fold {
+    grid-area: fold;
+  }
+}
+
+/* A search's Area row (EB2; 69-3 B): the journey mark, the Area's name bold, "Arrive at 0. Arrival" quiet under it,
+   "Area" at its right. */
+.depart-pick__arrival-area {
+  display: block;
+  font-weight: var(--weight-bold);
+}
+
+.depart-pick__arrival-at {
+  display: block;
 }
 
 /* The chevron: down while folded, up while open (finding 5). */

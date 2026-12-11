@@ -2,7 +2,7 @@ import type { MyCharacter } from '../../core/myCharacters.ts';
 import { everySkill, weaponBreakdown, weaponFigures, weaponRolls, NO_MAGIC, type Skill } from '../../modules/characters/play.ts';
 import { proficiencyFor, weaponPenalty, weaponSkillsOf } from '../../modules/characters/weaponSkills.ts';
 import type { ActorFacts } from '../../modules/expedition/activities.ts';
-import type { CampaignSetting } from '../campaignSetting.ts';
+import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { ModeFigureParts, WeaponBreakdown, WeaponLine, WeaponRolls } from '../CarrierItems.tsx';
 import { characterFigures, scoresOf } from '../fromSetting.ts';
 import { campaignChoices } from '../weaponSetup.ts';

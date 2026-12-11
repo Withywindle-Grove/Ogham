@@ -2,7 +2,9 @@
 // change 1). A pull request writes its new 09 lines in its own file, docs/09-new/<branch-name>.md, never at the end of
 // docs/09-decisions-log.md: GitHub ignores .gitattributes' merge=union, so every merge that added a line at 09's end made
 // every other open pull request that did the same conflict with main. A docs-sync pull request runs this script: it
-// appends every waiting line to 09 in date order, deletes the files and writes a new stamp as 09's last line.
+// puts every waiting line into 09 under its date's heading (the log reads newest first, one "## <date>" heading per
+// date; a date with no heading gets one, above the first older date, so a new day opens at the top of the dated log),
+// deletes the files and writes a new stamp as 09's last line (docs clean-up, D5, 2026-12-07).
 //
 // The stamp is a checksum of 09's dated log (from its first "## <date>" heading to the stamp). npm run docs:check
 // (scripts/docs-check.mjs) fails when it no longer matches, so a line written straight into the log, anywhere, is
@@ -30,6 +32,7 @@ const STAMP = /^<!-- docs:fold stamp ([0-9a-f]{12})\b.*-->\s*$/;
 /** A stamp line starts with the stamp's text; a line quoting it further along is not one. */
 const STAMP_FIND = /^<!-- docs:fold stamp\b/;
 const LOG_START = /^## \d{4}-\d{2}-\d{2}\b/;
+const DATE_HEADING = /^## (\d{4}-\d{2}-\d{2})\b/;
 const NEW_LINE = /^- (\d{4}-\d{2}-\d{2}) — \[[a-z-]+\] \S.* — \S/;
 const FILE_NAME = /^[a-z0-9][a-z0-9._-]*\.md$/;
 /** Litter a computer or an editor leaves in a folder (a dotfile such as .DS_Store or .x.md.swp, Thumbs.db, desktop.ini, an x.md~ backup). */
@@ -113,9 +116,11 @@ export function newFileProblems(name, text, logged = new Set()) {
 
 /**
  * Folds waiting files into 09's text. files: [{ name, text }]. Returns { text, problems }: with problems, text is null.
- * Only the new lines are sorted (by date, then file name, then their order in the file); the log above keeps its order
- * and its bytes, each line its own ending (new lines take the ending most of the log uses). With restamp, a stale
- * stamp is replaced instead of refused.
+ * Each new line goes under its date's "## <date>" heading, after the lines already there (same-day lines by file name,
+ * then their order in the file). A date with no heading gets one above the first heading of an older date, or at the
+ * log's end when none is older: in a log kept newest first, a new day opens at the top. The lines already in the log
+ * keep their order and their bytes, each line its own ending (new lines take the ending most of the log uses). With
+ * restamp, a stale stamp is replaced instead of refused.
  */
 export function fold(logText, files, { restamp = false } = {}) {
   const problems = [];
@@ -132,11 +137,26 @@ export function fold(logText, files, { restamp = false } = {}) {
   const waiting = files
     .filter((file) => file.name !== NEW_DIR_README)
     .flatMap((file) => waitingLines(file.text).map(({ line, number }) => ({ line, date: NEW_LINE.exec(line)[1], file: file.name, number })))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.file.localeCompare(b.file) || a.number - b.number)
-    .map((entry) => entry.line);
-  const folded = [...body.map((seg) => seg.line), ...waiting];
-  const kept = body.map((seg) => seg.line + (seg.eol || eol)).join('');
-  return { text: kept + [...waiting, stampLine(logSum(folded))].map((line) => line + eol).join(''), problems: [] };
+    .sort((a, b) => a.date.localeCompare(b.date) || a.file.localeCompare(b.file) || a.number - b.number);
+  const out = body.map((seg) => ({ line: seg.line, eol: seg.eol || eol }));
+  const add = (at, lines) => out.splice(at, 0, ...lines.map((line) => ({ line, eol })));
+  for (const date of [...new Set(waiting.map((entry) => entry.date))]) {
+    const lines = waiting.filter((entry) => entry.date === date).map((entry) => entry.line);
+    const headings = out.flatMap((seg, i) => (DATE_HEADING.test(seg.line) ? [{ at: i, date: DATE_HEADING.exec(seg.line)[1] }] : []));
+    const own = headings.findIndex((heading) => heading.date === date);
+    if (own >= 0) {
+      // Under its date's heading: after the block's last line, before the blank line that ends it.
+      let end = own + 1 < headings.length ? headings[own + 1].at : out.length;
+      while (end > headings[own].at + 1 && out[end - 1].line.trim() === '') end -= 1;
+      add(end, lines);
+      continue;
+    }
+    const older = headings.find((heading) => heading.date < date);
+    if (older) add(older.at, [`## ${date}`, ...lines, '']);
+    else add(out.length, [...(out.length && out[out.length - 1].line.trim() !== '' ? [''] : []), `## ${date}`, ...lines]);
+  }
+  const sum = logSum(out.map((seg) => seg.line));
+  return { text: [...out, { line: stampLine(sum), eol }].map((seg) => seg.line + seg.eol).join(''), problems: [] };
 }
 
 /**

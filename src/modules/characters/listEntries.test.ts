@@ -47,6 +47,25 @@ describe('every pack-list value opens its entry (ct3-11, 2026-11-03)', () => {
     expect(fieldEntries(ctx, omen, 'Heron at dawn', [omen])[0]?.name).toBe('Heron at dawn');
   });
 
+  it('a picked trait with powers opens on the sheet with no "In short" and no Powers list', () => {
+    // Purpose: on the Player tab, the full sheet and the review the trait's entry gives its rules, not its blurb again
+    // (cef-4), and not its powers, since each power is its own Abilities row there (G-213; #706).
+    const powers: ListedEntry = {
+      kind: 'traitList',
+      packEntryId: 'fen-bloodlines',
+      name: 'Bloodline',
+      packId: 'fen',
+      data: { entries: [{ id: 'frost', name: 'Frost-touched', blurb: 'Pale skin, cold breath.', notes: 'Your breath can freeze.', abilities: [{ name: 'Frost breath', uses: { count: 1, per: 'day' } }] }] },
+    };
+    const blood = field('bloodline', { type: 'list', from: 'fen-bloodlines' });
+    const [entry] = fieldEntries({ ...ctx, all: [...all, powers] }, blood, 'frost', [blood]);
+    expect(entry!.lead).toBe('Pale skin, cold breath.');
+    expect(entry!.headings).toEqual([
+      { label: 'From', text: 'Bloodline' },
+      { label: 'Rules', text: 'Your breath can freeze.' },
+    ]);
+  });
+
   it('each language the list has opens its own entry; a language of the GM’s own has none', () => {
     // Purpose: languages are tapped one by one; a typed one stays words.
     const entries = fieldEntries(ctx, field('languages'), 'Fen common, Old lantern, Marsh whistle', []);
@@ -116,5 +135,37 @@ describe('every pack-list value opens its entry (ct3-11, 2026-11-03)', () => {
     // Purpose: a motto or an empty field is never made tappable.
     expect(fieldEntries(ctx, field('motto'), 'Light first', [])).toEqual([]);
     expect(fieldEntries(ctx, field('omen', { type: 'list', from: 'fen-omens' }), '', [])).toEqual([]);
+  });
+});
+
+describe('a class or kindred with a spread opens as its pages (FX2-11a, fx2-18, fx2-27)', () => {
+  const spread = { blocks: [{ lead: 'Prime score', text: 'Grit' }, { p: 'Wardens keep the light.' }, { source: 'pp. 18 to 19' }] };
+  const afterLevel = [{ level: 8, text: 'A warden may raise a lantern-house.' }];
+  const withSpread = (kind: string, data: Record<string, unknown>) => all.map((e) => (e.kind === kind ? { ...e, data: { ...e.data, ...data } } : e));
+
+  // Purpose: a class whose pack gives a spread carries its pages, ending with the after-level text under "After
+  // reaching level 8" (B24), and its source line reads the pack's pages, "Fen rules, pp. 18 to 19" (B25).
+  it('carries the spread, the after-level text last, and the pages as the source', () => {
+    const entry = classEntry({ ...ctx, all: withSpread('class', { spread, afterLevel }) }, 'lantern-warden')!;
+    expect(entry.spread?.blocks.map((b) => b.kind)).toEqual(['lead', 'p', 'h', 'p']);
+    expect(entry.spread?.blocks[2]).toEqual({ kind: 'h', text: 'After reaching level 8' });
+    expect(entry.spread?.source).toBe('Fen rules, pp. 18 to 19');
+    expect(entry.spread?.packId).toBe('fen');
+  });
+
+  // Purpose: a kindred takes the same pages; with no source in its spread the line is the entry's own source.
+  it('gives a kindred its spread too', () => {
+    const entry = raceEntry({ ...ctx, all: withSpread('race', { spread: { blocks: [{ p: 'They live on stilts.' }] } }) }, 'stone-kin')!;
+    expect(entry.spread?.blocks).toEqual([{ kind: 'p', text: 'They live on stilts.' }]);
+    expect(entry.spread?.source).toBe('Fen rules, p. 6');
+  });
+
+  // Purpose: with no spread the entry is today's pop-up, unchanged (B2), and its after-level text is not shown (B5).
+  it('keeps today’s entry with no spread, and shows no after-level text', () => {
+    const today = classEntry(ctx, 'lantern-warden');
+    const entry = classEntry({ ...ctx, all: withSpread('class', { afterLevel }) }, 'lantern-warden')!;
+    expect(entry.spread).toBeUndefined();
+    expect(entry).toEqual(today);
+    expect(JSON.stringify(entry)).not.toContain('lantern-house');
   });
 });

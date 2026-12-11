@@ -156,7 +156,7 @@ describe("the island keep's shapes, a stack", () => {
     pack.npcs[1].holds.push({ itemRef: 'fen-rules:gull-feather' });
     expect(toolkitRefNotes([at(rules), at(pack)])).toEqual([
       'Reed keep: npcs: "rk-hild": holds line 2 names "fen-rules:gull-feather", in Fen rules\'s toolkit part "GM kit"; the GM can switch that part off, and then it names nothing. Carry the entry in this pack, or name one outside the toolkit.',
-      'Reed keep: locations: "rk-quay", contents.0.statBlockRef names "fen-rules:gull-swarm", in Fen rules\'s toolkit part "GM kit"; the GM can switch that part off, and then it names nothing. Carry the entry in this pack, or name one outside the toolkit.',
+      'Reed keep: locations: "rk-quay": contents line 1 names "fen-rules:gull-swarm", in Fen rules\'s toolkit part "GM kit"; the GM can switch that part off, and then it names nothing. Carry the entry in this pack, or name one outside the toolkit.',
     ]);
   });
 
@@ -179,7 +179,7 @@ describe("the island keep's shapes, a stack", () => {
     const pack = keep();
     pack.locations[0].contents = [{ name: 'Something on the mud', statBlockRef: 'fen-rules:heron-call' }, { name: 'A whistle', itemRef: 'fen-rules:heron-call' }];
     expect(toolkitRefNotes([at(rules), at(pack)])).toEqual([
-      'Reed keep: locations: "rk-quay", contents.0.statBlockRef names "fen-rules:heron-call", in Fen rules\'s toolkit part "GM kit"; the GM can switch that part off, and then it names nothing. Carry the entry in this pack, or name one outside the toolkit.',
+      'Reed keep: locations: "rk-quay": contents line 1 names "fen-rules:heron-call", in Fen rules\'s toolkit part "GM kit"; the GM can switch that part off, and then it names nothing. Carry the entry in this pack, or name one outside the toolkit.',
     ]);
   });
 

@@ -19,7 +19,8 @@ import type { Request } from '../modules/requests/requests.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
-import { forgetCampaignSetting, type CampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
 import { tradeViewOf } from './townTrade.ts';
 

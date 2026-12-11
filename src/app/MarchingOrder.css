@@ -32,7 +32,7 @@
   color: var(--book-subhead);
   font-family: var(--font-heading);
   font-size: var(--text-20);
-  font-weight: var(--weight-book-subhead);
+  font-weight: var(--weight-book-name);
   line-height: var(--line-heading);
   overflow-wrap: break-word;
 }
@@ -101,12 +101,24 @@
   text-align: center;
 }
 
+/* A rank's places stretch to one height, so each place's figures, at its foot, end on one line (FX2-16; 72-D1). */
 .marching__abreast {
   display: flex;
   gap: var(--space-2);
   justify-content: center;
-  align-items: flex-start;
+  align-items: stretch;
   min-width: 0;
+}
+
+/* On a phone, two places a row (FX2-16; 72-P4): a rank of three puts its third under the first two, centred. */
+@media (max-width: 599px) {
+  .marching__abreast {
+    flex-wrap: wrap;
+  }
+
+  .marching__abreast > .party-circle {
+    flex: 0 1 calc((100% - var(--space-2)) / 2);
+  }
 }
 
 .marching__presets {
@@ -148,4 +160,9 @@
 .marching__preset-row .marching__preset {
   flex: 1;
   min-width: 0;
+}
+
+/* The rows as one block, for the fade of a move that went back (review S1 of the device copy loop; page 71's pst-8). */
+.marching__rows {
+  display: block;
 }

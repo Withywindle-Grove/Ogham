@@ -178,6 +178,15 @@ export function elapsedSteps(now: number, startedAt: number, stepSeconds: number
   return Math.floor(Math.max(0, now - startedAt) / stepSeconds) + 1;
 }
 
+/**
+ * The step a due time is reached on ("next at turn 16", "next rest due turn 20"), counted from `stepsFrom`, from 1: the
+ * first step whose start is at or after it. On a step's edge that is the step it starts; between two (after a change of
+ * method, EB7, the count starts where the method changed), the later one, which the clock reaches it on.
+ */
+export function dueStep(at: number, stepsFrom: number, stepSeconds: number): number {
+  return Math.ceil(Math.max(0, at - stepsFrom) / stepSeconds) + 1;
+}
+
 /** The round a fight is on, from 1 (rounds belong to fights only; ruled 2026-10-29). */
 export function fightRound(now: number, fightStartedAt: number, units: TimeUnits): number {
   return elapsedSteps(now, fightStartedAt, units.round!);

@@ -11,7 +11,8 @@ import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { FieldDefinition } from '../../modules/characters/fields.ts';
 import type { AttackFigures } from '../../modules/characters/sheetCombat.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { loadCampaignSetting, type CampaignSetting } from '../campaignSetting.ts';
+import { loadCampaignSetting } from '../campaignSetting.ts';
+import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { characterFigures } from '../fromSetting.ts';
 import { PlayerVitals } from './PlayerVitals.tsx';
 

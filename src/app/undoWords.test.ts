@@ -2,7 +2,7 @@
 // same words as each screen wrote out before (arch1-2). Every name and number is invented.
 import { describe, expect, it } from 'vitest';
 import type { UndoLatest } from '../core/undo.ts';
-import { undoRunResult, whyNotUndone } from './undoWords.ts';
+import { answeredRow, undoAnswered, undoRunResult, whyNotUndone } from './undoWords.ts';
 
 const done: UndoLatest = { kind: 'undone', result: { ok: true, value: null } };
 const someCameBack: UndoLatest = { kind: 'undone', result: { ok: true, value: { left: 3, of: 5, name: 'Coil of rope', by: 'Wren' } } };
@@ -40,5 +40,30 @@ describe('undoRunResult: what an item’s shared undo runner is handed', () => {
   it('nothing to undo, and could not check: "There was nothing to undo."', () => {
     expect(undoRunResult(nothing)).toEqual({ ok: false, message: 'There was nothing to undo.' });
     expect(undoRunResult(couldNotCheck)).toEqual({ ok: false, message: 'There was nothing to undo.' });
+  });
+});
+
+describe('answeredRow: the row a command answered, as an Undo target (FX3-15, #849)', () => {
+  // Purpose: a toast's Undo looks on the row the command said it wrote; a refusal or a change that wrote no row is null
+  // (the one "no row"), never an empty id sent to the database.
+  it('the answered row, and null for a refusal or no row', () => {
+    expect(answeredRow({ ok: true, target: { table: 'reminders', id: 'reminder-1' } })).toEqual({ table: 'reminders', id: 'reminder-1' });
+    expect(answeredRow({ ok: true, target: null })).toBeNull();
+    expect(answeredRow({ ok: true })).toBeNull();
+    expect(answeredRow({ ok: false, target: { table: 'reminders', id: 'reminder-1' } })).toBeNull();
+  });
+
+  // Purpose: an Undo with no row says "Nothing to undo" and never looks on every row; with a row, it looks there.
+  it('undoes on the answered row, and finds nothing with none', async () => {
+    const asked: unknown[] = [];
+    const undo = (on: unknown) => {
+      asked.push(on);
+      return Promise.resolve(done);
+    };
+    expect(await undoAnswered(undo, null)).toEqual(nothing);
+    expect(await undoAnswered(undo, undefined)).toEqual(nothing);
+    expect(asked).toEqual([]);
+    expect(await undoAnswered(undo, { table: 'table_pins', id: 'pin-1' })).toEqual(done);
+    expect(asked).toEqual([{ table: 'table_pins', id: 'pin-1' }]);
   });
 });

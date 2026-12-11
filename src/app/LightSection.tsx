@@ -7,11 +7,13 @@
 // useCharacterLight is mounted for the whole Player screen, so the burnout toast ("Torch burnt out · Light another",
 // no Undo: undoing the turn from the log brings it back) reaches the player on any tab.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { showUndo } from '../core/commandQueue.ts';
+import { dropUndo, undoGone } from '../core/tapUndo.ts';
+import { answeredRow, whyNotUndone } from './undoWords.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import {
   anotherLight,
@@ -23,6 +25,7 @@ import {
   leftWords,
   lightAct,
   lightBlock,
+  lightKey,
   lightLight,
   lightOptions,
   lightState,
@@ -50,8 +53,10 @@ import { StatusRingMark, StatusRingTap } from '../ui/StatusRing.tsx';
 import './LightSection.css';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useToast } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from './campaignSetting.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { registry } from './services.ts';
+import { useTapToast } from './tapShown.tsx';
+import { entryByRef } from '../modules/library/stack.ts';
 
 /** Whose light: the character as the light commands see it. */
 export interface LightCarrier {
@@ -60,6 +65,18 @@ export interface LightCarrier {
   ownerUserId: string | null;
   archived: boolean;
   level: number;
+}
+
+/**
+ * The light's reads as the campaign store holds them (a player's own screen, perf P3b, #727): the campaign's lights,
+ * the clock and its lines; `retry` reads the store again at once (after this person's own light command). The
+ * campaign's settings stay outside the store (pa-9) and are read again with each answer.
+ */
+export interface StoredLight {
+  lights: readonly CharacterLight[];
+  now: number;
+  lines: readonly InventoryLine[];
+  retry: () => void;
 }
 
 export interface CharacterLightView {
@@ -95,6 +112,7 @@ export function useCharacterLight({
   setting,
   refresh,
   quiet = false,
+  stored,
 }: {
   db: Db;
   user: CurrentUser;
@@ -104,16 +122,35 @@ export function useCharacterLight({
   refresh: number;
   /** No burnout toast (the character overview: the Player screen already shows it to whoever carries the light). */
   quiet?: boolean;
+  /** From the campaign store (perf P3b): its reads are not made here; null until the store's first read. */
+  stored?: StoredLight | null;
 }): CharacterLightView {
   const show = useToast();
-  const [light, setLight] = useState<CharacterLight | null | 'error' | undefined>(undefined);
-  const [now, setNow] = useState(0);
-  const [lines, setLines] = useState<InventoryLine[]>([]);
+  const tapToast = useTapToast();
+  const [ownLight, setLight] = useState<CharacterLight | null | 'error' | undefined>(undefined);
+  const [ownNow, setNow] = useState(0);
+  const [ownLines, setLines] = useState<InventoryLine[]>([]);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [version, setVersion] = useState(0);
   const busy = useRef(false);
+  const onStore = stored !== undefined;
+  const light = onStore ? (stored ? (stored.lights.find((l) => l.actorId === carrier.id) ?? null) : undefined) : ownLight;
+  const now = onStore ? (stored?.now ?? 0) : ownNow;
+  const storedLines = stored?.lines;
+  const lines = useMemo(() => (onStore ? (storedLines ?? []).filter((l) => l.actorId === carrier.id) : ownLines), [onStore, storedLines, ownLines, carrier.id]);
+
+  // On the store, only the campaign's settings are read here, again with each answer (they are outside it, pa-9).
+  useEffect(() => {
+    if (!onStore || !stored) return;
+    let current = true;
+    void loadCampaignSettings(db, carrier.campaignId).then((found) => current && setSettings(found));
+    return () => {
+      current = false;
+    };
+  }, [db, carrier.campaignId, onStore, stored, version]);
 
   useEffect(() => {
+    if (onStore) return;
     let current = true;
     void Promise.all([loadLight(db, carrier.id), loadClockNow(db, carrier.campaignId), loadInventory(db, carrier.campaignId), loadCampaignSettings(db, carrier.campaignId)]).then(
       ([found, clock, inventory, campaignSettings]) => {
@@ -127,42 +164,80 @@ export function useCharacterLight({
     return () => {
       current = false;
     };
-  }, [db, carrier.id, carrier.campaignId, refresh, version]);
+  }, [db, carrier.id, carrier.campaignId, refresh, version, onStore]);
 
   const units = useMemo(() => campaignUnits(settings, setting?.rulesSets ?? []), [settings, setting]);
   const lightTypes = useMemo(() => new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data])), [setting]);
   const options = useMemo(() => lightOptions(lines, lightTypes, units, carrier.level), [lines, lightTypes, units, carrier.level]);
   const row = light && light !== 'error' ? light : null;
   const fuelItem = row?.fuelItem ?? null;
-  const fuelName = fuelItem ? (lines.find((l) => l.sourceEntryId === fuelItem)?.name ?? setting?.items.find((e) => e.packEntryId === fuelItem)?.name ?? null) : null;
+  const fuelName = fuelItem ? (lines.find((l) => l.sourceEntryId === fuelItem)?.name ?? entryByRef(setting?.items, 'item', fuelItem)?.name ?? null) : null;
   const fuel = { left: fuelLeft(lines, fuelItem), name: fuelName };
 
-  /** Runs one light command at a time; reads everything again after. */
-  async function run<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I): Promise<O | null> {
+  /**
+   * On the campaign store (a player's own screen), a light tap on a light row is shown at once (DC7, #892): its toast
+   * now, before the answer, and a second tap while it waits shows at once too; refused or unanswered, the toast turns
+   * into the error toast and the light goes back (pst-1, pst-9). Gives back whether the database agreed (a pop-up that
+   * lit it stays open on a refusal, as before), or null when the tap is not made this way.
+   */
+  function atOnceTap<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I, toast: { text: string; type: string }): Promise<boolean> | null {
+    // A tap with no change to show (a refill with no burn time kept) waits for its answer as before (review B10).
+    if (!stored || !row || !command.change?.(input)) return null;
+    // Its Undo shows at once, by the light's key; the row it undoes on is the one the tap's answer names (FX3-15), as
+    // the purse's: a tap that changed nothing answers none (keepLightLit's `wrote`).
+    const tap = runCommand(registry, db, user, command, input);
+    const answered = tap.then(answeredRow);
+    return tapToast(tap, { text: toast.text, onUndo: () => void undoAtOnce(toast.type, answered) }, { db, campaignId: carrier.campaignId, keys: [lightKey(carrier.id)], undoAtOnce: true }).then((result) => {
+      setVersion((v) => v + 1);
+      stored.retry();
+      return result.ok;
+    });
+  }
+
+  /** Runs one light command at a time; reads everything again after. Done, its answer and the row it answers (FX3-15). */
+  async function run<I, O>(command: Parameters<typeof runCommand<I, unknown, O>>[3], input: I): Promise<{ value: O; on: ChangeTarget | null } | null> {
     if (busy.current) return null;
     busy.current = true;
     const result = await runCommand(registry, db, user, command, input);
     busy.current = false;
     setVersion((v) => v + 1);
+    stored?.retry();
     if (!result.ok) {
       show({ text: result.message, error: true });
       return null;
     }
-    return result.value;
+    return { value: result.value, on: result.target ?? null };
   }
 
-  /** Undoes this person's newest change of a kind (the same Undo as the log). */
-  const undoNewest = (type: string) => async () => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, carrier.campaignId, type));
+  /**
+   * Undoes this person's newest change of a kind on the row the command answered, this character's light (#711; FX3-15,
+   * #941; the same Undo as the log).
+   */
+  const undoNewest = (type: string, on: ChangeTarget | null) => async () => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on) : { kind: 'nothing' });
     setVersion((v) => v + 1);
+    stored?.retry();
     if (notUndone) show({ text: notUndone, error: true });
   };
+
+  /** The Undo of a tap shown at once (DC7, #892): shown back at once by the light's key, undone on the row the answer names. */
+  async function undoAtOnce(type: string, answered: Promise<ChangeTarget | null>) {
+    const shown = showUndo(db, user.id, carrier.campaignId, type, { value: lightKey(carrier.id) });
+    const on = await answered;
+    if (!on && shown) dropUndo(shown, undoGone(shown) ? null : whyNotUndone({ kind: 'nothing' }));
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on, undefined, shown) : { kind: 'nothing' });
+    setVersion((v) => v + 1);
+    stored?.retry();
+    if (notUndone) show({ text: notUndone, error: true });
+  }
 
   const character = { id: carrier.id, campaignId: carrier.campaignId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };
 
   async function lightIt(option: LightOption) {
+    const shown = atOnceTap(lightLight, { character, light: row, option }, { text: litWords(option.type.name || option.line.name), type: 'light.light' });
+    if (shown) return shown;
     const lit = await run(lightLight, { character, light: row, option });
-    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light')() });
+    if (lit) show({ text: litWords(option.type.name || option.line.name), onUndo: () => void undoNewest('light.light', lit.on)() });
     return !!lit;
   }
 
@@ -173,14 +248,18 @@ export function useCharacterLight({
   }
 
   async function refill() {
+    if (row && atOnceTap(refillLight, { character, light: row }, { text: `Refilled ${row.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, type: 'light.refill' })) return;
     const done = await run(refillLight, { character, light: row });
-    if (done) show({ text: `Refilled ${done.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill')() });
+    if (done) show({ text: `Refilled ${done.value.name}${fuel.left > 1 ? `, ${fuel.left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
   }
 
   async function refillAndLight(option: LightOption) {
     const left = fuelLeft(lines, option.type.fuel);
+    const named = (option.type.name || option.line.name).trim();
+    const shown = atOnceTap(refillLight, { character, light: row, option }, { text: `Refilled and lit ${named}${left > 1 ? `, ${left - 1} left` : ''}`, type: 'light.refill' });
+    if (shown) return shown;
     const done = await run(refillLight, { character, light: row, option });
-    if (done) show({ text: `Refilled and lit ${done.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill')() });
+    if (done) show({ text: `Refilled and lit ${done.value.name}${left > 1 ? `, ${left - 1} left` : ''}`, onUndo: () => void undoNewest('light.refill', done.on)() });
     return !!done;
   }
 
@@ -226,15 +305,20 @@ export function useCharacterLight({
     refill,
     refillAndLight,
     douse: async () => {
+      if (row && atOnceTap(douseLight, { character, light: row }, { text: `Put out ${row.name}`, type: 'light.douse' })) return;
       const done = await run(douseLight, { character, light: row });
-      if (done) show({ text: `Put out ${done.name}`, onUndo: () => void undoNewest('light.douse')() });
+      if (done) show({ text: `Put out ${done.value.name}`, onUndo: () => void undoNewest('light.douse', done.on)() });
     },
     keepLit: async (on: boolean) => {
+      if (row && atOnceTap(keepLightLit, { character, light: row, keep: on }, { text: `${row.name} ${on ? 'will' : "won't"} be kept lit`, type: 'light.keepLit' })) return;
       const done = await run(keepLightLit, { character, light: row, keep: on });
       // Ruled 2026-10-30: "Rushlight will be kept lit".
-      if (done) show({ text: `${done.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit')() });
+      if (done) show({ text: `${done.value.name} ${on ? 'will' : "won't"} be kept lit`, onUndo: () => void undoNewest('light.keepLit', done.on)() });
     },
-    reload: () => setVersion((v) => v + 1),
+    reload: () => {
+      setVersion((v) => v + 1);
+      stored?.retry();
+    },
   };
 }
 

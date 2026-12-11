@@ -182,9 +182,9 @@ for (const scheme of ['light', 'dark'] as const) {
         const nameRight = await name.evaluate((el) => Math.max(...[...el.getClientRects()].map((r) => r.right)));
         expect(nameRight).toBeLessThanOrEqual(words.x + words.width + 0.5);
         await expect(page.locator('.player-head__words')).toHaveText(/^Brannoch Fenward of the Seven Drowned Cairns, called the Unbowed the [^,]+(, .+)?$/);
-        // "No notices" under the words; one heading carries the name.
-        const box = (await page.locator('.player-head .notices-box').boundingBox())!;
-        expect(box.y).toBeGreaterThanOrEqual(words.y + words.height - 0.5);
+        // "No notices" is under the hit points on a phone (72-P1, finding 17), not in the head; one heading carries the name.
+        await expect(page.locator('.player-head .notices-box')).toHaveCount(0);
+        await expect(page.locator('.player__notices--under-hp .notices-box')).toBeVisible();
         await expect(page.getByRole('heading', { level: 1, name: P1_LONG_NAME })).toHaveCount(1);
         expect(await layoutProblems(page)).toEqual([]);
       });

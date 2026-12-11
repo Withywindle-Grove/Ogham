@@ -28,7 +28,6 @@ import { loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName }
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { idsInFacts, namedFacts, pieceNamesFrom, type HandRow, type PieceNames } from '../modules/expedition/pieceNames.ts';
 import { BookHandRow, type BookDetail } from './BookDetail.tsx';
-import { onlyTheName } from './placeLinesAtHand.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { hasPlaceFacts, leadWords, readPlaceFacts } from '../modules/expedition/placeFacts.ts';
@@ -41,7 +40,7 @@ import { CallsLine } from './CallsToAdventure.tsx';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { addPlacePicture, PLACE_PICTURE_SIZE, setPlacePicture } from '../modules/expedition/placePicture.ts';
@@ -497,8 +496,12 @@ export function PictureSection({
   // The row's thumbnail (52-1): while it fails, the row says so under "Picture." and opens no pop-up.
   const thumb = usePlacePicture(page === 'row' && picture ? { db, campaignId: campaign.id, assetId: picture.assetId } : null);
 
-  const undoNewest = async (type: string) => {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, campaign.id, type));
+  /**
+   * Undoes this person's newest change of a kind on one row (#711: the picture's piece, or its show on this visit): the
+   * row the command answered (FX3-15, #938). None (a change that wrote no row): nothing to undo, never any row's.
+   */
+  const undoNewest = async (type: string, on: ChangeTarget | null) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, type, on) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
@@ -523,7 +526,7 @@ export function PictureSection({
     onChanged();
     if (!linked.ok) return show({ text: linked.message, error: true });
     setOpened(false);
-    show({ text: `${picture ? 'Picture changed (hidden)' : 'Picture added (hidden)'}: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name) });
+    show({ text: `${picture ? 'Picture changed (hidden)' : 'Picture added (hidden)'}: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name, linked.target ?? null) });
   }
 
   async function takeOff() {
@@ -535,7 +538,7 @@ export function PictureSection({
     if (!result.ok) return show({ text: result.message, error: true });
     setOpened(false);
     // The place page's words (TW13); today's card keeps its own.
-    show({ text: page === 'row' ? 'Picture taken off.' : `Picture taken off: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name) });
+    show({ text: page === 'row' ? 'Picture taken off.' : `Picture taken off: ${short(place.name || 'this place')}`, onUndo: () => void undoNewest(setPlacePicture.name, result.target ?? null) });
   }
 
   async function toggle() {
@@ -547,7 +550,8 @@ export function PictureSection({
     setBusy(false);
     onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
-    show({ text: `${picture.shown ? `Hidden from ${who}` : `Shown to ${who}`}: the picture`, onUndo: () => void undoNewest(command.name) });
+    // The picture's show on this visit (#711): Undo on it leaves another piece's show.
+    show({ text: `${picture.shown ? `Hidden from ${who}` : `Shown to ${who}`}: the picture`, onUndo: () => void undoNewest(command.name, result.target ?? null) });
   }
 
   const input = (
@@ -871,10 +875,6 @@ export function PieceRow({
     // and the bare eye at the right.
     const rows = details ?? [];
     const fact = rows.length > 0 ? factBesideRows(piece, names) : gmFactLine(piece, names);
-    // fxl-6 (page 67, 67-3 B): under a Treasure piece whose words are only a thing's own name, that thing's row drops
-    // the name (Count alone). Its words are all the piece draws, its lead too.
-    const pieceWords = piece.lead ? `${leadWords(piece.lead)} ${piece.text}` : piece.text;
-    const alone = (row: HandRow<BookDetail>) => piece.kind === 'treasure' && row.form === 'full' && row.kind === 'item' && onlyTheName(pieceWords, row.name);
     // Her Carries line (page 50, finding 5): on a phone under her name in her row; on a tablet a line after her row.
     // With no row of hers, in the piece's words as before.
     const herRow = carries ? rows.findIndex((r) => r.kind === 'npc' && r.form !== 'missing') : -1;
@@ -941,7 +941,7 @@ export function PieceRow({
         {pieceRow}
         {rows.map((row, i) => (
           <li key={i} className="place-page__detail">
-            <BookHandRow row={row} under={i === herRow && carries?.first ? carries.line : undefined} alone={alone(row)} />
+            <BookHandRow row={row} under={i === herRow && carries?.first ? carries.line : undefined} />
           </li>
         ))}
         {herRow >= 0 && carries && !carries.first && <li className="place-page__detail place-page__detail--line">{carries.line}</li>}
@@ -992,6 +992,7 @@ export function AddPiece({
   beside,
   kept,
   onReopen,
+  onOpenChange,
 }: {
   first: boolean;
   editing?: Piece;
@@ -1009,9 +1010,12 @@ export function AddPiece({
    */
   page?: boolean;
   beside?: ReactNode;
+  /** The form opened or closed (the place page keeps Start encounter out of the way while it is open, FX3-7). */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(editing !== undefined);
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   const [kind, setKind] = useState<PieceKind>(editing?.kind ?? (first ? 'description' : 'exit'));
   const [text, setText] = useState(editing?.text ?? '');
   const close = () => {

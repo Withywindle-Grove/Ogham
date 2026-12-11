@@ -38,7 +38,7 @@
   color: var(--book-subhead);
   font-family: var(--font-heading);
   font-size: var(--text-20);
-  font-weight: var(--weight-book-subhead);
+  font-weight: var(--weight-book-name);
   line-height: var(--line-heading);
 }
 
@@ -189,17 +189,46 @@
   min-width: 0;
 }
 
-/* The results line (EN4; 65-7, 65-11 B): the picked line's shape, its words bold in ink at body size, wrapping; Again
-   at its end. */
+/* The results (es-2; page 78, 78-4, 78-5 C and D, 78-P4): one a line, the step's plain name at the left in the quiet
+   14 px, as long as the longest, and the result at the right in ink, wrapping under its own column (78-5 C). */
 .waiting-encounter__results {
-  flex: 1;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0 var(--space-4);
   margin: 0;
+}
+
+.waiting-encounter__result {
+  display: contents;
+}
+
+.waiting-encounter__result > dt {
+  align-self: baseline;
+  padding-block: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+}
+
+.waiting-encounter__result > dd {
+  align-self: baseline;
+  margin: 0;
+  padding-block: var(--space-1);
   color: var(--ink);
   font-size: var(--text-16);
-  font-weight: var(--weight-bold);
   line-height: var(--line-body);
   overflow-wrap: anywhere;
+}
+
+/* Again on the buttons' row (es-2; 78-4): the small secondary, no mark, its column's width and the row's height, its
+   word the size of its neighbours' (the stacked button's 14 px), as 78-4 draws the two alike. Done beside it (78-4,
+   78-P4; sitting C fix 2) is a plain button, its tick beside the word, the same width, height and word size. */
+.waiting-encounter > .stacked-group > .waiting-encounter__again,
+.waiting-encounter > .stacked-group > .waiting-encounter__done {
+  align-self: stretch;
+  justify-self: stretch;
+  inline-size: 100%;
+  font-size: var(--text-14);
 }
 
 .waiting-encounter__picked > button,
