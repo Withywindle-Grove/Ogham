@@ -7,7 +7,7 @@ intents: docs/intents/town-settlement-2026-12-11.md
 mockups: december/87-town-settlement-sitting-a.html, 27 frames, approved 2026-12-11 (Francis the tablet, "aprpoved with the one comment"; Claude the phone, 87-P1, measured at 375 px; Hallmark, the full `impeccable audit` and dark-mode contrast are not done)
 order: builds start after the look of the app is on `main` (it changes the Player tab head, the tiles and the buttons this tab reuses). The pack reader piece (SM1) may start at once
 migrations: seven, each its own ticket on Home One, one at a time (SM2, SM4, SM6, SM7, SM8, SM9, SM10). None drops, renames or deletes data
-tickets: none yet (`/to-tickets`)
+tickets: #1139 to #1161 (STL1 to STL23; Francis approved the breakdown on a card, 2026-12-11). The migration tickets: #1141, #1146, #1150, #1151, #1153, #1155, #1158
 ---
 
 # Spec: the town and settlement redesign (the Settlement tab, time in a settlement, a visit, lodging, the money changer)
