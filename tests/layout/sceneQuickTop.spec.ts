@@ -104,6 +104,9 @@ async function factsGeometry(page: Page) {
  */
 async function expectCentredAtATrack(page: Page, width: number, count: number) {
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
+  // A fact can arrive after the group shows (the weather's, after its rules are read): wait for the count before the
+  // measures. WebKit on the PC read two of three, on `main` too (11 Dec 2026; the review of #1051).
+  await expect.poll(async () => (await factsGeometry(page)).tiles.length, { timeout: 5000 }).toBe(count);
   const { row, tracks, gap, tiles } = await factsGeometry(page);
   expect(tiles.length).toBe(count);
   const track = tracks[0]!;
