@@ -129,7 +129,7 @@ describe("the players' place card across a rename of the Area (#535)", () => {
 
   // Purpose: the place made after the rename lists those made before it, and each of those lists it; never the loft,
   // which the group was never shown, nor a place of another Area.
-  it.fails('lists places made before and after the rename to each other', async () => {
+  it('lists places made before and after the rename to each other', async () => {
     expect(await listedAt('the-sluice')).toEqual(['1. The Wheel', '2. The Race']);
     expect(await listedAt('the-wheel')).toEqual(['2. The Race', '3. A sluice gate']);
   });
