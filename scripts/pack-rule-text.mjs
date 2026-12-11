@@ -111,8 +111,9 @@ export function traitNoteFields(file) {
 }
 
 /**
- * Every common player action's rule a pack carries, as [path, value] (d5-16): a rules set's
- * `exploration.playerActions[].text`. A plain string is always valid; `{ blocks }` takes pf-18's shape.
+ * Every player action's rule a pack carries, as [path, value] (d5-16): a rules set's
+ * `exploration.playerActions[].text`, and a place's own (`locations[].playerActions[].text`; SC4 of the scene loop,
+ * #912), in the same shape. A plain string is always valid; `{ blocks }` takes pf-18's shape.
  */
 export function playerActionTextFields(file) {
   if (!isObject(file)) return [];
@@ -120,6 +121,10 @@ export function playerActionTextFields(file) {
   list(file.rulesSets).forEach((rules, i) => {
     const actions = isObject(rules) && isObject(rules.exploration) ? list(rules.exploration.playerActions) : [];
     actions.forEach((action, j) => isObject(action) && action.text !== undefined && fields.push([`rulesSets[${i}].exploration.playerActions[${j}].text`, action.text]));
+  });
+  list(file.locations).forEach((place, i) => {
+    const actions = isObject(place) ? list(place.playerActions) : [];
+    actions.forEach((action, j) => isObject(action) && action.text !== undefined && fields.push([`locations[${i}].playerActions[${j}].text`, action.text]));
   });
   return fields;
 }
