@@ -77,8 +77,7 @@ for (const scheme of SCHEMES) {
       const notices = (await box.boundingBox())!;
       const scores = await boxOf(page, ".player__right .sheet__section[aria-label='Scores']");
       expect(notices.y + notices.height).toBeLessThanOrEqual(scores.y + 0.5);
-      // Under the band the columns start level (79-11, la-5); where the score boxes stand against the hit points is the
-      // right column's (la-11, #901).
+      // Under the band the columns start level (79-11, la-5): the Scores tile tops level with the hit points (la-11).
       const hp = await boxOf(page, '.vitals__hp');
       expect(Math.abs(scores.y - hp.y)).toBeLessThanOrEqual(1);
       // A tap with nothing opens "Nothing new." (never a dead button).

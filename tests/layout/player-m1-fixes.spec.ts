@@ -3,8 +3,9 @@
 // plain words:
 //   1. In the notices sheet, "To finish" is no card: "You can play now." a plain line, each step a row with its chevron
 //      and a dotted rule under it (M1e), and a step still opens.
-//   2. The right column's section headings (Scores, Saves, Movement, Abilities and traits, Skills, Languages) and Details are small
+//   2. The right column's section headings (Abilities and traits, Skills, Languages) and Details are small
 //      capitals at "At hand"'s size and look, every letter a small capital; the full sheet's own page keeps its own.
+//      Scores, Saves and Movement are tiles since la-11 (79-11): their labels are the tiles' plain 14 px words.
 //   3. The foot's rows (Abilities, Traits, Notes) are one list: each straight under the last, about 65 px a row on a
 //      tablet (M1a) and a phone (M1f), not about 105.
 //   4. The languages' words are regular, not bold; the full sheet's own page keeps them bold.
@@ -80,9 +81,15 @@ for (const scheme of SCHEMES) {
         const atHand = await typeOf(page, '[aria-label="At hand"] .pack__group-title');
         expect(atHand.caps).toBe('small-caps');
         expect(atHand.transform).toBe('lowercase');
-        for (const name of ['Scores', 'Saves', 'Movement', 'Abilities and traits', 'Skills', 'Languages']) {
+        // Scores, Saves and Movement are tiles now (la-11, 79-11): their labels are the tiles' (plain case, no small
+        // capitals), checked in tests/layout/playerRightTiles.spec.ts. The lists keep "At hand"'s look.
+        for (const name of ['Abilities and traits', 'Skills', 'Languages']) {
           const heading = await typeOf(page, `.player section[aria-label="${name}"] > h2.sheet__label, .player section[aria-label="${name}"] .rule-heading h2.sheet__label, .player section[aria-label="${name}"] .sheet__pair-col > h2.sheet__label`);
           expect({ name, ...heading }).toEqual({ name, ...atHand });
+        }
+        for (const name of ['Scores', 'Saves', 'Movement']) {
+          const label = await typeOf(page, `.player .player-sheet-tiles section[aria-label="${name}"] .rule-heading h2.sheet__label, .player .player-sheet-tiles section[aria-label="${name}"] > h2.sheet__label, .player .player-sheet-tiles section[aria-label="${name}"] .sheet__pair-col > h2.sheet__label`);
+          expect({ name, ...label }).toEqual(expect.objectContaining({ name, caps: 'normal', transform: 'none', size: '14px' }));
         }
         // Details: the words in its fold button take the heading's look.
         expect(await typeOf(page, '.player-details__fold > span')).toEqual(atHand);

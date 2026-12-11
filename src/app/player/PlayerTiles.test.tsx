@@ -9,6 +9,12 @@
 //   2. The left column reads, in order: hit points, Armour class, Attack, the weapon in hand, the light, the level, then
 //      At hand.
 //   3. On a phone: the head, the notices box, then the tiles, hit points first; there is no band.
+//   4. The right column reads, in order (la-11, 79-9 E): the Scores tile, the Saves tile, then Movement and the load
+//      side by side, each in the tiles' place; then the traits.
+//   5. A die's glyph stands before every roll in the two columns' tiles (la-12): the weapon's roll to hit and its
+//      damage, the scores' roll, the saves' roll; and each glyph comes just before the die it shows.
+//   6. On a phone the saves keep their place under the vitals (ps-2a), as a tile, and the scores and movement follow
+//      At hand (phone order kept).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -116,5 +122,76 @@ describe('the Player tab’s head band and tiles (la-5, la-12)', () => {
     expect(order(head)).toBeLessThan(order(notices));
     expect(order(notices)).toBeLessThan(order(hp));
     expect(await within(notices as HTMLElement).findByText('No notices')).toBeTruthy();
+  });
+});
+
+/** The hosted sheet's sections, once its parts are drawn. */
+async function sheetDrawn() {
+  await waitFor(() => expect(document.querySelector('.player-sheet-tiles .score-row')).toBeTruthy());
+}
+
+/** The die each glyph in `root` shows, with the words that follow it (its die named first). */
+const glyphsIn = (root: Element) =>
+  [...root.querySelectorAll('.die-glyph')].map((glyph) => {
+    const die = /die-glyph--d(\d+)/.exec(glyph.getAttribute('class') ?? '')![1];
+    const after = glyph.parentElement!.textContent ?? '';
+    return { die, words: after };
+  });
+
+describe('the Player tab’s right column and die glyphs (la-11, la-12)', () => {
+  // Purpose 4.
+  it('reads the right column as tiles in 79-9 E’s order: Scores, Saves, Movement and the load, then the traits', async () => {
+    await brannoch(1180);
+    await sheetDrawn();
+    const right = document.querySelector<HTMLElement>('.player__right')!;
+    const tiles = right.querySelector('.player-sheet-tiles')!;
+    const scores = within(right).getByRole('region', { name: 'Scores' });
+    const saves = tiles.querySelector('.save-tiles')!.closest('section')!;
+    const movement = within(right).getByRole('region', { name: 'Movement' });
+    const traits = within(right).getByRole('region', { name: 'Abilities and traits' });
+    for (const tile of [scores, saves, movement]) expect(tiles.contains(tile)).toBe(true);
+    expect(tiles.contains(traits)).toBe(false);
+    const [speedCol, loadCol] = [...movement.querySelectorAll('.sheet__pair-col')];
+    expect(speedCol!.textContent).toMatch(/^Movement/);
+    expect(loadCol!.textContent).toMatch(/^Encumbrance/);
+    const places = [scores, saves, speedCol!, loadCol!, traits].map(order);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
+  // Purpose 5.
+  it('puts a die’s glyph before every roll in both columns: the weapon’s, the scores’ and the saves’', async () => {
+    await brannoch(1180);
+    await sheetDrawn();
+    const weapon = within(document.querySelector<HTMLElement>('.player__pane--play')!).getByRole('region', { name: 'Weapon in hand' });
+    const weaponGlyphs = glyphsIn(weapon).map((g) => g.die);
+    expect(weaponGlyphs).toEqual(expect.arrayContaining(['20', '6']));
+    const right = document.querySelector<HTMLElement>('.player__right')!;
+    const scores = within(right).getByRole('region', { name: 'Scores' });
+    const saves = right.querySelector('.save-tiles')!.closest('section')!;
+    for (const tile of [scores, saves]) {
+      const heading = tile.querySelector('.rule-heading')!;
+      const [glyph] = glyphsIn(heading);
+      expect(glyph).toEqual({ die: '20', words: expect.stringMatching(/^Roll d20/) });
+      // The glyph is the line's first part: nothing of the roll comes before it.
+      const line = heading.querySelector('.die-glyph')!.parentElement!;
+      expect(line.firstElementChild).toBe(heading.querySelector('.die-glyph'));
+    }
+  });
+
+  // Purpose 6.
+  it('keeps the phone’s order: the saves as a tile under the vitals, the scores and movement after At hand', async () => {
+    await brannoch(375);
+    await waitFor(() => expect(document.querySelector('.player-sheet-tiles .save-tiles')).toBeTruthy());
+    await sheetDrawn();
+    const column = document.querySelector<HTMLElement>('.player__pane--play')!;
+    const vitals = within(column).getByRole('region', { name: 'Vitals' });
+    const saves = column.querySelector('.save-tiles')!;
+    const atHand = within(column).getByRole('region', { name: 'At hand' });
+    const scores = within(column).getByRole('region', { name: 'Scores' });
+    const movement = within(column).getByRole('region', { name: 'Movement' });
+    expect(saves.closest('.player-sheet-tiles')).toBeTruthy();
+    expect(scores.closest('.player-sheet-tiles')).toBeTruthy();
+    const places = [vitals, saves, atHand, scores, movement].map(order);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 });
