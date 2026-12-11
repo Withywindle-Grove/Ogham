@@ -22,6 +22,8 @@ Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so th
 
 Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
 
+**In this repo, a green tip first:** for a pushed branch (a loop's integration branch, a pull request's head), run `npm run tip:green -- <branch>`. Exit 1 (red) or 2 (still running): stop, and report it to the driver; no review starts on a tip CI has not passed, since a red one goes to a fresh worker first. Exit 3: report that the checks could not be read (retro of fixes loop 3, finding 2: the review ran on a tip whose `database` check had been red for 3 hours, and spent an Important finding on it).
+
 ### 2. Identify the spec source
 
 Look for the originating spec, in this order:
