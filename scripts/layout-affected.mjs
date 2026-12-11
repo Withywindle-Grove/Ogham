@@ -4,8 +4,9 @@
 //
 // Usage: npm run layout:affected [-- <base>]   (base: default the merge base with origin/main)
 // It reads the diff of src/ from the base to the working tree, takes the classes, test ids and quoted words on its
-// removed lines, keeps those no file under src/ still holds, and prints each tests/layout spec that names one:
-// "<spec>  <name>, <name>". Run those specs in Chromium (docs/testing.md, In a cloud container).
+// removed lines, keeps those no file under src/ still holds, and prints each tests/layout spec, and each speed script
+// (scripts/perf-run.mjs, scripts/bench*.mjs), that names one: "<file>  <name>, <name>". Run those specs in Chromium
+// (docs/testing.md, In a cloud container); run a listed speed script's command, or read its names by hand.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -90,13 +91,25 @@ export function affectedSpecs({ tokens, stillHeld, specs }) {
   return found;
 }
 
-/** The layout spec files and helpers under tests/layout, with their text. */
+/**
+ * The speed scripts that also find a screen by its words or classes, from the names in scripts/: perf-run.mjs and
+ * every bench*.mjs, their tests left out (retro of the look of the app loop, finding 1: `perf:count` broke the
+ * database shard when #902 removed the place name from the band heading, and this list did not read it).
+ */
+export function speedScripts(names) {
+  return names.filter((name) => (name === 'perf-run.mjs' || /^bench.*\.mjs$/.test(name)) && !name.endsWith('.test.mjs')).sort();
+}
+
+/** The layout spec files and helpers under tests/layout, and the speed scripts, with their text. */
 function layoutSpecs(cwd) {
-  const dir = path.join(cwd, 'tests/layout');
   const specs = {};
+  const dir = path.join(cwd, 'tests/layout');
   for (const name of readdirSync(dir)) {
     if (!/\.(ts|tsx|mjs)$/.test(name)) continue;
     specs[`tests/layout/${name}`] = readFileSync(path.join(dir, name), 'utf8');
+  }
+  for (const name of speedScripts(readdirSync(path.join(cwd, 'scripts')))) {
+    specs[`scripts/${name}`] = readFileSync(path.join(cwd, 'scripts', name), 'utf8');
   }
   return specs;
 }
@@ -116,7 +129,7 @@ export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
   };
   const found = affectedSpecs({ tokens, stillHeld, specs: layoutSpecs(cwd) });
   if (found.length === 0) {
-    log(`No layout spec names a class, test id or word this branch removed from src/ (since ${base.slice(0, 8)}).`);
+    log(`No layout spec or speed script names a class, test id or word this branch removed from src/ (since ${base.slice(0, 8)}).`);
     return 0;
   }
   for (const { spec, names } of found) log(`${spec}  ${names.join(', ')}`);
