@@ -61,7 +61,10 @@ describe('the log’s record', () => {
     const labels = switchLabels(eventsSource);
     expect(labels.length, 'the switch was found in src/core/events.ts').toBeGreaterThan(0);
     const byModule = (label: string) => registry.sentenceOf(label) !== undefined;
-    expect(labelGaps(labels, rows, byModule)).toEqual({
+    const gaps = labelGaps(labels, rows, byModule);
+    // A case and its row taken out together, or a reader that stops early, would still match: the record keeps its size.
+    expect(labels.length + gaps.givenByModule.length).toBeGreaterThanOrEqual(215);
+    expect(gaps).toEqual({
       missing: [],
       unknown: [],
       givenByModule: ['message.send', 'message.close', 'message.read'],
