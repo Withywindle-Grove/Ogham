@@ -405,7 +405,7 @@ export function CharacterStatuses({
           onStep={async (step) => {
             const last = step === -1 && (opened.level ?? 0) <= 0;
             const next = opened.levels?.[(opened.level ?? 0) + step]?.name;
-            if (await act(stepStatus, { character, status: opened, step }, last ? `${shownName(opened)} ended on ${character.name}` : `${character.name} is ${next ?? 'changed'} now`)) {
+            if (await act(stepStatus, { character, status: opened, step }, last ? `${shownName(opened)} ended on ${character.name}` : `${character.name} is ${next || 'changed'} now`)) {
               if (last) setOpen(null);
             }
           }}
@@ -580,7 +580,8 @@ export function CharacterStatuses({
                     <span>{`${shownName(s)}${s.stacks > 1 ? ` ×${s.stacks}` : ''}`}</span>
                     {/* B6: the brief effect under the name, for the GM and the player. */}
                     {effect && <span className="char-statuses__effect">{effect}</span>}
-                    <span className="auth__meta">{time.words ?? time.ends}</span>
+                    {/* KG-4 (P-3): a secret condition's secret length has no time words for a player. */}
+                    {(time.words ?? time.ends) && <span className="auth__meta">{time.words ?? time.ends}</span>}
                   </span>
                   <span aria-hidden="true">›</span>
                 </button>
@@ -661,6 +662,9 @@ function StatusSheet({
   const at = status.level ?? 0;
   const log = useStatusLog(db, user, character.campaignId, status);
   const timed = time.words !== null;
+  // pp-16 (64-C2): how its length was worked out, where it was; a condition's words for its length; how it ends. KG-4
+  // (P-3): none for a player when a secret condition keeps its length secret.
+  const lengthLine = lengthWords(status, book.secrets, book.units, viewer, book.conditions) ?? (timed ? null : conditionLengthWords(status, book.conditions, book.units)) ?? time.ends;
   const bookLines = useContext(BookPopUpScope);
   const cap = capLine(status, book.statuses, book.casters, book.names, character.id);
   const source = capSource(status, book.casters) ?? sourceWords(status);
@@ -677,17 +681,19 @@ function StatusSheet({
             {cap && <p className="status-sheet__line">{cap}</p>}
             {levels && <p className="status-sheet__line">{`${status.name}, level ${at + 1} of ${levels.length}`}</p>}
             {status.stacks > 1 && <p className="status-sheet__line">{`${status.stacks} stacks`}</p>}
-            {/* pp-16 (64-C2): how its length was worked out, where it was; a condition's words for its length. */}
-            <p className="auth__meta">{lengthWords(status, book.secrets, book.units, viewer, book.conditions) ?? (timed ? null : conditionLengthWords(status, book.conditions, book.units)) ?? time.ends}</p>
+            {lengthLine && <p className="auth__meta">{lengthLine}</p>}
           </div>
         </div>
-        {levels && (
+        {/* KG-4: a level whose name is kept from players is left out of the list; the count above stays. */}
+        {levels?.some((l) => l.name) && (
           <ol className="status-sheet__levels" aria-label="Levels, in order">
-            {levels.map((l, i) => (
-              <li key={l.id} aria-current={i === at ? 'step' : undefined} className={i === at ? 'status-sheet__level status-sheet__level--now' : 'status-sheet__level'}>
-                {i === at ? `${l.name} (now)` : l.name}
-              </li>
-            ))}
+            {levels.map((l, i) =>
+              l.name ? (
+                <li key={l.id} aria-current={i === at ? 'step' : undefined} className={i === at ? 'status-sheet__level status-sheet__level--now' : 'status-sheet__level'}>
+                  {i === at ? `${l.name} (now)` : l.name}
+                </li>
+              ) : null,
+            )}
           </ol>
         )}
         {rules && <p className="status-sheet__rules">{rules}</p>}

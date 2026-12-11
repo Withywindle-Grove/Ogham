@@ -125,13 +125,15 @@ export function patchHeads(change: unknown): string[] {
 
 /**
  * Whether players read this whole entry (private.player_facing_entry and, given `targets`, private.patch_open_to_me
- * in the database; hard rule 5): a player-facing kind, and for a patch (fresh-session review of 2026-11-04;
+ * in the database; hard rule 5): a player-facing kind, never a condition with secret parts (KG-2), and for a patch (fresh-session review of 2026-11-04;
  * look-back review of #437, 2026-11-10) one whose match names such a kind, that changes no entry's gmOnly list and no
  * GM-only section of a rules set; with its targets known, one naming only items the reader may read, and changing no
  * field an entry it may match keeps GM-only. A patch with no match kind is the GM's.
  */
 export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTargets): boolean {
   if (!PLAYER_FACING.includes(kind as EntryKind)) return false;
+  // KG-2 (#968, private.secret_condition): a condition that keeps a part secret (a non-empty gmOnly list) is the GM's.
+  if (kind === 'condition') return !(isRecordValue(data) && Array.isArray(data.gmOnly) && data.gmOnly.length > 0);
   if (kind !== 'patch') return true;
   const patch = isRecordValue(data) ? data : {};
   const match = isRecordValue(patch.match) ? patch.match : {};

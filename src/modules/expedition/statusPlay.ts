@@ -104,6 +104,26 @@ function levelsOf(value: unknown): StatusLevel[] | null {
   return levels.length > 0 ? levels : null;
 }
 
+const isHiddenLevel = (value: unknown) => isRecord(value) && Object.keys(value).length === 0;
+
+/**
+ * A status row's levels (KG-2, #968): a level whose name is kept from players is stored as `{}`. It keeps its place,
+ * with no name (`name: ''`), so the count and the level the status is at stay right; `shownName` never shows it. A
+ * row with no hidden level reads as before.
+ */
+function rowLevelsOf(value: unknown): StatusLevel[] | null {
+  if (!Array.isArray(value) || !value.some(isHiddenLevel)) return levelsOf(value);
+  const levels = value.flatMap((l, i) => (isHiddenLevel(l) ? [{ id: `hidden-${i}`, name: '' }] : (levelsOf([l]) ?? [])));
+  return levels.length > 0 ? levels : null;
+}
+
+/**
+ * KG-4 (P-3): a status from a secret condition that still hides a part from players: the row holds no condition id
+ * while any part is hidden (#968). On such a status a secret timer is the pack's secret length, which shows players
+ * no time words at all.
+ */
+export const fromSecretCondition = (status: Pick<CharacterStatus, 'source' | 'conditionId'>): boolean => status.source === 'condition' && status.conditionId === null;
+
 export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus {
   const source = row.source === 'condition' || row.source === 'rest' ? row.source : 'typed';
   return {
@@ -115,7 +135,7 @@ export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus
     icon: textOrNull(row.icon),
     stacks: numOrNull(row.stacks) ?? 1,
     stacking: row.stacking === true,
-    levels: levelsOf(row.levels),
+    levels: rowLevelsOf(row.levels),
     level: numOrNull(row.level),
     source,
     note: textOrNull(row.note),
@@ -553,9 +573,12 @@ export function customCondition(conditions: readonly Pick<Condition, 'id'>[], na
 
 // What a status shows ------------------------------------------------------------------------------------------------
 
-/** Its name as shown: the level it's at for a status with levels ("Reeling"), else its own name. */
+/**
+ * Its name as shown: the level it's at for a status with levels ("Reeling"), else its own name; and its own name at a
+ * level whose name is kept from this reader (KG-4).
+ */
 export function shownName(status: Pick<CharacterStatus, 'name' | 'levels' | 'level'>): string {
-  if (status.levels && status.levels.length > 0) return status.levels[Math.max(0, Math.min(status.levels.length - 1, status.level ?? 0))]!.name;
+  if (status.levels && status.levels.length > 0) return status.levels[Math.max(0, Math.min(status.levels.length - 1, status.level ?? 0))]!.name || status.name;
   return status.name;
 }
 
@@ -591,6 +614,9 @@ export function statusTime(status: CharacterStatus, secrets: ReadonlyMap<string,
   const timer = timerOf(status, secrets, now);
   const restEnds = status.source === 'rest' || status.untilRest ? 'Ends when they rest.' : null;
   if (!timer) return { shown: null, words: null, ends: restEnds ?? (status.levels ? 'Lasts until stepped down or removed.' : 'Lasts until removed.') };
+  // KG-4 (P-3; frame 83-2): a secret condition's secret length shows a player no time words at all, not even that the
+  // time is the GM's; the ring has no arc.
+  if (viewer === 'player' && timer.secret && fromSecretCondition(status)) return { shown: { left: null, fillPercent: null, hiddenFromViewer: true }, words: null, ends: '' };
   if (timer.remaining === null || (timer.secret && viewer === 'player')) {
     return { shown: { left: null, fillPercent: null, hiddenFromViewer: true }, words: "Time left is the GM's", ends: 'Ends when its time is up. Only the GM sees how long.' };
   }

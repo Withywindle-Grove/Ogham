@@ -758,6 +758,24 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     const what = truth || made || known?.name || 'a status';
     return who ? `${what} ${joiner} ${who}` : what;
   };
+  // KG-4: "showed the party what Wren's Restless does": which part of a status was shown or hidden, the status named
+  // as this reader sees it now (the GM's by its truth).
+  const statusPartWords = (showing: boolean) => {
+    const rows = entry.events.filter((e) => e.targetTable === 'character_statuses');
+    const changed = (key: string) => rows.some((e) => e.after && key in e.after);
+    const known = typeof main.targetId === 'string' ? names.statuses?.get(main.targetId) : undefined;
+    const truth = typeof main.targetId === 'string' ? names.statusTruths?.get(main.targetId) : undefined;
+    const whose = (what: string) => (known?.who ? `${possessive(known.who)} ${what}` : what);
+    const named = rows.find((e) => e.after && 'name' in e.after);
+    if (named) {
+      // The name players see, then the true name: both were on the row, so the line is the same for every reader.
+      const [seen, real] = showing ? [named.before?.name, named.after?.name] : [named.after?.name, named.before?.name];
+      return `${showing ? 'showed the party:' : 'hid from the party that'} ${whose(String(seen ?? 'a status'))} is ${String(real ?? 'something')}`;
+    }
+    const status = whose(truth || known?.name || 'a status');
+    const part = changed('note') ? `what ${status} does` : changed('secret') ? `how long ${status} lasts` : changed('levels') ? `a level of ${status}` : `part of ${status}`;
+    return `${showing ? 'showed the party' : 'hid from the party'} ${part}`;
+  };
   // What a time move ended (M5 step 9): statuses whose timers ran out, and who rested.
   const timerEnds = () => entry.events.filter((e) => e.targetTable === 'character_statuses' && e.type === 'status.timerEnd').map((e) => statusName(e));
   const restedNames = () =>
@@ -1298,6 +1316,12 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // The GM's time-left stepper (follow-up to the status rings): the time on the status itself, or its secret timer.
     case 'status.setTime':
       return by(`changed the time left of ${statusName()}`);
+    // KG-4 (spec keep-pack-gaps, page 83; P-6): a part of a secret condition's status shown to the party, or hidden
+    // again, in the toast's words. The part is read from what changed on the status row (#968): its name, its effect
+    // (`note`), its length (`secret`) or a level. A players' line holds only what that row held.
+    case 'status.show':
+    case 'status.hide':
+      return by(statusPartWords(main.type === 'status.show'));
     case 'status.timerEnd': {
       const ended = timerEnds();
       return ended.length > 0 ? `Ended with the clock: ${ended.join(', ')}.` : 'A status ended with the clock.';
