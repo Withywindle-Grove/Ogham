@@ -25,7 +25,10 @@ import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { LightInAtHand, useCharacterLight } from './LightSection.tsx';
+import { LightInAtHand, useCharacterLight, type StoredLight } from './LightSection.tsx';
+import { useEffect, useState } from 'react';
+import { loadClockNow, loadLights } from '../modules/expedition/lightPlay.ts';
+import { loadInventory } from '../modules/inventory/inventory.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -449,5 +452,77 @@ describe('the light in At hand (page 35)', () => {
     await user.click(screen.getByRole('button', { name: 'Put out Reed lamp' }));
     await pickOne(/^Rushlights/);
     expect(await screen.findByText('Lit, 6 turns left')).toBeTruthy();
+  });
+});
+
+describe('a light tap on the campaign store shows its toast at once (DC7, #892)', () => {
+  /** The light's reads as the store would hand them (read again on `retry`). */
+  function StoreHost({ user, carrier }: { user: CurrentUser; carrier: { id: string; campaignId: string; ownerUserId: string } }) {
+    const [stored, setStored] = useState<StoredLight | null>(null);
+    const [reads, setReads] = useState(0);
+    useEffect(() => {
+      void Promise.all([loadLights(world.db, carrier.campaignId), loadClockNow(world.db, carrier.campaignId), loadInventory(world.db, carrier.campaignId)]).then(([lights, now, inventory]) =>
+        setStored({ lights: lights ?? [], now: now ?? 0, lines: inventory?.lines ?? [], retry: () => setReads((n) => n + 1) }),
+      );
+    }, [carrier.campaignId, reads]);
+    const view = useCharacterLight({ db: world.db, user, carrier: { ...carrier, archived: false, level: 1 }, setting, refresh: 0, stored });
+    return (
+      <section aria-label="At hand">
+        <LightInAtHand view={view} />
+      </section>
+    );
+  }
+
+  /** Wren with a rushlight lit, on the store; the douse's answer held until `release`, or answered with `refusal`. */
+  async function litOnStore(refusal?: { message: string }) {
+    const t = table();
+    t.carry('line-rush', 'Rushlights', 4, { item_data: { lightTypeId: 'rushlight' } });
+    world.signInAs(t.sam);
+    await world.db.rpc('light_light', { actor: t.wren, line: 'line-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 6 * TURN, warn_seconds: TURN, consumed: true, fuel_item: null } as never);
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      if (name !== 'douse_light') return rpc(name, args);
+      const real = refusal ? null : (rpc(name, args) as PromiseLike<unknown> & { setHeader: (k: string, v: string) => unknown });
+      const builder = {
+        setHeader: (key: string, value: string) => (real?.setHeader(key, value), builder),
+        abortSignal: () => builder,
+        then: (done: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => gate.then(() => real ?? { data: null, error: refusal }).then(done, fail),
+      };
+      return builder;
+    }) as never);
+    const user: CurrentUser = { id: t.sam, roles: { [t.campaign]: 'player' } };
+    render(
+      <ToastHost>
+        <StoreHost user={user} carrier={{ id: t.wren, campaignId: t.campaign, ownerUserId: t.sam }} />
+      </ToastHost>,
+    );
+    return { t, release };
+  }
+
+  it('shows "Put out Rushlight" with Undo before the database answers, and the light is out once it does', async () => {
+    // Purpose: the toast is the tap's own, not the answer's: it shows in the tap's moment; the database still gets it.
+    const { t, release } = await litOnStore();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Put out Rushlight' }));
+    const toast = await toastOf('Put out Rushlight');
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).not.toBeNull();
+    release();
+    await waitFor(() => expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).toBeNull());
+    expect(await screen.findByRole('button', { name: 'Light Rushlight' })).toBeTruthy();
+  });
+
+  it('turns the toast into the error toast when the database refuses, and the light stays lit', async () => {
+    // Purpose: pst-1: a refused Put out says so in the toast's place, with no Undo, and nothing changed.
+    const { t, release } = await litOnStore({ message: 'Something broke.' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Put out Rushlight' }));
+    await toastOf('Put out Rushlight');
+    release();
+    expect((await toastOf('Not saved. Try again.')).querySelector('button')).toBeNull();
+    expect(world.tables.character_lights.find((l) => l.actor_id === t.wren)!.lit_at).not.toBeNull();
+    expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
   });
 });

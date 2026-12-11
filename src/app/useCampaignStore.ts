@@ -7,7 +7,9 @@ import { useHeldWhileHidden, useTabShown } from '../ui/tabShown.ts';
 import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
+import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
 import { registerStorePredictions } from './storePredictions.ts';
+import { GM_CLOCK_SLICE, PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE } from './storeSlices.ts';
 
 // Taps shown at once (perf P7b, #730): the three commands' changes show on the store's slices from the moment a screen
 // that reads the store is in the app. Registered here, beside the store's hook, once (P7a ⚑ 1's read is built first).
@@ -23,8 +25,8 @@ const NONE_AHEAD: ReadAhead = [];
  * open, ticks read the shown slices only; one not shown reads when it is (campaignStore.ts, readAhead).
  */
 const BESIDE_THE_SCENE: ReadAhead = [
-  ['player_tab_for_players', readPlayerTabForPlayers as StoreReader<unknown>],
-  ['pack_for_players', readPackForPlayers as StoreReader<unknown>],
+  [PLAYER_TAB_SLICE, readPlayerTabForPlayers as StoreReader<unknown>],
+  [PACK_SLICE, readPackForPlayers as StoreReader<unknown>],
 ];
 
 /** A screen's slice, and its Try again. */
@@ -94,7 +96,7 @@ export function useNoAnswerAt(db: Db, userId: string | null, campaignId: string,
  * tab's and the Pack tab's slices are read ahead beside it, once (SB-4, `BESIDE_THE_SCENE`).
  */
 export function usePlayersScene(db: Db, userId: string | null, campaignId: string): StoreRead<PlayersScene> {
-  return useCampaignStore(db, userId, campaignId, 'scene_for_players', readSceneForPlayers, BESIDE_THE_SCENE);
+  return useCampaignStore(db, userId, campaignId, SCENE_SLICE, readSceneForPlayers, BESIDE_THE_SCENE);
 }
 
 /**
@@ -102,7 +104,7 @@ export function usePlayersScene(db: Db, userId: string | null, campaignId: strin
  * read again while shown (a page that must not open on it waits for the next answer). Read once, as a page opens.
  */
 export function playersSceneFromBefore(db: Db, userId: string, campaignId: string): boolean {
-  return campaignStore(db, userId, campaignId).fromBefore('scene_for_players');
+  return campaignStore(db, userId, campaignId).fromBefore(SCENE_SLICE);
 }
 
 /**
@@ -111,7 +113,7 @@ export function playersSceneFromBefore(db: Db, userId: string, campaignId: strin
  * store (the GM, the GM's view as a player, ⚑ 17; another tab), and nothing is read.
  */
 export function usePlayerTab(db: Db, userId: string | null, campaignId: string): StoreRead<PlayerTab> {
-  return useCampaignStore(db, userId, campaignId, 'player_tab_for_players', readPlayerTabForPlayers);
+  return useCampaignStore(db, userId, campaignId, PLAYER_TAB_SLICE, readPlayerTabForPlayers);
 }
 
 /**
@@ -121,5 +123,14 @@ export function usePlayerTab(db: Db, userId: string | null, campaignId: string):
  * the store (the GM, the GM's view as a player, ⚑ 17; another tab), and nothing is read.
  */
 export function usePack(db: Db, userId: string | null, campaignId: string): StoreRead<PackForPlayers> {
-  return useCampaignStore(db, userId, campaignId, 'pack_for_players', readPackForPlayers);
+  return useCampaignStore(db, userId, campaignId, PACK_SLICE, readPackForPlayers);
+}
+
+/**
+ * The GM's clock (DC4, #887; dc-3) from the store of `userId`: the GM, on his own Scene, whose heading reads it, so the
+ * main advance's new time shows at the tap. Null: not on the store (a player, the GM's view as a player, the compact
+ * strip), and nothing is read. The rest of the GM's Scene keeps its own reads.
+ */
+export function useGmClock(db: Db, userId: string | null, campaignId: string): StoreRead<GmClock> {
+  return useCampaignStore(db, userId, campaignId, GM_CLOCK_SLICE, readGmClock);
 }

@@ -7,7 +7,7 @@
 // First use: the facts on the GM's place page (the place facts and the town watch's leads); then an item's notes on its
 // sheet and its entry (pp-10, `LinkedNote` in src/app/LinkedNote.tsx); and a power's spell in a trait entry's Powers at
 // creation's pick step (mg-12, `TraitListStep.tsx`).
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { linkParts, type LinkMark } from '../modules/library/linkMarks.ts';
 import './LinkInText.css';
 
@@ -17,25 +17,39 @@ export function LinkInText({ text, canOpen, onOpen }: { text: string; canOpen: (
       {linkParts(text).map((part, i) => {
         const link = part.link;
         if (!link || !canOpen(link)) return <Fragment key={i}>{part.text}</Fragment>;
-        // A span, not a button: a button is never truly inline (Chromium lays it out as an inline block), so its tap
-        // area would push the lines apart. Focusable, and Enter opens it, as a link does.
         return (
-          <span
-            key={i}
-            role="link"
-            tabIndex={0}
-            className="link-in-text"
-            onClick={() => onOpen(link)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              onOpen(link);
-            }}
-          >
+          <TextLink key={i} onOpen={() => onOpen(link)}>
             {part.text}
-          </span>
+          </TextLink>
         );
       })}
     </>
+  );
+}
+
+/**
+ * One link in text, its words given by the caller: what `LinkInText` draws for each link it can open, and the encounter
+ * run's "Encounter" in its counter (es-3; page 78, 78-1), named "Encounter: read the encounter rules" (`label`) and
+ * saying it opens a pop-up (`popup`).
+ */
+export function TextLink({ children, onOpen, label, popup = false, className }: { children: ReactNode; onOpen: () => void; label?: string; popup?: boolean; className?: string }) {
+  // A span, not a button: a button is never truly inline (Chromium lays it out as an inline block), so its tap area
+  // would push the lines apart. Focusable, and Enter opens it, as a link does.
+  return (
+    <span
+      role="link"
+      tabIndex={0}
+      className={className ? `link-in-text ${className}` : 'link-in-text'}
+      {...(label ? { 'aria-label': label } : {})}
+      {...(popup ? { 'aria-haspopup': 'dialog' as const } : {})}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        onOpen();
+      }}
+    >
+      {children}
+    </span>
   );
 }

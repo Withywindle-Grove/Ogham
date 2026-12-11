@@ -4,7 +4,7 @@
 // charge, a light's Light or Put out, use one up (Fire, Drink, Eat, Use), or for a weapon with nothing to count Wield while
 // it isn't in hand and Attack once it is (ruling m5b-at-hand-actions-2026-11-08, ah-1 and ah-2). A weapon with modes
 // (ah-3, ah-4) carries its mode button (Quiver, Pouch, Grip, Stance) beside the action; its sheets are AtHandSheets.tsx.
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { chargeUnitOf, spendOneWords } from '../core/chargeUnit.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
@@ -36,7 +36,8 @@ import { ItemAction } from './ItemAction.tsx';
 import { usePlayerView } from './playerView.ts';
 import { RollFigures, RollLines } from './WeaponInHand.tsx';
 import { registry } from './services.ts';
-import { chargeFact, chargeWords, type Run } from './packHelpers.ts';
+import { chargeFact, chargeWords, runAtOnce, type Run } from './packHelpers.ts';
+import { AtOnce } from './tapShown.tsx';
 import { NewTag } from './PackParts.tsx';
 import './PackScreen.css';
 import { possessive } from '../core/nameWords.ts';
@@ -264,6 +265,10 @@ export function ItemRow({
   const stack = stackedButtons;
   const toast = useToast();
   const blocked = useBlockedSheet();
+  // The player's own Pack on the campaign store (perf P7b): Use and Wield are sent while another tap waits (review S3).
+  const atOnce = useContext(AtOnce);
+  const held = busy && !atOnce;
+  const tapRun: Run = (write, close) => runAtOnce(atOnce !== null, run, write, close);
   // Use a charge (finding 9 of frame 47-3, ruled "A"): its toast with Undo, as the item's sheet has it.
   const spendCharge = useSpendCharge({ db, user, campaign, line, carrier, busy, run, offReason: offReason ?? null, onNote, gmHere });
   // The weapon's sheets (ah-1, ah-3): Attack's, the mode sheet, and a blocked Attack's when the mode's stack is spent.
@@ -281,14 +286,14 @@ export function ItemRow({
    * says the mode is now disengaged.
    */
   async function spendOne(word: UseVerb, target: InventoryLine = line, left = line.qty - 1) {
-    if (busy) return;
+    if (held) return;
     if (offReason) return onNote(offReason);
     // The mode's last one (ah-3; Design on #569, round 3): the mode stays disengaged ("nothing chosen"). A fresh
     // weapon's default is stored in the same request so it doesn't slide on to the next kind; one Undo brings back both.
     const spentMode = target !== line && left === 0 && modeView !== null;
     const keep = spentMode && modeView && !modeView.chosen && modeView.mode ? { keepModeOf: { id: line.id, modeId: modeView.mode.id } } : {};
     const used = keepingRow(() => runCommand(registry, db, user, useItem, { line: { id: target.id, carrier, version: target.version }, of: target.qty, verb: word, ...keep }));
-    const done = await run(used.write);
+    const done = await tapRun(used.write);
     if (!done) return;
     const said = usedWords(word, target.name, target.details, left);
     const spent = spentMode && modeView ? `. ${modeLine({ ...modeView, engaged: false, why: 'spent' })}` : '';
@@ -300,7 +305,7 @@ export function ItemRow({
    * it back where it was).
    */
   async function wieldIt() {
-    if (busy) return;
+    if (held) return;
     const cantWield = () => blocked.explain(`Can't wield ${withThe(line.name)}`, blockedEquip ?? offReason ?? '');
     // An item that is off keeps its own pop-up and line.
     if (offReason) return cantWield();
@@ -321,7 +326,7 @@ export function ItemRow({
     const away = putAwayOnWield(line, lines);
     const putAway = away.map((l) => ({ id: l.id, version: l.version }));
     const equipped = keepingRow(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, putAway }));
-    const done = await run(equipped.write);
+    const done = await tapRun(equipped.write);
     if (!done) return;
     toast({ text: [inHandWords(line, away), check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest(equipItem.name, equipped.row()) });
   }

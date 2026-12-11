@@ -261,12 +261,12 @@ describe('the encounters as a source, and the one accent (st-2, mc-27)', () => {
       </SceneWaitingProvider>,
     );
     const open = within(await screen.findByRole('region', { name: /^Encounter waiting, Night prowlers/ }));
-    expect(open.getByRole('button', { name: 'Done' }).className).toBe('button-primary stacked-button');
+    expect(open.getByRole('button', { name: 'Done' }).className).toBe('button-primary waiting-encounter__done');
     expect(panel().getByRole('button', { name: 'Done, Reed wraiths' }).className).toBe('button-secondary stacked-button');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
     await user.click(panel().getByRole('button', { name: 'Open: Reed wraiths' }));
     const second = within(await screen.findByRole('region', { name: /^Encounter waiting, Reed wraiths/ }));
-    expect(second.getByRole('button', { name: 'Done' }).className).toBe('button-primary stacked-button');
+    expect(second.getByRole('button', { name: 'Done' }).className).toBe('button-primary waiting-encounter__done');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
     // The first is a row now: its card is not on the page.
     expect(screen.queryByRole('region', { name: /^Encounter waiting, Night prowlers/ })).toBeNull();
@@ -298,6 +298,6 @@ describe('the encounters as a source, and the one accent (st-2, mc-27)', () => {
     );
     const strip = within(screen.getByRole('region', { name: 'The strip' }));
     await waitFor(() => expect(strip.getAllByRole('region', { name: /^Encounter waiting, / })).toHaveLength(2));
-    expect(strip.getAllByRole('button', { name: 'Done' }).map((b) => b.className)).toEqual(['button-primary stacked-button', 'button-secondary stacked-button']);
+    expect(strip.getAllByRole('button', { name: 'Done' }).map((b) => b.className)).toEqual(['button-primary waiting-encounter__done', 'button-secondary waiting-encounter__done']);
   });
 });
