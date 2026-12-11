@@ -491,7 +491,7 @@ describe("the camp card in the GM's view as a player (#1071)", () => {
 
   // Purpose: in the GM's view as Sam, the camp card lists only Sam's characters to eat, hides the GM-only "Not eaten
   // yet" line, and reads the player's night note; a tap on Eat still runs (as the GM, through can()).
-  it.fails("lists only the viewed player's characters and hides the GM-only lines; the GM's taps still run", async () => {
+  it("lists only the viewed player's characters and hides the GM-only lines; the GM's taps still run", async () => {
     const db = { rpc, from: () => table() } as unknown as Db;
     const info = campInfo({ setting: { ...setting, rulesSets: [viewRules] } as CampaignSetting, mode: viewExploration.modes[0]!, modes: viewExploration.modes, units, choices: {}, gm: false })!;
     render(
