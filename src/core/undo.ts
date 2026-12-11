@@ -107,6 +107,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // EB8 (elb-7 A): Open the way makes the way's state row (Undo marks it undone, and the way closes again). A lock's
   // Yes makes its row inside place.moveOn, listed above.
   'way.open',
+  // The level-up loop (LU2, #824): a party XP line added, a level or XP given, and a share-out's records (Undo marks
+  // each undone; 20261211050000 lists them too).
+  'xp.addToParty', 'xp.give', 'xp.shareOut',
 ];
 
 /**
