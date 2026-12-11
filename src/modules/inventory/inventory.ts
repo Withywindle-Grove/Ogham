@@ -25,6 +25,7 @@ import {
   type ChangeTarget,
   type CommandResult,
   type CurrentUser,
+  type RunMeta,
 } from '../../core/commands.ts';
 import { encumbranceModeOf, rechargeDefaultOf, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { Json } from '../../core/database.types.ts';
@@ -389,6 +390,54 @@ export const removeItem = defineCommand({
 });
 
 /**
+ * The items' taps shown at once (DC6, #891; docs/specs/device-copy.md, The taps, group "Items"): what each tap sets on
+ * its line, as src/app/predictions/items.ts shows it on the store. Only what the tap itself writes; nothing the database
+ * works out.
+ */
+export interface EquipChange {
+  lineId: string;
+  equipped: boolean;
+  /** The lines a Wield puts away in the same request (fx3-11): shown out of hand with it, and undone with it (#1064). */
+  putAway?: string[];
+}
+export interface AtHandChange {
+  lineId: string;
+  hidden: boolean;
+}
+export interface QtyChange {
+  lineId: string;
+  qty: number;
+}
+/** Give away or use: `qty` of the line's `of` leave play (all of them: the line goes). */
+export interface LeaveChange {
+  lineId: string;
+  qty: number;
+  of: number;
+}
+/** A use (item.use): one leaves play; a weapon's fresh default mode kept on it (`keepModeOf`, ah-3), or null. */
+export interface UseChange extends LeaveChange {
+  keepModeOf: { id: string; modeId: string } | null;
+}
+
+/**
+ * A tap on one line shown at once: its campaign, the line's key (and any other value it changes), and the line's
+ * version sent at send time when the screen's copy named one (a tap queued behind another on the same line).
+ */
+function lineTap<P>(line: LineRef, kind: string, payload: P, also: string[] = []) {
+  return { campaignId: line.carrier.campaignId, kind, values: [lineKey(line.id), ...also], ...(line.version !== undefined ? { versioned: line.id } : {}), payload };
+}
+
+/**
+ * The input with the line's version taken at send time (`meta.seenVersion`), when that is newer than its copy's: a tap
+ * queued behind another on the same line. A change that names no version (an Undo toast's quick reversal) keeps none.
+ */
+function atSend<I extends { line: LineRef }>(given: I, meta?: RunMeta): I {
+  const seenVersion = meta?.seenVersion;
+  if (seenVersion === undefined || given.line.version === undefined || seenVersion <= given.line.version) return given;
+  return { ...given, line: { ...given.line, version: seenVersion } };
+}
+
+/**
  * Use one up (Design on #552, 2026-11-07): Fire, Drink, Eat or Use from At hand counts the item down by one, logged as
  * what happened ("Wren drank a Moss draught, 1 left"), with Undo. The last one leaves play and the log keeps a copy
  * (hard rule 4, "used up"); Undo puts it back (public.undoable_deletions lists item.use). `verb` is the row's word,
@@ -402,9 +451,15 @@ export const useItem = defineCommand({
   log: 'simple',
   target: (input: { line: LineRef; of: number; verb: 'Fire' | 'Drink' | 'Eat' | 'Use'; keepModeOf?: { id: string; modeId: string } }) => input.line.carrier,
   allowed: mayChangeCarrier,
+  change: (input) => {
+    if (!isWholeCount(input.of)) return null;
+    const payload: UseChange = { lineId: input.line.id, qty: 1, of: input.of, keepModeOf: input.keepModeOf ?? null };
+    return lineTap(input.line, 'item.use', payload, [...(input.keepModeOf ? [lineKey(input.keepModeOf.id)] : []), ...carrierKeys(input.line.carrier)]);
+  },
   // The line used from (a mode's stack); a weapon whose mode it keeps is changed in the same request.
   wrote: (input) => onLine(input.line.id),
-  run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
+  run: async (db, _user, given, meta): Promise<CommandResult<number>> => {
+    const input = atSend(given, meta);
     if (!isWholeCount(input.of)) return failed('How many must be a whole number, 1 or more.');
     let left: number;
     if (input.of > 1) {
@@ -448,7 +503,9 @@ export const setItemQty = defineCommand({
   log: 'verbose',
   target: (input: { line: LineRef; qty: number }) => input.line.carrier,
   allowed: mayChangeCarrier,
-  run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
+  change: (input) => (isWholeCount(input.qty) ? lineTap<QtyChange>(input.line, 'inventory.setQty', { lineId: input.line.id, qty: input.qty }, carrierKeys(input.line.carrier)) : null),
+  run: async (db, _user, given, meta): Promise<CommandResult<number>> => {
+    const input = atSend(given, meta);
     if (!isWholeCount(input.qty)) return failed('How many must be a whole number, 1 or more.');
     const saved = await changeLine<{ qty: number }>(db, input.line, { qty: input.qty }, 'qty', requestIdOf(meta));
     return saved.ok ? ok(saved.value.qty) : saved;
@@ -464,12 +521,21 @@ export const equipItem = defineCommand({
   name: 'inventory.equip',
   target: (input: { line: LineRef; equipped: boolean; putAway?: { id: string; version?: number }[] }) => input.line.carrier,
   allowed: mayChangeCarrier,
+  change: (input) => {
+    const putAway = (input.putAway ?? []).map((other) => other.id).filter((id) => id !== input.line.id);
+    return lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
+  },
   wrote: (input) => onLine(input.line.id),
-  run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
+  run: async (db, _user, given, meta): Promise<CommandResult<boolean>> => {
+    const input = atSend(given, meta);
     const requestId = requestIdOf(meta);
     const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
     if (!saved.ok) return saved;
-    const away = await putAwayAll(db, input.line, input.putAway, requestId);
+    // The put-away's versions taken at send time too, where newer than its copy's (#1064; `meta.seenVersions`). One with
+    // no version, or none taken at send time (a line the slice does not hold), keeps its copy's, as before.
+    const seen = meta?.seenVersions;
+    const putAway = seen ? input.putAway?.map((other) => (other.version !== undefined && (seen[other.id] ?? 0) > other.version ? { ...other, version: seen[other.id] } : other)) : input.putAway;
+    const away = await putAwayAll(db, input.line, putAway, requestId);
     return away.ok ? ok(saved.value.equipped) : away;
   },
 });
@@ -544,6 +610,9 @@ export const lineKey = (lineId: string): string => `line:${lineId}`;
 /** The key a carrier's things (the Party stash's count) are known by while a move in or out of it waits (perf P7b). */
 export const carrierKey = (carrierId: string): string => `carrier:${carrierId}`;
 
+/** The key of the Party stash a line is in, when it is (its count's waiting tag, perf P7b); none for a character's. */
+const carrierKeys = (carrier: CarrierRef): string[] => (carrier.actorId === null && carrier.locationId !== null ? [carrierKey(carrier.locationId)] : []);
+
 /**
  * Move some or all of a line: into a container, onto another of your carriers, into the Party stash, or to
  * another character (giving). Moving part of a stack splits it: the moved part becomes a new line. Shown at once
@@ -616,9 +685,14 @@ export const giveAway = defineCommand({
   name: 'inventory.giveAway',
   target: (input: { line: LineRef; qty: number; of: number; to: string }) => input.line.carrier,
   allowed: mayChangeCarrier,
+  change: (input) => {
+    if (!input.to.trim() || !isWholeCount(input.qty) || input.qty > input.of) return null;
+    return lineTap<LeaveChange>(input.line, 'inventory.giveAway', { lineId: input.line.id, qty: input.qty, of: input.of }, carrierKeys(input.line.carrier));
+  },
   // The line given from: it goes, or its count goes down where part of it goes.
   wrote: (input) => onLine(input.line.id),
-  run: async (db, _user, input, meta): Promise<CommandResult<null>> => {
+  run: async (db, _user, given, meta): Promise<CommandResult<null>> => {
+    const input = atSend(given, meta);
     const to = input.to.trim().slice(0, 100);
     if (!to) return failed('Say who or what it goes to.');
     if (!isWholeCount(input.qty) || input.qty > input.of) return failed(`How many must be a whole number from 1 to ${input.of}.`);
@@ -749,7 +823,9 @@ export const hideFromAtHand = defineCommand({
   log: 'verbose',
   target: (input: { line: LineRef; hidden: boolean }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
-  run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
+  change: (input) => lineTap<AtHandChange>(input.line, 'inventory.atHand', { lineId: input.line.id, hidden: input.hidden }),
+  run: async (db, _user, given, meta): Promise<CommandResult<boolean>> => {
+    const input = atSend(given, meta);
     const saved = await changeLine<{ at_hand_hidden: boolean }>(db, input.line, { at_hand_hidden: input.hidden }, 'at_hand_hidden', requestIdOf(meta));
     return saved.ok ? ok(saved.value.at_hand_hidden) : saved;
   },

@@ -45,6 +45,7 @@ import { readStoredMap } from '../modules/library/packMaps.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** A pack just saved: what the import's card shows until it is closed (FX2-15), and IM1b's panel when a picture is missing. */
 interface Imported extends PackPictures {
@@ -894,12 +895,14 @@ function DeleteConfirm({
         </>
       )}
       <div className="library__actions">
-        <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
-          {busy ? 'Deleting…' : 'Delete for good'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-          Cancel
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
+            {busy ? 'Deleting…' : 'Delete for good'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            Cancel
+          </button>
+        </ButtonGroup>
       </div>
     </div>
   );

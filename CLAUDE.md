@@ -95,7 +95,7 @@ Reworded 2026-11-27 (lp-11); the numbers 1 to 9 are unchanged, and code and test
 7. **Tokens only.** No raw spacing, type or colour values. Sizes, tap targets, contrast, the one accent button, and light and dark mode: `06-screens-and-design.md`, "Accessibility and calm" and "Design tokens".
 8. **Integers** for money, quantities, weights and slots.
 9. **No new dependency without a yes.** Those listed in `02-architecture.md` are allowed.
-10. **Undo over confirm.** A dialog only for an irreversible or high-cost action. Never a disabled button. (Part of rule 7 until 2026-11-27; older files cite it as rule 7.)
+10. **Undo over confirm.** A dialog only for an irreversible or high-cost action. Never a dead button: a blocked button may look unavailable (once its look is approved), but it stays tappable and says why in a pop-up (`aria-disabled`, never `disabled`; hr10-1, 2026-12-10). (Part of rule 7 until 2026-11-27; older files cite it as rule 7.)
 
 ## Agent skills
 
@@ -113,12 +113,12 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Install: `npm install`
 - Run locally: `npm run dev` then open the URL it prints
 - Full check (before every commit): `npm run check` (type check, lint, tests, build; see `docs/testing.md`)
-- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
+- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, frame marks on changed mockup pages, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
 - Tests: `npm test`
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`
 - Database tests (test project only): `npm run test:db`; apply migrations with `npm run db:push:test` (it lists them and asks at a terminal, or applies nothing from an agent's shell; `-- --yes` applies the list), then `npm run db:push`, then `npm run db:types` (see `docs/testing.md`)
-- New command: register it in its module and add allowed/not-allowed cases to `src/testing/permissionCases.ts`; if it's logged, add its row to `public.logged_commands` in a new migration (`supabase/tests/m3-health.test.ts` checks they match)
+- New command: register it in its module, write its log sentence there (`describe`), not in `describeEntry`, and add allowed/not-allowed cases to `src/testing/permissionCases.ts`; if it's logged, add its row to `public.logged_commands` in a new migration (`supabase/tests/m3-health.test.ts` checks they match)
 - Layout and accessibility checks (real browser): `npm run test:layout`
 - Security advisor (main project): `npx supabase db advisors --linked`
 - Check a setting-rules pack: `npm run pack:check -- <file>`

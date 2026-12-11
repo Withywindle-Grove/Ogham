@@ -184,11 +184,28 @@ describe('the town switches (sw-1 … sw-4)', () => {
     expect(strip().queryByText('Out and about today')).toBeNull();
   });
 
+  // Purpose (#1070, CS2): the step's one Undo in its toast puts back the town switch the morning turned off, with the clock.
+  it("Next day's Undo puts the switch back on", async () => {
+    const { gm, row } = table();
+    const user = await openGm(gm);
+    await startIn(user, 'In the quay');
+    // The band's heading never names the place (la-15, #902): the mode's name and its count.
+    await screen.findByRole('heading', { name: /In the quay, day 1/ });
+    await menuItem(user, 'Out and about today: Off');
+    await screen.findByText('Out and about today: On');
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await waitFor(() => expect(row().out_day).toBe(false));
+    const undos = [...document.querySelectorAll('.toast')].flatMap((toast) => within(toast as HTMLElement).queryAllByRole('button', { name: 'Undo' }));
+    await user.click(undos[undos.length - 1]!);
+    await waitFor(() => expect(row().out_day).toBe(true));
+    await screen.findByRole('heading', { name: /In the quay, day 1/ });
+  });
+
   it('the switches show in ⋯ only while the mode has a check that reads one, or while one is on', async () => {
     const { gm, campaign, row } = table();
     const user = await openGm(gm);
     await startIn(user, 'Under the quay');
-    await screen.findByRole('heading', { name: /The Mustering Field, turn 1/ });
+    await screen.findByRole('heading', { name: /Under the quay, turn 1/ });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('button', { name: /Out and about today/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Active tonight/ })).toBeNull();
@@ -197,7 +214,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     world.signInAs(gm);
     await world.db.from('campaigns').update({ active_night: true }).eq('id', campaign).select('id');
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: /The Mustering Field, turn 2/ });
+    await screen.findByRole('heading', { name: /Under the quay, turn 2/ });
     await menuItem(user, 'Active tonight: On');
     await waitFor(() => expect(row().active_night).toBe(false));
   });

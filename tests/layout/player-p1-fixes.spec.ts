@@ -42,7 +42,7 @@ test('the tiles’ labels are plain case; the hit points label keeps its small c
   await page.setViewportSize({ width: 1180, height: 820 });
   await openPlayer(page);
   const variant = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontVariantCaps);
-  expect(await variant('.vitals .stat-row .stat-tile__label')).toBe('normal');
+  expect(await variant('.vitals__tiles .stat-tile__label')).toBe('normal');
   expect(await variant('.score-row .stat-tile__label')).toBe('normal');
   expect(await variant('.save-tiles .stat-tile__label')).toBe('normal');
 });
@@ -65,7 +65,8 @@ function playerRows(page: Page) {
   const atHand = page.getByRole('region', { name: 'At hand' });
   return [
     atHand.getByRole('button', { name: /^Eel knife/ }),
-    atHand.locator('.light-block--at-hand').filter({ has: page.locator('.light-block__name', { hasText: /^Storm lantern/ }) }),
+    // The light in its own tile, beside the level (79-11, la-5).
+    page.locator('.player-tiles__light .light-block--at-hand').filter({ has: page.locator('.light-block__name', { hasText: /^Storm lantern/ }) }),
     page.locator('.list-row').filter({ hasText: /^Steady flame/ }).first(),
     page.getByRole('region', { name: 'Skills' }).locator('.list-row').filter({ hasText: /^Hark/ }),
     page.locator('.list-row').filter({ hasText: /^Lantern Warden, level 3/ }),

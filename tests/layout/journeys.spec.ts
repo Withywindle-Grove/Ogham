@@ -108,11 +108,11 @@ for (const size of [
       await gmScene(page, true);
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 1' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
@@ -123,7 +123,7 @@ for (const size of [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
@@ -142,14 +142,14 @@ for (const size of [
 
     test('5. Light a torch (player): 1–2 taps, 0 screen changes', async ({ page }) => {
       // Light (→ pick if more than one light; M5 step 7). Wren carries one light, rushlights, so it's one tap: the
-      // light's ring over "Light", in At hand (lt-2, lt-4; page 35).
+      // light's ring over "Light", in the light's tile (lt-2, lt-4; page 35; 79-11, la-5).
       await playerScreen(page);
       const journey = new Journey(page);
       await journey.start();
-      const atHand = page.getByRole('region', { name: 'At hand' });
-      await journey.tap(atHand.getByRole('button', { name: /^Light / }));
-      // Once lit, the light sits in At hand with no Light heading (dec-13 C9, frames P1 and P2), its line there.
-      await expect(page.getByRole('region', { name: 'At hand' }).locator('.light-block--at-hand').getByText('Lit, 6 turns left')).toBeVisible();
+      const tile = page.locator('.player-tiles__light');
+      await journey.tap(tile.getByRole('button', { name: /^Light / }));
+      // Once lit, the light stays in its tile with no Light heading, its line there.
+      await expect(tile.locator('.light-block--at-hand').getByText('Lit, 6 turns left')).toBeVisible();
       await expect(page.getByText('Lit a rushlight.')).toBeVisible();
       journey.expectWithin({ taps: 2, screens: 0 });
     });
@@ -209,7 +209,7 @@ for (const size of [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Time options' }));
@@ -273,7 +273,7 @@ for (const size of [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const miss = new Journey(page);
       await miss.start();
       await miss.tap(page.getByRole('button', { name: 'Next turn' }));
@@ -282,7 +282,7 @@ for (const size of [
       miss.expectWithin({ taps: 2, screens: 0 });
 
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 4' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 4' })).toBeVisible();
       const hit = new Journey(page);
       await hit.start();
       await hit.tap(page.getByRole('button', { name: 'Next turn' }));

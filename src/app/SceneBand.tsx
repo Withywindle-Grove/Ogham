@@ -32,7 +32,7 @@ import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf } from '../ui/dice.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
-import { WarningSign } from '../ui/parts.tsx';
+import { SyncTag, ValueReturn, WarningSign } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import './SceneBand.css';
 
@@ -70,6 +70,7 @@ export function SceneBand({
   actions,
   menu = null,
   fold = null,
+  returnedAt = 0,
 }: {
   over: string;
   /**
@@ -86,21 +87,28 @@ export function SceneBand({
   menu?: ReactNode;
   /** The fold mark, between the actions and the menu button (on a phone at the heading's right), or none. */
   fold?: TopFold | null;
+  /**
+   * When the time shown at the GM's tap went back (DC4, #887; pst-8, 80-C4): the heading and the date fade once (0:
+   * never).
+   */
+  returnedAt?: number;
 }) {
   const due = fold && !fold.open ? fold.due.filter(isDue) : [];
   const line = (
     <>
       <span className="scene-band__date">
         {date.icon && <Icon name={date.icon} size={18} />}
-        {date.season ? (
-          <>
-            {/* The date whole on a tablet; on a phone the icon carries the season (T8a): one of the two shows. */}
-            <span className="scene-band__date-whole">{`${date.words}, ${date.season}`}</span>
-            <span className="scene-band__date-short">{date.words}</span>
-          </>
-        ) : (
-          date.words
-        )}
+        <ValueReturn at={returnedAt}>
+          {date.season ? (
+            <>
+              {/* The date whole on a tablet; on a phone the icon carries the season (T8a): one of the two shows. */}
+              <span className="scene-band__date-whole">{`${date.words}, ${date.season}`}</span>
+              <span className="scene-band__date-short">{date.words}</span>
+            </>
+          ) : (
+            date.words
+          )}
+        </ValueReturn>
       </span>
       {date.onSet ? <span className="scene-band__set">. Set the date</span> : date.light && <span className="scene-band__light">{date.light}</span>}
     </>
@@ -119,10 +127,10 @@ export function SceneBand({
         <h2 className="scene-band__heading">
           {onHeading ? (
             <button type="button" className="scene-band__heading-button" aria-haspopup="dialog" onClick={onHeading}>
-              {heading}
+              <ValueReturn at={returnedAt}>{heading}</ValueReturn>
             </button>
           ) : (
-            heading
+            <ValueReturn at={returnedAt}>{heading}</ValueReturn>
           )}
         </h2>
         {date.onSet ? (
@@ -315,7 +323,7 @@ function useOneLineFit(value: string) {
 }
 
 /** One fact: its icon, label, value and small line, each kept to one line (tv-1); the whole tile is the tap that opens it. */
-function FactTile({ fact, onOpen, shift = 0 }: { fact: Fact; onOpen: () => void; shift?: number }) {
+export function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: Fact; onOpen: () => void; shift?: number; waiting?: boolean }) {
   const die = fact.die ? dieOf(fact.die) : null;
   const valueRef = useOneLineFit(fact.value);
   return (
@@ -342,10 +350,11 @@ function FactTile({ fact, onOpen, shift = 0 }: { fact: Fact; onOpen: () => void;
           {fact.value}
         </span>
       </span>
-      {fact.sub && (
+      {(fact.sub || waiting) && (
         <span className="scene-fact__sub">
           {die && <DieGlyph die={die} size={16} />}
-          <span className="scene-fact__sub-text">{fact.sub}</span>
+          {fact.sub && <span className="scene-fact__sub-text">{fact.sub}</span>}
+          <SyncTag waiting={waiting} />
         </span>
       )}
     </button>
@@ -396,7 +405,18 @@ function useGridColumns(on: boolean, tiles: string) {
  * four, and the last line that is not full is moved to the row's middle (`.scene-facts--few`, Q4); on a phone the
  * style moves nothing (two by two, as built; ⚑ 1 of plan dec-scene-quickfix).
  */
-export function FactsRow({ facts, onOpen, centred = false }: { facts: readonly Fact[]; onOpen: (id: Fact['id']) => void; centred?: boolean }) {
+export function FactsRow({
+  facts,
+  onOpen,
+  centred = false,
+  waiting,
+}: {
+  facts: readonly Fact[];
+  onOpen: (id: Fact['id']) => void;
+  centred?: boolean;
+  /** The facts whose values wait for a read after the GM's advance (DC4, #887; pst-2, 80-C2): each gets the waiting tag. */
+  waiting?: ReadonlySet<Fact['id']>;
+}) {
   const few = !centred && facts.length > 0 && facts.length < 4;
   const { ref, columns } = useGridColumns(few, facts.map((f) => f.id).join(' '));
   if (facts.length === 0) return null;
@@ -404,7 +424,7 @@ export function FactsRow({ facts, onOpen, centred = false }: { facts: readonly F
   return (
     <div ref={ref} className={`scene-facts${centred ? ' scene-facts--centred' : ''}${few ? ' scene-facts--few' : ''}`} role="group" aria-label="Scene facts">
       {facts.map((f, i) => (
-        <FactTile key={f.id} fact={f} onOpen={() => onOpen(f.id)} shift={shifts[i] ?? 0} />
+        <FactTile key={f.id} fact={f} onOpen={() => onOpen(f.id)} shift={shifts[i] ?? 0} waiting={waiting?.has(f.id) ?? false} />
       ))}
     </div>
   );

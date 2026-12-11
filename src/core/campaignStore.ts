@@ -27,6 +27,7 @@
 import { readsChanged } from './readFetch.ts';
 import { NOT_HELD, Predictions, ReadWaits, type HeldPrediction, type ReadAnswer, type StorePrediction } from './storeHeld.ts';
 import type { Db } from './supabase.ts';
+import { forgetTapsOf } from './tapUndo.ts';
 
 /** A read function's answer: the screen's value and the tick it was read at; 'refused' (no right); null (no answer). */
 export type StoreAnswer<T> = { value: T; tick: number } | 'refused' | null;
@@ -386,15 +387,14 @@ export function campaignStore(db: Db, userId: string, campaignId: string): Campa
 }
 
 /**
- * Sign-out (`keep` null) clears every store of the connection; another person signing in (`keep` their id) clears
- * everyone else's. As the device's setting rules are released and claimed (App.tsx).
- */
+ * Sign-out (`keep` null) clears every store of the connection, kept taps and all (review B11); another person signing
+ * in (`keep` their id) clears everyone else's. As the device's setting rules are released and claimed (App.tsx). */
 export function clearCampaignStores(db: Db, keep: string | null): void {
   const byKey = stores.get(db);
-  if (!byKey) return;
-  for (const [key, { userId, store }] of byKey) {
+  for (const [key, { userId, store }] of byKey ?? []) {
     if (userId === keep) continue;
     store.clear();
-    byKey.delete(key);
+    forgetTapsOf(store);
+    byKey?.delete(key);
   }
 }

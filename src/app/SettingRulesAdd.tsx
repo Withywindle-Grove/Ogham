@@ -4,6 +4,7 @@ import type { Choices, OptionalRule } from '../modules/library/options.ts';
 import { OptionalRules } from './OptionalRules.tsx';
 import { countsLine } from './PackPreview.tsx';
 import { ErrorToast } from '../ui/ToastHost.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** Setting rules being added that have optional rules: they're picked first. imported: just put in the library. */
 export interface Choosing {
@@ -95,12 +96,14 @@ export function ChooseOptions({
       <OptionalRules options={choosing.options} choices={choosing.choices} attaching onChange={onChange} />
       <ErrorToast message={problem} />
       <div className="setting-rules__actions">
-        <button type="button" className="button-secondary" aria-busy={busy} onClick={onAdd}>
-          Add to this campaign
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-          Cancel
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={onAdd}>
+            Add to this campaign
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            Cancel
+          </button>
+        </ButtonGroup>
       </div>
     </div>
   );

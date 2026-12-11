@@ -2605,6 +2605,29 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 6, hp_max: 8 });
     world.tables.marching_orders.push({ id: 'marching-eight', campaign_id: campaign, group_number: 1, rows: [[ash, wren], [ids[0]!, ids[1]!], [ids[2]!, ids[3]!], [ids[4]!, ids[5]!]], presets: [], last_preset: null, locked: false, version: 1 });
   }
+  // &party=six (LA-T7 #899; la-13, frame 79-12): the usual table of six in three ranks, Wren and Tam at the front, Ash
+  // alone, then Pell, Orrin and Briar; Wren's rushlight lit. &ranks=single puts each of the six in a rank of their own
+  // (the phone's wrap, a departure the frame did not draw).
+  if (new URLSearchParams(window.location.search).get('party') === 'six') {
+    const more = [
+      ['Tam', 9, 9],
+      ['Orrin', 6, 11],
+      ['Pell', 3, 9],
+      ['Briar', 7, 10],
+    ] as const;
+    const ids = more.map(([name, now, most]) => {
+      const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+      Object.assign(world.tables.actors.find((a) => a.id === id)!, { hp_current: now, hp_max: most });
+      return id;
+    });
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 18 });
+    Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 12, hp_max: 12 });
+    const [tam, orrin, pell, briar] = ids as [string, string, string, string];
+    const rows = new URLSearchParams(window.location.search).get('ranks') === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
+    world.tables.marching_orders.push({ id: 'marching-six', campaign_id: campaign, group_number: 1, rows, presets: [], last_preset: null, locked: false, version: 1 });
+    world.tables.inventory_lines.push({ id: 'line-six-rush', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
+    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-six-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
+  }
   // &party=names (FX2-16, item 21; page 72, D1 and P4): page 72's marching order. Rank one: Ash and a 45-letter name,
   // carrying the lit rushlight; rank two: Tam (Exhausted ×2), Old Mother Heronfoot at 0 of 999, and Pell.
   if (new URLSearchParams(window.location.search).get('party') === 'names') {
@@ -2820,10 +2843,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // 65-14): an "An encounter" card whose row names the bog lurker ("Lurkers", its short name; with invented figures, so
   // its creature row shows a stat line, as 65-1 draws it; sitting C, C1), so it has Start
   // encounter; with `after`, a whole run logged through the real commands (Lurkers surprised, 40 feet, the party first,
-  // Neutral), so the card has its results line and Again and the log its four lines; with `skipped`, only Surprise
-  // (Both) and Initiative (Tie). A reaction table rides along for the run's last sheet. Invented names.
+  // Neutral), so the card has its results and Again and the log its four lines; with `skipped`, only Surprise
+  // (Both) and Initiative (Tie); with `long` (encounter steps, ES3; 78-5 C), the whole run with a 45-letter other side
+  // who won the initiative, 0 feet and a long reaction. A reaction table rides along for the run's last sheet. Invented names.
   const encounterFlag = new URLSearchParams(window.location.search).get('encounter');
-  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped')) {
+  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped' || encounterFlag === 'long')) {
     world.tables.library_entries.push(
       { id: 'entry-reed-loop-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-lurker', name: 'Bog lurker', data: { id: 'reed-loop-lurker', name: 'Bog lurker', shortName: 'Lurkers', description: 'A grey shape under the duckweed.', hp: '2d8', hpAverage: 9, fields: { AC: '7', Move: '30 ft', Attacks: '1 grab (1d4)' } } },
       {
@@ -2843,7 +2867,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (encounterFlag !== 'before') {
       const { answerSurprise, answerDistance, answerInitiative, answerReaction } = await import('../modules/expedition/encounterSteps.ts');
       const step = { campaignId: campaign, encounterId: 'waiting-reed-loop', run: 1, otherName: 'Lurkers' };
-      if (encounterFlag === 'after') {
+      if (encounterFlag === 'long') {
+        const long = { ...step, otherName: 'Bartholomew Reedwater-Finch of the Lower Fens' };
+        await runCommand(registry, world.db, asGm, answerSurprise, { ...long, answer: 'neither' });
+        await runCommand(registry, world.db, asGm, answerDistance, { ...long, distance: 0, unit: 'feet' });
+        await runCommand(registry, world.db, asGm, answerInitiative, { ...long, answer: 'others' });
+        await runCommand(registry, world.db, asGm, answerReaction, { ...long, result: 'Friendly, offers help or company and a seat by the fire' });
+      } else if (encounterFlag === 'after') {
         await runCommand(registry, world.db, asGm, answerSurprise, { ...step, answer: 'others' });
         await runCommand(registry, world.db, asGm, answerDistance, { ...step, distance: 40, unit: 'feet' });
         await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'party' });
@@ -3236,14 +3266,17 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
 //                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
-//   &taps=…        the three taps shown at once (page 71, perf P7b): their writes (hit points' update of `actors`, the
-//                  rpcs `move_into_stack` and `purse_spend`) `hold` (never answer: waiting, then no answer at 10 s),
+//   &taps=…        the taps shown at once (page 71, perf P7b; DC4, DC7): their writes (hit points' update of `actors`,
+//                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
-const TAP_RPCS = new Set(['move_into_stack', 'purse_spend']);
-/** `&taps=…` (above): the three taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
+// `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
+// `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
+// #892; review S5; page 71's states on these values).
+const TAP_RPCS = new Set(['move_into_stack', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light']);
+/** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
 function tapsAnswered(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessTaps?: string };
   w.harnessTaps = first === 'live' ? undefined : first;

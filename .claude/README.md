@@ -62,13 +62,15 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 **In the Projects coordinator** (from 2026-12-07, version d of `.claude/project-instructions.md`)
 - The coordinator is the driver of every new loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
 - A loop's build thread asks the coordinator for one thread per ticket (its brief and branch named), and builds no ticket in its own session (retro of fixes loop 3, finding 3: builders run as subagents of the build thread were stopped 11 times by session restarts).
+- Before it starts a loop's builds, the coordinator runs `npm run loops:overlap -- --branch <integration branch>` and holds a ticket on a file another open loop changes (retro of the device copy loop, finding 4).
+- When a loop's checklist shows a CI run in flight for more than an hour, the coordinator asks its thread (second retro of the device copy loop, finding 1b: a loop waited 20 hours for sitting C, unseen).
 - No cap on threads at once unless Francis sets one. Only tickets that share no file, and whose blockers are merged, run at once (to limit rework).
 - The memory and one-slot rules below are for the PC only: each cloud thread has its own container and its own slot.
 - Fixes loop 2 and the performance loop finish in the old driver session.
 
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
-- **Home One** (the PC session, a Projects thread with Remote Control) takes only the work that needs the PC: a ticket that writes a migration, through its own builder subagent from the driver's brief; the TEST and MAIN databases; WebKit layout runs. It reports in its thread. The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads (retro of encounter loop B, finding 1). Its prompt: `.claude/briefs/home-one.md`.
+- **Home One** (the PC session, a Projects thread with Remote Control) takes only the work that needs the PC: a ticket that writes a migration, through its own builder subagent from the driver's brief; the TEST and MAIN databases; WebKit layout runs. It reports in its thread, and answers a loop thread that briefed it with `message_thread` (`.claude/agents/driver.md`, Start). The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads (retro of encounter loop B, finding 1). Its prompt: `.claude/briefs/home-one.md`.
   - Home One posts its builder's `pr-text.md` as a comment on the ticket, and sends the driver only the comment's link and the Output. The driver fetches the comment through REST.
   - Anything posted to GitHub holds no local path and no user name: Ogham is public, and the private-names scan stopped #241 on one.
 - A push to the main database: `.claude/agents/driver.md`, Database.

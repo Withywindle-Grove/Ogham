@@ -284,15 +284,31 @@ export const prepareSpells = defineCommand({
   },
 });
 
+/** The key a character's play row (its casts and spent uses) is known by while a tap on it waits or goes back (DC5, #889). */
+export const playKey = (characterId: string): string => `play:${characterId}`;
+
+/** A use marked shown at once (DC5, #889): the character, the ability, and the uses spent it now holds. */
+export interface AbilityChange {
+  characterId: string;
+  ability: string;
+  spent: number;
+}
+
 /**
  * Mark a limited use spent, or give one back (the detailed log, like each HP tick). The database changes only this
- * ability's count (use_ability), so two taps at once on different devices don't overwrite each other.
+ * ability's count (use_ability), so two taps at once on different devices don't overwrite each other. Shown at once
+ * (DC5, #889): its change is the ability's new count of uses spent.
  */
 export const useAbility = defineCommand({
   name: 'character.useAbility',
   log: 'verbose',
   target: (input: { character: Target; ability: string; spent: number; of: number }) => input.character,
   allowed: (user, character) => mayChange(user, character),
+  change: (input) => {
+    if (!Number.isInteger(input.spent) || input.spent < 0 || input.spent > input.of) return null;
+    const payload: AbilityChange = { characterId: input.character.id, ability: input.ability, spent: input.spent };
+    return { campaignId: input.character.campaignId, kind: 'character.useAbility', values: [playKey(input.character.id)], payload };
+  },
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> => {
     if (!Number.isInteger(input.spent) || input.spent < 0 || input.spent > input.of) return failed(`${input.ability} has ${input.of === 1 ? '1 use' : `${input.of} uses`}.`);
     const { data, error } = await db.rpc('use_ability', { actor: input.character.id, ability: input.ability, spent: input.spent });

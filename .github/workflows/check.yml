@@ -102,6 +102,47 @@ jobs:
             sleep 60 # holds this job while the cancel lands: no other job needs it, so the shards would start otherwise
           fi
 
+  # A spec's pull request with the "ready" label needs the local review's comment (retro of the encounter steps loop,
+  # finding 2: the review and the loop's notes stayed in the build thread's container, and the rule in driver.md did
+  # not hold). It fails unless one comment holds `<!-- local-review -->`, a `Reviewed: <sha>` line and a `Notes:
+  # grimoire-notes <branch> scratch/<loop>/review.md` line (scripts/review-covers.mjs --local-review). A comment posted
+  # after the label: re-run this job.
+  local-review:
+    needs: pick
+    if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Spec:') && contains(github.event.pull_request.labels.*.name, 'ready')
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      # The whole tree at the pull request's head: the stale-text step reads the code there.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      # A warning only, never red (retro of the log words trial, finding 2): backticked code names in the text that the
+      # head no longer holds (scripts/pr-text-stale.mjs). The driver runs it with --notes before the label.
+      - name: Stale names in the pull request text (a warning)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set +e
+          if [ ! -f scripts/pr-text-stale.mjs ]; then echo "Not checked: this branch has no scripts/pr-text-stale.mjs yet (merge main in)."; exit 0; fi
+          node scripts/pr-text-stale.mjs "$PR_NUMBER" --ref HEAD > stale.txt
+          rc=$?
+          cat stale.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" != 0 ]; then echo "::warning title=Pull request text::npm run pr-text:stale -- $PR_NUMBER listed names or could not check (exit $rc); see the summary."; fi
+          exit 0
+      - name: Is the local review's comment on the pull request?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/review-covers.mjs --local-review "$PR_NUMBER" | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
+
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
   # docs/generated/ and the docs code reads, top-level Markdown, Markdown under .claude/); else code.
@@ -173,6 +214,12 @@ jobs:
           git fetch --no-tags --quiet --depth="$((PR_COMMITS + 1))" origin "+refs/pull/$PR_NUMBER/head"
           node scripts/check-names.mjs --pr HEAD^1 HEAD --messages "$RUNNER_TEMP/pr-commit-messages.txt" --commits "$RUNNER_TEMP/pr-commits.txt" \
             --body "$RUNNER_TEMP/pr-body.txt"
+      # Frame marks (retro of the look of the app loop, finding 2): a mockup page this pull request adds or changes
+      # must mark at least one frame (data-frame), so `npm run frames` can save it for the builders and the reviewer.
+      # A failure fails this job, and with it check, database and layout. Also in `npm run check:quick`.
+      - name: Frame marks on changed mockup pages
+        if: github.event_name == 'pull_request'
+        run: node scripts/frame-marks.mjs HEAD^1 HEAD
       - id: what
         env:
           GH_TOKEN: ${{ github.token }}

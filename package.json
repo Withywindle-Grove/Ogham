@@ -31,6 +31,10 @@
     "layout:affected": "node scripts/layout-affected.mjs",
     "tooling:behind": "node scripts/tooling-behind.mjs",
     "tip:green": "node scripts/tip-green.mjs",
+    "review:covers": "node scripts/review-covers.mjs",
+    "test:repeat": "node scripts/test-repeat.mjs",
+    "loops:overlap": "node scripts/loops-overlap.mjs",
+    "frames": "node scripts/frames.mjs",
     "screens:affected": "node scripts/screens-affected.mjs",
     "gallery:changed": "node scripts/gallery-changed.mjs",
     "db:backup": "node scripts/db-backup.mjs",
@@ -46,6 +50,7 @@
     "docs:check": "node scripts/docs-check.mjs",
     "docs:fold": "node scripts/fold-09.mjs",
     "docs:merge": "node scripts/docs-merge.mjs",
+    "pr-text:stale": "node scripts/pr-text-stale.mjs",
     "usage:report": "node scripts/usage-report.mjs"
   },
   "dependencies": {

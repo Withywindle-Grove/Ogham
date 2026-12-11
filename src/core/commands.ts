@@ -8,6 +8,7 @@ import { enqueueCommand, type StoreChange } from './commandQueue.ts';
 import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
 import type { Database } from './database.types.ts';
+import type { LogSentence, LogSentences } from './events.ts';
 
 export type BaseRole = 'gm' | 'player';
 
@@ -55,6 +56,14 @@ export interface RunMeta {
    * its input. Absent: the input's own.
    */
   seenVersion?: number;
+  /** A queued tap's other rows' versions, taken at send time from the same read (a Wield's put-away, #1064). */
+  seenVersions?: Record<string, number>;
+  /**
+   * A tap shown at once that makes more than one request (review B1 of the device copy loop): called once its first
+   * request has changed the database. From then on the queue never cancels it at its limit, and a failure of a later
+   * request counts as "may have changed" (its slices are read again), not as a refusal.
+   */
+  landed?: () => void;
 }
 
 export interface Command<Input, Target, Output> {
@@ -85,10 +94,20 @@ export interface Command<Input, Target, Output> {
   /** The row and version its answer carries, for a queued versioned tap behind it. */
   answered?(output: Output): { key: string; version: number } | null;
   /**
+   * What a tap shown at once must have before it is sent, read while it shows (review B1 of the device copy loop: the
+   * travel days of Next day): its send waits for it, and its limit (TAP_LIMIT) counts from then. Null: nothing.
+   */
+  ready?(input: Input): Promise<unknown> | null;
+  /**
    * The row that holds the event it wrote (FX3-15, #866), from its input and its answer; null when it changed none.
    * runCommand puts it on the ok result as `target`, so a toast's Undo takes back this change, not another row's.
    */
   wrote?(input: Input, output: Output): ChangeTarget | null;
+  /**
+   * Its log line in words, written in its own module (LW2, arch1-5): the sentence, or null for "not mine, ask core"
+   * (describeEntry's own cases). Left out, core words the line as before.
+   */
+  describe?: LogSentence;
 }
 
 /** Helps TypeScript infer a command's types from its definition. */
@@ -101,8 +120,14 @@ export function defineCommand<Input, Target, Output>(
 // Commands of any type, as stored in the registry.
 type AnyCommand = Command<never, unknown, unknown>;
 
-export interface CommandRegistry {
+export interface CommandRegistry extends LogSentences {
   register(command: AnyCommand): void;
+  /**
+   * A kind of entry no command is named for (an older kind no command writes now, or one a command writes under
+   * another name, such as light.burnOut), with its parts: its log sentence (LW2; ap5-14). Throws for a registered
+   * command's name: a command's parts sit on its definition.
+   */
+  registerKind(kind: string, parts: { describe?: LogSentence }): void;
   has(name: string): boolean;
   names(): string[];
   /** A command's log level ("simple" unless it says otherwise); undefined if there's no such command. */
@@ -111,13 +136,37 @@ export interface CommandRegistry {
   can(user: CurrentUser | null, commandName: string, target: unknown): boolean;
 }
 
+/**
+ * What the registry keeps for one kind of entry, from the command of that name or a registerKind call: one record per
+ * kind, so a later part a command declares beside its sentence (ap5-14: its undo kind) is one more field here.
+ */
+interface KindParts {
+  sentence?: LogSentence;
+}
+
 export function createRegistry(): CommandRegistry {
   const commands = new Map<string, AnyCommand>();
+  const kinds = new Map<string, KindParts>();
+  // Kinds named by registerKind: a command registered later under one of these names would take its parts unseen.
+  const namedKinds = new Set<string>();
+  const claimSentence = (kind: string, sentence: LogSentence) => {
+    const parts = kinds.get(kind) ?? {};
+    if (parts.sentence) throw new Error(`The kind "${kind}" already has a log sentence.`);
+    kinds.set(kind, { ...parts, sentence });
+  };
   return {
     register(command) {
       if (commands.has(command.name)) throw new Error(`Command "${command.name}" is already registered.`);
+      if (namedKinds.has(command.name)) throw new Error(`The kind "${command.name}" was registered as one no command is named for.`);
+      if (command.describe) claimSentence(command.name, command.describe);
       commands.set(command.name, command);
     },
+    registerKind(kind, parts) {
+      if (commands.has(kind)) throw new Error(`"${kind}" is a command: its parts go on its definition, not registerKind.`);
+      namedKinds.add(kind);
+      if (parts.describe) claimSentence(kind, parts.describe);
+    },
+    sentenceOf: (kind) => kinds.get(kind)?.sentence,
     has: (name) => commands.has(name),
     names: () => [...commands.keys()].sort(),
     logLevel: (name) => (commands.has(name) ? (commands.get(name)!.log ?? 'simple') : undefined),
@@ -185,7 +234,8 @@ export function runCommand<Input, Target, Output>(
             campaignId,
             change,
             answered: command.answered?.bind(command),
-            send: (signal, version) => send(db, user, command, input, target, context, signal, version),
+            ready: command.ready?.(input) ?? null,
+            send: (signal, version, landed, versions) => send(db, user, command, input, target, context, signal, version, landed, versions),
           });
     if (queued) return queued;
   } catch (error) {
@@ -204,6 +254,8 @@ async function send<Input, Target, Output>(
   context: RunContext,
   signal?: AbortSignal,
   seenVersion?: number,
+  landed?: () => void,
+  seenVersions?: Record<string, number>,
 ): Promise<CommandResult<Output>> {
   const requestId = context.requestId ?? crypto.randomUUID();
   try {
@@ -216,7 +268,8 @@ async function send<Input, Target, Output>(
     if (log !== 'none') noteOwnRequest(requestId);
     let done = false;
     try {
-      const result = await command.run(tagged, user, input, seenVersion === undefined ? { requestId } : { requestId, seenVersion });
+      const meta: RunMeta = { requestId, ...(seenVersion === undefined ? {} : { seenVersion }), ...(seenVersions === undefined ? {} : { seenVersions }), ...(landed ? { landed } : {}) };
+      const result = await command.run(tagged, user, input, meta);
       done = result.ok;
       // The row it wrote, for its Undo (FX3-15): only a command that declares it says it.
       if (result.ok && command.wrote) return { ...result, target: command.wrote(input, result.value) };
