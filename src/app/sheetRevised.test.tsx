@@ -876,6 +876,62 @@ describe("Edit", () => {
     expect(ear).toBe("Keen ear: 1-2. Change it");
     expect(ear!.slice("Keen ear".length)).not.toBe(hark!.slice("Hark".length));
   });
+
+  // Purpose (review of PR 1052, nit 4): a tapped worked-out row opens on what is typed (nothing), and Save writes no
+  // worked-out figure into the field.
+  it("opens a worked-out row empty and saves no figure into it", async () => {
+    const { gm, wren } = fenWorld();
+    const user = await openSheetAsGm(gm);
+    const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
+    await user.click(form.getByRole("button", { name: /^Attack: \d+\. Change it$/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Attack" }));
+    expect((dialog.getByRole("textbox") as HTMLInputElement).value).toBe("");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Attack saved", { selector: ".toast *, .toast" })).toBeTruthy();
+    expect(fieldsOf(wren).attack ?? "").toBe("");
+  });
+
+  // Purpose (review of PR 1052, nit 4): a figure typed in a field the sheet honours (AC, Attack, a marked speed) wins
+  // on its Edit row, as on the sheet.
+  it("shows a typed AC, attack and marked speed on their rows", async () => {
+    const { gm, wren } = fenWorld();
+    Object.assign(fieldsOf(wren), { attack: "17", ac: "14", movement: "25" });
+    Object.assign(actorOf(wren), { edited_fields: ["movement"] });
+    await openSheetAsGm(gm);
+    const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
+    expect(form.getByRole("button", { name: "Attack: 17. Change it" })).toBeTruthy();
+    expect(form.getByRole("button", { name: "Armour: 14. Change it" })).toBeTruthy();
+    expect(form.getByRole("button", { name: "Movement: 25. Change it" })).toBeTruthy();
+  });
+
+  // Purpose (review of PR 1052, nit 4): the AC set by hand shows on the AC field's row, as on the sheet's AC tile.
+  it("shows the AC set by hand on the AC field's row", async () => {
+    const { gm, campaign, wren } = fenWorld();
+    world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared: [], chosen: null, spells_cast: {}, uses_spent: {}, ac_override: 3, form_id: null, version: 1, rested_once: true });
+    await openSheetAsGm(gm);
+    const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
+    expect(form.getByRole("button", { name: "Armour: 3. Change it" })).toBeTruthy();
+  });
+
+  // Purpose (review of PR 1052, nit 4): a player's own Edit shows the worked-out figures their sheet shows, each read
+  // from the sheet itself (the Attack tile, the Movement and Saves sections, the identity line).
+  it("shows the player on their own Edit the figures their sheet shows", async () => {
+    const { me } = fenWorld();
+    const user = await openSheet(me);
+    const attack = [...document.querySelectorAll(".sheet__vitals .stat-tile")][1]!.querySelector(".stat-tile__value")!.textContent!;
+    const movement = within(screen.getByRole("region", { name: "Movement" })).getByText(/^\d+$/).textContent!;
+    const save = within(screen.getByRole("region", { name: "Saves" })).getByText(/^\d+$/).textContent!;
+    const title = document.querySelector(".sheet__identity")!.textContent!.split(",")[0]!;
+    await user.click(within(footOf()).getByRole("button", { name: "Edit" }));
+    const form = within(await screen.findByRole("form", { name: "Edit Wren" }));
+    for (const [label, shown] of [
+      ["Attack", attack],
+      ["Movement", movement],
+      ["Save vs mire", save],
+      ["Title", title],
+    ] as const)
+      expect(form.getByRole("button", { name: `${label}: ${shown}. Change it` })).toBeTruthy();
+  });
 });
 
 describe("a player's score change is a request", () => {
