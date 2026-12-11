@@ -7,6 +7,10 @@ import type { InventoryLine } from './inventory.ts';
 import { countWords } from './packView.ts';
 import type { UseVerb } from '../../core/useWords.ts';
 import { withThe } from '../../core/nameWords.ts';
+import { APP_THROWN_ID } from '../../core/appGrip.ts';
+import { bothKinds, gripKind, gripNames, oneKind, withThrownGrip, type GripKind } from './gripKinds.ts';
+
+export { APP_THROWN_ID };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
@@ -72,6 +76,8 @@ export function rangeOf(value: unknown): WeaponRange | null {
 
 /** The range an attack uses (as-2): the mode in use's own, else the weapon's, else none. */
 export function attackRange(item: Record<string, unknown>, mode: WeaponMode | null): WeaponRange | null {
+  // A held grip on a weapon both melee and missile shows the melee line alone (#1174), so no range under it.
+  if (gripKindOf(item, mode) === 'melee') return null;
   return mode?.range ?? rangeOf(isRecord(item.weapon) ? item.weapon.range : null);
 }
 
@@ -139,33 +145,9 @@ export function weaponModesOf(item: Record<string, unknown> | null | undefined):
   return { button: word as ModeButton, list: word === 'grip' ? withThrownGrip(weapon!, item!, list) : list };
 }
 
-/** A quality's or a tag's kinds, for a grip: its own name, and its first word when figures follow ("Missile 5-10/…" → "missile"). */
-const gripNames = (q: string) => {
-  const name = q.toLowerCase();
-  return [name, ...(name.match(/^([^\s(,]+)[\s,]*\(?\d/)?.slice(1, 2) ?? [])];
-};
-const namesKind = (q: string, kind: 'melee' | 'missile') => gripNames(q).includes(kind);
-const stringsOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
-
-/** The weapon is both melee and missile, by its tags or its qualities. */
-function bothKinds(item: Record<string, unknown>): boolean {
-  const weapon = isRecord(item.weapon) ? item.weapon : {};
-  const all = [...stringsOf(item.weaponTags), ...stringsOf(weapon.qualities)];
-  return all.some((q) => namesKind(q, 'melee')) && all.some((q) => namesKind(q, 'missile'));
-}
-
-/** The id of the Thrown grip the app adds (#1174); a pack never writes it. */
-export const APP_THROWN_ID = 'app-thrown';
-
-/**
- * The Thrown grip the app adds (#1174, Francis 2026-12-11: "Melee, app adds a Thrown grip"): a weapon both melee and
- * missile whose grips name no missile gets a last grip, Thrown, that keeps the weapon's qualities but its melee ones, so
- * it shows the missile line alone. A weapon with a grip that names missile already has one, and gets none.
- */
-function withThrownGrip(weapon: Record<string, unknown>, item: Record<string, unknown>, list: WeaponMode[]): WeaponMode[] {
-  if (!bothKinds(item) || list.some((m) => (m.qualities ?? []).some((q) => namesKind(q, 'missile')))) return list;
-  const qualities = stringsOf(weapon.qualities).filter((q) => !namesKind(q, 'melee'));
-  return [...list, { id: APP_THROWN_ID, name: 'Thrown', draws: null, qualities, damage: null, toHit: null, note: null, range: null }];
+/** The kind a grip uses on this weapon (`gripKind`, #1174), or null: not a grip, or the weapon isn't both melee and missile. */
+export function gripKindOf(item: Record<string, unknown>, mode: WeaponMode | null): GripKind | null {
+  return mode && weaponModesOf(item)?.button === 'grip' && bothKinds(item) ? gripKind(mode) : null;
 }
 
 /** A weapon with one mode has no button (ah-4): it needs two or more. */
@@ -220,7 +202,9 @@ export interface ModeState {
  * stored) uses its first mode that draws nothing or has its stack in the pack; with none, it's empty.
  */
 export function modeState(modes: WeaponModes, chosenId: string | null, lines: readonly InventoryLine[], actorId: string | null): ModeState {
-  const stored = chosenId ? modes.list.find((m) => m.id === chosenId) : undefined;
+  // The app's Thrown, stored, once a pack update brings its own throwing grip (#1174): that grip, so the weapon stays thrown.
+  const thrown = chosenId === APP_THROWN_ID && modes.button === 'grip' ? modes.list.find((m) => gripKind(m) === 'missile') : undefined;
+  const stored = chosenId ? (modes.list.find((m) => m.id === chosenId) ?? thrown) : undefined;
   const leftOf = (m: WeaponMode) => drawnLines(m, modes, lines, actorId).reduce((sum, l) => sum + l.qty, 0);
   const mode = stored ?? modes.list.find((m) => !m.draws || leftOf(m) > 0) ?? null;
   const drawn = mode ? drawnLines(mode, modes, lines, actorId) : [];
@@ -328,17 +312,11 @@ export function withMode(item: Record<string, unknown>, mode: WeaponMode | null)
     weapon.qualities = mode.qualities;
     if (Array.isArray(tags)) tags = tags.filter((t) => !dropped.has(String(t).toLowerCase()));
   }
-  // A grip that names neither melee nor missile ("One hand") on a weapon that is both is held, so melee alone (#1174,
-  // Francis 2026-12-11): the missile tags and qualities leave, and a melee tag the grip's qualities dropped comes back.
-  const named = (mode.qualities ?? []).some((q) => namesKind(q, 'melee') || namesKind(q, 'missile'));
-  if (grip && !named && bothKinds(item)) {
-    const qualities = stringsOf(weapon.qualities).filter((q) => !namesKind(q, 'missile'));
-    weapon.qualities = qualities;
-    const left = stringsOf(tags);
-    const held = stringsOf(item.weaponTags).filter((t) => !namesKind(t, 'missile') && (left.includes(t) || namesKind(t, 'melee')));
-    const melee = [...held, ...qualities].some((t) => namesKind(t, 'melee'));
-    if (Array.isArray(item.weaponTags) || !melee) tags = melee ? held : [...held, 'Melee'];
-  }
+  // On a weapon both melee and missile a grip shows one kind's lines (#1174, Francis 2026-12-11; `gripKind`): a held grip
+  // ("One hand") melee alone, a throwing one (the app's Thrown) missile alone. The other kind's tags and qualities leave;
+  // the grip's own kind stays, its tag put back where the grip's qualities dropped it ("Braced": Brace alone).
+  const kind = grip ? gripKindOf(item, mode) : null;
+  if (kind === 'melee' || kind === 'missile') ({ qualities: weapon.qualities, tags } = oneKind(item, weapon.qualities, tags, kind));
   if (mode.damage) weapon.damage = mode.damage;
   return { ...item, weapon, ...(tags !== undefined ? { weaponTags: tags } : {}) };
 }

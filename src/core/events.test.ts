@@ -406,6 +406,8 @@ describe('inventory lines in the log (M4)', () => {
     expect(fromEntry).toBe('Priya changed how Hooded lantern is used.');
     expect(fromEntry).not.toContain('thrown-far');
     expect(chose({ mode_id: null })).toBe('Priya chose Hooded lantern: nothing.');
+    // The Thrown grip the app adds (#1174) is in no pack's list, and still logs by its name.
+    expect(chose({ mode_id: 'app-thrown' })).toBe('Priya chose Hooded lantern: thrown.');
     const lastUse = describeEntry(
       groupEntries([
         event('item.use', { id: 'e1', seq: 1, requestId: 'r1', targetTable: 'inventory_lines', targetId: 'line-arrows', before: { name: 'Bone-tipped arrows', qty: 1, category: 'ammunition', item_data: {}, stack: 20 }, after: null }),

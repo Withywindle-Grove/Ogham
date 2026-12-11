@@ -4,7 +4,7 @@
 // left the weapon's "Missile" tag in place under the grip "Melee". Invented weapons, classes and scores only.
 import { describe, expect, it } from 'vitest';
 import { weaponBreakdown, weaponFigures, weaponRolls } from '../characters/play.ts';
-import { APP_THROWN_ID, weaponModesOf, withMode } from './weaponModes.ts';
+import { APP_THROWN_ID, attackRange, modeState, weaponModesOf, withMode } from './weaponModes.ts';
 
 // A thrown-capable weapon as packs write it: the tags Melee and Missile, the missile quality with its range in it.
 const FEN_JAVELIN = {
@@ -89,6 +89,49 @@ describe('a grip shows its own roll lines alone (C16, ⚑ 9)', () => {
     expect(weaponFigures(withMode(HOOKED, thrown), SCORES, WARDEN, 2)).toBe('+0, 2d4');
   });
 
+  // Purpose: the app's Thrown shows the missile line also on a weapon whose kinds are tags alone, with no qualities or
+  // with qualities that name no kind (review of #1176, Important 1).
+  it('the app’s Thrown shows the missile line when the kinds are tags alone', () => {
+    const tagged = { weaponTags: ['Melee', 'Missile'], weapon: { damage: '1d6', modes: HOOKED.weapon.modes } };
+    const braced = { weaponTags: ['Melee', 'Missile'], weapon: { damage: '1d6', qualities: ['Brace'], modes: HOOKED.weapon.modes } };
+    for (const item of [tagged, braced]) {
+      const list = weaponModesOf(item)!.list;
+      expect(list.map((m) => m.name)).toEqual(['One hand', 'Two hands', 'Thrown']);
+      expect(lines(withMode(item, list[0]!))).toEqual(['Roll 1d20 + 2 to hit', 'Roll 1d6 for damage']);
+      expect(lines(withMode(item, list[2]!))).toEqual(['Roll 1d20 to hit', 'Roll 1d6 for damage']);
+    }
+  });
+
+  // Purpose: a pack grip that throws by its own range or its name Thrown, with no qualities, shows the missile line, and
+  // the app adds no second Thrown beside it (review of #1176, Important 2).
+  it('a pack grip that throws by its range or its name is the throwing grip', () => {
+    const range = { unit: 'feet', bands: [{ name: 'Short', upTo: 20, toHit: 0 }] };
+    const byRange = { ...HOOKED, weapon: { ...HOOKED.weapon, modes: { button: 'grip', list: [{ id: 'held', name: 'Held' }, { id: 'hurl', name: 'Hurled', range }] } } };
+    const byName = { ...HOOKED, weapon: { ...HOOKED.weapon, modes: { button: 'grip', list: [{ id: 'held', name: 'Held' }, { id: 'thrown', name: 'Thrown' }] } } };
+    for (const item of [byRange, byName]) {
+      const list = weaponModesOf(item)!.list;
+      expect(list).toHaveLength(2);
+      expect(lines(withMode(item, list[0]!))).toEqual(['Roll 1d20 + 2 to hit', 'Roll 2d4 for damage']);
+      expect(lines(withMode(item, list[1]!))).toEqual(['Roll 1d20 to hit', 'Roll 2d4 for damage']);
+    }
+  });
+
+  // Purpose: a held grip gives the Attack sheet no range (it shows the melee line alone); the app's Thrown keeps the weapon's.
+  it('no range under a held grip; the weapon’s range under Thrown', () => {
+    const range = { unit: 'feet', bands: [{ name: 'Short', upTo: 20, toHit: 0 }] };
+    const ranged = { ...HOOKED, weapon: { ...HOOKED.weapon, range } };
+    const list = weaponModesOf(ranged)!.list;
+    expect(attackRange(ranged, list[0]!)).toBeNull();
+    expect(attackRange(ranged, list[2]!)?.unit).toBe('feet');
+  });
+
+  // Purpose: the app's Thrown, stored on the line, stays thrown once a pack update brings its own throwing grip.
+  it('a stored app Thrown moves to the pack’s own throwing grip', () => {
+    const state = modeState(weaponModesOf(FEN_JAVELIN)!, APP_THROWN_ID, [], 'actor-1');
+    expect(state.mode?.id).toBe('thrown');
+    expect(state.chosen).toBe(true);
+  });
+
   // Purpose: the app adds no Thrown grip where the pack has a grip that names missile, nor to a weapon that is one kind,
   // nor to a stance or a quiver, nor where the pack wrote no grip at all.
   it('adds no Thrown grip where one is not wanted', () => {
@@ -100,6 +143,9 @@ describe('a grip shows its own roll lines alone (C16, ⚑ 9)', () => {
     expect(weaponModesOf(staff)!.list).toHaveLength(2);
     const loose = { weaponTags: ['Melee', 'Missile'], weapon: { damage: '1d4', qualities: ['Melee', 'Missile'] } };
     expect(weaponModesOf(loose)).toBeNull();
+    // One pack grip has no button (ah-4), and the app gives it none.
+    const single = { ...HOOKED, weapon: { ...HOOKED.weapon, modes: { button: 'grip', list: [{ id: 'one-hand', name: 'One hand' }] } } };
+    expect(weaponModesOf(single)!.list).toHaveLength(1);
   });
 
   // Purpose: a tag that a quality the grip keeps still names stays, even when the weapon writes that quality differently.

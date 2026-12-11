@@ -5,6 +5,7 @@
 //   Its name is 20 px and its roll lines' figures 20 px, their small words 14 px (nothing under 14); its name and its
 //   Attack are 44 px targets at least.
 //   With two buttons (Grip and Attack) they take their own line under the name, at the block's right, 8 px apart (P1).
+//   The Grip sheet lists the app's Thrown (#1174); picked, the block shows the missile line alone.
 //   Everything stays inside the block and the page never scrolls sideways, at 375 px (a phone) and 1024 px (a tablet).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -81,6 +82,22 @@ for (const size of SIZES) {
     // Two kinds, held in one hand: the melee line alone, then the damage (#1174; the app's Thrown grip shows the missile line).
     await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit$/, '2d4 damage']);
     await expect(region.getByText('In hand, Grip: One hand')).toBeVisible();
+    await staysInside(page);
+  });
+
+  test(`the Grip sheet lists the app's Thrown; picked, the block shows the missile line alone (${size.name}, ${size.width} px)`, async ({ page }) => {
+    // Purpose: a weapon both melee and missile whose pack grips name no kind gets a Thrown row from the app (#1174), and
+    // picking it leaves one to-hit line and the damage, inside the block.
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await openPlayer(page, 'weapon');
+    const region = page.getByRole('region', { name: 'Weapon in hand' });
+    await region.getByRole('button', { name: /^Grip/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Grip' });
+    await expect(sheet).toBeVisible();
+    for (const row of ['One hand', 'Two hands', 'Thrown']) await expect(sheet.getByText(row, { exact: true })).toBeVisible();
+    await sheet.getByText('Thrown', { exact: true }).click();
+    await expect(region.getByText('In hand, Grip: Thrown')).toBeVisible();
+    await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit$/, '2d4 damage']);
     await staysInside(page);
   });
 }
