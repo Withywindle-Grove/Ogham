@@ -388,6 +388,15 @@ describe("pack:check on a common player action's rule (d5-16)", () => {
     expect(ruleTextFileCheck(p).warnings).toEqual([]);
     expect(formatNotes(p).filter((n) => n.includes('eel-weirs'))).toHaveLength(1);
   });
+
+  // Purpose: a place's own activity (SC4, #912) has its rule checked as a common one's is: blocks accepted, a malformed
+  // block refused, saying which place and which activity.
+  it("checks a place's own activity's rule as a common one's", () => {
+    const place = (text) => ({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'sunken-mill', name: 'The Sunken Mill', kind: 'adventure' }, locations: [{ id: 'sm-sluice', name: 'The Sluice', type: 'location', playerActions: [{ id: 'sm-gate', name: 'Lift the sluice gate', text }] }] });
+    expect(playerActionTextFields(place('Rusted.')).map(([path]) => path)).toEqual(['locations[0].playerActions[0].text']);
+    expect(ruleTextFileCheck(place({ blocks: [{ p: 'The chain is rusted.' }] }))).toEqual({ errors: [], warnings: [] });
+    expect(ruleTextFileCheck(place({ blocks: [{ lead: 'Noise' }] })).errors).toEqual(['locations[0].playerActions[0].text: block 1 (lead "Noise") has no text; left out.']);
+  });
 });
 
 describe('existing packs report as before', () => {
