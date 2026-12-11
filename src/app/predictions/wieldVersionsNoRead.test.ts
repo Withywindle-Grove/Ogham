@@ -48,7 +48,7 @@ beforeEach(async () => {
     ['spear', 'Reed spear', false],
     ['sack', 'Reed sack', false],
   ] as const)
-    world.tables.inventory_lines.push({ id, campaign_id: campaign, actor_id: wrenId, location_id: null, name, qty: 1, approval: 'approved', container_line_id: null, item_data: {}, source_entry_id: null, version: 1, equipped });
+    world.tables.inventory_lines.push({ id, campaign_id: campaign, actor_id: wrenId, location_id: null, name, qty: 1, approval: 'approved', container_line_id: null, item_data: id === 'spear' ? { hands: 2 } : {}, source_entry_id: null, version: 1, equipped });
   world.signInAs(samId);
   held = false;
   waiting = [];
@@ -56,7 +56,8 @@ beforeEach(async () => {
   let tick = 0;
   const reader = async () => {
     if (held) await new Promise<void>((go) => waiting.push(go));
-    const lines = world.tables.inventory_lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, equipped: l.equipped, containerLineId: l.container_line_id ?? null, version: l.version })) as unknown as InventoryLine[];
+    // Weapons, the spear two-handed (fx3-11): its Wield puts the knife away (LR-12: the command's plan).
+    const lines = world.tables.inventory_lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, category: 'weapon', details: l.item_data, equipped: l.equipped, containerLineId: l.container_line_id ?? null, version: l.version })) as unknown as InventoryLine[];
     return { value: { shared: { inventory: { lines, stashId: null }, host: { characters: [] }, finds } } as unknown as PlayersScene, tick: (tick += 1) };
   };
   stopSlice = campaignStore(db(), samId, campaign).subscribe(SCENE_SLICE, reader, () => undefined);
@@ -76,7 +77,12 @@ describe("a Wield's put-away versions never hold it back (PR #1076 at ready, Imp
     const moved = await runCommand(registry, db(), sam, moveItem, { line: { id: 'spear', carrier: wren, version: 1 }, to: wren, containerLineId: 'sack', qty: 1, of: 1 });
     expect(moved).toMatchObject({ ok: true });
     let answer: unknown = null;
-    void runCommand(registry, db(), sam, equipItem, { line: { id: 'spear', carrier: wren, version: 1 }, equipped: true, putAway: [{ id: 'knife', version: 1 }] }).then((r) => (answer = r));
+    // The lines as the row had them before the move's read: the knife in hand at version 1.
+    const lines = [
+      { id: 'knife', name: 'Eel knife', category: 'weapon', details: {}, equipped: true, version: 1 },
+      { id: 'spear', name: 'Reed spear', category: 'weapon', details: { hands: 2 }, equipped: false, version: 1 },
+    ] as unknown as InventoryLine[];
+    void runCommand(registry, db(), sam, equipItem, { line: { id: 'spear', carrier: wren, version: 1 }, equipped: true, lines }).then((r) => (answer = r));
     await vi.waitFor(() => expect(answer).toMatchObject({ ok: true }), { timeout: 2000 });
     expect([stored('spear').equipped, stored('knife').equipped]).toEqual([true, false]);
   });
