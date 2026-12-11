@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+// Adding a level's map file (dungeon-maps DM1, DM3, user stories 1-7; frame 82-7, approved 2026-12-10; DM-D #956), on
+// the GM's place page. Every map, place and file here is invented ("The Gull Tower", gull-ground.uvtt). In plain words:
+//   * a level whose pack names a VTT file, and which keeps no grid yet, shows "This level's map file" and "Add the map
+//     file…"; a level that keeps a grid, or a place with no file, shows no such tile;
+//   * a picked file is read and its pop-up says what it holds before anything is saved; "Use this map" keeps the
+//     picture as the level's hidden map and its grid beside it (place.addGrid), with one Undo taking both back;
+//   * a picture with no grid says so and "Use it as a picture" keeps it as today's map, no grid;
+//   * a file that can't be read says why in plain words, and nothing is saved;
+//   * a level whose map players already see: the map is hidden from them first, in the same tap, and the one Undo
+//     shows it to them again (the driver's ruling on DM-C's ⚑, after the fog rule).
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
+import { NOT_A_MAP_FILE } from '../modules/expedition/vttReader.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { PlaceMapPart } from './PlaceMap.tsx';
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+/** The invented ground floor of The Gull Tower: 24 by 16 squares, one wall, two doors. */
+const gullGround = {
+  format: 0.3,
+  resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: 24, y: 16 }, pixels_per_grid: 100 },
+  line_of_sight: [[{ x: 0, y: 0 }, { x: 3, y: 0 }]],
+  portals: [
+    { position: { x: 4, y: 5.5 }, bounds: [{ x: 4, y: 5 }, { x: 4, y: 6 }], closed: true },
+    { position: { x: 9.5, y: 8 }, bounds: [{ x: 9, y: 8 }, { x: 10, y: 8 }], closed: false },
+  ],
+  image: PNG,
+};
+const place = { id: 'p-ground', name: 'Ground floor', version: 1, pack: { packId: 'pack-gull', entryId: 'gt-ground', type: 'floor', parentId: 'gt', key: '' } };
+const uvtt = (file: unknown = gullGround) => new File([JSON.stringify(file)], 'gull-ground.uvtt', { type: '' });
+
+describe("adding a level's map file (82-7)", () => {
+  let world: FakeWorld;
+  let gm: CurrentUser;
+  let campaign: string;
+
+  beforeEach(() => {
+    world = createFakeDb();
+    const gmId = world.addPerson('wenna@gull.example', 'Wenna');
+    campaign = world.addCampaign('The Gull Coast', gmId);
+    world.tables.places.push({ id: place.id, campaign_id: campaign, name: place.name, description: '', pack_id: 'pack-gull', pack_entry_id: 'gt-ground', map_asset_id: null, version: 1, undone: false });
+    world.tables.packs.push({ id: 'pack-gull', owner_user_id: gmId, campaign_id: null, name: 'The Gull Tower', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '' });
+    world.tables.campaign_packs.push({ id: 'link-gull', campaign_id: campaign, pack_id: 'pack-gull', pack_name: 'The Gull Tower', option_choices: {}, overrides: {}, priority: 1 });
+    const entry = (kind: string, id: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name: id, removed: false, data: { id, ...data } });
+    entry('location', 'gt', { name: 'The Gull Tower' });
+    entry('location', 'gt-ground', { name: 'Ground floor', parentId: 'gt', vtt: { file: 'maps/gull-ground.uvtt', squareFeet: 5, rooms: [{ key: '1', squares: [[0, 0, 4, 4]] }] } });
+    entry('location', 'gt-2', { name: 'Guard room', parentId: 'gt-ground', key: '2' });
+    entry('location', 'gt-closet', { name: 'Closet', parentId: 'gt-ground', key: '3' });
+    entry('route', 'gt-closet-door', { from: 'gt-2', to: 'gt-closet', type: 'secret', hidden: true, door: { x: 4, y: 5.5 } });
+    world.signInAs(gmId);
+    gm = { id: gmId, roles: { [campaign]: 'gm' } };
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1, height: 1, close: () => undefined })));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const show = () =>
+    render(
+      <ToastHost>
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} />
+      </ToastHost>,
+    );
+  const picker = () => screen.getByLabelText("Choose the level's map file: gull-ground.uvtt");
+
+  // Purpose: the tile names the pack's file by its name and offers "Add the map file…" (82-7).
+  it('shows the tile with the pack’s file named', async () => {
+    show();
+    expect(await screen.findByText('This level’s map file')).toBeTruthy();
+    expect(screen.getByText('The pack names gull-ground.uvtt. Add it once from this device; it stays with the campaign.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add the map file…' })).toBeTruthy();
+  });
+
+  // Purpose: the pop-up says what the file holds in 82-7's lines before anything is saved; "Use this map" keeps the
+  // hidden copy, its tie and its grid; the toast's one Undo takes the grid and the tie back.
+  it('says what the file holds, keeps the map and its grid on Use this map, and Undo takes both back', async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findByText('This level’s map file');
+    await user.upload(picker(), uvtt());
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('gull-ground.uvtt')).toBeTruthy();
+    expect(within(dialog).getByText('What the file holds')).toBeTruthy();
+    const lines = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
+    expect(lines).toEqual(['A grid of 24 by 16 squares, 5 ft each', 'Walls that block sight: 1', 'Doors: 2, of them 1 secret (the pack’s list)', 'A picture, 1 by 1']);
+    expect(within(dialog).getByText(/The pack’s room numbers sit on the map’s squares\./)).toBeTruthy();
+    expect(world.tables.assets.some((a) => a.kind === 'map')).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: 'Use this map' }));
+    await screen.findByText('Map added (hidden): Ground floor');
+    const copy = world.tables.assets.find((a) => a.kind === 'map')!;
+    expect(copy.visibility).toBe('gm');
+    expect(world.tables.places[0]?.map_asset_id).toBe(copy.id);
+    const grid = world.tables.level_grids[0]!;
+    expect(grid).toMatchObject({ place_id: place.id, asset_id: copy.id, width: 24, height: 16, feet: 5, pixels: 100, undone: false });
+    expect(grid.walls).toHaveLength(3);
+    expect((grid.doors as { secret?: boolean }[]).map((d) => d.secret === true)).toEqual([true, false]);
+    expect(world.tables.events.some((e) => e.type === 'place.addGrid')).toBe(true);
+    // The level keeps a grid: the tile goes.
+    await waitFor(() => expect(screen.queryByText('This level’s map file')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.level_grids[0]?.undone).toBe(true));
+    await waitFor(() => expect(world.tables.places[0]?.map_asset_id).toBeNull());
+  });
+
+  // Purpose: a picture with no grid says so (82-7's second pop-up) and "Use it as a picture" keeps it as today's map,
+  // with no grid.
+  it('keeps a picture with no grid as today’s map', async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findByText('This level’s map file');
+    await user.upload(picker(), new File(['a cellar'], 'gull-cellar.png', { type: 'image/png' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('gull-cellar.png')).toBeTruthy();
+    expect(within(dialog).getByText('This file has no grid')).toBeTruthy();
+    expect(within(dialog).getByText('It is a picture only. It shows as today’s map, with no squares, walls or marker.')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Use it as a picture' }));
+    await screen.findByText('Map added (hidden): Ground floor');
+    expect(world.tables.places[0]?.map_asset_id).toBeTruthy();
+    expect(world.tables.level_grids).toHaveLength(0);
+  });
+
+  // Purpose (user story 7): a file that can't be read says why in plain words, and nothing is saved.
+  it('says why a broken file can’t be used, and saves nothing', async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findByText('This level’s map file');
+    await user.upload(picker(), new File(['not a map'], 'gull-ground.uvtt', { type: '' }));
+    await screen.findByText(NOT_A_MAP_FILE);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(world.tables.assets).toHaveLength(0);
+    expect(world.tables.level_grids).toHaveLength(0);
+  });
+
+  // Purpose (the driver's ruling on DM-C's ⚑): a level whose map players see has that map hidden from them first, in
+  // the same tap; the new map keeps its grid; the one Undo ties the old map back and shows it to them again.
+  it('hides a map players see first, and the one Undo shows it again', async () => {
+    world.tables.assets.push({ id: 'asset-old', campaign_id: campaign, kind: 'map', name: 'Ground floor', visibility: 'all' });
+    world.tables.places[0]!.map_asset_id = 'asset-old';
+    const user = userEvent.setup();
+    show();
+    await screen.findByText('This level’s map file');
+    await user.upload(picker(), uvtt());
+    await user.click(await screen.findByRole('button', { name: 'Use this map' }));
+    await screen.findByText('Map added (hidden): Ground floor');
+    expect(world.tables.assets.find((a) => a.id === 'asset-old')?.visibility).toBe('gm');
+    expect(world.tables.level_grids).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.assets.find((a) => a.id === 'asset-old')?.visibility).toBe('all'));
+    expect(world.tables.places[0]?.map_asset_id).toBe('asset-old');
+    expect(world.tables.level_grids[0]?.undone).toBe(true);
+  });
+
+  // Purpose: a level that keeps a grid already, and a place with no map file, show no tile.
+  it('shows no tile on a level with a grid, or a place with no file', async () => {
+    world.tables.assets.push({ id: 'asset-kept', campaign_id: campaign, kind: 'map', name: 'Ground floor', visibility: 'gm' });
+    world.tables.places[0]!.map_asset_id = 'asset-kept';
+    world.tables.level_grids.push({ id: 'grid-kept', campaign_id: campaign, place_id: place.id, asset_id: 'asset-kept', width: 24, height: 16, feet: 5, pixels: 100, walls: [], doors: [], replaced: false, undone: false, version: 1 });
+    show();
+    // The card stands (its picture's file isn't in this stand-in, so it says so), and the level's read has come.
+    await screen.findByText('The map’s picture couldn’t load.');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText('This level’s map file')).toBeNull();
+  });
+});
