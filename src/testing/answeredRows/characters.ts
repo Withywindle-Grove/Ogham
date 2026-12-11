@@ -6,7 +6,7 @@ import type { CarrierRef } from '../../modules/inventory/inventory.ts';
 import { editCharacter, type CharacterRef } from '../../modules/characters/commands.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
-import { shareOutPartyXp } from '../../modules/characters/partyXp.ts';
+import { giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, removeStatus, setStatusTime, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -145,4 +145,10 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     });
     return { campaignId: w.campaignId, lineIds: ['party-xp-1'], shares: [{ actorId: w.wrenId, gains: [35], parts: { bonuses: [] } }] };
   }),
+  // The GM's XP (LU6, #829): to a character, the first character it raised; into party XP, its line.
+  rowCase('the GM gives a character XP', giveXp, 'gm', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { classes: [{ classRef: 'lantern-warden', level: 1, xp: 40 }] });
+    return { campaignId: w.campaignId, to: 'characters' as const, gives: [{ actorId: w.wrenId, gains: [150] }] };
+  }),
+  rowCase('the GM gives XP into party XP', giveXp, 'gm', (w) => ({ campaignId: w.campaignId, to: 'party' as const, amount: 150, what: 'Held the keep door' })),
 ];

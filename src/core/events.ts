@@ -1815,6 +1815,17 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
         .map((e) => `${named(names.characters, e.after!.actor_id, 'a character')} +${typeof e.after!.given === 'number' ? e.after!.given.toLocaleString('en') : '0'}`);
       return by(`shared out party XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
     }
+    // The GM's exception (LU6, lu-28, lu-29): into party XP, its line; to characters, who got what, from the XP each
+    // class gained (the reason is the fiat line's own, under it).
+    case 'xp.give': {
+      if (main.targetTable === 'party_xp_lines') return by(`gave ${xpWords(after.amount)} into party XP`);
+      const xpOf = (row: Record<string, unknown> | null) =>
+        (Array.isArray(row?.classes) ? row.classes : []).reduce((sum: number, c) => sum + (typeof (c as { xp?: unknown })?.xp === 'number' ? (c as { xp: number }).xp : 0), 0);
+      const got = entry.events
+        .filter((e) => e.targetTable === 'actors' && e.before && e.after)
+        .map((e) => `${named(names.characters, e.targetId, 'a character')} +${(xpOf(e.after) - xpOf(e.before)).toLocaleString('en')}`);
+      return by(`gave XP${got.length > 0 ? ` (${got.join(', ')})` : ''}`);
+    }
     case 'check.setRoll':
       return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${String(after.row_text)}`) : by('changed what a hit rolled');
     case 'note.add':

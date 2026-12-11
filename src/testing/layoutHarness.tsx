@@ -3042,6 +3042,18 @@ if (shareFlag === '1' || shareFlag === 'messy') {
       : [xp(1, 'foes', 180, 'Bog lurkers'), xp(2, 'treasure', 50, 'Silver chalice'), xp(3, 'gm', 25, 'Saved the ferryman')]),
   );
 }
+// &givexp=1|messy (LU6, #829; frames 75-G1, G2, P5, P6): Wren (level 3), Odo (level 2) and Sister Hale (level 9), each
+// with a class, and Pip, a hireling; `messy`: a long-named character with 99,999 XP and a long-named hireling.
+const giveXpFlag = new URLSearchParams(window.location.search).get('givexp');
+if (giveXpFlag === '1' || giveXpFlag === 'messy') {
+  Object.assign(world.tables.actors.find((a) => a.id === wren)!, { classes: [{ classRef: null, level: 3, xp: 2950 }], level: 3 });
+  const odo = world.addCharacter(campaign, 'Odo', { ownerId: jo, approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === odo)!, { classes: [{ classRef: null, level: 2, xp: 1500 }], level: 2 });
+  const hale = world.addCharacter(campaign, giveXpFlag === 'messy' ? 'Sister Hale of the Seventh Sluice-Gate and the Long Reed Stair' : 'Sister Hale', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === hale)!, { classes: [{ classRef: null, level: 9, xp: 99999 }], level: 9 });
+  const pip = world.addCharacter(campaign, giveXpFlag === 'messy' ? 'Pipistrelle Underbough-Fenwick, lamp-carrier' : 'Pip', { approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === pip)!, { kind: 'hireling', classes: [{ classRef: null, level: 1, xp: 0 }] });
+}
 // Give to a player (page 13 of the December mockups), only with ?give=…: a character the GM made, waiting to be given
 // (its row says "Yours"); ?give=long names it at length and adds a player with a long name.
 const giveFlag = new URLSearchParams(window.location.search).get('give');

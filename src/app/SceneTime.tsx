@@ -159,6 +159,7 @@ import { loadWayOut } from '../modules/expedition/dungeonWayOut.ts';
 import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, restListed, type Rester } from './NightRest.tsx';
 import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } from '../modules/expedition/endCard.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
+import { GiveXp } from './GiveXp.tsx';
 import { campInfo } from './campView.ts';
 import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
@@ -303,7 +304,7 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
@@ -954,10 +955,11 @@ export function SceneTime({
   }
 
   /** `act`, with the row the command answers it changed (FX3-15): its toast's Undo takes back that change, on that row. */
-  async function actOn<I, T, O>(command: Command<I, T, O>, input: I, failed?: (message: string) => string): Promise<{ value: O; on: ChangeTarget | null } | null> {
+  async function actOn<I, T, O>(command: Command<I, T, O>, input: I, failed?: (message: string) => string, context: { reason?: string } = {}): Promise<{ value: O; on: ChangeTarget | null } | null> {
     if (busy.current) return null;
     busy.current = true;
-    const result = await runCommand(registry, db, user, command, input);
+    // `context`: a GM ruling's reason (Give XP's Why, LU6), on the log line.
+    const result = await runCommand(registry, db, user, command, input, context);
     busy.current = false;
     setVersion((v) => v + 1);
     logChanged();
@@ -2195,6 +2197,10 @@ export function SceneTime({
             End session
           </MenuItem>
         )}
+        {/* The GM's exception (lu-28, LU6; page 75, 75-G1): rare, so last and out of the way. */}
+        <MenuItem icon="crown" onClick={() => setAsking('giveXp')}>
+          Give XP or a level…
+        </MenuItem>
       </MenuItems>
     </MoreMenu>
   );
@@ -2804,6 +2810,19 @@ export function SceneTime({
       </Dialog>
     </SheetScope.Provider>
   );
+  // Give XP or a level… (LU6, #829; 75-G1, G2, P5, P6): the GM's XP to characters at once, or into party XP.
+  const giveXpDialog = asking === 'giveXp' && gm && (
+    <SheetScope.Provider value>
+      <GiveXp
+        db={db}
+        campaignId={campaign.id}
+        setting={setting}
+        run={(command, input, reason) => actOn(command, input, undefined, { reason })}
+        undo={(type, on) => void undoNewest(type, on)}
+        onClose={() => setAsking(null)}
+      />
+    </SheetScope.Provider>
+  );
   // The picked place on the sheet (DP1): its name, a Location's with its key ("1. The Jetty") and its Area under it.
   const whereShown = !wherePicked ? null : wherePicked.kind === 'pack' ? { name: keyedName(wherePicked.place.key, wherePicked.place.name), area: packPlaces ? departAreaName(packPlaces, wherePicked.place) : null } : { name: placeText, area: null };
   const departDialog = asking === 'depart' && gm && !expedition && (
@@ -2981,6 +3000,7 @@ export function SceneTime({
       {remindersDialog}
       {departDialog}
       {methodDialog}
+      {giveXpDialog}
       {weatherSheet}
       {dateSheet}
       {numberSheet}

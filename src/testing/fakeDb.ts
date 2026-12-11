@@ -4017,6 +4017,38 @@ export function createFakeDb(): FakeWorld {
       }
       return { data: made_.map((r) => ({ ...r })), error: null };
     },
+    // Like public.give_xp (LU2; xp.give to characters, lu-29): each character's XP raised class by class at once, with no
+    // gate (private.add_class_xp); checked whole first. A repeat of the request gives back the characters it raised.
+    give_xp: ({ campaign, gives }, tag) => {
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const each = Array.isArray(gives) ? (gives as Row[]) : [];
+      if (each.length === 0) return raised('Choose who gets the XP.');
+      if (tag?.requestId && tables.events.some((e) => e.request_id === tag.requestId && e.target_table === 'actors')) {
+        return { data: [...new Set(tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'actors').map((e) => e.target_id))], error: null };
+      }
+      for (const give of each) {
+        const actor = tables.actors.find((a) => a.id === give.actor && a.campaign_id === campaign);
+        if (!actor || actor.approval !== 'approved' || actor.status === 'archived') return raised("That character isn't in play in this campaign.");
+        const gains = Array.isArray(give.gains) ? give.gains : [];
+        if (gains.length > (Array.isArray(actor.classes) ? actor.classes.length : 0)) return raised("That's more XP lines than the character has classes.");
+        if (gains.some((g) => typeof g !== 'number' || !Number.isInteger(g) || g < 0)) return raised('XP is a whole number, 0 or more.');
+      }
+      const raisedIds: unknown[] = [];
+      for (const give of each) {
+        const actor = tables.actors.find((a) => a.id === give.actor)!;
+        const classes = structuredClone(actor.classes as Row[]);
+        (give.gains as number[]).forEach((g, i) => {
+          if (g > 0) classes[i] = { ...classes[i], xp: Math.floor(Number(classes[i]!.xp ?? 0)) + g };
+        });
+        if (JSON.stringify(classes) !== JSON.stringify(actor.classes)) {
+          const was = structuredClone(actor);
+          actor.classes = classes;
+          log('actors', was, structuredClone(actor), tag);
+        }
+        raisedIds.push(actor.id);
+      }
+      return { data: raisedIds, error: null };
+    },
     // Like public.answer_encounter (EN2, …_en2_encounter_answers.sql): one record a step answered in a run, refused for
     // a card undone or dismissed, an answer that isn't the step's, or a step already answered in that run.
     answer_encounter: ({ encounter, run, kind, answer, other_name, distance, unit }, tag) => {

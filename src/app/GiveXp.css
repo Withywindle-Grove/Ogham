@@ -1,0 +1,88 @@
+/* Give XP or a level… and Give to (LU6, #829; page 75, 75-G1, G2, P5, P6). Tokens only (hard rule 7). */
+.give-xp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* XP · A level (75-G1): the two-sided switch as wide as its two names, at the left. */
+.give-xp > .button-row--switch {
+  align-self: flex-start;
+}
+
+/* To (75-G1): a field's look, the chosen circles overlapping at its left, their names, the chevron at its right. */
+.give-xp__to {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-step);
+  padding: var(--space-1) var(--pad);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-item);
+  text-align: left;
+  cursor: pointer;
+}
+
+.give-xp__faces {
+  display: flex;
+  flex: none;
+}
+
+.give-xp__faces .portrait + .portrait {
+  margin-left: calc(var(--space-2) * -1);
+}
+
+.give-xp__faces .portrait {
+  border: 1px solid var(--ink);
+  background: var(--sheet);
+}
+
+.give-xp__sack,
+.party-circle__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.give-xp__to-words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.give-xp__amount {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.give-xp__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+}
+
+.give-xp__missing {
+  margin: 0;
+  color: var(--danger);
+}
+
+/* Give to (75-G2, P5): the circles wrapping, their names and words never cut. */
+.give-xp__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.give-xp__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

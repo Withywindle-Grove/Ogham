@@ -9,7 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import { bonusWords } from '../modules/characters/hp.ts';
 import { hpSegments } from '../modules/characters/play.ts';
 import { ringArc } from '../modules/expedition/statusLook.ts';
-import { Icon, StatusIcon } from '../ui/icons.tsx';
+import { Icon, StatusIcon, type IconName } from '../ui/icons.tsx';
 import { HpBar } from '../ui/parts.tsx';
 import { StatusRingMark } from '../ui/StatusRing.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -44,6 +44,7 @@ export function PartyCircle({
   label,
   onOpen,
   toggle,
+  icon,
 }: {
   db: Db;
   campaignId: string;
@@ -68,6 +69,11 @@ export function PartyCircle({
    * share", "No share: a hireling"); `onOpen` toggles. Pressed for a screen reader when chosen.
    */
   toggle?: { chosen: boolean; words: string };
+  /**
+   * Variant **icon** (LU6, #829; page 75, 75-G2, P5): a symbol in the disc in place of a portrait or initials (Give to's
+   * Party XP, the sack). With `toggle`, as any toggle.
+   */
+  icon?: IconName;
 }) {
   const bar = hp ? hpSegments(hp.current, hp.max) : null;
   const fills = bar?.fills ?? [];
@@ -86,7 +92,13 @@ export function PartyCircle({
       <span className="party-circle__mark" aria-hidden="true">
         {light && <span className="party-circle__halo" />}
         <span className="party-circle__disc">
-          <Portrait db={db} campaignId={campaignId} assetId={portraitAssetId} name={name} initials={initials} size="large" />
+          {icon ? (
+            <span className="portrait portrait--large party-circle__icon">
+              <Icon name={icon} size={28} />
+            </span>
+          ) : (
+            <Portrait db={db} campaignId={campaignId} assetId={portraitAssetId} name={name} initials={initials} size="large" />
+          )}
         </span>
         {arc && (
           <svg className="party-circle__ring" viewBox={`0 0 ${RING_BOX} ${RING_BOX}`}>
