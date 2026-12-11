@@ -55,6 +55,22 @@ describe('the pack format checks (M7 parts)', () => {
     expect(notes.some((n) => /Bad levels.*byLevel should be a list/.test(n))).toBe(true);
   });
 
+  // Purpose: a class's `spellcasting.castingNeeds` (sitting B, B3; loop 9a, RC-7) is read: words pass with no note and
+  // are counted; anything that isn't words is a note, since the spell's sheet would leave the "To cast" Notice out.
+  it('reads spellcasting.castingNeeds: words pass and are counted, anything else is a note', () => {
+    const pack = { classes: [
+      { id: 'k', name: 'K', spellcasting: { castingNeeds: 'Speak and move your hands freely.' } },
+      { id: 'm', name: 'M', spellcasting: { castingNeeds: ['speak'] } },
+      { id: 'n', name: 'N', spellcasting: { castingNeeds: '  ' } },
+    ] };
+    const notes = formatNotes(pack);
+    expect(notes.filter((n) => /castingNeeds/.test(n))).toEqual([
+      'classes: "m": spellcasting.castingNeeds should be words (what casting needs, in the pack\'s words); the spell\'s sheet leaves its "To cast" Notice out.',
+      'classes: "n": spellcasting.castingNeeds should be words (what casting needs, in the pack\'s words); the spell\'s sheet leaves its "To cast" Notice out.',
+    ]);
+    expect(formatCounts(pack)['classes with spellcasting.castingNeeds']).toBe(1);
+  });
+
   it('checks spellcasting.recover, creation steps and the levelling setting', () => {
     const pack = {
       classes: [{ id: 'k', name: 'K', spellcasting: { recover: 'nap' } }],

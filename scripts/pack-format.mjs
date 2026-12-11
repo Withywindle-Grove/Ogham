@@ -307,6 +307,10 @@ function classNotes(file) {
       if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.recover !== undefined && !RECOVER.includes(entry.spellcasting.recover)) {
         notes.push(`${where}: spellcasting.recover "${entry.spellcasting.recover}" isn't one of ${list(RECOVER)}.`);
       }
+      // What casting needs (sitting B, B3; loop 9a, RC-7): the pack's words, read by the spell's sheet's "To cast" Notice.
+      if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.castingNeeds !== undefined && !isText(entry.spellcasting.castingNeeds)) {
+        notes.push(`${where}: spellcasting.castingNeeds should be words (what casting needs, in the pack's words); the spell's sheet leaves its "To cast" Notice out.`);
+      }
       if (part === 'classes') notes.push(...classFieldNotes(where, entry, file));
     }
   }
@@ -853,6 +857,7 @@ export function formatCounts(file) {
   add('abilities with uses', abilities.filter((a) => a.uses !== undefined).length);
   add('rules sets with creationGuide', entriesOf(file, 'rulesSets').filter((r) => r.creationGuide !== undefined).length);
   add('classes with spellcasting.recover', entriesOf(file, 'classes').filter((c) => isObject(c.spellcasting) && c.spellcasting.recover !== undefined).length);
+  add('classes with spellcasting.castingNeeds', entriesOf(file, 'classes').filter((c) => isObject(c.spellcasting) && isText(c.spellcasting.castingNeeds)).length);
   add('rules sets with named abilities', entriesOf(file, 'rulesSets').filter((r) => Array.isArray(r.abilities) && r.abilities.some(isObject)).length);
   add('classes with race', entriesOf(file, 'classes').filter((c) => c.race !== undefined).length);
   add('races with creation tables', entriesOf(file, 'races').filter((r) => isObject(r.tables)).length);

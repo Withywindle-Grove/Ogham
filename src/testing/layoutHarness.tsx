@@ -594,6 +594,14 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     ];
     row.spells_cast = { '1:glimmer': 1 };
     row.pins = [{ kind: 'spell', key: 'glimmer' }];
+    // The spell's sheet (loop 9a, RC-7 #985; 84-F1), with &spellSheet=1 too: the class says what casting needs; Mire
+    // grip has a save and its reversed form its own range; the long lantern turns reversible, its reversed name as long
+    // as its own, so the two-way Cast has two long names. Invented words.
+    if (new URLSearchParams(window.location.search).get('spellSheet') === '1') {
+      warden.spellcasting.castingNeeds = 'Speak the words aloud and move both hands freely; see the target or the place.';
+      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-mire-grip')!.data as Record<string, unknown>, { saves: ['spells'], reversed: { name: 'Mire release', range: '30 ft' } });
+      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-long-lantern')!.data as Record<string, unknown>, { reversible: true, reversedName: 'The long darkness of the drowned abbey that smothers every lantern till dawn' });
+    }
   }
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
   // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice

@@ -126,6 +126,13 @@ describe('the Magic tab view (RC-1; seam A)', () => {
     expect(magicTabView(aldo({ spellData: () => null })).levels[0]!.rows[0]!.reverse).toBeNull();
   });
 
+  // Purpose: a spell that writes its reversed form as `reversed: { name }` (07, a5-7: `reversedName` is read as
+  // `reversed.name`) shows that name as its other way, as one written with `reversedName` does.
+  it('reads the reversed name from reversed.name too', () => {
+    const shaped = { 'mend-wounds': { reversible: true, reversed: { name: 'Open wounds', range: '30 ft' } } };
+    expect(magicTabView(aldo({ spellData: (id) => shaped[id as 'mend-wounds'] ?? null })).levels[0]!.rows[0]!.reverse).toEqual({ name: 'Open wounds', at: 'cast' });
+  });
+
   // Purpose: always-ready cantrips without uses a day are never spent, so In memory today leaves them out; glimmers
   // with uses a day count as embers there and on their rows, even one use.
   it('cantrips at will are left out of In memory today; glimmers with uses count', () => {
