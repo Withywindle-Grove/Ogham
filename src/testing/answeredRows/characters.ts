@@ -116,6 +116,12 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     const thing = w.line(w.stash, { qty: 1 });
     return { stash: purse(w, w.stash, { heron: 7 }), sharers: [w.wrenId], things: [{ lineId: thing.id, to: w.wrenId }], seenCoins: { heron: 7 } };
   }),
+  // No coin moves (none in the stash): the first thing given holds the event.
+  rowCase('a player divides only things out of the Party stash', divideStash, 'player', (w) => {
+    purse(w, w.wren, {});
+    const thing = w.line(w.stash, { qty: 1 });
+    return { stash: purse(w, w.stash, {}), sharers: [w.wrenId], things: [{ lineId: thing.id, to: w.wrenId }], seenCoins: {} };
+  }),
   // A light: the character's light row.
   rowCase('a player lights a rushlight', lightLight, 'player', (w) => {
     const line = w.line(w.wren, { name: 'Rushlight', qty: 4 });

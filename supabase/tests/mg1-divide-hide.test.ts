@@ -97,10 +97,10 @@ const division = (sharers: string[], things: DivideInput['things'], seenCoins: C
   things,
   seenCoins,
 });
-/** The divide's request id, from its stash purse line. */
-const divideRequestOf = async (stashPurseId: string) => {
+/** The division's newest line on the row the command answered (the stash's purse when coin moved), with its request id. */
+const divideRequestOf = async (answered: { id: string } | null) => {
   const lines = must(
-    await world.admin.from('events').select('id, request_id').eq('target_id', stashPurseId).eq('type', 'stash.divide').order('seq', { ascending: false }).limit(1),
+    await world.admin.from('events').select('id, request_id').eq('target_id', answered!.id).eq('type', 'stash.divide').order('seq', { ascending: false }).limit(1),
   ) as { id: string; request_id: string }[];
   return lines[0]!;
 };
@@ -259,13 +259,40 @@ describe('Divide the stash (pt-1, pt-46, B4)', () => {
     expect(await placeOf(sack.id)).toEqual({ actor_id: world.wrenId, location_id: null, container_line_id: null });
     expect(await placeOf(bell.id)).toEqual({ actor_id: world.wrenId, location_id: null, container_line_id: sack.id });
     expect(await placeOf(vial.id)).toEqual({ actor_id: world.ashId, location_id: null, container_line_id: null });
-    // No coin moved: the action is picked by one of its line moves.
-    const moved = must(await world.admin.from('events').select('id').eq('target_id', sack.id).eq('type', 'stash.divide')) as { id: string }[];
-    expect(purse).toBeTruthy();
-    await ok(as(world.playerA, undoChange, { campaignId: world.campaignId, eventId: moved[0]!.id, authorUserId: world.playerA.id }));
+    // No coin moved: the command answers the first thing given, whose line holds the division's event (the toast's Undo).
+    expect(purse).toEqual({ table: 'inventory_lines', id: sack.id });
+    const moved = await divideRequestOf(purse);
+    await ok(as(world.playerA, undoChange, { campaignId: world.campaignId, eventId: moved.id, authorUserId: world.playerA.id }));
     expect(await placeOf(sack.id)).toEqual({ actor_id: null, location_id: stashId, container_line_id: null });
     expect(await placeOf(bell.id)).toEqual({ actor_id: null, location_id: stashId, container_line_id: sack.id });
     expect(await placeOf(vial.id)).toEqual({ actor_id: null, location_id: stashId, container_line_id: sack.id });
+  });
+
+  it("a division of things only: the divider undoes it from the line that went to another player's character", async () => {
+    await setCoins({ stash: true }, { heron: 1 });
+    const vial = await stashThing('Green glass vial');
+    await ok(as(world.playerA, divideStash, division([world.wrenId, world.ashId], [{ lineId: vial.id, to: world.ashId }], { heron: 1 })));
+    const onAsh = must(await world.admin.from('events').select('id').eq('target_id', vial.id).eq('type', 'stash.divide')) as { id: string }[];
+    await ok(as(world.playerA, undoChange, { campaignId: world.campaignId, eventId: onAsh[0]!.id, authorUserId: world.playerA.id }));
+    expect(await placeOf(vial.id)).toEqual({ actor_id: null, location_id: stashId, container_line_id: null });
+    expect(await stashCoins()).toEqual({ heron: 1 });
+  });
+
+  it('the Undo is refused, and nothing moves, once a receiver has taken the thing in hand or put it in a bag', async () => {
+    await setCoins({ stash: true }, {});
+    const [candlestick, vial] = [await stashThing('Silver candlestick'), await stashThing('Green glass vial')];
+    const bag = await ok(as(world.gm, addItem, { carrier: ash(), item: { libraryEntryId: null, name: 'Sack', category: 'gear', weightCoin: 5, slots: null, stack: 1 }, qty: 1, howGot: 'found' }));
+    await ok(as(world.playerA, divideStash, division([world.wrenId, world.ashId], [{ lineId: candlestick.id, to: world.ashId }], {})));
+    await ok(as(world.playerA, divideStash, division([world.wrenId, world.ashId], [{ lineId: vial.id, to: world.ashId }], {})));
+    must(await world.admin.from('inventory_lines').update({ equipped: true }).eq('id', candlestick.id).select('id'));
+    must(await world.admin.from('inventory_lines').update({ container_line_id: bag.id }).eq('id', vial.id).select('id'));
+    for (const thing of [candlestick, vial]) {
+      const line = must(await world.admin.from('events').select('id').eq('target_id', thing.id).eq('type', 'stash.divide')) as { id: string }[];
+      const undone = await as(world.playerA, undoChange, { campaignId: world.campaignId, eventId: line[0]!.id, authorUserId: world.playerA.id });
+      expect(undone).toMatchObject({ ok: false, message: "That's changed since. Undo the later change first." });
+    }
+    expect(await placeOf(candlestick.id)).toEqual({ actor_id: world.ashId, location_id: null, container_line_id: null });
+    expect(await placeOf(vial.id)).toEqual({ actor_id: world.ashId, location_id: null, container_line_id: bag.id });
   });
 
   it('the same request sent again changes nothing twice', async () => {

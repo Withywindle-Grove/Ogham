@@ -34,9 +34,10 @@ export const divideStash = defineCommand({
   name: 'stash.divide',
   target: (input: DivideInput) => input.stash,
   allowed: (user, stash) => stash.locationId !== null && (isGm(user, stash.campaignId) || isMember(user, stash.campaignId)),
-  // The stash's purse, which every member reads (the database answers it).
-  wrote: (_input, id: string | null): ChangeTarget | null => (id === null ? null : { table: 'purses', id }),
-  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+  // A row that holds the division's event: the stash's purse when coin moved (every member reads it), else the first
+  // thing given, else none.
+  wrote: (_input, on: ChangeTarget | null): ChangeTarget | null => on,
+  run: async (db, _user, input): Promise<CommandResult<ChangeTarget | null>> => {
     if (input.sharers.length === 0) return failed(NOBODY_SHARES);
     const { data, error } = await db.rpc('divide_stash', {
       campaign: input.stash.campaignId,
@@ -48,6 +49,10 @@ export const divideStash = defineCommand({
     // A purse past its cap in the setting's coin words (purse.give's); any other refusal as usual.
     const refused = purseResult(error, input.names);
     if (!refused.ok) return refused;
-    return ok(typeof data === 'string' ? data : null);
+    // Coin moved only when some coin is at least one each (the database refused any other coin than seenCoins).
+    const coinMoved = Object.values(input.seenCoins).some((n) => n >= input.sharers.length);
+    if (coinMoved && typeof data === 'string') return ok({ table: 'purses', id: data });
+    const first = input.things[0];
+    return ok(first ? { table: 'inventory_lines', id: first.lineId } : null);
   },
 });
