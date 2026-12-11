@@ -82,13 +82,13 @@ for (const size of SIZES) {
       await checked(page, `75-C3-gate-downtime-${shot(size.width)}-${scheme}`);
     });
 
-    // Purpose (75-C2): with no gate, one line and Level up, which stays tappable and says it comes next.
+    // Purpose (75-C2): with no gate, one line and Level up, which opens the level-up preview (LU11, #833).
     test(`ready with no gate (${at})`, async ({ page }) => {
       const pop = await openNotice(page, size.width, size.height, scheme, 'ready', 'Ready for level 4', 'Level up', 'Ready for level 4');
       await expect(pop.getByText(/has the XP for level 4: 6,457 of 6,000\. Nothing else is needed in this campaign\./)).toBeVisible();
       await checked(page, `75-C2-ready-${shot(size.width)}-${scheme}`);
       await pop.getByRole('button', { name: 'Level up' }).click();
-      await expect(page.getByRole('dialog', { name: 'Level up comes next' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: /reaches level 4/ })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
     });
 

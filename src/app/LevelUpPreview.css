@@ -1,0 +1,122 @@
+/* The level-up preview (LU11, #833; page 75, 75-E1 to E3, P2): a whole-screen sheet, as Share party XP is built. Hit
+   points and What changes at the left, Abilities and traits and Choices at the right from 960 px; one column under it,
+   the foot kept at the screen's foot. Tokens only. */
+.level-up {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-block-size: 100%;
+  padding-block-start: var(--space-3);
+}
+
+.dialog__body > .level-up {
+  max-width: none;
+}
+
+.level-up__cols {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  flex: 1;
+}
+
+@media (min-width: 960px) {
+  .level-up__cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-6);
+    align-items: start;
+  }
+}
+
+.level-up__col,
+.level-up__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.level-up__col {
+  gap: var(--space-5);
+}
+
+.level-up__heading {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-24);
+  font-weight: var(--weight-heading);
+}
+
+/* "0 of 1 made", "none at this level" beside the Choices heading (75-E1, E3). */
+.level-up__say {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-body);
+}
+
+.level-up__quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+}
+
+.level-up__set {
+  margin: 0;
+}
+
+.level-up__roll {
+  display: flex;
+}
+
+/* New or Changed beside an ability's name (75-E1): its word in a hairline box, in the info ink. */
+.level-up__tag {
+  display: inline-block;
+  padding-inline: var(--space-1);
+  border: var(--line-hair) solid var(--info);
+  border-radius: var(--radius);
+  color: var(--info);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-body);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.level-up__rules {
+  align-self: flex-start;
+  min-block-size: var(--tap);
+}
+
+/* The foot (75-E1): what is left at the left, Confirm level N at the right, a hairline above; it stays at the screen's
+   foot while the sheet scrolls. */
+.level-up__foot {
+  position: sticky;
+  inset-block-end: calc(-1 * var(--space-6));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-inline: calc(-1 * var(--gutter));
+  margin-block-end: calc(-1 * var(--space-6));
+  padding: var(--space-3) var(--gutter) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-block-start: var(--line-hair) solid var(--rule);
+  background: var(--page);
+}
+
+.level-up__foot-say {
+  flex: 1 1 12rem;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+}
+
+.level-up__pick-foot {
+  align-items: center;
+  justify-content: space-between;
+}
