@@ -28,8 +28,15 @@ describe('unmarkedPages', () => {
         { path: 'a.html', text: '<div class="row" data-frame="79-1">' },
         { path: 'b.html', text: 'const frame = (id) => `<div data-frame="${id}">`;' },
         { path: 'c.html', text: '<div class="row"><p class="cap">79-1 · light</p></div>' },
+        { path: 'd.html', text: "el.setAttribute('data-frame', id);" },
+        { path: 'e.html', text: 'el.dataset.frame = id;' },
       ]),
     ).toEqual(['c.html']);
+  });
+
+  // An empty id saves no picture (`npm run frames` drops it), so it is not a mark.
+  it('does not count an empty id', () => {
+    expect(unmarkedPages([{ path: 'f.html', text: '<div data-frame=""></div>' }])).toEqual(['f.html']);
   });
 });
 
@@ -38,7 +45,7 @@ describe('run', () => {
     'docs/design/mockups/december/80-marked.html': '<div data-frame="80-1"></div>',
     'docs/design/mockups/december/81-bare.html': '<div class="row"></div>',
   };
-  const opts = { ...quiet, read: (p) => files[p], exists: (p) => p in files };
+  const opts = { ...quiet, github: false, read: (p) => files[p], exists: (p) => p in files };
 
   // A change with an unmarked mockup page fails; with only marked pages, or no page, it passes.
   it('fails on an unmarked page and passes otherwise', () => {
@@ -58,5 +65,12 @@ describe('run', () => {
     run(Object.keys(files), { ...opts, error: (m) => errors.push(m) });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('81-bare.html');
+  });
+
+  // On GitHub the failure is an error annotation on the page, so the run's summary names it.
+  it('annotates the page on GitHub', () => {
+    const errors = [];
+    run(Object.keys(files), { ...opts, github: true, error: (m) => errors.push(m) });
+    expect(errors[0]).toMatch(/^::error file=docs\/design\/mockups\/december\/81-bare\.html::/);
   });
 });
