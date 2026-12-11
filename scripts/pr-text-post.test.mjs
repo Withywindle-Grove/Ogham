@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addOpenFlags, appendSection, joinGalleryLines, openFlags, run, unreadGalleryLines } from './pr-text-post.mjs';
+import { addOpenFlags, appendSection, joinGalleryLines, openFlags, run, ticketSummary, unreadGalleryLines } from './pr-text-post.mjs';
 
 const dirs = [];
 afterEach(() => {
@@ -433,6 +433,151 @@ describe('gathering the open flags at the top', () => {
     const none = fakeGh('Top.\n\n## Not done\n');
     expect(runWith(['42', textFile('### 5. ⚑ for Francis\nNone.\n'), '--append', 'LW4 #904'], { gh: none.gh }).code).toBe(0);
     expect(JSON.parse(patches(none.calls)[0].input).body).not.toContain('## Open flags');
+  });
+
+  // --append "#<n>" appends a summary: the head, a link to the ticket's comment, Departures, ⚑ and the gallery line;
+  // not the built list, tests or manual checks (retro of the look of the app, finding 5: a 106,844-character text).
+  it('appends only a summary of a ticket\'s text for a "#<n>" heading, linking the ticket\'s comment', () => {
+    const calls = [];
+    const gh = (args, input) => {
+      calls.push({ args, input });
+      if (args.includes('PATCH')) return '';
+      if (args[1].includes('/comments')) return 'https://github.com/o/r/issues/902#issuecomment-1\n';
+      return 'The loop\'s one pull request.\n';
+    };
+    const text = [
+      '## LW2 (#902): the Lantern Warden\'s roll',
+      '',
+      'Builder: Opus, medium. Branch `lw2`.',
+      '',
+      '### 1. What\'s built',
+      '- A long description of the build.',
+      '',
+      '### 5. ⚑ for Francis',
+      '1. Keep the scales?',
+      '',
+      '### 6. Manual checks',
+      '1. Open the roll.',
+      '',
+      'Gallery pictures expected to change: none',
+      '',
+      '### 7. Departures',
+      '- The roll shows its total.',
+      '',
+      '### 8. One number',
+      '1',
+    ].join('\n');
+    expect(runWith(['42', textFile(text), '--append', '#902'], { gh }).code).toBe(0);
+    const body = JSON.parse(patches(calls)[0].input).body;
+    expect(body).toContain("## #902\n\n## LW2 (#902): the Lantern Warden's roll\n\nBuilder: Opus, medium. Branch `lw2`.\n\nFull status: [the comment on #902](https://github.com/o/r/issues/902#issuecomment-1).");
+    expect(body).toContain('### 5. ⚑ for Francis\n1. Keep the scales?');
+    expect(body).toContain('### 6. Manual checks\n1. Open the roll.');
+    expect(body).toContain('Gallery pictures expected to change: none');
+    expect(body).toContain('### 7. Departures\n- The roll shows its total.');
+    expect(body).not.toContain('A long description');
+    expect(body).not.toContain('One number');
+    // The lookup asks the ticket's comments for a line equal to the title.
+    const lookup = calls.find((call) => call.args[1].includes('/comments'));
+    expect(lookup.args[1]).toBe('repos/{owner}/{repo}/issues/902/comments?per_page=100');
+    expect(lookup.args[3]).toContain('index("## LW2 (#902): the Lantern Warden\'s roll")');
+  });
+
+  // A text whose title is "# " and whose sections are "## " (as #896 and #899 were) keeps its title, Departures and
+  // pictures; a section ends at the next heading of its level, and a "#" line in a code block is no heading.
+  it('reads a "# " title with "## " sections, and the bold section form', () => {
+    const shape = [
+      '# #896 Lantern row: the warden\'s lamp',
+      'Builder: Opus. Branch `lr-896`.',
+      '',
+      '## 1. What\'s built',
+      '- A long description.',
+      '',
+      '## 7. Departures',
+      '- The lamp is round.',
+      '```',
+      '# not a heading',
+      '```',
+      '### Built beside approved',
+      '- `lamp.png` beside frame 3.',
+      '',
+      '## 8. Pictures: built beside approved',
+      '- `lamp-dark.png`',
+      '',
+      '## 9. One number',
+      '0',
+    ].join('\n');
+    const summary = ticketSummary(shape, '#896');
+    expect(summary.startsWith("# #896 Lantern row: the warden's lamp\n\nBuilder: Opus. Branch `lr-896`.\n\nFull status: #896.")).toBe(true);
+    expect(summary).toContain('## 7. Departures\n- The lamp is round.\n```\n# not a heading\n```\n### Built beside approved\n- `lamp.png` beside frame 3.');
+    expect(summary).toContain('## 8. Pictures: built beside approved\n- `lamp-dark.png`');
+    expect(summary).not.toContain('A long description');
+    expect(summary).not.toContain('One number');
+    const bold = '## LW5 (#905)\nBuilt.\n\n1. **What is built** A row.\n\n7. **Departures** The row is wide.\n\n8. **One number** 0\n';
+    expect(ticketSummary(bold, '#905')).toContain('7. **Departures** The row is wide.');
+    expect(ticketSummary(bold, '#905')).not.toContain('One number');
+  });
+
+  // A text with no Departures section this can read gives no summary, and the whole text goes in, said in one line.
+  it('appends the whole text when the summary finds no Departures section', () => {
+    expect(ticketSummary('## LW6 (#906)\n\n### 1. What is built\n- A row.\n', '#906')).toBeNull();
+    const calls = [];
+    const gh = (args, input) => {
+      calls.push({ args, input });
+      if (args.includes('PATCH')) return '';
+      return args[1].includes('/comments') ? 'https://github.com/o/r/issues/906#issuecomment-2\n' : 'Top.\n';
+    };
+    const result = runWith(['42', textFile('## LW6 (#906)\n\n### 1. What is built\n- A row.\n'), '--append', '#906'], { gh });
+    expect(result.code).toBe(0);
+    expect(result.out).toMatch(/no Departures section this can read, so the whole text goes in/);
+    expect(JSON.parse(patches(calls)[0].input).body).toContain('### 1. What is built\n- A row.');
+  });
+
+  // With no comment on the ticket that holds the title, the whole text goes in, said in one line.
+  it('appends the whole text when no comment on the ticket holds its title', () => {
+    const calls = [];
+    const gh = (args, input) => {
+      calls.push({ args, input });
+      return args.includes('PATCH') || args[1].includes('/comments') ? '' : 'Top.\n';
+    };
+    const result = runWith(['42', textFile(ticketWithFlags), '--append', '#902'], { gh });
+    expect(result.code).toBe(0);
+    expect(result.out).toMatch(/no comment on #902 holds the line .*so the whole text goes in/);
+    expect(JSON.parse(patches(calls)[0].input).body).toContain('### 6. Manual checks');
+  });
+
+  // When gh fails on the lookup, it says so, and the whole text goes in.
+  it('appends the whole text, saying why, when the lookup fails', () => {
+    const calls = [];
+    const gh = (args, input) => {
+      calls.push({ args, input });
+      if (args[1].includes('/comments')) throw new Error('proxy refused');
+      return args.includes('PATCH') ? '' : 'Top.\n';
+    };
+    const result = runWith(['42', textFile(ticketWithFlags), '--append', '#902'], { gh });
+    expect(result.code).toBe(0);
+    expect(result.err).toMatch(/the ticket's comments could not be read \(proxy refused\)/);
+    expect(JSON.parse(patches(calls)[0].input).body).toContain('### 6. Manual checks');
+  });
+
+  // --full appends the whole text even when a summary could be made.
+  it('appends the whole text with --full', () => {
+    const full = fakeGh('Top.\n');
+    expect(runWith(['42', textFile(ticketWithFlags), '--append', '#902', '--full'], { gh: full.gh }).code).toBe(0);
+    expect(JSON.parse(patches(full.calls)[0].input).body).toContain('### 6. Manual checks');
+    expect(full.calls.some((call) => call.args[1].includes('/comments'))).toBe(false);
+  });
+
+  // A summary leaves sections out of the body, so the file is scanned whole too: a private name there stops the post.
+  it('scans the whole file when only a summary goes in', () => {
+    const calls = [];
+    const gh = (args, input) => {
+      calls.push({ args, input });
+      if (args.includes('PATCH')) return '';
+      return args[1].includes('/comments') ? 'https://github.com/o/r/issues/907#issuecomment-3\n' : 'Top.\n';
+    };
+    const text = '## LW7 (#907)\n\n### 1. What is built\n- The Gloomwater Codex row.\n\n### 7. Departures\n- None.\n';
+    expect(runWith(['42', textFile(text), '--append', '#907'], { gh }).code).toBe(1);
+    expect(patches(calls)).toHaveLength(0);
   });
 
   // Plain mode posts the file as it is, flags and all, with no list made.

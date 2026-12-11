@@ -12,7 +12,8 @@
 //   name with a code ending (`.mjs`, `.ts`, `.tsx`, …), looked for anywhere. Fenced code blocks and spans holding
 //   spaces, `<`, `*` or `{` are not read.
 // - With --notes <folder>: lists each `pr-text-<key>.md` in that folder whose first `## ` heading (the ticket
-//   heading) is not a line of the pull request's text: a ticket status never appended.
+//   heading; its first heading at any level, as pr-text:post keeps it) is not a line of the pull request's text: a
+//   ticket status never appended.
 // - --ref: the commit to read (default: the pull request's head, which must be fetched; CI checks it out).
 // Exit 0: nothing listed. Exit 1: something listed (a name meant as gone: write it without backticks). Exit 2: not
 // checked (the arguments, GitHub or git could not be read).
@@ -87,8 +88,9 @@ export function missingNotes(markdown, files) {
   const missing = [];
   for (const { name, text } of files) {
     if (!/^pr-text-.+\.md$/.test(name)) continue;
-    const heading = text.split(/\r?\n/).find((line) => line.startsWith('## '))?.trim();
-    if (!heading) missing.push(`${name}: it has no ticket heading (a "## " line)`);
+    // Its first heading, at any level: the title pr-text:post keeps in a ticket's summary.
+    const heading = text.split(/\r?\n/).find((line) => /^#{1,6}\s/.test(line))?.trim();
+    if (!heading) missing.push(`${name}: it has no ticket heading (a "#" line)`);
     else if (!lines.has(heading)) missing.push(`${name}: the pull request's text does not hold its heading "${heading}"`);
   }
   return missing;
