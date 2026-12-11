@@ -18,10 +18,14 @@ or --marks) beside a drawn door makes that door secret; with no door drawn near 
 the script cuts one across the thinnest wall beside the mark. Either way it is a
 closed portal in the file and a "secret" line in the side file.
 
+Black walls are not read: a wall must be lighter than near-black (DARK_LIMIT), since
+anything darker is taken for a mark. The colours chosen are printed.
+
 Out: OUT (the .uvtt, one JSON: format, resolution, line_of_sight, portals, lights,
-environment, image as base64 PNG), and OUT's name with ".doors.json": the scale,
-each door (index as in the file's portals, the rooms either side, secret or not,
-the page), each room mark, and anything the script could not read.
+environment, image as base64 PNG), and OUT's name with ".doors.json": the scale, each
+door (index as in the file's portals, the rooms either side, secret or not, cut or not),
+each window and flight of stairs with its room, each room mark, the colours, the page
+(--source), and anything the script could not read.
 
 The format: field names and units checked against the published sample file
 Imagix/uvtt2fgu, exampleMaps/sampleMap.dd2vtt (format 0.3): points in squares,
@@ -38,6 +42,7 @@ import io
 import json
 import math
 import os
+import re
 import sys
 from collections import Counter, deque
 
@@ -50,6 +55,13 @@ WALL_SHARE = 0.7       # a part is wall when this share of its pixels is wall-co
 STAIR_WALL_SHARE = 0.92  # on stairs, treads are floor: only solid wall counts
 STAIR_LINES = 5.0      # treads a square, about: thin lines crossed per row or column
 SIMPLIFY = 0.12         # squares: how far a traced line may move when its steps are smoothed
+DARK_LIMIT = 130        # brightness: darker pixels are marks (discs, letters); a wall must be lighter
+MAX_PIXELS = 16_000_000  # a larger picture stops: lower --dpi or cut a smaller area
+MAX_CUT = 2 * SUB       # parts: a secret door is cut through a wall up to two squares thick
+
+
+class MapError(Exception):
+    """The map cannot be read as asked; the message says what to give instead."""
 
 
 # ---------- colours ----------
@@ -64,10 +76,16 @@ def dist(a, b):
 
 def palette(counts):
     """counts: [(n, (r, g, b)), …]. Floor: the commonest light colour; wall: the commonest
-    colour much darker than it; door: the commonest colour between them, far from both."""
+    colour much darker than it, and lighter than DARK_LIMIT (black walls are not read: their
+    edges' greys would be taken for marks); door: the commonest colour between them, far from both."""
     counts = sorted(counts, reverse=True)
-    floor = next(c for n, c in counts if lum(c) > 180)
-    wall = next(c for n, c in counts if lum(c) < lum(floor) - 50 and lum(c) > 90)
+    floor = next((c for n, c in counts if lum(c) > 180), None)
+    if floor is None:
+        raise MapError("No light floor colour found: the script reads maps drawn on a light floor")
+    wall = next((c for n, c in counts if DARK_LIMIT < lum(c) < lum(floor) - 50), None)
+    if wall is None:
+        raise MapError("No wall colour found: walls must be a fill of one colour, darker than the "
+                       "floor and lighter than near-black (black walls are not read)")
     total = sum(n for n, _ in counts)
     door = None
     for n, c in counts:
@@ -80,18 +98,16 @@ def palette(counts):
 
 
 def classify(rgb, pal):
-    """rgb: a list of (r, g, b) a pixel. Returns one kind a pixel."""
+    """rgb: (r, g, b) a pixel, any iterable. Returns one kind a pixel, as a bytearray."""
     refs = [(FLOOR, pal["floor"]), (WALL, pal["wall"]), (DARK, pal["dark"])]
     if pal.get("door"):
         refs.append((DOOR, pal["door"]))
     cache = {}
-    out = []
+    out = bytearray()
     for c in rgb:
         k = cache.get(c)
         if k is None:
-            k = min(refs, key=lambda r: dist(c, r[1]))[0]
-            if lum(c) < 130:
-                k = DARK
+            k = DARK if lum(c) < DARK_LIMIT else min(refs, key=lambda r: dist(c, r[1]))[0]
             cache[c] = k
         out.append(k)
     return out
@@ -142,10 +158,16 @@ def comb(profile, lo, hi, step=0.02):
     return best[1], best[2], best[0]
 
 
+NO_GRID = "No grid found: give --pitch, --offset-x and --offset-y (pixels, read off the picture)"
+GRID_FLOOR = 0.03       # a grid's lines must catch this share of the picture's width plus height
+
+
 def find_grid(kind, w, h, lo=12, hi=160):
     """The grid's pitch and offsets, scored on the columns and rows together. The comb also
-    scores whole multiples of the pitch well, so the smallest pitch that scores at least half
-    as well as the best wins."""
+    scores whole multiples of the pitch well, so each fraction p/m of the best pitch is tried,
+    smallest first, and taken when its added lines score over a third of the best's. Stops
+    (MapError) when the lines are too faint to be a grid, when the pitch sits at the search's
+    end, or when every other line is missing (the real pitch is past the search)."""
     cols, rows = thin_line_profiles(kind, w, h)
 
     def both(a, b, step):
@@ -159,24 +181,41 @@ def find_grid(kind, w, h, lo=12, hi=160):
         return best
 
     score, p = both(lo, hi, 0.5)
-    for k in (5, 4, 3, 2):
-        if p / k < lo:
-            continue
-        s, q = both(p / k - 0.5, p / k + 0.5, 0.1)
-        if s >= 0.5 * score:
+    if score < GRID_FLOOR * (w + h):
+        raise MapError(NO_GRID)
+    for m in range(int(p / lo), 1, -1):
+        s, q = both(p / m - 0.5, p / m + 0.5, 0.1)
+        if (m * s - score) / (m - 1) > score / 3:   # the teeth p/m adds, on average
             p = q
             break
+    if p < lo + 0.5 or p > hi - 0.5:
+        raise MapError(NO_GRID)
     pxx, ox, _ = comb(cols, p - 0.3, p + 0.3, step=0.01)
     pyy, oy, _ = comb(rows, p - 0.3, p + 0.3, step=0.01)
     p = (pxx + pyy) / 2
+    if uneven(cols, p, ox) or uneven(rows, p, oy):
+        raise MapError(NO_GRID)
     # the comb is loose by a pixel a line; fit a straight line through the lines' own peaks
     fits = [fit_lines(cols, p, ox), fit_lines(rows, p, oy)]
-    pitches = [f[0] for f in fits if f]
-    if pitches:
-        p = sum(pitches) / len(pitches)
-    ox = fits[0][1] if fits[0] else ox
-    oy = fits[1][1] if fits[1] else oy
-    return p, ox % p, oy % p
+    if not all(fits):     # fewer than three lines on an axis
+        raise MapError(NO_GRID)
+    p = (fits[0][0] + fits[1][0]) / 2
+    return p, fits[0][1] % p, fits[1][1] % p
+
+
+def uneven(profile, pitch, off):
+    """True when every other line of the comb is much fainter than the rest: the pitch is half
+    the real one."""
+    heights = [[], []]
+    k = 0
+    while off + k * pitch < len(profile) - 2:
+        i = int(round(off + k * pitch))
+        heights[k % 2].append(max(profile[max(0, i - 1):i + 2]))
+        k += 1
+    if not heights[1]:
+        return False
+    a, b = (sum(v) / len(v) for v in heights)
+    return min(a, b) < max(a, b) / 3
 
 
 def fit_lines(profile, pitch, off):
@@ -209,8 +248,8 @@ def fit_lines(profile, pitch, off):
 def squares(w, h, pitch, ox, oy):
     """The first grid line at or before the picture's edge, and whole squares to past its far
     edge (a sliver under a twentieth of a square is let go)."""
-    x0 = ox - math.floor(ox / pitch + 0.05) * pitch
-    y0 = oy - math.floor(oy / pitch + 0.05) * pitch
+    x0 = ox - math.ceil(ox / pitch - 0.05) * pitch
+    y0 = oy - math.ceil(oy / pitch - 0.05) * pitch
     return x0, y0, math.ceil((w - x0) / pitch - 0.05), math.ceil((h - y0) / pitch - 0.05)
 
 
@@ -259,7 +298,8 @@ def door_boxes(kind, w, h, pitch):
         base = y * w
         for x in range(1, w - 1):
             i = base + x
-            if kind[i] == DOOR and kind[i - 1] == DOOR and kind[i + 1] == DOOR                     and kind[i - w] == DOOR and kind[i + w] == DOOR:
+            if kind[i] == DOOR and kind[i - 1] == DOOR and kind[i + 1] == DOOR \
+                    and kind[i - w] == DOOR and kind[i + w] == DOOR:
                 core[i] = 1
     seen = bytearray(w * h)
     boxes = []
@@ -496,16 +536,28 @@ def mark_outside(grid, reach=6):
 
 
 def close_pockets(grid, keep):
-    """A floor piece with no room mark in it: outside if it touches the outside (a nook the
-    outside's flood could not reach), wall if smaller than a square (a hole in a wall)."""
+    """A floor piece with no room mark in it: wall if smaller than a square and shut in (a hole
+    in a wall); outside if it touches the outside and is small (under four squares) with no door
+    (a nook the outside's flood could not reach). Any other unmarked piece that touches the
+    outside stays floor, walled from it, and is returned as a line for "unread"."""
     h, w = len(grid), len(grid[0])
+    unread = []
     for cells in components(grid, lambda k: k == FLOOR):
         if keep.intersection(cells):
             continue
-        touches = any(grid[ny][nx] == OUTSIDE for x, y in cells for nx, ny in neighbours(x, y, w, h))
-        if touches or len(cells) < SUB * SUB:
+        around = {grid[ny][nx] for x, y in cells for nx, ny in neighbours(x, y, w, h)}
+        if OUTSIDE not in around:
+            if len(cells) < SUB * SUB:
+                for x, y in cells:
+                    grid[y][x] = WALL
+        elif len(cells) < 4 * SUB * SUB and DOOR not in around:
             for x, y in cells:
-                grid[y][x] = OUTSIDE if touches else WALL
+                grid[y][x] = OUTSIDE
+        else:
+            x, y = min(cells)
+            unread.append(f"a floor of {len(cells) / SUB / SUB:.0f} squares at ({x / SUB:.1f}, {y / SUB:.1f}) "
+                          "squares, with no room mark, touches the outside: kept as a room, walled off")
+    return unread
 
 
 # ---------- walls ----------
@@ -650,7 +702,8 @@ def portal_from_cells(cells, upright=None):
 
 def cut_secret_door(grid, gx, gy, reach=2 * SUB):
     """No door drawn by an S mark at part (gx, gy): find the shortest straight run of wall
-    near it that has floor at both ends, and make it a door. Returns its cells, or None."""
+    near it, at most MAX_CUT parts (two squares) thick, that has floor at both ends, and make it
+    a door. Returns (its cells, whether its line stands upright), or None."""
     h, w = len(grid), len(grid[0])
     best = None
     for cy in range(max(0, gy - reach), min(h, gy + reach + 1)):
@@ -672,6 +725,8 @@ def cut_secret_door(grid, gx, gy, reach=2 * SUB):
                 if grid[by][bx] != FLOOR or grid[fy][fx] != FLOOR:
                     continue
                 length = abs(ex - sx) + abs(ey - sy) + 1
+                if length > MAX_CUT:
+                    continue
                 d = math.hypot(cx - gx, cy - gy)
                 score = length + d / 2
                 if best is None or score < best[0]:
@@ -699,7 +754,6 @@ def cut_secret_door(grid, gx, gy, reach=2 * SUB):
 
 def regions(grid):
     """Floor regions with doors as barriers: part -> region index."""
-    h, w = len(grid), len(grid[0])
     owner = {}
     for i, cells in enumerate(components(grid, lambda k: k == FLOOR)):
         for c in cells:
@@ -721,11 +775,12 @@ def door_sides(grid, cells, owner):
 
 # ---------- the whole map ----------
 
-def trace(kind, w, h, feet, marks=None, pal=None, grid_override=None, window=1.5):
-    """kind: one kind a pixel (classify()). marks: {"rooms": [[label, x, y], …],
-    "secret": [[x, y], …], "ink": [[x0, y0, x1, y1], …]} in picture pixels; "ink" boxes
-    are letters printed in the wall's colour (an S over a door), ignored when sorting;
-    "cover" boxes (a number's disc) hide what is under them, which is filled from around. Returns (vtt without image, side, crop box)."""
+def trace(kind, w, h, feet, marks=None, grid_override=None, window=1.5):
+    """kind: one kind a pixel (classify()). marks, all in picture pixels, any key left out:
+    "rooms": [[label, x, y], …] the room marks; "secret": [[x, y], …] the S marks;
+    "ink": [[x0, y0, x1, y1], …] letters printed in the wall's colour (an S over a door),
+    ignored when sorting; "cover": [[x0, y0, x1, y1], …] a number's disc, which hides what is
+    under it (filled from around). Returns (vtt without image, side, crop box)."""
     marks = marks or {}
     for bx0, by0, bx1, by1 in marks.get("ink", []):
         # a letter printed over a wall or a door (an S on a secret door) in the wall's colour:
@@ -750,6 +805,7 @@ def trace(kind, w, h, feet, marks=None, pal=None, grid_override=None, window=1.5
 
     unread = []
     secret_of = {}
+    cut_of = {}
     upright_of = {i: up for i, (_, up) in enumerate(found)}
     for sx, sy in marks.get("secret", []):
         gx, gy = to_part(sx, sy)
@@ -765,11 +821,17 @@ def trace(kind, w, h, feet, marks=None, pal=None, grid_override=None, window=1.5
             if cut:
                 door_cells.append(cut[0])
                 secret_of[len(door_cells) - 1] = True
+                cut_of[len(door_cells) - 1] = True
                 upright_of[len(door_cells) - 1] = cut[1]
             else:
-                unread.append(f"S mark at ({sx:.0f}, {sy:.0f}) px: no door drawn and no wall to cut beside it")
+                unread.append(f"S mark at ({sx:.0f}, {sy:.0f}) px: no door drawn and no wall under "
+                              "two squares thick to cut beside it")
     mark_outside(grid, reach=max(1, round(window * SUB / 2)))
-    close_pockets(grid, {to_part(rx, ry) for _, rx, ry in marks.get("rooms", [])})
+    if marks.get("rooms"):
+        unread += close_pockets(grid, {to_part(rx, ry) for _, rx, ry in marks["rooms"]})
+    else:
+        unread.append("no room marks: nooks by the outside were not closed, and the sealed check "
+                      "has nothing to fill from (give --marks)")
     owner = regions(grid)
 
     rooms = []
@@ -801,7 +863,7 @@ def trace(kind, w, h, feet, marks=None, pal=None, grid_override=None, window=1.5
         sides = door_sides(grid, cells, owner)
         names = sorted({"outside" if s == "outside" else "/".join(room_of_region.get(s, ["?"])) for s in sides})
         portals.append(portal_from_cells(cells, upright_of.get(i)))
-        doors.append({"door": i, "rooms": names, "secret": bool(secret_of.get(i))})
+        doors.append({"door": i, "rooms": names, "secret": bool(secret_of.get(i)), "cut": bool(cut_of.get(i))})
 
     def room_name(reg):
         return "/".join(room_of_region.get(reg, ["?"]))
@@ -839,59 +901,89 @@ def trace(kind, w, h, feet, marks=None, pal=None, grid_override=None, window=1.5
 
 # ---------- the edges: pictures, the PDF, the file ----------
 
-def load_pdf(path, page, bbox, dpi):
-    from _pdf import load_fitz  # noqa: E402
-    fitz = load_fitz()
-    doc = fitz.open(path)
-    p = doc[page - 1]
-    clip = fitz.Rect(*bbox) & p.rect
-    zoom = dpi / 72
-    pix = p.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, alpha=False)
+ROOM_LABEL = re.compile(r"\d+[A-Za-z]?|[A-Z]\d+")   # 12, 12a, B3; a lone letter is not a room
+
+
+def read_marks(words, discs, clip, zoom):
+    """The PDF's text layer to marks. words: (x0, y0, x1, y1, text, …) in points; discs: the
+    boxes (x0, y0, x1, y1) of small filled shapes; clip: the map's area in points; zoom:
+    pixels a point. An S is a secret mark (its box is ink); a room label on a disc is a room
+    (the disc hides what is under it); a bare label is a room only on a map with no discs."""
+    cx0, cy0, cx1, cy1 = clip
     marks = {"rooms": [], "secret": [], "ink": [], "cover": []}
-    discs = [g["rect"] for g in p.get_drawings() if g.get("fill") and g["rect"].width < 40 and g["rect"].height < 40]
 
     def px_box(r):
-        return [round((r.x0 - clip.x0) * zoom, 1), round((r.y0 - clip.y0) * zoom, 1),
-                round((r.x1 - clip.x0) * zoom, 1), round((r.y1 - clip.y0) * zoom, 1)]
+        return [round((r[0] - cx0) * zoom, 1), round((r[1] - cy0) * zoom, 1),
+                round((r[2] - cx0) * zoom, 1), round((r[3] - cy0) * zoom, 1)]
 
-    for x0, y0, x1, y1, word, *_ in p.get_text("words"):
-        if not clip.contains(fitz.Point((x0 + x1) / 2, (y0 + y1) / 2)):
+    for x0, y0, x1, y1, word, *_ in words:
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        if not (cx0 <= mx <= cx1 and cy0 <= my <= cy1):
             continue
-        cx, cy = ((x0 + x1) / 2 - clip.x0) * zoom, ((y0 + y1) / 2 - clip.y0) * zoom
+        at = [(mx - cx0) * zoom, (my - cy0) * zoom]
         if word == "S":
-            marks["secret"].append([cx, cy])
-            marks["ink"].append(px_box(fitz.Rect(x0, y0, x1, y1)))
-        elif word.isdigit():
-            centre = fitz.Point((x0 + x1) / 2, (y0 + y1) / 2)
-            under = [r for r in discs if r.contains(centre)]
+            marks["secret"].append(at)
+            marks["ink"].append(px_box((x0, y0, x1, y1)))
+        elif ROOM_LABEL.fullmatch(word):
+            under = [r for r in discs if r[0] <= mx <= r[2] and r[1] <= my <= r[3]]
             if under:   # the number's disc, light figures and all: it hides what is under it
-                marks["cover"].append(px_box(min(under, key=lambda r: r.width * r.height)))
+                marks["cover"].append(px_box(min(under, key=lambda r: (r[2] - r[0]) * (r[3] - r[1]))))
             if under or not discs:   # where the map puts numbers on discs, a bare number is text
-                marks["rooms"].append([word, cx, cy])
-    return pix, marks
+                marks["rooms"].append([word] + at)
+    return marks
+
+
+def load_pdf(path, page, bbox, dpi):
+    from _pdf import load_fitz, open_pdf  # noqa: E402
+    fitz = load_fitz()
+    doc = open_pdf(path)
+    if not 1 <= page <= len(doc):
+        raise MapError(f"{path} has pages 1 to {len(doc)}; --page {page} is not one of them")
+    p = doc[page - 1]
+    clip = fitz.Rect(*bbox) & p.rect
+    if clip.is_empty:
+        raise MapError(f"--bbox {bbox} is off page {page} ({p.rect.width:.0f} x {p.rect.height:.0f} points)")
+    zoom = dpi / 72
+    check_size(clip.width * zoom, clip.height * zoom)
+    pix = p.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, alpha=False)
+    discs = [tuple(g["rect"]) for g in p.get_drawings()
+             if g.get("fill") and g["rect"].width < 40 and g["rect"].height < 40]
+    return pix, read_marks(p.get_text("words"), discs, tuple(clip), zoom)
+
+
+def check_size(w, h):
+    if w * h > MAX_PIXELS:
+        raise MapError(f"The picture would be {w:.0f} x {h:.0f} px, over {MAX_PIXELS:,} pixels: "
+                       "lower --dpi or cut a smaller area")
 
 
 def run(args):
-    from PIL import Image
+    try:
+        from PIL import Image
+    except ImportError:
+        from _pdf import INSTALL_PILLOW
+        sys.exit(INSTALL_PILLOW)
     if args.pdf:
         pix, marks = load_pdf(args.pdf, args.page, [float(v) for v in args.bbox.split(",")], args.dpi)
         image = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
     else:
         image = Image.open(args.image).convert("RGB")
+        check_size(*image.size)
         marks = {}
-    if args.marks:
+    if args.marks:   # the file's keys replace the PDF's; keys it leaves out are kept
         with open(args.marks, encoding="utf-8") as f:
-            marks = json.load(f)
+            marks.update(json.load(f))
     w, h = image.size
     counts = image.getcolors(maxcolors=1 << 24)
     pal = palette(counts)
+    print("Colours: " + ", ".join(f"{k} {'#%02x%02x%02x' % v if v else 'none'}" for k, v in pal.items()
+                                  if k != "dark"))
     data = image.tobytes()
-    rgb = [tuple(data[i:i + 3]) for i in range(0, len(data), 3)]
-    kind = classify(rgb, pal)
+    kind = classify(zip(data[0::3], data[1::3], data[2::3]), pal)
     override = None
     if args.pitch:
-        override = (args.pitch, args.offset_x or 0.0, args.offset_y or 0.0)
-    vtt, side, (x0, y0, nx, ny, pitch) = trace(kind, w, h, args.feet, marks, pal, override, args.window)
+        override = (args.pitch, args.offset_x, args.offset_y)
+    vtt, side, (x0, y0, nx, ny, pitch) = trace(kind, w, h, args.feet, marks, override, args.window)
     ppg = vtt["resolution"]["pixels_per_grid"]
     # cut to whole squares (paper beyond the picture), then scale so each square is ppg pixels
     canvas = Image.new("RGB", (int(math.ceil(nx * pitch)), int(math.ceil(ny * pitch))), pal["floor"])
@@ -913,19 +1005,25 @@ def run(args):
     print(f"Saved {args.out}: {nx} x {ny} squares of {args.feet} ft, {ppg} px a square; "
           f"{len(vtt['line_of_sight'])} walls, {len(vtt['portals'])} doors ({secret} secret)")
     print(f"Saved {side_path}")
+    for d in side["doors"]:
+        if d["cut"]:
+            print(f"  door {d['door']} ({' / '.join(d['rooms'])}): secret, cut through the wall (no door drawn)")
     for line in side["unread"]:
         print("  could not read:", line)
 
 
 def read_vtt(path):
+    if not os.path.exists(path):
+        raise MapError(f"No file {path}")
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
 def overlay(path, out):
-    """Draw the file's walls (red), doors (green), secret doors (magenta), and from the side
-    file the windows (light blue), stairs (orange boxes) and room marks (blue rings), over
-    its own picture: read from the written file, so it shows what a VTT will load."""
+    """Draw the file's grid (thin grey), walls (red), doors (green), secret doors (magenta;
+    a cut one, where no door was drawn, in dark purple), and from the side file the windows
+    (light blue), stairs (orange boxes) and room marks (blue rings), over its own picture:
+    read from the written file, so it shows what a VTT will load."""
     from PIL import Image, ImageDraw
     vtt = read_vtt(path)
     side_path = os.path.splitext(path)[0] + ".doors.json"
@@ -937,11 +1035,16 @@ def overlay(path, out):
     draw = ImageDraw.Draw(image)
     at = lambda p: ((p["x"] - ox) * ppg, (p["y"] - oy) * ppg)  # noqa: E731
     width = max(2, ppg // 12)
+    for i in range(1, image.width // ppg):
+        draw.line([(i * ppg, 0), (i * ppg, image.height)], fill=(150, 150, 150), width=1)
+    for i in range(1, image.height // ppg):
+        draw.line([(0, i * ppg), (image.width, i * ppg)], fill=(150, 150, 150), width=1)
     for line in vtt["line_of_sight"]:
         draw.line([at(p) for p in line], fill=(220, 30, 30), width=width)
     secret = {d["door"] for d in side.get("doors", []) if d.get("secret")}
+    cut = {d["door"] for d in side.get("doors", []) if d.get("cut")}
     for i, portal in enumerate(vtt["portals"]):
-        colour = (210, 0, 210) if i in secret else (0, 160, 60)
+        colour = (110, 0, 140) if i in cut else (210, 0, 210) if i in secret else (0, 160, 60)
         a, b = at(portal["bounds"][0]), at(portal["bounds"][1])
         draw.line([a, b], fill=colour, width=width * 2)
         cx, cy = at(portal["position"])
@@ -959,17 +1062,21 @@ def overlay(path, out):
     print(f"Saved {out} ({image.width} x {image.height} px)")
 
 
-def check(path, scale=8):
+def check(path, scale=16):
     """With every door shut, fill from each room mark over a drawing of the file's walls and
     doors: a room that reaches the map's edge, or another room's mark, has a gap."""
     vtt = read_vtt(path)
     side_path = os.path.splitext(path)[0] + ".doors.json"
+    if not os.path.exists(side_path):
+        raise MapError(f"No side file {side_path}: the sealed check fills from its room marks")
     side = read_vtt(side_path)
     nx, ny = vtt["resolution"]["map_size"]["x"], vtt["resolution"]["map_size"]["y"]
     return sealed(vtt, side["rooms"], nx, ny, scale)
 
 
-def sealed(vtt, rooms, nx, ny, scale=8):
+def sealed(vtt, rooms, nx, ny, scale=16):
+    """Problems, as plain lines; none means every room is shut in. At 16 a square, a gap of one
+    part (an eighth of a square) is two pixels wide, so the fill finds it."""
     w, h = nx * scale + 1, ny * scale + 1
     block = [[False] * w for _ in range(h)]
 
@@ -990,10 +1097,13 @@ def sealed(vtt, rooms, nx, ny, scale=8):
             line(a, b)
     for portal in vtt["portals"]:
         line(*portal["bounds"])
+    if not rooms:
+        return ["no room marks to fill from"]
     problems = []
     marks = {(min(w - 1, int(r["x"] * scale)), min(h - 1, int(r["y"] * scale))): r["room"] for r in rooms}
     for (sx, sy), label in marks.items():
         if block[sy][sx]:
+            problems.append(f"room {label}: its mark is on a wall")
             continue
         seen = {(sx, sy)}
         q = deque([(sx, sy)])
@@ -1023,18 +1133,27 @@ def main():
     parser.add_argument("--bbox", help="the map's area, x0,y0,x1,y1 in PDF points")
     parser.add_argument("--dpi", type=int, default=320)
     parser.add_argument("--image")
-    parser.add_argument("--marks", help="JSON {rooms: [[label, x, y]], secret: [[x, y]]} in picture pixels")
+    parser.add_argument("--marks", help="JSON {rooms: [[label, x, y]], secret: [[x, y]]} in picture pixels; "
+                        "with --pdf, its keys replace the text layer's")
     parser.add_argument("--feet", type=int, help="feet a square, as the book gives it (never guessed)")
-    parser.add_argument("--pitch", type=float, help="pixels a square, if the grid is not found")
-    parser.add_argument("--offset-x", type=float)
-    parser.add_argument("--offset-y", type=float)
+    parser.add_argument("--pitch", type=float, help="pixels a square, if the grid is not found "
+                        "(with --offset-x and --offset-y)")
+    parser.add_argument("--offset-x", type=float, help="pixels from the left edge to a grid line")
+    parser.add_argument("--offset-y", type=float, help="pixels from the top edge to a grid line")
     parser.add_argument("--window", type=float, default=1.5,
                         help="the widest gap in an outer wall, in squares, that is a window and stays shut")
-    parser.add_argument("--source", help="the printed page, for the side file (e.g. 'p. 61')")
+    parser.add_argument("--source", help="the printed page, for the side file (e.g. 'p. 17')")
     parser.add_argument("--out")
     parser.add_argument("--overlay", nargs=2, metavar=("VTT", "PNG"))
     parser.add_argument("--check", metavar="VTT")
     args = parser.parse_args()
+    try:
+        act(parser, args)
+    except MapError as error:
+        sys.exit(str(error))
+
+
+def act(parser, args):
     if args.overlay:
         overlay(*args.overlay)
         return
@@ -1046,6 +1165,8 @@ def main():
         sys.exit(1 if problems else 0)
     if not args.out or not args.feet or not (args.image or (args.pdf and args.page and args.bbox)):
         parser.error("give --out, --feet, and --image or --pdf with --page and --bbox")
+    if args.pitch and (args.offset_x is None or args.offset_y is None):
+        parser.error("--pitch needs --offset-x and --offset-y too")
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     run(args)
 
