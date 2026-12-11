@@ -1,9 +1,9 @@
 // The exploration method at a crossing and by hand (EB7, ticket #804; page 69 of december, frames 69-18 A and E and
-// 69-19 B and D, approved 2026-12-07), in a real browser on the layout page: Move on's step into an Area played
+// 69-19 B and D, approved 2026-12-07), in a real browser on the layout page: Move on's row into an Area played
 // another way (`?moveOn=way-crossing`, an Area with a long name), and "Exploration method…" in the band's ⋯ over the
 // invented quay's expedition (`?town=downtime&methods=5`: five ways, one with a long name). What it checks, in plain words:
-//   1. 69-18 A, 69-19 B: the step's "Changes" line stands under "Then", its words inside the pop-up (a long Area's name
-//      wraps), centred on a tablet and a sheet from the foot on a phone.
+//   1. 69-18 A, 69-19 B (on the row since sl-9, 81-4: a plain way has no step): the row's "Changes" line stands under
+//      "Then", its words inside the row (a long Area's name wraps).
 //   2. 69-18 E, 69-19 D: the method switch is Depart's grid in its own pop-up, each method a 44 px target, 8 px from the
 //      next across and down; the method in force is pressed; a pick closes it and the toast says "Now exploring by …".
 //   3. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
@@ -34,21 +34,21 @@ for (const size of SIZES) {
     test.describe(`the method at a crossing and by hand (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose 1 (69-18 A, 69-19 B): the step says what changes, under "Then", inside the pop-up.
-      test('the step’s Changes line', async ({ page }) => {
+      // Purpose 1 (69-18 A, 69-19 B, moved by sl-9 onto the row, 81-4): the landing's row says what changes, under
+      // "Then", inside the row and the pop-up (a long Area's name wraps).
+      test('the row’s Changes line', async ({ page }) => {
         await page.goto('/layout.html?moveOn=way-crossing');
-        const step = page.getByRole('dialog', { name: 'Move on: Rowing to 0. The landing' });
-        await step.getByRole('button', { name: 'Move' }).waitFor();
-        await settled(step);
+        const list = page.getByRole('dialog', { name: 'Move on: From the jetty, where to?' });
+        await list.waitFor();
+        await settled(list);
         await page.evaluate(() => document.fonts.ready);
-        const terms = step.locator('.move-summary dt');
-        await expect(terms).toHaveText(['Takes', 'Then', 'Changes']);
-        const changes = step.locator('.move-summary dd').last();
-        await expect(changes).toHaveText('to Wilderness, as The Shingle Beach below the Drowned Customs House is played.');
-        const [card, words] = await Promise.all([box(step), box(changes)]);
-        expect(words.x + words.width).toBeLessThanOrEqual(card.x + card.width);
-        if (size.name === 'phone') expect(Math.round(card.y + card.height)).toBe(size.height);
-        const frame = size.name === 'phone' ? '69-19B-step-375' : `69-18A-step-${size.name}`;
+        const row = list.getByRole('group', { name: '0. The landing' });
+        const changes = row.locator('.destination-row__sub--changes');
+        await expect(changes).toHaveText('Changes to Wilderness, as The Shingle Beach below the Drowned Customs House is played');
+        const [then, words, outer] = await Promise.all([box(row.locator('.destination-row__sub--then')), box(changes), box(row)]);
+        expect(words.y).toBeGreaterThanOrEqual(then.y + then.height - 1);
+        expect(words.x + words.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
+        const frame = size.name === 'phone' ? '69-19B-row-375' : `69-18A-row-${size.name}`;
         await page.screenshot({ path: `test-results/layout-screens/${frame}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

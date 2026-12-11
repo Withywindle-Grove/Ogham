@@ -11,8 +11,8 @@
 // - `AreaRows`: rows under their Areas' names where a list mixes Areas, "Elsewhere" for players (sf-9; WT1).
 // - `ObstacleBlock`: "Obstacle: <name>", on a slightly different tone (mc-41, mc-41a), the extra time and the book's note;
 //   variant **locked** (EB8; 69-10): "Locked: <name>" with the lock, the key and who carries it, the lock's note.
-// - `MoveOnSheet`: the GM's own Move on, the list then one way (frames 11 under the rulings, 12, 13; the way's step
-//   redrawn by page 44, PU1 A, sf-15).
+// - `MoveOnSheet`: the GM's own Move on: a tap on a way moves at once (sl-9; 81-4), and only a way whose obstacle the
+//   GM decides opens its step (frame 13; page 44, PU1 A, sf-15; elb-6, 81-4 L).
 // - `ProposalSheet`: a proposed way, the same sheet with who asked and the count beside the ✕ (F2, F2b; mc-42a).
 // - `TravelPopUp`: a player's tap on a way (PL4c, redrawn by page 44, PU1 B, sf-15).
 import { Fragment, useId, useState, type ReactNode } from 'react';
@@ -158,7 +158,25 @@ export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
  * a way not open yet ("Not open: when three lamps are lit.") each after the lock mark (EB8; 69-11 D, 69-12 B): words
  * and a shape, never colour alone.
  */
-export function GmDestinationLines({ shown, players, obstacle, lock, closed }: { shown: ShownToPlayers; players?: string | null; obstacle?: string | null; lock?: string | null; closed?: string | null }) {
+export function GmDestinationLines({
+  shown,
+  players,
+  obstacle,
+  lock,
+  closed,
+  then,
+  changes,
+}: {
+  shown: ShownToPlayers;
+  players?: string | null;
+  obstacle?: string | null;
+  lock?: string | null;
+  closed?: string | null;
+  /** What the move puts on the card (`thenWords`: "a roll on Encounters in the fen."): "Then …" (sl-9; 81-4). */
+  then?: string | null;
+  /** A crossing's change of method (`changesWords`: "to Wilderness, as Saltmere Fen is played."): "Changes …" (elb-12). */
+  changes?: string | null;
+}) {
   const lockLine = (words: string) => (
     <span className="destination-row__sub destination-row__sub--lock">
       <StatusIcon name="lock" size={16} />
@@ -188,9 +206,18 @@ export function GmDestinationLines({ shown, players, obstacle, lock, closed }: {
       )}
       {lock && lockLine(lock)}
       {closed && lockLine(closed)}
+      {then && (
+        <span className="destination-row__sub destination-row__sub--then">
+          <DiceWords>{`Then ${unstopped(then)}`}</DiceWords>
+        </span>
+      )}
+      {changes && <span className="destination-row__sub destination-row__sub--changes">{`Changes ${unstopped(changes)}`}</span>}
     </>
   );
 }
+
+/** A row's line drawn without its full stop, as 81-4 draws "Then a roll on Encounters in the fen". */
+const unstopped = (words: string) => words.replace(/\.$/, '');
 
 /**
  * A player's line under a place not explored (sf-9, N3; WT1 B, C): its way in words ("Rowing or swimming."), under
@@ -317,7 +344,7 @@ function MoveSummary({ move, askedBy }: { move: WayMove; askedBy?: string }) {
 /**
  * The question at the foot of the sheet's body. A way whose obstacle the GM decides: "Do they get through?", Yes and No
  * equal and plain (frame 13, F2). A proposed way with none: "Do they go?", Yes the accent (F2b). (The GM's own way with
- * none asks nothing: Move is in its foot, PU1 A.)
+ * none has no step: its tap moves, sl-9.)
  */
 function Answer({ decide, onAnswer }: { decide: boolean; onAnswer: (yes: boolean) => void }) {
   return (
@@ -336,30 +363,23 @@ function Answer({ decide, onAnswer }: { decide: boolean; onAnswer: (yes: boolean
 }
 
 /**
- * A way's sheet body: the obstacle first, then the short lines, then the question where there is one. No line explains
- * what the log keeps (p2p-17: "no explaining lines"; page 24, WY1a). The GM's own step (`onBack`; page 44, PU1 A,
- * sf-15): one foot row, the standard pop-up's, Back at the left and, where the GM decides nothing, Move (the accent,
- * with the footprints) at the right. A proposal's: Not now alone in its foot (`foot`).
+ * A way's sheet body: the obstacle first, then the short lines, then the question. No line explains what the log keeps
+ * (p2p-17: "no explaining lines"; page 24, WY1a). The GM's own step, only for a way whose obstacle the GM decides
+ * (`onBack`; page 44, PU1 A, sf-15; sl-9 took the plain way's step and its Move away): one foot row, the standard
+ * pop-up's, Back alone at the left. A proposal's: Not now alone in its foot (`foot`).
  */
-function WayBody({ move, askedBy, onMove, onAnswer, onBack, foot }: { move: WayMove; askedBy?: string; onMove: () => void; onAnswer: (yes: boolean) => void; onBack?: () => void; foot?: ReactNode }) {
+function WayBody({ move, askedBy, onAnswer, onBack, foot }: { move: WayMove; askedBy?: string; onAnswer: (yes: boolean) => void; onBack?: () => void; foot?: ReactNode }) {
   const decide = move.obstacle?.needsApproval === true;
-  const plain = askedBy === undefined && !decide;
   return (
     <>
       {move.obstacle && <ObstacleBlock obstacle={move.obstacle} />}
       <MoveSummary move={move} askedBy={askedBy} />
-      {!plain && <Answer decide={decide} onAnswer={onAnswer} />}
+      <Answer decide={decide} onAnswer={onAnswer} />
       {onBack ? (
         <div className="dialog__actions move-sheet__split">
           <button type="button" className="button-secondary" onClick={onBack}>
             Back
           </button>
-          {plain && (
-            <button type="button" className="button-primary" onClick={onMove}>
-              <StepIcon name="travel" size={20} />
-              Move
-            </button>
-          )}
         </div>
       ) : (
         <div className="move-sheet__foot">{foot}</div>
@@ -388,11 +408,14 @@ export interface GmDestination {
 }
 
 /**
- * The GM's own Move on (frames 11, 12, 13; frame 11's ways under each destination are superseded by mc-36 and mc-36a:
- * one row a destination, its ways stacked buttons at the right; page 24, WY1d). The list first: "From <here>, where
- * to?", a row for each destination, "Somewhere else…", then, at a Location the pack marks a way out, "End expedition"
- * last (p2p-22, B10). No foot line (p2p-17). A tap on a way opens its step (`moveOf` gives what it does): the obstacle
- * and the question where the GM decides, else Move; Back returns to the list. Nothing happens until Move or an answer.
+ * The GM's own Move on (frames 11, 13; frame 11's ways under each destination are superseded by mc-36 and mc-36a:
+ * one row a destination, its ways stacked buttons at the right; page 24, WY1d; page 81, 81-4). The list: "From <here>,
+ * where to?", a row for each destination, "Somewhere else…", then, at a Location the pack marks a way out, "End
+ * expedition" last (p2p-22, B10). No foot line (p2p-17). Each row carries, under its built lines, "Then …" where the
+ * move puts a check and the crossing line where the step changes (sl-9; `moveOf` of the row's first way). A tap on a
+ * way moves at once (`onMove`; sl-9, F-013: no second step; the move's toast carries Undo). Only a way whose obstacle
+ * the GM decides (a shut lock, elb-6; 81-4 L) opens its step: the obstacle and "Do they get through?"; Back returns to
+ * the list, and nothing moves until the answer.
  */
 export function MoveOnSheet({
   here,
@@ -423,7 +446,7 @@ export function MoveOnSheet({
   /** Open the way on a way not open yet (EB8, elb-7 A): the destination and the route; at once, with Undo. */
   onOpenWay?: (destinationId: string, route: string) => void;
   onClose: () => void;
-  /** Opens at one way's step (the gallery and the layout page). */
+  /** Opens at one way's step, a way the GM decides (the gallery and the layout page). */
   opening?: { id: string; key: string } | null;
   /** In place, for the gallery (Dialog's preview). */
   preview?: boolean;
@@ -437,7 +460,7 @@ export function MoveOnSheet({
       // words (PU1 A, sf-15): centred on a tablet, a sheet from the foot on a phone (sf-28), never the wide one.
       <SheetScope.Provider key={`${step.id}:${step.key}`} value>
         <Dialog label={move.title} over="Move on" onClose={onClose} preview={preview}>
-          <WayBody move={move} onMove={() => onMove(step.id, step.key)} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
+          <WayBody move={move} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
         </Dialog>
       </SheetScope.Provider>
     );
@@ -447,17 +470,20 @@ export function MoveOnSheet({
       {destinations.length === 0 && <p className="move-sheet__none">No ways on from here in your packs. Somewhere else… takes the party anywhere.</p>}
       <div className="move-sheet__rows">
         <AreaRows rows={destinations} level={3}>
-          {(d) => (
-            <DestinationRow
-              key={d.id}
-              number={d.number}
-              name={d.name}
-              sub={<GmDestinationLines shown={d.shown} players={d.players} obstacle={d.obstacle} lock={d.lock} closed={d.closed?.line} />}
-              ways={d.ways}
-              onWay={(key) => setStep({ id: d.id, key })}
-              action={d.closed ? <OpenTheWay to={d.closed.to} onOpen={() => onOpenWay?.(d.id, d.closed!.route)} /> : undefined}
-            />
-          )}
+          {(d) => {
+            const lead = d.ways[0] ? moveOf(d.id, d.ways[0].key) : null;
+            return (
+              <DestinationRow
+                key={d.id}
+                number={d.number}
+                name={d.name}
+                sub={<GmDestinationLines shown={d.shown} players={d.players} obstacle={d.obstacle} lock={d.lock} closed={d.closed?.line} then={lead?.then} changes={lead?.changes} />}
+                ways={d.ways}
+                onWay={(key) => (moveOf(d.id, key).obstacle?.needsApproval === true ? setStep({ id: d.id, key }) : onMove(d.id, key))}
+                action={d.closed ? <OpenTheWay to={d.closed.to} onOpen={() => onOpenWay?.(d.id, d.closed!.route)} /> : undefined}
+              />
+            );
+          }}
         </AreaRows>
       </div>
       <div className="move-sheet__elsewhere">
@@ -508,7 +534,6 @@ export function ProposalSheet({
       <WayBody
         move={move}
         askedBy={askedBy}
-        onMove={() => onAnswer(true)}
         onAnswer={onAnswer}
         foot={
           <button type="button" className="button-secondary button-secondary--small" onClick={onNotNow}>
