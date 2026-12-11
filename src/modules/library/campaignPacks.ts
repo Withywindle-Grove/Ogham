@@ -352,7 +352,7 @@ async function loadRuleSources(db: Db, campaignId: string): Promise<RuleSource[]
   const links = await db.from('campaign_packs').select('id, pack_id, priority, pack_name, option_choices, packs(kind, extra_meta, format_version)').eq('campaign_id', campaignId);
   if (links.error) return null;
   const ids = links.data.map((row) => row.pack_id);
-  const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'] }));
+  const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'], hidden: true }));
   if (!options) return null;
   const packs = links.data.map((row): RuleSourcePack => {
     const meta = row.packs?.extra_meta;
@@ -422,6 +422,7 @@ export const attachPack = defineCommand({
     let choices = input.optionChoices;
     if (!choices) {
       // An option kept, marked removed (#316), is no longer the pack's: a campaign attaching it now never gets its choice.
+      // The defaults are read from the readable part (#965): a campaign starts at what players may read.
       const options = rowsOf(await readEntries(db, { packIds: [input.packId], kinds: ['option'], removed: false }));
       if (!options) return failed("Couldn't read the optional rules. Try again.");
       choices = defaultChoices(readOptions(options.map((o) => ({ kind: 'option' as const, packEntryId: o.packEntryId, name: o.name, data: o.data }))));
