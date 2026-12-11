@@ -207,13 +207,19 @@ describe('the gate (pa-6: request counts only)', () => {
 
   // Purpose (#879): a moved screen's chain depth is held to the depth measured on main where one is written: deeper
   // fails, naming the device, the phase and the depth; equal or shallower passes; a screen with none written is not
-  // held. MEASURED_DEPTH is empty until the first CI run on main gives the baseline.
+  // held. MEASURED_DEPTH holds the three moved screens' depths, measured 11 Dec 2026 as the highest per screen over CI
+  // database shard 1/3 at 3a79776a, c947988d and 1c1ea676 (open / turn / move); the GM's scene is not a moved screen.
   it('holds a moved screen to its measured chain depth, where one is written', () => {
-    expect(MEASURED_DEPTH).toEqual({});
+    expect(MEASURED_DEPTH).toEqual({
+      'players-scene': { open: 2, turn: 4, move: 4 },
+      'player-tab': { open: 4, turn: 3, move: 3 },
+      'pack-tab': { open: 1, turn: 3, move: 3 },
+    });
     const r = result({ turn: 2, move: 2 });
     r.phases.turn.devices['pack-1'].depth = 4;
     r.phases.move.devices['pack-1'].depth = 3;
-    expect(gate(r, ['pack-tab'])).toEqual([]);
+    expect(gate(r, ['pack-tab'], {})).toEqual([]);
+    expect(gate(r, ['pack-tab'])).toEqual(['pack-1 (pack-tab): chain depth 4 on the turn tap, target 3 or less']);
     const depths = { 'pack-tab': { turn: 3, move: 3 } };
     expect(gate(r, ['pack-tab'], depths)).toEqual(['pack-1 (pack-tab): chain depth 4 on the turn tap, target 3 or less']);
     expect(gate(r, [], depths)).toEqual([]);
