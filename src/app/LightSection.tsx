@@ -479,7 +479,7 @@ export function LightInAtHand({
             none: no item to light again (68-F1). */}
         {!fromSpell && (
           <div className="light-block__keep">
-            <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" onClick={() => void view.refill()} />} />
+            <KeepLit on={light.keepLit} onChange={(on) => void view.keepLit(on)} before={refills && <StackedButton icon="jug" label="Refill" beside onClick={() => void view.refill()} />} />
           </div>
         )}
       </div>
