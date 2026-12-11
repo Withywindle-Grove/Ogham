@@ -42,7 +42,7 @@ import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { ActionBar, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { readStoredMap } from '../modules/library/packMaps.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 
@@ -636,13 +636,14 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
 }
 
 /**
- * The import's result when a picture is missing from a .zip (B14; page 24, IM1b): a Side sheet over the import's card,
+ * The import's result when a picture is missing from a .zip (B14; page 24, IM1b): a Sheet over the import's card (the
+ * centred card from 700 px, from the foot on a phone; fx3-7, #813),
  * "Imported" over the pack's name; a ticked row for the bundle and what the pack holds, one for the maps whose pictures
  * were found, then each missing picture by its path in the bundle with what it costs. Its one accent, "Add it…", picks
  * the file; the ✕ closes it, and the card stays.
  *
  * After an Update it carries the Update's Undo at its foot's start (fxl-12, ⚑ C-3; page 67, 67-18 B, 67-19 B): the small
- * secondary Button with the turned-back arrow, never underlined; the accent keeps the foot's end. On a phone the panel
+ * secondary Button with the turned-back arrow, never underlined; the accent keeps the foot's end. On a phone the sheet
  * asks for a toast above its top edge (`data-toast-above`, as K22d's pop-ups do; 67-19 A), so an error toast never covers
  * its foot. (fxl-9's Pictures left behind row moved to the import's card's top, B3.)
  */
@@ -652,38 +653,40 @@ function ImportedPanel({ imported, onAdd, onUndo, onClose }: { imported: Importe
   const tick = <Icon name="tick" size={20} />;
   const foot = `sheet-foot sheet-foot--end${imported.undo ? ' sheet-foot--split' : ''}`;
   return (
-    <Dialog side label={imported.name} over={imported.updated ? 'Updated' : 'Imported'} onClose={onClose}>
-      <RowList dotted>
-        <ListRow icon={tick} title={imported.file} sub={`The pack: ${countsLine(imported.pack.counts)}.`} />
-        {found.length > 0 && <ListRow icon={tick} title={`${found.length === 1 ? '1 map' : `${found.length} maps`}: ${found.map((map) => map.title).join(', ')}.`} />}
-        {missing.map((map) => (
-          // The icon column is kept, empty: the words line up under the ticked rows'.
-          <ListRow key={map.id} icon={<span />} title={`${missing.length === 1 ? '1 picture missing' : 'Picture missing'}: ${map.file}`} sub={<WarningLine>{missingWords(map, imported.pack)}</WarningLine>} />
-        ))}
-      </RowList>
-      <div className={foot} data-toast-above="side">
-        {imported.undo && (
-          <button type="button" className="button-secondary button-secondary--small" onClick={onUndo}>
-            <Icon name="anticlockwise-rotation" size={20} />
-            Undo
-          </button>
-        )}
-        <StackedButton icon="easel" label={missing.length === 1 ? 'Add it…' : 'Add them…'} variant="primary" onClick={() => picker.current?.click()} />
-        <input
-          ref={picker}
-          type="file"
-          accept="image/*"
-          multiple={missing.length > 1}
-          hidden
-          aria-label={`Choose the missing ${missing.length === 1 ? 'picture' : 'pictures'}: ${missing.map((map) => map.file).join(', ')}`}
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            event.target.value = '';
-            onAdd(files);
-          }}
-        />
-      </div>
-    </Dialog>
+    <SheetScope.Provider value>
+      <Dialog label={imported.name} over={imported.updated ? 'Updated' : 'Imported'} onClose={onClose}>
+        <RowList dotted>
+          <ListRow icon={tick} title={imported.file} sub={`The pack: ${countsLine(imported.pack.counts)}.`} />
+          {found.length > 0 && <ListRow icon={tick} title={`${found.length === 1 ? '1 map' : `${found.length} maps`}: ${found.map((map) => map.title).join(', ')}.`} />}
+          {missing.map((map) => (
+            // The icon column is kept, empty: the words line up under the ticked rows'.
+            <ListRow key={map.id} icon={<span />} title={`${missing.length === 1 ? '1 picture missing' : 'Picture missing'}: ${map.file}`} sub={<WarningLine>{missingWords(map, imported.pack)}</WarningLine>} />
+          ))}
+        </RowList>
+        <div className={foot} data-toast-above="">
+          {imported.undo && (
+            <button type="button" className="button-secondary button-secondary--small" onClick={onUndo}>
+              <Icon name="anticlockwise-rotation" size={20} />
+              Undo
+            </button>
+          )}
+          <StackedButton icon="easel" label={missing.length === 1 ? 'Add it…' : 'Add them…'} variant="primary" onClick={() => picker.current?.click()} />
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            multiple={missing.length > 1}
+            hidden
+            aria-label={`Choose the missing ${missing.length === 1 ? 'picture' : 'pictures'}: ${missing.map((map) => map.file).join(', ')}`}
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])];
+              event.target.value = '';
+              onAdd(files);
+            }}
+          />
+        </div>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }
 

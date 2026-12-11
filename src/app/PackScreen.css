@@ -1095,3 +1095,38 @@
   font-weight: var(--weight-bold);
   white-space: nowrap;
 }
+
+/* The Pack's item rows (pir-1, pir-2; page 76, frames 76-B1, 76-B2, 76-P1, 76-P2): the weight at the right of the name's
+   line, before the chevron, 16 px in the quiet colour, figures lined up, never wrapping; it is no target of its own. The
+   quiet line runs under the name and the weight, cut at one line with "…" (on screen only: the words stay whole for a
+   screen reader and in the item's pop-up). A long name wraps (a phone) or is cut (`.pack--wide`) beside the weight. */
+.pack__row-main.pack__row-main--weighed {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.pack__weight {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+}
+
+.pack__row-main--weighed .pack__sub {
+  grid-column: 1 / span 2;
+}
+
+/* The chevron keeps to the name's line, beside the weight, as the frames draw it (centred on a name that wraps). */
+.pack__row-main--weighed .pack__chevron {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.pack__sub--line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

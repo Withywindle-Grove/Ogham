@@ -10,8 +10,9 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
+// The jetty with no pieces (`&bare=1`), so its fold keeps the book's words (fx3-10; a place with pieces drops them).
 async function openJetty(page: Page) {
-  await page.goto('/layout.html?as=gm&placePage=spot');
+  await page.goto('/layout.html?as=gm&placePage=spot&bare=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.getByRole('button', { name: /From the book, for the GM/ })).toBeVisible();
 }

@@ -18,13 +18,13 @@
 // Only the character's own player and the GM open these (the Pack shows the coin line to them alone); the commands
 // and the database check again (src/modules/inventory/purse.ts).
 import { useContext, useId, useState } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { amountWords, coinLine, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { NamedCarrier } from '../modules/inventory/inventory.ts';
-import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseRowOf, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
+import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useOnline } from '../ui/creation.tsx';
@@ -181,9 +181,8 @@ export function PurseSheet({
           : 'Put in'
         : `Give${chosen ? ` ${chosen.name}` : ''}${amount ? ` ${amount}` : ''}`;
 
-  async function undo(type: string) {
-    // This purse's own change (#711): Undo on one purse leaves another purse's change of the same kind.
-    const on = await purseRowOf(db, carrier.campaignId, carrier);
+  async function undo(type: string, on: ChangeTarget | null | undefined) {
+    // The purse the command answers (#711; FX3-15, #941): Undo on one purse leaves another purse's change of the same kind.
     const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, carrier.campaignId, type, on) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
@@ -226,7 +225,7 @@ export function PurseSheet({
     onClose();
     onChanged();
     // The stash's Take: Undo with the turned-back arrow above the word, as a thing's take (⚑ 6, ruled 24 Nov).
-    show({ text: words, onUndo: () => void undo(type), ...(page === 'take' ? { undoIcon: true } : {}) });
+    show({ text: words, onUndo: () => void undo(type, done.target), ...(page === 'take' ? { undoIcon: true } : {}) });
   }
 
   /**
@@ -242,7 +241,8 @@ export function PurseSheet({
       const now = heldNow(result.message, name);
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
-    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void undo(spendCoin.name) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)] }, short).then((result) => {
+    // Its Undo runs once the tap's answer is in (tapShown.tsx), so the row it answers is read from it then.
+    void tapToast(tap, { text: spentWords(name, amount, whatFor), onUndo: () => void tap.then((done) => undo(spendCoin.name, done.ok ? done.target : null)) }, { db, campaignId: carrier.campaignId, keys: [coinKey(actorId)] }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }

@@ -9,7 +9,7 @@
 // the trinket's line on the creation record (`trinket`), beside the kit's, so a change of kindred takes it out with the
 // rest of the gear (creation.redo).
 
-import { idsOfEntry } from '../library/stack.ts';
+import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -139,7 +139,7 @@ export function kindredTables(race: { packEntryId?: string; data: Record<string,
   if (!race) return NO_TABLES;
   const said = isRecord(race.data.tables) ? race.data.tables : {};
   const find = (id: unknown) => {
-    const entry = typeof id === 'string' ? tables.find((t) => t.packEntryId === id.trim()) : undefined;
+    const entry = typeof id === 'string' ? ofKindByRef(tables, 'table', id.trim()) : undefined;
     return entry ? tableOf(entry) : null;
   };
   const own = (Array.isArray(said.details) ? said.details : []).flatMap((id) => {

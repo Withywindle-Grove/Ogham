@@ -55,6 +55,8 @@ export const setPlaceMap = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; place: Pick<Place, 'id' | 'version'>; assetId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // The place's row (FX3-15, #938): the tie is a field of it.
+  wrote: (input) => ({ table: 'places', id: input.place.id }),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     const written = fromWrite(await db.from('places').update({ map_asset_id: input.assetId, version: input.place.version }).eq('id', input.place.id).select('id'));
     if (!written.ok) return written;
@@ -75,6 +77,8 @@ export const shareMap = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; assetId: string; shown: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // The copy's own row (FX3-15, #938): its visibility is a field of it.
+  wrote: (input) => ({ table: 'assets', id: input.assetId }),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     const written = fromWrite(await db.from('assets').update({ visibility: input.shown ? 'all' : 'gm' }).eq('id', input.assetId).eq('campaign_id', input.campaignId).eq('kind', 'map').select('id'));
     return written.ok ? ok(null) : written;

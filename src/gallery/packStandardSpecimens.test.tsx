@@ -39,7 +39,9 @@ describe('the gallery’s Pack on the standard', () => {
     const chain = pack.getByRole('button', { name: /^Chain shirt/ });
     expect(chain.querySelector('.pack__not-allowed')!.textContent).toBe('Not allowed');
     expect(chain.querySelector('.pack__not-allowed .warning-sign')).toBeTruthy();
-    expect(chain.querySelector('.pack__not-allowed + .pack__sub')!.textContent).toBe('Worn, 200 coins');
+    // The weight sits at the right of the name's line, not in the row's line (pir-1).
+    expect(chain.querySelector('.pack__not-allowed + .pack__sub')!.textContent).toBe('Worn');
+    expect(chain.querySelector('.pack__weight')!.textContent).toBe('200 coins');
     // A fold's list ends with the ellipsis alone; "Not counted for speed" is its second line.
     const gear = screen.getByText('Gear', { selector: '.creation-fold__label' }).closest('details')!;
     expect(gear.querySelector('.creation-fold__note')!.textContent).toMatch(/…$/);
