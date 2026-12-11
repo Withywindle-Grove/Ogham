@@ -746,7 +746,7 @@ describe("Edit", () => {
 
   // Purpose (#1046): the GM's Edit shows on the AC field's row the same figure the player's sheet shows, never
   // "Not written yet" while the sheet works the figure out (nothing typed in the field).
-  it.fails("shows the GM the worked-out Armour class on its row, as the player's sheet shows it", async () => {
+  it("shows the GM the worked-out Armour class on its row, as the player's sheet shows it", async () => {
     const { me, gm } = fenWorld();
     await openSheet(me);
     const tile = [...document.querySelectorAll(".sheet__vitals .stat-tile")][0]!;

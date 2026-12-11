@@ -12,6 +12,7 @@ import type { Db } from '../core/supabase.ts';
 import { editCharacter, type CharacterChanges } from '../modules/characters/commands.ts';
 import { abilityKeys, holdsAbility } from '../modules/characters/creation.ts';
 import { speedEditMarks } from '../modules/characters/movement.ts';
+import { acShown, type WornGear } from '../modules/characters/play.ts';
 import { fieldInputsFrom, readFieldInputs, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
 import { detailLines, detailsOf, nameTablesOf, PHYSICAL, type CharacterDetails } from '../modules/characters/kindredTables.ts';
 import { HP_MAX_FIELD, requestSheetChange, type SheetChange } from '../modules/characters/sheetChanges.ts';
@@ -52,6 +53,9 @@ export function SheetEdit({
   canChangeLevel,
   ruling,
   waiting = [],
+  worn = null,
+  acOverride = null,
+  seesHidden = false,
   onDetailSaved,
   onDone,
 }: {
@@ -67,6 +71,10 @@ export function SheetEdit({
   ruling: boolean;
   /** The changes already waiting for the GM: a tile says "17 waiting". */
   waiting?: readonly SheetChange[];
+  /** What the character wears, the AC set by hand and whether hidden bonuses count: the AC field's row shows the sheet's AC (#1046). */
+  worn?: readonly WornGear[] | null;
+  acOverride?: number | null;
+  seesHidden?: boolean;
   /** A detail was saved (the sheet reads the character again). */
   onDetailSaved: () => void;
   /** Done: `message` for the foot's status line (null: nothing was saved or sent). */
@@ -122,7 +130,12 @@ export function SheetEdit({
       : []),
     ...fieldDefs
       .filter((f) => !shownAbilities.some((k) => abilityField(k)!.key === f.key) && (!f.hidden || isGm(user, character.campaignId)))
-      .map((f): DetailRow => ({ key: `field:${f.key}`, label: f.label, value: (typeof saved[f.key] === 'string' ? lookup(f, saved[f.key] as string) : null) ?? shownField(saved[f.key]), kind: 'field', id: f.key })),
+      .map((f): DetailRow => {
+        const typed = (typeof saved[f.key] === 'string' ? lookup(f, saved[f.key] as string) : null) ?? shownField(saved[f.key]);
+        // The AC field's row shows the AC the sheet shows (#1046): set by hand, else typed, else worked out (acShown).
+        const value = f.fill?.trim() === 'ac' ? (acShown(typed || null, figures.ac(worn, seesHidden), acOverride) ?? '') : typed;
+        return { key: `field:${f.key}`, label: f.label, value, kind: 'field', id: f.key };
+      }),
     { key: 'backstory', label: 'Backstory', value: character.backstory, kind: 'backstory', id: 'backstory' },
   ];
 
