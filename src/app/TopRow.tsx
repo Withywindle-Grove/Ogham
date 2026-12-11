@@ -46,6 +46,7 @@ export function TopRow({
   children,
   catchingUp,
   bare = false,
+  tabs,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -103,6 +104,12 @@ export function TopRow({
    * title, no Log, Messages or Reference; only ⋯, with the app's menu.
    */
   bare?: boolean;
+  /**
+   * The screen's section tabs in the bar (mpa-2, mpa-3; frames 89-1, 89-R1): `SectionNav`'s Bar variant, at the left
+   * end, then a hairline and 16 px before the back link. The back link keeps its 176 px minimum (dec-14 row 3); a long
+   * title cuts first.
+   */
+  tabs?: ReactNode;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -180,6 +187,7 @@ export function TopRow({
   }
 
   const pill = catchingUp && <OfflinePill kind="catching-up" onOpen={catchingUp.onToggle} />;
+  const tabGroup = tabs ? <div className="top-row__tabs">{tabs}</div> : null;
   if (standard) {
     const own = children ? <MenuItems>{children}</MenuItems> : null;
     const moved = inMore && (messagesRow || reference.item) ? (
@@ -190,7 +198,8 @@ export function TopRow({
     ) : null;
     return (
       <div ref={row} className="top-row top-row--standard">
-        <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${(campaign && !withDrawer) || (worded && back) ? ' top-row__lead--worded' : ''}`}>
+        <div className={`top-row__lead${named && !withDrawer && !campaign ? ' top-row__lead--named' : ''}${(campaign && !withDrawer) || (worded && back) ? ' top-row__lead--worded' : ''}${tabs ? ' top-row__lead--tabs' : ''}`}>
+          {tabGroup}
           {worded && back ? (
             <button type="button" className="button-quiet top-row__back" aria-label={`Back to ${back}`} onClick={onBack}>
               ‹ {back}
@@ -257,9 +266,11 @@ export function TopRow({
       {withDrawer ? (
         <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} />
       ) : (
-        <button type="button" className="button-quiet top-row__back" onClick={onBack}>
-          {campaign ? <CampaignBack {...campaign} /> : `‹ ${phone && backShort ? backShort : back}`}
-        </button>
+        <PlainLead tabs={tabGroup}>
+          <button type="button" className="button-quiet top-row__back" onClick={onBack}>
+            {campaign ? <CampaignBack {...campaign} /> : `‹ ${phone && backShort ? backShort : back}`}
+          </button>
+        </PlainLead>
       )}
       <div className="top-row__end">
         {actions}
@@ -281,6 +292,17 @@ export function TopRow({
         )}
       </div>
       {below && <div className="top-row__below">{below}</div>}
+    </div>
+  );
+}
+
+/** The plain row's back link, after the tabs when the screen gives them (mpa-3: it keeps 176 px, as in the standard bar). */
+function PlainLead({ tabs, children }: { tabs: ReactNode; children: ReactNode }) {
+  if (!tabs) return children;
+  return (
+    <div className="top-row__lead top-row__lead--worded top-row__lead--tabs">
+      {tabs}
+      {children}
     </div>
   );
 }

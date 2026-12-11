@@ -29,7 +29,7 @@ export type NavTab<T extends string> = {
   waits?: string;
 };
 
-/** A tab's name for screen readers when it carries a count or a badge (or is folded to its icon). */
+/** A tab's name for screen readers when it carries a count or a badge (or shows only its icon: folded, or the Bar). */
 function tabLabel<T extends string>(tab: NavTab<T>, collapsed: boolean): string | undefined {
   if (tab.waits) {
     // A tablet's lit tab shows its count in words ("Players, 3 waiting"): its name for screen readers starts with those
@@ -44,6 +44,11 @@ function tabLabel<T extends string>(tab: NavTab<T>, collapsed: boolean): string 
 }
 
 /**
+ * Variant **"Bar"** (`variant="bar"`; mpa-2, frames 89-1 and 89-R1): the tabs as icons in the top bar's left end
+ * (`TopRow`'s `tabs`), at every width the screen gives it: each tab 44 by 44, 8 px apart, the open one in the Selected
+ * fill and edge. The name shows nowhere but stays the tab's name for screen readers, with its count, badge and waits
+ * words (mpa-4); the glow and the badge stay as they are.
+ *
  * `collapsed` (M5 gate B15): on a landscape tablet the left column can fold to its icons. The fold is the owner's: its
  * `DividerHandle` on the column's edge (lr-4, 2026-11-02, replacing B15's chevron row) and `useNavCollapsed`, which
  * remembers it per device. Elsewhere the fold doesn't show.
@@ -54,22 +59,26 @@ export function SectionNav<T extends string>({
   current,
   onSelect,
   collapsed = false,
+  variant,
 }: {
   label: string;
   tabs: NavTab<T>[];
   current: T;
   onSelect: (id: T) => void;
   collapsed?: boolean;
+  variant?: 'bar';
 }) {
+  const bar = variant === 'bar';
+  const className = bar ? 'section-nav section-nav--bar' : collapsed ? 'section-nav section-nav--collapsed' : 'section-nav';
   return (
-    <nav className={collapsed ? 'section-nav section-nav--collapsed' : 'section-nav'} aria-label={label}>
+    <nav className={className} aria-label={label}>
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
           className={tab.waits ? 'section-nav__tab section-nav__tab--lit' : 'section-nav__tab'}
           aria-current={current === tab.id ? 'page' : undefined}
-          aria-label={tabLabel(tab, collapsed)}
+          aria-label={tabLabel(tab, collapsed || bar)}
           onClick={() => onSelect(tab.id)}
         >
           <span className="section-nav__icon">

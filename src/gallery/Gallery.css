@@ -369,3 +369,21 @@
   max-inline-size: calc(var(--tap) * 8);
   min-block-size: calc(var(--tap) + var(--space-2));
 }
+
+/* The tabs in the top bar (mpa-2): the bar is for tablets and a PC, so at a phone's width it scrolls in its own frame
+   (the page never does); the frame also keeps the sticky row inside it. */
+.gallery__bar-tabs {
+  align-self: stretch;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/* The gallery shows creation's bar too, and the app's top row hides beside it (creation.css, N1); the bar-tabs
+   specimens are top rows on purpose, so they show. */
+body:has(.creation-step__bar--app) .gallery__bar-tabs .top-row {
+  display: grid;
+}
+
+body:has(.creation-step__bar--app) .gallery__bar-tabs .top-row__back {
+  visibility: visible;
+}

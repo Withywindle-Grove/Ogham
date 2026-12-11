@@ -185,3 +185,34 @@ body:has(.creation-step__bar--app) .top-row__back {
   color: var(--ink);
   box-shadow: var(--shadow-popup);
 }
+
+/* The screen's section tabs at the bar's left end (mpa-2, mpa-3; frames 89-1, 89-R1): the tabs (SectionNav's Bar
+   variant), a hairline, 16 px, then the back link. The lead is the tabs at their width and the back link's own column,
+   at least 44 px (176 px for a way back in words, dec-14 row 3), so the lead never shrinks below the tabs plus that
+   minimum: the title (in the middle column) cuts with "…" first. */
+.top-row__lead--tabs {
+  display: grid;
+  grid-template-columns: max-content minmax(var(--tap), auto);
+  align-items: center;
+  min-width: min-content;
+}
+
+.top-row__lead--tabs.top-row__lead--worded {
+  grid-template-columns: max-content minmax(calc(4 * var(--tap)), auto);
+  min-width: min-content;
+}
+
+.top-row__tabs {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding-right: var(--space-3);
+  margin-right: var(--space-4);
+  border-right: var(--line-hair) solid var(--rule);
+}
+
+/* The plain row (the GM's campaign screen) with tabs: its first column never narrower than the tabs and the back link's
+   minimum, so the back link never runs under the icons at the end. */
+.top-row:not(.top-row--standard):has(> .top-row__lead--tabs) {
+  grid-template-columns: minmax(min-content, 1fr) auto;
+}

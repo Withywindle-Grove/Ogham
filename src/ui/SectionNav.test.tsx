@@ -107,4 +107,55 @@ describe('a role’s sections', () => {
     expect(screen.queryByRole('button', { name: /Fold the menu|Show the menu/ })).toBeNull();
     expect(nav.textContent).not.toMatch(/menu/);
   });
+
+  // Purpose (mpa-2, #1167): in the top bar each tab is its icon alone, but a screen reader still hears its name, and the
+  // open tab is the one marked as the current page.
+  it('the Bar variant: icons only, each tab keeping its name, the open one marked current', async () => {
+    const person = userEvent.setup();
+    const pick = vi.fn();
+    render(
+      <SectionNav
+        label="Main"
+        variant="bar"
+        tabs={[
+          { id: 'player', name: 'Player', icon: 'crown' },
+          { id: 'scene', name: 'Scene', icon: 'scene' },
+          { id: 'pack', name: 'Pack', icon: 'sack' },
+        ]}
+        current="player"
+        onSelect={pick}
+      />,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(nav.className).toContain('section-nav--bar');
+    expect(nav.className).not.toContain('section-nav--collapsed');
+    expect(within(nav).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Player', 'Scene', 'Pack']);
+    expect(within(nav).getByRole('button', { name: 'Player' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBeNull();
+    await person.click(within(nav).getByRole('button', { name: 'Pack' }));
+    expect(pick).toHaveBeenCalledWith('pack');
+  });
+
+  // Purpose (mpa-4, #1167): a bar tab's name for screen readers is the one the tab has today, its count, badge and waits
+  // words included, and a tab with something waiting keeps its glow.
+  it('the Bar variant keeps the count, badge and waits words in each tab’s name, and the glow', () => {
+    render(
+      <SectionNav
+        label="Campaign sections"
+        variant="bar"
+        tabs={[
+          { id: 'scene', name: 'Scene', icon: 'scene' },
+          { id: 'players', name: 'Players', icon: 'players', count: 1, countLabel: 'waiting for you', countWord: 'waiting', waits: '1 to approve' },
+          { id: 'rules', name: 'Rules', icon: 'scales', count: 2, countLabel: 'waiting for you' },
+          { id: 'pack', name: 'Pack', icon: 'sack', badge: 12, badgeLabel: 'new' },
+        ]}
+        current="scene"
+        onSelect={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Players, 1 waiting: 1 to approve' }).classList.contains('section-nav__tab--lit')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Rules, 2 waiting for you' })).toBeTruthy();
+    const pack = screen.getByRole('button', { name: 'Pack, 12 new' });
+    expect(pack.querySelector('.section-nav__badge')?.textContent).toBe('12');
+  });
 });

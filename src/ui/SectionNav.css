@@ -214,3 +214,47 @@
     box-shadow: inset 0 var(--line-selected) 0 var(--selected-edge);
   }
 }
+
+/* Variant "Bar" (mpa-2; frames 89-1, 89-R1): the tabs as icons in the top bar's left end (TopRow's tabs), the same at
+   every width, so these rules sit last and outweigh the phone's, the upright tablet's and the column's. Each tab 44 by
+   44, 8 px apart; the open one in the Selected fill and its edge all round, as the column's; no phone mark. The name
+   is hidden but stays the tab's name for screen readers (its aria-label, with count, badge and waits words). */
+.section-nav.section-nav--bar {
+  position: static;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.section-nav--bar .section-nav__tab {
+  flex: none;
+  width: var(--tap);
+  min-width: var(--tap);
+  max-width: none;
+  height: var(--tap);
+  min-height: var(--tap);
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--radius);
+}
+
+.section-nav--bar .section-nav__tab[aria-current='page'] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+.section-nav--bar .section-nav__tab[aria-current='page']::after {
+  content: none;
+}
+
+.section-nav--bar .section-nav__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

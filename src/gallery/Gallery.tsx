@@ -28,6 +28,7 @@ import { TileGridSpecimens } from './TileGridSpecimens.tsx';
 import { FindCardSpecimens } from './FindCardSpecimens.tsx';
 import { TraitListSpecimens } from './TraitListSpecimens.tsx';
 import { GmAttentionSpecimens } from './GmAttentionSpecimens.tsx';
+import { BarTabsSpecimens } from './BarTabsSpecimens.tsx';
 import {
   ActionBar,
   ButtonRow,
@@ -1000,6 +1001,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (la-5, 79-7 B1, 79-11); new pictures. */}
       <Section id="tile-grid" title="The tile grid: four columns, static and outlined tiles">
         <TileGridSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (mpa-2, mpa-3; 89-1, 89-R1); new pictures. */}
+      <Section id="bar-tabs" title="The tabs in the top bar: three and four tabs, the hairline, the way back">
+        <BarTabsSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
