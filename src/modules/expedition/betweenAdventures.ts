@@ -12,7 +12,7 @@
 
 import { optionGate, type Choices } from '../library/optionGate.ts';
 import { morningStarts, PARTS_OF_DAY, isPartOfDay, type TimeUnits } from './clock.ts';
-import { chanceOf, readExploration, type Chance } from './modes.ts';
+import { chanceOf, readExploration, readOnHit, type Chance, type OnHit } from './modes.ts';
 import { ruleBlocks, type RuleBlock } from './placeRules.ts';
 import { onlyWhenOf, type OnlyWhen } from './townSwitches.ts';
 
@@ -39,13 +39,17 @@ export type DayTime = { kind: 'pack'; parts: DayPart[]; startsAt: number; block:
 export type PayWay = 'byDay' | 'inAdvance' | 'afterwards';
 const PAY_WAYS: readonly PayWay[] = ['byDay', 'inAdvance', 'afterwards'];
 
-/** An encounter check in a settlement (SM13): the parts it belongs to, its chance, and the switch it waits on. */
+/**
+ * An encounter check in a settlement (SM13): the parts it belongs to, its chance, the switch it waits on, and what a hit
+ * rolls (`onHit`, its `tableId` naming the check's table; read as a mode's check reads it, #1175).
+ */
 export interface SettlementCheck {
   id: string;
   name: string;
   parts: string[];
   chance: Chance | null;
   onlyWhen: OnlyWhen | null;
+  onHit: OnHit;
 }
 
 /** A step of the settlement procedure. */
@@ -191,7 +195,7 @@ export function readBetweenAdventures(rulesSets: readonly Record<string, unknown
   const lodgingPay = PAY_WAYS.filter((w) => texts(pay).includes(w));
   const coinChanging = topField(stack, (s) => s.coinChanging) === true;
   const checks = list('checks').flatMap((c): SettlementCheck[] =>
-    text(c.id) && text(c.name) ? [{ id: text(c.id), name: text(c.name), parts: texts(c.parts), chance: chanceOf(c.chance), onlyWhen: onlyWhenOf(c.onlyWhen) }] : [],
+    text(c.id) && text(c.name) ? [{ id: text(c.id), name: text(c.name), parts: texts(c.parts), chance: chanceOf(c.chance), onlyWhen: onlyWhenOf(c.onlyWhen), onHit: readOnHit(c) }] : [],
   );
   const procedure = list('procedure').flatMap((p): ProcedureStep[] =>
     text(p.id) && text(p.name) ? [{ id: text(p.id), name: text(p.name), icon: text(p.icon), kind: text(p.kind), text: text(p.text) }] : [],

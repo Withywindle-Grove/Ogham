@@ -25,7 +25,7 @@ const lanternRules = {
     lodging: { pay: ['byDay', 'inAdvance', 'onCredit'], shareLimit: 3 },
     coinChanging: true,
     checks: [
-      { id: 'lane-check', name: 'Lane trouble', parts: ['glim', 'toil', 'dim'], chance: { die: 'd6', on: [1, 2] }, onlyWhen: 'outDay' },
+      { id: 'lane-check', name: 'Lane trouble', parts: ['glim', 'toil', 'dim'], chance: { die: 'd6', on: [1, 2] }, onlyWhen: 'outDay', onHit: { tableId: 'lane-troubles' } },
       { id: 'hush-check', name: 'Hush trouble', parts: ['hush'], chance: { die: 'd6', on: [1] }, onlyWhen: 'activeNight' },
     ],
     procedure: [
@@ -43,7 +43,26 @@ const lanternRules = {
   },
 };
 
+/** A check's `onHit` when the pack writes none: no table, as a mode's check without one reads. */
+const noHit = { tableId: null, tableChoices: [], columns: [], regionTables: false, note: null };
+
 describe('the between-adventures section (readBetweenAdventures)', () => {
+  // Purpose: a check's onHit.tableId names its table, read as a mode's check reads it (#1175); the encounter-check
+  // shape's own tableId stays valid; with neither, the check names no table.
+  it('reads the table a check names', () => {
+    const rules = {
+      id: 'lantern-rules',
+      betweenAdventures: {
+        checks: [
+          { id: 'lane-check', name: 'Lane trouble', chance: { die: 'd6', on: [1] }, onHit: { tableId: 'lane-troubles' } },
+          { id: 'hush-check', name: 'Hush trouble', chance: { die: 'd6', on: [1] }, tableId: 'hush-troubles' },
+          { id: 'well-check', name: 'Well trouble', chance: { die: 'd6', on: [1] } },
+        ],
+      },
+    };
+    expect(readBetweenAdventures([rules]).checks.map((c) => c.onHit.tableId)).toEqual(['lane-troubles', 'hush-troubles', null]);
+  });
+
   // Purpose: each field of the section is read as the pack writes it.
   it('reads every field', () => {
     const read = readBetweenAdventures([lanternRules]);
@@ -61,8 +80,8 @@ describe('the between-adventures section (readBetweenAdventures)', () => {
     expect(read.lodgingPay).toEqual(['byDay', 'inAdvance']);
     expect(read.coinChanging).toBe(true);
     expect(read.checks).toEqual([
-      { id: 'lane-check', name: 'Lane trouble', parts: ['glim', 'toil', 'dim'], chance: { die: 'd6', on: [1, 2] }, onlyWhen: 'outDay' },
-      { id: 'hush-check', name: 'Hush trouble', parts: ['hush'], chance: { die: 'd6', on: [1] }, onlyWhen: 'activeNight' },
+      { id: 'lane-check', name: 'Lane trouble', parts: ['glim', 'toil', 'dim'], chance: { die: 'd6', on: [1, 2] }, onlyWhen: 'outDay', onHit: { ...noHit, tableId: 'lane-troubles' } },
+      { id: 'hush-check', name: 'Hush trouble', parts: ['hush'], chance: { die: 'd6', on: [1] }, onlyWhen: 'activeNight', onHit: noHit },
     ]);
     expect(read.procedure).toEqual([
       { id: 'step-plan', name: 'Plan the day', icon: 'list', kind: 'plan', text: 'Each wanderer says where they go.' },

@@ -9,7 +9,8 @@
 // part; a `startsAt` that isn't an hour from 0 to 23; a way to pay in `lodging.pay` the app doesn't know; an entry of
 // `checks`, `procedure` or `actions` with no id or no name, or two with one id; a `book` item `ref` naming no action of
 // the section. Notes: a `coinChanging` that isn't `true` (absent is no, ts-58); a check's part naming no part of the
-// section's `time`; a check's `chance` without a `die` or an `on` list; an action's `kind` outside `settlement` and
+// section's `time`; a check's `chance` without a `die` or an `on` list; a check's `onHit` that isn't an object, or its
+// `tableId` naming no table in this pack (#1175; it may be in another pack of the stack); an action's `kind` outside `settlement` and
 // `downtime`; an action's `at` that isn't a list of words; a `book` item with neither text nor a `ref`.
 //
 // The fields SM1 adds elsewhere: a service's `kind` (now with `change`), `sizes` (a list of words) and `fee` (`{ share,
@@ -78,7 +79,7 @@ function timeFindings(where, time, errors) {
 }
 
 /** One rules set's `betweenAdventures` section. */
-function sectionFindings(where, section, errors, notes) {
+function sectionFindings(where, section, tableIds, errors, notes) {
   if (!isObject(section)) return errors.push(`${where} should be an object.`);
   if (section.time !== undefined) timeFindings(where, section.time, errors);
   const partIds = new Set(isObject(section.time) && Array.isArray(section.time.parts) ? section.time.parts.filter((p) => isObject(p) && isText(p.id)).map((p) => p.id.trim()) : []);
@@ -94,6 +95,8 @@ function sectionFindings(where, section, errors, notes) {
       const at = `${where}.checks "${label(check, '?')}"`;
       for (const part of Array.isArray(check.parts) ? check.parts : []) if (partIds.size > 0 && !partIds.has(part)) notes.push(`${at}: the part "${String(part)}" names no part of the section's time.`);
       if (!isObject(check.chance) || !isText(check.chance.die) || !Array.isArray(check.chance.on)) notes.push(`${at}: chance should be { die, on }, a die and the list of rolls that hit.`);
+      if (check.onHit !== undefined && !isObject(check.onHit)) notes.push(`${at}: onHit should be { tableId }, the table a hit rolls.`);
+      else if (isObject(check.onHit) && isText(check.onHit.tableId) && !tableIds.has(check.onHit.tableId.trim())) notes.push(`${at}: onHit.tableId "${check.onHit.tableId.trim()}" names no table in this pack (fine if another attached pack has it).`);
     }
   }
   if (section.procedure !== undefined) idNameErrors(`${where}.procedure`, section.procedure, errors);
@@ -185,9 +188,10 @@ export function betweenAdventuresFindings(file) {
   const notes = [];
   if (!isObject(file)) return { errors, notes };
   const ids = refIds(file);
+  const tableIds = new Set(entriesOf(file, 'tables').flatMap((t) => (isText(t.id) ? [t.id.trim()] : [])));
   entriesOf(file, 'rulesSets').forEach((rules, i) => {
     const where = `rulesSets: "${label(rules, `#${i + 1}`)}"`;
-    if (rules.betweenAdventures !== undefined) sectionFindings(`${where}: betweenAdventures`, rules.betweenAdventures, errors, notes);
+    if (rules.betweenAdventures !== undefined) sectionFindings(`${where}: betweenAdventures`, rules.betweenAdventures, tableIds, errors, notes);
     serviceFindings(where, rules, ids, errors, notes);
   });
   markFindings(file, notes);
