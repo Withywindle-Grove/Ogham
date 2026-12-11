@@ -7,7 +7,8 @@
 //   * What a part shows of its own that is not a pop-up (an open panel, a typed entry, a note, an error line, a fold)
 //     goes back to where it starts when the tab hides (useTabState), as it did when a tab change unmounted the tab.
 //   * What a part remembers to decide what it shows (the load tier last seen, the sheet changes last seen) starts again
-//     when the tab shows (useTabRef), as it did when a tab change mounted the tab afresh.
+//     when the tab shows (useTabRef), as it did when a tab change mounted the tab afresh; off the store it is seeded
+//     only from a read made for that showing (useTabShowings), never from what the tab kept while hidden.
 import { createContext, useContext, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 /** True unless the part is inside a tab kept drawn while another tab shows. */
@@ -49,11 +50,29 @@ export function useTabState<T>(initial: T | (() => T)): [T, Dispatch<SetStateAct
 }
 
 /**
+ * How many times the tab this part is drawn in has shown again after hiding (0 outside a kept tab, and on first draw).
+ * A part off the store lists it in its read's deps, so it reads again as the tab shows, and notes the count each answer
+ * was read for: what it remembers is seeded only from an answer read for this showing, never from the content it kept
+ * while hidden (the review of PR 906's second fix round, finding 1).
+ */
+export function useTabShowings(): number {
+  const shown = useContext(TabShown);
+  const [showings, setShowings] = useState(0);
+  const [wasShown, setWasShown] = useState(shown);
+  if (wasShown !== shown) {
+    setWasShown(shown);
+    if (shown) setShowings(showings + 1);
+  }
+  return showings;
+}
+
+/**
  * A part's own remembered value that decides what it shows (the load tier last seen, the expedition last shown, the
  * sheet changes last seen): as useRef, and a new ref at `initial` each time the tab it is drawn in shows again, as when
  * a tab change mounted the tab afresh (the delta review of PR 906, finding 1). An effect that lists the ref in its deps
  * (as the lint asks) so runs again as the tab shows, changed or not, and reads what it remembers from the start (the
- * review of the second fix round, finding 1). Outside a kept tab it is useRef.
+ * review of the first fix round, finding 1). The effect runs before a read for the showing lands: a part that keeps
+ * its content while hidden seeds the ref only from that read (useTabShowings). Outside a kept tab it is useRef.
  */
 export function useTabRef<T>(initial: T): RefObject<T> {
   const shown = useContext(TabShown);

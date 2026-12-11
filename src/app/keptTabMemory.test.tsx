@@ -143,7 +143,7 @@ describe("the GM's own character's Pack, in his view (off the store)", () => {
   }
 
   // Purpose 4.
-  it.fails('shows no "is now" on return for a tier changed while on the Player tab, and still does for one made on the Pack', async () => {
+  it('shows no "is now" on return for a tier changed while on the Player tab, and still does for one made on the Pack', async () => {
     const brannoch = await addP1Character(world, { gm, sam, fenPack: JSON.parse(fixture) as Record<string, Record<string, unknown>[]> });
     // The GM's own, and named as his on its pack's carrier, so the Pack's "is now" is his to see. (A GM's own character
     // keeps no owner on the database today, so the Pack never says "is now" off the store: this reaches the path.)
