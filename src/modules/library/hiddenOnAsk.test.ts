@@ -29,8 +29,12 @@ function typeErrors(planted: string): string[] {
   const host = ts.createCompilerHost(settings);
   const getSourceFile = host.getSourceFile.bind(host);
   const fileExists = host.fileExists.bind(host);
-  host.getSourceFile = (name, language, ...rest) => (name === PLANTED ? ts.createSourceFile(name, planted, language) : getSourceFile(name, language, ...rest));
-  host.fileExists = (name) => name === PLANTED || fileExists(name);
+  // The compiler may hand the plant's name back in its own form (on Windows: back slashes, a lower-case drive letter),
+  // so the names are compared as the compiler compares them.
+  const key = (name: string) => host.getCanonicalFileName(name.replace(/\\/g, '/'));
+  const isPlant = (name: string) => key(name) === key(PLANTED);
+  host.getSourceFile = (name, language, ...rest) => (isPlant(name) ? ts.createSourceFile(name, planted, language) : getSourceFile(name, language, ...rest));
+  host.fileExists = (name) => isPlant(name) || fileExists(name);
   const program = ts.createProgram([PLANTED], settings, host);
   return ts.getPreEmitDiagnostics(program, program.getSourceFile(PLANTED)).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
 }
