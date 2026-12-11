@@ -24,7 +24,7 @@
 // name and a summary line) whose tap opens the same card in a sheet (Dialog, variant Wide: the whole screen, ✕ at the
 // top right). The empty state is "Where are we? · Set place" (not "Somewhere unnamed"); Set place opens Where now?.
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName } from '../modules/expedition/placePlay.ts';
+import { couldNotRead, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadStatBlockName } from '../modules/expedition/placePlay.ts';
 import type { WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { idsInFacts, namedFacts, pieceNamesFrom, type HandRow, type PieceNames } from '../modules/expedition/pieceNames.ts';
 import { BookHandRow, type BookDetail } from './BookDetail.tsx';
@@ -142,7 +142,10 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
     if (!tableKey || !facts || !place?.pack) return;
     let live = true;
     const packId = place.pack.packId;
-    void Promise.all([loadPackTables(db, packId, facts.tableIds), loadStatBlockName(db, packId, facts.watch?.statBlockId ?? '')]).then(([tables, watch]) => live && setPackTables({ key: tableKey, tables, watch }));
+    // A read that failed shows as before, without the tables or the name (#969 shows the warning on the place page only).
+    void Promise.all([loadPackTables(db, packId, facts.tableIds), loadStatBlockName(db, packId, facts.watch?.statBlockId ?? '')]).then(
+      ([tables, watch]) => live && setPackTables({ key: tableKey, tables: couldNotRead(tables) ? new Map() : tables, watch: couldNotRead(watch) ? '' : watch }),
+    );
     return () => {
       live = false;
     };

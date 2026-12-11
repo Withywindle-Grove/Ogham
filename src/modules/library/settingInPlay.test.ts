@@ -180,15 +180,13 @@ describe('the setting in play: the settled choices', () => {
   });
 
   // Purpose (SP3 #841): a screen reads the settled choices, not its own reading of raw arrays, so a choice under another
-  // pack's key reads the same on a moved screen's reader (the weapon step's `campaignChoices`) as through the setting;
-  // a setting built by hand without `choices` reads them the same way from its entries.
+  // pack's key reads the same on a moved screen's reader (the weapon step's `campaignChoices`) as through the setting.
   it('reads the same on a moved screen’s reader as through the setting', () => {
     const setting = campaign({ zine: { 'mire-walk': 'on' }, moss: { 'mire-walk': 'off' } });
     const onScreen = campaignChoices(setting);
     expect(onScreen['reed-zine:mire-walk']).toBe('on');
     expect(onScreen['moss-notes:mire-walk']).toBe('off');
     expect(onScreen).toEqual(setting.choices);
-    expect(campaignChoices({ ...setting, choices: undefined })).toEqual(setting.choices);
   });
 
   // Purpose (C4): one pack's own option's choice reads from the settled choices: the zine's and Moss Notes' options of

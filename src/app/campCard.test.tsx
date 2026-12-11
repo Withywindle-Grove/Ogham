@@ -18,7 +18,7 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampCard } from './CampCard.tsx';
 import { WatchesStep } from './CampNight.tsx';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries, type FixtureEntry } from '../testing/settingFixture.ts';
 import { campInfo, type CampInfo } from './campView.ts';
 
 vi.mock('./services.ts', async () => {
@@ -55,11 +55,15 @@ const rules = {
 const exploration = readExploration([rules]);
 const mode = exploration.modes[0]!;
 const units = campaignUnits(null, [rules]);
-const setting = {
-  rulesSets: [rules],
-  all: [{ kind: 'lightType', packEntryId: 'reed-fire', data: { id: 'reed-fire', name: 'Reed fire', duration: 2, unit: 'hour', fuelItemId: 'bog-wood' } }],
-  items: [{ kind: 'item', packEntryId: 'eel', data: { id: 'eel', name: 'Eel', food: 'fresh' } }],
-} as unknown as CampaignSetting;
+/** The campaign's setting with this rules set: a reed fire for light and an eel to eat, and any other entries. */
+const settingOf = (rulesSet: Record<string, unknown>, more: FixtureEntry[] = []) =>
+  settingOfEntries([
+    entryOf('rulesSet', rulesSet),
+    entryOf('lightType', { id: 'reed-fire', name: 'Reed fire', duration: 2, unit: 'hour', fuelItemId: 'bog-wood' }),
+    entryOf('item', { id: 'eel', name: 'Eel', food: 'fresh' }),
+    ...more,
+  ]);
+const setting = settingOf(rules);
 
 const player: CurrentUser = { id: 'sam', roles: { camp: 'player' } };
 const gmUser: CurrentUser = { id: 'gm', roles: { camp: 'gm' } };
@@ -164,7 +168,7 @@ const nightExploration = readExploration([nightRules]);
 
 function showNight(entries: CampEntry[] = [], user: CurrentUser = player, forcedMarch = false, from: () => unknown = table) {
   const db = { rpc, from } as unknown as Db;
-  const info = campInfo({ setting: { ...setting, rulesSets: [nightRules] } as CampaignSetting, mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: user === gmUser })!;
+  const info = campInfo({ setting: settingOf(nightRules), mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: user === gmUser })!;
   const hurt = members.map((m) => ({ ...m, hpCurrent: 3, hpMax: 8 }));
   return render(
     <ToastHost>
@@ -304,7 +308,7 @@ describe('the Watches step and a class with minor spells only (#717)', () => {
   ];
   const fourWatches = { watchMinutes: 120, minutes: 480, watches: 4, startsAt: 18 * 60, dayMinutes: 1440 };
   async function step(classOf: Record<string, string>, watches: string[][], order: string[], onSet: (next: string[][] | 'full') => void = () => undefined) {
-    const info = campInfo({ setting: { ...setting, rulesSets: [nightRules], all: [...setting.all, ...classes] } as unknown as CampaignSetting, mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: false })!;
+    const info = campInfo({ setting: settingOf(nightRules, classes), mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: false })!;
     const rows = Object.entries(classOf).map(([id, classRef]) => ({ id, classes: [{ classRef }] }));
     const db = { from: () => ({ select: () => ({ in: async () => ({ data: rows, error: null }) }) }) } as unknown as Db;
     const casters = await loadCasters(db, five.map((m) => m.id), info.casterClasses);
@@ -456,7 +460,7 @@ describe("a good rest's heal with no HP maximum (FX3-13)", () => {
       return chain;
     };
     const db = { rpc, from: healing } as unknown as Db;
-    const info = campInfo({ setting: { ...setting, rulesSets: [nightRules] } as CampaignSetting, mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: false })!;
+    const info = campInfo({ setting: settingOf(nightRules), mode: nightExploration.modes[0]!, modes: nightExploration.modes, units, choices: {}, gm: false })!;
     const noMax = members.map((m) => ({ ...m, hpCurrent: 4, hpMax: null }));
     render(
       <ToastHost>

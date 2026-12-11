@@ -304,14 +304,25 @@ export async function loadReadablePlaceEntry(db: Db, packId: string, entryId: st
 }
 
 /**
- * Each place's one line, by its pack id, for the GM's "Spots here" (dec-7 piece 5b, page 11 frame 8): the entry's
- * `identity` as the pack writes it, a link's marks read as their words. Only the places that have one; an empty map
- * when they can't be read (the rows then show their names alone).
+ * A read of the pack that failed (#969, #905's left-over lines): said so, never read as "nothing", so a slow link is
+ * not mistaken for an empty place. The GM's place page shows the warning line with Try again.
  */
-export async function loadPlaceLines(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, string>> {
+export type CouldNotRead = { kind: 'couldNotRead' };
+const COULD_NOT_READ: CouldNotRead = { kind: 'couldNotRead' };
+/** Whether a loader's answer is a read that failed. */
+export const couldNotRead = (answer: unknown): answer is CouldNotRead => !!answer && typeof answer === 'object' && (answer as { kind?: unknown }).kind === 'couldNotRead';
+
+/**
+ * Each place's one line, by its pack id, for the GM's "Spots here" (dec-7 piece 5b, page 11 frame 8): the entry's
+ * `identity` as the pack writes it, a link's marks read as their words. Only the places that have one; "could not
+ * read" when they can't be read (the rows then show their names alone, and the page says so).
+ */
+export async function loadPlaceLines(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, string> | CouldNotRead> {
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
-  for (const row of rowsOf(await readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: ids, fields: ['identity'], hidden: true })) ?? []) {
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: ids, fields: ['identity'], hidden: true }));
+  if (!rows) return COULD_NOT_READ;
+  for (const row of rows) {
     const line = plainLinks(text(row.data.identity).trim());
     if (line) out.set(row.packEntryId, line);
   }
@@ -320,22 +331,28 @@ export async function loadPlaceLines(db: Db, packId: string, ids: readonly strin
 
 /**
  * A pack's tables by id, read for the place panel (December piece 2c: a place's `tableIds` and the tables its text
- * links to). Only the ones the pack has; an empty map when none could be read (the panel says so).
+ * links to). Only the ones the pack has; "could not read" when they can't be read (the panel says so).
  */
-export async function loadPackTables(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, ReadTable>> {
+export async function loadPackTables(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, ReadTable> | CouldNotRead> {
   const out = new Map<string, ReadTable>();
   if (ids.length === 0) return out;
-  for (const row of rowsOf(await readEntries(db, { packIds: [packId], kinds: ['table'], entryIds: ids, hidden: true })) ?? []) {
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['table'], entryIds: ids, hidden: true }));
+  if (!rows) return COULD_NOT_READ;
+  for (const row of rows) {
     const table = readTable(row.packEntryId, text(row.name), row.data);
     if (table) out.set(row.packEntryId, table);
   }
   return out;
 }
 
-/** A stat block's name in a pack (the watch's "In a fight"); '' when it isn't there (its id is never shown). */
-export async function loadStatBlockName(db: Db, packId: string, id: string): Promise<string> {
+/**
+ * A stat block's name in a pack (the watch's "In a fight"); '' when it isn't there (its id is never shown); "could not
+ * read" when it can't be read.
+ */
+export async function loadStatBlockName(db: Db, packId: string, id: string): Promise<string | CouldNotRead> {
   if (!id) return '';
   const found = await readEntry(db, { packId, kind: 'statBlock', entryId: id, fields: [] });
+  if (found.kind === 'couldNotRead') return COULD_NOT_READ;
   return found.kind === 'found' ? text(found.row.name) : '';
 }
 
