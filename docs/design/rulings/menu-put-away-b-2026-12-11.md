@@ -22,7 +22,8 @@ Issue: #1127. Replaces the tabs-in-the-top-bar design of the same evening (mpa-1
 3. Card, 23:02 UTC: tabs stay in the bar too; corrected in words 23:03 UTC: "Only inside hamburger".
 4. Francis, 23:02 UTC: "Shift the icons on the right to the left menu and give them words, except messages." 23:03 UTC: "messages on right hamburger and notices on left".
 5. Francis, 23:06 UTC: "Remove duration from statuses - the keep words and the ring tells duration. Tapping provides full details."
-6. Standing rule (11 Dec): "Party", not "Company", in the menu.
+6. Card, 23:38 UTC: a notice with a one-tap action stays in the head while it has the action (mpd-8).
+7. Standing rule (11 Dec): "Party", not "Company", in the menu.
 
 ## Ruled
 
@@ -35,6 +36,7 @@ Issue: #1127. Replaces the tabs-in-the-top-bar design of the same evening (mpa-1
 | mpd-5 | The drawer says **Party** and **Parties** (today's Company, Companies). | standing rule, 11 Dec; 89-D6 |
 | mpd-6 | A sub-screen (a back link to its parent: "‹ Players", the Party stash, the full sheet) keeps its top row as built; ≡ shows only at a campaign's top level, as on the phone. | the phone's Drawer row; Claude |
 | mpd-7 | The GM's rename and sigil: the campaign's name in the bar's middle is the tap (with its sigil before it when it has a picture), named "Rename <campaign> and change its sigil". A retired campaign's mark (lock and "Retired", its pop-up with Bring back, mn-2) stands in the bar's left group after Notices. | Francis, card, 23:18 UTC ("Tap the name in the bar"); the Retired mark's place carried from mpa-5; not drawn |
+| mpd-8 | A notice that holds a one-tap action ("No light" with its Light button) shows in the player's head as a strip beside the statuses, only while it has that action; the strip wraps and never runs under the rings. Every other notice is only behind the bar's Notices. The bar's badge counts it too. | Francis, card, 23:38 UTC ("In the head, only while it has an action"); not drawn |
 | mpa-6 | Stands: at 1024 the hit points tile takes 60% of its row. | `menu-put-away-a-2026-12-11.md` |
 
 **Retires** (with mpa's list): the landscape column, B15's fold, lr-4's `DividerHandle`, mn-1's `useNavCollapsed` and its key, the folded sigil, the upright tablet's tab row, and the top-row Log, Reference and ⋯ at a tablet's and PC's campaign top level.
