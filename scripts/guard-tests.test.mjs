@@ -166,7 +166,9 @@ describe('the fix-branch test guard: everything else is blocked, with the ruled 
     expect(message).toMatch(/fix-undo-stack/);
     expect(message).toMatch(/marked `it\.fails` \/ `test\.fails`/);
     expect(message).toMatch(/the fix removes `\.fails` and changes nothing else in that test/);
-    expect(message).toMatch(/say so to Francis or use a non-fix branch/);
+    // Dungeon turn retro, finding 5: the message ends at the driver and offers no other branch.
+    expect(message.trimEnd().endsWith('Stop and report to the driver, who names the branch.')).toBe(true);
+    expect(message).not.toMatch(/non-fix branch/);
   });
 
   it('blocks adding a test that is not marked .fails', () => {
