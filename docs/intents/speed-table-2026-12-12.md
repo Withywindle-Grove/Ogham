@@ -38,4 +38,4 @@ The device holds the campaign. Screens draw from the device's copy and never wai
 - ⚑ What must be on `main` for the game of 20 December.
 
 ## Links (filled in later)
-Plan: grimoire-notes `scratch/speed-next/plan-2026-12-12.md` · Ruling: — · Spec: — · Pull request: —
+Plan: grimoire-notes `scratch/speed-next/plan-2026-12-12.md` · Ruling: [`speed-table-a-2026-12-12.md`](../design/rulings/speed-table-a-2026-12-12.md) · Spec: — · Pull request: —
