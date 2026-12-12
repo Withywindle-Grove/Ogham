@@ -741,26 +741,26 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
 
   // Purpose (A): a patch naming a secret condition by an old id its gmOnly list keeps apart still reaches it, so no
   // player reads the patch.
-  it.fails('no player reads a patch naming an old id the secret condition keeps apart', async () => {
+  it('no player reads a patch naming an old id the secret condition keeps apart', async () => {
     expect(await patchesOf(world.playerA)).not.toContain('grey-mist');
   });
 
   // Purpose (B): an old id written with spaces round it is the same old id, as the app reads it (replaces.ts trims
   // each), so no player reads a patch naming it.
-  it.fails('no player reads a patch naming an old id the secret condition lists with spaces round it', async () => {
+  it('no player reads a patch naming an old id the secret condition lists with spaces round it', async () => {
     expect(await patchesOf(world.playerA)).not.toContain('reed-ghost');
   });
 
   // Purpose (private.condition_whole_in, one reading): a status put on by an old id the secret condition keeps apart is
   // put on as the secret it is, never refused.
-  it.fails('a status by an old id the secret condition keeps apart is put on as the secret it is', async () => {
+  it('a status by an old id the secret condition keeps apart is put on as the secret it is', async () => {
     const [made] = await ok(putOnBy('grey-mist', BOG_MIST));
     expect(made).toMatchObject({ name: 'Damp', conditionId: null });
     expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'bog-mist', name: 'Bog mist', players_name: 'Damp' });
   });
 
   // Purpose (as above): a status put on by an old id listed with spaces round it is put on as the secret it is.
-  it.fails('a status by an old id listed with spaces round it is put on as the secret it is', async () => {
+  it('a status by an old id listed with spaces round it is put on as the secret it is', async () => {
     const [made] = await ok(putOnBy('reed-ghost', REED_HAUNT));
     expect(made).toMatchObject({ name: 'Wary', conditionId: null });
     expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'reed-haunt', name: 'Reed haunt', players_name: 'Wary' });

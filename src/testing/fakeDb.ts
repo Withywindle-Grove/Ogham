@@ -6386,16 +6386,16 @@ function patchTargetsIn(tables: FakeWorld['tables'], packId: unknown, counts: (c
     tables.library_entries.some((e) => e.kind === 'item' && e.pack_entry_id === id && tables.campaign_packs.some((cp) => cp.campaign_id === campaignId && cp.pack_id === e.pack_id));
   const alongside = packsOf(() => true);
   const hiddenOf = (entry: Row) => (tables.library_entry_secrets.find((s) => s.id === entry.id)?.data ?? {}) as Row;
-  // Like private.patch_hides_target_field (…_kpg_patch_old_id_per_pack.sql): an id reaches the entry that has it, and
+  // Like private.patch_hides_target_field (…_kpg_old_id_whole_entry.sql): an id reaches the entry that has it, and
   // every entry whose `replaces` lists it, unless that entry's own pack still holds an entry of the kind with the id
-  // (tested pack by pack, never over every pack alongside; two claimants are both reached).
-  const reaches = (e: Row, kind: string, ids: string[]) =>
-    ids.length === 0 ||
-    ids.includes(String(e.pack_entry_id)) ||
-    ids.some((id) => {
-      const was = (e.data as Row | null)?.replaces;
-      return Array.isArray(was) && was.includes(id) && !tables.library_entries.some((o) => o.pack_id === e.pack_id && o.kind === kind && o.pack_entry_id === id && o.removed !== true);
-    });
+  // (tested pack by pack, never over every pack alongside; two claimants are both reached). `replaces` is read from the
+  // whole entry (its hidden part too), each old id trimmed, as private.replaces_of.
+  const reaches = (e: Row, kind: string, ids: string[]) => {
+    if (ids.length === 0 || ids.includes(String(e.pack_entry_id))) return true;
+    const was = { ...((e.data ?? {}) as Row), ...hiddenOf(e) }.replaces;
+    const old = Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map((r) => r.trim()) : [];
+    return ids.some((id) => old.includes(id) && !tables.library_entries.some((o) => o.pack_id === e.pack_id && o.kind === kind && o.pack_entry_id === id && o.removed !== true));
+  };
   return {
     itemReadable: (id) => counted.length > 0 && counted.every((campaignId) => hasItem(campaignId, id)),
     hiddenKeys: (match) =>

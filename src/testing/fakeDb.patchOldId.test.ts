@@ -73,7 +73,7 @@ describe('a patch by a secret condition’s old id, in the stand-in', () => {
 
   // Purpose (local review 3 of PR 1062, Important 1): a secret condition whose gmOnly list keeps its `replaces` apart is
   // still reached by a patch naming its old id, so no player reads the patch.
-  it.fails('a patch by an old id the secret condition keeps apart (gmOnly lists replaces) is the GM’s', async () => {
+  it('a patch by an old id the secret condition keeps apart (gmOnly lists replaces) is the GM’s', async () => {
     const { world, wharf, sam, attach, patchesRead } = table();
     world.tables.library_entries.push({ id: 'entry-bog-mist', pack_id: 'pack-chills', kind: 'condition', pack_entry_id: 'bog-mist', name: 'Damp', data: { id: 'bog-mist', appearsAs: 'Damp' } });
     world.tables.library_entry_secrets.push({ id: 'entry-bog-mist', pack_id: 'pack-chills', data: { name: 'Bog mist', replaces: ['grey-mist'], gmOnly: ['name', 'replaces'] } });
@@ -84,7 +84,7 @@ describe('a patch by a secret condition’s old id, in the stand-in', () => {
 
   // Purpose (local review 3 of PR 1062, Important 1): an old id written with spaces round it is the same old id, as the
   // app reads it (src/modules/library/replaces.ts trims each), so a patch naming it is the GM's.
-  it.fails('a patch by an old id the secret condition lists with spaces round it is the GM’s', async () => {
+  it('a patch by an old id the secret condition lists with spaces round it is the GM’s', async () => {
     const { world, wharf, sam, attach, patchesRead } = table();
     secretCondition(world, 'pack-chills', 'reed-haunt', [' reed-ghost ']);
     patch(world, 'pack-chills', 'ghost-mark', ['reed-ghost']);
