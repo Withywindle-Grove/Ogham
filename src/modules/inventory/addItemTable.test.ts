@@ -1,0 +1,200 @@
+// Add item's readers (spec pack-tab-lists-and-rules, The readers: Add item's table, the places an added thing can go;
+// seam A; ticket LR-2 #1023). Purposes, in plain words:
+//   Add item's table lists every attached pack's items that match, one row an item, the lowest pack first and the
+//   homebrew last (85-C1: Setting, Zine, Homebrew), each with its pack's short name, its cost as words, its weight.
+//   "You have N" counts what the character has of that item: every approved line of it, a stack by its number; a
+//   line waiting for the GM counts for nothing.
+//   The search, the packs ticked and the type each narrow the table; an item an option switches off is never listed.
+//   The type group lists the types the items have, in the setting's itemCategories order.
+//   The places for an added thing: At hand, Carried loose, Worn for a worn slot, each container whose kind takes it;
+//   a full container stays listed and says it is full.
+//   The place chosen first (B5): the first container whose `holds` names the item's type, else Worn for an armour or
+//   worn slot, else Carried loose.
+// Invented packs, items, coins and numbers only (hard rule 2).
+import { describe, expect, it } from 'vitest';
+import type { InventoryLine } from './inventory.ts';
+import type { ResolvedEntry } from '../library/stack.ts';
+import { addItemRows, addItemTypes, addPlaces, type AddItemPack } from './addItemTable.ts';
+
+const packs: AddItemPack[] = [
+  { packId: 'pack-homebrew', shortName: 'Homebrew', priority: 1, kind: 'homebrew' },
+  { packId: 'pack-zine', shortName: 'Zine', priority: 2, kind: 'supplement' },
+  { packId: 'pack-setting', shortName: 'Setting', priority: 1, kind: 'setting' },
+];
+
+const item = (packId: string, id: string, name: string, data: Record<string, unknown> = {}, extra: Partial<ResolvedEntry> = {}): ResolvedEntry => ({
+  kind: 'item',
+  packEntryId: id,
+  name,
+  data: { category: 'gear', ...data },
+  packId,
+  entryId: `entry-${id}`,
+  alsoIn: [],
+  preferred: false,
+  ...extra,
+});
+
+const items: ResolvedEntry[] = [
+  item('pack-homebrew', 'paper-lantern', 'Paper lantern', { blurb: 'Lights a room; tears', value: { sh: 2 } }),
+  item('pack-setting', 'storm-lantern', 'Storm lantern', { blurb: 'Hooded; burns oil', value: { cr: 10 }, weightCoin: 30 }),
+  item('pack-zine', 'beam-lantern', 'Beam lantern', { value: { cr: 14 }, weightCoin: 35 }),
+  item('pack-setting', 'reed-arrows', 'Reed arrows', { category: 'ammunition', weightCoin: 1 }),
+  item('pack-setting', 'eel-spear', 'Eel spear', { category: 'weapon', weightCoin: 40 }),
+  item('pack-zine', 'mire-lamp', 'Mire lamp', { category: 'gear' }, { optionOff: 'reed-option' }),
+];
+
+const setting = {
+  itemCategories: new Map([
+    ['weapon', { name: 'Weapons', order: 0 }],
+    ['ammunition', { name: 'Ammunition', order: 1 }],
+    ['gear', { name: 'Gear', order: 2 }],
+  ]),
+  rulesSets: [{ currency: [{ key: 'cr', label: 'crowns', valueInBase: 10 }, { key: 'sh', label: 'shells', valueInBase: 1 }] }],
+};
+
+let next = 0;
+const line = (name: string, extra: Partial<InventoryLine> = {}): InventoryLine => ({
+  id: `line-${++next}`,
+  campaignId: 'campaign-reedmouth',
+  actorId: 'actor-wren',
+  locationId: null,
+  libraryEntryId: null,
+  name,
+  category: 'gear',
+  weightCoin: null,
+  slots: null,
+  stack: 1,
+  qty: 1,
+  containerLineId: null,
+  version: 1,
+  equipped: false,
+  howGot: 'found',
+  cost: '',
+  notes: '',
+  details: {},
+  sourcePackId: null,
+  sourceEntryId: null,
+  chargesLeft: null,
+  chargesHidden: false,
+  chargesUsed: 0,
+  spentShown: false,
+  pinned: false,
+  atHandHidden: false,
+  approval: 'approved',
+  perUnits: 1,
+  baseArmourId: null,
+  ...extra,
+});
+
+const all = { search: '', packs: null, type: null };
+
+describe('Add item’s table', () => {
+  // Purpose: three invented packs give one row an item, the lowest pack first and the homebrew last, each with its
+  // pack's short name, its cost in the setting's coins, its weight and its words.
+  it('lists every pack’s items in pack order with their pack names', () => {
+    const rows = addItemRows(items, packs, { ...all, search: 'lantern' }, [], setting);
+    expect(rows.map((r) => [r.name, r.pack])).toEqual([
+      ['Storm lantern', 'Setting'],
+      ['Beam lantern', 'Zine'],
+      ['Paper lantern', 'Homebrew'],
+    ]);
+    expect(rows[0]).toMatchObject({ cost: '10 crowns', weightCoin: 30, words: 'Hooded; burns oil', type: 'gear' });
+    expect(rows[2]).toMatchObject({ cost: '2 shells', weightCoin: null, words: 'Lights a room; tears' });
+  });
+
+  // Purpose: inside one pack the rows go by the setting's type order, then by name.
+  it('orders one pack’s rows by type, then name', () => {
+    const rows = addItemRows(items, packs, { ...all, packs: new Set(['pack-setting']) }, [], setting);
+    expect(rows.map((r) => r.name)).toEqual(['Eel spear', 'Reed arrows', 'Storm lantern']);
+  });
+
+  // Purpose: "You have N" counts the character's approved lines of the item, by any id it went by, a stack by its
+  // number; a line waiting for the GM and a line of another item count for nothing.
+  it('counts what the character has of each item', () => {
+    const lines = [
+      line('Storm lantern', { sourceEntryId: 'storm-lantern' }),
+      line('Reed arrows', { sourceEntryId: 'reed-arrows', qty: 18 }),
+      line('Reed arrows', { libraryEntryId: 'entry-reed-arrows', qty: 4 }),
+      line('Beam lantern', { sourceEntryId: 'beam-lantern', approval: 'pending' }),
+      line('Old spear', { sourceEntryId: 'old-eel-spear' }),
+    ];
+    const renamed = items.map((e) => (e.packEntryId === 'eel-spear' ? { ...e, data: { ...e.data, replaces: ['old-eel-spear'] } } : e));
+    const have = Object.fromEntries(addItemRows(renamed, packs, all, lines, setting).map((r) => [r.name, r.youHave]));
+    expect(have).toEqual({ 'Storm lantern': 1, 'Reed arrows': 22, 'Beam lantern': 0, 'Paper lantern': 0, 'Eel spear': 1 });
+  });
+
+  // Purpose: the search (any case), the packs ticked and the type each narrow the table; an item switched off by an
+  // option is never listed.
+  it('narrows by search, packs and type, and leaves out what is off', () => {
+    expect(addItemRows(items, packs, { ...all, search: 'LANTERN', packs: new Set(['pack-zine', 'pack-homebrew']) }, [], setting).map((r) => r.name)).toEqual([
+      'Beam lantern',
+      'Paper lantern',
+    ]);
+    expect(addItemRows(items, packs, { ...all, type: 'ammunition' }, [], setting).map((r) => r.name)).toEqual(['Reed arrows']);
+    expect(addItemRows(items, packs, { ...all, search: 'lamp' }, [], setting)).toEqual([]);
+    expect(addItemRows(items, packs, { ...all, packs: new Set() }, [], setting)).toEqual([]);
+  });
+
+  // Purpose: the type group lists the types the listed items have, in the setting's order, an unnamed one tidied.
+  it('lists the types in the setting’s order', () => {
+    const more = [...items, item('pack-zine', 'reed-flute', 'Reed flute', { category: 'reed-craft' })];
+    expect(addItemTypes(more, setting.itemCategories)).toEqual([
+      { id: 'weapon', name: 'Weapons' },
+      { id: 'ammunition', name: 'Ammunition' },
+      { id: 'gear', name: 'Gear' },
+      { id: 'reed-craft', name: 'Reed craft' },
+    ]);
+  });
+});
+
+describe('the places an added thing can go', () => {
+  const backpack = line('Backpack', { details: { container: { capacityCoin: 400 } } });
+  const quiver = line('Quiver', { details: { container: { capacityCount: 24, holds: ['ammunition'] } } });
+  const scrollCase = line('Scroll case', { details: { container: { capacityCount: 2, holds: ['scroll'] } } });
+
+  // Purpose: At hand, Carried loose, Worn for a worn thing, then each container whose kind takes it, in pack order.
+  it('lists the places, a container of the wrong kind left out', () => {
+    const { places } = addPlaces({ category: 'gear', slot: 'worn' }, [backpack, quiver, scrollCase], 'coin');
+    expect(places.map((p) => p.kind === 'container' ? p.line?.name : p.kind)).toEqual(['atHand', 'carried', 'worn', 'Backpack']);
+    expect(places[0]).toMatchObject({ pinned: true, equipped: false, containerLineId: null });
+    expect(places[2]).toMatchObject({ pinned: false, equipped: true, containerLineId: null });
+    expect(places[3]).toMatchObject({ containerLineId: backpack.id, full: false });
+  });
+
+  // Purpose: an item with no worn slot has no Worn place; a full container stays listed, marked full.
+  it('keeps a full container, marked full', () => {
+    const arrows = line('Reed arrows', { category: 'ammunition', qty: 24, containerLineId: quiver.id });
+    const { places } = addPlaces({ category: 'ammunition', slot: '' }, [backpack, quiver, arrows], 'coin');
+    expect(places.map((p) => p.kind === 'container' ? `${p.line?.name}${p.full ? ' (full)' : ''}` : p.kind)).toEqual(['atHand', 'carried', 'Backpack', 'Quiver (full)']);
+  });
+
+  // Purpose: B5: the first container whose `holds` takes the type comes first (arrows to the quiver).
+  it('starts on the container made for the type', () => {
+    const { first } = addPlaces({ category: 'ammunition', slot: '' }, [backpack, quiver], 'coin');
+    expect(first).toMatchObject({ kind: 'container', containerLineId: quiver.id });
+  });
+
+  // Purpose: B5: with no container made for it, an armour or worn thing starts on Worn; anything else on Carried loose
+  // (a backpack that takes anything is not chosen first); a full container made for the type is passed over.
+  it('starts on Worn, else Carried loose', () => {
+    expect(addPlaces({ category: 'armour', slot: 'armour' }, [backpack, quiver], 'coin').first.kind).toBe('worn');
+    expect(addPlaces({ category: 'gear', slot: 'hand' }, [backpack, quiver], 'coin').first.kind).toBe('carried');
+    const arrows = line('Reed arrows', { category: 'ammunition', qty: 24, containerLineId: quiver.id });
+    expect(addPlaces({ category: 'ammunition', slot: '' }, [backpack, quiver, arrows], 'coin').first.kind).toBe('carried');
+  });
+
+  // Purpose: a backpack with no room left by weight is full; a container waiting for the GM is no place.
+  it('reads a full backpack by weight, and leaves out a waiting container', () => {
+    const anvil = line('Anvil', { weightCoin: 400, containerLineId: backpack.id });
+    const waiting = line('Reed basket', { approval: 'pending', details: { container: { capacityCoin: 50 } } });
+    const { places } = addPlaces({ category: 'gear', slot: '' }, [backpack, anvil, waiting], 'coin');
+    expect(places.filter((p) => p.kind === 'container').map((p) => [p.line?.name, p.full])).toEqual([['Backpack', true]]);
+  });
+
+  // Purpose: for the Party stash (no character) there is no At hand and no Worn: Carried loose and the containers.
+  it('gives the Party stash only Carried loose and its containers', () => {
+    const { places, first } = addPlaces({ category: 'armour', slot: 'armour' }, [backpack], 'coin', { character: false });
+    expect(places.map((p) => p.kind)).toEqual(['carried', 'container']);
+    expect(first.kind).toBe('carried');
+  });
+});

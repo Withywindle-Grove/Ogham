@@ -96,7 +96,7 @@ export function qualityLine(quality: string, rulesSets: readonly Record<string, 
  * The item's qualities, each once: its own `qualities`, its weapon's and its armour's, its `weaponTags` and "Two-handed"
  * for `hands: 2`; one first word with figures stands for the bare word ("Missile (30/60/90)" and "Missile").
  */
-function qualitiesOf(data: Record<string, unknown>): string[] {
+export function qualitiesOf(data: Record<string, unknown>): string[] {
   const weapon = isRecord(data.weapon) ? data.weapon : {};
   const armour = isRecord(data.armour) ? data.armour : {};
   const all = [...words(data.qualities), ...words(weapon.qualities), ...words(armour.qualities), ...words(data.weaponTags), ...(data.hands === 2 ? ['Two-handed'] : [])];
@@ -125,16 +125,25 @@ function kindOf(category: string, data: Record<string, unknown>, rulesSets: read
   return 'gear';
 }
 
-/** The pack's own labelled figures (`fields`, "Burns": "4 turns a refill of oil") and powers (`properties`), as written. */
-function ownLines(data: Record<string, unknown>, hidden: ReadonlySet<string>): Line[] {
+/** The fields the pack keeps off a player's view of the item (`gmOnly`), as every reader here reads them. */
+export const hiddenFields = (data: Record<string, unknown>): Set<string> => new Set(Array.isArray(data.gmOnly) ? data.gmOnly.map(String) : []);
+
+/** The pack's own labelled figures (`fields`, "Burns": "4 turns a refill of oil"), as written: the lists' own columns. */
+export function ownFigures(data: Record<string, unknown>, hidden: ReadonlySet<string> = hiddenFields(data)): Line[] {
   const fields = isRecord(data.fields) && !hidden.has('fields') ? data.fields : {};
-  const fieldLines = Object.entries(fields).flatMap(([label, value]): Line[] =>
+  return Object.entries(fields).flatMap(([label, value]): Line[] =>
     hidden.has(label) ? [] : typeof value === 'string' && value.trim() ? [{ label, value: value.trim() }] : typeof value === 'number' ? [{ label, value: String(value) }] : [],
   );
-  const properties = Array.isArray(data.properties) && !hidden.has('properties') ? data.properties.filter(isRecord) : [];
-  const propertyLines = properties.flatMap((p): Line[] => (text(p.name) ? [text(p.note) ? { label: text(p.name), value: text(p.note) } : { label: text(p.name) }] : []));
-  return [...fieldLines, ...propertyLines];
 }
+
+/** The pack's powers (`properties`), as written. */
+export function ownPowers(data: Record<string, unknown>, hidden: ReadonlySet<string> = hiddenFields(data)): Line[] {
+  const properties = Array.isArray(data.properties) && !hidden.has('properties') ? data.properties.filter(isRecord) : [];
+  return properties.flatMap((p): Line[] => (text(p.name) ? [text(p.note) ? { label: text(p.name), value: text(p.note) } : { label: text(p.name) }] : []));
+}
+
+/** The pack's own figures and powers, as written. */
+const ownLines = (data: Record<string, unknown>, hidden: ReadonlySet<string>): Line[] => [...ownFigures(data, hidden), ...ownPowers(data, hidden)];
 
 /** The weapon's damage: a rule's every-weapon die and why, else its own, else its first mode's. */
 function damageOf(weapon: Record<string, unknown>, rule: DamageRule | null): string {
@@ -171,7 +180,7 @@ export function itemFields(item: { name: string; data: Record<string, unknown> }
   const d = item.data;
   const category = text(d.category) || text(options.category);
   const kind = kindOf(category, d, rulesSets);
-  const hidden = new Set(Array.isArray(d.gmOnly) ? d.gmOnly.map(String) : []);
+  const hidden = hiddenFields(d);
   const paragraphs = [text(d.description) || text(d.blurb), text(d.notes)].filter(Boolean);
   const categoryText = options.categoryWord?.trim() || (category ? categoryWord(category, rulesSets) : '');
   const weapon = isRecord(d.weapon) ? d.weapon : null;

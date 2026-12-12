@@ -270,6 +270,9 @@ export function describeEntry(
   const ctx: Ctx = { nameOf, level, item };
   const data = entry.data;
   const hidden = new Set(!gm && Array.isArray(data.gmOnly) ? data.gmOnly.map(String) : []);
+  // A rules set's GM reference panels reach a player's device since LR-10 (#1054, G-247), for the equipment chapter;
+  // no approved mockup lays them out among a rules set's lines, so a player's list shows none (⚑ to Design).
+  if (!gm && entry.kind === 'rulesSet') hidden.add('gmReference');
   const notes = ['description', 'notes'].map((key) => data[key]).filter((value): value is string => typeof value === 'string' && value.trim() !== '');
   const shown =
     entry.kind === 'statBlock'
