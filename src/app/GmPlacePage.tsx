@@ -201,7 +201,9 @@ function spotsOf(places: readonly PackPlace[], of: PackPlace): PackPlace[] {
   return [...byKey(inside.filter((p) => !numbered(p))), ...inside.filter(numbered)];
 }
 
-const NO_FACTS: PlaceFacts = { identity: '', facts: [], sections: [], tableIds: [], watch: null, text: null };
+/** The rules button's name in a dungeon, as frame 82-1 writes it (Francis, sitting C of PR 973, 12 Dec). */
+const AREA_RULES = 'Area Rules'; // words: names
+const NO_FACTS: PlaceFacts ={ identity: '', facts: [], sections: [], tableIds: [], watch: null, text: null };
 
 /**
  * The pop-up a tap on an eye (or on any change to the place) opens while reading ahead (the driver's ruling "A",
@@ -719,7 +721,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       </button>
       <button type="button" className="button-secondary" onClick={() => setRulesOpen(true)}>
         <Icon name="scales" size={20} />
-        Rules
+        {/* In a dungeon the frame's name (82-1; sitting C of PR 973, 12 Dec); elsewhere the built one. */}
+        {inDungeon ? AREA_RULES : 'Rules'}
       </button>
       {meetInGroup}
     </div>

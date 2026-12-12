@@ -2,7 +2,7 @@
 // the layout page's invented harbour (`?as=gm&placePage=spot&session=running&check=none&dungeon=1`, `&dungeon=long` for a room
 // named in 45 letters; src/testing/layoutHarness.tsx). What it checks, in plain words:
 //   1. The card: the encounter check ("Every 2 turns", "Next on turn …, 1 on d8" with the d8's glyph) beside the turn
-//      ("Dungeon, turn 1", the distance, Familiar ground), then Knowledge and Rules, Start encounter naming the room's
+//      ("Dungeon, turn 1", the distance, Familiar ground), then Knowledge and Area Rules, Start encounter naming the room's
 //      creature ("Start encounter: Bog lurker ×3"), Hidden here, then "From the book" with "Read aloud." and the words.
 //   2. The right column (two columns): the map first where there is one, then Player Actions beside Waiting for you,
 //      their tops level; the marching order across ("Front → Rear").
@@ -56,6 +56,8 @@ for (const size of SIZES) {
         // The turn's distance from the setting's speed, and the Familiar ground switch (82-1; review of #973, Important 2).
         await expect(turn).toContainText('120 ft a turn');
         await expect(turn.getByRole('switch', { name: 'Familiar ground' })).toBeVisible();
+        // The rules button reads as 82-1 writes it (sitting C of PR 973, 12 Dec).
+        await expect(card.getByRole('button', { name: 'Area Rules' })).toBeVisible(); // words: names
         const book = card.locator('.dungeon-book');
         await expect(book).toContainText('Read aloud.');
         await expect(book).toContainText('The corridor runs east from the gate hall.');
