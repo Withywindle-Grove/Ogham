@@ -1,6 +1,7 @@
 // Small shared parts from the component inventory (docs/06 "Components"; conventions ruled 2026-10-25). Each is
 // built once here and composed by screens; the gallery (gallery.html) shows every one in every state.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useTabState } from './tabShown.ts';
 import { flushSync } from 'react-dom';
 import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
@@ -459,7 +460,8 @@ export function TraitChips({
   onOpen: (key: string) => void;
   fold?: number;
 }) {
-  const [all, setAll] = useState<string[]>([]);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [all, setAll] = useTabState<string[]>(() => []);
   return (
     <div className="trait-chips">
       {groups.map((group) => {
@@ -1834,7 +1836,8 @@ export function SpellLevel({
   onOpen: (key: string) => void;
   onCast: (key: string) => void;
 }) {
-  const [unfolded, setUnfolded] = useState(false);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [unfolded, setUnfolded] = useTabState(false);
   const all = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
   const folded = fold !== undefined && !unfolded && all.length > fold;
   const ordered = folded ? all.slice(0, fold) : all;
@@ -2092,6 +2095,7 @@ export function StackedButton({
   submit = false,
   pressed,
   wide = false,
+  beside = false,
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
@@ -2117,8 +2121,15 @@ export function StackedButton({
    * of its own (Start encounter on the GM's "An encounter" card).
    */
   wide?: boolean;
+  /**
+   * Variant **beside** (Francis, sitting C of the look of the app, 11 Dec 2026; the button group's shape, la-4): one
+   * button with its icon at the left of its word, on one line, still 44 px high and 88 px wide. Built for the Player
+   * tab's Attack, the weapon in hand's mode button (the pair in a StackedGroup) and the light's Refill; the app's other
+   * stacked buttons follow in #1130.
+   */
+  beside?: boolean;
 }) {
-  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', className].filter(Boolean).join(' ');
+  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
   return (
     <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} onClick={onClick}>
       <Icon name={icon ?? GENERIC_MARK} size={24} />

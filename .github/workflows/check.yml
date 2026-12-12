@@ -105,8 +105,10 @@ jobs:
   # A spec's pull request with the "ready" label needs the local review's comment (retro of the encounter steps loop,
   # finding 2: the review and the loop's notes stayed in the build thread's container, and the rule in driver.md did
   # not hold). It fails unless one comment holds `<!-- local-review -->`, a `Reviewed: <sha>` line and a `Notes:
-  # grimoire-notes <branch> scratch/<loop>/review.md` line (scripts/review-covers.mjs --local-review). A comment posted
-  # after the label: re-run this job.
+  # grimoire-notes <branch> scratch/<loop>/review.md` line (scripts/review-covers.mjs --local-review). It also fails when
+  # the newest automatic review comment says the review didn't run, unless the pull request's text holds the line
+  # `Automatic review: not run, Francis said go (<date>)` (retro of the speed batch, finding 2: PR 906 merged after its
+  # review stopped at the turn limit). A comment posted or replaced after the label: re-run this job.
   local-review:
     needs: pick
     if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Spec:') && contains(github.event.pull_request.labels.*.name, 'ready')

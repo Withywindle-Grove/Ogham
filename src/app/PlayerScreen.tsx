@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
@@ -53,6 +53,7 @@ import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
 import { EntryPinStar, movePinTo, PinMoves, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
 import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
+import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
 import { CampaignGone, CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { usePlayerView } from './playerView.ts';
@@ -262,8 +263,9 @@ export function PlayerScreen({
   };
   // The find card on every tab but the Scene and the Pack (K18c): one node, placed below by the tab and the width.
   const findCard = useTabFindCard({ db, user, finds, onSeen: findsSeen, onOpenPack: openPackAtNew });
-  // While the log is open over the tab, the card is in the log only: one status region at a time.
-  const tabCard = logOpen ? null : findCard;
+  // While the log is open over the tab, the card is in the log only: one status region at a time. In the shown tab
+  // only: a tab kept drawn while hidden (SB-5) holds no copy of it.
+  const tabCard = logOpen ? null : <ShownOnly>{findCard}</ShownOnly>;
   // B15 (M5 gate): on a landscape tablet the left column folds to icons, remembered on this device.
   const [navCollapsed, setNavFolded] = useNavCollapsed();
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
@@ -336,12 +338,19 @@ export function PlayerScreen({
   const [sheetPhase, setSheetPhase] = useState<'opening' | 'error' | 'ready'>('opening');
   const [packRead, setPackRead] = useState(false);
   const [opened, setOpened] = useState(false);
+  // The tabs drawn so far (SB-5, #883): each stays drawn while the campaign is open, hidden while another shows.
+  const [drawn, setDrawn] = useState<ReadonlySet<Tab>>(() => new Set());
   const [readAgain, setReadAgain] = useState(0);
   const onPackRead = useCallback(() => setPackRead(true), []);
   // The left column, where it scrolls by itself (a landscape tablet, the Player tab): a fade on an edge only while
   // something is cut there (plan dec-14 row 5, frame 38-5).
   const [playColumn, setPlayColumn] = useState<HTMLElement | null>(null);
   const cut = useCutEdges(playColumn);
+  // A tab shown again opens at its top, as when it was drawn afresh (SB-5): the play column that scrolls by itself.
+  useLayoutEffect(() => {
+    // (jsdom has no scrollTo on an element.)
+    if (playColumn && 'scrollTo' in playColumn) playColumn.scrollTo({ top: 0 });
+  }, [tab, playColumn]);
 
   useEffect(() => {
     let current = true;
@@ -597,6 +606,9 @@ export function PlayerScreen({
   // shows the line alone (D2), and the Player tab's own first-open error says the same words (C11, online).
   const noContent = (tab === 'scene' && !storeValue) || (tab === 'pack' && !(packTab && shared));
   const lineAlone = noAnswer && current !== 'player' && current !== 'magic' && noContent;
+  // The tabs drawn so far (SB-5): a Scene or a Pack showing the Error line alone (D2) is not drawn until it shows.
+  const showing = current === 'player' || current === 'magic' || !lineAlone ? current : null;
+  if (showing && !drawn.has(showing)) setDrawn(new Set([...drawn, showing]));
   const lineOnTop = noAnswer && !lineAlone && !(current === 'player' && !opened);
   const noAnswerLine = <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: retryReads }} />;
   // The tab's Error line: the store's (pst-4), or the Player tab's own first-open error with Try again (dec-13 C11). The
@@ -717,8 +729,9 @@ export function PlayerScreen({
       {/* The head band across both columns (la-12, 79-11): the head at the left, the notices box opposite. Hidden with
           the columns until the first open (C11). The GM's flag is its first row, across both, above the name (#329;
           56-4's third pair). */}
-      {wide && current === 'player' && (
-        <div className="player__band">
+      {/* Kept drawn with the Player tab (SB-5), outside its pane: its own kept part, as the right column is. */}
+      {wide && drawn.has('player') && (
+        <KeptTab shown={current === 'player'} className="player__band">
           {view?.flag && <div className="player__flag">{view.flag}</div>}
           <div className="player__opened" hidden={!opened}>
             <TabPopUps>
@@ -726,7 +739,7 @@ export function PlayerScreen({
               <div className="player__notices" ref={setNoticesSlot} />
             </TabPopUps>
           </div>
-        </div>
+        </KeptTab>
       )}
       <div
         ref={wide && current === 'player' ? setPlayColumn : undefined}
@@ -740,13 +753,14 @@ export function PlayerScreen({
         {phone && sayShown && <CatchingUpSay />}
         {!wide && readLine}
         <RetiredBanner db={db} user={user} campaign={campaign} />
-        {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair); on a landscape tablet, the band's. */}
-        {current === 'player' && !wide && view?.flag}
-        {current === 'player' ? (
-          // The left column (dec-13 C1, ps-2): the head, hit points, armour class and attack, At hand (the weapon in
-          // hand first), the level block, Details. In one column (a phone, a portrait tablet) the saves sit directly
-          // under hit points and armour class (ps-2a), and the right column follows. No party list here (ps-4).
-          <>
+        {/* Each tab stays drawn after its first draw, hidden while another shows (SB-5). */}
+        {drawn.has('player') && (
+          <KeptTab shown={current === 'player'}>
+          {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair); on a landscape tablet, the band's. */}
+          {!wide && view?.flag}
+          {/* The left column (dec-13 C1, ps-2): the head, hit points, armour class and attack, At hand (the weapon in
+              hand first), the level block, Details. In one column (a phone, a portrait tablet) the saves sit directly
+              under hit points and armour class (ps-2a), and the right column follows. No party list here (ps-4). */}
           {/* The screen's one loading state, or its one error with Try again (dec-13 C11; on a landscape tablet the
               error tops the tab, above). */}
           {opening && <PlayerStateLine state={{ kind: 'opening' }} />}
@@ -825,19 +839,21 @@ export function PlayerScreen({
             {level.popUp}
           </TabPopUps>
           </div>
-          </>
-        ) : current === 'magic' && setting && play ? (
-          <>
+          </KeptTab>
+        )}
+        {drawn.has('magic') && (
+          <KeptTab shown={current === 'magic'}>
             {/* In one column, the find card above the tab's own content (FD1c B). */}
             {!wide && tabCard}
-            <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} />
-          </>
-        ) : lineAlone ? null : tab === 'scene' ? (
-          // The players' live table view (B18, M5 gate): the time band, the prompt slot (the rest prompt, a request, a
-          // message from the GM: the silent card, B3; No light; the weather), the marching order as tiles with Rest
-          // under it (their own group's after a split), then the place; then its few recent log lines.
-          // In the GM's view (C15f, pg32-5; M3i) it is the player's Scene: their group, their requests, their Rest.
-          <>
+            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} />}
+          </KeptTab>
+        )}
+        {drawn.has('scene') && (
+          <KeptTab shown={current === 'scene' && !lineAlone}>
+            {/* The players' live table view (B18, M5 gate): the time band, the prompt slot (the rest prompt, a request,
+                a message from the GM: the silent card, B3; No light; the weather), the marching order as tiles with
+                Rest under it (their own group's after a split), then the place; then its few recent log lines. In the
+                GM's view (C15f, pg32-5; M3i) it is the player's Scene: their group, their requests, their Rest. */}
             <SceneTime
               db={db}
               user={user}
@@ -857,8 +873,10 @@ export function PlayerScreen({
             {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).
                 The view of his own character keeps them, as his own Scene does. */}
             {!view?.player && <LogView db={db} user={user} campaignId={character.campaignId} recent={RECENT_LINES} />}
-          </>
-        ) : (
+          </KeptTab>
+        )}
+        {drawn.has('pack') && (
+          <KeptTab shown={current === 'pack' && !lineAlone}>
           <PackScreen
             db={db}
             user={user}
@@ -877,29 +895,30 @@ export function PlayerScreen({
             weaponRolls={weaponRollsOf}
             stored={storedPack}
           />
+          </KeptTab>
         )}
       </div>
       {/* The right column, for reference (dec-13 C1, ps-2); its pop-ups are Sheets too. */}
-      {wide && current === 'player' && (
-        <div className="player__aside player__right">
+      {wide && drawn.has('player') && (
+        <KeptTab shown={current === 'player'} className="player__aside player__right">
           {/* Hidden with the left until the first open (C11). */}
           <div className="player__opened" hidden={!opened}>
             <TabPopUps>{rightColumn}</TabPopUps>
           </div>
-        </div>
+        </KeptTab>
       )}
       </SheetScope.Provider>
       {/* The full sheet beside Magic (mockup magic/04, the tablet frame). */}
-      {wide && current === 'magic' && (
+      {wide && drawn.has('magic') && (
         <SheetScope.Provider value>
-          <div className="player__aside">
+          <KeptTab shown={current === 'magic'} className="player__aside">
             {/* The find card heads the right column (p45-2, FD1b). */}
             {tabCard}
             <CharacterSheet db={db} user={user} characterId={character.id} refreshKey={sheetRefresh} onSaved={asideSaved} />
-          </div>
+          </KeptTab>
         </SheetScope.Provider>
       )}
-      {wide && tab === 'pack' && <div className="player__aside" ref={setPackSide} />}
+      {wide && drawn.has('pack') && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
   );
