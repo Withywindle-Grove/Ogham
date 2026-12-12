@@ -39,6 +39,7 @@ export const NO_LOG_UNDO_TEST_YET = {
   'inventory.atHand': WAITING,
   'inventory.equipAnyway': WAITING,
   'inventory.pin': WAITING,
+  'inventory.recharge': WAITING,
   'inventory.revealCharges': WAITING,
   'inventory.revealSpent': WAITING,
   'invite.create': WAITING,
