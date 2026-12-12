@@ -20,7 +20,7 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampCard } from './CampCard.tsx';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { campInfo } from './campView.ts';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { registerStorePredictions } from './storePredictions.ts';
@@ -69,11 +69,7 @@ const rules = {
   },
 };
 const exploration = readExploration([rules]);
-const setting = {
-  rulesSets: [rules],
-  all: [{ kind: 'lightType', packEntryId: 'reed-fire', data: { id: 'reed-fire', name: 'Reed fire', duration: 2, unit: 'hour', fuelItemId: 'bog-wood' } }],
-  items: [],
-} as unknown as CampaignSetting;
+const setting = settingOfEntries([entryOf('rulesSet', rules), entryOf('lightType', { id: 'reed-fire', name: 'Reed fire', duration: 2, unit: 'hour', fuelItemId: 'bog-wood' })]);
 const sam: CurrentUser = { id: 'sam', roles: { camp: 'player' } };
 const campaign = { id: 'camp', name: 'The Ash Barrows', role: 'player' as const, line: null };
 const camp: CampRow = { id: 'camp-1', campaignId: 'camp', expeditionId: 'exp', group: 1, day: 0, quick: false, fireTypeId: 'reed-fire', fireName: 'Reed fire', fuelItem: 'bog-wood', appliedAt: null, createdBy: 'gm' };

@@ -10,7 +10,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import type { TradeView } from './TownRequestCards.tsx';
 import { entryByRef } from '../modules/library/stack.ts';
 
-export function tradeViewOf(request: Request, setting: Pick<CampaignSetting, 'rulesSets' | 'items' | 'all' | 'packs'>): TradeView | null {
+export function tradeViewOf(request: Request, setting: Pick<CampaignSetting, 'rulesSets' | 'items' | 'choices'>): TradeView | null {
   const rulesSets = setting.rulesSets;
   if (request.kind === 'buy') {
     const prompt = readBuyPrompt(request.prompt);

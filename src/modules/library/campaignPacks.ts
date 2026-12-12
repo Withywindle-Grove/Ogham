@@ -229,6 +229,8 @@ export async function loadCampaignEntries(
   packIds?: readonly string[],
   /** The wait before another try of a page; the tests wait no time. */
   wait: (ms: number) => Promise<void> = sleep,
+  /** true when the reader plays in this campaign (#969): a player holds no hidden part, so none is asked for. */
+  asPlayer = false,
 ): Promise<CampaignEntry[] | null> {
   let ids = packIds ? [...packIds] : null;
   if (!ids) {
@@ -257,10 +259,11 @@ export async function loadCampaignEntries(
     if (page.data.length < LIBRARY_PAGE) break;
     after = page.data[page.data.length - 1]!.id;
   }
-  // The GM gets items' hidden fields back; players never receive them. Which entries are kept, marked removed (#316),
-  // comes with each row (spec review, finding 9): a plain read of the entries hides an item that starts unidentified
-  // from a player, whose face campaign_library sends, so its mark came from there or not at all.
-  const whole = await withHiddenParts(db, libraryRowsOf(data));
+  // The GM gets items' hidden fields back; players never receive them, and a player's device doesn't ask (#969). Which
+  // entries are kept, marked removed (#316), comes with each row (spec review, finding 9): a plain read of the entries
+  // hides an item that starts unidentified from a player, whose face campaign_library sends, so its mark came from there
+  // or not at all.
+  const whole = await withHiddenParts(db, libraryRowsOf(data), { asPlayer });
   if (!whole) return null;
   return entriesOf(whole);
 }
@@ -458,7 +461,7 @@ async function loadRuleSources(db: Db, campaignId: string): Promise<RuleSource[]
   const links = await db.from('campaign_packs').select('id, pack_id, priority, pack_name, option_choices, packs(kind, extra_meta, format_version)').eq('campaign_id', campaignId);
   if (links.error) return null;
   const ids = links.data.map((row) => row.pack_id);
-  const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'] }));
+  const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'], hidden: true }));
   if (!options) return null;
   const packs = links.data.map((row): RuleSourcePack => {
     const meta = row.packs?.extra_meta;
@@ -528,6 +531,7 @@ export const attachPack = defineCommand({
     let choices = input.optionChoices;
     if (!choices) {
       // An option kept, marked removed (#316), is no longer the pack's: a campaign attaching it now never gets its choice.
+      // The defaults are read from the readable part (#965): a campaign starts at what players may read.
       const options = rowsOf(await readEntries(db, { packIds: [input.packId], kinds: ['option'], removed: false }));
       if (!options) return failed("Couldn't read the optional rules. Try again.");
       choices = defaultChoices(readOptions(options.map((o) => ({ kind: 'option' as const, packEntryId: o.packEntryId, name: o.name, data: o.data }))));

@@ -431,7 +431,8 @@ export function canLower(rule: AdjustmentRule, key: string, current: number, kla
   if (rule.lowerable !== 'nonPrime' && !rule.lowerable.includes(key)) return { ok: false, why: `${label(key)} isn't tradeable in this setting.`, never: true };
   // A prime is never lowered, even when the setting's list names it (D2, #563): the rule always raises primes.
   if (primes.includes(key)) return { ok: false, why: `${label(key)} is a prime: it can only be raised.`, never: true };
-  if (klass && rule.classExceptions.some((e) => e.classId === klass.packEntryId && e.cannotLower.includes(key))) return { ok: false, why: `${label(key)} can't be lowered as a ${klass.name}.`, never: true };
+  // An exception may name the class by an old id (arch2-7; KG-8).
+  if (klass && rule.classExceptions.some((e) => idsOfEntry(klass).includes(e.classId) && e.cannotLower.includes(key))) return { ok: false, why: `${label(key)} can't be lowered as a ${klass.name}.`, never: true };
   // Said against the score as it stands (P11, 2026-11-06): "Nimbleness is 8: already under 9, so it can't be lowered".
   if (current < rule.floor) return { ok: false, why: `${label(key)} is ${current}: already under ${rule.floor}, so it can't be lowered.` };
   if (current - rule.lowerBy < rule.floor) return { ok: false, why: `${label(key)} is ${current}: lowering it by ${rule.lowerBy} would take it under ${rule.floor}, so it can't be lowered.` };

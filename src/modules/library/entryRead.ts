@@ -1,17 +1,29 @@
 // The one shared read of library entries (arch2-8; docs/specs/setting-in-play.md, "One shared read of library
 // entries"). Every read of `library_entries` goes through it: it casts the rows, pages a long read (the database sends
 // at most 1,000 rows a request), answers a failed read the same way everywhere (the three-way answer, arch1-8: here
-// they are, nothing there, could not read) and lays each entry's hidden part (`library_entry_secrets`: an item's gmOnly
-// fields, an entry's provenance, a location's hidden parent…) over it for whoever row-level security lets read that
-// part: the pack's owner and the GM of a campaign using it. A player gets nothing from that table, so a player's entries
-// stay exactly as the database sent them (hard rule 5: row-level security decides, not this read).
+// they are, nothing there, could not read) and, only when the caller asks (`hidden: true`), lays each entry's hidden
+// part (`library_entry_secrets`: an item's gmOnly fields, an entry's provenance, a location's hidden parent…) over it for
+// whoever row-level security lets read that part: the pack's owner and the GM of a campaign using it. A player gets
+// nothing from that table, so a player's entries stay exactly as the database sent them (hard rule 5: row-level security
+// decides, not this read).
+//   The two answers have their own types (retro of setting in play, finding 1a; #965): `EntryRow`, the readable part,
+// and `WholeEntryRow`, with the hidden part laid over. A path that stores a place or fills words a player gets takes
+// only the readable type, so the type check refuses a whole row there; `readableRow` is the one way from whole to
+// readable (as `readablePart` cuts it).
 //   Writes stay where they are (homebrew.ts, the import function). A database function that returns entries
 // (campaign_library) is not a raw read and lays its own part over (campaignPacks.ts).
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from './allRows.ts';
 import type { EntryKind } from './packFile.ts';
 
-/** One library entry as read: its readable part with the hidden part laid over where this person may read it. */
+/** Marks which part of an entry its data holds (a type only: no value carries it). */
+declare const entryPart: unique symbol;
+/** An entry's data with nothing of its hidden part: what players may read. A plain record (a test's fixture) is one too. */
+export type ReadableData = Record<string, unknown> & { readonly [entryPart]?: 'readable' };
+/** An entry's data with the hidden part laid over where this person may read it: never for a players' path. */
+export type WholeData = Record<string, unknown> & { readonly [entryPart]?: 'whole' };
+
+/** One library entry as read: its readable part, without the hidden part (the database's library_entries row). */
 export interface EntryRow {
   /** The row's own id (library_entries.id). */
   id: string;
@@ -23,8 +35,11 @@ export interface EntryRow {
   /** Kept, marked removed (#316): no longer one of the pack's entries, still read by the campaigns using it. */
   removed: boolean;
   /** The entry's data; with `fields`, only those keys (a key the entry lacks is left out). */
-  data: Record<string, unknown>;
+  data: ReadableData;
 }
+
+/** One library entry read with `hidden: true`: its readable part with the hidden part laid over where this person may read it. */
+export type WholeEntryRow = Omit<EntryRow, 'data'> & { data: WholeData };
 
 /** Which entries to read. Every filter given must match. */
 export interface EntryQuery {
@@ -44,13 +59,18 @@ export interface EntryQuery {
    * practice the pack's own order), and by row id only for a read too long for one page.
    */
   order?: 'id' | 'packEntryId';
+  /**
+   * true: lay the hidden part over, where this person may read it (the answer is `WholeEntryRow`s). Left out: the
+   * readable part only, and the hidden part is never asked for.
+   */
+  hidden?: boolean;
 }
 
 /** The three-way answer (arch1-8): the entries found, none, or a read that failed. */
-export type EntriesRead = { kind: 'found'; rows: EntryRow[] } | { kind: 'nothing' } | { kind: 'couldNotRead'; message: string };
+export type EntriesRead<Row = EntryRow> = { kind: 'found'; rows: Row[] } | { kind: 'nothing' } | { kind: 'couldNotRead'; message: string };
 
 /** The answer as most callers hold it: the rows (none when nothing was found), or null when the read failed. */
-export function rowsOf(read: EntriesRead): EntryRow[] | null {
+export function rowsOf<Row>(read: EntriesRead<Row>): Row[] | null {
   if (read.kind === 'couldNotRead') return null;
   return read.kind === 'found' ? read.rows : [];
 }
@@ -82,8 +102,11 @@ function dataOf(row: Record<string, unknown>, fields: readonly string[] | undefi
 
 type Rows = { data: Record<string, unknown>[] | null; error: { message?: string } | null };
 
-/** Library entries as this person may read them (see the top of this file). */
-export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRead> {
+/** Library entries as this person may read them (see the top of this file): the readable part, or whole when asked. */
+export function readEntries(db: Db, query: EntryQuery & { hidden: true }): Promise<EntriesRead<WholeEntryRow>>;
+export function readEntries(db: Db, query: EntryQuery & { hidden?: false }): Promise<EntriesRead>;
+export function readEntries(db: Db, query: EntryQuery): Promise<EntriesRead | EntriesRead<WholeEntryRow>>;
+export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRead | EntriesRead<WholeEntryRow>> {
   if (query.packIds.length === 0 || query.entryIds?.length === 0 || query.kinds?.length === 0) return { kind: 'nothing' };
   const columns = `${BASE}${query.fields?.length === 0 ? '' : `, ${dataColumns(query.fields)}`}`;
   let failure = 'The setting rules could not be read.';
@@ -122,7 +145,7 @@ export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRea
       data: dataOf(row, query.fields),
     }),
   );
-  if (query.fields?.length === 0) return { kind: 'found', rows };
+  if (!query.hidden || query.fields?.length === 0) return { kind: 'found', rows };
   const hidden = await hiddenParts(db, rows, query.fields);
   if (hidden.kind === 'couldNotRead') return hidden;
   return { kind: 'found', rows: laidOver(rows, hidden.parts) };
@@ -134,13 +157,18 @@ export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRea
  * a place made from a location, its read-ahead and an Update's refresh (placeFromPack.ts, placeRefresh.ts), and a
  * hook's send words (callsToAdventure.ts) follow it; the GM's place page and place card read the whole entry.
  */
-export function readablePart(data: Record<string, unknown>): Record<string, unknown> {
+export function readablePart(data: Record<string, unknown>): ReadableData {
   const hidden = new Set(['gmOnly', ...(Array.isArray(data.gmOnly) ? data.gmOnly : [])]);
   return Object.fromEntries(Object.entries(data).filter(([key]) => !hidden.has(key)));
 }
 
+/** A whole row as players may read it (`readablePart` of its data): the one way from `WholeEntryRow` to `EntryRow`. */
+export function readableRow(row: WholeEntryRow): EntryRow {
+  return { ...row, data: readablePart(row.data) };
+}
+
 /** Each row with its hidden part (by row id) laid over its data; a row with none is kept as it is. */
-function laidOver<T extends { id: string; data: Record<string, unknown> }>(rows: T[], parts: ReadonlyMap<string, Record<string, unknown>>): T[] {
+function laidOver<T extends { id: string; data: Record<string, unknown> }>(rows: T[], parts: ReadonlyMap<string, Record<string, unknown>>): (Omit<T, 'data'> & { data: WholeData })[] {
   return rows.map((row) => {
     const part = parts.get(row.id);
     return part ? { ...row, data: { ...row.data, ...part } } : row;
@@ -178,10 +206,16 @@ async function hiddenParts(
 
 /**
  * Entries a database function sent (campaign_library) with their hidden part laid over, as `readEntries` does for its
- * own rows. Null if the hidden parts could not be read.
+ * own rows. Null if the hidden parts could not be read. For a reader who plays in the campaign read for (`asPlayer`),
+ * the hidden part is not asked for (#969): a player holds none, so the rows are whole as they came and the second
+ * request is skipped.
  */
-export async function withHiddenParts<T extends { id: string; packId: string; data: Record<string, unknown> }>(db: Db, rows: T[]): Promise<T[] | null> {
-  if (rows.length === 0) return rows;
+export async function withHiddenParts<T extends { id: string; packId: string; data: Record<string, unknown> }>(
+  db: Db,
+  rows: T[],
+  { asPlayer = false }: { asPlayer?: boolean } = {},
+): Promise<(Omit<T, 'data'> & { data: WholeData })[] | null> {
+  if (rows.length === 0 || asPlayer) return rows;
   const hidden = await hiddenParts(db, rows, undefined);
   if (hidden.kind === 'couldNotRead') return null;
   return laidOver(rows, hidden.parts);
@@ -191,17 +225,22 @@ export async function withHiddenParts<T extends { id: string; packId: string; da
  * Entries a database function sent with the hidden parts it sent beside them (`campaign_rules`, SB-2: the parts this
  * person may read of `library_entry_secrets`, by row id), laid over as `withHiddenParts` lays over the parts it reads.
  */
-export function withSentHiddenParts<T extends { id: string; data: Record<string, unknown> }>(rows: T[], parts: ReadonlyMap<string, Record<string, unknown>>): T[] {
+export function withSentHiddenParts<T extends { id: string; data: Record<string, unknown> }>(rows: T[], parts: ReadonlyMap<string, Record<string, unknown>>): (Omit<T, 'data'> & { data: WholeData })[] {
   return laidOver(rows, new Map([...parts].filter(([, part]) => Object.keys(part).length > 0)));
 }
 
-/** One entry by its kind and id in its pack: the three-way answer, with the entry when found. */
-export async function readEntry(
-  db: Db,
-  query: { packId: string; kind: EntryKind; entryId: string; fields?: readonly string[] },
-): Promise<{ kind: 'found'; row: EntryRow } | { kind: 'nothing' } | { kind: 'couldNotRead'; message: string }> {
-  const read = await readEntries(db, { packIds: [query.packId], kinds: [query.kind], entryIds: [query.entryId], ...(query.fields ? { fields: query.fields } : {}) });
+/** One entry by its kind, id in its pack, and which of its parts (`EntryQuery`'s fields and hidden). */
+type OneEntryQuery = { packId: string; kind: EntryKind; entryId: string; fields?: readonly string[]; hidden?: boolean };
+/** The three-way answer for one entry. */
+export type EntryRead<Row = EntryRow> = { kind: 'found'; row: Row } | { kind: 'nothing' } | { kind: 'couldNotRead'; message: string };
+
+/** One entry by its kind and id in its pack: the three-way answer, with the entry when found (whole when asked). */
+export function readEntry(db: Db, query: OneEntryQuery & { hidden: true }): Promise<EntryRead<WholeEntryRow>>;
+export function readEntry(db: Db, query: OneEntryQuery & { hidden?: false }): Promise<EntryRead>;
+export async function readEntry(db: Db, query: OneEntryQuery): Promise<EntryRead | EntryRead<WholeEntryRow>> {
+  const read = await readEntries(db, { packIds: [query.packId], kinds: [query.kind], entryIds: [query.entryId], ...(query.fields ? { fields: query.fields } : {}), ...(query.hidden ? { hidden: true } : {}) });
   if (read.kind !== 'found') return read;
-  const [row] = read.rows;
-  return row ? { kind: 'found', row } : { kind: 'nothing' };
+  // The row is of the kind asked for (the overloads say which); the union of the two answers is not narrowed here.
+  const [row] = read.rows as (EntryRow | WholeEntryRow)[];
+  return row ? ({ kind: 'found', row } as EntryRead | EntryRead<WholeEntryRow>) : { kind: 'nothing' };
 }

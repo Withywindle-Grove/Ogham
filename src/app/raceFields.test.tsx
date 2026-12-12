@@ -14,11 +14,10 @@ import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { savesOf, skillsOf } from '../modules/characters/play.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterFigures, unclaimed } from './fromSetting.ts';
 
 vi.mock('./services.ts', async () => {
@@ -159,7 +158,6 @@ function renderApp(): User {
 }
 
 describe('a save bonus by CON and a skill target in a situation, beside the figures', () => {
-  const resolved = (kind: string, data: Record<string, unknown>): ResolvedEntry => ({ kind, packEntryId: String(data.id), name: String(data.name ?? data.id), data, packId: 'pack-moss' }) as unknown as ResolvedEntry;
   const rules = {
     id: 'moss-rules',
     abilities: [{ key: 'MUS', name: 'Muscle' }, { key: 'CON', name: 'Constancy' }],
@@ -174,7 +172,7 @@ describe('a save bonus by CON and a skill target in a situation, beside the figu
   };
   const warden = { id: 'moss-warden', name: 'Moss warden', progression: [{ level: 1, saves: { R: 13, M: 12 } }], skills: { names: { delve: 'Delve' } } };
   const hook = { id: 'moss-saves', kind: 'fill', when: 'levelUp', from: 'classProgression', target: 'saves' };
-  const setting = { packs: [], ruleGroups: [], rulesSets: [rules], all: [resolved('race', mossKin), resolved('class', warden), resolved('hook', hook)] } as unknown as CampaignSetting;
+  const setting = settingOfEntries([entryOf('rulesSet', rules), entryOf('race', mossKin), entryOf('class', warden), entryOf('hook', hook)]);
   const fieldDefs: FieldDefinition[] = [
     { id: 'field-saveR', campaignId: 'c', key: 'saveR', label: 'Rot save', type: 'number', choices: [], group: 'Saves', order: 0, showOnCard: false, hidden: false, fill: 'saves.R', required: false, from: null },
   ];

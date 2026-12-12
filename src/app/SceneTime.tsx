@@ -171,7 +171,7 @@ import { readsNightResults, stepPlan, type AdvanceStep, type StepScene } from '.
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch } from '../ui/parts.tsx';
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
-import { loadLastShownPlaces, loadPackPlaceEntry, loadPackPlaces, loadRecentPlaceRows, loadRegionNow, type Place } from '../modules/expedition/placePlay.ts';
+import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, loadRecentPlaceRows, loadRegionNow, type Place } from '../modules/expedition/placePlay.ts';
 import { loadLastPlaces } from '../modules/expedition/townPlaces.ts';
 import { blocksOfRead, chainAfterRead, loadPlayersCheck, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
@@ -211,7 +211,7 @@ import { LightFactSheet, type CharacterLightView } from './LightSection.tsx';
 import './SceneTime.css';
 import { EndCard, RestLines } from './EndCard.tsx';
 import { SafePlaceQuestion, StayingAWhile } from './EndSafety.tsx';
-import { entryByRef } from '../modules/library/stack.ts';
+import { entryByRef, ofKindByRef } from '../modules/library/stack.ts';
 
 // How long a press on the main advance must last to ask "how many" (ms).
 
@@ -758,7 +758,9 @@ export function SceneTime({
   const statBlockRef = (id: string) => {
     const entry = entryByRef(setting?.all, 'statBlock', id);
     if (!entry) return null;
-    const entryName = (ref: string) => (setting?.all ?? []).find((e) => e.packEntryId === ref)?.name;
+    // A name by id of any kind (a source's class), a renamed entry by its old id (arch2-7; KG-8): its own kind word
+    // ('any'), as placeLinesAtHand.ts names one.
+    const entryName = (ref: string) => ofKindByRef(setting?.all, 'any', ref)?.name;
     const pack = setting?.packs.find((p) => p.packId === entry.packId);
     return {
       name: entry.name,
@@ -1746,7 +1748,7 @@ export function SceneTime({
       // A far end the campaign hasn't made yet is made from the pack first (place.fromPack, its own line).
       let placeId = request.to.placeId;
       if (!placeId) {
-        const entry = await loadPackPlaceEntry(db, request.to.packId, request.to.entryId);
+        const entry = await loadReadablePlaceEntry(db, request.to.packId, request.to.entryId);
         if (!entry) {
           show({ text: "That place isn't in an attached pack any more.", error: true });
           return false;
@@ -2758,7 +2760,7 @@ export function SceneTime({
     if (!picked || !departMode) return setNeedPlace(true);
     const where = placeText.trim();
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return show({ text: `A place's name is at most ${PLACE_NAME_MAX} characters.`, error: true });
-    const entry = picked.kind === 'pack' ? await loadPackPlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) return show({ text: "That place isn't in an attached pack any more.", error: true });
     // A second tap while a command runs (act would answer null, busy) leaves the hold to the call that set it.
     if (busy.current) return;

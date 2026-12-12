@@ -14,7 +14,7 @@ import { runCommand, type CommandRegistry, type CurrentUser } from '../../core/c
 import type { Db } from '../../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../../core/undo.ts';
 import { placeFromPack } from './placeFromPack.ts';
-import { loadPackPlaceEntry, type Place } from './placePlay.ts';
+import { loadReadablePlaceEntry, type Place } from './placePlay.ts';
 import { changedPlace, entryOf, townPlaceName, type TownPlace, type TownPlaceRef } from './town.ts';
 import { showTownPiece } from './townParts.ts';
 import { loadTownPlaceWords } from './townPlaceSheet.ts';
@@ -61,7 +61,7 @@ async function undone(registry: CommandRegistry, db: Db, user: CurrentUser, camp
 /** The part's real id once its place is made: the same place in the sheet's list, read again. */
 async function madePiece(registry: CommandRegistry, db: Db, user: CurrentUser, input: ShowTownPartInput): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
   const entryId = input.entry.key.slice('place:'.length);
-  const entry = await loadPackPlaceEntry(db, input.packId, entryId);
+  const entry = await loadReadablePlaceEntry(db, input.packId, entryId);
   if (!entry) return { ok: false, message: `Couldn't read ${townPlaceName(input.entry)} from its pack. Check your connection and try again.` };
   const made = await runCommand(registry, db, user, placeFromPack, { campaignId: input.campaignId, entry });
   if (!made.ok) return made;

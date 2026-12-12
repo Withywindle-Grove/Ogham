@@ -1,0 +1,488 @@
+// KG-2 (#968; spec docs/specs/keep-pack-gaps.md, "Who reads what"; kpg-5, kpg-6, P-3, P-6; hard rule 5): the
+// database keeps a secret condition's parts from players (supabase/migrations/20261211080000_kg2_968_secret_statuses.sql).
+// TEST project only; an invented pack: "Fen lure" (players see "Restless"; its name, effect and length secret),
+// "Mire dread" (its levels' names secret), "Nameless dread" (a secret name with no name for players) and "Soaked" (no
+// secret part). Purposes, one sentence each:
+//   - No player reads a secret condition's library entry, on any road (a plain select, the campaign's library, the
+//     hidden part, a pack update's line); the GM reads it whole.
+//   - Put on, a status from a secret condition keeps on its row only what players may read: the name players see, no
+//     secret effect, no secret level's name, no condition id, and a secret length as a secret timer (whatever the
+//     device sent); its colour and symbol stay (kpg-5). The GM's table keeps the truth, and no player reads it.
+//   - No player read holds the true name, the condition's id, the secret effect or a secret level's name: the status,
+//     the GM's tables, the events and the log's names (a players' log line names the status as players see it).
+//   - Show copies a part onto the status, which both players then read; Undo from the log takes it back; a hide hides
+//     it again, and its Undo shows it again. A shown length runs on the status; hidden again, it is a secret timer
+//     with the time it had. With nothing hidden the condition's id is back on the status.
+//   - Only the GM shows or hides; a player's call is refused and changes nothing.
+//   - Put on again while it runs, a secret condition stacks or steps up its own status; put on again after it ended, it
+//     starts with every part hidden.
+//   - A secret name with no name for players is refused, never shown as the truth.
+//   - A condition with no secret part is put on exactly as before.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
+import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import type { Db } from '../../src/core/supabase.ts';
+import { undoChange } from '../../src/core/undo.ts';
+import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
+import { advanceTime, startExpedition, toClock, type Clock } from '../../src/modules/expedition/play.ts';
+import {
+  addStatus,
+  hideStatusPart,
+  removeStatus,
+  setStatusTime,
+  showStatusPart,
+  stepStatus,
+  toCharacterStatus,
+  type CharacterStatus,
+  type Condition,
+  type NewStatus,
+  type StatusPart,
+} from '../../src/modules/expedition/statusPlay.ts';
+import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { importPack, updatePack } from '../../src/modules/library/library.ts';
+import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
+
+let world: World;
+const registry = createAppRegistry();
+const asDb = (person: Person) => person.db as unknown as Db;
+const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
+async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I, requestId?: string) {
+  return runCommand(registry, asDb(person), await userOf(person), command, input, { requestId });
+}
+async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; message: string }>): Promise<T> {
+  const done = await result;
+  if (!done.ok) throw new Error(done.message);
+  return done.value;
+}
+
+const DAY = 24 * 3600;
+const FEN_LURE = {
+  id: 'fen-lure',
+  name: 'Fen lure',
+  appearsAs: 'Restless',
+  notes: 'Must follow the marsh lights at night',
+  icon: '☾',
+  tone: 'harm',
+  duration: { value: 3, unit: 'day' },
+  gmOnly: ['name', 'notes', 'duration'],
+};
+const MIRE_DREAD = {
+  id: 'mire-dread',
+  name: 'Mire dread',
+  notes: 'Cannot rest within sight of water',
+  levels: [
+    { id: 'uneasy', name: 'Uneasy' },
+    { id: 'shaking', name: 'Shaking' },
+  ],
+  gmOnly: ['levels'],
+};
+const NAMELESS = { id: 'nameless-dread', name: 'Nameless dread', gmOnly: ['name'] };
+/** A long effect (600 characters), readable (the ache) or secret (the shadow). */
+const LONG_WORDS = 'The cold creeps up from the reeds and settles behind the eyes. '.repeat(10).slice(0, 600);
+const LONG_ACHE = { id: 'long-ache', name: 'Long ache', appearsAs: 'Sore', notes: LONG_WORDS, gmOnly: ['name'] };
+const LONG_SHADOW = { id: 'long-shadow', name: 'Long shadow', appearsAs: 'Chilled', notes: LONG_WORDS, gmOnly: ['name', 'notes'] };
+const SOAKED = { id: 'soaked', name: 'Soaked', notes: 'Wet through' };
+/** A secret condition renamed in its pack: a device holding the older setting still names it "bog-cold". */
+const BOG_CHILL = { id: 'bog-chill', name: 'Bog chill', appearsAs: 'Shivering', replaces: ['bog-cold'], gmOnly: ['name'] };
+
+function packFile(version: string, conditions: Record<string, unknown>[], patches: Record<string, unknown>[] = []) {
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Fenreach Afflictions', version }, conditions, ...(patches.length > 0 ? { patches } : {}) }));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+/** What no player read may hold while every part is hidden. */
+const SECRETS = ['Fen lure', 'fen-lure', 'marsh lights', 'mire-dread', 'Uneasy', 'Shaking', 'Nameless dread'];
+const leaksIn = (value: unknown) => SECRETS.filter((word) => JSON.stringify(value).includes(word));
+
+let campaignId = '';
+let packId = '';
+let wren: CharacterRef;
+let ash: CharacterRef;
+
+/** A condition as the GM's device reads it (its truth). */
+const asCondition = (c: Record<string, unknown>): Condition => ({
+  id: String(c.id),
+  name: String(c.name),
+  icon: (c.icon as string | undefined) ?? null,
+  stacks: false,
+  levels: (c.levels as Condition['levels']) ?? null,
+  defaultRounds: null,
+  note: (c.notes as string | undefined) ?? null,
+});
+const putOn = (who: CharacterRef[], status: NewStatus, requestId?: string) =>
+  as(world.gm, addStatus, { target: { campaignId, characters: who, secret: status.secret }, status }, requestId);
+const fenLure = (): NewStatus => ({ name: 'Fen lure', condition: asCondition(FEN_LURE), timer: { seconds: 3 * DAY, unit: 'day' }, secret: false });
+const statusOf = async (id: string): Promise<CharacterStatus> => toCharacterStatus(must(await world.admin.from('character_statuses').select('*').eq('id', id).single()));
+const truthOf = async (id: string) => must(await world.admin.from('status_hidden_parts').select('*').eq('id', id).single());
+const clockOf = async (): Promise<Clock> => toClock(must(await world.admin.from('campaign_clocks').select('*').eq('campaign_id', campaignId).single()));
+const days = async (n: number) => ok(as(world.gm, advanceTime, { campaignId, clock: await clockOf(), seconds: n * DAY }));
+const players = () => [
+  { who: 'player A, who plays Wren', person: world.playerA },
+  { who: 'player B, who plays Ash', person: world.playerB },
+];
+
+async function show(status: CharacterStatus, part: StatusPart, showing = true) {
+  const requestId = crypto.randomUUID();
+  const done = await ok(as(world.gm, showing ? showStatusPart : hideStatusPart, { character: wren, status, part }, requestId));
+  return { done, requestId };
+}
+/** Undo from the log: the request's event on the GM's table. */
+async function undoRequest(requestId: string) {
+  const event = must(await world.admin.from('events').select('id').eq('request_id', requestId).eq('target_table', 'status_hidden_parts').single());
+  return ok(as(world.gm, undoChange, { campaignId, eventId: event.id as string, authorUserId: world.gm.id }));
+}
+
+/** Everything a player's device can read here: the library, the statuses, the GM's tables, the log. */
+async function playerReads(person: Person) {
+  const [entries, secrets, library, statuses, hidden, timers, events, names] = await Promise.all([
+    person.db.from('library_entries').select('*').eq('pack_id', packId),
+    person.db.from('library_entry_secrets').select('*').eq('pack_id', packId),
+    person.db.rpc('campaign_library', { campaign: campaignId }),
+    person.db.from('character_statuses').select('*').eq('campaign_id', campaignId),
+    person.db.from('status_hidden_parts').select('*').eq('campaign_id', campaignId),
+    person.db.from('status_secrets').select('*').eq('campaign_id', campaignId),
+    person.db.from('events').select('*').eq('campaign_id', campaignId),
+    person.db.rpc('log_names', { campaign: campaignId }),
+  ]);
+  return { entries: entries.data, secrets: secrets.data, library: library.data, statuses: statuses.data, hidden: hidden.data, timers: timers.data, events: events.data, names: names.data };
+}
+
+beforeAll(async () => {
+  world = await buildWorld();
+  const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Fenreach Ferry', created_by: world.gm.id }).select().single());
+  campaignId = campaign.id as string;
+  must(
+    await world.admin
+      .from('members')
+      .insert([
+        { campaign_id: campaignId, user_id: world.gm.id, base_role: 'gm' },
+        { campaign_id: campaignId, user_id: world.playerA.id, base_role: 'player' },
+        { campaign_id: campaignId, user_id: world.playerB.id, base_role: 'player' },
+      ])
+      .select(),
+  );
+  const pc = (name: string, owner: Person) => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: owner.id, approval: 'approved', status: 'active', level: 1 });
+  const rows = must(await world.admin.from('actors').insert([pc('Wren', world.playerA), pc('Ash', world.playerB)]).select());
+  const ref = (name: string) => toCharacterRef(rows.find((r) => r.name === name) as Parameters<typeof toCharacterRef>[0]);
+  wren = ref('Wren');
+  ash = ref('Ash');
+  packId = await ok(as(world.gm, importPack, { pack: packFile('1', [FEN_LURE, MIRE_DREAD, NAMELESS, SOAKED, LONG_ACHE, LONG_SHADOW, BOG_CHILL]) }));
+  await ok(as(world.gm, attachPack, { campaignId, packId }));
+  await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon' }));
+}, 300_000);
+
+afterAll(async () => {
+  if (packId) await world.admin.from('packs').delete().eq('id', packId);
+  await tearDownWorld(world);
+}, 60_000);
+
+describe('a secret condition is the GM’s (KG-2)', () => {
+  it('no player reads its library entry, by a plain select, the campaign’s library or its hidden part', async () => {
+    for (const { who, person } of players()) {
+      const plain = must(await person.db.from('library_entries').select('pack_entry_id').eq('pack_id', packId)) as { pack_entry_id: string }[];
+      expect(plain.map((e) => e.pack_entry_id), who).toEqual(['soaked']);
+      const library = must(await person.db.rpc('campaign_library', { campaign: campaignId })) as { pack_entry_id: string }[];
+      expect(library.map((e) => e.pack_entry_id), who).toEqual(['soaked']);
+      expect(must(await person.db.from('library_entry_secrets').select('id').eq('pack_id', packId)), who).toEqual([]);
+    }
+  });
+
+  it('the GM reads it whole: its readable part with its gmOnly list, its hidden part with the truth', async () => {
+    const entry = must(await world.gm.db.from('library_entries').select('id, data').eq('pack_id', packId).eq('pack_entry_id', 'fen-lure').single());
+    expect(entry.data).toMatchObject({ appearsAs: 'Restless', icon: '☾', tone: 'harm', gmOnly: ['name', 'notes', 'duration'] });
+    expect(entry.data).not.toHaveProperty('notes');
+    const hidden = must(await world.gm.db.from('library_entry_secrets').select('data').eq('id', entry.id).single());
+    expect(hidden.data).toMatchObject({ name: 'Fen lure', notes: FEN_LURE.notes, duration: FEN_LURE.duration });
+  });
+});
+
+describe('a status from a secret condition (KG-2)', () => {
+  let fen: CharacterStatus;
+  let dread: CharacterStatus;
+
+  it('keeps only what players may read on its row, its truth in the GM’s table, and a secret length as a secret timer', async () => {
+    fen = (await ok(putOn([wren], fenLure())))[0]!;
+    expect(fen).toMatchObject({ name: 'Restless', conditionId: null, note: null, secret: true, endsAt: null, totalSeconds: null, icon: '☾', tone: 'harm' });
+    const timer = must(await world.admin.from('status_secrets').select('total_seconds, unit').eq('id', fen.id).single());
+    expect(timer).toEqual({ total_seconds: 3 * DAY, unit: 'day' });
+    expect(await truthOf(fen.id)).toMatchObject({ condition_id: 'fen-lure', name: 'Fen lure', note: FEN_LURE.notes, players_name: 'Restless', parts: ['duration', 'name', 'notes'], shown: [] });
+  });
+
+  it('keeps a secret level’s name off the row, and an effect that isn’t secret on it', async () => {
+    dread = (await ok(putOn([wren], { name: 'Mire dread', condition: asCondition(MIRE_DREAD), timer: null, secret: false })))[0]!;
+    const row = must(await world.admin.from('character_statuses').select('name, note, levels, level, condition_id').eq('id', dread.id).single());
+    expect(row).toEqual({ name: 'Mire dread', note: MIRE_DREAD.notes, levels: [{}, {}], level: 0, condition_id: null });
+    expect((await truthOf(dread.id)).levels).toEqual(MIRE_DREAD.levels);
+  });
+
+  it('no player read holds the true name, the condition’s id, the secret effect or a secret level’s name', async () => {
+    for (const { who, person } of players()) {
+      const reads = await playerReads(person);
+      expect(leaksIn(reads), who).toEqual([]);
+      expect(reads.hidden, who).toEqual([]);
+      expect(reads.timers, who).toEqual([]);
+      const names = reads.statuses as { id: string; name: string }[];
+      expect(names.find((s) => s.id === fen.id)?.name, who).toBe('Restless');
+      expect((reads.names as { status_truths: unknown[] }).status_truths, who).toEqual([]);
+    }
+  });
+
+  it('the GM’s log names read the truth', async () => {
+    const names = must(await world.gm.db.rpc('log_names', { campaign: campaignId })) as { status_truths: { id: string; name: string }[] };
+    expect(names.status_truths.find((t) => t.id === fen.id)?.name).toBe('Fen lure');
+  });
+
+  it('show copies the name to the status both players read; Undo from the log takes it back', async () => {
+    const { done, requestId } = await show(fen, 'name');
+    expect(done.name).toBe('Fen lure');
+    for (const { who, person } of players()) {
+      const row = must(await person.db.from('character_statuses').select('name, condition_id').eq('id', fen.id).single());
+      expect(row, who).toEqual({ name: 'Fen lure', condition_id: null });
+    }
+    const logged = must(await world.admin.from('events').select('type, target_table').eq('request_id', requestId)) as { type: string; target_table: string }[];
+    expect(logged.map((e) => `${e.type} ${e.target_table}`).sort()).toEqual(['status.show character_statuses', 'status.show status_hidden_parts']);
+    await undoRequest(requestId);
+    expect((await statusOf(fen.id)).name).toBe('Restless');
+    expect((await truthOf(fen.id)).shown).toEqual([]);
+  });
+
+  // Purpose: once a show is undone, no player's log holds the truth it showed (review of PR 1062, Important 1).
+  it('after the Undo of a show, no player’s log holds the true name it showed', async () => {
+    for (const { who, person } of players()) {
+      const reads = await playerReads(person);
+      expect(leaksIn(reads.events), who).toEqual([]);
+    }
+  });
+
+  // Purpose: while a part is shown, players still read the line that put the status on and the show's own line.
+  it('while a part is shown, both players read the line that put it on and the show’s line', async () => {
+    const { requestId } = await show(await statusOf(fen.id), 'name');
+    for (const { who, person } of players()) {
+      const events = must(
+        await person.db.from('events').select('type, request_id, after').eq('campaign_id', campaignId).eq('target_table', 'character_statuses').eq('target_id', fen.id),
+      ) as { type: string; request_id: string | null; after: { name?: string } | null }[];
+      expect(events.some((e) => e.type === 'status.add'), who).toBe(true);
+      expect(events.some((e) => e.request_id === requestId && e.after?.name === 'Fen lure'), who).toBe(true);
+    }
+    await show(await statusOf(fen.id), 'name', false);
+  });
+
+  it('a hide hides a shown part again, and its Undo from the log shows it again', async () => {
+    await show(fen, 'notes');
+    expect((await statusOf(fen.id)).note).toBe(FEN_LURE.notes);
+    const { requestId } = await show(await statusOf(fen.id), 'notes', false);
+    expect((await statusOf(fen.id)).note).toBeNull();
+    expect(must(await world.playerA.db.from('character_statuses').select('note').eq('id', fen.id).single()).note).toBeNull();
+    await undoRequest(requestId);
+    expect((await statusOf(fen.id)).note).toBe(FEN_LURE.notes);
+    await show(await statusOf(fen.id), 'notes', false);
+  });
+
+  it('a shown length runs on the status; hidden again, it is a secret timer with the time it had', async () => {
+    await show(await statusOf(fen.id), 'duration');
+    let row = await statusOf(fen.id);
+    expect(row.secret).toBe(false);
+    expect(row.totalSeconds).toBe(3 * DAY);
+    // The GM gives it 5 days from now: the old secret end (3 days) no longer ends it.
+    await ok(as(world.gm, setStatusTime, { character: wren, status: row, secondsLeft: 5 * DAY }));
+    await days(4);
+    row = await statusOf(fen.id);
+    expect(row.endedAt).toBeNull();
+    await show(row, 'duration', false);
+    row = await statusOf(fen.id);
+    expect(row).toMatchObject({ secret: true, endsAt: null, totalSeconds: null, unit: null });
+    const clock = await clockOf();
+    const timer = must(await world.admin.from('status_secrets').select('ends_at').eq('id', fen.id).single());
+    expect(Number(timer.ends_at) - clock.seconds).toBe(DAY);
+    expect(must(await world.playerB.db.from('character_statuses').select('ends_at, secret').eq('id', fen.id).single())).toEqual({ ends_at: null, secret: true });
+  });
+
+  it('Undo from the log takes back a shown length, and a hidden one, across the status and both GM tables', async () => {
+    const before = await statusOf(fen.id);
+    const shown = await show(before, 'duration');
+    expect((await statusOf(fen.id)).secret).toBe(false);
+    await undoRequest(shown.requestId);
+    expect(await statusOf(fen.id)).toMatchObject({ secret: true, endsAt: null, totalSeconds: null });
+    expect((await truthOf(fen.id)).shown).toEqual([]);
+    await show(await statusOf(fen.id), 'duration');
+    const running = await statusOf(fen.id);
+    const hidden = await show(running, 'duration', false);
+    expect((await statusOf(fen.id)).secret).toBe(true);
+    await undoRequest(hidden.requestId);
+    expect(await statusOf(fen.id)).toMatchObject({ secret: false, endsAt: running.endsAt, totalSeconds: running.totalSeconds });
+    expect((await truthOf(fen.id)).shown).toEqual(['duration']);
+    await show(await statusOf(fen.id), 'duration', false);
+    expect((await statusOf(fen.id)).secret).toBe(true);
+  });
+
+  it('Undo from the log of the show that left nothing hidden takes the condition’s id off again', async () => {
+    for (const part of ['name', 'notes'] as const) await show(await statusOf(fen.id), part);
+    const last = await show(await statusOf(fen.id), 'duration');
+    expect((await statusOf(fen.id)).conditionId).toBe('fen-lure');
+    await undoRequest(last.requestId);
+    expect(await statusOf(fen.id)).toMatchObject({ conditionId: null, secret: true, name: 'Fen lure' });
+    for (const part of ['name', 'notes'] as const) await show(await statusOf(fen.id), part, false);
+    expect(await statusOf(fen.id)).toMatchObject({ conditionId: null, name: 'Restless', note: null });
+  });
+
+  it('with nothing hidden the condition’s id is back on the status; a hide takes it off again', async () => {
+    for (const part of ['name', 'notes', 'duration'] as const) await show(await statusOf(fen.id), part);
+    expect((await statusOf(fen.id)).conditionId).toBe('fen-lure');
+    await show(await statusOf(fen.id), 'name', false);
+    expect(await statusOf(fen.id)).toMatchObject({ conditionId: null, name: 'Restless' });
+    for (const part of ['notes', 'duration'] as const) await show(await statusOf(fen.id), part, false);
+  });
+
+  // Purpose: after hides and Undos of shows, no player's log holds a hidden part's truth: the true name, the secret
+  // effect, the secret length or the condition's id (review of PR 1062, Important 1; hard rule 5).
+  it('hidden again, no part’s truth stays in a player’s log: name, effect, length or condition id', async () => {
+    for (const { who, person } of players()) {
+      const reads = await playerReads(person);
+      expect(leaksIn(reads.events), who).toEqual([]);
+      expect(leaksIn(reads.names), who).toEqual([]);
+      const lines = (reads.events ?? []) as { target_id: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[];
+      const timed = lines.filter((e) => e.target_id === fen.id && [e.before, e.after].some((v) => v?.ends_at != null || v?.total_seconds != null));
+      expect(timed, who).toEqual([]);
+    }
+  });
+
+  it('a level’s name is shown on its own; put on again, the status steps up through the GM’s table', async () => {
+    await show(dread, 'level:1');
+    const row = must(await world.playerA.db.from('character_statuses').select('levels').eq('id', dread.id).single());
+    expect(row.levels).toEqual([{}, { id: 'shaking', name: 'Shaking' }]);
+    const [again] = await ok(putOn([wren], { name: 'Mire dread', condition: asCondition(MIRE_DREAD), timer: null, secret: false }));
+    expect(again).toMatchObject({ id: dread.id, level: 1 });
+    expect(must(await world.admin.from('character_statuses').select('id').eq('actor_id', wren.id).is('ended_at', null)).length).toBe(2);
+  });
+
+  it('its player steps it down through its hidden levels; the hidden names stay hidden', async () => {
+    const stepped = await ok(as(world.playerA, stepStatus, { character: wren, status: await statusOf(dread.id), step: -1 as const }));
+    expect(stepped.level).toBe(0);
+    const row = must(await world.playerA.db.from('character_statuses').select('levels, level, ended_at').eq('id', dread.id).single());
+    expect(row).toEqual({ levels: [{}, { id: 'shaking', name: 'Shaking' }], level: 0, ended_at: null });
+  });
+
+  it('only the GM shows or hides: a player’s call is refused and changes nothing', async () => {
+    const refused = await as(world.playerA, showStatusPart, { character: wren, status: await statusOf(fen.id), part: 'name' as const });
+    expect(refused.ok).toBe(false);
+    const direct = await world.playerA.db.rpc('show_status_part', { status: fen.id, part: 'name' });
+    expect(direct.error).not.toBeNull();
+    const hidden = await world.playerB.db.rpc('hide_status_part', { status: dread.id, part: 'level:1' });
+    expect(hidden.error).not.toBeNull();
+    expect((await statusOf(fen.id)).name).toBe('Restless');
+    expect((await truthOf(dread.id)).shown).toEqual(['level:1']);
+  });
+
+  // Purpose: a level's name hidden again leaves the players' log too (review of PR 1062, Important 1).
+  it('hidden again, a level’s name leaves the players’ log', async () => {
+    await show(await statusOf(dread.id), 'level:1', false);
+    for (const { who, person } of players()) {
+      const events = must(await person.db.from('events').select('before, after').eq('campaign_id', campaignId).eq('target_id', dread.id));
+      expect(JSON.stringify(events), who).not.toContain('Shaking');
+    }
+  });
+
+  it('refuses a part the pack does not keep secret', async () => {
+    const refused = await world.gm.db.rpc('show_status_part', { status: dread.id, part: 'name' });
+    expect(refused.error?.message).toMatch(/isn.t kept from the party/);
+  });
+
+  it('put on again after it ended, it starts with every part hidden', async () => {
+    await ok(as(world.gm, removeStatus, { character: wren, status: await statusOf(fen.id) }));
+    const fresh = (await ok(putOn([ash], fenLure())))[0]!;
+    expect(fresh.id).not.toBe(fen.id);
+    expect(fresh).toMatchObject({ name: 'Restless', note: null, conditionId: null, secret: true });
+    expect((await truthOf(fresh.id)).shown).toEqual([]);
+  });
+
+  it('a secret name with no name for players is refused, never shown as the truth', async () => {
+    const refused = await putOn([wren], { name: 'Nameless dread', condition: asCondition(NAMELESS), timer: null, secret: false });
+    expect(refused.ok).toBe(false);
+    expect(must(await world.admin.from('character_statuses').select('id').eq('campaign_id', campaignId).ilike('name', '%Nameless%'))).toEqual([]);
+  });
+
+  it('a condition with no secret part is put on as before: its id and name on the row, nothing in the GM’s table', async () => {
+    const soaked = (await ok(putOn([wren], { name: 'Soaked', condition: asCondition(SOAKED), timer: null, secret: false })))[0]!;
+    expect(soaked).toMatchObject({ name: 'Soaked', conditionId: 'soaked', tone: null });
+    expect(must(await world.admin.from('status_hidden_parts').select('id').eq('id', soaked.id))).toEqual([]);
+  });
+});
+
+describe('a long effect (KG-2)', () => {
+  // Purpose: an effect as long as a pack may write it (600 characters here) reaches the row whole, put on readable or
+  // shown later, never refused by the row's own length rule.
+  it('is put on whole when readable, and shown whole when secret', async () => {
+    const ache = (await ok(putOn([wren], { name: 'Long ache', condition: asCondition(LONG_ACHE), timer: null, secret: false })))[0]!;
+    expect(ache.note).toBe(LONG_WORDS);
+    const shadow = (await ok(putOn([wren], { name: 'Long shadow', condition: asCondition(LONG_SHADOW), timer: null, secret: false })))[0]!;
+    expect(shadow.note).toBeNull();
+    await show(shadow, 'notes');
+    expect(must(await world.playerB.db.from('character_statuses').select('note').eq('id', shadow.id).single()).note).toBe(LONG_WORDS);
+  });
+});
+
+describe('a condition named by an old id, or by one that matches nothing (review of PR 1062, Important 2)', () => {
+  // Purpose: a device holding a setting from before a rename puts the secret condition on as the secret it now is,
+  // never plainly with its true name and id on the row.
+  it('an id the entry’s replaces lists is put on as the secret condition it now is', async () => {
+    const [made] = await ok(putOn([ash], { name: 'Bog chill', condition: { ...asCondition(BOG_CHILL), id: 'bog-cold' }, timer: null, secret: false }));
+    expect(made).toMatchObject({ name: 'Shivering', conditionId: null });
+    expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'bog-chill', name: 'Bog chill', players_name: 'Shivering' });
+  });
+
+  // Purpose: a condition whose id matches nothing in the campaign's setting rules is refused, never put on plainly.
+  it('a condition’s id that matches nothing is refused, and nothing is put on', async () => {
+    const refused = await putOn([ash], { name: 'Marsh fever', condition: { ...asCondition(SOAKED), id: 'marsh-fever', name: 'Marsh fever' }, timer: null, secret: false });
+    expect(refused.ok).toBe(false);
+    expect(must(await world.admin.from('character_statuses').select('id').eq('campaign_id', campaignId).eq('name', 'Marsh fever'))).toEqual([]);
+  });
+});
+
+describe('a pack update names no secret condition to players (KG-2)', () => {
+  // Purpose: the players' line of a pack update names neither a secret condition changed nor one removed.
+  it('the players’ line names only the condition with no secret part', async () => {
+    const v2 = packFile('2', [{ ...FEN_LURE, notes: 'Must follow the marsh lights until dawn' }, NAMELESS, { ...SOAKED, notes: 'Wet to the bone' }]);
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: v2 }));
+    for (const { who, person } of players()) {
+      const lines = must(await person.db.from('events').select('after').eq('campaign_id', campaignId).eq('type', 'library.update'));
+      expect(lines.length, who).toBeGreaterThan(0);
+      expect(leaksIn(lines), who).toEqual([]);
+      expect(JSON.stringify(lines), who).not.toContain('Mire dread');
+      expect(JSON.stringify(lines), who).toContain('Soaked');
+    }
+  });
+
+  // Purpose: an entry the update keeps, marked removed, because a status still uses it keeps its hidden part (the
+  // readable part written back as it is splits nothing again).
+  it('a secret condition kept as removed keeps its hidden part', async () => {
+    const kept = (await world.admin.from('library_entries').select('id, removed').eq('pack_id', packId).eq('pack_entry_id', 'mire-dread').maybeSingle()).data;
+    if (kept) {
+      const hidden = must(await world.admin.from('library_entry_secrets').select('data').eq('id', kept.id).single());
+      expect(hidden.data).toMatchObject({ levels: MIRE_DREAD.levels });
+    }
+    const entry = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', 'fen-lure').single());
+    const fen = must(await world.admin.from('library_entry_secrets').select('data').eq('id', entry.id).single());
+    expect(fen.data).toMatchObject({ name: 'Fen lure', notes: 'Must follow the marsh lights until dawn' });
+  });
+
+  // Purpose: a patch on a secret condition that changes no secret part (its symbol) still names the condition's id, so
+  // no player reads it or a line naming it; the GM's line names it (review of PR 1062, Important 3).
+  it('an icon-only patch on a secret condition reaches no player, by a read or the update’s line; the GM’s line names it', async () => {
+    const seen = must(await world.admin.from('events').select('seq').eq('campaign_id', campaignId).order('seq', { ascending: false }).limit(1).single()).seq as number;
+    const patch = { id: 'lure-mark', match: { kind: 'condition', ids: ['fen-lure'] }, change: { icon: '☽' } };
+    const v3 = packFile('3', [{ ...FEN_LURE, notes: 'Must follow the marsh lights until dawn' }, NAMELESS, { ...SOAKED, notes: 'Wet to the bone' }], [patch]);
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: v3 }));
+    for (const { who, person } of players()) {
+      const entries = must(await person.db.from('library_entries').select('pack_entry_id, data').eq('pack_id', packId));
+      const library = must(await person.db.rpc('campaign_library', { campaign: campaignId }));
+      const lines = must(await person.db.from('events').select('before, after').eq('campaign_id', campaignId).gt('seq', seen));
+      expect(JSON.stringify({ entries, library, lines }), who).not.toContain('fen-lure');
+    }
+    const gmLines = must(await world.gm.db.from('events').select('after').eq('campaign_id', campaignId).eq('type', 'library.update').gt('seq', seen));
+    // The GM's line names the added patch by what it matches ("condition fen-lure").
+    expect(JSON.stringify(gmLines)).toContain('condition fen-lure');
+  });
+});

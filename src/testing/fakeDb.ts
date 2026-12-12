@@ -97,6 +97,7 @@ export interface FakeWorld {
     | 'party_group_members'
     | 'character_statuses'
     | 'status_secrets'
+    | 'status_hidden_parts'
     | 'character_rests'
     | 'travel_groups'
     | 'travel_group_secrets'
@@ -135,6 +136,15 @@ export interface FakeWorld {
   loseStoredSession(): void;
   /** Every request to this table fails with this message (a lost connection, say) until it is set back with null (cs-32). */
   failTable(table: keyof FakeWorld['tables'], message: string | null): void;
+}
+
+/**
+ * A read of the stand-in in the middle of its chain, as a test that fails one read of a table (not the whole table, as
+ * `failTable` does) sees it: `failing` makes this request fail, the same failure `failTable` gives (#905's left-over lines).
+ */
+export interface FailingRead {
+  in(column: string, values: unknown[]): FailingRead;
+  failing(error: { message: string }): FailingRead;
 }
 
 export function createFakeDb(): FakeWorld {
@@ -228,6 +238,8 @@ export function createFakeDb(): FakeWorld {
     // character (made by the database with it; here, when first read or changed).
     character_statuses: [],
     status_secrets: [],
+    // KG-2 (#968; …_kg2_968_secret_statuses.sql): the truth of a status from a secret condition, the GM's alone.
+    status_hidden_parts: [],
     character_rests: [],
     // Travel per group and Lost (M5b step 1): the GM reads all; a player their own group's travel, and its Lost only
     // while the campaign's Getting lost is Open.
@@ -409,6 +421,8 @@ export function createFakeDb(): FakeWorld {
             table === 'inventory_line_secrets' ||
             // Like the database (M5 step 9): a secret timer's lines are the GM's alone.
             table === 'status_secrets' ||
+            // Like the database (KG-2): a secret condition's truth is the GM's alone.
+            table === 'status_hidden_parts' ||
             // Like the database (M5 step 10): where an expedition started is the GM's alone (DG9).
             table === 'expedition_places' ||
             // Like the database (M5 step 11): places and where groups are are the GM's lines alone.
@@ -526,6 +540,9 @@ export function createFakeDb(): FakeWorld {
         if (names.includes(key)) hidden[key] = value;
         else if (key !== 'gmOnly') visible[key] = value;
       }
+      // Like the database (KG-2, private.split_hidden_fields): a secret condition's readable part keeps its gmOnly list,
+      // so the read rule tells it from the data alone (playerFacingEntry).
+      if (entry.kind === 'condition' && Array.isArray(data.gmOnly)) visible.gmOnly = data.gmOnly;
       // One labelled custom field (`"fields.<label>"`, G-70; …_g70_one_hidden_field.sql): players keep the rest of
       // `fields`, and the hidden part holds the whole block, so the GM's merge gives every field back.
       const labels = oneHiddenLabels(data, names);
@@ -1131,6 +1148,7 @@ export function createFakeDb(): FakeWorld {
       | 'party_group_members'
       | 'character_statuses'
       | 'status_secrets'
+      | 'status_hidden_parts'
       | 'character_rests'
       | 'group_places'
       | 'place_pieces'
@@ -3146,6 +3164,76 @@ export function createFakeDb(): FakeWorld {
       if (ends !== null && ends !== undefined && Number(ends) <= to) changeRow('character_statuses', st, { ended_at: Number(ends), end_reason: 'timer' }, endTag);
     }
   };
+  /**
+   * KG-2 (private.condition_whole_in, as add_status reads it): a condition of the campaign's packs that keeps a part
+   * secret, read whole (its hidden part laid over), with its secret parts and the name players see; null for any other.
+   */
+  const secretConditionIn = (campaign: unknown, conditionId: string) => {
+    const links = tables.campaign_packs.filter((cp) => cp.campaign_id === campaign).sort((a, b) => Number(b.priority ?? 0) - Number(a.priority ?? 0));
+    const entry = links.map((cp) => tables.library_entries.find((e) => e.pack_id === cp.pack_id && e.kind === 'condition' && e.pack_entry_id === conditionId)).find(Boolean);
+    if (!entry) return null;
+    const whole = { ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === entry.id)?.data ?? {}) as Row) };
+    const parts = (Array.isArray(whole.gmOnly) ? (whole.gmOnly as unknown[]) : []).filter((p): p is string => typeof p === 'string' && ['name', 'notes', 'duration', 'levels'].includes(p));
+    if (parts.length === 0) return null;
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const name = text(whole.name) ?? '';
+    const levels = Array.isArray(whole.levels) && whole.levels.length > 0 ? (whole.levels as Row[]).map((l) => ({ id: String(l.id ?? l.name), name: String(l.name ?? '').trim() })) : null;
+    return {
+      name,
+      playersName: parts.includes('name') ? text(whole.appearsAs) : name,
+      note: text(whole.notes) ?? text(whole.note),
+      levels,
+      icon: text(whole.icon),
+      tone: ['light', 'harm', 'boon', 'neutral'].includes(String(whole.tone)) ? String(whole.tone) : null,
+      stacks: whole.stacks === true,
+      parts,
+    };
+  };
+  /**
+   * Like private.set_status_part (KG-2): shows (`showing`) or hides one secret part of a status: `name`, `notes`,
+   * `duration` or `level:<n>`. Show copies the part onto the status (a length from status_secrets onto it); hide takes
+   * it back off. The condition's id is on the status only while nothing is hidden. A part already as asked, or a
+   * repeat of the request, changes nothing.
+   */
+  const setStatusPart = (args: Row, tag: Tag, showing: boolean): Result => {
+    const st = tables.character_statuses.find((x) => x.id === args.status);
+    if (!st || !isGmOf(st.campaign_id)) return refused("You don't have permission to do that.");
+    if (repeated(tag, st.id)) return copy(st);
+    const t = tables.status_hidden_parts.find((h) => h.id === st.id);
+    if (!t) return plain('Nothing of that status is kept from the party.');
+    if (st.undone || st.ended_at !== null) return plain('That status has already ended.');
+    const what = String(args.part ?? '').trim();
+    const parts = (t.parts ?? []) as string[];
+    const truthLevels = (t.levels ?? null) as Row[] | null;
+    const at = /^level:\d{1,2}$/.test(what) ? Number(what.slice(6)) : null;
+    if (['name', 'notes', 'duration'].includes(what) ? !parts.includes(what) : at === null || !parts.includes('levels') || !truthLevels || at >= truthLevels.length) {
+      return plain(['name', 'notes', 'duration'].includes(what) || at !== null ? "That part of the status isn't kept from the party." : 'Which part of the status?');
+    }
+    const was = (t.shown ?? []) as string[];
+    if (was.includes(what) === showing) return copy(st);
+    const shown = showing ? [...was, what] : was.filter((p) => p !== what);
+    changeRow('status_hidden_parts', t, { shown }, tag);
+    const patch: Row = {};
+    if (what === 'name') patch.name = showing ? t.name : t.players_name;
+    else if (what === 'notes') patch.note = showing ? t.note : null;
+    else if (what === 'duration') {
+      const sec = tables.status_secrets.find((x) => x.id === st.id);
+      if (showing && st.secret && sec) Object.assign(patch, { ends_at: sec.ends_at, total_seconds: sec.total_seconds, unit: sec.unit, length_figures: sec.length_figures ?? null, secret: false });
+      else if (!showing && !st.secret && st.ends_at !== null) {
+        const back = { ends_at: st.ends_at, total_seconds: st.total_seconds ?? Math.max(Number(st.ends_at) - Number(st.started_at), 1), unit: st.unit, length_figures: st.length_figures ?? null };
+        if (sec) changeRow('status_secrets', sec, back, tag);
+        else {
+          const row = { id: st.id, campaign_id: st.campaign_id, ...back, version: 1 };
+          tables.status_secrets.push(row);
+          log('status_secrets', null, structuredClone(row), tag);
+        }
+        Object.assign(patch, { ends_at: null, total_seconds: null, unit: null, length_figures: null, secret: true });
+      }
+    } else patch.levels = truthLevels!.map((l, i) => (!parts.includes('levels') || shown.includes(`level:${i}`) ? l : {}));
+    const allShown = parts.every((p) => (p === 'levels' ? (truthLevels ?? []).every((_, i) => shown.includes(`level:${i}`)) : shown.includes(p)));
+    changeRow('character_statuses', st, { ...patch, condition_id: allShown ? t.condition_id : null }, tag);
+    return copy(st);
+  };
   const statusRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     add_status: (args, tag) => {
       const done = requestTargets('character_statuses', tag);
@@ -3178,13 +3266,21 @@ export function createFakeDb(): FakeWorld {
       const ending = typeof args.end_status === 'string' ? tables.character_statuses.find((st) => st.id === args.end_status && st.campaign_id === args.campaign) : undefined;
       if (typeof args.end_status === 'string' && !ending) return refused("You don't have permission to do that.");
       if (ending && (ending.undone || ending.ended_at !== null)) return plain('That status has already ended.');
+      // Like the database (KG-2, …_kg2_968_secret_statuses.sql): a condition whose winning entry keeps a part secret is
+      // put on from the GM's own read of it; the row keeps only what players may read, the truth goes to
+      // status_hidden_parts, and a secret length is a secret timer.
+      const secretOf = condition ? secretConditionIn(args.campaign, condition) : null;
+      if (secretOf && secretOf.parts.includes('name') && !secretOf.playersName) return plain("This condition's name is secret and its pack gives no name for players.");
+      const truthOf = (st: Row) => tables.status_hidden_parts.find((h) => h.id === st.id);
       const touched: Row[] = [];
       for (const who of actors) {
         if (!mayPlayActor(args.campaign, who)) return refused("You don't have permission to do that.");
         const found = tables.character_statuses.find(
           (st) =>
             st.actor_id === who && st.ended_at === null && !st.undone && st !== ending &&
-            (condition ? st.condition_id === condition : st.condition_id === null && String(st.name).toLowerCase() === name.toLowerCase()),
+            (condition
+              ? st.condition_id === condition || truthOf(st)?.condition_id === condition
+              : st.condition_id === null && !truthOf(st) && String(st.name).toLowerCase() === name.toLowerCase()),
         );
         if (found) {
           if (found.stacking && Number(found.stacks) < 99) changeRow('character_statuses', found, { stacks: Number(found.stacks) + 1 }, tag);
@@ -3192,16 +3288,33 @@ export function createFakeDb(): FakeWorld {
           touched.push(found);
           continue;
         }
+        const secretly = (secretOf ? hidden || (secretOf.parts.includes('duration') && timer !== null) : hidden);
         const row: Row = {
           id: newId('status'), campaign_id: args.campaign, actor_id: who, name, condition_id: condition, icon: args.icon ?? null, stacks: 1, stacking: args.stacking === true,
-          levels, level: levels ? 0 : null, source, note: args.note ?? null, started_at: now, ends_at: timer !== null && !hidden ? now + timer : null,
-          total_seconds: hidden ? null : timer, unit: timer !== null && !hidden ? (args.timer_unit ?? null) : null, secret: hidden, until_rest: args.until_rest === true, ended_at: null, end_reason: null,
-          caster_id: caster, length_figures: hidden ? null : figures, ended_for: null,
+          levels, level: levels ? 0 : null, source, note: args.note ?? null, started_at: now, ends_at: timer !== null && !secretly ? now + timer : null,
+          total_seconds: secretly ? null : timer, unit: timer !== null && !secretly ? (args.timer_unit ?? null) : null, secret: secretly, until_rest: args.until_rest === true, ended_at: null, end_reason: null,
+          caster_id: caster, length_figures: secretly ? null : figures, ended_for: null,
           undone: false, version: 1, created_at: new Date().toISOString(),
         };
+        if (secretOf) {
+          Object.assign(row, {
+            name: secretOf.playersName,
+            condition_id: null,
+            icon: secretOf.icon,
+            tone: secretOf.tone,
+            stacking: secretOf.stacks,
+            levels: secretOf.levels && secretOf.parts.includes('levels') ? secretOf.levels.map(() => ({})) : secretOf.levels,
+            level: secretOf.levels ? 0 : null,
+            note: secretOf.parts.includes('notes') ? null : secretOf.note,
+          });
+          tables.status_hidden_parts.push({
+            id: row.id, campaign_id: args.campaign, condition_id: condition, name: secretOf.name, note: secretOf.note, levels: secretOf.levels,
+            players_name: secretOf.playersName, parts: secretOf.parts, shown: [], version: 1,
+          });
+        }
         tables.character_statuses.push(row);
         log('character_statuses', null, structuredClone(row), tag);
-        if (hidden) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 });
+        if (secretly) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 });
         touched.push(row);
       }
       if (ending) changeRow('character_statuses', ending, { ended_at: now, end_reason: 'removed', ended_for: touched[0]?.id ?? null }, tag);
@@ -3246,6 +3359,9 @@ export function createFakeDb(): FakeWorld {
       changeRow(secret ? 'status_secrets' : 'character_statuses', timed, { ends_at: now + left, total_seconds: Math.max(Number(timed.total_seconds ?? left), left) }, tag);
       return copy(row);
     },
+    // KG-5, as private.set_status_part (…_kg2_968_secret_statuses.sql): the GM shows or hides one secret part.
+    show_status_part: (args, tag) => setStatusPart(args, tag, true),
+    hide_status_part: (args, tag) => setStatusPart(args, tag, false),
     choose_rest: (args, tag) => {
       withRestRows();
       const done = requestTargets('character_rests', tag);
@@ -6800,7 +6916,7 @@ class Query implements PromiseLike<Result> {
         return this.tables.group_places.some((g) => g.place_id === row.id && g.shown === true && !g.undone && !g.moved_on && groups.includes(Number(g.group_number)));
       });
     }
-    if (this.table === 'status_secrets' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b step 1): the GM reads all travel and Lost rows; a player their own group's travel, and
     // its Lost only while the campaign's Getting lost is Open.
     if (this.table === 'travel_groups' || this.table === 'group_lost') {
@@ -7157,7 +7273,7 @@ class Query implements PromiseLike<Result> {
 const LOGGED = [
   'campaigns', 'members', 'invites', 'companies', 'field_definitions', 'assets', 'actors', 'notes', 'campaign_packs', 'library_entries', 'campaign_pack_secrets',
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
-  'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'character_rests',
+  'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'status_hidden_parts', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock',

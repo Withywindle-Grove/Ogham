@@ -17,7 +17,7 @@ import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { setPlacePicture } from '../modules/expedition/placePicture.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import type { TownRules } from '../modules/expedition/town.ts';
-import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { createFakeDb, type FailingRead, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmTownParts } from './GmTownParts.tsx';
@@ -212,16 +212,15 @@ describe('A place in town opened in the wide sheet (piece G, TC3)', () => {
     const user = userEvent.setup();
     const row = await rowOf('1. The Lantern Chapel');
     const from = world.db.from.bind(world.db) as unknown as (table: string) => unknown;
-    // The shared read of library entries (entryRead.ts) names the kind with `in`: only the place's own read fails.
-    const chain: Record<string, unknown> = {};
-    Object.assign(chain, { in: () => chain, eq: () => chain, order: () => chain, range: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) });
+    // The shared read of library entries (entryRead.ts) names the kind with `in`: only the place's own read fails, by the
+    // stand-in's own failure (the one `failTable` uses; failTable itself would fail every read of the entries).
     const failing = (query: { select: (columns: string) => unknown }) => {
       const select = query.select.bind(query);
       return Object.assign(query, {
         select: (columns: string) => {
-          const read = select(columns) as { in: (column: string, values: unknown[]) => unknown };
+          const read = select(columns) as FailingRead;
           const within = read.in.bind(read);
-          read.in = (column, values) => (column === 'kind' && values.includes('location') ? chain : within(column, values));
+          read.in = (column, values) => (column === 'kind' && values.includes('location') ? within(column, values).failing({ message: 'Failed to fetch' }) : within(column, values));
           return read;
         },
       });

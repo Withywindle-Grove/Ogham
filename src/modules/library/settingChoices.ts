@@ -5,6 +5,7 @@
 import type { CampaignPack } from './campaignPacks.ts';
 import { gateOf } from './campaignAllowed.ts';
 import { packChoiceKey, requiresOf, specParts, withRequires } from './optionGate.ts';
+import { entryByRef } from './stack.ts';
 import { readOptions } from './options.ts';
 import type { RuleGroup } from './ruleGroups.ts';
 import { extendsOption, madeChoice, oldIdsOf } from './renamedChoices.ts';
@@ -18,7 +19,8 @@ export function choiceWords(all: readonly { kind: string; packEntryId: string; d
   const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
   return specParts(spec)
     .map((part) => {
-      const option = all.find((e) => e.kind === 'option' && e.packEntryId === part.option);
+      // An option the spec names by an old id (arch2-7; KG-8).
+      const option = entryByRef(all, 'option', part.option);
       const choice = (Array.isArray(option?.data.choices) ? option.data.choices : []).filter(isRecord).find((c) => String(c.id ?? '') === (part.choice || 'on'));
       const words = choice ? [choice.short, choice.name].find((w): w is string => typeof w === 'string' && w.trim() !== '') : undefined;
       return words?.trim() || (part.choice ? `${part.option}=${part.choice}` : part.option);
@@ -120,18 +122,17 @@ export function groupChoice(setting: { readonly ruleGroups: readonly RuleGroup[]
 
 /**
  * The settled choices a screen reads (spec setting-in-play, SP3): the setting's own `choices`, cross-pack keys included,
- * as every entry of `all` was read; for a setting built by hand without them, the same reading from its entries. No
- * screen settles the choices again on raw arrays.
+ * as every entry of `all` was read. Every setting has them, a fixture's too (#969: no reading again from its entries).
+ * No screen settles the choices again on raw arrays.
  */
-export const settledChoices = (setting: Parameters<typeof choicesInPlay>[0] & { readonly choices?: Readonly<Record<string, string>> }): Readonly<Record<string, string>> =>
-  setting.choices ?? choicesWithPackKeys(setting);
+export const settledChoices = (setting: { readonly choices: Readonly<Record<string, string>> }): Readonly<Record<string, string>> => setting.choices;
 
 /**
  * One attached pack's own option's choice in play, read from the settled choices (SP7, #845): under its bare id when
  * that pack's copy is the one the bare id reads, else under its pack's keys (`ruleChoiceKeys`, cl-1). Undefined when
  * the settled choices hold none for it (an option that extends another, a pack not attached).
  */
-export function packChoiceOf(setting: Parameters<typeof settledChoices>[0], optionId: string, packId: string): string | undefined {
+export function packChoiceOf(setting: Parameters<typeof settledChoices>[0] & Parameters<typeof ruleChoiceKeys>[0], optionId: string, packId: string): string | undefined {
   const settled = settledChoices(setting);
   return ruleChoiceKeys(setting, optionId, packId)
     .map((key) => settled[key])

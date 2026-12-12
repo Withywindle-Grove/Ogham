@@ -4,7 +4,7 @@
 // ahead's rule, `loadReadAhead`), and that place's picture when it has one; with the group's visit to the town, which
 // pieces its eyes show now (piece I, TC5: `public.town_parts_shown`). Nothing is written.
 import type { Db } from '../../core/supabase.ts';
-import { loadPackPlaceEntry, type Piece } from './placePlay.ts';
+import { loadReadablePlaceEntry, type Piece } from './placePlay.ts';
 import { loadReadAhead } from './readAhead.ts';
 
 /** A place in town's words as its sheet reads them: the pieces in the GM's order, and its picture's file. */
@@ -27,7 +27,7 @@ export const isSheetPart = (piece: Pick<Piece, 'kind'>): boolean => piece.kind !
  * A place the group has never entered has no campaign place yet: its pieces are the pack's, and it has no picture.
  */
 export async function loadTownPlaceWords(db: Db, campaignId: string, packId: string, entryId: string, visitId: string | null = null): Promise<TownPlaceWords | null> {
-  const entry = await loadPackPlaceEntry(db, packId, entryId);
+  const entry = await loadReadablePlaceEntry(db, packId, entryId);
   if (!entry) return null;
   const [read, shown] = await Promise.all([loadReadAhead(db, campaignId, entry), visitId ? loadTownPartsShown(db, visitId) : new Set<string>()]);
   if (!read || !shown) return null;

@@ -26,7 +26,7 @@ import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { LightInAtHand, useCharacterLight, type StoredLight } from './LightSection.tsx';
 import { useEffect, useState } from 'react';
 import { loadClockNow, loadLights } from '../modules/expedition/lightPlay.ts';
@@ -69,16 +69,12 @@ function lightReadsFail(failing: () => boolean) {
 const TURN = 600;
 
 /** Invented lights: rushlights (used up, 6 turns) and a reed lamp that burns fen oil (4 turns). */
-const setting = {
-  packs: [],
-  rulesSets: [],
-  items: [{ kind: 'item', packEntryId: 'fen-oil', name: 'Fen oil', data: { id: 'fen-oil', name: 'Fen oil' } }],
-  all: [
-    { kind: 'lightType', packEntryId: 'rushlight', name: 'Rushlight', data: { id: 'rushlight', name: 'Rushlight', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true } },
-    { kind: 'lightType', packEntryId: 'reed-lamp', name: 'Reed lamp', data: { id: 'reed-lamp', name: 'Reed lamp', duration: 4, unit: 'turn', fuel: 'fen-oil' } },
-    { kind: 'lightType', packEntryId: 'glow-moss', name: 'Glow moss', data: { id: 'glow-moss', name: 'Glow moss', duration: 'permanent', radius: '10 ft' } },
-  ],
-} as unknown as CampaignSetting;
+const setting = settingOfEntries([
+  entryOf('item', { id: 'fen-oil', name: 'Fen oil' }),
+  entryOf('lightType', { id: 'rushlight', name: 'Rushlight', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true }),
+  entryOf('lightType', { id: 'reed-lamp', name: 'Reed lamp', duration: 4, unit: 'turn', fuel: 'fen-oil' }),
+  entryOf('lightType', { id: 'glow-moss', name: 'Glow moss', duration: 'permanent', radius: '10 ft' }),
+]);
 
 function table() {
   const gm = world.addPerson('priya@lantern.example', 'Priya');

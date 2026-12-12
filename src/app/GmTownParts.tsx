@@ -17,7 +17,7 @@ import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
-import { loadPackPlaceEntry, loadPackPlaces, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
+import { couldNotRead, loadPackPlaces, loadReadablePlaceEntry, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
 import { placeOf, placesInTown, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { changedPlace, entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { loadShopPlaces, openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
@@ -82,7 +82,7 @@ function useTownList(db: Db, campaignId: string, place: Place, rules: TownRules 
       const shops = pack && inside.length > 0 ? await loadShopPlaces(db, link.packId) : new Set<string>();
       if (!pack || !shops) return live && setRead({ at, read: 'failed' });
       const lines = inside.length > 0 ? await loadPlaceLines(db, link.packId, inside.map((p) => p.entryId)) : new Map<string, string>();
-      if (live) setRead({ at, read: { places: inside.length > 0 ? packTownPlaces(inside, shops, lines) : townPlacesOf(rules), pack } });
+      if (live) setRead({ at, read: { places: inside.length > 0 ? packTownPlaces(inside, shops, couldNotRead(lines) ? new Map<string, string>() : lines) : townPlacesOf(rules), pack } });
     })();
     return () => {
       live = false;
@@ -98,7 +98,7 @@ function useTownList(db: Db, campaignId: string, place: Place, rules: TownRules 
 
 /** A pack's place in town made in the campaign (place.fromPack), or why not: null when it is made (or was already). */
 async function makePackPlace(db: Db, user: CurrentUser, campaignId: string, packId: string, entry: TownPlace): Promise<{ ok: false; message: string } | null> {
-  const found = await loadPackPlaceEntry(db, packId, entry.key.slice('place:'.length));
+  const found = await loadReadablePlaceEntry(db, packId, entry.key.slice('place:'.length));
   if (!found) return { ok: false, message: `Couldn't read ${townPlaceName(entry)} from its pack. Check your connection and try again.` };
   const made = await runCommand(registry, db, user, placeFromPack, { campaignId, entry: found });
   return made.ok ? null : made;

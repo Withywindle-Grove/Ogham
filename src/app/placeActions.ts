@@ -7,7 +7,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { loadPackPlaceEntry } from '../modules/expedition/placePlay.ts';
+import { loadReadablePlaceEntry } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { PLACE_NAME_MAX, shownAgainWords } from '../modules/expedition/play.ts';
 import {
@@ -160,7 +160,7 @@ export function usePlaceActions({
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return show({ text: `A place's name is at most ${PLACE_NAME_MAX} characters.`, error: true });
     setEditing(null);
     setBusy(true);
-    const entry = picked.kind === 'pack' ? await loadPackPlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) {
       setBusy(false);
       return show({ text: "That place isn't in an attached pack any more.", error: true });

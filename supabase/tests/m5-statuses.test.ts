@@ -62,6 +62,8 @@ async function freshTable() {
       ])
       .select(),
   );
+  // The conditions these tests put on are in the campaign's setting rules (a condition it doesn't hold is refused).
+  must(await world.admin.from('campaign_packs').insert({ campaign_id: campaign.id, pack_id: packId, option_choices: {}, priority: 1 }).select());
   const pc = (name: string, owner: Person) => ({ campaign_id: campaign.id, kind: 'pc', name, owner_type: 'user', owner_user_id: owner.id, approval: 'approved', status: 'active', level: 1 });
   const [reed, moss] = must(await world.admin.from('actors').insert([pc('Reed the Ferrywarden', world.playerA), pc('Moss of the Bog Lights', world.playerB)]).select());
   const ref = (row: unknown) => toCharacterRef(row as Parameters<typeof toCharacterRef>[0]);
@@ -84,11 +86,25 @@ const eventsOf = async (requestId: string) => must(await world.admin.from('event
 const turns = async (campaignId: string, n: number, requestId?: string) => ok(as(world.gm, advanceTime, { campaignId, clock: await clockOf(campaignId), seconds: n * TURN }, requestId));
 const undo = (person: Person, campaignId: string, eventId: string) => as(person, undoChange, { campaignId, eventId, authorUserId: person.id });
 
+let packId = '';
+
 beforeAll(async () => {
   world = await buildWorld();
+  // A pack holding the invented conditions these tests put on (Dazed, Weary).
+  packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Fen afflictions' }).select('id').single()).id as string;
+  must(
+    await world.admin
+      .from('library_entries')
+      .insert([
+        { pack_id: packId, kind: 'condition', pack_entry_id: 'dazed', name: 'Dazed', data: { id: 'dazed', name: 'Dazed' } },
+        { pack_id: packId, kind: 'condition', pack_entry_id: 'weary', name: 'Weary', data: { id: 'weary', name: 'Weary', stacks: true } },
+      ])
+      .select('id'),
+  );
 }, 300_000);
 
 afterAll(async () => {
+  if (packId) await world.admin.from('packs').delete().eq('id', packId);
   await tearDownWorld(world);
 }, 60_000);
 

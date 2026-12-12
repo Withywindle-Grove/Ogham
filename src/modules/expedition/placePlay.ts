@@ -22,12 +22,13 @@ import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readArea } from './areas.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
-import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
+import { makePlaceInRequest, readablePlaceEntry, type PackPlaceEntry, type WholePlaceEntry } from './placeFromPack.ts';
 import { placeTypeOf, type PackPlace } from './placeTree.ts';
 import { readTable, type ReadTable } from './tables.ts';
 import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
+import { renamedLocationId } from './renamedPlaces.ts';
 
 /** The headings the GM's notes on a place sit under (R1 text; structured in R2, DG13), in order. */
 export const NOTE_HEADINGS = ['traps', 'puzzles', 'encounters', 'treasure', 'doors'] as const;
@@ -219,7 +220,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
   const versions = await loadFormatVersions(db, packs.map((p) => p.id));
   if (!versions) return null;
   const rows = rowsOf(
-    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id' }),
+    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id', hidden: true }),
   );
   if (!rows) return null;
   const out: PackPlace[] = [];
@@ -272,29 +273,56 @@ export async function loadFormatVersions(db: Db, packIds: readonly string[]): Pr
  * place entry passes it through here, so the rest of the app compares the new words only (E-D3). Its blanks are trimmed
  * first, as the database trims them, so a padded word reads the same on both sides.
  */
-export const withPlaceType = (data: Record<string, unknown>, formatVersion: number): Record<string, unknown> => ({ ...data, type: placeTypeOf(rawType(data.type), formatVersion) });
+export const withPlaceType = <D extends Record<string, unknown>>(data: D, formatVersion: number): D => ({ ...data, type: placeTypeOf(rawType(data.type), formatVersion) });
 
 /**
- * One location entry as this person may read it (the shared read: the GM gets its hidden part laid over), its `type` in
+ * One location entry whole (the shared read with `hidden: true`: the GM gets its hidden part laid over), its `type` in
  * the new words (`withPlaceType`): null when it isn't there or can't be read. The GM's place page and place card show
- * it whole; a place made from it takes its readable part only (`composePackPlace`, `readablePart`).
+ * it whole; a place made from it takes its readable part only (`loadReadablePlaceEntry`, `readablePlaceEntry`). An id
+ * the pack no longer has reads as the entry whose `replaces` lists it (#534), which keeps its own id.
  */
-export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
-  const [found, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId }), loadFormatVersions(db, [packId])]);
+export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<WholePlaceEntry | null> {
+  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId, hidden: true }), loadFormatVersions(db, [packId])]);
+  let found = first;
+  if (found.kind === 'nothing') {
+    // An id the pack no longer has: the entry that replaced it, when one did (#534; #315 part c; the stored id stays).
+    const renamed = await renamedLocationId(db, packId, entryId);
+    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed, hidden: true });
+  }
   if (found.kind !== 'found' || !versions) return null;
   const { row } = found;
   return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1) };
 }
 
 /**
- * Each place's one line, by its pack id, for the GM's "Spots here" (dec-7 piece 5b, page 11 frame 8): the entry's
- * `identity` as the pack writes it, a link's marks read as their words. Only the places that have one; an empty map
- * when they can't be read (the rows then show their names alone).
+ * One location entry as a place is made from it: its readable part (`readablePlaceEntry`, #965), so the type check
+ * refuses the whole entry on a path that stores a place. Null as `loadPackPlaceEntry`.
  */
-export async function loadPlaceLines(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, string>> {
+export async function loadReadablePlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
+  const whole = await loadPackPlaceEntry(db, packId, entryId);
+  return whole && readablePlaceEntry(whole);
+}
+
+/**
+ * A read of the pack that failed (#969, #905's left-over lines): said so, never read as "nothing", so a slow link is
+ * not mistaken for an empty place. The GM's place page shows the warning line with Try again.
+ */
+export type CouldNotRead = { kind: 'couldNotRead' };
+const COULD_NOT_READ: CouldNotRead = { kind: 'couldNotRead' };
+/** Whether a loader's answer is a read that failed. */
+export const couldNotRead = (answer: unknown): answer is CouldNotRead => !!answer && typeof answer === 'object' && (answer as { kind?: unknown }).kind === 'couldNotRead';
+
+/**
+ * Each place's one line, by its pack id, for the GM's "Spots here" (dec-7 piece 5b, page 11 frame 8): the entry's
+ * `identity` as the pack writes it, a link's marks read as their words. Only the places that have one; "could not
+ * read" when they can't be read (the rows then show their names alone, and the page says so).
+ */
+export async function loadPlaceLines(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, string> | CouldNotRead> {
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
-  for (const row of rowsOf(await readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: ids, fields: ['identity'] })) ?? []) {
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: ids, fields: ['identity'], hidden: true }));
+  if (!rows) return COULD_NOT_READ;
+  for (const row of rows) {
     const line = plainLinks(text(row.data.identity).trim());
     if (line) out.set(row.packEntryId, line);
   }
@@ -303,22 +331,28 @@ export async function loadPlaceLines(db: Db, packId: string, ids: readonly strin
 
 /**
  * A pack's tables by id, read for the place panel (December piece 2c: a place's `tableIds` and the tables its text
- * links to). Only the ones the pack has; an empty map when none could be read (the panel says so).
+ * links to). Only the ones the pack has; "could not read" when they can't be read (the panel says so).
  */
-export async function loadPackTables(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, ReadTable>> {
+export async function loadPackTables(db: Db, packId: string, ids: readonly string[]): Promise<Map<string, ReadTable> | CouldNotRead> {
   const out = new Map<string, ReadTable>();
   if (ids.length === 0) return out;
-  for (const row of rowsOf(await readEntries(db, { packIds: [packId], kinds: ['table'], entryIds: ids })) ?? []) {
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['table'], entryIds: ids, hidden: true }));
+  if (!rows) return COULD_NOT_READ;
+  for (const row of rows) {
     const table = readTable(row.packEntryId, text(row.name), row.data);
     if (table) out.set(row.packEntryId, table);
   }
   return out;
 }
 
-/** A stat block's name in a pack (the watch's "In a fight"); '' when it isn't there (its id is never shown). */
-export async function loadStatBlockName(db: Db, packId: string, id: string): Promise<string> {
+/**
+ * A stat block's name in a pack (the watch's "In a fight"); '' when it isn't there (its id is never shown); "could not
+ * read" when it can't be read.
+ */
+export async function loadStatBlockName(db: Db, packId: string, id: string): Promise<string | CouldNotRead> {
   if (!id) return '';
   const found = await readEntry(db, { packId, kind: 'statBlock', entryId: id, fields: [] });
+  if (found.kind === 'couldNotRead') return COULD_NOT_READ;
   return found.kind === 'found' ? text(found.row.name) : '';
 }
 

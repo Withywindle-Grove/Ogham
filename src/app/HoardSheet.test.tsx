@@ -102,6 +102,27 @@ describe("the setting a hoard reads", () => {
     const doll = hoardRows({ kind: 'treasure', text: 'A rag doll.' }, place, setting.coins, setting.items);
     expect(sendOf(doll.rows, setting.libraryIds).things).toEqual([{ name: 'A rag doll.', qty: 1 }]);
   });
+
+  // Purpose (KG-6, P-7): the setting tells the hoard each item's bundle, by its bare id and by the setting's "<meta.id>:
+  // <id>", so a find of one bundle of ten reed arrows sends ten; an item with no bundle, or one that isn't a whole
+  // number over 1, counts one.
+  it("tells the hoard each item's bundle", () => {
+    const arrows = { packId: 'pack-isle', kind: 'item' as const, packEntryId: 'reed-arrow', name: 'Arrow', data: { bundle: 10 }, entryId: 'row-reed-arrow' };
+    const odd = { packId: 'pack-isle', kind: 'item' as const, packEntryId: 'odd-bundle', name: 'Odd bundle', data: { bundle: 2.5 }, entryId: 'row-odd' };
+    const setting = hoardSettingOf([arrows, odd], [], [{ packId: 'pack-isle', refId: 'saltwick' }]) as ReturnType<typeof hoardSettingOf> & { bundles: ReadonlyMap<string, number> };
+    const rowsWith = hoardRows as (p: { kind: string; text: string }, place: Record<string, unknown>, coins: ReturnType<typeof hoardSettingOf>['coins'], items: ReadonlySet<string>, bundles: ReadonlyMap<string, number>) => ReturnType<typeof hoardRows>;
+    const place = {
+      treasure: [
+        { text: 'A quiver of reed arrows.', itemId: 'reed-arrow' },
+        { text: 'Two quivers, by the setting.', itemRef: 'saltwick:reed-arrow', qty: 2 },
+        { text: 'An odd bundle.', itemId: 'odd-bundle', qty: 3 },
+      ],
+    };
+    const sends = (text: string) => sendOf(rowsWith({ kind: 'treasure', text }, place, setting.coins, setting.items, setting.bundles).rows, setting.libraryIds).things;
+    expect(sends('A quiver of reed arrows.')).toEqual([{ libraryEntryId: 'row-reed-arrow', qty: 10 }]);
+    expect(sends('Two quivers, by the setting.')).toEqual([{ libraryEntryId: 'row-reed-arrow', qty: 20 }]);
+    expect(sends('An odd bundle.')).toEqual([{ libraryEntryId: 'row-odd', qty: 3 }]);
+  });
 });
 
 describe("the hoard's sheet (HM2, HM5)", () => {

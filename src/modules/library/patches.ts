@@ -88,7 +88,6 @@ function readChange(value: unknown): PatchChange | null {
 
 /** The id an entry has now: the id itself while an entry has it, else the entry whose `replaces` names it (resolveReplaced). */
 function idNow(entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[], kind: string, id: string): string {
-  if (entries.some((e) => e.kind === kind && e.packEntryId === id)) return id;
   return resolveReplaced(entries, kind, id)?.packEntryId ?? id;
 }
 

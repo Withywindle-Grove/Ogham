@@ -134,7 +134,7 @@ export interface PackShopStock {
  * two, both shops' lines, the first's name. An empty list when the pack names none; null when it couldn't be read.
  */
 export async function loadPackShopStock(db: Db, packId: string, entryId: string): Promise<PackShopStock | null> {
-  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['shop'] }));
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], kinds: ['shop'], hidden: true }));
   if (!rows) return null;
   const shops = rows.flatMap(({ name, data: d }) => (typeof d.locationId === 'string' && d.locationId.trim() === entryId ? [{ name, data: d }] : []));
   return { name: shops[0]?.name ?? '', lines: shops.flatMap((s) => shopStockLines(s.data)) };
