@@ -1304,7 +1304,8 @@ export const permissionCases: PermissionCase[] = [
     await w.freshExpedition(w.campaignId);
     return { target: { campaignId: w.campaignId, characters: [w.wren, w.ash] }, resting: true };
   }, true),
-  rule('the GM can push on, marking the rest condition', 'gm', pushOn, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren, w.ash], secret: false }, status: weary }), true),
+  // A condition the campaign's setting rules hold (Push on refuses one they don't, Francis 12 Dec).
+  rule('the GM can push on, marking the rest condition', 'gm', pushOn, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren, w.ash], secret: false }, status: { ...weary, condition: { ...weary.condition!, id: await w.freshHomebrewEntry() } } }), true),
   rule("a player can't push on for the party", 'playerA', pushOn, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: weary }), false),
   // The shared rest flow (M5b g6, B5): a player answers for their own characters; the GM for anyone (a tap flips a
   // row; Everyone rests / No one rests). The Rest button calls a rest for the caller's own character's group.
