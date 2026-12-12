@@ -84,6 +84,7 @@ import { meetablesAt } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { PlacePicker } from './PlacePicker.tsx';
+import { GmTrapCard } from './TrapCard.tsx';
 import { NoEncountersCard, PlaceRuleButtons, PlaceRulesSheet, useStandInCheck } from './PlaceRules.tsx';
 import { usePlaceActions } from './placeActions.ts';
 import { accentOwner, useHoldAccent, useStripIsPaused, useWaitingAccentItem } from './sceneWaiting.tsx';
@@ -921,6 +922,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             onClose={() => setMoveOpen(false)}
           />
         ))}
+      {/* A trap on entering (DT5, #951): the GM's card for this visit, once Move on and Where now? have closed. */}
+      {expeditionId && row && !moveOpen && !elsewhere && <GmTrapCard db={db} user={user} campaignId={campaign.id} row={row} groupLabel={groupLabel} onChanged={changed} />}
       {elsewhere && (
         <PlacePicker
           db={db}

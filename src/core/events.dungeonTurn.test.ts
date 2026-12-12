@@ -126,3 +126,14 @@ describe("the GM's dungeon lines (DT1, DT3, DT4)", () => {
     expect(undo('door_states')).toBe('You undid a change to a door.');
   });
 });
+
+describe('a trap on entering in the log (DT5, #951)', () => {
+  // Purpose (story 45): the GM's answer on the trap card reads Sprung or Not sprung with the trap's name and key, while
+  // any other recorded check keeps "a hit" or "a miss".
+  it('says sprung or not sprung for a trap, a hit or a miss for any other check', () => {
+    const trap = (outcome: string) => ({ check_key: 'trap:visit-1:hazard-0', name: 'The sinking flagstone in 3', source: 'location', outcome });
+    expect(say([event('check.record', 'check_results', null, trap('hit'), { actorUserId: 'user-gm' })])).toBe('You recorded The sinking flagstone in 3: sprung.');
+    expect(say([event('check.record', 'check_results', null, trap('miss'), { actorUserId: 'user-gm' })])).toBe('You recorded The sinking flagstone in 3: not sprung.');
+    expect(say([event('check.record', 'check_results', null, { check_key: 'gm:hark', name: 'Hark for bog lurkers', outcome: 'hit' }, { actorUserId: 'user-gm' })])).toBe('You recorded Hark for bog lurkers: a hit.');
+  });
+});
