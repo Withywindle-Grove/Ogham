@@ -1,0 +1,200 @@
+// Tests for scripts/db-push-main.mjs (dungeon turn retro, finding 4): one command does a main database push in order,
+// stops at the first step that fails, and prints one report to paste back. The command runner is injected, so no
+// database command runs here.
+import { describe, expect, it } from 'vitest';
+import { advisorCount, dryRunFiles, parseArgs, run } from './db-push-main.mjs';
+
+const NOW = new Date('2026-12-12T15:30:00Z');
+const FRESH = ['main-20261212-1520-structure.sql', 'main-20261212-1520-data.sql'];
+const OLD = ['main-20261212-1450-structure.sql', 'main-20261212-1450-data.sql'];
+const A = '20261212100000_bog_lurker.sql';
+const B = '20261212110000_lantern_warden.sql';
+
+const PENDING_OK = `${A}  dungeon-turn\n\nOverlap: none. No pending migration older than main's newest touches what a later migration on main touches.\n`;
+const PENDING_OVERLAP = `${A}  dungeon-turn\n\nOverlap: a pending migration older than main's newest touches what a later migration on main touches.\n`;
+const dryRun = (...files) => `Dry run: a push to the main project would apply ${files.length} migration(s):\n${files.map((f) => `  ${f}`).join('\n')}\n`;
+const ADVISORS = JSON.stringify([{ level: 'WARN', name: 'function_search_path_mutable' }, { level: 'WARN', name: 'auth_leaked_password_protection' }, { level: 'ERROR', name: 'rls_disabled_in_public' }]);
+
+/** A runner that answers each command from `answers` (keyed by the command's words joined) and records the order. */
+function fakeRunner(answers) {
+  const calls = [];
+  const runner = (words, options = {}) => {
+    const key = words.join(' ');
+    calls.push({ key, interactive: Boolean(options.interactive) });
+    const found = Object.entries(answers).find(([prefix]) => key.startsWith(prefix));
+    return found ? found[1] : { status: 0, output: '' };
+  };
+  return { runner, calls };
+}
+
+const happy = (extra = {}) => ({
+  'npm run --silent migrations:pending': { status: 0, output: PENDING_OK },
+  'npm run --silent db:dry-run': { status: 0, output: dryRun(A) },
+  'npm run db:push': { status: 0, output: '' },
+  'npm run --silent db:types': { status: 0, output: '' },
+  'npx supabase db advisors': { status: 0, output: ADVISORS },
+  ...extra,
+});
+
+const go = (argv, answers, backups = FRESH) => {
+  const { runner, calls } = fakeRunner(answers);
+  const lines = [];
+  const code = run(argv, { runner, listBackups: () => backups, now: NOW, log: (l) => lines.push(l), lifecycle: 'db:push:main' });
+  return { code, calls: calls.map((c) => c.key), interactive: calls.filter((c) => c.interactive).map((c) => c.key), out: lines.join('\n') };
+};
+
+describe('parseArgs', () => {
+  // The push names its migrations by file name or path; --include-all is the one flag.
+  it('reads migration files and --include-all', () => {
+    expect(parseArgs([`supabase/migrations/${A}`, B, '--include-all'])).toEqual({ files: [A, B], includeAll: true });
+    expect(parseArgs([A])).toEqual({ files: [A], includeAll: false });
+  });
+
+  // No file, a file that is no migration, or any other flag is refused before anything runs.
+  it('refuses no file, a non-migration and other flags', () => {
+    expect(parseArgs([]).error).toBeDefined();
+    expect(parseArgs(['notes.txt']).error).toBeDefined();
+    expect(parseArgs([A, '--yes']).error).toBeDefined();
+  });
+});
+
+describe('dryRunFiles', () => {
+  // The files the dry run lists, or [] when main is up to date; null when its words can't be read.
+  it('reads the dry run list', () => {
+    expect(dryRunFiles(dryRun(A, B))).toEqual([A, B]);
+    expect(dryRunFiles('Dry run: the main project is up to date. Nothing would be pushed.\n')).toEqual([]);
+    expect(dryRunFiles('something else')).toBeNull();
+  });
+});
+
+describe('advisorCount', () => {
+  // The advisor's JSON line gives a count per level (CLI 3.4.0 prints `{"results":[…],"message":"db advisors"}` on
+  // stdout); text it cannot read gives null, and the report says so.
+  it('counts the advisor findings by level', () => {
+    expect(advisorCount(ADVISORS)).toEqual({ total: 3, ERROR: 1, WARN: 2 });
+    expect(advisorCount(`${JSON.stringify({ results: [{ level: 'WARN' }], message: 'db advisors' })}\n`)).toEqual({ total: 1, WARN: 1 });
+    expect(advisorCount(JSON.stringify({ results: [], message: 'db advisors' }))).toEqual({ total: 0 });
+    expect(advisorCount('not json')).toBeNull();
+  });
+
+  // The advisor's stderr (such as "No issues found") does not spoil the count: only stdout is read.
+  it('reads the count from stdout when stderr has lines', () => {
+    const answers = happy({ 'npx supabase db advisors': { status: 0, stdout: `${JSON.stringify({ results: [], message: 'db advisors' })}\n`, output: '{"results":[],"message":"db advisors"}\nNo issues found' } });
+    const { out } = go([A], answers);
+    expect(out).toContain('Advisors (warn and above): 0\n');
+    expect(out).not.toContain('0 ()');
+  });
+});
+
+describe('run', () => {
+  // The whole push in order: backup, pending, dry run, push (with --yes: Francis approved the typed command), types, advisors, report.
+  it('runs the steps in order and prints one report', () => {
+    const { code, calls, interactive, out } = go([A], happy());
+    expect(code).toBe(0);
+    expect(calls).toEqual([
+      'npm run --silent migrations:pending',
+      'npm run --silent db:dry-run',
+      'npm run db:push -- --yes',
+      'npm run --silent db:types',
+      'npx supabase db advisors --linked --output-format json',
+    ]);
+    // Francis's approval of the typed command is the push's one yes (his ruling, 12 Dec 2026).
+    expect(interactive).toEqual(['npm run db:push -- --yes']);
+    expect(out).toContain('--- db:push:main report ---');
+    expect(out).toContain(`Migrations: ${A}`);
+    expect(out).toContain('Advisors (warn and above): 3 (ERROR 1, WARN 2)');
+    expect(out).toContain('--- end of report ---');
+  });
+
+  // Only `npm run db:push:main` may run it (third review of #1220): a direct run, or another npm script, runs nothing.
+  it('refuses to run unless npm started it as db:push:main', () => {
+    for (const lifecycle of [undefined, 'db:push', 'test']) {
+      const { runner, calls } = fakeRunner(happy());
+      const lines = [];
+      expect(run([A], { runner, listBackups: () => FRESH, now: NOW, log: (l) => lines.push(l), lifecycle })).toBe(2);
+      expect(calls).toEqual([]);
+      expect(lines.join('\n')).toContain('Nothing was run');
+    }
+  });
+
+  // With nothing pending at all, the report says that, not "no overlap" (third review of #1220).
+  it('says when no migration is pending', () => {
+    const none = { status: 0, output: 'No migration on a remote branch that origin/main lacks.\n' };
+    expect(go([A], happy({ 'npm run --silent migrations:pending': none })).out).toContain('2. migrations:pending: no migration on a remote branch');
+  });
+
+  // --include-all goes to the dry run and to the push: CLI 3.4.0 refuses a plain dry run on an out-of-order file.
+  it('passes --include-all to the dry run and the push', () => {
+    const { calls } = go([A, '--include-all'], happy());
+    expect(calls).toContain('npm run --silent db:dry-run -- --include-all');
+    expect(calls).toContain('npm run db:push -- --include-all --yes');
+  });
+
+  // A failed or unreadable migrations:pending stops too: only a known "none" line lets the push on.
+  it('stops when migrations:pending fails or its report is not read', () => {
+    for (const answer of [{ status: 1, output: 'git failed' }, { status: 0, output: `${A}  dungeon-turn\n\nOverlap: reworded.\n` }]) {
+      const { code, calls, out } = go([A], happy({ 'npm run --silent migrations:pending': answer }));
+      expect(code).toBe(1);
+      expect(calls).toEqual(['npm run --silent migrations:pending']);
+      expect(out).toContain('Stopped at step 2');
+    }
+    const none = { status: 0, output: 'No migration on a remote branch that origin/main lacks.\n' };
+    expect(go([A], happy({ 'npm run --silent migrations:pending': none })).code).toBe(0);
+  });
+
+  // Step 1: no full backup from the last 30 minutes stops before any command runs.
+  it('stops on a stale backup and runs nothing', () => {
+    const { code, calls, out } = go([A], happy(), OLD);
+    expect(code).toBe(1);
+    expect(calls).toEqual([]);
+    expect(out).toContain('npm run db:backup');
+    expect(out).toContain('Stopped at step 1');
+  });
+
+  // Step 2: an overlap in the pending list stops before the dry run.
+  it('stops on an overlap', () => {
+    const { code, calls, out } = go([A], happy({ 'npm run --silent migrations:pending': { status: 0, output: PENDING_OVERLAP } }));
+    expect(code).toBe(1);
+    expect(calls).toEqual(['npm run --silent migrations:pending']);
+    expect(out).toContain('Stopped at step 2');
+  });
+
+  // Step 3: the dry run must list exactly the named files: one more, one fewer, or "up to date" stops the push.
+  it('stops unless the dry run lists exactly the named files', () => {
+    for (const output of [dryRun(A, B), dryRun(), 'Dry run: the main project is up to date. Nothing would be pushed.\n']) {
+      const { code, calls, out } = go([A], happy({ 'npm run --silent db:dry-run': { status: 0, output } }));
+      expect(code).toBe(1);
+      expect(calls).not.toContain('npm run db:push -- --yes');
+      expect(out).toContain('Stopped at step 3');
+    }
+    expect(go([B, A], happy({ 'npm run --silent db:dry-run': { status: 0, output: dryRun(A, B) } })).code).toBe(0);
+  });
+
+  // A failed dry run stops too.
+  it('stops when the dry run fails', () => {
+    const { code, calls, out } = go([A], happy({ 'npm run --silent db:dry-run': { status: 1, output: 'The dry run failed\n--- stderr ---\nthe real cause' } }));
+    expect(code).toBe(1);
+    expect(calls).not.toContain('npm run db:push -- --yes');
+    // The whole output is shown, not its last lines (the cause can sit above them).
+    expect(out).toContain('the real cause');
+  });
+
+  // Step 4: a push that fails stops before the types and the advisors.
+  it('stops when the push fails', () => {
+    const { code, calls, out } = go([A], happy({ 'npm run db:push': { status: 1, output: '' } }));
+    expect(code).toBe(1);
+    expect(calls.at(-1)).toBe('npm run db:push -- --yes');
+    expect(out).toContain('Stopped at step 4');
+  });
+
+  // Step 5: after the push, a failed db:types or advisor run is reported, not hidden, and the other still runs.
+  it('reports a failed db:types and still runs the advisors', () => {
+    const { code, calls, out } = go([A], happy({ 'npm run --silent db:types': { status: 1, output: 'error' } }));
+    expect(code).toBe(1);
+    expect(calls.at(-1)).toContain('advisors');
+    expect(out).toContain('db:types: FAILED');
+    expect(out).toContain('git checkout -- src/core/database.types.ts');
+    expect(out).toContain('The push is done');
+    expect(out).toContain('--- end of report ---');
+  });
+});
