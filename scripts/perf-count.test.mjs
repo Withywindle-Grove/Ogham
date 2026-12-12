@@ -421,7 +421,7 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
     const text = formatReport(r, []);
     expect(text).toContain('Time to shown (spd-2; each request waits 150 ms; budgets: tap 100 ms, another person’s change 500 ms, an open after the first 300 ms):');
     expect(text).toContain('- gm (gm-scene): next-turn, the tap, shown in 40 ms, budget 100 ms: within');
-    expect(text).toContain('- scene-1 (players-scene): next-turn, another person’s change, shown in 812 ms, budget 500 ms: over, owed (#1196)');
+    expect(text).toContain('- scene-1 (players-scene): next-turn, another person’s change, shown in 812 ms, budget 500 ms: over, owed (#1209)');
     expect(text).toContain('- pack-1 (pack-tab): reopen, an open after the first, not shown, budget 300 ms: over');
     expect(text).toContain('Gate: fails (screens moved: none).');
   });
@@ -447,7 +447,7 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
   // the same pull request; each entry names a step the run times and a ticket.
   it('names every owed step and its ticket', () => {
     expect(OWED_STEPS).toEqual({
-      'next-turn.change.players-scene': '#1196',
+      'next-turn.change.players-scene': '#1209',
       'reopen.reopen.gm-scene': '#1200',
     });
     for (const [id, ticket] of Object.entries(OWED_STEPS)) {
