@@ -584,11 +584,32 @@ describe('a patch naming a secret condition by an old id is the GM’s (review o
     for (const { who, person } of players()) expect((await playersPatches(person)).some((p) => p.includes('"marsh-ague"')), who).toBe(true);
   });
 
-  // Purpose (pins today's rule for the driver's ⚑): Push on naming an old id two secret conditions both claim finds
-  // neither, so it goes on by the name the device sent, with no condition id and nothing in the GM's table.
-  it('a Push on naming an old id two secret conditions both claim goes on by its name, with no condition id', async () => {
-    const [made] = await ok(as(world.gm, pushOn, { target: { campaignId, characters: [ash], secret: false }, status: { name: 'Marsh ague', condition: { ...asCondition(SOAKED), id: 'marsh-ague', name: 'Marsh ague' }, timer: null, secret: false } }));
-    expect(made).toMatchObject({ name: 'Marsh ague', conditionId: null, source: 'rest' });
-    expect(must(await world.admin.from('status_hidden_parts').select('id').eq('id', made!.id))).toEqual([]);
+  const pushOnBy = (id: string, name: string) =>
+    as(world.gm, pushOn, { target: { campaignId, characters: [ash], secret: false }, status: { name, condition: { ...asCondition(SOAKED), id, name }, timer: null, secret: false } });
+  const named = async (name: string) => must(await world.admin.from('character_statuses').select('id').eq('campaign_id', campaignId).eq('name', name));
+
+  // Purpose (driver's rule, 12 Dec: a GM-only fact never reaches a player): Push on naming an old id two secret
+  // conditions both claim is refused, and nothing is put on; by name is only for an id nothing in the setting claims.
+  it.fails('a Push on naming an old id two secret conditions both claim is refused, and nothing is put on', async () => {
+    expect((await pushOnBy('marsh-ague', 'Marsh ague')).ok).toBe(false);
+    expect(await named('Marsh ague')).toEqual([]);
+  });
+
+  // Purpose (as above): an old id one secret and one plain condition both claim is refused too, and nothing is put on.
+  it.fails('a Push on naming an old id a secret and a plain condition both claim is refused, and nothing is put on', async () => {
+    // Reed wrack, a plain condition, now claims Bog chill's old id too.
+    const REED_WRACK = { id: 'reed-wrack', name: 'Reed wrack', replaces: ['bog-cold'] };
+    const conditions = [
+      { ...FEN_LURE, notes: 'Must follow the marsh lights until dawn' },
+      NAMELESS,
+      { ...SOAKED, notes: 'Wet to the bone' },
+      { ...BOG_CHILL, replaces: ['bog-cold', 'reed-itch', 'marsh-ague'] },
+      REED_ITCH,
+      FEN_SHADE,
+      REED_WRACK,
+    ];
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packFile('6', conditions, PATCHES) }));
+    expect((await pushOnBy('bog-cold', 'Bog cold')).ok).toBe(false);
+    expect(await named('Bog cold')).toEqual([]);
   });
 });

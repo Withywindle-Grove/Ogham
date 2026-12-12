@@ -17,7 +17,7 @@ function table() {
   world.signInAs(gm);
   const add = (source: string, conditionId: string, name: string) =>
     world.db.rpc('add_status', { campaign, actors: [wren], status_name: name, condition_id: conditionId, source } as never) as unknown as Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>;
-  return { add };
+  return { add, world };
 }
 
 describe('a rest naming a condition the setting lacks, in the stand-in', () => {
@@ -34,6 +34,20 @@ describe('a rest naming a condition the setting lacks, in the stand-in', () => {
     const { add } = table();
     const { data } = await add('rest', 'weary', 'Weary');
     expect(data).toMatchObject([{ name: 'Weary', condition_id: 'weary' }]);
+  });
+
+  // Purpose (driver's rule, 12 Dec): a rest naming an old id two conditions both claim (one of them secret) is
+  // refused, and nothing is put on; by name is only for an id nothing in the setting claims.
+  it.fails('a rest naming an old id two conditions both claim is refused', async () => {
+    const { add, world } = table();
+    world.tables.library_entries.push(
+      { id: 'entry-chill', pack_id: 'pack-fen', kind: 'condition', pack_entry_id: 'bog-chill', name: 'Bog chill', data: { id: 'bog-chill', name: 'Bog chill', replaces: ['bog-cold'] } },
+      { id: 'entry-wrack', pack_id: 'pack-fen', kind: 'condition', pack_entry_id: 'reed-wrack', name: 'Reed wrack', data: { id: 'reed-wrack', name: 'Reed wrack', replaces: ['bog-cold'] } },
+    );
+    const { data, error } = await add('rest', 'bog-cold', 'Bog cold');
+    expect(data).toBeNull();
+    expect(error).not.toBeNull();
+    expect(world.tables.character_statuses.filter((st) => st.name === 'Bog cold')).toEqual([]);
   });
 
   // Purpose: the GM's + Status from the conditions with an unknown id is still refused.
