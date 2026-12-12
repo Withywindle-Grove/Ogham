@@ -85,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'spells', 'lituse', 'lituselong', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', // spread, spreadmessy: layoutP1Spread.ts (FX2-11a)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -295,9 +295,9 @@ export async function addP1Character(
     });
   line('line-p1-coat', 'Waxed coat', { category: 'armour', weight_coin: 150, equipped: head !== AC_BY_LEVEL_HEAD && head !== TRAITS_HEAD, item_data: item('waxed-coat'), source_pack_id: 'pack-p1-fen', source_entry_id: 'waxed-coat' });
   if (head === AC_BY_LEVEL_HEAD) line('line-p1-shield', 'Reed shield', { category: 'armour', weight_coin: 50, equipped: true, item_data: { slot: 'shield', armour: { acBonus: 1 } } });
-  if (head === 'weapon') {
-    // The weapon in hand's messy data (dec-13 C14): a long name, two kinds, a grip (One hand: melee; Thrown, #1174).
-    const hooked = { weapon: { damage: '2d4', qualities: ['Melee', 'Missile'], modes: { button: 'grip', list: [{ id: 'one-hand', name: 'One hand' }, { id: 'two-hands', name: 'Two hands', damage: '1d10' }] } } };
+  if (head === 'weapon' || head === 'heldthrown') {
+    // The weapon in hand's messy data (dec-13 C14): a long name, two kinds, a grip (One hand: melee; Thrown); `heldthrown` no pack grip (Held, Thrown; #1174).
+    const hooked = { weapon: { damage: '2d4', qualities: ['Melee', 'Missile'], ...(head === 'weapon' ? { modes: { button: 'grip', list: [{ id: 'one-hand', name: 'One hand' }, { id: 'two-hands', name: 'Two hands', damage: '1d10' }] } } : {}) } };
     line('line-p1-spear', 'Hooked eel-spear of the Seven Drowned Cairns', { category: 'weapon', weight_coin: 40, equipped: true, item_data: hooked });
   } else line('line-p1-spear', 'Reed spear', { category: 'weapon', weight_coin: 30, equipped: head !== 'bare', item_data: item('reed-spear'), source_pack_id: 'pack-p1-fen', source_entry_id: 'reed-spear' });
   line('line-p1-knife', 'Eel knife', { category: 'weapon', weight_coin: 10, pinned: head !== 'bare', equipped: head === 'arms', item_data: item('eel-knife'), source_pack_id: 'pack-p1-fen', source_entry_id: 'eel-knife' });
