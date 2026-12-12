@@ -250,7 +250,7 @@ describe('a status from a secret condition (KG-2)', () => {
   });
 
   // Purpose: once a show is undone, no player's log holds the truth it showed (review of PR 1062, Important 1).
-  it.fails('after the Undo of a show, no player’s log holds the true name it showed', async () => {
+  it('after the Undo of a show, no player’s log holds the true name it showed', async () => {
     for (const { who, person } of players()) {
       const reads = await playerReads(person);
       expect(leaksIn(reads.events), who).toEqual([]);
@@ -338,7 +338,7 @@ describe('a status from a secret condition (KG-2)', () => {
 
   // Purpose: after hides and Undos of shows, no player's log holds a hidden part's truth: the true name, the secret
   // effect, the secret length or the condition's id (review of PR 1062, Important 1; hard rule 5).
-  it.fails('hidden again, no part’s truth stays in a player’s log: name, effect, length or condition id', async () => {
+  it('hidden again, no part’s truth stays in a player’s log: name, effect, length or condition id', async () => {
     for (const { who, person } of players()) {
       const reads = await playerReads(person);
       expect(leaksIn(reads.events), who).toEqual([]);
@@ -377,7 +377,7 @@ describe('a status from a secret condition (KG-2)', () => {
   });
 
   // Purpose: a level's name hidden again leaves the players' log too (review of PR 1062, Important 1).
-  it.fails('hidden again, a level’s name leaves the players’ log', async () => {
+  it('hidden again, a level’s name leaves the players’ log', async () => {
     await show(await statusOf(dread.id), 'level:1', false);
     for (const { who, person } of players()) {
       const events = must(await person.db.from('events').select('before, after').eq('campaign_id', campaignId).eq('target_id', dread.id));
@@ -427,14 +427,14 @@ describe('a long effect (KG-2)', () => {
 describe('a condition named by an old id, or by one that matches nothing (review of PR 1062, Important 2)', () => {
   // Purpose: a device holding a setting from before a rename puts the secret condition on as the secret it now is,
   // never plainly with its true name and id on the row.
-  it.fails('an id the entry’s replaces lists is put on as the secret condition it now is', async () => {
+  it('an id the entry’s replaces lists is put on as the secret condition it now is', async () => {
     const [made] = await ok(putOn([ash], { name: 'Bog chill', condition: { ...asCondition(BOG_CHILL), id: 'bog-cold' }, timer: null, secret: false }));
     expect(made).toMatchObject({ name: 'Shivering', conditionId: null });
     expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'bog-chill', name: 'Bog chill', players_name: 'Shivering' });
   });
 
   // Purpose: a condition whose id matches nothing in the campaign's setting rules is refused, never put on plainly.
-  it.fails('a condition’s id that matches nothing is refused, and nothing is put on', async () => {
+  it('a condition’s id that matches nothing is refused, and nothing is put on', async () => {
     const refused = await putOn([ash], { name: 'Marsh fever', condition: { ...asCondition(SOAKED), id: 'marsh-fever', name: 'Marsh fever' }, timer: null, secret: false });
     expect(refused.ok).toBe(false);
     expect(must(await world.admin.from('character_statuses').select('id').eq('campaign_id', campaignId).eq('name', 'Marsh fever'))).toEqual([]);
@@ -470,7 +470,7 @@ describe('a pack update names no secret condition to players (KG-2)', () => {
 
   // Purpose: a patch on a secret condition that changes no secret part (its symbol) still names the condition's id, so
   // no player reads it or a line naming it; the GM's line names it (review of PR 1062, Important 3).
-  it.fails('an icon-only patch on a secret condition reaches no player, by a read or the update’s line; the GM’s line names it', async () => {
+  it('an icon-only patch on a secret condition reaches no player, by a read or the update’s line; the GM’s line names it', async () => {
     const seen = must(await world.admin.from('events').select('seq').eq('campaign_id', campaignId).order('seq', { ascending: false }).limit(1).single()).seq as number;
     const patch = { id: 'lure-mark', match: { kind: 'condition', ids: ['fen-lure'] }, change: { icon: '☽' } };
     const v3 = packFile('3', [{ ...FEN_LURE, notes: 'Must follow the marsh lights until dawn' }, NAMELESS, { ...SOAKED, notes: 'Wet to the bone' }], [patch]);
@@ -482,6 +482,7 @@ describe('a pack update names no secret condition to players (KG-2)', () => {
       expect(JSON.stringify({ entries, library, lines }), who).not.toContain('fen-lure');
     }
     const gmLines = must(await world.gm.db.from('events').select('after').eq('campaign_id', campaignId).eq('type', 'library.update').gt('seq', seen));
-    expect(JSON.stringify(gmLines)).toContain('lure-mark');
+    // The GM's line names the added patch by what it matches ("condition fen-lure").
+    expect(JSON.stringify(gmLines)).toContain('condition fen-lure');
   });
 });
