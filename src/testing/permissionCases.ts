@@ -128,6 +128,7 @@ import { setCheckInForce, setRuleEye } from '../modules/expedition/placeRules.ts
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
+import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
@@ -318,6 +319,15 @@ export interface CaseWorld {
   freshPackPlace(): Promise<PackPlaceEntry>;
   /** A route of a pack attached to the campaign that waits for the GM to open it (EB8, `onlyAfter`), not opened yet. */
   freshClosedWay(): Promise<{ packId: string; route: string }>;
+  /** A `hidden` route of a pack attached to the campaign (DT3, way.reveal), never revealed. */
+  freshHiddenWay(): Promise<{ packId: string; route: string }>;
+  /** A route of `type` "door" of a pack attached to the campaign (DT4, door.setState), its state never set. */
+  freshDoor(): Promise<{ packId: string; route: string }>;
+  /**
+   * That character's live Player Action for the turn (DT2): a fresh expedition under way (as freshPlace) and a line the
+   * GM set for the character. Gives back the character.
+   */
+  freshTurnAction(on: 'wren' | 'ash'): Promise<CharacterRef>;
   /** A fresh campaign with no expedition under way and one typed place in it (to start an expedition at by id). */
   freshIdlePlace(): Promise<{ campaignId: string; placeId: string }>;
   /**
@@ -1343,6 +1353,24 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can open a way that waits for an event', 'gm', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), true),
   rule("a player can't open a way", 'playerA', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
   rule("an outsider can't open a way", 'outsider', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
+  // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
+  // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
+  // writes only their own).
+  rule('a player can choose their own character’s action for the turn', 'playerA', setTurnAction, async (w) => (await w.freshPlace(true), { character: w.wren, actionId: 'search', actionName: 'Search' }), true),
+  rule('the GM can set any character’s action for the turn', 'gm', setTurnAction, async (w) => (await w.freshPlace(true), { character: w.ash, actionId: 'listen', actionName: 'Listen' }), true),
+  rule("a player can't choose another player's character's action", 'playerB', setTurnAction, async (w) => (await w.freshPlace(true), { character: w.wren, actionId: 'other', actionName: 'Something else', words: 'Steal the lamp' }), false),
+  rule("an outsider can't choose a character's action", 'outsider', setTurnAction, async (w) => (await w.freshPlace(true), { character: w.wren, actionId: 'talk', actionName: 'Talk and plan' }), false),
+  rule('a player can clear their own character’s action', 'playerA', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('wren') }), true),
+  rule('the GM can clear any character’s action', 'gm', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('ash') }), true),
+  rule("a player can't clear another player's character's action", 'playerB', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('wren') }), false),
+  // The turn's familiar mark (DT1), a hidden way's reveal (DT3) and a door's state (DT4): the GM's alone.
+  rule('the GM can mark the turn as familiar ground', 'gm', setTurnFamiliar, async (w) => ({ campaignId: (await w.freshMovePlace()).campaignId, group: 1, familiar: true }), true),
+  rule("a player can't mark the turn as familiar ground", 'playerA', setTurnFamiliar, async (w) => ({ campaignId: w.campaignId, group: 1, familiar: true }), false),
+  rule('the GM can show players a hidden way', 'gm', revealWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshHiddenWay()), label: '11. The Bolt Hole', shown: true }), true),
+  rule("a player can't show a hidden way", 'playerA', revealWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshHiddenWay()), label: '11. The Bolt Hole', shown: true }), false),
+  rule("an outsider can't show a hidden way", 'outsider', revealWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshHiddenWay()), label: '11. The Bolt Hole', shown: true }), false),
+  rule("the GM can set a door's state", 'gm', setDoorState, async (w) => ({ campaignId: w.campaignId, ...(await w.freshDoor()), state: 'open' as const, label: 'The strongroom door' }), true),
+  rule("a player can't set a door's state", 'playerB', setDoorState, async (w) => ({ campaignId: w.campaignId, ...(await w.freshDoor()), state: 'spiked' as const, label: 'The strongroom door' }), false),
   // Coming back (M5b g2b, gp-5): the shows a return visit brings back are the GM's, like every place command.
   rule('the GM can bring back what was shown on the last visit', 'gm', backAtPlace, async (w) => ({ campaignId: w.campaignId, row: await w.freshReturnVisit() }), true),
   rule("a player can't bring back a visit's shows", 'playerB', backAtPlace, async (w) => ({ campaignId: w.campaignId, row: await w.freshReturnVisit() }), false),

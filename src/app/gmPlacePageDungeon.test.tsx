@@ -1,0 +1,239 @@
+// @vitest-environment jsdom
+// The GM's place page in a dungeon (DT6 of docs/specs/dungeon-turn.md; #952; frame 82-1, approved 2026-12-10), on the
+// stand-in database. Invented places, creatures and words only (hard rule 2). In plain words:
+//   * the card holds, in 82-1's order, the encounter check (how often, the next turn, the chance with its die's glyph)
+//     beside the turn tile, then Knowledge and Rules, Hidden here, then "From the book" with "Read aloud.", the room's
+//     words and its source line; the room's words come before any other of the card's words;
+//   * "From the book" shows only where the place has read-aloud words;
+//   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
+//   * the right column holds Player Actions beside Waiting for you; its sheet's Next turn runs the band's own Next turn,
+//     and says why where no band is there to run it;
+//   * a place's own "none" reads "None here" on the check tile;
+//   * outside a dungeon none of these tiles is drawn.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { Check } from '../modules/expedition/modes.ts';
+import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { CampaignLog } from './campaignLog.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
+import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
+import { NEXT_TURN_HELD, SceneMoveProvider, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
+import { SceneWaitingProvider } from './sceneWaiting.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+const registry = createAppRegistry();
+let world: FakeWorld;
+beforeEach(() => {
+  world = createFakeDb();
+  forgetCampaignSetting();
+  forgetPackPlaces();
+  sessionStorage.clear();
+});
+afterEach(() => cleanup());
+
+const ROOM_WORDS = 'The corridor runs east from the gate hall. Water drips from the vault.';
+
+/** The setting's encounter check: every 2 turns, 1 on d6. */
+const CHECK: Check = {
+  id: 'wandering',
+  name: 'Wandering things',
+  every: { value: 2, unit: 'turn' },
+  when: null,
+  chance: { die: 'd6', on: [1] },
+  byTerrain: false,
+  terrainChance: null,
+  onlyAt: null,
+  onHit: { tableId: 'fen-wander', tableChoices: [], columns: [], regionTables: false, note: null },
+  modifiers: [],
+  secret: true,
+  alsoWhen: [],
+  note: null,
+};
+
+/** An invented setting and adventure; the party at a numbered room made of `room`. */
+async function table(room: Record<string, unknown>) {
+  const gm = world.addPerson('priya@lantern.example', 'Priya');
+  const campaign = world.addCampaign('The Ash Barrows', gm);
+  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  entry('rulesSet', 'fen-rules', 'Fen rules', {
+    exploration: { modes: [{ id: 'delve', name: 'Dungeon', forArea: 'dungeon', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: { kind: 'perStep', formula: 'speed', unit: 'ft' } }] },
+  });
+  entry('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A grey shape under the duckweed.' });
+  entry('statBlock', 'mud-crab', 'Mud crab', { description: 'Claws like shears.' });
+  const hall = { id: 'gate-hall', name: 'Gate hall', key: '1', type: 'location', source: 'p. 14', ...room };
+  entry('location', hall.id, hall.name, hall);
+  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
+  world.signInAs(gm);
+  const user = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
+  const started = await world.db.rpc('start_expedition', { campaign, mode_id: 'delve' });
+  if (started.error) throw new Error(started.error.message);
+  const trip = (started.data as { id: string }).id;
+  const moved = await runCommand(registry, world.db, user, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-fen', packEntryId: hall.id, name: hall.name, data: hall } });
+  if (!moved.ok) throw new Error(moved.message);
+  const row = (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
+  return { campaign, user, trip, row };
+}
+
+const DUNGEON: DungeonTurnParts = {
+  modeName: 'Dungeon',
+  step: 'turn 14',
+  turnAt: 600 * 13,
+  perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
+  members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],
+  party: [],
+  actions: [],
+  nextCheck: () => 'turn 15',
+  stepAt: () => 'turn 12',
+  nameOf: () => null,
+  placeName: () => null,
+};
+
+function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTurnParts | null; around?: (children: ReactNode) => ReactNode } = {}) {
+  const open = { id: t.campaign, name: 'The Ash Barrows', role: 'gm' as const, line: null };
+  const drawn = (
+    <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={t.row} checks={[CHECK]} recent={[]} dungeon={opts.dungeon === undefined ? DUNGEON : opts.dungeon} onChanged={() => undefined} />
+  );
+  render(
+    <ToastHost>
+      <CampaignLog db={world.db} user={t.user} campaignId={t.campaign}>
+        <SceneWaitingProvider>{opts.around ? opts.around(drawn) : drawn}</SceneWaitingProvider>
+      </CampaignLog>
+    </ToastHost>,
+  );
+  return userEvent.setup();
+}
+
+/** A band that offers its mover, with a Next turn of its own to count. */
+function Band({ next }: { next: () => boolean }) {
+  const mover: SceneMover = { move: async () => false, leave: async () => false, next };
+  useSceneMoverListener(mover, null);
+  return null;
+}
+
+const card = () => document.querySelector<HTMLElement>('.place-page__card')!;
+const side = () => document.querySelector<HTMLElement>('.place-page__side')!;
+
+describe('the GM’s place page in a dungeon', () => {
+  // Purpose (82-1; DT6, stories 48, 49, 52): the card's tiles in the frame's order, every roll with its die's glyph, and
+  // the room's read-aloud words before any other of its words.
+  it('draws the encounter check beside the turn, the buttons, Hidden here and From the book, in 82-1’s order', async () => {
+    const t = await table({ playerView: { text: ROOM_WORDS } });
+    page(t);
+    const check = await within(card()).findByText('Every 2 turns');
+    const checkTile = check.closest<HTMLElement>('.tile')!;
+    expect(within(checkTile).getByText('Encounter check')).toBeTruthy();
+    expect(checkTile.textContent).toContain('Next on turn 15, 1 on d6');
+    // la-12: the die's glyph stands before the roll.
+    expect(checkTile.querySelector('.dice-words__roll svg, .dice-words__roll [role="img"]')).not.toBeNull();
+    const turn = within(card()).getByText('Dungeon, turn 14');
+    expect(within(card()).getByText('120 ft a turn')).toBeTruthy();
+    const knowledge = within(card()).getByRole('button', { name: 'Knowledge' });
+    const hidden = within(card()).getByRole('button', { name: 'Hidden here' });
+    const book = within(card()).getByText('From the book').closest<HTMLElement>('.tile')!;
+    expect(within(book).getByText('Read aloud.')).toBeTruthy();
+    expect(book.textContent).toContain(ROOM_WORDS);
+    expect(book.textContent).toContain('p. 14');
+    // In order down the card.
+    const order = [check, turn, knowledge, hidden, book];
+    for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The room's words first among its words: before the pieces' list (which holds them again as its description).
+    const pieces = card().querySelector('.place-page__pieces');
+    expect(pieces).not.toBeNull();
+    expect(book.compareDocumentPosition(pieces!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // Purpose (DT6): "From the book" only where the place has read-aloud words.
+  it('leaves From the book out where the place has no read-aloud words', async () => {
+    const t = await table({ playerView: {} });
+    page(t);
+    await within(card()).findByText('Every 2 turns');
+    expect(within(card()).queryByText('From the book')).toBeNull();
+    expect(within(card()).queryByText('Read aloud.')).toBeNull();
+  });
+
+  // Purpose (DT6, story 50): a room's one creature is named on Start encounter; two keep the plain words (the picker
+  // asks who).
+  it('names a room’s one creature on Start encounter, and keeps the plain words for two', async () => {
+    const one = await table({ playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
+    page(one);
+    const start = await within(card()).findByRole('button', { name: 'Start encounter: Bog lurker ×3' });
+    // 82-1: the third of one group with Knowledge and Rules, not a row of its own.
+    expect(within(start.parentElement!).getByRole('button', { name: 'Knowledge' })).toBeTruthy();
+    expect(start.parentElement!.children).toHaveLength(3);
+    cleanup();
+    world = createFakeDb();
+    forgetCampaignSetting();
+    forgetPackPlaces();
+    const two = await table({
+      playerView: { text: ROOM_WORDS },
+      contents: [
+        { statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' },
+        { statBlockId: 'mud-crab', count: 2, appearance: 'Crabs in the mud.' },
+      ],
+    });
+    page(two);
+    expect(await within(card()).findByRole('button', { name: 'Start encounter' })).toBeTruthy();
+  });
+
+  // Purpose (DT6, DT2; 82-1): Player Actions stands beside Waiting for you in the right column, and its sheet's Next
+  // turn runs the band's own Next turn.
+  it('puts Player Actions beside Waiting for you, its Next turn running the band’s', async () => {
+    const t = await table({ playerView: { text: ROOM_WORDS } });
+    const next = vi.fn(() => true);
+    const user = page(t, {
+      around: (children) => (
+        <SceneMoveProvider>
+          <Band next={next} />
+          {children}
+        </SceneMoveProvider>
+      ),
+    });
+    const row = await within(side()).findByRole('group', { name: 'This turn' });
+    expect(within(row).getByText('Player Actions')).toBeTruthy();
+    expect(within(row).getByRole('region', { name: 'Waiting for you' })).toBeTruthy();
+    await user.click(within(row).getByRole('button', { name: /ready|No one/ }));
+    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  // Purpose: with no band to run it (no strip on this screen), Next turn says why instead of doing nothing.
+  it('says why where no band runs Next turn', async () => {
+    const t = await table({ playerView: { text: ROOM_WORDS } });
+    const user = page(t);
+    const row = await within(side()).findByRole('group', { name: 'This turn' });
+    await user.click(within(row).getByRole('button', { name: /ready|No one/ }));
+    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    expect(await screen.findByText(NEXT_TURN_HELD)).toBeTruthy();
+  });
+
+  // Purpose (G-27 on the tile): a place's own "none" reads "None here".
+  it('reads a place’s own none as None here', async () => {
+    const t = await table({ playerView: { text: ROOM_WORDS }, encounterCheck: { none: true } });
+    page(t);
+    expect(await within(card()).findByText('None here')).toBeTruthy();
+  });
+
+  // Purpose: outside a dungeon the page is as it was: no turn tiles, no Player Actions, no From the book.
+  it('draws none of the dungeon’s tiles outside a dungeon', async () => {
+    const t = await table({ playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
+    page(t, { dungeon: null });
+    expect(await within(card()).findByRole('button', { name: 'Start encounter' })).toBeTruthy();
+    expect(within(card()).queryByText('Dungeon, turn 14')).toBeNull();
+    expect(within(card()).queryByText('From the book')).toBeNull();
+    expect(within(card()).queryByRole('button', { name: 'Hidden here' })).toBeNull();
+    await waitFor(() => expect(side().textContent).toContain('Waiting for you'));
+    expect(within(side()).queryByText('Player Actions')).toBeNull();
+  });
+});

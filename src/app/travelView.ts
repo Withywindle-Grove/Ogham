@@ -23,6 +23,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import { speedOf, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad } from '../modules/inventory/packView.ts';
+import { ownSpeed } from '../modules/library/fills.ts';
 import { encumbranceModeOf, type EncumbranceMode } from '../core/campaignSettings.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import { SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
@@ -106,6 +107,41 @@ async function bandSpeeds(db: Db, campaignId: string, rules: EncumbranceRules, m
   return bandSpeedsOf((await loadInventory(db, campaignId))?.lines ?? null, rules, marchers, viewer);
 }
 
+/** Each group's travellers (its characters in play, not archived) with their speeds, as `speed` reads them. */
+export function groupTravellers(marchers: readonly Marcher[], members: GroupOf, speed: (m: Marcher) => number | null): Map<number, Traveller[]> {
+  const travellers = new Map<number, Traveller[]>();
+  for (const m of marchers) {
+    if (m.archived) continue;
+    const group = members.get(m.id) ?? 1;
+    travellers.set(group, [...(travellers.get(group) ?? []), { id: m.id, name: m.name, ownerUserId: m.ownerUserId, speed: speed(m) }]);
+  }
+  return travellers;
+}
+
+/**
+ * Each group's travellers for the GM's turn tile (DT1; #946): the speed the load gives, as the travel card reads it (the
+ * load line, or the slot bands); where the campaign tracks no load, the setting's own speed for everyone (`ownSpeed`,
+ * no kindred read). Null speeds stay unknown: the tile says so.
+ */
+export async function loadTurnTravellers(
+  db: Db,
+  campaignId: string,
+  setting: CampaignSetting,
+  settings: Record<string, Json | undefined>,
+  members: GroupOf,
+  marchers: readonly Marcher[],
+  viewer?: { userId: string; gm: boolean },
+): Promise<Map<number, Traveller[]>> {
+  const mode = encumbranceModeOf(settings);
+  if (mode === 'none') {
+    const own = ownSpeed(setting.rulesSets, null);
+    return groupTravellers(marchers, members, () => own);
+  }
+  const banded = mode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
+  const tiers = banded ? null : await loadLoadTiers(db, marchers.map((m) => m.id));
+  return groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, mode, tiers?.get(m.id) ?? null)));
+}
+
 /** The expedition's day (0 its first) the clock is in at `seconds`. */
 export function travelDayAt(seconds: number, startedAt: number, step: number | null | undefined): number {
   return step && step > 0 ? Math.max(0, elapsedSteps(seconds, startedAt, step) - 1) : 0;
@@ -165,14 +201,11 @@ export async function loadTravelView(
   const tierOf = loads;
   const encumbranceMode = encumbranceModeOf(settings);
   const banded = encumbranceMode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
-  const travellers = new Map<number, Traveller[]>();
+  const travellers = groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, encumbranceMode, tierOf.get(m.id) ?? null)));
   const party = new Map<number, PartyMember[]>();
   for (const m of marchers) {
     if (m.archived) continue;
     const group = members.get(m.id) ?? 1;
-    const list = travellers.get(group) ?? [];
-    list.push({ id: m.id, name: m.name, ownerUserId: m.ownerUserId, speed: banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, encumbranceMode, tierOf.get(m.id) ?? null) });
-    travellers.set(group, list);
     party.set(group, [...(party.get(group) ?? []), partyMemberOf(setting, m)]);
   }
   return {

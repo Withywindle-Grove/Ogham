@@ -1,0 +1,49 @@
+/* Hidden here (DT3, #949; frame 82-3): a row per hidden thing, its words taking the room left and the bare eye at its
+   end; a long name wraps before anything leaves the card. Then who searched here, quiet. */
+
+.hidden-here__rows,
+.hidden-here__searched {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hidden-here__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding-block: var(--space-1);
+  border-block-start: var(--row-rule);
+}
+
+.hidden-here__row:first-child {
+  border-block-start: none;
+}
+
+.hidden-here__text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The why of an eye with nothing to show, under its row (the line in a pop-up). */
+.hidden-here__why {
+  flex-basis: 100%;
+}
+
+.hidden-here__none,
+.hidden-here__searched {
+  color: var(--muted);
+}
+
+.hidden-here__searched {
+  gap: var(--space-1);
+  margin-block-start: var(--space-3);
+}
+
+.hidden-here__open {
+  min-block-size: var(--tap);
+}

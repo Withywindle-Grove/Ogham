@@ -31,6 +31,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `check_reveals` | the GM reads | — | — | — |
 | `companies` | members read | GM creates | GM updates | GM deletes empty |
 | `company_invitations` | campaign members read | — | — | — |
+| `door_states` | the GM reads | — | an undo by the GM | — |
 | `encounter_answers` | the GM reads | — | an undo by the GM | — |
 | `events` | read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
@@ -80,9 +81,12 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `travel_group_secrets` | the GM reads | — | the GM keeps them | — |
 | `travel_groups` | the GM, and players for their own group | the GM starts the day | the GM moves the group | — |
+| `turn_actions` | members read | — | an undo by the GM or the player | — |
+| `turn_states` | the GM reads | — | an undo by the GM | — |
 | `undoable_deletions` | everyone signed in reads | — | — | — |
 | `undoable_makings` | everyone signed in reads | — | — | — |
 | `undoable_tables` | everyone signed in reads | — | — | — |
 | `waiting_encounters` | the GM reads | the GM queues one | the GM starts or dismisses one | — |
+| `way_reveals` | the GM reads | — | an undo by the GM | — |
 | `way_states` | the GM reads | — | an undo by the GM | — |
 | `weather_rolls` | members read | a member enters one | the GM changes one, the entrant undoes it | — |

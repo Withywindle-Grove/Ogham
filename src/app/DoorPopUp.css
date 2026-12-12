@@ -1,0 +1,18 @@
+/*
+ * A door's pop-up (DT4, #950; frame 82-8 of december/82, approved 2026-12-10). Tokens only.
+ * The four actions, then "Force it: who?" over the characters, the chance with its die, and the answers.
+ */
+.door-pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.door-pop__question {
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
+
+.door-pop__chance {
+  margin: 0;
+}

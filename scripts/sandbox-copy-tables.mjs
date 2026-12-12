@@ -60,6 +60,9 @@ export const COPY_TABLES = [
   'encounter_answers',
   'check_dismissals',
   'way_states',
+  'way_reveals',
+  'door_states',
+  'turn_states',
   'knowledge_shares',
   'reminders',
   'table_pins',
@@ -74,8 +77,8 @@ export const HAND_TABLES = ['members'];
 
 /**
  * The tables left out: the history (the log, messages, sheet changes, rolls, check results and their reveals, place
- * moves, activity runs), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly) and the
- * campaign's tick (made again on the first change).
+ * moves, activity runs), the requests (Q4 = c: none copied), the invites (a code is unique, and the player is added directly) the
+ * campaign's tick (made again on the first change) and a turn's Player Actions (chosen afresh each turn).
  */
 export const SKIP_TABLES = [
   'events',
@@ -91,6 +94,8 @@ export const SKIP_TABLES = [
   'requests',
   'invites',
   'campaign_ticks',
+  // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
+  'turn_actions',
 ];
 
 /**

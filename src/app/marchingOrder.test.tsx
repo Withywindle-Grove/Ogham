@@ -52,12 +52,12 @@ function table() {
   return { gm, sam, jo, campaign, wren, ash, users };
 }
 
-function show(t: ReturnType<typeof table>, who: 'gm' | 'sam' | 'jo') {
+function show(t: ReturnType<typeof table>, who: 'gm' | 'sam' | 'jo', across = false) {
   world.signInAs(t[who]);
   const campaign = { id: t.campaign, name: 'The Ash Barrows', role: who === 'gm' ? ('gm' as const) : ('player' as const), line: null };
   return render(
     <ToastHost>
-      <MarchingOrder db={world.db} user={t.users[who]} campaign={campaign} />
+      <MarchingOrder db={world.db} user={t.users[who]} campaign={campaign} across={across} />
     </ToastHost>,
   );
 }
@@ -422,5 +422,19 @@ describe('the marching order as ranks left to right', () => {
     expect(within(card).getByText('Rear', { selector: 'p' })).toBeTruthy();
     expect(within(card).getByText(/Front/, { selector: 'p' })).toBeTruthy();
     expect(screen.getByRole('slider', { name: 'Move Ash' }).getAttribute('aria-orientation')).toBe('vertical');
+  });
+
+  // Purpose (DT6, #952; frame 82-1, la-13): on the GM's place page in a dungeon his card reads across too, "Front → Rear"
+  // on the title line, a rank a column, moved sideways.
+  it("the GM's card reads across on his place page in a dungeon", async () => {
+    const t = table();
+    await sixInThree(t);
+    show(t, 'gm', true);
+    await waitFor(() => expect(rowsShown()).toEqual([['Wren', 'Tam'], ['Ash'], ['Pell', 'Orrin', 'Briar']]));
+    const card = screen.getByRole('region', { name: 'Marching order' });
+    expect(card.className).toContain('marching--across');
+    expect(within(card).getByText((_, el) => el?.className === 'marching__direction' && /^Front\s*→\s*to\s*Rear$/.test(el.textContent ?? ''))).toBeTruthy();
+    expect(within(card).queryByText('Rear', { selector: 'p' })).toBeNull();
+    expect(screen.getByRole('slider', { name: 'Move Ash' }).getAttribute('aria-orientation')).toBe('horizontal');
   });
 });
