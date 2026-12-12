@@ -14,6 +14,7 @@ import type { SetIconName } from '../ui/iconSet.ts';
 import type { RevealedWords } from '../modules/expedition/reminderPlay.ts';
 import { StackedButton } from '../ui/parts.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
+import { withRevealGlow } from './revealGlow.ts';
 import { callHeading, type CallSend, type CallsInSlot } from '../modules/library/callCards.ts';
 import '../ui/bookFaces.css';
 import './CallCard.css';
@@ -66,9 +67,9 @@ function CardFrame({ id, className, promptId, mark, heading, onGotIt, children }
  * variant, in the prompt slot. The crossed swords, "An encounter", the words the GM sent (A1's `revealed_words`: the
  * words and nothing of the check) and a plain "Got it", which puts the card away on this device (sf-23).
  */
-export function RevealedCard({ reveal, onGotIt }: { reveal: RevealedWords; onGotIt: () => void }) {
+export function RevealedCard({ reveal, onGotIt }: { reveal: RevealedWords & { /** It arrives now (ST5, spd-4): the reveal glow. */ glow?: boolean }; onGotIt: () => void }) {
   return (
-    <CardFrame className="call-card call-card--encounter book-faces" promptId={`reveal-${reveal.id}`} mark={ENCOUNTER_MARK} heading="An encounter" onGotIt={onGotIt}>
+    <CardFrame className={withRevealGlow('call-card call-card--encounter book-faces', reveal.glow === true)} promptId={`reveal-${reveal.id}`} mark={ENCOUNTER_MARK} heading="An encounter" onGotIt={onGotIt}>
       <p className="call-card__words">{reveal.words}</p>
     </CardFrame>
   );

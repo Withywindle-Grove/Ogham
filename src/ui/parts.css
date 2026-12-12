@@ -853,6 +853,34 @@
   }
 }
 
+/* The reveal glow (spd-4, page 90; `useRevealGlow`, src/app/revealGlow.ts): a reveal that reaches a player's device while
+   the screen shows arrives with the Selected fill, the Selected-edge ring and a soft halo, fading to the part's own look,
+   once. Only colour and shadow: the words are readable from the first frame and nothing moves. Reduced motion: below. */
+.reveal-glow {
+  animation: reveal-glow var(--reveal-glow) ease-out;
+}
+
+@keyframes reveal-glow {
+  from {
+    background-color: var(--selected);
+    box-shadow:
+      0 0 0 var(--line-selected) var(--selected-edge),
+      0 0 var(--glow-peak) var(--line-selected) var(--selected-edge);
+  }
+}
+
+@keyframes reveal-glow-still {
+  from,
+  to {
+    background-color: var(--selected);
+    box-shadow: 0 0 0 var(--line-selected) var(--selected-edge);
+  }
+}
+
+:root[data-motion='reduced'] .reveal-glow {
+  animation: reveal-glow-still var(--reveal-glow-still) linear;
+}
+
 .sync-tag {
   white-space: nowrap;
   margin-inline-start: var(--space-1);
@@ -1767,6 +1795,11 @@ details[open] > summary > .disclosure::before {
   .status-symbol__fill,
   .switch__thumb {
     transition: none;
+  }
+
+  /* The reveal glow holds its fill and ring for 1 s, then goes at once (spd-4). */
+  .reveal-glow {
+    animation: reveal-glow-still var(--reveal-glow-still) linear;
   }
 }
 
