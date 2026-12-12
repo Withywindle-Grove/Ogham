@@ -270,6 +270,9 @@ describe('the light in At hand (page 35)', () => {
     const refill = screen.getByRole('button', { name: 'Refill' });
     expect(refill.classList.contains('stacked-button')).toBe(true);
     expect(refill.querySelector('svg')).not.toBeNull();
+    // Its icon stands at the left of its word, one line (the beside variant; Francis, sitting C, 11 Dec 2026).
+    expect(refill.classList.contains('stacked-button--beside')).toBe(true);
+    expect(refill.firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(refill);
     expect(await screen.findByText('Lit, 4 turns left. 1 refill left')).toBeTruthy();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-oil')?.qty).toBe(1);
@@ -406,6 +409,8 @@ describe('the light in At hand (page 35)', () => {
     expect(another.parentElement).toBe(refill.parentElement);
     expect(another.parentElement!.classList.contains('stacked-group')).toBe(true);
     expect([...another.parentElement!.children]).toEqual([refill, another]);
+    // The burnt-out pair keeps the stacked shape until #1130: only the lit light's Refill takes the beside variant.
+    expect(refill.classList.contains('stacked-button--beside')).toBe(false);
     // Light another: the rushlight (the lamp is out of the running), then put it out.
     await user.click(another);
     await user.click(await screen.findByRole('button', { name: 'Put out Rushlight' }));

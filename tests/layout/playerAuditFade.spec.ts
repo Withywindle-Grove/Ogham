@@ -23,7 +23,8 @@ const FADE = 16;
 async function open(page: Page) {
   await page.goto('/layout.html?as=player&p1=1');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.player__pane--play > .player__opened')).not.toHaveAttribute('hidden');
+  // In the shown Player tab (each tab stays drawn in its own box with no box of its own: SB-5).
+  await expect(page.locator('.player__pane--play > .player__tab > .player__opened')).not.toHaveAttribute('hidden');
   await page.evaluate(() => document.fonts.ready);
   return page.locator('.player__pane--play');
 }

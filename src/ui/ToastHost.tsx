@@ -212,7 +212,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
     };
     place();
     const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(place) : null;
-    watch?.observe(document.body, { childList: true, subtree: true });
+    // A kept tab shown or hidden flips `hidden` and adds no node (SB-5; the review of PR 906, finding 4).
+    watch?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {

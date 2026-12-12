@@ -12,6 +12,7 @@
 //   the pack's chance, recorded as the GM's secret check (GM-only until Downtime; never in the request); then Yes
 //   (the cost comes off the group's budget, one Undo puts both back) or No, with a note.
 import { useEffect, useId, useRef, useState } from 'react';
+import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type CameBack, type ChangeTarget } from '../core/undo.ts';
@@ -250,10 +251,11 @@ function EscapeRollCard({ request, onEnter, forName }: { request: Request; onEnt
   const id = useId();
   const prompt = readEscapePrompt(request.prompt);
   const entry = readEscapeEntry(request.entry);
-  const [on, setOn] = useState<string[]>(entry?.on ?? []);
-  const [text, setText] = useState(entry ? String(entry.roll) : '');
-  const [changing, setChanging] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [on, setOn] = useTabState<string[]>(entry?.on ?? []);
+  const [text, setText] = useTabState(entry ? String(entry.roll) : '');
+  const [changing, setChanging] = useTabState(false);
+  const [problem, setProblem] = useTabState<string | null>(null);
   const whose = forName ? possessive(forName) : request.requesterId === null ? "the party's" : 'your';
 
   if (!prompt) {

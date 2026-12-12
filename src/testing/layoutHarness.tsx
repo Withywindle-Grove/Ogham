@@ -3265,7 +3265,7 @@ const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pac
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
 // `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
 // #892; review S5; page 71's states on these values).
-const TAP_RPCS = new Set(['move_into_stack', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light']);
+const TAP_RPCS = new Set(['move_line', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light']);
 /** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
 function tapsAnswered(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessTaps?: string };

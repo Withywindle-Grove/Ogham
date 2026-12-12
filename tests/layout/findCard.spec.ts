@@ -61,7 +61,8 @@ for (const size of SIZES) {
         const group = page.locator('.pack__group').filter({ has: ring });
         await expect(group.locator('.pack__item').first()).toHaveText(/Bronze ring/);
         const c = (await card(page).boundingBox())!;
-        const load = (await page.locator('.pack__load').first().boundingBox())!;
+        // The shown tab's (the Player tab stays drawn, hidden, with At hand's own load: SB-5).
+        const load = (await page.locator('.pack__load:visible').first().boundingBox())!;
         const list = (await page.locator('.pack__list').boundingBox())!;
         if (size.name === 'phone') {
           // First on a phone: above the load and the lists.
