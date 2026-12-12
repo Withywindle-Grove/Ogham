@@ -73,6 +73,8 @@ function statusValue(statusEnv, name) {
  * The lines of .env.test.local for a local stack, from `supabase status -o env` and the slot's database port. Vite's
  * loadEnv reads .env.test.local after .env.test, so `npm run test:db` then talks to the local stack. The database
  * address goes in SUPABASE_TEST_DB_URL, so the SQL checks (sqlTarget.ts) reach this slot's database, not slot 0's.
+ * It says sslmode=disable: the local database has no TLS, and without it the CLI (3.4) prints "Connected to … without
+ * TLS" on stdout, which breaks the SQL checks' JSON (Home Two's proof, 12 Dec 2026: 8 files failed on it).
  * Throws when the address or a key is missing, or the address isn't on this computer.
  */
 export function envLocal(statusEnv, port) {
@@ -86,7 +88,7 @@ export function envLocal(statusEnv, port) {
     `VITE_SUPABASE_URL=${url}`,
     `VITE_SUPABASE_PUBLISHABLE_KEY=${publishable}`,
     `SUPABASE_SECRET_KEY=${secret}`,
-    `SUPABASE_TEST_DB_URL=postgresql://postgres:postgres@127.0.0.1:${port}/postgres`,
+    `SUPABASE_TEST_DB_URL=postgresql://postgres:postgres@127.0.0.1:${port}/postgres?sslmode=disable`,
     '',
   ].join('\n');
 }

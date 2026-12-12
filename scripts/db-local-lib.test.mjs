@@ -6,8 +6,9 @@
 //   3. The database port is read from [db], not from [db.pooler] or another table.
 //   4. A config with no project_id or no [db] port stops the start instead of guessing.
 //   5. The slot comes from --slot, then DB_LOCAL_SLOT, then 1; anything but 0 to 9 stops.
-//   6. .env.test.local gets the local address, both keys and this slot's database address; it never names a hosted
-//      project, and a missing key or an address off this computer stops it.
+//   6. .env.test.local gets the local address, both keys and this slot's database address, without TLS (the CLI's
+//      no-TLS warning on stdout broke the SQL checks); it never names a hosted project, and a missing key or an
+//      address off this computer stops it.
 //   7. The start leaves out the same containers as CI, and every action names the slot's own folder.
 //   8. The tests and the CLI's own state are not copied into a slot's folder; the config and migrations are.
 import { describe, expect, it } from 'vitest';
@@ -95,7 +96,8 @@ describe('envLocal', () => {
     expect(out).toContain('VITE_SUPABASE_URL=http://127.0.0.1:54421');
     expect(out).toContain('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_invented');
     expect(out).toContain('SUPABASE_SECRET_KEY=sb_secret_invented');
-    expect(out).toContain('SUPABASE_TEST_DB_URL=postgresql://postgres:postgres@127.0.0.1:54422/postgres');
+    // sslmode=disable: without it the CLI prints a no-TLS line on stdout and the SQL checks' JSON breaks.
+    expect(out).toContain('SUPABASE_TEST_DB_URL=postgresql://postgres:postgres@127.0.0.1:54422/postgres?sslmode=disable\n');
     expect(out).not.toMatch(/supabase\.co/);
   });
 
