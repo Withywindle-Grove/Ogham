@@ -173,7 +173,7 @@ describe("The count on the Pack's icon (K19b)", () => {
     await send([{ name: 'Bronze ring', qty: 1 }], {}, gm);
     // The GM, on Wren's Player tab from the Players row's View sheet.
     const user = await openAs(gm);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, 'Players');
     await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
     await screen.findByRole('note');
     await screen.findByRole('heading', { name: /Wren/ });

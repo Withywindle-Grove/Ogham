@@ -1,13 +1,26 @@
 // The player's tabs, opened as a person would on each width (#1168): on a phone (and a phone on its side) the tab bar,
 // the "Main" navigation; on a tablet and a PC the Menu bar's ≡, then the tab's row in the drawer's Sections (mpd-1,
-// mpd-2). A Sections row keeps a count in its words ("Pack, 2 new"), so the row is found by its first word.
+// mpd-2). A Sections row keeps a count in its words ("Pack, 2 new"), so the row is found by its first word. The GM's
+// sections (#1169) are reached the same way: their tab bar is "Campaign sections".
 import { expect, type Page } from '@playwright/test';
 
-/** Opens the player's tab `name` ("Player", "Scene", "Pack", "Magic", "Log") the way this width offers it. */
+/** The tab bar: the player's "Main" or the GM's "Campaign sections". */
+const ROW = /^(Main|Campaign sections)$/;
+
+/**
+ * A tab's accessible name starts with its word: a Sections row adds what waits after it ("Players, 1 waiting"), the
+ * phone's tab bar too ("Players: 1 to approve"), or its badge's figure before it ("2Players", Design on #549).
+ */
+const tabName = (name: string) => new RegExp(`^(\\d+\\+?)?${name}([,:]|$)`);
+
+/**
+ * Opens the tab `name` (the player's "Player", "Scene", "Pack", "Magic", "Log"; the GM's "Scene", "Players", "Rules",
+ * "Log") the way this width offers it.
+ */
 export async function openTab(page: Page, name: string): Promise<void> {
-  const nav = page.getByRole('navigation', { name: 'Main' });
+  const nav = page.getByRole('navigation', { name: ROW });
   const bar = page.locator('.top-row--menu-bar');
-  const named = new RegExp(`^${name}(,|$)`);
+  const named = tabName(name);
   await expect(nav.or(bar).first()).toBeVisible();
   if (await nav.isVisible()) {
     await nav.getByRole('button', { name: named }).click();
@@ -20,13 +33,31 @@ export async function openTab(page: Page, name: string): Promise<void> {
 }
 
 /**
+ * Opens a button the top row holds on a phone (the GM's "Reference", "Log") and the Menu bar's drawer holds on a tablet
+ * and a PC (mpd-3, #1169): the drawer's row of the same name.
+ */
+export async function openBarItem(page: Page, name: string): Promise<void> {
+  const bar = page.locator('.top-row--menu-bar');
+  const row = page.locator('.top-row').first().getByRole('button', { name, exact: true });
+  await expect(bar.or(row).first()).toBeVisible();
+  if (!(await bar.isVisible())) {
+    await row.click();
+    return;
+  }
+  await bar.getByRole('button', { name: 'Menu' }).click();
+  const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
+  await drawer.getByRole('button', { name, exact: true }).click();
+  await expect(drawer).toBeHidden();
+}
+
+/**
  * Checks that `name` is the open tab: on a phone the tab bar marks it; on a tablet and a PC its Sections row in the
  * drawer does (`aria-current="page"`, mpd-2), and the drawer is closed again with ✕.
  */
 export async function expectTab(page: Page, name: string): Promise<void> {
-  const nav = page.getByRole('navigation', { name: 'Main' });
+  const nav = page.getByRole('navigation', { name: ROW });
   const bar = page.locator('.top-row--menu-bar');
-  const named = new RegExp(`^${name}(,|$)`);
+  const named = tabName(name);
   await expect(nav.or(bar).first()).toBeVisible();
   if (await nav.isVisible()) {
     await expect(nav.getByRole('button', { name: named })).toHaveAttribute('aria-current', 'page');

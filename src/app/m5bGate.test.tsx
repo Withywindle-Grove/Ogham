@@ -658,7 +658,7 @@ it("a forced march on a day the GM started away from Scene still makes the force
   await waitFor(() => expect(row()).toMatchObject({ day: 0, spent: 12, pending_owed: 11 }));
 
   // The GM goes to Players and taps Next day on the compact strip there: no travel card is on that screen.
-  await user.click(within(screen.getByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await waitFor(() => expect(screen.queryByRole('region', { name: "The party's travel" })).toBeNull());
   await user.click(await within(await screen.findByRole('region', { name: 'Time' })).findByRole('button', { name: 'Next day' }));
   await waitFor(() => expect(Number(clockRow().seconds)).toBe(DAY));
@@ -714,7 +714,7 @@ it("after Next day tapped away from Scene, a player's travel card shows the new 
   await waitFor(() => expect(row()).toMatchObject({ day: 0, spent: 5 }));
 
   // The GM goes to Players and taps Next day on the compact strip there: no travel card is on that screen.
-  await user.click(within(screen.getByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await waitFor(() => expect(screen.queryByRole('region', { name: "The party's travel" })).toBeNull());
   await user.click(await within(await screen.findByRole('region', { name: 'Time' })).findByRole('button', { name: 'Next day' }));
   await waitFor(() => expect(Number(clockRow().seconds)).toBe(DAY));

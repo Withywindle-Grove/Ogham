@@ -10,7 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
-import { openTab } from './playerTabs.ts';
+import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'phone', width: 390, height: 844 },
@@ -44,10 +44,9 @@ async function deviceMenu(page: Page) {
   if (await person.count()) await person.click();
 }
 
-// The GM's campaign opens on Scene (ruled 2026-10-29); Players is one tap away.
-const gmTab = (page: Page, name: 'Scene' | 'Rules' | RegExp) =>
-  page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name });
-const gmPlayers = (page: Page) => gmTab(page, /^Players/).click();
+// The GM's campaign opens on Scene (ruled 2026-10-29); Players is one tap away: the tab bar on a phone, the Menu
+// bar's drawer on a tablet and a PC (#1169).
+const gmPlayers = (page: Page) => openTab(page, 'Players');
 
 // Guided creation's pick steps (M5b step 0c): the row's Pick button "Pick <name>"; a one-of-many Pick moves on by
 // itself (ct-1), an N-of-many step waits for Next.
@@ -106,7 +105,7 @@ async function guidedToClass(page: Page, extra = '') {
 async function openOptionalRules(page: Page) {
   await page.goto('/layout.html?as=gm');
   await campaignRow(page).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   await page.getByRole('button', { name: 'Optional rules, 1 changed' }).click();
   await page.getByRole('button', { name: 'Change rules for this campaign' }).click();
   // Each source's group opens (lr-7) with every rule showing (tf-5).
@@ -237,7 +236,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click();
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
@@ -251,7 +250,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
@@ -292,7 +291,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
@@ -447,7 +446,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
@@ -464,7 +463,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click();
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
@@ -482,7 +481,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
       await expect(page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' }).getByRole('button', { name: /^Walk beside|A row of their own/ }).first()).toBeVisible();
     },
@@ -505,7 +504,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Split party' }).click();
       const dialog = page.getByRole('dialog', { name: 'Split the party' });
       await dialog.getByRole('group', { name: "Wren of the Lantern Wardens’ group" }).getByRole('button', { name: 'New group' }).click();
@@ -539,7 +538,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       const card = page.getByRole('dialog', { name: 'Ash' });
       await expect(card.getByText("Time left is the GM's")).toHaveCount(0);
@@ -561,7 +560,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
       const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
@@ -575,7 +574,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
       const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
@@ -603,7 +602,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: /^Fen-sight/ }).click();
       const sheet = page.getByRole('dialog', { name: 'Fen-sight' });
@@ -675,7 +674,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Lantern Hall/ }).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       const text = page.getByRole('button', { name: 'Edit piece: A narrow stair down, to the west' });
       const eye = page.locator('.place-page__piece').filter({ has: text }).getByRole('button', { name: 'Hide from players' });
       const [words, button] = await Promise.all([text.boundingBox(), eye.boundingBox()]);
@@ -708,7 +707,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
+      await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Next turn' }).click();
       // Since S8b the rest is a "Rest is due" item of Waiting for you; its Answer… opens the rest panel as a sheet (ic-4, T6b).
       await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Answer…, Rest is due' }).click();
@@ -834,17 +833,13 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // Design asked (2026-11-05): the GM's side menu with the campaign name, as it sits on a landscape tablet (the
-    // tabs on narrower screens). The long-name check is its own test (#510).
+    // Design asked (2026-11-05): the GM's menu with the campaign name. Since #1169 that is the Menu bar's name on a
+    // tablet and a PC (mpd-7), the tab bar on a phone. The long-name check is its own test (#510, mpa3-gm-bar.spec.ts).
     name: 'gm-side-menu',
     open: async (page) => {
-      // The menu opened on this device before: this scene shows the open column with the campaign's name (folded,
-      // the default since mn-1, hides the name).
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await gmPlayers(page);
-      await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toBeVisible();
       await expect(page.getByText('The Drowned Marches').first()).toBeVisible();
     },
   },
@@ -901,7 +896,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await gmPlayers(page);
-      await page.getByRole('button', { name: 'Log', exact: true }).click();
+      await openTab(page, 'Log');
       await expect(page.getByText('You approved Wren of the Lantern Wardens.')).toBeVisible();
     },
   },
@@ -958,7 +953,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: 'Optional rules, 1 changed' }).click();
       await expect(page.getByRole('group', { name: 'Optional rules for River Rules' })).toBeVisible();
     },
@@ -990,7 +985,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: '+ New homebrew entry' }).click();
       await expect(page.getByRole('group', { name: 'New homebrew entry' })).toBeVisible();
     },
@@ -1000,7 +995,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: '+ New homebrew entry' }).click();
       await page.getByRole('button', { name: 'Stat block' }).click();
       const form = page.getByRole('form', { name: 'New stat block' });
@@ -1016,7 +1011,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: '+ New homebrew entry' }).click();
       await page.getByRole('button', { name: 'Class', exact: true }).click();
       const form = page.getByRole('form', { name: 'New class' });
@@ -1029,7 +1024,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: '+ New homebrew entry' }).click();
       await page.getByRole('button', { name: 'Spell', exact: true }).click();
       const form = page.getByRole('form', { name: 'New spell' });
@@ -1042,7 +1037,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: '+ New homebrew entry' }).click();
       await page.getByRole('button', { name: 'Optional rule', exact: true }).click();
       const form = page.getByRole('form', { name: 'New optional rule' });
@@ -1055,7 +1050,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: '+ New homebrew entry' }).click();
       await page.getByRole('button', { name: 'Table', exact: true }).click();
       const form = page.getByRole('form', { name: 'New table' });
@@ -1068,7 +1063,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: 'Browse these rules' }).click();
       await page.getByText('Stat blocks: 1').click();
       await page.getByRole('button', { name: 'Bog lurker' }).click();
@@ -1080,7 +1075,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: 'Browse these rules' }).click();
       await page.getByText('Classes: 1').click();
       await page.getByRole('button', { name: /^Lantern Warden/ }).click();
@@ -1115,12 +1110,14 @@ const SCENES: Scene[] = [
   {
     name: 'gm-retired',
     open: async (page) => {
-      // The menu opened on this device before: folded (the default since mn-1) hides the Retired banner on a landscape
-      // tablet, and this scene checks the banner.
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
+      // A phone shows the Retired banner; a tablet and a PC show the Menu bar's Retired mark, whose pop-up holds the
+      // banner's words and Bring back (#1169).
       await page.goto('/layout.html?as=gm');
       await page.getByText('Retired: 1').click();
       await page.getByRole('button', { name: /The Old Fen Road/ }).click();
+      const mark = page.locator('.top-row--menu-bar').getByRole('button', { name: 'Retired campaign: read more' });
+      await expect(mark.or(page.getByRole('button', { name: 'Bring back' })).first()).toBeVisible();
+      if (await mark.isVisible()) await mark.click();
       await expect(page.getByRole('button', { name: 'Bring back' })).toBeVisible();
     },
   },
@@ -1129,7 +1126,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: 'Retire campaign…' }).click();
       await expect(page.getByRole('button', { name: 'Retire', exact: true })).toBeVisible();
     },
@@ -1158,7 +1155,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       // Character fields is a group in Rules for this campaign (N20, ruled 2026-10-28), opened here to check it.
       await page.getByRole('button', { name: /^Character fields/ }).click();
       await expect(page.getByRole('button', { name: '+ Add a field' })).toBeVisible();
@@ -1563,7 +1560,7 @@ const SCENES: Scene[] = [
     open: async (page, wide) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Reference', exact: true }).click();
+      await openBarItem(page, 'Reference');
       const panels = page.getByRole('navigation', { name: 'Panels' });
       await expect(panels.getByRole('heading', { name: 'From the rules' })).toBeVisible();
       await expect(panels).not.toContainText(/\bpack\b/);
@@ -1663,17 +1660,29 @@ for (const size of SIZES) {
       else expect(Math.round(box.y + box.height)).toBe(size.height);
     };
 
-    test(`the GM's sections are ${where}: Scene, Players, Rules${size.width < 600 ? ', Log' : ''}`, async ({ page }) => {
-      // The menu opened on this device before (mn-1: folded is the default for anyone who hasn't chosen).
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
-      await page.goto('/layout.html?as=gm');
-      await campaignRow(page).click();
-      await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
-      await gmPlayers(page);
-      // On a phone (Design on #549) the GM's bar adds Log, and what waits is a badge (its figure before the name).
-      const names = size.width < 600 ? ['Scene', /^(\d+\+?)?Players$/, 'Rules', 'Log'] : ['Scene', /^Players(, \d+ waiting)?$/, 'Rules'];
-      await placed(page, 'Campaign sections', names, 'Players and characters');
-    });
+    // On a phone the GM's tab bar; on a tablet and a PC no tab row or column: the Menu bar's ≡ opens the drawer, whose
+    // Sections hold Scene, Players, Rules, then Log (mpd-1, mpd-2; #1169).
+    if (size.width < 600) {
+      test(`the GM's sections are ${where}: Scene, Players, Rules, Log`, async ({ page }) => {
+        await page.goto('/layout.html?as=gm');
+        await campaignRow(page).click();
+        await expectTab(page, 'Scene');
+        await gmPlayers(page);
+        // On a phone (Design on #549) the GM's bar adds Log, and what waits is a badge (its figure before the name).
+        await placed(page, 'Campaign sections', ['Scene', /^(\d+\+?)?Players$/, 'Rules', 'Log'], 'Players and characters');
+      });
+    } else {
+      test("the GM's sections are the drawer's: Scene, Players, Rules, then Log", async ({ page }) => {
+        await page.goto('/layout.html?as=gm');
+        await campaignRow(page).click();
+        await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toHaveCount(0);
+        await expect(page.locator('.gm__side')).toHaveCount(0);
+        await page.locator('.top-row--menu-bar').getByRole('button', { name: 'Menu' }).click();
+        const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
+        await expect(drawer.getByRole('region', { name: 'Sections' }).getByRole('button')).toHaveText(['Scene', /^Players(, \d+ waiting)?$/, 'Rules', 'Log']);
+        await expect(drawer.getByRole('button', { name: 'Scene', exact: true })).toHaveAttribute('aria-current', 'page');
+      });
+    }
 
     // On a phone (under 600 px) the player's tab bar adds Log (final drafts A11, slice E; mockup creation/17). On a tablet
     // and a PC there is no tab row or column: the Menu bar's ≡ opens the drawer, whose Sections hold the tabs, then Log
@@ -1696,65 +1705,8 @@ for (const size of SIZES) {
       });
     }
 
-    // B15 (M5 gate), lr-4 (2026-11-02): on a landscape tablet the divider between the GM's column and the page is the
-    // handle: a 44 px-wide zone on the column's edge with a quiet pill at mid-height. A tap folds the column to icons,
-    // giving the console the width; it stays folded after a reload; a drag short of half changes nothing.
-    if (wide) {
-      test("the divider folds the GM's column to icons, stays folded after a reload, and a short drag does nothing", async ({ page }) => {
-        // The menu opened on this device before (mn-1: folded is the default for anyone who hasn't chosen). Only on the
-        // first load: the reload below must find the fold the handle kept.
-        await page.addInitScript(() => {
-          if (localStorage.getItem('grimoire.navCollapsed') === null) localStorage.setItem('grimoire.navCollapsed', 'no');
-        });
-        await page.goto('/layout.html?as=gm');
-        await campaignRow(page).click();
-        const nav = page.getByRole('navigation', { name: 'Campaign sections' });
-        const open = (await nav.boundingBox())!;
-        const handle = page.getByRole('button', { name: 'Fold the menu' });
-        const zone = (await handle.boundingBox())!;
-        expect(Math.round(zone.width)).toBe(44);
-        // The zone straddles the column's right edge, beside the tabs, not over them (8 px clear: playerAuditRail.spec.ts).
-        expect(zone.x).toBeGreaterThanOrEqual(open.x + open.width - 1);
-        const pill = (await handle.locator('.divider-handle__pill').boundingBox())!;
-        // The grip (plan dec-14 row 1, frame 38-1): 24 by 44.
-        expect([Math.round(pill.width), Math.round(pill.height)]).toEqual([24, 44]);
-        // A drag left by a quarter of the column: nothing happens.
-        const midX = zone.x + zone.width / 2;
-        const midY = pill.y + pill.height / 2;
-        await page.mouse.move(midX, midY);
-        await page.mouse.down();
-        await page.mouse.move(midX - open.width / 4, midY, { steps: 4 });
-        await page.mouse.up();
-        await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
-        await handle.click();
-        await expect(page.getByRole('button', { name: 'Show the menu' })).toBeVisible();
-        const folded = (await nav.boundingBox())!;
-        expect(folded.width).toBeLessThan(open.width);
-        await expect(nav.getByRole('button', { name: 'Rules' })).toBeVisible();
-        expect(await layoutProblems(page)).toEqual([]);
-        await page.reload();
-        await campaignRow(page).click();
-        await expect(page.getByRole('button', { name: 'Show the menu' })).toBeVisible();
-      });
-
-      // (The player's column and its fold are retired: the Menu bar's drawer holds the player's tabs, mpd-1, #1168.)
-
-      // mn-1 (Francis, 2026-11-14): someone who has never chosen sees the GM's menu folded to its icons, and the handle
-      // opens it.
-      for (const who of ['gm'] as const) {
-        test(`a new ${who === 'gm' ? 'GM' : 'player'} sees the menu folded to its icons, and the handle opens it`, async ({ page }) => {
-          await page.goto(`/layout.html?as=${who}`);
-          await campaignRow(page).click();
-          const nav = page.getByRole('navigation', { name: who === 'gm' ? 'Campaign sections' : 'Main' });
-          await expect(nav).toHaveClass(/section-nav--collapsed/);
-          const folded = (await nav.boundingBox())!;
-          expect(await layoutProblems(page)).toEqual([]);
-          await page.getByRole('button', { name: 'Show the menu' }).click();
-          await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
-          expect((await nav.boundingBox())!.width).toBeGreaterThan(folded.width);
-        });
-      }
-    }
+    // (The player's and the GM's columns and their folds (lr-4, mn-1) are retired: the Menu bar's drawer holds the
+    // tabs, mpd-1; #1168, #1169.)
 
     test('the log opens full screen from the top row, and closing it keeps the place', async ({ page }) => {
       await page.goto('/layout.html?as=player');
@@ -2013,7 +1965,7 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
     });
 
     if (size.width >= WIDE) {
-      test('the GM’s side column stays below the bar (the player has no tab column: the Menu bar, mpd-1)', async ({ page }) => {
+      test('neither the player nor the GM has a side column; the GM’s Menu bar stays at the top (mpd-1, #1169)', async ({ page }) => {
         await openPack(page);
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 
@@ -2021,10 +1973,10 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
         await campaignRow(page).click();
         await gmPlayers(page);
         await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
+        await expect(page.locator('.gm__side')).toHaveCount(0);
         await longer(page, '.gm');
         await page.evaluate(() => window.scrollTo(0, 900));
-        const side = (await page.locator('.gm__side').boundingBox())!;
-        expect(side.y).toBeGreaterThanOrEqual((await barBottom(page)) - 1);
+        expect(Math.round((await page.locator('.top-row--menu-bar').boundingBox())!.y)).toBe(0);
       });
     } else {
       // Plan m5b-players-screens-standard D: Edit moved to the sheet's foot, beside Back; the bar keeps Log and ⋯.
@@ -2104,11 +2056,11 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
   });
 });
 
-// What the folded rail keeps (mn-2, ap-17; mockup december/16, frame T13): at 1024 px, folded, the GM's rail keeps the
-// campaign's sigil at its top (a 44 px tap named with the campaign that opens the menu) and, for a retired campaign, a
-// Retired mark under it whose pop-up has the banner's words and Bring back. A 60-character name and a sigil picture
-// (?railSigil=1) must not push the rail wider than its icons or the page sideways.
-test.describe('landscape tablet (1024×768): what the folded rail keeps', () => {
+// What the GM's Menu bar keeps (mn-2 carried to the bar, mpd-7; frames 89-D5): at 1024 px the campaign's sigil sits
+// before its name, and the name is the tap that opens the rename; a retired campaign shows a Retired mark after
+// Notices whose pop-up has the banner's words and Bring back. A 60-character name and a sigil picture (?railSigil=1)
+// must not push the page sideways. (The folded rail itself is retired with the column, #1169.)
+test.describe('landscape tablet (1024×768): what the GM’s Menu bar keeps', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
   // The stand-in files' address serves an invented sigil picture, so the sigil shows as a picture, not a letter.
@@ -2120,63 +2072,54 @@ test.describe('landscape tablet (1024×768): what the folded rail keeps', () => 
       await page.getByText('Retired: 1').click();
       await page.getByRole('button', { name: /The Old Fen Road/ }).click();
     } else await campaignRow(page).click();
-    await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toHaveClass(/section-nav--collapsed/);
+    await expect(page.locator('.top-row--menu-bar')).toBeVisible();
   };
   const atLeastATap = (box: { width: number; height: number }) => {
     expect(box.width).toBeGreaterThanOrEqual(43.5);
     expect(box.height).toBeGreaterThanOrEqual(43.5);
   };
 
-  test('folded, the sigil heads the rail, a 44 px tap named with the campaign, and opens the menu', async ({ page }) => {
+  test('the sigil sits before the name in the Menu bar; the name is a 44 px tap that opens the rename (mpd-7)', async ({ page }) => {
     await open(page, false);
-    const sigil = page.getByRole('button', { name: 'The Drowned Marches of the Lantern Coast: open the menu' });
-    await expect(sigil).toBeVisible();
-    await expect(sigil.locator('img')).toBeVisible();
-    const box = (await sigil.boundingBox())!;
-    atLeastATap(box);
-    const nav = (await page.getByRole('navigation', { name: 'Campaign sections' }).boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(nav.y);
+    const tap = page.getByRole('button', { name: 'Rename The Drowned Marches of the Lantern Coast and change its sigil' });
+    await expect(tap).toBeVisible();
+    await expect(tap.locator('.top-row__title-sigil img')).toBeVisible();
+    atLeastATap((await tap.boundingBox())!);
     // A live campaign has no Retired mark.
     await expect(page.getByRole('button', { name: /^Retired campaign/ })).toHaveCount(0);
-    await page.screenshot({ path: 'test-results/layout-screens/mn2-folded-1024.png' });
+    await page.screenshot({ path: 'test-results/layout-screens/mn2-bar-sigil-1024.png' });
     expect(await layoutProblems(page)).toEqual([]);
     expect(await accessibilityProblems(page)).toEqual([]);
-    await sigil.click();
-    await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Change the campaign sigil' })).toBeVisible();
-    await expect(sigil).toHaveCount(0);
-    await page.screenshot({ path: 'test-results/layout-screens/mn2-opened-1024.png' });
+    await tap.click();
+    await expect(page.getByRole('dialog', { name: 'Edit the campaign' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Edit the campaign' }).getByRole('button', { name: 'Change sigil' })).toBeVisible();
   });
 
   for (const scheme of ['light', 'dark'] as const) {
-    test(`folded and retired (${scheme}): the Retired mark under the sigil, a 60-character name, nothing overflows`, async ({ page }) => {
+    test(`retired (${scheme}): the Retired mark after Notices, a 60-character name, nothing overflows`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await open(page, true);
-      const sigil = page.getByRole('button', { name: /: open the menu$/ });
-      const name = (await sigil.getAttribute('aria-label'))!.replace(/: open the menu$/, '');
+      const bar = page.locator('.top-row--menu-bar');
+      const name = (await bar.locator('.top-row__title').textContent())!.trim();
       expect(name).toHaveLength(60);
+      // A retired campaign's name is no tap (nothing in it can change).
+      await expect(bar.getByRole('button', { name: /^Rename / })).toHaveCount(0);
       const mark = page.getByRole('button', { name: 'Retired campaign: read more' });
       await expect(mark).toHaveText('Retired');
       await expect(mark.locator('svg')).toBeVisible();
       // The lock is drawn, not an empty mark.
       expect(await mark.locator('svg').locator('path, rect').count()).toBeGreaterThan(0);
-      const [s, m, nav, side, main] = await Promise.all([
-        sigil.boundingBox(),
+      const [notices, m, title] = await Promise.all([
+        bar.getByRole('button', { name: /^Notices/ }).boundingBox(),
         mark.boundingBox(),
-        page.getByRole('navigation', { name: 'Campaign sections' }).boundingBox(),
-        page.locator('.gm__side').boundingBox(),
-        page.locator('.gm__main').boundingBox(),
+        bar.locator('.top-row__title').boundingBox(),
       ]);
-      atLeastATap(s!);
       atLeastATap(m!);
-      // The sigil, then the mark, then the sections; all inside the rail, the rail left of the page.
-      expect(s!.y + s!.height).toBeLessThanOrEqual(m!.y);
-      expect(m!.y + m!.height).toBeLessThanOrEqual(nav!.y);
-      for (const part of [s!, m!]) expect(part.x + part.width).toBeLessThanOrEqual(side!.x + side!.width);
-      expect(side!.x + side!.width).toBeLessThanOrEqual(main!.x);
-      // The rail stays as narrow as its icons and the handle's zone: the mark doesn't widen it past two taps.
-      expect(side!.width).toBeLessThanOrEqual(88);
-      await page.screenshot({ path: `test-results/layout-screens/mn2-retired-folded-1024-${scheme}.png` });
+      // Notices, then the mark, then the name; on one row.
+      expect(notices!.x + notices!.width).toBeLessThanOrEqual(m!.x);
+      expect(m!.x + m!.width).toBeLessThanOrEqual(title!.x);
+      await expect(page.locator('.gm__side')).toHaveCount(0);
+      await page.screenshot({ path: `test-results/layout-screens/mn2-retired-bar-1024-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
 
@@ -2193,16 +2136,11 @@ test.describe('landscape tablet (1024×768): what the folded rail keeps', () => 
       expect(await accessibilityProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/mn2-popup-1024-${scheme}.png` });
 
-      // Closed again, the sigil opens the menu: the heading and the banner with its Bring back, as before.
+      // Closed again, the mark stays in the bar.
       await page.keyboard.press('Escape');
       await expect(popUp).toHaveCount(0);
-      await sigil.click();
-      const banner = page.getByRole('note', { name: 'Retired campaign' });
-      await expect(banner).toBeVisible();
-      await expect(banner.getByRole('button', { name: 'Bring back' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Retired campaign: read more' })).toHaveCount(0);
+      await expect(mark).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
-      await page.screenshot({ path: `test-results/layout-screens/mn2-retired-opened-1024-${scheme}.png` });
     });
   }
 });
@@ -2365,41 +2303,8 @@ for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, heigh
   });
 }
 
-// Purpose: a very long campaign name must not make the iPad's side menu tall: the name takes at most two lines
-// (ending in "…"), the Scene / Players / Rules list doesn't move down past that, and the name is still the button's
-// accessible name (ruled 2026-11-05).
-for (const width of [1024, 1180]) {
-  test.describe(`landscape tablet (${width}px): a 60-character campaign name in the side menu`, () => {
-    test.use({ viewport: { width, height: 820 } });
-
-    test('the name takes at most two lines and the section list stays near the top', async ({ page }) => {
-      const long = 'The Lanterns of the Seven Drowned Marches and Their Kin XXX';
-      expect(long.length).toBeGreaterThanOrEqual(58);
-      // The menu opened on this device before (mn-1: folded is the default, and the folded column hides the name).
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
-      await page.goto('/layout.html?as=gm');
-      await campaignRow(page).click();
-      await page.locator('.gm__side .campaign-heading__name').click();
-      await page.locator('#campaign-rename').fill(long);
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
-      const name = page.getByRole('button', { name: long });
-      await expect(name).toBeVisible();
-      const m = await name.locator('.campaign-heading__text').evaluate((el) => {
-        const line = parseFloat(getComputedStyle(el).lineHeight);
-        return { height: el.getBoundingClientRect().height, line, clipped: el.scrollHeight > el.clientHeight + 1 };
-      });
-      // Two lines of text, plus the 44 px tap height as a floor (a short name is one line).
-      expect(m.height).toBeLessThanOrEqual(Math.max(m.line * 2, 44) + 1);
-      expect(m.clipped).toBe(true);
-      expect(await name.getAttribute('title')).toBe('Rename the campaign');
-      const scene = (await gmTab(page, 'Scene').boundingBox())!;
-      const nameBox = (await name.boundingBox())!;
-      expect(scene.y).toBeLessThanOrEqual(nameBox.y + Math.max(m.line * 2, 44) + 120);
-      const rules = (await gmTab(page, 'Rules').boundingBox())!;
-      expect(rules.y).toBeLessThan(scene.y + 3 * 80);
-    });
-  });
-}
+// (A 60-character campaign name in the GM's side menu (ruled 2026-11-05) is retired with the side menu: the name sits
+// in the Menu bar since #1169, and its long-name check is in mpa3-gm-bar.spec.ts.)
 
 // Purpose: the Rules tab draws every group with one indent, and the actions on one pack row share one size.
 test.describe('landscape tablet (1180px): Rules tab consistency', () => {
@@ -2418,7 +2323,7 @@ test.describe('landscape tablet (1180px): Rules tab consistency', () => {
   test("a pack row's actions use one text size", async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await campaignRow(page).click();
-    await page.getByRole('button', { name: 'Rules', exact: true }).click();
+    await openTab(page, 'Rules');
     await expect(page.getByRole('button', { name: /^Remove .* from this campaign$/ }).first()).toBeVisible();
     const rows = await page.locator('.setting-rules__actions').evaluateAll((rows) =>
       rows.filter((row) => row.querySelector('[aria-label^="Remove "]')).map((row) => [...row.querySelectorAll('button, label')].map((el) => getComputedStyle(el).fontSize)),
@@ -2448,7 +2353,7 @@ test.describe('phone (390px): Rules tab consistency', () => {
   test('every action under Setting rules uses the small size', async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await campaignRow(page).click();
-    await page.getByRole('button', { name: 'Rules', exact: true }).click();
+    await openTab(page, 'Rules');
     await expect(page.getByRole('button', { name: 'Browse these rules' })).toBeVisible();
     // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout…, Remove…) and the list's
     // foot (Browse these rules, + New homebrew entry).
@@ -2496,7 +2401,7 @@ test.describe('phone (390px): a Rules group tapped open lands on its heading', (
   test("the opened group's heading is at the scroller's top, its first rule in view", async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await campaignRow(page).click();
-    await page.getByRole('button', { name: 'Rules', exact: true }).click();
+    await openTab(page, 'Rules');
     // A topic group above opens first, so opening the pack's group folds it (the page would shift).
     await page.locator('.campaign-rules__toggle').first().click();
     await expect(page.locator('.campaign-rules__toggle').first()).toHaveAttribute('aria-expanded', 'true');

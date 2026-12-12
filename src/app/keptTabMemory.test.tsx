@@ -12,7 +12,7 @@
 //      "is now" when he comes back to the Pack, though the Pack shows its old pack until its read lands, as when a tab
 //      change unmounted the Pack; a change made on the Pack still says so (the review of PR 906's second fix round,
 //      finding 1).
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -98,7 +98,7 @@ describe("the GM's own character, in his view (off the store)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'View Ash’s sheet' }));
     await screen.findByRole('region', { name: 'Vitals' });
     await settle();
@@ -153,7 +153,7 @@ describe("the GM's own character's Pack, in his view (off the store)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
     await screen.findByRole('region', { name: 'Vitals' });
     await settle();

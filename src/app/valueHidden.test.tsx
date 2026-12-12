@@ -91,7 +91,7 @@ async function sheetAsGm(name: RegExp) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Inventory' }));
   await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
   await user.click(await screen.findByRole('button', { name: name }));
@@ -120,7 +120,7 @@ describe('the value of an unidentified ring on its sheet (pp-3, pp-29)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
     await screen.findByRole('note');
     await user.click(await screen.findByRole('button', { name: /^Tin ring/ }));

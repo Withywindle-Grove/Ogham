@@ -103,7 +103,7 @@ async function openAs(person: string, section?: 'Players') {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  if (section) await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  if (section) await openTab(user, /^Players/);
   return user;
 }
 
@@ -388,7 +388,7 @@ describe('Ask for… answered at once (TC13 piece A)', () => {
   async function gmHasNoCard(gm: string) {
     cleanup();
     await openAs(gm, 'Players');
-    await screen.findByRole('navigation', { name: 'Campaign sections' });
+    await screen.findByRole('heading', { name: 'Players and characters' });
     await screen.findAllByText(/Wren/);
     expect(screen.queryByText(/Wren asks for/)).toBeNull();
     expect(world.tables.requests.filter((r) => r.status === 'waiting')).toEqual([]);

@@ -23,7 +23,7 @@ async function openView(page: Page, width: number, height: number, scheme: 'ligh
   await page.setViewportSize({ width, height });
   await page.goto('/layout.html?as=gm&magic=1&view=long&give=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await page.getByRole('button', { name: door }).click();
   await expect(page.getByRole('button', { name: '‹ Players' })).toBeVisible();
 }

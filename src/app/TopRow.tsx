@@ -6,6 +6,7 @@ import { LogButton, useLogVersion } from './campaignLog.tsx';
 import { ReferenceButton, useReferenceMenuItem } from './GmReference.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { MenuBarStart } from './MenuBarStart.tsx';
+import { MenuBarTitle } from './MenuBarTitle.tsx';
 import { MessagesButton, useMessaging } from './Messages.tsx';
 import { usePlayerView } from './playerView.ts';
 import { Portrait } from './Portrait.tsx';
@@ -112,7 +113,15 @@ export function TopRow({
    * with "…"; on the right Messages alone. No Log, Reference or ⋯ in the bar. The owner gives it off a phone only: the
    * phone keeps ≡ beside the title and its tab bar.
    */
-  menuBar?: { sections: ReactNode; notices?: ReactNode; mark?: ReactNode };
+  menuBar?: {
+    sections: ReactNode;
+    notices?: ReactNode;
+    mark?: ReactNode;
+    /** Before the title (mpd-7): the GM's campaign sigil, when it has a picture. */
+    sigil?: ReactNode;
+    /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
+    titleTap?: { label: string; onOpen: () => void };
+  };
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -209,10 +218,12 @@ export function TopRow({
           <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
         </div>
         {shownTitle ? (
-          // The GM's view (`named`) puts focus on the title as it opens (audit fix 3), on the Menu bar too.
-          <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
-            {shownTitle}
-          </span>
+          <MenuBarTitle sigil={menuBar.sigil} tap={menuBar.titleTap}>
+            {/* The GM's view (`named`) puts focus on the title as it opens (audit fix 3), on the Menu bar too. */}
+            <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
+              {shownTitle}
+            </span>
+          </MenuBarTitle>
         ) : (
           <span />
         )}

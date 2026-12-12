@@ -9,6 +9,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 /** The checks, then the picture of the part, in a window as tall as it needs. */
 async function picture(page: Page, part: Locator, name: string) {
@@ -32,7 +33,7 @@ for (const size of [
       await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
       await page.goto('/layout.html?as=gm&presets=lost');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByRole('button', { name: 'Optional rules, 1 changed' }).click();
       await page.getByRole('button', { name: 'Change rules for this campaign' }).click();
       const presets = page.getByRole('group', { name: 'Presets' });

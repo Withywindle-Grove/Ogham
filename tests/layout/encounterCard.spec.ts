@@ -181,7 +181,7 @@ for (const size of [
       // closed eye and its words on one line inside the log, never colour alone.
       test('the GM’s log: four lines, the reaction marked Only you', async ({ page }) => {
         await openScene(page, 'after');
-        await page.getByRole('button', { name: 'Log', exact: true }).first().click();
+        await openTab(page, 'Log');
         const log = page.getByRole('dialog', { name: 'Log' });
         for (const words of ['The other side was surprised (Lurkers).', 'They met at 40 feet.', 'The party won initiative.']) {
           const entry = log.locator('.log__entry', { has: page.locator('.log__line', { hasText: words }) });

@@ -18,6 +18,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const WREN = 'Wren of the Lantern Wardens';
 
@@ -30,7 +31,7 @@ async function setUp(page: Page, width: number, height: number, scheme: 'light' 
 async function openScene(page: Page, width: number, height: number, scheme: 'light' | 'dark') {
   await setUp(page, width, height, scheme, '/layout.html?as=gm&placePage=spot&ways=1&activities=1&viewScene=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await page.getByRole('button', { name: `Open ${WREN}’ scene` }).click();
   await expect(page.getByRole('note')).toHaveAttribute('aria-label', /^Sam’s view of /);
   await expect(page.getByRole('article', { name: 'Sent to the GM' })).toBeVisible();

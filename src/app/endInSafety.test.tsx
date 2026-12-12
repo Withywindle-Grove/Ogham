@@ -172,7 +172,7 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     await answer(user, await endExpedition(user), 'Yes');
     cleanup();
     const again = await openAs(gm);
-    await again.click(await screen.findByRole('button', { name: 'Log' }));
+    await openTab(again, 'Log');
     expect((await within(await screen.findByRole('dialog', { name: 'Log' })).findAllByText(/ended the expedition in a safe place/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/said the party ended in a safe place/)).toBeNull();
     expect(trip().ended_safe).toBe(true);

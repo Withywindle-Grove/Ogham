@@ -257,15 +257,14 @@ describe('the Compact time strip (DG2)', () => {
     const { gm, campaign, clock } = table();
     withSetting(campaign, gm);
     const user = await openGm(gm);
-    const sections = () => within(screen.getByRole('navigation', { name: 'Campaign sections' }));
     // None between expeditions.
-    await user.click(sections().getByRole('button', { name: 'Players' }));
+    await openTab(user, 'Players');
     expect(screen.queryByRole('region', { name: 'Time' })).toBeNull();
-    await user.click(sections().getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
 
-    await user.click(sections().getByRole('button', { name: 'Players' }));
+    await openTab(user, 'Players');
     const compact = within(await screen.findByRole('region', { name: 'Time' }));
     expect(compact.getByText('Creeping, turn 1')).toBeTruthy();
     await user.click(compact.getByRole('button', { name: 'Next turn' }));
@@ -292,13 +291,12 @@ describe("the Compact time strip at a place whose own check stands in (dec-7 pie
     const jetty = { id: 'the-jetty', name: '1 The jetty', type: 'area', parentId: 'drowned-harbour', playerView: { text: 'Black piles and a mooring ring.' } };
     for (const data of [harbour, jetty]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     const user = await openGm(gm);
-    const sections = () => within(screen.getByRole('navigation', { name: 'Campaign sections' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     const moved = await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-fen', packEntryId: 'the-jetty', name: '1 The jetty', data: jetty } });
     expect(moved.ok).toBe(true);
 
-    await user.click(sections().getByRole('button', { name: 'Players' }));
+    await openTab(user, 'Players');
     const compact = within(await screen.findByRole('region', { name: 'Time' }));
     await user.click(compact.getByRole('button', { name: 'Next turn' }));
     expect(await screen.findByText('Next turn, nothing due')).toBeTruthy();

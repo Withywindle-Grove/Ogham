@@ -22,6 +22,7 @@ import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { FactsRow } from './SceneBand.tsx';
 import { WaitingPanel } from './WaitingForYou.tsx';
 import { SceneWaitingProvider, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -75,7 +76,7 @@ async function openScene(who: string) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: 'No session yet' });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1.');
