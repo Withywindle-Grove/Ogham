@@ -18,6 +18,9 @@
 //     starts with every part hidden.
 //   - A secret name with no name for players is refused, never shown as the truth.
 //   - A condition with no secret part is put on exactly as before.
+//   - Push on refuses a condition id the setting doesn't hold, and puts a known one on as putting it on does.
+//   - A patch naming a secret condition by an old id (its `replaces`) is the GM's; an id a plain condition still has,
+//     or an old id two conditions claim, leaves a patch the players'.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -29,6 +32,7 @@ import { advanceTime, startExpedition, toClock, type Clock } from '../../src/mod
 import {
   addStatus,
   hideStatusPart,
+  pushOn,
   removeStatus,
   setStatusTime,
   showStatusPart,
@@ -441,6 +445,29 @@ describe('a condition named by an old id, or by one that matches nothing (review
   });
 });
 
+describe('Push on names a condition the setting knows (Francis, sitting C, 12 Dec)', () => {
+  const pushed = (status: NewStatus, who: CharacterRef = ash) => as(world.gm, pushOn, { target: { campaignId, characters: [who], secret: false }, status });
+
+  // Purpose: Push on with a condition id the campaign's setting rules don't hold is refused, and puts nothing on the
+  // character, as putting a status on from the conditions is.
+  it('a Push on whose condition matches nothing is refused, and nothing is put on', async () => {
+    const refused = await pushed({ name: 'Reed fever', condition: { ...asCondition(SOAKED), id: 'reed-fever', name: 'Reed fever' }, timer: null, secret: false });
+    expect(refused.ok).toBe(false);
+    expect(must(await world.admin.from('character_statuses').select('id').eq('campaign_id', campaignId).eq('name', 'Reed fever'))).toEqual([]);
+  });
+
+  // Purpose: Push on of a condition the setting holds still works: a plain one with its id on the row, a secret one as
+  // the secret it is (its true name and id kept off the row).
+  it('a Push on of a known condition still puts it on: a plain one by its id, a secret one under the name players see', async () => {
+    const [plain] = await ok(pushed({ name: 'Soaked', condition: asCondition(SOAKED), timer: null, secret: false }));
+    expect(plain).toMatchObject({ name: 'Soaked', conditionId: 'soaked' });
+    // Wren's own Fen lure was taken off above, so this one is new.
+    const [secret] = await ok(pushed({ name: 'Fen lure', condition: asCondition(FEN_LURE), timer: null, secret: false }, wren));
+    expect(secret).toMatchObject({ name: 'Restless', conditionId: null, source: 'rest' });
+    expect(await truthOf(secret!.id)).toMatchObject({ condition_id: 'fen-lure', name: 'Fen lure' });
+  });
+});
+
 describe('a pack update names no secret condition to players (KG-2)', () => {
   // Purpose: the players' line of a pack update names neither a secret condition changed nor one removed.
   it('the players’ line names only the condition with no secret part', async () => {
@@ -484,5 +511,66 @@ describe('a pack update names no secret condition to players (KG-2)', () => {
     const gmLines = must(await world.gm.db.from('events').select('after').eq('campaign_id', campaignId).eq('type', 'library.update').gt('seq', seen));
     // The GM's line names the added patch by what it matches ("condition fen-lure").
     expect(JSON.stringify(gmLines)).toContain('condition fen-lure');
+  });
+});
+
+describe('a patch naming a secret condition by an old id is the GM’s (review of PR 1062, automatic review, Important 1)', () => {
+  /** A plain condition, and a second secret one: with Bog chill they claim old ids in three ways. */
+  const REED_ITCH = { id: 'reed-itch', name: 'Reed itch' };
+  const FEN_SHADE = { id: 'fen-shade', name: 'Fen shade', appearsAs: 'Pale', replaces: ['marsh-ague'], gmOnly: ['name'] };
+  const PATCHES = [
+    { id: 'lure-mark', match: { kind: 'condition', ids: ['fen-lure'] }, change: { icon: '☽' } },
+    // Bog chill's old id, which it alone claims: the secret condition itself.
+    { id: 'chill-mark', match: { kind: 'condition', ids: ['bog-cold'] }, change: { icon: '❄' } },
+    // An id the plain Reed itch still has: Bog chill's claim on it finds nothing.
+    { id: 'itch-mark', match: { kind: 'condition', ids: ['reed-itch'] }, change: { icon: '✳' } },
+    // An old id two secret conditions claim: it finds neither.
+    { id: 'ague-mark', match: { kind: 'condition', ids: ['marsh-ague'] }, change: { icon: '✦' } },
+  ];
+  let seen = 0;
+  const playersPatches = async (person: Person) =>
+    must(await person.db.from('library_entries').select('kind, data').eq('pack_id', packId).eq('kind', 'patch')).map((e) => JSON.stringify(e.data));
+
+  beforeAll(async () => {
+    const conditions = [
+      { ...FEN_LURE, notes: 'Must follow the marsh lights until dawn' },
+      NAMELESS,
+      { ...SOAKED, notes: 'Wet to the bone' },
+      { ...BOG_CHILL, replaces: ['bog-cold', 'reed-itch', 'marsh-ague'] },
+      REED_ITCH,
+      FEN_SHADE,
+    ];
+    // The conditions come first, in an update of their own: an update's players' line is worked out against the
+    // entries the pack already has, so a patch arriving with its secret condition in one update is another case
+    // (Bog chill left the pack at version 2).
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packFile('4', conditions, PATCHES.slice(0, 1)) }));
+    seen = must(await world.admin.from('events').select('seq').eq('campaign_id', campaignId).order('seq', { ascending: false }).limit(1).single()).seq as number;
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packFile('5', conditions, PATCHES) }));
+  }, 120_000);
+
+  // Purpose: a patch that changes only a secret condition's symbol and names it by its old id (one its `replaces`
+  // lists) reaches no player, by a read or the update's line, and so carries no id to a player; the GM's line names it.
+  it('a symbol-only patch naming a secret condition by its old id reaches no player; the GM’s line names it', async () => {
+    for (const { who, person } of players()) {
+      const entries = must(await person.db.from('library_entries').select('pack_entry_id, data').eq('pack_id', packId));
+      const library = must(await person.db.rpc('campaign_library', { campaign: campaignId }));
+      const lines = must(await person.db.from('events').select('before, after').eq('campaign_id', campaignId).gt('seq', seen));
+      expect(JSON.stringify({ entries, library, lines }), who).not.toContain('bog-cold');
+      expect(JSON.stringify({ entries, library, lines }), who).not.toContain('bog-chill');
+    }
+    const gmLines = must(await world.gm.db.from('events').select('after').eq('campaign_id', campaignId).eq('type', 'library.update').gt('seq', seen));
+    expect(JSON.stringify(gmLines)).toContain('condition bog-cold');
+  });
+
+  // Purpose: an id a condition still has is that condition, never one whose `replaces` lists it, so a patch on the
+  // plain Reed itch stays the players'.
+  it('a patch naming an id a plain condition still has stays the players’, though a secret condition’s replaces lists it', async () => {
+    for (const { who, person } of players()) expect((await playersPatches(person)).some((p) => p.includes('"reed-itch"')), who).toBe(true);
+  });
+
+  // Purpose: an old id two conditions claim finds neither (07, Entry `replaces`), so a patch naming it hides nothing
+  // and stays the players'.
+  it('a patch naming an old id two secret conditions both claim finds neither, and stays the players’', async () => {
+    for (const { who, person } of players()) expect((await playersPatches(person)).some((p) => p.includes('"marsh-ague"')), who).toBe(true);
   });
 });
