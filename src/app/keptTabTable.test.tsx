@@ -12,10 +12,10 @@
 //   2. A sheet change is answered while hidden: the GM approves a Max HP change.
 //   3. A pop-up open before the hide: the hit points' entry (it closes as the tab hides, as on main).
 //   4. A fold opened before the hide: Details (kept open on the device, so a fresh draw opens it too).
-//   5. A tablet turned from upright to landscape while on another tab: the notices box must still show. Fails today:
-//      the notices box and the whole right column are lost (the edge Francis took to sitting C on PR 906; #1187).
-//   6. The same turn while the Player tab shows, and 7. a turn from landscape to upright while hidden: both pass, so
-//      row 5's failure is the kept tab's, not the test's.
+//   5. A tablet turned from upright to landscape while on another tab: the notices box and the right column must
+//      still show (the edge Francis took to sitting C on PR 906; fixed by #1187: the hidden tab draws again on a turn).
+//   6. The same turn while the Player tab shows, and 7. a turn from landscape to upright while hidden: the controls
+//      for row 5.
 //
 // A fresh draw is the app opened again, cold (no campaign store kept), on the same data and window, on the same tab.
 // Where a kept tab may rightly differ from that (main's own tab change did too), the row says what differs and why,
@@ -251,13 +251,6 @@ function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
   });
 }
 
-/** True when `part` is `all` with some words left out, in order. */
-const leftOut = (part: string[], all: string[]) => {
-  let at = 0;
-  for (const word of all) if (word === part[at]) at += 1;
-  return at === part.length && part.length < all.length;
-};
-
 keptTabTable(/^Player\b/, /^Pack\b/, [
   {
     name: 'a store slice moves: the GM changes the hit points',
@@ -297,13 +290,9 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
   {
     name: 'the tablet turns from upright to landscape',
     hidden: () => turnTo(LANDSCAPE),
-    shows: ['No notices'],
-    // Fails today (#1187): back on the Player tab, "No notices" and the whole right column (Scores to Languages) are
-    // missing; the head, hit points, At hand and Details show. Remove `fails` when #1187 is fixed.
-    fails: {
-      issue: '#1187',
-      knownWay: (kept, fresh) => fresh.words.includes('No notices') && !kept.words.includes('No notices') && fresh.words.includes('Scores') && !kept.words.includes('Scores') && leftOut(kept.words, fresh.words),
-    },
+    // Failed before #1187: the hidden Player tab kept its upright slots, and letting them go on its return took the
+    // notices box and the whole right column (Scores to Languages) with them.
+    shows: ['No notices', 'Scores'],
   },
   {
     name: 'the tablet turns from upright to landscape while the Player tab shows',
