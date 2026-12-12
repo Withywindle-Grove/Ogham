@@ -185,3 +185,31 @@ body:has(.creation-step__bar--app) .top-row__back {
   color: var(--ink);
   box-shadow: var(--shadow-popup);
 }
+
+/* Variant "Menu bar" (mpd-1; frames 89-D1, 89-D3, 89-D5): a campaign's top level on a tablet and a PC. On the left
+   one rounded group, ≡ and Notices (and a retired campaign's mark); the title in the middle, the one part cut with
+   "…"; on the right Messages alone, in a group of its own. The left group never shrinks: the title gives way. */
+.top-row__lead--menu-bar {
+  min-width: max-content;
+  overflow: visible;
+}
+
+.top-row__group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap);
+  padding: var(--space-1);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.top-row--menu-bar .top-row__title {
+  padding-inline: var(--space-2);
+}
+
+/* Outside a campaign's messaging (the gallery) Messages draws nothing: no empty ring. */
+.top-row__group:empty {
+  display: none;
+}
