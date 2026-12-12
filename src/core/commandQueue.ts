@@ -23,10 +23,10 @@
 //     its version from that answer (storeCopy.ts, freshBeforeTap); no answer to that read: it goes back unanswered.
 import { campaignStore } from './campaignStore.ts';
 import type { HeldPrediction, StorePrediction } from './storeHeld.ts';
-import { freshBeforeTap } from './storeCopy.ts';
+import { changedUnder, freshBeforeTap } from './storeCopy.ts';
 import { versionAtSend, versionsAtSend, type LastAnswer } from './tapVersions.ts';
 import { keepTap, showUndoOn, takeShownUndo } from './tapUndo.ts';
-import type { CommandResult } from './commands.ts';
+import { stale, type CommandResult } from './commands.ts';
 import type { Db } from './supabase.ts';
 
 /** A command's change to the store, declared by its module: neutral, the app maps it onto the slices. */
@@ -237,10 +237,12 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
   let held: { screen: string; held: HeldPrediction }[];
   let stopWaiting: () => void;
   let wentBack: () => void;
+  // The slices' values before the tap (none for an Undo shown at once): a tap made on the copy is checked against them.
+  let was: ReadonlyMap<string, unknown> | null = null;
   if (undo) ({ held, stopWaiting, wentBack } = undo);
   else {
     const slices = slicesOf(map, change);
-    const was = new Map(slices.flatMap(({ screen }) => (store.snapshot(screen).status === 'read' ? [[screen, store.snapshot(screen).value] as const] : [])));
+    was = new Map(slices.flatMap(({ screen }) => (store.snapshot(screen).status === 'read' ? [[screen, store.snapshot(screen).value] as const] : [])));
     held = slices.map(({ screen, apply }) => ({ screen, held: store.predict(screen, apply) }));
     stopWaiting = queue.wait(change.values);
     wentBack = keepTap(queue, store, change, was);
@@ -261,6 +263,15 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       const waits = freshBeforeTap(store, [...held.map(({ screen }) => screen), ...(where ? [where.screen] : [])], controller.signal);
       const fresh = waits ? await Promise.race([waits, deadline]) : null;
       const freshValue = fresh instanceof Map && where && fresh.has(where.screen) ? { value: fresh.get(where.screen) } : null;
+      // An unversioned tap made on the copy whose values changed since is not sent: it goes back (⚑ 1 of #886, pst-1).
+      if (fresh instanceof Map && !where && was && changedUnder(map, change, was, fresh)) {
+        for (const { held: h } of held) h.drop();
+        wentBack();
+        const result = stale<O>();
+        queue.wentBack(change.values, { reason: 'refused', silent: false, message: result.ok ? '' : result.message });
+        stopWaiting();
+        return result;
+      }
       // Into an empty queue with nothing to wait for, the tap is sent now, in the tap's own moment.
       const wanted = fresh === 'no answer' ? 'no answer' : freshValue && where ? where.read(freshValue.value) : versionAtSend(queue, job, change, map, controller.signal);
       const version = wanted instanceof Promise ? await Promise.race([wanted, deadline]) : wanted;

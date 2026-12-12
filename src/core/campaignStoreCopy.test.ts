@@ -355,8 +355,20 @@ const take = defineCommand({
     return error ? fromError(error) : ok(data as { id: string; version: number });
   },
 });
+/** A set of coin to a number (unversioned, as hit points are), shown at once on the slice 'pack' ({ coin, note }). */
+const setCoin = defineCommand({
+  name: 'test.setCoin',
+  target: (input: { campaignId: string; coin: number }) => ({ campaignId: input.campaignId }),
+  allowed: () => true,
+  change: (input): StoreChange => ({ campaignId: input.campaignId, kind: 'test.setCoin', values: ['coin:kit'], payload: input.coin }),
+  run: async (db, _user, input): Promise<CommandResult<null>> => {
+    const { error } = await (db.rpc as unknown as (n: string, a: object) => PromiseLike<Answer>)('setCoin', { coin: input.coin });
+    return error ? fromError(error) : ok(null);
+  },
+});
 const registry = createRegistry();
 registry.register(take as never);
+registry.register(setCoin as never);
 
 describe('a tap before the first refresh (dc-1, critique finding 1)', () => {
   let unmap: () => void = () => undefined;
@@ -416,5 +428,51 @@ describe('a tap before the first refresh (dc-1, critique finding 1)', () => {
     await d.read.answer(0, { value: { 'line-1': 5 }, tick: 8 });
     void runCommand(registry, d.db, kit, take, { campaignId: CAMPAIGN, lineId: 'line-1', version: 5 });
     expect(d.calls.map((c) => c.args)).toEqual([{ line: 'line-1', seen: 5 }]);
+  });
+});
+
+describe('an unversioned tap before the first refresh (⚑ 1 of #886, Francis: "Send it back if it changed")', () => {
+  type Pack = { coin: number; note: string };
+  let unmap: () => void = () => undefined;
+  beforeEach(() => {
+    unmap = registerStoreMapping({
+      slices: (change) => [{ screen: 'pack', apply: (value) => ({ ...(value as Pack), coin: change.payload as number }) }],
+      version: () => null,
+      // Its Undo puts back the coin as the slice held it before the tap.
+      undo: (_change, was) => (was.has('pack') ? [{ screen: 'pack', apply: (value) => ({ ...(value as Pack), coin: (was.get('pack') as Pack).coin }) }] : null),
+    });
+  });
+  afterEach(() => unmap());
+
+  async function onCopy() {
+    await copy.write(stored('pack', { coin: 11, note: 'reeds' }));
+    const d = opening();
+    const read = handRead<Pack>();
+    d.store.subscribe('pack', read.reader, () => undefined);
+    await flush();
+    return { ...d, read };
+  }
+
+  it('is sent after the first answer when its value is as the copy held it, though the rest changed', async () => {
+    // Purpose: only the tap's own value is checked: a change elsewhere in the slice does not send it back.
+    const d = await onCopy();
+    void runCommand(registry, d.db, kit, setCoin, { campaignId: CAMPAIGN, coin: 10 });
+    await flush();
+    expect(d.store.snapshot<Pack>('pack').value?.coin).toBe(10);
+    expect(d.calls).toHaveLength(0);
+    await d.read.answer(0, { value: { coin: 11, note: 'reeds and rope' }, tick: 8 });
+    expect(d.calls.map((c) => c.args)).toEqual([{ coin: 10 }]);
+  });
+
+  it('goes back with the stale toast, never sent, when its value changed since the copy', async () => {
+    // Purpose: the copy showed 11 hit points, the GM dealt damage since (7): a tap of 10 must not overwrite the 7.
+    const d = await onCopy();
+    const done = runCommand(registry, d.db, kit, setCoin, { campaignId: CAMPAIGN, coin: 10 });
+    await flush();
+    await d.read.answer(0, { value: { coin: 7, note: 'reeds' }, tick: 8 });
+    await expect(done).resolves.toMatchObject({ ok: false, reason: 'stale', message: "That's changed since. Here's the latest." });
+    expect(d.calls).toHaveLength(0);
+    expect(d.store.snapshot<Pack>('pack').value).toEqual({ coin: 7, note: 'reeds' });
+    expect(lastWentBack(d.db, CAMPAIGN, 'coin:kit')).toMatchObject({ reason: 'refused', silent: false, message: "That's changed since. Here's the latest." });
   });
 });

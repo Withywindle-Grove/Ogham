@@ -15,6 +15,7 @@
 // Below the port: what one campaign store keeps of its copy (CopyKeeper), and a tap's wait for the fresh value
 // (freshBeforeTap, for commandQueue.ts).
 import type { CampaignStore } from './campaignStore.ts';
+import type { StoreChange, StoreMapping } from './commandQueue.ts';
 
 /** One slice's last answer as this device was sent it. */
 export interface CopiedSlice {
@@ -179,4 +180,34 @@ export function freshBeforeTap(store: CampaignStore, screens: string[], signal: 
     }
     return values;
   })();
+}
+
+/**
+ * Whether the values an unversioned tap set changed between the copy it was made on (`was`) and the fresh answers
+ * (⚑ 1 of #886, Francis: "Send it back if it changed"). The tap's own Undo puts its values back as the copy held them:
+ * made over a fresh answer, it changes nothing exactly when those values are as the copy held them. A tap with no Undo
+ * shown at once, or an Undo that fails, counts as unchanged (it is sent, as before).
+ */
+export function changedUnder(map: StoreMapping, change: StoreChange, was: ReadonlyMap<string, unknown>, fresh: ReadonlyMap<string, unknown>): boolean {
+  try {
+    const back = map.undo?.(change, was) ?? null;
+    return (back ?? []).some(({ screen, apply }) => fresh.has(screen) && !sameValue(apply(fresh.get(screen)), fresh.get(screen)));
+  } catch {
+    return false;
+  }
+}
+
+/** Two slice values hold the same: plain data, arrays, Maps and Sets by content; functions and anything else by identity. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (a instanceof Map || b instanceof Map) {
+    if (!(a instanceof Map && b instanceof Map) || a.size !== b.size) return false;
+    return [...a].every(([key, value]) => b.has(key) && sameValue(value, b.get(key)));
+  }
+  if (a instanceof Set || b instanceof Set) return a instanceof Set && b instanceof Set && a.size === b.size && [...a].every((value) => b.has(value));
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
 }
