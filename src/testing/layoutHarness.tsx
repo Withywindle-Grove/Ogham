@@ -3251,6 +3251,9 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
 //                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
+//                  `window.harnessRelease()` lets the reads held so far answer as the database (page 80, DC2).
+//   &gone=<id>     that inventory line is not in the world (DC2, #886; page 80-A3): taken back since this device's copy
+//                  was made. A check loads the page once without it, so the copy holds it, then again with it.
 //   &taps=…        the taps shown at once (page 71, perf P7b; DC4, DC7): their writes (hit points' update of `actors`,
 //                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
@@ -3301,14 +3304,21 @@ function harnessDb(db: typeof world.db): typeof world.db {
   const send = params.get('send');
   const slow = params.get('slow') === '1';
   const reads = params.get('reads');
+  const gone = world.tables.inventory_lines.findIndex((l) => l.id === params.get('gone'));
+  if (gone >= 0) world.tables.inventory_lines.splice(gone, 1);
   if (reads) {
     const w = window as unknown as { harnessReads?: string };
     w.harnessReads = reads === 'live' ? undefined : reads;
     if (reads === 'offline') Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
     const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    const held: (() => void)[] = [];
+    (window as unknown as { harnessRelease?: () => void }).harnessRelease = () => {
+      for (const answer of held.splice(0)) answer();
+    };
     (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => {
       const mode = STORE_READS.has(name) ? w.harnessReads : undefined;
-      if (mode === 'hold') return new Promise(() => undefined);
+      // Held until `window.harnessRelease()` (DC2, #886: page 80's checks then let the held reads answer as the database).
+      if (mode === 'hold') return new Promise((done) => held.push(() => done(rpc(name, args))));
       if (mode === 'none' || mode === 'offline') return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
       if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
       return rpc(name, args);

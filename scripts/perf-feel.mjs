@@ -6,7 +6,7 @@
 //
 // It never runs against the main project (checkPerfProject refuses it). It reuses scripts/perf-run.mjs's invented
 // campaign (a GM and six players, hard rule 2), its production build and its seven browsers (WebKit by default), then
-// times each of ten steps a person feels, from the tap to the result on screen ("shown"), and to the device's last
+// times each of eleven steps a person feels, from the tap to the result on screen ("shown"), and to the device's last
 // request answered ("settled"). For each step it also counts the device's requests and their chain depth
 // (scripts/perf-count.mjs: round trips in a row, which a slower network multiplies). Reported, never gated: the
 // counter's counts and depths are the gate (npm run perf:count). Each speed batch row gives its step's before and
@@ -222,6 +222,18 @@ try {
       const reopenMs = Date.now() - reopenAt;
       await quiet('reopen', 'pack-1');
       stepOf(records, '10 open the campaign again (warm)', 'pack-1', reopenAt, reopenMs, Date.now());
+
+      // 11. Open from the device copy (DC2, #886; dc-1, page 80-A1; target under 0.3 s): a reload empties the store in
+      // memory, so the campaign opens on what this device saw last time. Timed from the tap on the campaign to the
+      // Player tab's content (its Vitals), with nothing from the network on the way.
+      await packer.reload();
+      await packer.getByRole('button', { name: CAMPAIGN }).first().waitFor({ timeout: 30_000 });
+      await quiet('reload before the copy', 'pack-1');
+      const copyAt = mark('copy');
+      await packer.getByRole('button', { name: CAMPAIGN }).first().click();
+      const copyMs = await timeShown((x) => x.getByRole('region', { name: 'Vitals' }), packer, copyAt);
+      await quiet('open from the copy', 'pack-1');
+      stepOf(records, '11 open from the device copy (Player tab content)', 'pack-1', copyAt, copyMs, Date.now());
     } catch (error) {
       const lines = await b.snapshot(join(out, 'stopped')).catch(() => []);
       console.log(`Stopped: ${error?.message ?? error}\n${lines.join('\n')}`);
