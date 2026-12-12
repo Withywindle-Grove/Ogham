@@ -209,7 +209,7 @@ let answerWords = '';
 
 /** Each row, for `tab` kept drawn while `away` shows. */
 function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
-  describe(`the ${tab.source.replace(/[^A-Za-z ]/g, '')} tab, kept drawn, shown again draws what a fresh draw draws`, () => {
+  describe(`the ${tab.source.replace(/\\b/g, '').replace(/[^A-Za-z ]/g, '')} tab, kept drawn, shown again draws what a fresh draw draws`, () => {
     for (const row of rows) {
       (row.fails ? it.fails : it)(row.fails ? `${row.name} (fails today, ${row.fails.issue})` : row.name, async () => {
         row.setUp?.();
