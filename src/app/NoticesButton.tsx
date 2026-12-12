@@ -1,4 +1,5 @@
 import { Icon } from '../ui/icons.tsx';
+import '../ui/SectionNav.css';
 import './NoticesButton.css';
 
 /**
@@ -12,7 +13,7 @@ export function NoticesButton({ count, onOpen, countWord = 'new' }: { count: num
     <button type="button" className="notices-button" aria-label={shown ? `Notices, ${count} ${countWord}` : 'Notices'} onClick={onOpen}>
       <Icon name="trumpet-flag" size={28} />
       {shown && (
-        <span className="notices-button__badge" aria-hidden="true">
+        <span className="section-nav__badge notices-button__badge" aria-hidden="true">
           {count > 99 ? '99+' : count}
         </span>
       )}

@@ -77,6 +77,18 @@ for (const size of SIZES) {
         await expect(bar(page)).toBeVisible();
       });
 
+      test('2b. the drawer\'s open Sections row is bold, and only that row (89-D2)', async ({ page }) => {
+        // Review of PR 1182, finding 4 (mpd-2): the open tab's row in Sections reads bold, the other rows not; the
+        // other groups' current rows keep their weight (89-D2 draws "Brannoch Fenward" plain).
+        await open(page, '/layout.html?as=player&p1=1', /The Storm Lantern Road/);
+        await bar(page).getByRole('button', { name: 'Menu' }).click();
+        const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
+        const sections = drawer.getByRole('region', { name: 'Sections' });
+        await expect(sections.getByRole('button', { name: 'Player' })).toHaveCSS('font-weight', '700');
+        await expect(sections.getByRole('button', { name: 'Scene' })).toHaveCSS('font-weight', '400');
+        await expect(drawer.getByRole('region', { name: 'Your characters' }).locator('[aria-current="page"]')).toHaveCSS('font-weight', '400');
+      });
+
       test('4. the one-tap strip sits beside the rings, never under them, and goes once done', async ({ page }) => {
         await open(page, '/layout.html?as=player&torch=1', /The Weary Causeway/);
         const strip = page.locator('.player-head .notice-strip');
@@ -96,6 +108,26 @@ for (const size of SIZES) {
         await strip.click();
         await expect(strip).toHaveCount(0);
         await expect(bar(page).getByRole('button', { name: 'Notices', exact: true })).toBeVisible();
+      });
+
+      test('4b. a long-worded strip beside rings: at least one ring, and none under the strip', async ({ page }) => {
+        // Review of PR 1182, finding 2 (mpd-8): with rings and a long-worded strip, at least one ring shows, and no
+        // ring sits under the strip.
+        await open(page, '/layout.html?as=player&torch=long&crowd=1', /The Weary Causeway/);
+        const strip = page.locator('.player-head .notice-strip');
+        await expect(strip).toHaveText(/^No light, Light a /);
+        const rings = await page.locator('.player-head .status-ring').all();
+        expect(rings.length).toBeGreaterThan(0);
+        const s = (await strip.boundingBox())!;
+        for (const ring of rings) {
+          const r = (await ring.boundingBox())!;
+          const apart = s.x >= r.x + r.width - 0.5 || s.x + s.width <= r.x + 0.5 || s.y >= r.y + r.height - 0.5 || s.y + s.height <= r.y + 0.5;
+          expect(apart).toBe(true);
+        }
+        const head = await box(page, '.player-head');
+        expect(s.x + s.width).toBeLessThanOrEqual(head.x + head.width + 0.5);
+        expect(await layoutProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/mpa2-strip-rings-${size.name}-${scheme}.png` });
       });
     });
   }

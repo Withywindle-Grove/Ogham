@@ -184,9 +184,10 @@ export function GmCampaign({
   // as two queries, as the Player screen asks them (#1168), so a test's window that reads widths only is never one.
   const sideways = useMedia(SHORT) && !wide;
   const bar = !phone && !sideways;
-  // The campaign's name and sigil for the Menu bar (mpd-7), read again after a save from its pop-up.
+  // The campaign's name and sigil for the Menu bar (mpd-7), read again after a save from its pop-up. Read only with the
+  // bar: a phone's `CampaignHeading` reads its own (PR 1182 review, nit).
   const [headingVersion, setHeadingVersion] = useState(0);
-  const heading = useCampaignHeading(db, campaign, headingVersion);
+  const heading = useCampaignHeading(db, campaign, headingVersion, bar);
   const [renaming, setRenaming] = useState(false);
   const show = useToast();
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
@@ -425,6 +426,7 @@ export function GmCampaign({
           startTab={viewing.tab}
           fieldDefs={fieldDefs}
           wide={wide}
+          bar={bar}
           who={Array.isArray(players) && gmRead ? whoseIs(viewing.id, players, gmCharacters) : null}
           flags={flags}
           onFlagChanged={flagged}
@@ -521,7 +523,7 @@ export function GmCampaign({
     // The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549).
     <CampaignMenuProvider gm={campaignItems} settings={() => setSection('rules')}>
       <BelowTopRowProvider below={compactStrip}>
-    <section className="gm">
+    <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
       {renaming && (
         <EditCampaignDialog
@@ -785,6 +787,7 @@ function CharacterView({
   startTab,
   fieldDefs,
   wide,
+  bar,
   who,
   flags,
   onFlagChanged,
@@ -801,6 +804,8 @@ function CharacterView({
   startTab: ViewTab;
   fieldDefs: FieldDefinition[];
   wide: boolean;
+  /** A tablet or a PC: the Menu bar, while the sheet loads or can't be read too (mpd-1). */
+  bar: boolean;
   /** Whose the character is now, from the Players list (null while it can't tell). */
   who: { player: string | null } | 'gone' | null;
   /** The GM's flag (#329): its line tops the Player tab (56-4's third pair). */
@@ -882,7 +887,26 @@ function CharacterView({
         ) : (
           // Loading and couldn't load (M3k): the top row and the band at once, then still bars, or the warning.
           <section className="player">
-            <TopRow back="Players" named onBack={onBack} menuLabel="Character options" title={shownName} logTab standard />
+            {bar ? (
+              // A tablet and a PC: the view's Menu bar as the sheet will draw it, "‹ Players" beside ≡ (PR 1182 review,
+              // nit); its Sections come with the sheet.
+              <TopRow
+                onBack={onYourCampaigns}
+                named
+                drawer={campaign.name}
+                title={shownName}
+                menuBar={{
+                  sections: null,
+                  notices: (
+                    <button type="button" className="button-quiet top-row__back" onClick={onBack}>
+                      ‹ Players
+                    </button>
+                  ),
+                }}
+              />
+            ) : (
+              <TopRow back="Players" named onBack={onBack} menuLabel="Character options" title={shownName} logTab standard />
+            )}
             {character === 'error' ? (
               <div className="gm__view-error">
                 <p className="form-error" role="alert">

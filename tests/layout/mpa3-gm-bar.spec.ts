@@ -91,6 +91,16 @@ for (const size of SIZES) {
         await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
       });
 
+      test('7. the section starts the player’s gap under the bar (89-D5)', async ({ page }) => {
+        await open(page);
+        const under = (await bar(page).boundingBox())!;
+        const main = (await page.locator('.gm__main').boundingBox())!;
+        const gap = main.y - (under.y + under.height);
+        // --space-5 (24 px), the Player screen's gap under its bar; never the phone's tighter --pad (12 px).
+        expect(gap).toBeGreaterThanOrEqual(23.5);
+        expect(gap).toBeLessThanOrEqual(24.5);
+      });
+
       test('3. Notices names what waits and opens Players', async ({ page }) => {
         await open(page);
         const notices = bar(page).getByRole('button', { name: /^Notices/ });
