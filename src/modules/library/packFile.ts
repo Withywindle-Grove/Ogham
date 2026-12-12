@@ -234,12 +234,38 @@ function valueOfNotes(at: string, treasure: unknown[]): string[] {
  */
 const OPEN_TABLE_HIDDEN = 'treasure';
 
-/** A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). */
+/**
+ * The longest name the library stores, for a pack and for each entry (library_entries.name and packs.name, 1 to 200, in
+ * 20261022120000_m3_library.sql). Counted as the database counts: by character, not by UTF-16 unit.
+ */
+export const NAME_MAX = 200;
+const nameLength = (name: string) => [...name].length;
+
+/** The entry-level problem for a name the library can't store; the entry is left out. */
+const tooLongName = (key: string, id: string, name: string) =>
+  `${key}: "${id}" has a name ${nameLength(name)} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}; skipped. Shorten it.`;
+
+/**
+ * A patch's name from what it does: "<byOption> · <kind>[ <category>][ <ids>]" (07, of-13). It always fits the library's
+ * limit (NAME_MAX): the ids are listed while they fit, the rest counted ("and N more", or "N ids" when none fits), and a
+ * name still too long is cut, ending "…". The name only says what the patch does: the patch still matches every id.
+ */
 function patchName(raw: Record<string, unknown>): string {
   const match = isObject(raw.match) ? raw.match : {};
-  const what = [text(match.kind), text(match.category), Array.isArray(match.ids) ? match.ids.map(String).join(', ') : ''].filter(Boolean).join(' ');
+  const ids = Array.isArray(match.ids) ? match.ids.map(String) : [];
   // Stored as the entry's name and listed in update events: the old format, kept (the sweep's review, #561).
-  return [text(raw.byOption), what].filter(Boolean).join(STORED_SEPARATOR);
+  const named = (listed: number) => {
+    const rest = ids.length - listed;
+    const idWords = rest === 0 ? ids.join(', ') : listed === 0 ? `${rest} ids` : `${ids.slice(0, listed).join(', ')} and ${rest} more`;
+    const what = [text(match.kind), text(match.category), idWords].filter(Boolean).join(' ');
+    return [text(raw.byOption), what].filter(Boolean).join(STORED_SEPARATOR);
+  };
+  if (nameLength(named(ids.length)) <= NAME_MAX) return named(ids.length);
+  // Counted up, so a list of thousands of ids stops after the few that fit.
+  let listed = 0;
+  while (listed + 1 < ids.length && nameLength(named(listed + 1)) <= NAME_MAX) listed += 1;
+  const name = named(listed);
+  return nameLength(name) <= NAME_MAX ? name : `${[...name].slice(0, NAME_MAX - 1).join('').trimEnd()}…`;
 }
 
 export function readPackJson(fileText: string): ReadResult {
@@ -255,6 +281,9 @@ export function readPackJson(fileText: string): ReadResult {
   const meta = isObject(file.meta) ? file.meta : {};
   const name = text(meta.name);
   if (!name) return { ok: false, message: 'The pack needs a name (meta.name).' };
+  if (nameLength(name) > NAME_MAX) {
+    return { ok: false, message: `The pack's name (meta.name) is ${nameLength(name)} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}. Shorten it.` };
+  }
 
   const warnings: string[] = [];
   const problems: string[] = [];
@@ -308,6 +337,8 @@ export function readPackJson(fileText: string): ReadResult {
       seen.add(id);
       // A GM reference panel is named by its `title` (07 gmReference).
       const name = (kind === 'gmReferencePanel' ? text(raw.title) : '') || text(raw.name) || (kind === 'patch' ? patchName(raw) : '') || id;
+      // A name the pack writes itself that the library can't store would fail the whole import with no word of why (2026-12-11).
+      if (nameLength(name) > NAME_MAX) return problems.push(tooLongName(key, id, name));
       // A rumours table is the GM's (dec-12 E, hard rule 5): opened to players, its rows' truth would reach them, so it
       // is refused. The database hides a table's rows only by keeping the whole table from players.
       if (kind === 'table' && raw.gmOnly === false && isRumoursTable(raw)) {
@@ -421,6 +452,12 @@ export function readPackJson(fileText: string): ReadResult {
     });
   }
 
+  // An adventure's hooks and maps are read on their own (above): a name of theirs the library can't store is left out and
+  // named the same way.
+  for (const entry of entries.filter((e) => nameLength(e.name) > NAME_MAX)) {
+    problems.push(tooLongName(Object.entries(PACK_PARTS).find(([, kind]) => kind === entry.kind)?.[0] ?? entry.kind, entry.packEntryId, entry.name));
+    entries.splice(entries.indexOf(entry), 1);
+  }
   if (entries.length === 0) return { ok: false, message: 'The pack has no entries to import.' };
   // The keys the library stores a pack's parts and groups under (storedLists.ts) are the app's, never the file's meta.
   for (const reserved of STORED_LISTS.filter((k) => meta[k] !== undefined)) {
