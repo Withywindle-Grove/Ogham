@@ -24,6 +24,9 @@
 //   - A patch naming a secret condition by an old id (its `replaces`) is the GM's, an old id two secret conditions
 //     claim included, and a plain entry holding that id in another campaign's pack doesn't clear it (local review 2 of
 //     PR 1062, Important 1); an id a plain condition of the same pack still has leaves a patch the players'.
+//   - A secret condition's old ids are read from the whole entry (a `replaces` its gmOnly list keeps apart too), each
+//     trimmed: a patch naming one is the GM's, and a status put on by one is put on as the secret it is (local review 3
+//     of PR 1062, Important 1). Invented: "Bog mist" (players see "Damp"), "Reed haunt" (players see "Wary").
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -667,5 +670,99 @@ describe('a patch by a secret condition’s old id stays the GM’s in every cam
   it('the second campaign’s player reads no patch naming the old id, though the first campaign holds a plain Bog cold', async () => {
     const patches = must(await world.newcomer.db.from('library_entries').select('data').eq('pack_id', secretPack).eq('kind', 'patch'));
     expect(JSON.stringify(patches)).not.toContain('bog-cold');
+  });
+
+  // Purpose (local review 3 of PR 1062, nit): the read above is no empty read: the GM reads the patch.
+  it('the GM reads the patch naming the old id', async () => {
+    const patches = must(await world.gm.db.from('library_entries').select('data').eq('pack_id', secretPack).eq('kind', 'patch'));
+    expect(JSON.stringify(patches)).toContain('bog-cold');
+  });
+
+  // Purpose: tested pack by pack, a plain Bog cold in another pack of the same campaign doesn't clear the secret either,
+  // so the first campaign's player doesn't read the patch (the cost: that player misses a patch that may be plain).
+  it('the first campaign’s player reads no patch naming the old id either', async () => {
+    const patches = must(await world.latecomer.db.from('library_entries').select('data').eq('pack_id', secretPack).eq('kind', 'patch'));
+    expect(JSON.stringify(patches)).not.toContain('bog-cold');
+  });
+});
+
+describe('a secret condition’s old ids are read from the whole entry, trimmed (local review 3 of PR 1062, Important 1)', () => {
+  /** Bog mist keeps its `replaces` apart (its gmOnly list names it); Reed haunt lists its old id with spaces round it. */
+  const BOG_MIST = { id: 'bog-mist', name: 'Bog mist', appearsAs: 'Damp', replaces: ['grey-mist'], gmOnly: ['name', 'replaces'] };
+  const REED_HAUNT = { id: 'reed-haunt', name: 'Reed haunt', appearsAs: 'Wary', replaces: [' reed-ghost '], gmOnly: ['name'] };
+  const PATCHES = [
+    { id: 'mist-mark', match: { kind: 'condition', ids: ['grey-mist'] }, change: { icon: '☁' } },
+    { id: 'ghost-mark', match: { kind: 'condition', ids: ['reed-ghost'] }, change: { icon: '☼' } },
+  ];
+  let murkPack = '';
+  let mereId = '';
+  let moss: CharacterRef;
+  const patchesOf = async (person: Person) => JSON.stringify(must(await person.db.from('library_entries').select('data').eq('pack_id', murkPack).eq('kind', 'patch')));
+  const putOnBy = (oldId: string, condition: Record<string, unknown>) =>
+    as(world.gm, addStatus, { target: { campaignId: mereId, characters: [moss], secret: false }, status: { name: String(condition.name), condition: { ...asCondition(condition), id: oldId }, timer: null, secret: false } });
+
+  beforeAll(async () => {
+    const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Saltmarsh Murk', version: '1' }, conditions: [BOG_MIST, REED_HAUNT], patches: PATCHES }));
+    if (!read.ok) throw new Error(read.message);
+    murkPack = await ok(as(world.gm, importPack, { pack: read.pack }));
+    mereId = must(await world.admin.from('campaigns').insert({ name: 'The Saltmarsh Mere', created_by: world.gm.id }).select().single()).id as string;
+    must(
+      await world.admin
+        .from('members')
+        .insert([
+          { campaign_id: mereId, user_id: world.gm.id, base_role: 'gm' },
+          { campaign_id: mereId, user_id: world.playerA.id, base_role: 'player' },
+        ])
+        .select(),
+    );
+    const row = must(
+      await world.admin
+        .from('actors')
+        .insert({ campaign_id: mereId, kind: 'pc', name: 'Moss', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', status: 'active', level: 1 })
+        .select()
+        .single(),
+    );
+    moss = toCharacterRef(row as Parameters<typeof toCharacterRef>[0]);
+    await ok(as(world.gm, attachPack, { campaignId: mereId, packId: murkPack }));
+    await ok(as(world.gm, startExpedition, { campaignId: mereId, mode: 'dungeon' }));
+  }, 120_000);
+
+  afterAll(async () => {
+    if (murkPack) await world.admin.from('packs').delete().eq('id', murkPack);
+    if (mereId) await world.admin.from('campaigns').delete().eq('id', mereId);
+  }, 60_000);
+
+  // Purpose: the reads below are no empty reads: the GM reads both patches.
+  it('the GM reads both patches', async () => {
+    const patches = await patchesOf(world.gm);
+    expect(patches).toContain('grey-mist');
+    expect(patches).toContain('reed-ghost');
+  });
+
+  // Purpose (A): a patch naming a secret condition by an old id its gmOnly list keeps apart still reaches it, so no
+  // player reads the patch.
+  it.fails('no player reads a patch naming an old id the secret condition keeps apart', async () => {
+    expect(await patchesOf(world.playerA)).not.toContain('grey-mist');
+  });
+
+  // Purpose (B): an old id written with spaces round it is the same old id, as the app reads it (replaces.ts trims
+  // each), so no player reads a patch naming it.
+  it.fails('no player reads a patch naming an old id the secret condition lists with spaces round it', async () => {
+    expect(await patchesOf(world.playerA)).not.toContain('reed-ghost');
+  });
+
+  // Purpose (private.condition_whole_in, one reading): a status put on by an old id the secret condition keeps apart is
+  // put on as the secret it is, never refused.
+  it.fails('a status by an old id the secret condition keeps apart is put on as the secret it is', async () => {
+    const [made] = await ok(putOnBy('grey-mist', BOG_MIST));
+    expect(made).toMatchObject({ name: 'Damp', conditionId: null });
+    expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'bog-mist', name: 'Bog mist', players_name: 'Damp' });
+  });
+
+  // Purpose (as above): a status put on by an old id listed with spaces round it is put on as the secret it is.
+  it.fails('a status by an old id listed with spaces round it is put on as the secret it is', async () => {
+    const [made] = await ok(putOnBy('reed-ghost', REED_HAUNT));
+    expect(made).toMatchObject({ name: 'Wary', conditionId: null });
+    expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'reed-haunt', name: 'Reed haunt', players_name: 'Wary' });
   });
 });

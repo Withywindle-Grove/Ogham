@@ -1,7 +1,9 @@
 // Keep pack gaps (local review 2 of PR 1062, Important 1; hard rule 5): the stand-in's read of a patch, like the
 // database (…_kpg_patch_old_id_per_pack.sql). A patch naming a secret condition by an old id (one its `replaces`
 // lists) reaches that condition, tested pack by pack: a plain entry holding the id in another pack doesn't clear the
-// secret, and an old id two secret conditions of one pack claim reaches both. Invented: "Bog chill", "Fen shade".
+// secret, and an old id two secret conditions of one pack claim reaches both. `replaces` is read from the whole entry
+// (its hidden part too), each old id trimmed, and a removed holder of the id clears nothing (local review 3 of PR 1062).
+// Invented: "Bog chill", "Fen shade", "Bog mist", "Reed haunt", "Marsh wisp".
 import { describe, expect, it } from 'vitest';
 import { createFakeDb } from './fakeDb.ts';
 
@@ -67,5 +69,37 @@ describe('a patch by a secret condition’s old id, in the stand-in', () => {
     patch(world, 'pack-chills', 'itch-mark', ['reed-itch']);
     attach(wharf, 'pack-chills');
     expect(await patchesRead(sam, 'pack-chills')).toContain('reed-itch');
+  });
+
+  // Purpose (local review 3 of PR 1062, Important 1): a secret condition whose gmOnly list keeps its `replaces` apart is
+  // still reached by a patch naming its old id, so no player reads the patch.
+  it.fails('a patch by an old id the secret condition keeps apart (gmOnly lists replaces) is the GM’s', async () => {
+    const { world, wharf, sam, attach, patchesRead } = table();
+    world.tables.library_entries.push({ id: 'entry-bog-mist', pack_id: 'pack-chills', kind: 'condition', pack_entry_id: 'bog-mist', name: 'Damp', data: { id: 'bog-mist', appearsAs: 'Damp' } });
+    world.tables.library_entry_secrets.push({ id: 'entry-bog-mist', pack_id: 'pack-chills', data: { name: 'Bog mist', replaces: ['grey-mist'], gmOnly: ['name', 'replaces'] } });
+    patch(world, 'pack-chills', 'mist-mark', ['grey-mist']);
+    attach(wharf, 'pack-chills');
+    expect(await patchesRead(sam, 'pack-chills')).not.toContain('grey-mist');
+  });
+
+  // Purpose (local review 3 of PR 1062, Important 1): an old id written with spaces round it is the same old id, as the
+  // app reads it (src/modules/library/replaces.ts trims each), so a patch naming it is the GM's.
+  it.fails('a patch by an old id the secret condition lists with spaces round it is the GM’s', async () => {
+    const { world, wharf, sam, attach, patchesRead } = table();
+    secretCondition(world, 'pack-chills', 'reed-haunt', [' reed-ghost ']);
+    patch(world, 'pack-chills', 'ghost-mark', ['reed-ghost']);
+    attach(wharf, 'pack-chills');
+    expect(await patchesRead(sam, 'pack-chills')).not.toContain('"reed-ghost"');
+  });
+
+  // Purpose: an entry holding the id exactly but marked removed doesn't clear the claim, so a patch naming that id still
+  // reaches the secret condition whose `replaces` lists it.
+  it('a removed condition holding the old id leaves the patch the GM’s', async () => {
+    const { world, wharf, sam, attach, patchesRead } = table();
+    secretCondition(world, 'pack-chills', 'marsh-wisp', ['fen-wisp']);
+    world.tables.library_entries.push({ id: 'entry-fen-wisp', pack_id: 'pack-chills', kind: 'condition', pack_entry_id: 'fen-wisp', name: 'Fen wisp', removed: true, data: { id: 'fen-wisp', name: 'Fen wisp' } });
+    patch(world, 'pack-chills', 'wisp-mark', ['fen-wisp']);
+    attach(wharf, 'pack-chills');
+    expect(await patchesRead(sam, 'pack-chills')).not.toContain('wisp-mark');
   });
 });
