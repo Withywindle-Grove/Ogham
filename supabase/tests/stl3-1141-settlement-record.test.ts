@@ -150,7 +150,9 @@ describe('where a character is (STL3)', () => {
       const ended = await person.db.rpc('end_expedition_at', { expedition: trip.id as string, place_name: 'Mossford', transit_seconds: 0 });
       expect(ended.error?.code).toBe('42501');
     }
-    await world.admin.from('expeditions').update({ ended_at: trip.started_at, summary: { seconds: 0 } }).eq('id', trip.id);
+    // The GM ends it at Saltmere: both characters are in a settlement again.
+    await endAt(await expeditionOf(trip.id as string), { place: 'Saltmere' }, 0);
+    expect(await live()).toHaveLength(2);
     const started = await world.playerA.db.rpc('start_expedition_taking', { campaign, mode_id: 'dungeon', who: [world.wrenId] });
     expect(started.error).toBeTruthy();
     const flipped = await world.playerA.db.from('campaigns').update({ asynchronous: true }).eq('id', campaign).select('id');
