@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-11 from Francis's `/to-spec` in the project thread "Improve the codebase architecture" (architecture pass 5). Seams: Further Notes, "Seams", agreed by Francis 2026-12-11 10:32 UTC (card, "Yes, A and B"). Parent #1074, spec PR #1075 (merged 72363fef). Tickets: CSP-1 #1095 (the scene reading), CSP-2 #1096 (the step plan; blocked by #1095), CSP-3 #1097 (one request and one Undo; blocked by #1096; closes #1070). Integration branch `clock-step-plan`
+status: built, merged to `main` 2026-12-11 as 6051a92a (PR #1101). Departures: see "Built, with departures" at the foot. Written 2026-12-11 from Francis's `/to-spec` in the project thread "Improve the codebase architecture" (architecture pass 5). Seams: Further Notes, "Seams", agreed by Francis 2026-12-11 10:32 UTC (card, "Yes, A and B"). Parent #1074, spec PR #1075 (merged 72363fef). Tickets: CSP-1 #1095 (the scene reading), CSP-2 #1096 (the step plan; blocked by #1095), CSP-3 #1097 (one request and one Undo; blocked by #1096; closes #1070). Integration branch `clock-step-plan`
 loop: architecture pass 5, candidate 10 (with candidate 7 of 9 Dec folded in): one clock-step plan
 rulings: docs/design/rulings/arch-pass-5-2026-12-11.md (ap5-1, ap5-2, ap5-3, ap5-5, ap5-6). Earlier rulings read with them: sw-3 (`m5b-settlement-switches-2026-11-03.md`), D20 and SC-5-1 (camps and the night check), SC-g6-3 (the rest countdown), F86/F87 (travel days with the move), DC4/dc-3 (the new time at the tap), EB7 (a crossing), mc-57 and st-1 (Next turn's Undo in its toast)
 intents: docs/intents/clock-step-plan-2026-12-11.md
@@ -132,3 +132,23 @@ The Scene screen asks for the plan, sends it, and draws what it says: the card's
 3. One request (CS2): the reset joins the clock's request; town step and Downtime take the plan; #1070's test. Closes #1070.
 
 **For the dungeon turn's driver:** #946, #947 and #948 add their Next turn parts to the step plan once slice 2 is on `main`; their specs' "Next turn" lines name the plan then (a docs-sync line, not a ruling).
+
+## Built, with departures
+
+PR #1101 (tickets #1095, #1096, #1097; fix round `fix-1101-review`). Closes #1070. No migration.
+
+| Spec line | Built as | Where |
+|---|---|---|
+| CS2: `resetTownSwitches` "stays only if another caller uses it (none)" | No app caller, still registered: its name is the event type the reset writes, and `public.logged_commands` must match the registry (`supabase/tests/m3-health.test.ts`); its permission cases still check only the GM resets | `src/modules/expedition/townPlay.ts:62` |
+| CS2: the reset joins the clock's request through a tag of its own | `resetInStep` writes `town.reset` (Simple) under the step's request id; `taggedDb` takes a first part, and the reset counts from 100 | `src/modules/expedition/townPlay.ts:89`, called at `src/modules/expedition/play.ts:681` |
+| CS2: "the step's Undo needs no new lookup" | The log's Undo of the reset's own line needed one: `undoTarget` sends the request's clock move, since the database allows a request's reversals by the type of the event picked | `src/core/events.ts:440`, `src/app/LogView.tsx:287` |
+| CS2: the log shows the reset's own line | The log groups by request id, so `town.reset` is kept as its own line | `src/core/events.ts:432` (`OWN_LINE_TYPES`) |
+| ap5-6: Downtime's jump resets | It does, with no new words (no toast, no card line); the switches show off and the log has the reset's line | `src/app/SceneTime.tsx`, `downtime` |
+| CS3: three light sums, two minute sums, two day sums | Also the camp's day in `makeCamp` (the same sum as `dayOf`) | `src/modules/expedition/sceneReading.ts:40` |
+| CS1: step plan | One `stepPlan` over three kinds of step (`advance`, `town`, `downtime`), typed by overloads; it takes the move's card lines as input | `src/modules/expedition/stepPlan.ts:271` |
+
+**Review and sitting C.** The fix round changed the committed failing test (it first expected the reset's own event to be undone; it now expects it refused and undoes through `undoTarget`). Francis accepted this as a departure (sitting C, 11 Dec 17:21 UTC). No test taps Undo on the rendered log's reset line: ticket #1115.
+
+**Owed.** The dungeon turn's clock trigger (#944) still needs its test that it fires in the clock's request, once #944 is on `main`.
+
+Decisions: `docs/09-decisions-log.md`, 2026-12-11, tags `[tech]`, `[expedition]`, `[core]` (CSP-1 to CSP-3).

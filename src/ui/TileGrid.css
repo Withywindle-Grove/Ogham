@@ -1,0 +1,88 @@
+/* The tile grid (la-5; LA4 of docs/specs/look-of-the-app.md; page 79, 79-7 B1 and 79-11): four columns, 12 px apart,
+   two under 600 px. A tile spans one to four columns and one or two rows. */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* A static tile: the surface tint, no edge, the card corner. Its parts stack 4 px apart; long words wrap inside it. */
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* An outlined tile, for a tile that holds a button: the sheet's back and the control's edge. */
+.tile--outlined {
+  border: var(--line-control) solid var(--control);
+  background: var(--sheet);
+}
+
+/* A part that brings its own padding (the hit points box, a Stat tile) fills the tile to its edge. */
+.tile--flush {
+  padding: 0;
+}
+
+/* A slot another part fills, still empty, takes no room (and no gap). */
+.tile:empty {
+  display: none;
+}
+
+.tile--cols-2 {
+  grid-column: span 2;
+}
+
+.tile--cols-3 {
+  grid-column: span 3;
+}
+
+.tile--cols-4 {
+  grid-column: 1 / -1;
+}
+
+.tile--rows-2 {
+  grid-row: span 2;
+}
+
+/* The tile's parts: the small label (the tile caption's size), the figure (the figure size, 30 px) and the muted line. */
+.tile__label {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.tile__figure {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-30);
+  line-height: var(--line-heading);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.tile__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A phone: two columns in reading order; a full tile across, any other one column and one row. */
+@media (max-width: 599px) {
+  .tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tile-grid > .tile {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .tile-grid > .tile--phone-full {
+    grid-column: 1 / -1;
+  }
+}

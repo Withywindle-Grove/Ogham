@@ -7,6 +7,10 @@ import type { InventoryLine } from './inventory.ts';
 import { countWords } from './packView.ts';
 import type { UseVerb } from '../../core/useWords.ts';
 import { withThe } from '../../core/nameWords.ts';
+import { APP_THROWN_ID } from '../../core/appGrip.ts';
+import { appGrips, bothKinds, gripKind, gripNames, oneKind, withThrownGrip, type GripKind } from './gripKinds.ts';
+
+export { APP_THROWN_ID };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
@@ -72,6 +76,8 @@ export function rangeOf(value: unknown): WeaponRange | null {
 
 /** The range an attack uses (as-2): the mode in use's own, else the weapon's, else none. */
 export function attackRange(item: Record<string, unknown>, mode: WeaponMode | null): WeaponRange | null {
+  // A held grip on a weapon both melee and missile shows the melee line alone (#1174), so no range under it.
+  if (gripKindOf(item, mode) === 'melee') return null;
   return mode?.range ?? rangeOf(isRecord(item.weapon) ? item.weapon.range : null);
 }
 
@@ -114,7 +120,8 @@ export interface WeaponModes {
 export function weaponModesOf(item: Record<string, unknown> | null | undefined): WeaponModes | null {
   const weapon = item && isRecord(item.weapon) ? item.weapon : null;
   const block = weapon && isRecord(weapon.modes) ? weapon.modes : null;
-  if (!block) return null;
+  // A weapon both melee and missile whose pack writes no modes gets the app's grips, Held and Thrown (#1174).
+  if (!block) return weapon && weapon.modes === undefined ? appGrips(weapon, item!) : null;
   const word = text(block.button)?.toLowerCase();
   if (!word || !(word in MODE_BUTTON_WORDS)) return null;
   const list = (Array.isArray(block.list) ? block.list : []).filter(isRecord).flatMap((m): WeaponMode[] => {
@@ -135,7 +142,13 @@ export function weaponModesOf(item: Record<string, unknown> | null | undefined):
       },
     ];
   });
-  return list.length > 0 ? { button: word as ModeButton, list } : null;
+  if (list.length === 0) return null;
+  return { button: word as ModeButton, list: word === 'grip' ? withThrownGrip(weapon!, item!, list) : list };
+}
+
+/** The kind a grip uses on this weapon (`gripKind`, #1174), or null: not a grip, or the weapon isn't both melee and missile. */
+export function gripKindOf(item: Record<string, unknown>, mode: WeaponMode | null): GripKind | null {
+  return mode && weaponModesOf(item)?.button === 'grip' && bothKinds(item) ? gripKind(mode) : null;
 }
 
 /** A weapon with one mode has no button (ah-4): it needs two or more. */
@@ -190,7 +203,9 @@ export interface ModeState {
  * stored) uses its first mode that draws nothing or has its stack in the pack; with none, it's empty.
  */
 export function modeState(modes: WeaponModes, chosenId: string | null, lines: readonly InventoryLine[], actorId: string | null): ModeState {
-  const stored = chosenId ? modes.list.find((m) => m.id === chosenId) : undefined;
+  // The app's Thrown, stored, once a pack update brings its own throwing grip (#1174): that grip, so the weapon stays thrown.
+  const thrown = chosenId === APP_THROWN_ID && modes.button === 'grip' ? modes.list.find((m) => gripKind(m) === 'missile') : undefined;
+  const stored = chosenId ? (modes.list.find((m) => m.id === chosenId) ?? thrown) : undefined;
   const leftOf = (m: WeaponMode) => drawnLines(m, modes, lines, actorId).reduce((sum, l) => sum + l.qty, 0);
   const mode = stored ?? modes.list.find((m) => !m.draws || leftOf(m) > 0) ?? null;
   const drawn = mode ? drawnLines(mode, modes, lines, actorId) : [];
@@ -287,17 +302,22 @@ export function withMode(item: Record<string, unknown>, mode: WeaponMode | null)
   if (!mode || !isRecord(item.weapon)) return item;
   const weapon: Record<string, unknown> = { ...item.weapon };
   let tags = item.weaponTags;
+  const grip = weaponModesOf(item)?.button === 'grip';
   if (mode.qualities) {
     const all = (Array.isArray(weapon.qualities) ? weapon.qualities : []).map((q) => String(q).toLowerCase());
     const kept = new Set(mode.qualities.map((q) => q.toLowerCase()));
-    const grip = weaponModesOf(item)?.button === 'grip';
     // A quality's names: itself, and under a grip its first word when figures follow ("missile 5-10/…" → "missile").
-    const names = (qs: Iterable<string>) => new Set([...qs].flatMap((q) => [q, ...(grip ? (q.match(/^([^\s(,]+)[\s,]*\(?\d/)?.slice(1, 2) ?? []) : [])]));
+    const names = (qs: Iterable<string>) => new Set([...qs].flatMap((q) => (grip ? gripNames(q) : [q])));
     const keptNames = names(kept);
     const dropped = new Set([...names(all.filter((q) => !kept.has(q)))].filter((n) => !keptNames.has(n)));
     weapon.qualities = mode.qualities;
     if (Array.isArray(tags)) tags = tags.filter((t) => !dropped.has(String(t).toLowerCase()));
   }
+  // On a weapon both melee and missile a grip shows one kind's lines (#1174, Francis 2026-12-11; `gripKind`): a held grip
+  // ("One hand") melee alone, a throwing one (the app's Thrown) missile alone. The other kind's tags and qualities leave;
+  // the grip's own kind stays, its tag put back where the grip's qualities dropped it ("Braced": Brace alone).
+  const kind = grip ? gripKindOf(item, mode) : null;
+  if (kind === 'melee' || kind === 'missile') ({ qualities: weapon.qualities, tags } = oneKind(item, weapon.qualities, tags, kind));
   if (mode.damage) weapon.damage = mode.damage;
   return { ...item, weapon, ...(tags !== undefined ? { weaponTags: tags } : {}) };
 }

@@ -142,11 +142,11 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     withSetting(campaign, gm);
     const user = await openScene(gm);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     await waitFor(() => expect(toastTexts().some((t) => /, nothing due\./.test(t))).toBe(true));
     expect(screen.queryByText(/, nothing due$/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
@@ -173,10 +173,10 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     const { gm } = table();
     const user = await openScene(gm);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
     await waitFor(() => expect(toastTexts().some((t) => /, nothing due\./.test(t))).toBe(true));
     expect(screen.queryByText(/, nothing due$/)).toBeNull();
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();

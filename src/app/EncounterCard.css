@@ -1,0 +1,103 @@
+/* The encounter card's own rules (sf-4; page 44; es-2, page 78): EncounterMetCard.tsx, EncounterWaiting.tsx and
+ * ReminderCard.tsx import this file, so the card keeps its look wherever it is drawn (the gallery too; #1068). How the
+ * "Waiting for you" panel holds the card stays in WaitingForYou.css. Tokens only. */
+
+/* An encounter, open: the one card (sf-4; page 44, EN1 B to D, EN4 C): "An encounter", the row's words at body size,
+   its detail rows, the picked line with "Change…", then its three answers on one row. Where no panel shows (a town)
+   it keeps the strip's card rule above it. */
+.waiting-encounter__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+}
+
+.waiting-encounter__line {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+/* The card measures its own width, so its answers can stand one under another where three can't share a row (a
+   tablet's narrow right column). */
+.waiting-encounter {
+  container: encounter-card / inline-size;
+}
+
+/* Three stacked buttons of 88 px and their two gaps: narrower than that, one under another, each the card's width. */
+@container encounter-card (max-width: 280px) {
+  .waiting-encounter > .stacked-group {
+    display: grid;
+    grid-auto-flow: row;
+  }
+}
+
+/* What was picked, a quiet line, with "Change…" at its end (EN1 B). */
+.waiting-encounter__picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.waiting-encounter__picked > .scene-card__note {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The results (es-2; page 78, 78-4, 78-5 C and D, 78-P4): one a line, the step's plain name at the left in the quiet
+   14 px, as long as the longest, and the result at the right in ink, wrapping under its own column (78-5 C). */
+.waiting-encounter__results {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0 var(--space-4);
+  margin: 0;
+}
+
+.waiting-encounter__result {
+  display: contents;
+}
+
+.waiting-encounter__result > dt {
+  align-self: baseline;
+  padding-block: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+}
+
+.waiting-encounter__result > dd {
+  align-self: baseline;
+  margin: 0;
+  padding-block: var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+/* Again on the buttons' row (es-2; 78-4): the small secondary, no mark, its column's width and the row's height, its
+   word the size of its neighbours' (the stacked button's 14 px), as 78-4 draws the two alike. Done beside it (78-4,
+   78-P4; sitting C fix 2) is a plain button, its tick beside the word, the same width, height and word size. */
+.waiting-encounter > .stacked-group > .waiting-encounter__again,
+.waiting-encounter > .stacked-group > .waiting-encounter__done {
+  align-self: stretch;
+  justify-self: stretch;
+  inline-size: 100%;
+  font-size: var(--text-14);
+}
+
+.waiting-encounter__picked > button,
+.waiting-encounter__awake {
+  flex: none;
+}
+
+/* On a phone the three answers take a third of the card each (EN4 C). */
+@media (max-width: 599px) {
+  .waiting-encounter > .stacked-group {
+    display: grid;
+  }
+}

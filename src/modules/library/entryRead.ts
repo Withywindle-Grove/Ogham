@@ -221,6 +221,14 @@ export async function withHiddenParts<T extends { id: string; packId: string; da
   return laidOver(rows, hidden.parts);
 }
 
+/**
+ * Entries a database function sent with the hidden parts it sent beside them (`campaign_rules`, SB-2: the parts this
+ * person may read of `library_entry_secrets`, by row id), laid over as `withHiddenParts` lays over the parts it reads.
+ */
+export function withSentHiddenParts<T extends { id: string; data: Record<string, unknown> }>(rows: T[], parts: ReadonlyMap<string, Record<string, unknown>>): (Omit<T, 'data'> & { data: WholeData })[] {
+  return laidOver(rows, new Map([...parts].filter(([, part]) => Object.keys(part).length > 0)));
+}
+
 /** One entry by its kind, id in its pack, and which of its parts (`EntryQuery`'s fields and hidden). */
 type OneEntryQuery = { packId: string; kind: EntryKind; entryId: string; fields?: readonly string[]; hidden?: boolean };
 /** The three-way answer for one entry. */

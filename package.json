@@ -26,6 +26,7 @@
     "bench:setup": "node scripts/bench-setup.mjs",
     "bench:run": "node scripts/bench-run.mjs",
     "perf:count": "node scripts/perf-run.mjs",
+    "perf:feel": "node scripts/perf-feel.mjs",
     "db:types": "supabase gen types typescript --linked --schema public > src/core/database.types.ts",
     "test:layout": "playwright test",
     "layout:affected": "node scripts/layout-affected.mjs",
@@ -50,6 +51,7 @@
     "docs:check": "node scripts/docs-check.mjs",
     "docs:fold": "node scripts/fold-09.mjs",
     "docs:merge": "node scripts/docs-merge.mjs",
+    "pr-text:stale": "node scripts/pr-text-stale.mjs",
     "usage:report": "node scripts/usage-report.mjs"
   },
   "dependencies": {

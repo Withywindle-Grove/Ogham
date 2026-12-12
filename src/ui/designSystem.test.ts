@@ -63,6 +63,17 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // The button fill (la-1, la-2; page 79's measured table): an ordinary button's words, and a danger word, are text on
+    // the fill; ink stays readable while pressed; and the fill stands a step apart from the sheet and the pop-up it sits
+    // on (light 1.22:1 on both, dark 1.42:1 and 1.28:1), so a button reads as something to press.
+    it(`${theme}: ink is at least 4.5:1 on the button fill and the pressed fill; the fill is a step apart from sheet and pop-up`, () => {
+      const short: string[] = [];
+      for (const bg of ['button-fill', 'button-press']) if (contrast(c.ink!, c[bg]!) < 4.5) short.push(`ink on ${bg}: ${contrast(c.ink!, c[bg]!).toFixed(2)}`);
+      for (const fg of ['muted', 'danger']) if (contrast(c[fg]!, c['button-fill']!) < 4.5) short.push(`${fg} on button-fill: ${contrast(c[fg]!, c['button-fill']!).toFixed(2)}`);
+      for (const bg of ['sheet', 'popup']) if (contrast(c['button-fill']!, c[bg]!) < 1.2) short.push(`button-fill on ${bg}: ${contrast(c['button-fill']!, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
     // S12 (st-10, 2026-11-14): a light's ring on a party circle is a graphic on its rank's surface, inside the card's
     // sheet on the page: the lit-light glow reaches 3:1 on all three.
     it(`${theme}: the lit-light glow is at least 3:1 on page, surface and sheet (a light's ring is a graphic)`, () => {

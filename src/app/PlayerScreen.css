@@ -153,14 +153,6 @@
   min-inline-size: 0;
 }
 
-/* Beside (frame M1a): the notices box at the top of the right column, over Scores, in the room the 96 px head opens
-   there. It and the Scores heading under it are as tall as the head together (64 and 32): the column's gap between
-   them goes, so the first row of score boxes still starts level with the hit points box. */
-.player--wide .player__right .player__notices {
-  display: flex;
-  margin-block-end: calc(-1 * var(--space-5));
-}
-
 .player-head__side {
   display: flex;
   flex-direction: column;
@@ -197,28 +189,10 @@
   white-space: normal;
 }
 
-.player:has(.player__opened:not([hidden]) .player-head__name) .top-row__title--cut {
+/* The shown tab's head only: the Player tab stays drawn, hidden, on the other tabs (SB-5). On a landscape tablet the
+   head is the band's, kept drawn the same way (la-12). */
+.player:has(:is(.player__tab, .player__band):not([hidden]) > .player__opened:not([hidden]) .player-head__name) .top-row__title--cut {
   visibility: hidden;
-}
-
-/* The aligned top (dec-13 C2, moved from C3; ls-1; P1's note; M1a): in two columns the notices box (64 px) and the
-   right column's Scores heading under it, with its rule line, are as tall as the head beside them (96 px), the
-   heading's words at its foot, and the scores follow it by the left column's own gap (the pane's 24 px), so the first
-   row of score boxes starts level with the hit points box. The section's top padding goes, so the 32 is the
-   heading's alone. */
-.player--wide .player__right .sheet__section[aria-label='Scores'] {
-  padding-block-start: 0;
-}
-
-/* The first child is the rule line's row (`.rule-heading`) or, in a setting with no roll for scores, the bare heading:
-   either way a flex box here, so the words sit at the foot of the 32 px under the box (96 less the box's 64). */
-.player--wide .player__right .sheet__section[aria-label='Scores'] > :first-child {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-2);
-  min-block-size: var(--space-6);
-  align-items: flex-end;
-  margin-block-end: calc(var(--space-5) - var(--space-1));
 }
 
 .char-statuses--head {
@@ -354,35 +328,10 @@
   gap: var(--space-3);
 }
 
-/* On a phone the notices box sits right under the hit points (72-P1, finding 17): the column's width, the notice at
-   its start and its action at its end, so the one thing to act on stays above the fold. */
-.player__notices--under-hp {
-  display: flex;
-}
-
-.player__notices--under-hp .notices-box {
-  inline-size: 100%;
-}
-
-.player__notices--under-hp .notices-box__action {
-  margin-inline-start: auto;
-}
-
-.player__notices--under-hp .notices-box__sep {
-  display: none;
-}
-
 /* "Set max" under the number when no most is recorded (N24): quiet, at the start of the line. */
 .vitals__set-max,
 .vitals__set-ac {
   align-self: flex-start;
-}
-
-/* The tiles wrap when the column is narrow (the menu open on a landscape iPad, ct3-7): the stat row is a grid, so
-   it flows into rows of tiles at least two taps wide rather than one row that runs past the column. */
-.vitals .stat-row {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--tap) * 2.5)), 1fr));
 }
 
 .vitals .stat-tile {
@@ -397,18 +346,6 @@
   font-weight: var(--weight-book-text);
   font-variant: normal;
   letter-spacing: 0;
-}
-
-/* "Hit points" in the headings' hand (page 38, fix 9): on the Player screen the hit points box's label takes the
-   section headings' look (`.sheet__label` as the tab sets it, below): the heading face, every letter a small capital,
-   at the label's size. `HpBox.css` is unchanged, so the box elsewhere keeps its small spaced-out label. */
-.player .player__pane--play .hp-box > .stat-tile__label {
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-label);
-  font-variant: small-caps;
-  letter-spacing: normal;
-  text-transform: lowercase;
 }
 
 .vitals .stat-tile__caption {
@@ -632,4 +569,16 @@
 
 .player-gone__line:focus {
   outline: none;
+}
+
+/* A player's tab kept drawn (SB-5, player/KeptTab.tsx): no box of its own, so its parts keep the pane's spacing; hidden
+   while another tab shows. A column beside (the right column, the sheet beside Magic, the Pack's side) hides too. */
+.player__tab {
+  display: contents;
+}
+
+.player__tab[hidden],
+.player__band[hidden],
+.player__aside[hidden] {
+  display: none;
 }

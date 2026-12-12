@@ -1,0 +1,259 @@
+/* The Player tab's head band and the left column's tiles (la-5, la-12; page 79, 79-11, approved 2026-12-09). The grid
+   and the tile looks are the Tile grid's (src/ui/TileGrid.css); here only what this tab places in it. */
+
+/* The head band, across both columns on a landscape tablet (la-12): the head at the left over the left column, the
+   notices box opposite over the right; its columns are the screen's own, so each part lines up with its column. */
+.player--play > .player__band {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+/* The GM's flag (#329, 56-4): the band's first row, across both columns, above the head. */
+.player__band > .player__flag {
+  grid-column: 1 / -1;
+}
+
+/* The GM's view always passes the flag, which draws nothing when no piece is off: no empty row then. */
+.player__band > .player__flag:empty {
+  display: none;
+}
+
+/* The sections' column spans the band's row (and the error line's, above it, when there is one). */
+.player--play > .player__side {
+  grid-row: span 2;
+}
+
+.player--play:has(> .player__error-top) > .player__side {
+  grid-row: span 3;
+}
+
+/* The notices box sits over the right column's words: past the column's rule line and its padding. */
+.player__band .player__notices {
+  display: flex;
+  padding-inline-start: var(--space-6);
+  min-inline-size: 0;
+}
+
+/* Across the room (79-11): the notice at its start and its action at its end. On a phone, the same under the head. */
+:is(.player__band, .player__notices--phone) .notices-box {
+  inline-size: 100%;
+}
+
+:is(.player__band, .player__notices--phone) .notices-box__action {
+  margin-inline-start: auto;
+}
+
+.player__notices--phone {
+  display: flex;
+}
+
+.player__notices--phone .notices-box__sep {
+  display: none;
+}
+
+/* The vitals' tiles: hit points 2×2, its bar at the foot; Armour class and Attack beside it, each a Stat tile drawn in
+   the tile's look (tinted, no edge, its words at the left) whose tap still explains it. */
+.vitals__hp .hp-box {
+  flex: 1 1 auto;
+  justify-content: space-between;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+}
+
+/* Hit points' label as every tile's: muted, 14 px, in sentence case (79-11). */
+.player .vitals__hp .hp-box > .stat-tile__label {
+  font-family: inherit;
+  font-weight: inherit;
+  font-size: var(--text-14);
+  font-variant: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.player .vitals__hp .hp-box > .stat-tile__label::first-letter {
+  text-transform: uppercase;
+}
+
+/* "11 of 16" and its − and + on one row (79-11; Francis, sitting C, 11 Dec 2026). The equal quarters hold them from
+   about 484 px of vitals (an upright 820 px tablet: 696 px), which stay as 79-11 draws them. Only between 26rem and
+   30.5rem (a 1180 px tablet beside the column of tab icons, 435 px; a 1440 px PC, 461 px) do hit points' two columns
+   take three fifths of the row, Armour class and Attack the rest, so the row fits (the builder's means, a departure
+   from 79-11's halves); still four columns 12 px apart, so every other tile spans as before. Narrower (1024 px, 365 px;
+   a phone) the quarters stay and the steps go under. */
+.vitals {
+  container: vitals / inline-size;
+}
+
+@media (min-width: 600px) {
+  @container vitals (min-width: 26rem) and (max-width: 30.5rem) {
+    .tile-grid.vitals__tiles {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr);
+    }
+  }
+}
+
+/* The figure and the − and + share a line while they fit; in a narrow tile (999, larger text) the steps go under. */
+.vitals__hp .hp-box__row {
+  flex-wrap: wrap;
+}
+
+.vitals__tiles .tile > .stat-tile {
+  flex: 1 1 auto;
+  align-items: flex-start;
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  text-align: start;
+}
+
+.vitals__tiles .stat-tile__value {
+  font-size: var(--text-30);
+}
+
+.vitals__tiles .stat-tile__caption,
+.vitals__tiles .stat-tile__at-times {
+  text-align: start;
+}
+
+/* The weapon in hand across: each weapon an outlined tile (the control's edge, the card corner), 12 px apart. */
+.player-tiles__in-hand {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+.player-tiles__in-hand:empty {
+  display: none;
+}
+
+.player-tiles .pack--in-hand .pack__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.player-tiles .pack__item.weapon-in-hand {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+}
+
+/* A light or a level alone takes the width. */
+.player-tiles__light:empty + .player-tiles__level,
+.player-tiles__light:has(+ .player-tiles__level:empty) {
+  grid-column: 1 / -1;
+}
+
+/* The level block in its tile: no rule lines of a list, its row the tile's. */
+.player-tiles__level .row-list,
+.player-tiles__level .list-row {
+  border: 0;
+}
+
+.player-tiles__level .sheet__section {
+  padding: 0;
+}
+
+.player-tiles__level .list-row {
+  padding: 0;
+}
+
+/* Their labels as every tile label on the tab: whole words in plain case, muted, in the book's text face (dec-13 C15). */
+.player .book-type .vitals__tiles .stat-tile__label {
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-text);
+  font-variant: normal;
+  letter-spacing: 0;
+}
+
+/* The light in its tile (79-11): the lit line's own list holds only its sheet, so it draws no rule or room; Keep lit's
+   row wraps in a narrow tile, its name and ⓘ on one line, Refill and the switch at the right under them. */
+.player-tiles__light > .pack__group:not(:has(.pack__item)) {
+  display: none;
+}
+
+.player-tiles__light .keep-lit {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.player-tiles__light .keep-lit__name {
+  white-space: nowrap;
+}
+
+/* The hosted sheet's figures as tiles (la-11; page 79, 79-9 E and 79-11): Scores and Saves each a static tile across,
+   Movement and the load two tiles side by side. The sheet draws the sections (`PlayerSheetTiles` is only their place),
+   so each takes the Tile grid's static look here: the surface tint, no edge, the card corner, 12 px inside. */
+.player-sheet-tiles:not(:has(> .player-sheet-tiles__place > *)) {
+  display: none;
+}
+
+.player-sheet-tiles__place {
+  display: contents;
+}
+
+.player-sheet-tiles__place > * {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+.player-sheet-tiles .sheet__section,
+.player-sheet-tiles .sheet__pair-col {
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+/* Movement with the load: not a tile itself; its two columns are, side by side (one each on a phone too). */
+.player-sheet-tiles .sheet__section:has(.sheet__pair-col) {
+  padding: 0;
+  background: none;
+}
+
+.player .player-sheet-tiles .sheet__pair {
+  gap: var(--space-3);
+}
+
+/* The speed's and the load's cards are the tile's figure: no edge or tint of their own. The speed's tap (how it's
+   worked out) still covers its figure and line, 44 px or more. */
+.player-sheet-tiles .sheet__card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Each tile's label as every tile label on the tab (79-11): muted, 14 px, in sentence case, in the text face; the
+   roll's line follows it on the same row, its die's glyph before the roll (la-12; `RuleHeading`), and wraps under it
+   when there is no room. */
+.player .player-sheet-tiles .sheet__label {
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-text);
+  font-size: var(--text-14);
+  font-variant: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.player-sheet-tiles .rule-heading {
+  justify-content: flex-start;
+}
+
+.player-sheet-tiles .rule-heading__line,
+.player-sheet-tiles .roll-row--heading {
+  margin-block-end: 0;
+  color: var(--muted);
+}
+
+/* The score and save boxes on the tile (79-11): the sheet's ground, no edge, the small corner. Each keeps its tap. */
+.player-sheet-tiles :is(.score-row, .save-tiles) .stat-tile {
+  border-color: transparent;
+  background: var(--sheet);
+}

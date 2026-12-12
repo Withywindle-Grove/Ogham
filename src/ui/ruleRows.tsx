@@ -47,6 +47,7 @@ import { Dialog, SheetScope } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
 import { useToast } from './ToastHost.tsx';
 import './ruleRows.css';
+import { ButtonGroup } from './ButtonGroup.tsx';
 
 export { fromSeveralPacks, switchChoices, type RuleChoice };
 
@@ -936,11 +937,13 @@ export function RuleClashCallout({
         <div className="creation-callout rule-clash" role="group" aria-label={title ?? `Choice for ${topic}`}>
           <p className="creation-callout__text">{many} packs offer it; one choice counts for the campaign:</p>
           <div className="creation-callout__actions">
-            {offers.map((offer) => (
-              <button key={offer.label} type="button" className="button-secondary button-secondary--small" onClick={offer.onOpen}>
-                {offer.label}
-              </button>
-            ))}
+            <ButtonGroup>
+              {offers.map((offer) => (
+                <button key={offer.label} type="button" className="button-secondary button-secondary--small" onClick={offer.onOpen}>
+                  {offer.label}
+                </button>
+              ))}
+            </ButtonGroup>
           </div>
           <p className="creation-callout__meta rule-clash__now">
             Now: {now.pack}, {now.choice} ({nowNote}).

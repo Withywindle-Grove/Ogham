@@ -63,7 +63,7 @@
   padding: 0;
   border: var(--line-control) solid var(--control);
   border-radius: var(--radius);
-  background: var(--sheet);
+  background: var(--button-fill);
   color: var(--ink);
   font: inherit;
   font-size: var(--text-24);

@@ -14,6 +14,7 @@ import { oneUpVerb, usedWords } from './useWords.ts';
 import { aUnit, chargeUnitOf, countOf } from './chargeUnit.ts';
 import { ENCUMBRANCE_WORDS, isEncumbranceMode } from './campaignSettings.ts';
 import { possessive, withThe } from './nameWords.ts';
+import { APP_HELD_ID, APP_HELD_NAME, APP_THROWN_ID, APP_THROWN_NAME } from './appGrip.ts';
 
 export interface LogEvent {
   id: string;
@@ -445,7 +446,7 @@ function joinOf(e: LogEvent): { howGot: string; cost: string; note: string } | n
  * Undo, like any, puts back the whole request (the step's one Undo, ap5-2), sent through the request's lead
  * (`undoTarget`).
  */
-const OWN_LINE_TYPES = new Set(['town.reset']);
+export const OWN_LINE_TYPES: ReadonlySet<string> = new Set(['town.reset']);
 
 /**
  * The event a line's Undo sends. An own line inside another command's request (a step's morning reset) sends the
@@ -654,7 +655,9 @@ function modeNameOf(details: Record<string, unknown>, id: string): string | null
   const weapon = details.weapon && typeof details.weapon === 'object' ? (details.weapon as Record<string, unknown>) : {};
   const modes = weapon.modes && typeof weapon.modes === 'object' ? (weapon.modes as Record<string, unknown>) : {};
   const found = (Array.isArray(modes.list) ? modes.list : []).find((m): m is Record<string, unknown> => !!m && typeof m === 'object' && (m as Record<string, unknown>).id === id);
-  return typeof found?.name === 'string' && found.name.trim() ? found.name.trim() : null;
+  if (typeof found?.name === 'string' && found.name.trim()) return found.name.trim();
+  // The grips the app adds (#1174) are in no pack's list.
+  return id === APP_THROWN_ID ? APP_THROWN_NAME : id === APP_HELD_ID ? APP_HELD_NAME : null;
 }
 
 /**

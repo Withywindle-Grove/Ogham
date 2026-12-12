@@ -173,3 +173,32 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
+/* In its tile (la-7; LA-T6 #902; 79-12): the banner fills the caller's tile, with no rule under it (the tiles' gap
+   parts it from the order). */
+.players-marching__caller > .caller {
+  flex: 1;
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.players-marching__caller .caller__banner {
+  flex: 1;
+  justify-content: center;
+}
+
+/* A half tile on a phone is narrower than the mark and its two flourishes: the flourishes give way, never the mark. */
+.players-marching__caller .caller__mark {
+  align-self: stretch;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+.players-marching__caller .caller__flourish {
+  flex: 0 1 var(--space-8);
+  min-inline-size: var(--space-2);
+}
+
+.players-marching__caller .caller__mark > :not(.caller__flourish) {
+  flex: none;
+}

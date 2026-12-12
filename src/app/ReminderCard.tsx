@@ -18,6 +18,8 @@ import type { SetIconName } from '../ui/iconSet.ts';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
 import './SceneExplore.css';
+import './EncounterCard.css';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** What the GM did with one of a line's count. */
 export interface CardActions {
@@ -197,13 +199,12 @@ export function ReminderCard({
             {line.decision === 'check' && nextWords(line) && <p className="scene-card__note">{nextWords(line)}</p>}
             {line.decision === 'check' && (
               <>
-                {/* The answers are stacked buttons with their icons (S17; ic-6, page 21 SI2), on a row of their own; ±1 and
-                    + Modifier keep their words on the row below (the approval's fix 2, 2026-11-18). Each row's buttons
-                    share one height. */}
-                <div className="scene-card__buttons scene-card__answers" role="group" aria-label={`Answer, ${line.name}`}>
-                  <StackedButton icon={ANSWER_ICON.hit} label="Hit" variant={cls(line, 'hit')} aria-label={`Hit, ${line.name}`} onClick={() => actions.onHit(line)} />
-                  <StackedButton icon={ANSWER_ICON.miss} label="Miss" aria-label={`Miss, ${line.name}`} onClick={() => actions.onMiss(line)} />
-                </div>
+                {/* The answers with their icons (S17; ic-6), a button group (la-4; 79-4 G2); ±1 and + Modifier on the row
+                    below as built (fix 2, 2026-11-18): three equal shares don't fit the card (#897 part B, a ⚑). */}
+                <div className="scene-card__buttons scene-card__answers" role="group" aria-label={`Answer, ${line.name}`}><ButtonGroup>
+                    <StackedButton icon={ANSWER_ICON.hit} label="Hit" variant={cls(line, 'hit')} aria-label={`Hit, ${line.name}`} onClick={() => actions.onHit(line)} />
+                    <StackedButton icon={ANSWER_ICON.miss} label="Miss" aria-label={`Miss, ${line.name}`} onClick={() => actions.onMiss(line)} />
+                  </ButtonGroup></div>
                 <div className="scene-card__buttons scene-card__faces" role="group" aria-label={`Change the chance, ${line.name}`}>
                   {/* One tap applies ±1 (ruled 2026-10-29: journey 3 is Next turn → +1 → outcome). */}
                   <button type="button" className="button-secondary" aria-label={`−1 face, ${line.name}`} onClick={() => actions.onModifier(line, '', -1)}>
@@ -221,36 +222,36 @@ export function ReminderCard({
               </>
             )}
             {line.decision !== 'check' && (
-            <div className="scene-card__buttons">
-              {line.decision === 'again' && (
-                <StackedButton icon={ANSWER_ICON.again} label="Check again" variant={cls(line, 'again')} aria-label={`Check again, ${line.name}`} onClick={() => actions.onCheckAgain(line)} />
-              )}
-              {line.decision === 'recharge' && (
-                <StackedButton icon={ANSWER_ICON.recharge} label="Recharge" variant={cls(line, 'recharge')} aria-label={`Recharge, ${line.name}`} onClick={() => actions.onRecharge(line)} />
-              )}
-              {line.decision === 'roll' && (line.tableId || (line.tableChoices?.length ?? 0) > 0) && (
-                <StackedButton icon={ANSWER_ICON.roll} label="Enter roll…" variant={cls(line, 'roll')} aria-label={`Enter roll, ${line.name}`} onClick={() => actions.onRoll(line)} />
-              )}
-              {(line.decision === 'done' || line.decision === 'roll' || (single && line.decision === 'info')) && (
-                <StackedButton icon={ANSWER_ICON.done} label="Done" variant={cls(line, 'done')} aria-label={`Done, ${line.name}`} onClick={() => actions.onDone(line)} />
-              )}
-            </div>
+            <div className="scene-card__buttons"><ButtonGroup>
+                {line.decision === 'again' && (
+                  <StackedButton icon={ANSWER_ICON.again} label="Check again" variant={cls(line, 'again')} aria-label={`Check again, ${line.name}`} onClick={() => actions.onCheckAgain(line)} />
+                )}
+                {line.decision === 'recharge' && (
+                  <StackedButton icon={ANSWER_ICON.recharge} label="Recharge" variant={cls(line, 'recharge')} aria-label={`Recharge, ${line.name}`} onClick={() => actions.onRecharge(line)} />
+                )}
+                {line.decision === 'roll' && (line.tableId || (line.tableChoices?.length ?? 0) > 0) && (
+                  <StackedButton icon={ANSWER_ICON.roll} label="Enter roll…" variant={cls(line, 'roll')} aria-label={`Enter roll, ${line.name}`} onClick={() => actions.onRoll(line)} />
+                )}
+                {(line.decision === 'done' || line.decision === 'roll' || (single && line.decision === 'info')) && (
+                  <StackedButton icon={ANSWER_ICON.done} label="Done" variant={cls(line, 'done')} aria-label={`Done, ${line.name}`} onClick={() => actions.onDone(line)} />
+                )}
+              </ButtonGroup></div>
             )}
           </li>
         ))}
       </ul>
-      <div className="scene-card__foot">
-        {more > 0 && (
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => setAll(true)}>
-            {`${more} more`}
-          </button>
-        )}
-        {clearable && (
-          <button type="button" className="button-secondary" onClick={actions.onAllDone}>
-            All done
-          </button>
-        )}
-      </div>
+      <div className="scene-card__foot"><ButtonGroup>
+          {more > 0 && (
+            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAll(true)}>
+              {`${more} more`}
+            </button>
+          )}
+          {clearable && (
+            <button type="button" className="button-secondary" onClick={actions.onAllDone}>
+              All done
+            </button>
+          )}
+        </ButtonGroup></div>
       {modifying && (
         <ModifierDialog
           line={modifying}
@@ -317,14 +318,14 @@ function ModifierDialog({ line, onClose, onAdd }: { line: CardLine; onClose: () 
         <span className="label">Note (optional)</span>
         <input className="field__input" value={label} maxLength={80} placeholder="Noisy armour" onChange={(e) => setLabel(e.target.value)} />
       </label>
-      <div className="scene-card__buttons" role="group" aria-label="Faces">
-        <button type="button" className="button-secondary" aria-label="−1 face" onClick={() => onAdd(label.trim(), -1)}>
-          −1
-        </button>
-        <button type="button" className="button-secondary" aria-label="+1 face" onClick={() => onAdd(label.trim(), 1)}>
-          +1
-        </button>
-      </div>
+      <div className="scene-card__buttons" role="group" aria-label="Faces"><ButtonGroup>
+          <button type="button" className="button-secondary" aria-label="−1 face" onClick={() => onAdd(label.trim(), -1)}>
+            −1
+          </button>
+          <button type="button" className="button-secondary" aria-label="+1 face" onClick={() => onAdd(label.trim(), 1)}>
+            +1
+          </button>
+        </ButtonGroup></div>
     </Dialog>
   );
 }

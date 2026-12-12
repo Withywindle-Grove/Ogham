@@ -2,7 +2,7 @@
 // request, the tally per device and in all, the answer sizes, the 1 s thresholds and the gate. No browser and no
 // database: the records are written here as the runner (scripts/perf-run.mjs) records them. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { countedRead, formatReport, gate, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
+import { chainDepth, countedRead, DEPTH_JITTER, formatReport, gate, HELD_SCREENS, MEASURED_DEPTH, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
 
 const BASE = 'http://127.0.0.1:54321';
 const rec = (device, path, start, end, extra = {}) => ({ device, url: `${BASE}${path}`, method: 'GET', start, end, bytes: 100, ...extra });
@@ -67,6 +67,52 @@ describe('the tally of one tap', () => {
   });
 });
 
+describe('the chain depth (#879, SB-1)', () => {
+  // Purpose: requests sent together are one round trip in a row, however many there are.
+  it('counts requests sent together as depth 1', () => {
+    expect(chainDepth([rec('a', '/rest/v1/actors', 0, 100), rec('a', '/rest/v1/events', 10, 120), rec('a', '/rest/v1/campaigns', 50, 90)])).toBe(1);
+  });
+
+  // Purpose: a request that starts only after another has answered adds one to the line; the longest line wins, and a
+  // request sent beside the line does not lengthen it.
+  it('finds the longest line of requests that each waited for the one before', () => {
+    const records = [
+      rec('a', '/rest/v1/members', 0, 100),
+      rec('a', '/rest/v1/actors', 100, 200), // starts as members answers: waited for it
+      rec('a', '/rest/v1/events', 150, 400), // beside actors
+      rec('a', '/rest/v1/campaigns', 210, 300), // after actors
+      rec('a', '/rest/v1/rpc/scene_for_players', 20, 500, { method: 'POST' }), // beside all
+    ];
+    expect(chainDepth(records)).toBe(3);
+    expect(chainDepth([...records].reverse())).toBe(3);
+  });
+
+  // Purpose: no requests is depth 0, not a made-up 1.
+  it('is 0 for no requests', () => {
+    expect(chainDepth([])).toBe(0);
+  });
+
+  // Purpose: the tally gives each device the depth of its own counted requests after the tap, and the deepest in all;
+  // a storage request or one before the tap is not in the line.
+  it('gives each device its depth in the tally, and the deepest in all', () => {
+    const t = tally(
+      [
+        rec('gm', '/rest/v1/rpc/next_turn', 1000, 1040, { method: 'POST' }),
+        rec('gm', '/rest/v1/actors', 1050, 1100),
+        rec('gm', '/rest/v1/events', 1100, 1150),
+        rec('scene-1', '/rest/v1/actors', 1000, 1100),
+        rec('scene-1', '/storage/v1/object/x.png', 1200, 1300),
+        rec('scene-1', '/rest/v1/events', 500, 900), // before the tap
+      ],
+      { at: 1000, devices: ['gm', 'scene-1', 'pack-1'] },
+    );
+    expect(t.devices.gm.depth).toBe(3);
+    expect(t.devices['scene-1'].depth).toBe(1);
+    expect(t.devices['pack-1'].depth).toBe(0);
+    expect(t.depth).toBe(3);
+  });
+});
+
 describe('the time a tap takes to save', () => {
   // Purpose: the tap's own write (its first request that is not a plain read, on the tapping device) gives the time
   // the waiting tag measures; a tap that sent no write gives null.
@@ -117,9 +163,19 @@ const result = ({ open = 5, turn = 3, move = 1, quiet = 100 } = {}) => ({
 });
 
 describe('the gate (pa-6: request counts only)', () => {
-  // Purpose: with no screen moved, the gate holds no target, whatever the counts.
-  it('passes any count while no screen is moved', () => {
-    expect(gate(result({ open: 130, turn: 134, move: 44 }), [])).toEqual([]);
+  // Purpose: with no screen moved or held, the gate holds no target, whatever the counts.
+  it('passes any count while no screen is moved or held', () => {
+    expect(gate(result({ open: 130, turn: 134, move: 44 }), [], MEASURED_DEPTH, [])).toEqual([]);
+  });
+
+  // Purpose (#1194): the GM's Scene, not moved, is held per tap at its measured count by default, so its Next turn
+  // cannot rise again unseen (78 to 133 at the device copy merge; 79 and 78 measured on PR 1206's CI); it is held to no
+  // first-open or depth target, and it does not count as moved for the 30 in all.
+  it("holds the GM's Scene per tap at its measured count by default", () => {
+    expect(HELD_SCREENS).toEqual(['gm-scene']);
+    expect(gate(result({ open: 130, turn: 79, move: 78 }), [])).toEqual([]);
+    expect(gate(result({ open: 2, turn: 80, move: 2 }), [])).toEqual(['gm (gm-scene): 80 requests on the turn tap, target 79 or fewer']);
+    expect(gate(result({ open: 2, turn: 2, move: 79 }), [])).toEqual(['gm (gm-scene): 79 requests on the move tap, target 78 or fewer']);
   });
 
   // Purpose (story 40; review of #736, finding 3): the gate's own default holds the three screens this loop moved, and
@@ -132,14 +188,15 @@ describe('the gate (pa-6: request counts only)', () => {
   // Purpose: a moved screen with no measured target is held to pa-6's 2 per tap, and over it fails the gate, naming the
   // device, the tap and the count.
   it('holds a moved screen with no measured target to 2 requests on a tap', () => {
-    expect(gate(result({ turn: 3, move: 1 }), ['gm-scene'])).toEqual(['gm (gm-scene): 3 requests on the turn tap, target 2 or fewer']);
+    const unnamed = { ...result({ turn: 3, move: 1 }), devices: [{ id: 'gm', screen: 'a-new-screen' }] };
+    expect(gate(unnamed, ['a-new-screen'], MEASURED_DEPTH, [])).toEqual(['gm (a-new-screen): 3 requests on the turn tap, target 2 or fewer']);
   });
 
   // Purpose (#736, ruling C on the stop rule): each screen this loop moved is held to its count measured after main was
   // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 9 (11
   // until #809 read the finds once a tap).
   it('holds each moved screen to its measured count per tap', () => {
-    expect(MEASURED_PER_TAP).toEqual({ 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
+    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 79, move: 78 }, 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
     expect(gate(result({ turn: 6, move: 9 }), ['players-scene', 'pack-tab'])).toEqual([]);
     expect(gate(result({ turn: 7, move: 9 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 7 requests on the turn tap, target 6 or fewer']);
     expect(gate(result({ turn: 2, move: 10 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 10 requests on the move tap, target 9 or fewer']);
@@ -157,6 +214,38 @@ describe('the gate (pa-6: request counts only)', () => {
     big.phases.turn.total = 31;
     expect(gate(big, ['players-scene', 'player-tab', 'pack-tab'])).toEqual([]);
     expect(gate(big, ['players-scene', 'player-tab', 'pack-tab', 'gm-scene'])).toEqual(['all seven devices: 31 requests on the turn tap, target under 30']);
+  });
+
+  // Purpose (#879; review of PR 906): a moved screen's chain depth is held to the depth measured on main where one is
+  // written, with one step of timing jitter: two or more over fails, naming the device, the phase, the depth and the
+  // target; one over, equal or shallower passes; a screen with none written is not held. MEASURED_DEPTH holds the three
+  // moved screens' depths, measured 11 Dec 2026 as the highest per screen over CI database shard 1/3 at 3a79776a,
+  // c947988d and 1c1ea676 (open / turn / move); the GM's scene is not a moved screen.
+  it('holds a moved screen to its measured chain depth, where one is written', () => {
+    expect(MEASURED_DEPTH).toEqual({
+      'players-scene': { open: 2, turn: 4, move: 4 },
+      'player-tab': { open: 4, turn: 3, move: 3 },
+      'pack-tab': { open: 1, turn: 3, move: 3 },
+    });
+    expect(DEPTH_JITTER).toBe(1);
+    const r = result({ turn: 2, move: 2 });
+    r.phases.turn.devices['pack-1'].depth = 5;
+    r.phases.move.devices['pack-1'].depth = 3;
+    expect(gate(r, ['pack-tab'], {})).toEqual([]);
+    expect(gate(r, ['pack-tab'])).toEqual(['pack-1 (pack-tab): chain depth 5 on the turn tap, target 3 or less (4 passes as jitter)']);
+    const depths = { 'pack-tab': { turn: 3, move: 3 } };
+    expect(gate(r, ['pack-tab'], depths)).toEqual(['pack-1 (pack-tab): chain depth 5 on the turn tap, target 3 or less (4 passes as jitter)']);
+    expect(gate(r, [], depths)).toEqual([]);
+  });
+
+  // Purpose (review of PR 906, CI run 48760957604): one request answering a few ms late lengthens a line by one, so one
+  // device one step over its target passes, while a real rise of two on any device fails.
+  it('passes a one-step jitter on one device and fails a rise of two', () => {
+    const r = result({ turn: 2, move: 2 });
+    r.phases.move.devices['scene-1'].depth = 5;
+    expect(gate(r, ['players-scene'])).toEqual([]);
+    r.phases.move.devices['scene-1'].depth = 6;
+    expect(gate(r, ['players-scene'])).toEqual(['scene-1 (players-scene): chain depth 6 on the move tap, target 4 or less (5 passes as jitter)']);
   });
 
   // Purpose: time is reported, never gated (pa-6, ruling B7): a slow quiet alone passes.
@@ -190,6 +279,19 @@ describe('the report', () => {
     expect(text).toContain('| gm | gm-scene | 5 | 3 | 1 |');
     expect(text).toContain('| In all | | 15 | 9 | 3 |');
     expect(text).toContain('Gate: passes (screens moved: none).');
+  });
+
+  // Purpose (#879): the report gives each device's chain depth on the first open, Next turn and the move, so the
+  // baseline can be read off a CI run.
+  it("gives each device's chain depth per phase", () => {
+    const r = result();
+    r.phases.open.devices['scene-1'].depth = 5;
+    r.phases.turn.devices['scene-1'].depth = 2;
+    r.phases.move.devices['scene-1'].depth = 1;
+    const text = formatReport(r, []);
+    expect(text).toContain('Chain depth by device (requests in a row, each waiting for the one before; first open / Next turn / move an item):');
+    expect(text).toContain('- scene-1 (players-scene): 5 / 2 / 1');
+    expect(text).toContain('- gm (gm-scene): – / – / –');
   });
 
   // Purpose (the stop rule's second measure, pa-5, #733): the report says a player's Scene's first open per device

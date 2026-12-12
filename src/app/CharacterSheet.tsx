@@ -1,5 +1,6 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTabRef, useTabState } from "../ui/tabShown.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -534,8 +535,10 @@ export function CharacterSheet({
   const [version, setVersion] = useState(0);
   // An undo from the log reloads this in place.
   const logVersion = useLogVersion();
-  const [editing, setEditing] = useState(!!onEdited);
-  const [notice, setNotice] = useState<string | null>(null);
+  // The sheet's edit in place and its line: back to their start when the tab beside hides (useTabState; the review
+  // of PR 906, finding 1).
+  const [editing, setEditing] = useTabState(!!onEdited);
+  const [notice, setNotice] = useTabState<string | null>(null);
   // The sheet changes waiting for the GM, and a refusal not yet put away (plan B6): the GM and the player read them.
   const [changes, setChanges] = useState<SheetChange[]>([]);
   const [changesVersion, setChangesVersion] = useState(0);
@@ -677,12 +680,14 @@ export function CharacterSheet({
   }, [db, user.id, characterId, version, refreshKey, logVersion, stored]);
 
   // The character's sheet changes, read again with every log line (an answer from the GM arrives as one); a change
-  // that waited and is answered now says so in a toast (plan B6: "Approved or refused: a toast for the player").
-  const seenChanges = useRef<SheetChange[] | null>(null);
+  // that waited and is answered now says so in a toast (plan B6: "Approved or refused: a toast for the player"). What
+  // was seen starts again as a kept tab shows (useTabRef), as when a tab change mounted the sheet afresh: off the store,
+  // a change answered while on another tab shows no toast on return (the review of the first fix round).
+  const seenChangesRef = useTabRef<SheetChange[] | null>(null);
   useEffect(() => {
     const took = (found: SheetChange[]) => {
-      const before = seenChanges.current;
-      seenChanges.current = found;
+      const before = seenChangesRef.current;
+      seenChangesRef.current = found;
       setChanges(found);
       const answered = before ? newlyAnswered(before, found) : null;
       if (answered && answered.requesterId === user.id)
@@ -714,6 +719,7 @@ export function CharacterSheet({
     changesVersion,
     version,
     toast,
+    seenChangesRef,
   ]);
 
   const gm =
