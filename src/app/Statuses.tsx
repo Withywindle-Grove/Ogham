@@ -137,6 +137,32 @@ async function loadCasters(
   };
 }
 
+// Reads of one moment, shared (keep pack gaps, the request count gate). The GM's Scene draws two status books, the
+// time strip's and the marching order's, and both read again with the same reload. Their reads leave in the same run
+// of the screen's effects, but the strip's table pins (a database function) leave between them, and the connection
+// never joins a read to one sent before a database function (readFetch.ts), so each read went twice. A read asked
+// in the same run of effects as an equal one, before anything else has run, takes that one's answer: no write and
+// no live update can come between them, so it is as fresh as its own would be. The next task asks afresh.
+const sameMoment = new WeakMap<Db, Map<string, Promise<unknown>>>();
+
+/** `load()` once for all asking with this key in the same moment (before the next microtask); a later ask reads again. */
+export function readOnceThisMoment<T>(db: Db, key: string, load: () => Promise<T>): Promise<T> {
+  let reads = sameMoment.get(db);
+  if (!reads) {
+    reads = new Map();
+    sameMoment.set(db, reads);
+  }
+  const asked = reads.get(key) as Promise<T> | undefined;
+  if (asked) return asked;
+  const read = load();
+  reads.set(key, read);
+  const mine = reads;
+  queueMicrotask(() => {
+    if (mine.get(key) === read) mine.delete(key);
+  });
+  return read;
+}
+
 /**
  * The campaign's statuses as this person may see them (a player's device never gets secret timers). `stored`: a
  * player's own Scene on the campaign store (perf P3a) gives the statuses and the clock read there (null: its first
@@ -176,14 +202,15 @@ export function useStatusBook(
     if (storeUnread || (onStore && !aside)) return;
     let current = true;
     void Promise.all([
-      storedStatuses ?? loadStatuses(db, campaignId),
-      gm ? loadStatusSecrets(db, campaignId) : Promise.resolve(new Map<string, StatusSecret>()),
+      // Shared with the other status books reading in this same moment (readOnceThisMoment): one request each.
+      storedStatuses ?? readOnceThisMoment(db, `statuses:${campaignId}`, () => loadStatuses(db, campaignId)),
+      gm ? readOnceThisMoment(db, `secrets:${campaignId}`, () => loadStatusSecrets(db, campaignId)) : Promise.resolve(new Map<string, StatusSecret>()),
       storedNow ?? loadClockNow(db, campaignId),
       aside ? aside.settings : loadCampaignSettings(db, campaignId),
       aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
       // KG-5: the GM's device reads the truth of a secret condition's statuses (the row holds what players read), so
       // every GM reader shows it; a player's, and the GM's view as the player, read none.
-      gm ? loadStatusTruths(db, campaignId) : Promise.resolve(new Map<string, StatusTruth>()),
+      gm ? readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)) : Promise.resolve(new Map<string, StatusTruth>()),
     ]).then(async ([statuses, secrets, now, settings, setting, truths]) => {
       if (!current) return;
       if (!statuses || !secrets || !truths || now === null) return setBook('error');

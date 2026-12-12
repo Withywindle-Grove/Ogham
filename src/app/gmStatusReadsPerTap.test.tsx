@@ -1,0 +1,161 @@
+// @vitest-environment jsdom
+// The GM's Scene reads each status table once per reload (keep pack gaps; the request count gate of
+// scripts/perf-count.mjs, MEASURED_PER_TAP: gm-scene 79 on Next turn, 78 on a move). The Scene draws two status books,
+// the time strip's and the marching order's, which reload together; the strip's table pins (a database function) leave
+// between their reads, and the connection never joins a read to one sent before a database function (readFetch.ts),
+// so each status read went twice, and KG-5's new read of the truths (status_hidden_parts) pushed the GM over the gate.
+// Purpose, in plain words:
+//   1. After the GM's Next turn, the statuses, their secret timers and their truths are each one request per reload,
+//      shared by both status books, not one per book.
+//   2. A read asked in the same moment as an equal one takes its answer; one asked a moment later reads afresh, and
+//      another key or another connection reads on its own.
+// Invented names only.
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Db } from '../core/supabase.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { startExpedition } from '../testing/depart.ts';
+import { Root } from './App.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { readOnceThisMoment } from './Statuses.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+let world: FakeWorld;
+beforeEach(() => {
+  world = createFakeDb();
+  forgetCampaignSetting();
+  sessionStorage.clear();
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+/** How long each answer of the stand-in takes (ms): long enough that reads sent together are in flight together. */
+const LAG = 40;
+const settle = () => act(async () => new Promise((done) => setTimeout(done, 600)));
+
+/**
+ * A request (or its chain) whose answer comes LAG ms late, so the reads sent in one moment are out together.
+ * `answered` runs once when the answer is handed back (the request is no longer in flight).
+ */
+const late = (target: unknown, answered?: () => void): unknown =>
+  target && (typeof target === 'object' || typeof target === 'function')
+    ? new Proxy(target as object, {
+        get(obj, name) {
+          const value = Reflect.get(obj, name) as unknown;
+          if (name === 'then' && typeof value === 'function') {
+            return (ok?: (v: unknown) => unknown, bad?: (e: unknown) => unknown) =>
+              (value as (a: unknown, b: unknown) => Promise<unknown>).call(
+                obj,
+                (v: unknown) =>
+                  new Promise((done) =>
+                    setTimeout(() => {
+                      answered?.();
+                      done(ok ? ok(v) : v);
+                    }, LAG),
+                  ),
+                (e: unknown) => {
+                  answered?.();
+                  if (bad) return bad(e);
+                  throw e;
+                },
+              );
+          }
+          if (typeof value === 'function') return (...args: unknown[]) => late((value as (...a: unknown[]) => unknown).apply(obj, args), answered);
+          return value;
+        },
+      })
+    : target;
+
+const STATUS_TABLES = ['character_statuses', 'status_secrets', 'status_hidden_parts'] as const;
+
+/**
+ * The app's requests for the status tables, counted as the connection sends them (readFetch.ts): a read joins the
+ * one of its table still in flight unless a database function was sent since. The stand-in's own reads are not counted.
+ */
+function countRequests() {
+  const from = world.db.from.bind(world.db) as (table: string) => unknown;
+  const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  const own = () => (new Error().stack ?? '').includes('fakeDb.ts');
+  const requests = new Map<string, number>();
+  const inFlight = new Map<string, number>();
+  const outAt = new Map<string, number>();
+  let functionsSent = 0;
+  vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+    if (own()) return from(table);
+    if (!(STATUS_TABLES as readonly string[]).includes(table)) return late(from(table));
+    if ((inFlight.get(table) ?? 0) === 0 || functionsSent !== outAt.get(table)) {
+      requests.set(table, (requests.get(table) ?? 0) + 1);
+      outAt.set(table, functionsSent);
+    }
+    inFlight.set(table, (inFlight.get(table) ?? 0) + 1);
+    let done = false;
+    return late(from(table), () => {
+      if (done) return;
+      done = true;
+      inFlight.set(table, (inFlight.get(table) ?? 1) - 1);
+    });
+  }) as never);
+  vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+    if (own()) return rpc(name, args);
+    functionsSent += 1;
+    return late(rpc(name, args));
+  }) as never);
+  return requests;
+}
+
+describe("the GM's Scene reads each status table once per reload", () => {
+  // Purpose 1.
+  it('sends one request per status table for each reload after Next turn, shared by the strip and the marching order', async () => {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    world.addMember(campaign, sam, 'player', wren);
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+    await screen.findByRole('heading', { name: 'No session yet' });
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
+    await settle();
+    await settle();
+    const requests = countRequests();
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
+    await settle();
+    await settle();
+    // The stand-in reloads the Scene twice for a Next turn; each reload reads each table once, for both status books.
+    // Before the fix: 4 each (two per reload, one per book).
+    expect(Object.fromEntries(STATUS_TABLES.map((t) => [t, requests.get(t) ?? 0]))).toEqual({ character_statuses: 2, status_secrets: 2, status_hidden_parts: 2 });
+  });
+});
+
+describe('readOnceThisMoment', () => {
+  // Purpose 2.
+  it('shares a read asked in the same moment, and reads afresh a moment later, or for another key or connection', async () => {
+    const one = {} as Db;
+    const two = {} as Db;
+    let reads = 0;
+    const load = () => Promise.resolve((reads += 1));
+    const first = readOnceThisMoment(one, 'statuses:camp-1', load);
+    const same = readOnceThisMoment(one, 'statuses:camp-1', load);
+    const otherKey = readOnceThisMoment(one, 'secrets:camp-1', load);
+    const otherDb = readOnceThisMoment(two, 'statuses:camp-1', load);
+    expect(same).toBe(first);
+    expect(await Promise.all([first, same, otherKey, otherDb])).toEqual([1, 1, 2, 3]);
+    expect(await readOnceThisMoment(one, 'statuses:camp-1', load)).toBe(4);
+  });
+});
