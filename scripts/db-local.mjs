@@ -8,7 +8,7 @@
 //   status  says whether the slot's stack runs; never prints its keys.
 // Needs Docker running. Never touches the test project or the main project: it only starts containers on this
 // computer. One slot per worktree; two worktrees on the same slot would share one database.
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { cliArgs, copied, dbPort, envLocal, envPort, readSlot, slotConfig, slotDir } from './db-local-lib.mjs';
 import { runCli } from './db-push-test-lib.mjs';
@@ -29,7 +29,9 @@ function run(args, options = { stdio: 'inherit' }) {
 /** Writes .local-db/slot-N/supabase/: the config with this slot's ports and name, and a fresh copy of everything else. */
 function prepare(slot) {
   const target = join(slotDir(slot), 'supabase');
-  rmSync(join(target, 'migrations'), { recursive: true, force: true });
+  // Everything copied before goes first, so a file since removed from supabase/ (a seed file, say) is not left behind;
+  // the CLI's own .temp and .branches stay (the running stack's state).
+  if (existsSync(target)) for (const name of readdirSync(target)) if (copied(name)) rmSync(join(target, name), { recursive: true, force: true });
   cpSync('supabase', target, { recursive: true, filter: (from) => copied(relative('supabase', from)) });
   writeFileSync(join(target, 'config.toml'), slotConfig(readFileSync('supabase/config.toml', 'utf8'), slot));
   return dbPort(readFileSync(join(target, 'config.toml'), 'utf8'));
