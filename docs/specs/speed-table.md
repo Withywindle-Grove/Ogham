@@ -1,7 +1,7 @@
 ---
 status: written 2026-12-12 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (spd-0 to spd-5) or is technical (Claude's). Test seams: see Further Notes, "Seams".
 loop: fast at the table (the speed loop of 12 Dec 2026; one spec)
-parent: (filled in when the parent issue is made)
+parent: #1196
 rulings: docs/design/rulings/speed-table-a-2026-12-12.md (spd-0 to spd-5). Earlier rulings read with them: dc-1 to dc-5 (docs/design/rulings/device-copy-a-2026-12-09.md); pst-1 to pst-14 (docs/design/rulings/perf-states-a-2026-12-06.md); pa-1 to pa-4 and pa-9 (docs/design/rulings/performance-architecture-2026-12-06.md)
 intents: docs/intents/speed-table-2026-12-12.md; findings and measures in grimoire-notes scratch/speed-next/plan-2026-12-12.md and scratch/speed-check/report-2026-12-12.md
 mockups: december/90-speed-table-sitting-a.html, approved 2026-12-12 (Francis the tablet and PC, "Approved"; Claude the phone); december/71-perf-states-sitting-a.html, approved 2026-12-06 (every slow, refused, waiting and emptied state)
