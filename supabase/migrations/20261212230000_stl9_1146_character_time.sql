@@ -13,12 +13,15 @@
 --      settlement. The block is never after the clock's block; with Asynchronous off, and for a character not left
 --      behind, it is the clock's block itself; with Asynchronous on, or for a character left behind while an expedition
 --      is under way, it may be any block from the one it arrived in (ts-40: the app picks the next free one). A visit
---      past the block's visits (the pack's `block.visits`, 1 unless given) is not refused (ts-12): a player's becomes a
+--      past the block's visits (the pack's `block.visits`, 1 unless given, as the app sends it; every visit of the stay
+--      whose block overlaps counts) is not refused (ts-12): a player's becomes a
 --      request to the GM, kind `askGm`, marked "Second visit at <part>" with the place and the part in its prompt
 --      (`settlementVisit`); the GM's own is recorded at once. A second pass in one block changes nothing.
 --   3. public.answer_settlement_visit (settlement.answerVisit): the GM's Yes records the visit asked for, in its block;
 --      No records nothing. Either way the request is answered (as request.answer answers it), in the same request: one
---      Undo. A plain request.answer on such a request is refused, so a Yes never goes without its visit.
+--      Undo. A plain request.answer on such a request is refused, so a Yes never goes without its visit. The request's
+--      facts are checked again (a member may send any askGm request with any prompt): its shape, the stay, and the
+--      same bounds as spend_time.
 --   4. A visit moves the character to that place: public.campaign_whereabouts reads a character's place from its
 --      newest visit of the stay that is not undone. The settlement row itself is not changed, so a player's Undo of a
 --      visit needs no right to that row (its Undo stays the GM's).
@@ -26,8 +29,8 @@
 --      (src/core/undo.ts keeps the same list) and character_time in undoable_tables; the table has the campaign's tick
 --      (perf_723).
 -- builds on: public.campaign_whereabouts from 20261212140000_stl3_1141_settlement_record.sql
--- What it changes, plainly. Adds one table with its rules, policies and triggers, one trigger on requests, five
--- functions, and rows in logged_commands, undoable_makings and undoable_tables; replaces one function
+-- What it changes, plainly. Adds one table with its rules, policies and triggers, one trigger on requests, seven
+-- functions (four of them trigger or helper functions), and rows in logged_commands, undoable_makings and undoable_tables; replaces one function
 -- (public.campaign_whereabouts: the place is the newest visit's). Drops, renames and deletes no data; changes no
 -- existing row.
 
@@ -280,7 +283,8 @@ begin
   -- A player's visit past the block's visits goes to the GM, marked (ts-12): the app refuses nothing.
   if kind_said = 'visit' and not private.is_gm(who.campaign_id) and (
     select count(*) from public.character_time t
-    where t.stay_id = here.id and t.kind = 'visit' and t.block_start = spend_time.block_start and not t.undone
+    where t.stay_id = here.id and t.kind = 'visit' and not t.undone
+      and t.block_start < spend_time.block_start + spend_time.block_seconds and t.block_start + t.block_seconds > spend_time.block_start
   ) >= allowed then
     insert into public.requests (campaign_id, expedition_id, group_number, requester_id, actor_id, kind, direction, text, prompt)
     values (
@@ -323,7 +327,15 @@ begin
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
   end if;
   visit := found.prompt -> 'settlementVisit';
-  if found.kind <> 'askGm' or jsonb_typeof(visit) is distinct from 'object' then
+  -- Its own shape (a member may send any askGm request with any prompt: the visit's facts are checked again below).
+  if found.kind <> 'askGm' or found.direction <> 'playerAsks' or jsonb_typeof(visit) is distinct from 'object'
+    or jsonb_typeof(visit -> 'blockStart') is distinct from 'number' or jsonb_typeof(visit -> 'blockSeconds') is distinct from 'number'
+    or coalesce((visit ->> 'blockSeconds')::numeric, 0) <= 0
+    or (visit ->> 'blockSeconds')::numeric <> trunc((visit ->> 'blockSeconds')::numeric)
+    or (visit ->> 'blockStart')::numeric <> trunc((visit ->> 'blockStart')::numeric)
+    or length(btrim(coalesce(visit ->> 'stayId', ''))) <> 36
+    or length(btrim(coalesce(visit ->> 'partId', ''))) not between 1 and 100 or length(btrim(coalesce(visit ->> 'partName', ''))) not between 1 and 100
+    or length(btrim(coalesce(visit ->> 'spot', ''))) not between 1 and 200 or length(btrim(coalesce(visit ->> 'spotName', ''))) not between 1 and 200 then
     raise exception 'That isn''t a second visit.';
   end if;
   if private.made_by_request('character_time') is not null
@@ -340,6 +352,11 @@ begin
     for update;
     if who.id is null or here.id is null then
       raise exception 'That character has left that settlement since.';
+    end if;
+    -- The same bounds as public.spend_time: never after the clock's block, never before the character arrived.
+    if (visit ->> 'blockStart')::bigint > coalesce((select c.seconds from public.campaign_clocks c where c.campaign_id = found.campaign_id), 0)
+      or (visit ->> 'blockStart')::bigint + (visit ->> 'blockSeconds')::bigint <= here.arrived_seconds then
+      raise exception 'That isn''t a second visit.';
     end if;
   end if;
   perform set_config('grimoire.answering_visit', found.id::text, true);

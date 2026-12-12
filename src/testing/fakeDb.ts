@@ -4461,7 +4461,9 @@ export function createFakeDb(): FakeWorld {
       const mine = tables.character_time.filter((t) => t.stay_id === here.id && Number(t.block_start) === start && !t.undone);
       const passed = what === 'pass' ? mine.find((t) => t.kind === 'pass') : undefined;
       if (passed) return { data: { action: structuredClone(passed) }, error: null };
-      if (what === 'visit' && !isGmOf(who.campaign_id) && mine.filter((t) => t.kind === 'visit').length >= Math.max(1, Number(visits ?? 1))) {
+      // A visit counts against any block it overlaps (a start shifted by a second is the same block).
+      const overlapping = tables.character_time.filter((t) => t.stay_id === here.id && t.kind === 'visit' && !t.undone && Number(t.block_start) < start + length && Number(t.block_start) + Number(t.block_seconds) > start);
+      if (what === 'visit' && !isGmOf(who.campaign_id) && overlapping.length >= Math.max(1, Number(visits ?? 1))) {
         const request: Row = {
           id: newId('request'), campaign_id: who.campaign_id, expedition_id: trip?.id ?? null, group_number: trip ? groupNumberOf(who.id) : null,
           requester_id: me(), actor_id: who.id, kind: 'askGm', direction: 'playerAsks', text: `Second visit at ${partName}: ${keyName}`, cost_text: '',
@@ -4485,6 +4487,9 @@ export function createFakeDb(): FakeWorld {
       const who = tables.actors.find((a) => a.id === row.actor_id);
       const here = tables.character_settlements.find((s) => s.id === visit.stayId && s.actor_id === row.actor_id && s.left_by === null && !s.undone);
       if (yes && (!who || !here)) return raised('That character has left that settlement since.');
+      const clock = Number(tables.campaign_clocks.find((c) => c.campaign_id === row.campaign_id)?.seconds ?? 0);
+      if (row.direction !== 'playerAsks' || !(Number(visit.blockSeconds) > 0) || !Number.isInteger(Number(visit.blockStart))) return raised("That isn't a second visit.");
+      if (yes && (Number(visit.blockStart) > clock || Number(visit.blockStart) + Number(visit.blockSeconds) <= Number(here!.arrived_seconds))) return raised("That isn't a second visit.");
       answeringVisit = String(row.id);
       const answered = groupRpcs.answer_request!({ request: row.id, answer: { kind: 'yesNo', yes, note: '' }, seen_version }, tag);
       answeringVisit = null;

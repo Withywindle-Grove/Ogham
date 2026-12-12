@@ -1080,6 +1080,8 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
               ? 'a hidden way'
             : main.targetTable === 'door_states'
               ? 'a door'
+            : main.targetTable === 'character_time'
+              ? 'a character’s time'
             : main.targetTable === 'companies'
               ? `the company ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'

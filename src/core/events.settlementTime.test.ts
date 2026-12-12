@@ -47,6 +47,12 @@ describe("a character's time, in the log", () => {
     expect(line(no)).toBe('Fen said no to a second visit.');
   });
 
+  it("an Undo of a character's time names what it undid", () => {
+    // Purpose: the log's Undo line reads as an undo of that thing, never "something".
+    const undo = { ...event('event.undo', 'character_time', { undone: false }, { undone: true }, 'user-fen'), revertsEventId: 'event-0' };
+    expect(line(undo)).toBe('Fen undid a change to a character’s time.');
+  });
+
   it('never says "block"', () => {
     const lines = [line(time({ kind: 'visit', spot_name: 'the Reed Market' })), line(time({ kind: 'pass' }))];
     expect(lines.join(' ')).not.toMatch(/block/i);

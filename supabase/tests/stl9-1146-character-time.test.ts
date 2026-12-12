@@ -4,7 +4,9 @@
 //   * a player's first visit in a block is recorded at once, in the clock's block, and moves the character there;
 //   * a second visit becomes a request marked "Second visit at dusk" with the place and the part; the GM's Yes records
 //     it and one Undo takes back both; No records nothing; a plain answer to it is refused;
-//   * Asynchronous off: only the clock's block; on: an earlier block since arrival, never a later one than the clock's;
+//   * Asynchronous off: only the clock's block; on, or left behind while the party is away: an earlier block since
+//     arrival, never a later one than the clock's;
+//   * a visit shifted by a second is the same block, and a hand-written "second visit" gets no visit from a Yes;
 //   * a player acts only for their own character, an outsider for none, nobody writes the rows by hand;
 //   * a player reads other characters' places, never what they did there (ts-57; hard rule 5);
 //   * a player's own Undo of a visit marks it undone and the character's place goes back;
@@ -16,7 +18,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { UNDOABLE_MAKINGS, undoChange } from '../../src/core/undo.ts';
 import type { CharacterRef } from '../../src/modules/characters/commands.ts';
-import { loadWhereabouts } from '../../src/modules/expedition/play.ts';
+import { loadWhereabouts, startExpedition } from '../../src/modules/expedition/play.ts';
 import { answerSecondVisit, loadCharacterTime, spendTime, type SpendTimeInput, type SpendTimeResult } from '../../src/modules/expedition/settlementTime.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -157,6 +159,35 @@ describe("a character's time in a settlement (STL9)", () => {
     const stillLater = await spend(world.playerA, { character: wren, kind: 'pass' }, now + BLOCK);
     expect(stillLater.ok ? 'done' : stillLater.message).toBe("That time hasn't come yet.");
     must(await world.admin.from('campaigns').update({ asynchronous: false }).eq('id', campaign).select('id'));
+  });
+
+  it('a character left behind while the party is away fills an earlier block with Asynchronous off', async () => {
+    // Purpose: ts-8 and ts-40: Ash stays when the party takes only Wren; with the expedition under way Ash may fill a
+    // block he missed, though Asynchronous is off; never one after the clock's.
+    const now = await settle(2 * BLOCK);
+    await ok(as(world.gm, startExpedition, { campaignId: campaign, mode: 'dungeon', who: [world.wrenId] }));
+    const earlier = await ok<SpendTimeResult>(spend(world.playerB, { character: ash, kind: 'custom', words: 'Waits at the eel weirs' }, now - BLOCK));
+    expect(earlier.kind).toBe('recorded');
+    const later = await spend(world.playerB, { character: ash, kind: 'pass' }, now + BLOCK);
+    expect(later.ok ? 'done' : later.message).toBe("That time hasn't come yet.");
+  });
+
+  it('a visit shifted by a second still counts as the same block, and a forged second visit is refused', async () => {
+    // Purpose: ts-12's limit can't be stepped round: a start one second later overlaps the visited block and goes to
+    // the GM. A request a player wrote by hand with a second visit's mark, for a block after the clock's, gets no
+    // visit from the GM's Yes.
+    const now = await settle();
+    await ok(spend(world.playerA, { character: wren, kind: 'visit', spot: REED_MARKET }, now));
+    const shifted = await ok<SpendTimeResult>(as(world.playerA, spendTime, { character: wren, kind: 'visit', block: { ...dusk(now), start: now - 1 }, spot: EEL_AND_LANTERN }));
+    expect(shifted.kind).toBe('asked');
+    const [stay] = must(await world.admin.from('character_settlements').select('id, place_id').eq('actor_id', world.wrenId).is('left_by', null).eq('undone', false));
+    const forged = must(await world.playerA.db.rpc('send_request', {
+      campaign, actor: world.wrenId, kind: 'askGm', body: 'Second visit at dusk: the Eel and Lantern',
+      prompt: { settlementVisit: { stayId: stay!.id, placeId: stay!.place_id, spot: 'eel-and-lantern', spotName: 'the Eel and Lantern', partId: 'dusk', partName: 'dusk', blockStart: now + 10 * BLOCK, blockSeconds: BLOCK } },
+    })) as { id: string };
+    const yes = await world.gm.db.rpc('answer_settlement_visit', { request: forged.id, yes: true });
+    expect(yes.error?.message).toBe("That isn't a second visit.");
+    expect((await rows()).filter((r) => r.kind === 'visit' && !r.undone)).toHaveLength(1);
   });
 
   it("a player acts only for their own character, nobody writes the rows by hand, and a character not in a settlement can't act", async () => {
