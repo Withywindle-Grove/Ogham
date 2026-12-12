@@ -1,0 +1,48 @@
+/* The GM's place page in a dungeon (DT6; 82-1). "From the book": the words at body size in the book's face (the page
+   is in BookFaces), the source line small and muted under them, as the book format's source (cef-6). */
+.dungeon-book__words {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  color: var(--ink);
+}
+
+.dungeon-book__source {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-14);
+  color: var(--muted);
+}
+
+/* Player Actions beside Waiting for you (82-1): the waiting card takes the other two of the grid's four columns; on a
+   phone each goes across. */
+.place-page__waiting-cell {
+  grid-column: span 2;
+  min-inline-size: 0;
+}
+
+@media (max-width: 599px) {
+  .place-page__waiting-cell {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A phone leaves an empty "Waiting for you" out (T8a): its cell takes no room. */
+.place-page__waiting-cell:empty {
+  display: none;
+}
+
+/* Knowledge, Rules and Start encounter as one group of three equal buttons (82-1); a long creature's name wraps inside
+   its button. On a phone Knowledge and Rules side by side, Start encounter across under them. */
+.place-page__pair.place-page__pair--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 599px) {
+  .place-page__pair.place-page__pair--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .place-page__pair--three > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}

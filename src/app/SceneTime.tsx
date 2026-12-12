@@ -40,7 +40,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
 import { askRequests, escapePromptOf, loadRequests } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
-import { useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
+import { NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
 import { METHOD_WORDS } from '../core/moveWords.ts';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -1756,6 +1756,20 @@ export function SceneTime({
         return false;
       }
       return endWithToast();
+    },
+    // The band's Next turn, from the GM's Player Actions sheet on the place page in a dungeon (DT2, DT6; #952): as the
+    // band's own button, only while a session runs and nothing holds the band; otherwise it says why.
+    next: () => {
+      if (sessionNow !== 'running' || !expedition || !mode) {
+        show({ text: NEXT_TURN_HELD });
+        return false;
+      }
+      if (bandHeld || unitHeld || busy.current) {
+        show({ text: 'Still saving…' });
+        return false;
+      }
+      advanceNow();
+      return true;
     },
   };
 
