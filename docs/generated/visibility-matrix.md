@@ -27,6 +27,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `character_rests` | read like the character | — | the owner or the GM | — |
 | `character_settlements` | the GM reads | — | an undo by the GM | — |
 | `character_statuses` | read like the character | the owner or the GM | the owner or the GM, again | — |
+| `character_time` | the GM and the character's player read | — | an undo by the GM or the player | — |
 | `check_dismissals` | the GM reads | — | an undo by the GM | — |
 | `check_results` | the GM reads, members once revealed | the GM records one | the GM changes one | — |
 | `check_reveals` | the GM reads | — | — | — |

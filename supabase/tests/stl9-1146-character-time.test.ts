@@ -1,4 +1,4 @@
-// STL9 (ticket #1146): a character's time in a settlement (supabase/migrations/20261212220000_stl9_1146_character_time.sql;
+// STL9 (ticket #1146): a character's time in a settlement (supabase/migrations/20261212230000_stl9_1146_character_time.sql;
 // docs/specs/town-settlement.md, SM4 and Testing Decisions "Seam 2"; rulings ts-11, ts-12, ts-40, ts-57). A local stack,
 // CI's or the test project; invented places and people. What it checks, in plain words:
 //   * a player's first visit in a block is recorded at once, in the clock's block, and moves the character there;
@@ -81,7 +81,7 @@ describe("a character's time in a settlement (STL9)", () => {
     await tearDownWorld(world);
   }, 60_000);
 
-  it.fails("a player's first visit is recorded at once and moves the character there; others read only where", async () => {
+  it("a player's first visit is recorded at once and moves the character there; others read only where", async () => {
     // Purpose: ts-11 and ts-14 with ts-57: Player A's visit takes the clock's block and puts Wren at the Reed Market;
     // Player B reads where Wren is, never the visit itself; an outsider reads nothing; a second pass changes nothing.
     const now = await settle();
@@ -99,7 +99,7 @@ describe("a character's time in a settlement (STL9)", () => {
     expect((await rows()).filter((r) => r.actor_id === world.ashId)).toHaveLength(1);
   });
 
-  it.fails("a second visit becomes a marked request; the GM's Yes records it and one Undo takes back both", async () => {
+  it("a second visit becomes a marked request; the GM's Yes records it and one Undo takes back both", async () => {
     // Purpose: ts-12 ("the app refuses nothing"): the second visit in one block goes to the GM marked "Second visit at
     // dusk" with the place; a plain answer is refused; Yes records the visit and moves Wren; the log's one Undo puts
     // the request back to waiting, marks the visit undone and Wren is back at the Reed Market.
@@ -126,7 +126,7 @@ describe("a character's time in a settlement (STL9)", () => {
     expect(await spotOf(world.gm, world.wrenId)).toBe('reed-market');
   });
 
-  it.fails("the GM's No records nothing, and the GM's own extra visit is recorded at once", async () => {
+  it("the GM's No records nothing, and the GM's own extra visit is recorded at once", async () => {
     // Purpose: ts-12's other answer: No answers the request and makes no visit; the GM acting for a character asks no
     // one.
     const now = await settle();
@@ -141,7 +141,7 @@ describe("a character's time in a settlement (STL9)", () => {
     expect(gmVisit.kind).toBe('recorded');
   });
 
-  it.fails("takes only the clock's block with Asynchronous off; with it on, an earlier block since arrival, never a later one", async () => {
+  it("takes only the clock's block with Asynchronous off; with it on, an earlier block since arrival, never a later one", async () => {
     // Purpose: SM4 and ts-40, enforced by the database: off, a passed block is refused; on, Wren fills a block she
     // missed; never one before she arrived, never one after the clock's.
     const now = await settle(2 * BLOCK);
@@ -159,7 +159,7 @@ describe("a character's time in a settlement (STL9)", () => {
     must(await world.admin.from('campaigns').update({ asynchronous: false }).eq('id', campaign).select('id'));
   });
 
-  it.fails("a player acts only for their own character, nobody writes the rows by hand, and a character not in a settlement can't act", async () => {
+  it("a player acts only for their own character, nobody writes the rows by hand, and a character not in a settlement can't act", async () => {
     // Purpose: Seam 2's allowed and not-allowed cases enforced by the database itself (not only can()).
     const now = await settle();
     const args = { actor: world.wrenId, kind: 'pass', block_start: now, block_seconds: BLOCK, part_id: 'dusk', part_name: 'dusk' };
@@ -177,7 +177,7 @@ describe("a character's time in a settlement (STL9)", () => {
     expect(away.error?.message).toBe("That character isn't in a settlement.");
   });
 
-  it.fails("a player's own Undo of a visit marks it undone, and the character's place goes back", async () => {
+  it("a player's own Undo of a visit marks it undone, and the character's place goes back", async () => {
     // Purpose: hard rule 4 and the toast's Undo for a player: the visit stays, marked undone; Wren is where she was.
     const now = await settle();
     await ok(spend(world.playerA, { character: wren, kind: 'visit', spot: REED_MARKET }, now));
@@ -187,7 +187,7 @@ describe("a character's time in a settlement (STL9)", () => {
     expect(await spotOf(world.playerA, world.wrenId)).toBeNull();
   });
 
-  it.fails('the logged commands and their makings match the app', async () => {
+  it('the logged commands and their makings match the app', async () => {
     // Purpose: the database's lists name the two commands as the app does (src/core/undo.ts, the registry).
     const logged = must(await world.admin.from('logged_commands').select('name, level, gm_only').in('name', ['settlement.act', 'settlement.answerVisit']).order('name'));
     expect(logged).toEqual([

@@ -1,5 +1,5 @@
 // A character's time in a settlement, data and logic (STL9, #1146; docs/specs/town-settlement.md SM4; rulings ts-8,
-// ts-11, ts-12, ts-26, ts-40, ts-57, sb-1; supabase/migrations/20261212220000_stl9_1146_character_time.sql). No screen
+// ts-11, ts-12, ts-26, ts-40, ts-57, sb-1; supabase/migrations/20261212230000_stl9_1146_character_time.sql). No screen
 // here: the time tile, "Your time", the left-behind tile and the GM's "who has not acted" pop-up (STL10 #1148, STL11
 // #1149, STL7 #1147) call these.
 //   * blockAt: the block of time (a word for the pack and the code only, ts-26) a time on the clock is in, with its
