@@ -102,7 +102,13 @@ function backupFiles() {
 }
 
 /** Runs the push; returns the exit code. */
-export function run(argv, { runner = runCommand, listBackups = backupFiles, now = new Date(), log = console.log } = {}) {
+export function run(argv, { runner = runCommand, listBackups = backupFiles, now = new Date(), log = console.log, lifecycle = process.env.npm_lifecycle_event } = {}) {
+  // Only `npm run db:push:main` may push: the push guard sees that command wherever it is typed, while a direct run of
+  // this file can hide behind a launcher it does not know (third review of #1220).
+  if (lifecycle !== 'db:push:main') {
+    log('db:push:main runs only as `npm run db:push:main -- <migration file> …`, in manual mode. Nothing was run.');
+    return 2;
+  }
   const args = parseArgs(argv);
   if (args.error) {
     log(args.error);
@@ -151,7 +157,11 @@ export function run(argv, { runner = runCommand, listBackups = backupFiles, now 
     report.push('2. migrations:pending: its report was not read (no "Overlap: none" line), output above.');
     return finish('Stopped at step 2. Nothing was pushed.');
   }
-  report.push('2. migrations:pending: no overlap among the migrations origin/main lacks.');
+  report.push(
+    pending.output.includes(NOTHING_PENDING)
+      ? '2. migrations:pending: no migration on a remote branch that origin/main lacks.'
+      : '2. migrations:pending: no overlap among the migrations origin/main lacks.',
+  );
 
   // 3. The dry run lists exactly the named files.
   const includeAll = args.includeAll ? ['--', '--include-all'] : [];

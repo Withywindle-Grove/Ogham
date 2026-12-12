@@ -150,6 +150,11 @@ describe('the one-command push (npm run db:push:main)', () => {
     'timeout 60 node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
     'npx tsx scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
     'node --check scripts/db-push-main.mjs',
+    'sudo -E node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'command node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'exec node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'env -i node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'npx --yes tsx scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
   ])('blocks %s in auto mode', (command) => {
     expect(run(command, 'auto')).toBe(wrongMode('auto'));
   });
@@ -161,6 +166,7 @@ describe('the one-command push (npm run db:push:main)', () => {
     'npx vitest run scripts/db-push-main.test.mjs',
     'git add scripts/db-push-main.mjs',
     'grep -n node scripts/db-push-main.mjs',
+    'timeout 60 npx vitest run scripts/db-push-main.test.mjs',
   ])(
     'lets %s through in auto mode',
     (command) => {

@@ -123,7 +123,7 @@ function program(word) {
     .toLowerCase();
 }
 
-/** Words that run the command after them: an env setting, or a wrapper such as `env` or `npx`. */
+/** Words that run the command after them, such as `env` or `npx` (a stop on a mistake, not a full list). */
 const WRAPPER = /^(?:env|time|nohup|command|exec|npx|sudo|nice|timeout)$/;
 
 /** True when the command's program, after any `NAME=value` and wrappers (with their options), runs JavaScript. */
@@ -140,9 +140,10 @@ export function pushes(text) {
     const cli = names.indexOf('supabase');
     const db = cli < 0 ? -1 : words.indexOf('db', cli + 1);
     if (db > 0 && words.includes('push', db + 1)) return true;
-    // The script itself, run by node (or bun, deno, tsx), is a push too, with any `NAME=value` or wrapper in front
-    // (`env`, `time`, `npx` …; reviews of #1220). Any run counts, `node --check` included. A command that only reads,
-    // lints or searches the file is not a push.
+    // The script itself, run by node (or bun, deno, tsx), is a push too, with a `NAME=value` or one of the wrappers
+    // below in front (reviews of #1220). `node --check` is blocked too, a false block accepted. A command that only
+    // reads, lints or searches the file is not a push. The script itself also refuses to run unless npm started it as
+    // `db:push:main`, which this guard sees anywhere in a line, so a launcher not listed here can't push either.
     if (runner(words) && names.includes('db-push-main')) return true;
     if ((words.includes('db:push') || words.includes('db:push:main')) && names.some((name) => /^(?:npm|pnpm|yarn|node)$/.test(name))) return true;
     return names.some((name) => SHELL.test(name)) && words.some((word) => /\s/.test(word) && pushes(word));

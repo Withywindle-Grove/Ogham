@@ -39,7 +39,7 @@ const happy = (extra = {}) => ({
 const go = (argv, answers, backups = FRESH) => {
   const { runner, calls } = fakeRunner(answers);
   const lines = [];
-  const code = run(argv, { runner, listBackups: () => backups, now: NOW, log: (l) => lines.push(l) });
+  const code = run(argv, { runner, listBackups: () => backups, now: NOW, log: (l) => lines.push(l), lifecycle: 'db:push:main' });
   return { code, calls: calls.map((c) => c.key), interactive: calls.filter((c) => c.interactive).map((c) => c.key), out: lines.join('\n') };
 };
 
@@ -104,6 +104,23 @@ describe('run', () => {
     expect(out).toContain(`Migrations: ${A}`);
     expect(out).toContain('Advisors (warn and above): 3 (ERROR 1, WARN 2)');
     expect(out).toContain('--- end of report ---');
+  });
+
+  // Only `npm run db:push:main` may run it (third review of #1220): a direct run, or another npm script, runs nothing.
+  it('refuses to run unless npm started it as db:push:main', () => {
+    for (const lifecycle of [undefined, 'db:push', 'test']) {
+      const { runner, calls } = fakeRunner(happy());
+      const lines = [];
+      expect(run([A], { runner, listBackups: () => FRESH, now: NOW, log: (l) => lines.push(l), lifecycle })).toBe(2);
+      expect(calls).toEqual([]);
+      expect(lines.join('\n')).toContain('Nothing was run');
+    }
+  });
+
+  // With nothing pending at all, the report says that, not "no overlap" (third review of #1220).
+  it('says when no migration is pending', () => {
+    const none = { status: 0, output: 'No migration on a remote branch that origin/main lacks.\n' };
+    expect(go([A], happy({ 'npm run --silent migrations:pending': none })).out).toContain('2. migrations:pending: no migration on a remote branch');
   });
 
   // --include-all goes to the dry run and to the push: CLI 3.4.0 refuses a plain dry run on an out-of-order file.
