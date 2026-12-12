@@ -1,7 +1,11 @@
 // The pure parts of the sandbox copy (issue #771): its arguments, which project it may aim at, the table lists, and
 // the SQL and paths it builds. The copy itself is tested against a database in supabase/tests/sandbox-copy-771.test.ts.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  APP_TABLES,
   COPY_TABLES,
   DRY_RUN_MARK,
   HAND_TABLES,
@@ -17,6 +21,7 @@ import {
   parseArgs,
   presetIds,
   targetProblem,
+  unlistedTables,
 } from './sandbox-copy-lib.mjs';
 
 const SOURCE = '0f2b5d1e-6c7a-4b8e-9d0f-1a2b3c4d5e6f';
@@ -67,9 +72,9 @@ describe('sandbox copy: which project', () => {
 });
 
 describe('sandbox copy: the tables', () => {
-  // Purpose: no table is both copied and left out, and each is named once.
+  // Purpose: no table is both copied and left out (or the app's own), and each is named once.
   it('names each table once', () => {
-    const all = [...COPY_TABLES, ...HAND_TABLES, ...SKIP_TABLES];
+    const all = [...COPY_TABLES, ...HAND_TABLES, ...SKIP_TABLES, ...APP_TABLES];
     expect(new Set(all).size).toBe(all.length);
   });
 
@@ -79,6 +84,53 @@ describe('sandbox copy: the tables', () => {
       expect([table, SKIP_TABLES.includes(table)]).toEqual([table, true]);
     }
     expect(COPY_TABLES[0]).toBe('campaigns');
+  });
+
+  // Purpose: every table the migrations make, less those a later one drops, is named on a list, so a new table can't
+  // reach the database test (or a real copy) unlisted (#1217; dungeon turn retro, finding 1).
+  it('names every table the migrations make', () => {
+    const dir = fileURLToPath(new URL('../supabase/migrations/', import.meta.url));
+    const files = readdirSync(dir)
+      .filter((name) => name.endsWith('.sql'))
+      .map((name) => ({ name, text: readFileSync(join(dir, name), 'utf8') }));
+    expect(unlistedTables(files)).toEqual([]);
+  });
+
+  // Purpose: an invented migration that adds an unlisted table fails, and its message names the table, the file and
+  // the three lists.
+  it('names an unlisted table, its migration and the lists', () => {
+    const files = [{ name: '20990101000000_lantern_hooks.sql', text: 'create table public.lantern_hooks (id uuid primary key);' }];
+    const problems = unlistedTables(files);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/lantern_hooks/);
+    expect(problems[0]).toMatch(/20990101000000_lantern_hooks\.sql/);
+    expect(problems[0]).toMatch(/COPY_TABLES/);
+    expect(problems[0]).toMatch(/HAND_TABLES/);
+    expect(problems[0]).toMatch(/SKIP_TABLES/);
+  });
+
+  // Purpose: a table a later migration drops or renames, a temporary table, another schema's table and a commented-out
+  // line are not asked for; a renamed table is asked for under its new name, with the migration that renamed it.
+  it('reads drops, renames, temporary tables, schemas and comments', () => {
+    const files = [
+      {
+        name: '20990101000000_bog.sql',
+        text: [
+          'create table if not exists bog_lurkers (id uuid);',
+          'create table public.mire_marks (id uuid);',
+          'create table "public"."reed_notes" (id uuid);',
+          'create temp table bog_refile as select 1;',
+          'create table private.bog_secrets (id uuid);',
+          '-- create table public.old_idea (id uuid);',
+          '/* create table public.other_idea (id uuid); */',
+        ].join('\n'),
+      },
+      { name: '20990102000000_bog_drop.sql', text: 'drop table if exists public.bog_lurkers, reed_notes cascade;\nalter table public.mire_marks rename to mire_signs;' },
+    ];
+    const problems = unlistedTables(files);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/mire_signs/);
+    expect(problems[0]).toMatch(/20990102000000_bog_drop\.sql/);
   });
 
   // Purpose: every special rule names a table that is copied, so none is silently unused.
