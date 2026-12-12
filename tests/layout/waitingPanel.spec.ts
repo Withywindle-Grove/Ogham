@@ -17,8 +17,6 @@ import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, waiting: 0 | 2 | 4 | 6) {
-  // mn-1: the campaign menu folded to its rail, as the stored choice says (as placeHead.spec.ts).
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running${waiting ? `&waiting=${waiting}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
@@ -188,7 +186,6 @@ for (const size of [
       // Purpose (the approval's fix 5, 2026-11-18): at a place that holds spots, the plain Scene, nothing waiting still
       // reads "Nothing waits." on a tablet, first in the right column above Locations; a phone leaves it out (T8a).
       test('nothing waits, at a place with spots', async ({ page }) => {
-        await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
         await page.goto('/layout.html?as=gm&placePage=spots&session=running&daylight=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();

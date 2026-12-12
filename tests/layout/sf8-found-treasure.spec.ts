@@ -23,7 +23,6 @@ const SIZES = [
 
 async function openCard(page: Page, scheme: 'light' | 'dark', sf8: '1' | 'sent') {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&sf8=${sf8}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();

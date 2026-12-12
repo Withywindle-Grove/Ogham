@@ -50,7 +50,6 @@ const ruleInfo = (page: Page) => page.getByRole('dialog', { name: 'Armour class'
 
 /** The GM's place card in a town with calls, a long call to adventure open. */
 async function openCall(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto('/layout.html?as=gm&gmTown=under&calls=1');
   await campaignRow(page).click();
   await page.getByRole('button', { name: /^Calls to adventure/ }).click();
@@ -59,7 +58,6 @@ async function openCall(page: Page) {
 }
 
 async function openReveal(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=2');
   await campaignRow(page).click();
   await expect(page.getByText('Opening…')).toHaveCount(0);

@@ -30,7 +30,6 @@ for (const size of [
     test.use({ viewport: size, colorScheme: 'light' });
 
     test("Rules for this campaign: a pack's presets when its rules set loses the stack", async ({ page }) => {
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
       await page.goto('/layout.html?as=gm&presets=lost');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await openTab(page, 'Rules');
