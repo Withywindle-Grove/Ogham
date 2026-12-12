@@ -6,7 +6,7 @@
 //   A screen change is the page's main heading (h1) changing; a sheet or dialog over the page isn't one.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { openTab } from './playerTabs.ts';
+import { expectTab, openTab } from './playerTabs.ts';
 import { departStart } from './depart.ts';
 
 interface Budget {
@@ -71,7 +71,7 @@ async function playerScreen(page: Page) {
 async function gmScene(page: Page, session = false) {
   await page.goto('/layout.html?as=gm');
   await campaignRow(page).click();
-  await expect(page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: 'Scene' })).toHaveAttribute('aria-current', 'page');
+  await expectTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'No session yet' })).toBeVisible();
   if (session) {
     await page.getByRole('button', { name: 'Start session' }).click();
@@ -100,7 +100,7 @@ for (const size of [
       await journey.tap(page.getByRole('button', { name: 'Start session' }));
       // The band's session line names it (S1; on a phone the top bar names the campaign and the line is hidden, T8a).
       await expect(page.getByRole('button', { name: 'Start session' })).toHaveCount(0);
-      if (size.name !== 'phone') await expect(page.getByText('Session 1.')).toBeVisible();
+      if (size.name !== 'phone') await expect(page.getByRole('button', { name: /^Session 1\./ })).toBeVisible();
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 

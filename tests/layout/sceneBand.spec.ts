@@ -457,19 +457,19 @@ for (const size of [
   }
 }
 
-// Review of #219 (B): the GM's band beside the place's page, on a landscape tablet with the rail open.
-test.describe("the GM's band beside the place's page (1180 px, the rail open)", () => {
+// Review of #219 (B): the GM's band beside the place's page, on a landscape tablet. (The rail it was checked beside is
+// retired since #1169: the GM's page now has the full width under the Menu bar, so the band is at least as wide.)
+test.describe("the GM's band beside the place's page (1180 px)", () => {
   test.use({ viewport: { width: 1180, height: 820 } });
 
-  // Purpose (sf-18, review of #219 B): at 1180 px with the rail open and the place's page in the right column, the
-  // GM's band is too narrow for the marks' words, so the marks stand alone (52 px squares, no word), the place's name
-  // with its turn keeps at least one control's width, a long name too, and every control stays inside the band.
+  // Purpose (sf-18, review of #219 B): at 1180 px with the place's page in the right column, the GM's band may be too
+  // narrow for the marks' words, so the marks stand alone (52 px squares, no word), the place's name with its turn
+  // keeps at least one control's width, a long name too, and every control stays inside the band.
   test('keeps the place name beside the marks, a long name too, and the controls inside the band', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
     await page.goto('/layout.html?as=gm');
     await page.getByRole('button', { name: /The Long Fen Road/ }).click();
     await expect(page.getByRole('region', { name: 'Where the party is' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
+    await expect(page.locator('.top-row--menu-bar')).toBeVisible();
     const heading = page.getByRole('heading', { name: /^Fen trek, day/ }).first();
     await expect(heading).toBeVisible();
     const marks = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');

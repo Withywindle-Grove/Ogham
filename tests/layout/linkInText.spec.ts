@@ -32,7 +32,9 @@ async function tapArea(link: Locator): Promise<boolean[]> {
       [x + 21.5, y],
     ].map(([px, py]) => {
       const hit = document.elementFromPoint(px!, py!);
-      return !!hit && (hit === el || el.contains(hit));
+      // Two links on lines next to each other share the room between them: a tap there lands on the other link,
+      // which counts (the GM's 1024 px town since #1169 wraps "Heron Wardens" right above "Bog lurker").
+      return !!hit && (hit === el || el.contains(hit) || (hit.closest('[role=link]') !== null && el.parentElement!.contains(hit)));
     });
   });
 }

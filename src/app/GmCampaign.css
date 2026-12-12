@@ -6,8 +6,8 @@
   gap: var(--pad);
 }
 
-/* The campaign's sigil, name and section list; above the section on narrow screens, a column on the left on a
-   landscape tablet. */
+/* The campaign's sigil, name and section list above the section, on a phone and a phone on its side (a tablet and a
+   PC have the Menu bar instead, mpd-1). */
 .gm__side,
 .gm__main {
   display: flex;
@@ -229,77 +229,20 @@
   gap: var(--gap);
 }
 
-/* Section list: tabs across the top (the design's left-hand list on a wide tablet comes later). */
-
 .gm__approval-heading {
   display: flex;
   align-items: center;
   gap: var(--pad);
 }
 
-/* Landscape tablet: the design's left column (sigil, name, sections) beside the chosen section. */
+/* A landscape tablet and a PC: the chosen section takes the whole width under the Menu bar (mpd-1). The section's last
+   card clears the bottom of the screen after scrolling to the end (an iPad's Players tab, plan m5b-sheet-revised 12):
+   room under it, and under the safe area. */
 @media (min-width: 1024px) {
-  .gm {
-    display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-6);
-  }
-
-  /* The section's last card clears the bottom of the screen after scrolling to the end (an iPad's Players tab,
-     plan m5b-sheet-revised 12): room under it, and under the safe area. */
   .gm:not(.gm--sub) .gm__main {
     padding-block-end: calc(var(--space-7) + env(safe-area-inset-bottom));
   }
-
-  .gm__side {
-    position: sticky;
-    top: calc(var(--top-row-h, 0px) + var(--pad));
-    /* The divider is the handle (lr-4): it draws the line on this edge; the padding keeps its tap zone 8 px clear of
-       the tabs (plan dec-14 row 1, ruled 7a: every screen that places it). */
-    padding-right: calc(var(--tap) / 2 + var(--space-2));
-  }
-
-  /* The side menu keeps a long campaign name to two lines, ending in "…" (ruled 2026-11-05); the campaign's own
-     heading shows it whole, and the button's accessible name is still the full name. */
-  .gm__side .campaign-heading__text {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-  }
-
-  /* B15: the left column folded to its icons gives the console and the place card the width. */
-  .gm--nav-collapsed {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  /* Folded, the rail keeps the campaign's sigil at its top and, for a retired campaign, its mark under it (mn-2, ap-17;
-     mockup december/16, frame T13); the name, Rename and Change sigil, and the banner wait in the opened menu. */
-  .gm--nav-collapsed .gm__side > :not(.section-nav, .divider-handle, .campaign-heading__rail-sigil, .gm__rail-mark) {
-    display: none;
-  }
-
-  .gm--nav-collapsed .gm__side > .campaign-heading__rail-sigil {
-    display: inline-flex;
-    align-self: center;
-  }
-
-  .gm--nav-collapsed .gm__side > .gm__rail-mark {
-    align-self: center;
-  }
 }
-
-/* The folded rail's parts belong to the landscape rail alone: under 1024 px the sections are tabs and the heading
-   and banner show in full. */
-@media (max-width: 1023px) {
-  .gm__side > .gm__rail-mark {
-    display: none;
-  }
-}
-
 
 /* Players → Party stash: a row that opens the stash, like a character's pack. */
 .gm__stash-row {

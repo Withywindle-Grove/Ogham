@@ -213,3 +213,43 @@ body:has(.creation-step__bar--app) .top-row__back {
 .top-row__group:empty {
   display: none;
 }
+
+/* The GM's title in the Menu bar (mpd-7): the campaign's sigil, then its name, the whole one tap that opens "Edit the
+   campaign". Centred as the title is; the name alone is cut with "…", the sigil never shrinks. */
+.top-row__title-tap {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+span.top-row__title-tap {
+  cursor: default;
+}
+
+.top-row__title-tap > .top-row__title {
+  padding-inline: 0;
+}
+
+.top-row__title-sigil {
+  display: inline-flex;
+  flex: none;
+}
+
+/* A retired campaign's mark in the Menu bar's left group, after Notices (mpd-7): the lock and "Retired" side by side, as
+   tall as the group's buttons, rounded as the group is. */
+.top-row__group .retired-mark {
+  flex-direction: row;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+}

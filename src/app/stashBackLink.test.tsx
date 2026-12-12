@@ -6,7 +6,7 @@
 //   pack, where the arrow went.
 //   On a phone the same worded link stands at the top left in ≡'s place, and a tap returns to the pack.
 //   The GM's Party stash (no character) keeps its way back, "‹ Players", in the same back-link part.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -132,7 +132,7 @@ describe('the Party stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Inventory' }));
     await screen.findByRole('region', { name: 'Party stash' });
     const back = screen.getByRole('button', { name: '‹ Players' });

@@ -125,7 +125,7 @@ async function openPlayers(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   // The Magic door waits for the setting and the prepared spells.
   await screen.findByRole('button', { name: "Open Wren’s magic" });
   return user;

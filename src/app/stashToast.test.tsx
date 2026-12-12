@@ -196,7 +196,7 @@ describe('The party stash’s toast (K18e)', () => {
   it('the GM’s view of a character as the player raises none', async () => {
     await stashWorld();
     const user = await openAs(gm);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
     await screen.findByRole('heading', { name: /Wren/ });
     await settle();

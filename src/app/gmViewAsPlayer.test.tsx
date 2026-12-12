@@ -31,6 +31,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { playerOnlyWords, usePlayerOnly, type PlayerOnlyAct } from './playerOnly.tsx';
 import { PlayerViewContext, type PlayerView } from './playerView.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -86,7 +87,7 @@ async function inGmView(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
   await screen.findByRole('region', { name: 'Vitals' });
   await waitFor(() => expect(screen.getByRole('note').getAttribute('aria-label')).toMatch(/^Sam’s view of /));
@@ -256,7 +257,7 @@ describe('the GM’s Cast in the view (C15c; M3h)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: "Open Wren’s magic" }));
     const before = world.tables.events.length;
     await user.click(await screen.findByRole('button', { name: 'Cast Mire lamp' }));

@@ -12,6 +12,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const LONG = 'Ashwin Thistlewood of the Long Stair, called the Lantern-Bearer';
 
@@ -20,7 +21,7 @@ async function openPlayers(page: Page, width: number, height: number, scheme: 'l
   await page.setViewportSize({ width, height });
   await page.goto('/layout.html?as=gm&magic=1&view=long&give=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await expect(page.getByRole('button', { name: 'Open Wren of the Lantern Wardens’ magic' })).toBeVisible();
 }
 

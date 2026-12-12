@@ -29,7 +29,7 @@ async function openPack(page: Page, coin: '1' | 'messy' = '1') {
 async function openPackAsGm(page: Page) {
   await page.goto('/layout.html?as=gm&coin=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await page.getByRole('button', { name: "Open Wren of the Lantern Wardens’ pack" }).click();
   await expect(page.getByRole('region', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
 }

@@ -1,0 +1,174 @@
+// #1169 (T3 of the menu put-away, rulings mpd-1, mpd-2, mpd-3, mpd-5, mpd-7; frames 89-D5 and 89-D6 of
+// docs/design/mockups/december/png/, approved 2026-12-11): the GM's Menu bar and drawer, at a tablet held upright and
+// sideways and a PC, light and dark. Purposes, each a plain sentence:
+//   1. The bar holds ≡ then Notices on the left, the campaign's name in the middle, Messages alone on the right; no menu
+//      column, no tab row, no Log, Reference or ⋯ in the bar, and no heading row under it.
+//   2. ≡ opens the drawer: Sections first (Scene marked, Players with what waits in its words, Rules, Log), Reference
+//      first under As the GM, then Parties; a Sections row changes the section and closes the drawer.
+//   3. Notices says in its name how much waits for the GM, and a tap opens Players.
+//   4. The campaign's name in the bar is the tap that renames it: a 60-character name saved there shows in the bar,
+//      cut with "…", and nothing runs off the page.
+//   5. A retired campaign shows its Retired mark after Notices; its pop-up holds the banner's words and Bring back, and
+//      its name is not a tap.
+//   6. A phone keeps its heading row and its tab bar, with no Menu bar.
+//   Each with the shared checks. Named pictures go to test-results/layout-screens for sitting C.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+
+const SIZES = [
+  { name: 'upright', width: 820, height: 1180 },
+  { name: 'tablet-small', width: 1024, height: 768 },
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'pc', width: 1440, height: 900 },
+] as const;
+const SCHEMES = ['light', 'dark'] as const;
+const CAMPAIGN = 'The Drowned Marches of the Lantern Coast';
+
+// The stand-in files' address serves an invented sigil picture, so the sigil shows as a picture, not a letter.
+const SIGIL = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#5b3a29"/><path d="M12 8h16v22l-8-5-8 5z" fill="#e8d9b5"/></svg>';
+
+async function open(page: Page, { retired = false, sigil = false } = {}) {
+  if (sigil) await page.route('https://files.example/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: SIGIL }));
+  await page.goto(`/layout.html?as=gm${sigil ? '&railSigil=1' : ''}`);
+  if (retired) {
+    await page.getByText('Retired: 1').click();
+    await page.getByRole('button', { name: /The Old Fen Road/ }).click();
+  } else await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+  await expect(bar(page)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const bar = (page: Page) => page.locator('.top-row--menu-bar');
+const drawerOf = (page: Page) => page.locator('.dialog--drawer:not(.dialog--preview)');
+
+for (const size of SIZES) {
+  for (const scheme of SCHEMES) {
+    test.describe(`${size.name} ${size.width}×${size.height}, ${scheme}`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
+
+      test('1. the bar: ≡ and Notices, the campaign, Messages; no column, no tab row, no heading row (89-D5)', async ({ page }) => {
+        await open(page, { sigil: true });
+        await expect(page.locator('.gm__side')).toHaveCount(0);
+        await expect(page.locator('.campaign-heading')).toHaveCount(0);
+        await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toHaveCount(0);
+        const menu = (await bar(page).getByRole('button', { name: 'Menu' }).boundingBox())!;
+        const notices = (await bar(page).getByRole('button', { name: /^Notices/ }).boundingBox())!;
+        const name = bar(page).getByRole('button', { name: `Rename ${CAMPAIGN} and change its sigil` });
+        await expect(name).toHaveText(CAMPAIGN);
+        // The sigil before the name (mpd-7).
+        await expect(name.locator('.top-row__title-sigil img')).toBeVisible();
+        const title = (await name.boundingBox())!;
+        const messages = (await bar(page).getByRole('button', { name: /^Messages/ }).boundingBox())!;
+        expect(menu.x).toBeLessThan(notices.x);
+        expect(notices.x + notices.width).toBeLessThanOrEqual(title.x + 0.5);
+        expect(title.x + title.width).toBeLessThanOrEqual(messages.x + 0.5);
+        expect(title.height).toBeGreaterThanOrEqual(43.5);
+        await expect(bar(page).getByRole('button', { name: 'Log' })).toHaveCount(0);
+        await expect(bar(page).getByRole('button', { name: 'Reference' })).toHaveCount(0);
+        await expect(bar(page).locator('.more-menu__button')).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/mpa3-89-D5-bar-${size.name}-${scheme}.png` });
+      });
+
+      test('2. ≡ opens the drawer: Sections, Scene marked, Log; Reference then Parties as the GM (89-D6)', async ({ page }) => {
+        await open(page);
+        await bar(page).getByRole('button', { name: 'Menu' }).click();
+        const drawer = drawerOf(page);
+        const sections = drawer.getByRole('region', { name: 'Sections' });
+        await expect(sections.getByRole('button')).toHaveText([/^Scene$/, /^Players(, \d+ waiting)?$/, /^Rules$/, /^Log$/]);
+        await expect(sections.getByRole('button', { name: 'Scene' })).toHaveAttribute('aria-current', 'page');
+        expect(await drawer.locator('.nav-drawer__group').first().getAttribute('aria-label')).toBe('Sections');
+        const gm = drawer.getByRole('region', { name: 'As the GM' });
+        await expect(gm.getByRole('button')).toHaveText(['Reference', 'Parties']);
+        await expect(drawer.getByRole('button', { name: /Compan/ })).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/mpa3-89-D6-drawer-${size.name}-${scheme}.png` });
+        await sections.getByRole('button', { name: /^Players/ }).click();
+        await expect(drawer).toBeHidden();
+        await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
+      });
+
+      test('3. Notices names what waits and opens Players', async ({ page }) => {
+        await open(page);
+        const notices = bar(page).getByRole('button', { name: /^Notices/ });
+        await expect(notices).toHaveAccessibleName(/^Notices(, \d+ waiting)?$/);
+        const box = (await notices.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(43.5);
+        expect(box.height).toBeGreaterThanOrEqual(43.5);
+        await notices.click();
+        await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
+      });
+    });
+  }
+}
+
+for (const width of [820, 1180]) {
+  test.describe(`a 60-character name saved from the bar (${width}px)`, () => {
+    test.use({ viewport: { width, height: 820 } });
+
+    test('4. the name in the bar opens Edit the campaign; the long name is cut with "…" and nothing overflows', async ({ page }) => {
+      const long = 'The Lanterns of the Seven Drowned Marches and Their Kin XXXX';
+      expect(long).toHaveLength(60);
+      await open(page);
+      await bar(page).getByRole('button', { name: /^Rename .* and change its sigil$/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Edit the campaign' });
+      await dialog.locator('#campaign-rename').fill(long);
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      const name = bar(page).getByRole('button', { name: `Rename ${long} and change its sigil` });
+      await expect(name).toBeVisible();
+      // At 820 it is cut with "…"; at 1180 it fits whole. Either way it ends before Messages.
+      const cut = await name.locator('.top-row__title').evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+      expect(cut).toBe(width < 1024);
+      const t = (await name.boundingBox())!;
+      const messages = (await bar(page).getByRole('button', { name: /^Messages/ }).boundingBox())!;
+      expect(t.x + t.width).toBeLessThanOrEqual(messages.x + 0.5);
+      await expect(page.getByText('Campaign saved.')).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/mpa3-long-name-${width}.png` });
+    });
+  });
+}
+
+test.describe('a retired campaign (1180×820)', () => {
+  test.use({ viewport: { width: 1180, height: 820 } });
+
+  for (const scheme of SCHEMES) {
+    test(`5. the Retired mark after Notices, its pop-up with the words and Bring back; no rename tap (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, { retired: true });
+      const notices = (await bar(page).getByRole('button', { name: /^Notices/ }).boundingBox())!;
+      const mark = bar(page).getByRole('button', { name: 'Retired campaign: read more' });
+      await expect(mark).toHaveText('Retired');
+      const m = (await mark.boundingBox())!;
+      expect(m.x).toBeGreaterThanOrEqual(notices.x + notices.width - 0.5);
+      expect(m.height).toBeGreaterThanOrEqual(43.5);
+      await expect(bar(page).getByRole('button', { name: /^Rename / })).toHaveCount(0);
+      await expect(page.getByRole('note', { name: 'Retired campaign' })).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/mpa3-retired-1180-${scheme}.png` });
+      await mark.click();
+      const popUp = page.getByRole('dialog', { name: 'Retired campaign' });
+      await expect(popUp.getByText(/Everyone can still read it, but nothing in it can change\./)).toBeVisible();
+      await expect(popUp.getByRole('button', { name: 'Bring back' })).toBeVisible();
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+  }
+});
+
+test.describe('a phone (375×812)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('6. keeps its heading row and its tab bar, with no Menu bar', async ({ page }) => {
+    await page.goto('/layout.html?as=gm');
+    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+    await expect(page.locator('.campaign-heading')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toBeVisible();
+    await expect(bar(page)).toHaveCount(0);
+    expect(await layoutProblems(page)).toEqual([]);
+  });
+});

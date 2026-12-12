@@ -10,39 +10,12 @@ import { registry } from './services.ts';
 import './CampaignHeading.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 
-// The top of a campaign's screens: its sigil and name. The GM taps either to rename the campaign or change its sigil.
-export function CampaignHeading({
-  db,
-  user,
-  campaign,
-  editable,
-  titleClassName,
-  onSaved,
-  onOpenMenu,
-}: {
-  db: Db;
-  user: CurrentUser;
-  campaign: OpenCampaign;
-  editable: boolean;
-  titleClassName: string;
-  /** After the GM saves a new name or sigil. */
-  onSaved?: () => void;
-  /**
-   * The folded rail's sigil (mn-2, ap-17; mockup december/16, frame T13): with this, the sigil is also drawn as a 44 px
-   * button named with the campaign's name that opens the menu. Only the folded landscape rail shows it (GmCampaign.css).
-   */
-  onOpenMenu?: () => void;
-}) {
-  const [heading, setHeading] = useState<{ name: string; sigilAssetId: string | null }>({
-    name: campaign.name,
-    sigilAssetId: null,
-  });
-  const [version, setVersion] = useState(0);
+/** A campaign's sigil and name as last read, read again after a save (`version`) and after an undo from the log. */
+export function useCampaignHeading(db: Db, campaign: OpenCampaign, version = 0): CampaignName {
+  const [heading, setHeading] = useState<CampaignName>({ name: campaign.name, sigilAssetId: null });
   const logVersion = useLogVersion();
-  const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-
   useEffect(() => {
     let current = true;
     loadCampaignHeading(db, campaign.id).then(
@@ -53,6 +26,34 @@ export function CampaignHeading({
       current = false;
     };
   }, [db, campaign.id, version, logVersion]);
+  return heading;
+}
+
+type CampaignName = { name: string; sigilAssetId: string | null };
+
+// The top of a campaign's screens on a phone (and a phone on its side): its sigil and name. The GM taps either to
+// rename the campaign or change its sigil. A tablet and a PC show the name in the Menu bar instead (mpd-1, mpd-7), whose
+// tap opens `EditCampaignDialog`.
+export function CampaignHeading({
+  db,
+  user,
+  campaign,
+  editable,
+  titleClassName,
+  onSaved,
+}: {
+  db: Db;
+  user: CurrentUser;
+  campaign: OpenCampaign;
+  editable: boolean;
+  titleClassName: string;
+  /** After the GM saves a new name or sigil. */
+  onSaved?: () => void;
+}) {
+  const [version, setVersion] = useState(0);
+  const heading = useCampaignHeading(db, campaign, version);
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const sigil = (
     <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} />
@@ -61,17 +62,9 @@ export function CampaignHeading({
     setNotice(null);
     setEditing(true);
   };
-  // The folded rail keeps the sigil (mn-2): a tap opens the menu, where the name, Rename and Change sigil are.
-  const railSigil = onOpenMenu && (
-    <button type="button" className="campaign-heading__rail-sigil" aria-label={`${heading.name}: open the menu`} onClick={onOpenMenu}>
-      <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" />
-    </button>
-  );
 
   if (editing) {
     return (
-      <>
-      {railSigil}
       <EditCampaign
         db={db}
         user={user}
@@ -85,13 +78,11 @@ export function CampaignHeading({
           onSaved?.();
         }}
       />
-      </>
     );
   }
 
   return (
     <>
-      {railSigil}
       <div className="campaign-heading">
         {editable ? (
           <button type="button" className="campaign-heading__sigil" aria-label="Change the campaign sigil" onClick={open}>
@@ -119,6 +110,34 @@ export function CampaignHeading({
   );
 }
 
+/**
+ * "Edit the campaign" in a pop-up (mpd-7): opened by the campaign's name in the GM's Menu bar on a tablet and a PC.
+ * The same form as the phone's heading opens in place; Save closes it and calls `onSaved`, Cancel closes it.
+ */
+export function EditCampaignDialog({
+  db,
+  user,
+  campaign,
+  heading,
+  onClose,
+  onSaved,
+}: {
+  db: Db;
+  user: CurrentUser;
+  campaign: OpenCampaign;
+  heading: CampaignName;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  return (
+    <SheetScope.Provider value>
+      <Dialog label="Edit the campaign" onClose={onClose}>
+        <EditCampaign db={db} user={user} campaignId={campaign.id} heading={heading} onCancel={onClose} onSaved={onSaved} inDialog />
+      </Dialog>
+    </SheetScope.Provider>
+  );
+}
+
 // "Edit the campaign": the name and the sigil, saved together.
 function EditCampaign({
   db,
@@ -127,13 +146,16 @@ function EditCampaign({
   heading,
   onCancel,
   onSaved,
+  inDialog = false,
 }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
-  heading: { name: string; sigilAssetId: string | null };
+  heading: CampaignName;
   onCancel: () => void;
   onSaved: () => void;
+  /** In `EditCampaignDialog`: the pop-up is the frame and names the form, so no panel of its own. */
+  inDialog?: boolean;
 }) {
   const [name, setName] = useState(heading.name);
   const [choice, setChoice] = useState<PortraitChoice>(null);
@@ -169,7 +191,7 @@ function EditCampaign({
   }
 
   return (
-    <form className="gm__panel" aria-label="Edit the campaign" onSubmit={(event) => void save(event)} noValidate>
+    <form className={inDialog ? 'campaign-heading__form' : 'gm__panel'} aria-label="Edit the campaign" onSubmit={(event) => void save(event)} noValidate>
       <div className="field">
         <label className="label" htmlFor="campaign-rename">
           Campaign name

@@ -17,6 +17,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const LONG = 'Lantern Warden of the Long Cinder Roads beyond the Reedmouth Marshes';
 
@@ -147,7 +148,7 @@ for (const size of [
       test('a renamed id another pack still names is a note, and a long id wraps', async ({ page }) => {
         await page.goto('/layout.html?as=gm&magic=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await page.getByRole('button', { name: 'Rules', exact: true }).click();
+        await openTab(page, 'Rules');
         await page.getByLabel('Update River Rules from a new file').setInputFiles({ name: 'river-rules.json', mimeType: 'application/json', buffer: Buffer.from(renamed) });
         const preview = page.getByRole('region', { name: 'Preview' });
         await expect(preview.getByText('Good to know')).toBeVisible();

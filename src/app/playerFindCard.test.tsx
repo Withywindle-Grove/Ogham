@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openTab } from '../testing/playerTabs.ts';
 import { giveFind } from '../modules/expedition/findSend.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -228,7 +229,7 @@ describe('The find card on every other tab (K18c)', () => {
     await findsWorld();
     await send([{ name: 'Bronze ring', qty: 1 }], gm);
     const user = await openAs(gm);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, 'Players');
     await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
     await screen.findByRole('heading', { name: /Wren/ });
     // Long enough for a read of what is new to have come back, had there been one.

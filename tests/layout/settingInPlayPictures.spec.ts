@@ -11,6 +11,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openBarItem } from './playerTabs.ts';
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ });
 
@@ -43,7 +44,7 @@ for (const size of [
     test("the GM's Reference: only what is in play", async ({ page }) => {
       await page.goto('/layout.html?as=gm&supplement=1');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Reference', exact: true }).click();
+      await openBarItem(page, 'Reference');
       await expect(page.getByRole('navigation', { name: 'Panels' }).getByRole('heading', { name: 'From the rules' })).toBeVisible();
       const reference = page.locator('.gm-reference');
       // Each pack in play has its tab; the open panel (beside the list from 600 px) shows Lantern Warden.

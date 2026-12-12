@@ -312,7 +312,7 @@ async function openAsGm(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: "Open Wren’s pack" }));
   expect(await screen.findByRole('region', { name: 'Wren’s pack' })).toBeTruthy();
   return user;

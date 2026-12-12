@@ -247,7 +247,7 @@ describe("the players' weather roll (M5b)", () => {
   it('"Weather rolled by" sits in Table and players of Rules for this campaign, Players by default', async () => {
     const { gm, campaign } = await table();
     const user = await open(gm, 'Scene');
-    await user.click(within(screen.getByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: /^Table and players/ }));
     const rule = within(await screen.findByRole('radiogroup', { name: 'Weather rolled by' }));
     expect(rule.getByRole('radio', { name: /^Players/, checked: true })).toBeTruthy();
@@ -267,7 +267,7 @@ describe("the weather prompt in the GM's view as the player (C15c)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
     await user.click(await screen.findByRole('button', { name: NOTICES }));
     const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
