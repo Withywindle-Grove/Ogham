@@ -28,8 +28,9 @@ export type TurnDistance =
 /** The turn's distance for a group; null for a mode with no `perStep` movement. */
 export function turnDistance(perStep: PerStepMovement | null, members: readonly Traveller[], familiar: boolean): TurnDistance | null {
   if (!perStep) return null;
-  const useFamiliar = familiar && perStep.familiarFormula !== null;
-  const formula = useFamiliar ? perStep.familiarFormula! : perStep.formula;
+  const familiarFormula = familiar ? perStep.familiarFormula : null;
+  const useFamiliar = familiarFormula !== null;
+  const formula = familiarFormula ?? perStep.formula;
   const known = members.filter((m): m is Traveller & { speed: number } => m.speed !== null);
   if (!known.length) return { kind: 'none', words: TURN_DISTANCE_WORDS.noSpeed };
   const slowest = known.reduce((a, b) => (b.speed < a.speed ? b : a));

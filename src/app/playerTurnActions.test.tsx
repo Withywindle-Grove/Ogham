@@ -222,6 +222,33 @@ describe('a split party (story 19)', () => {
   });
 });
 
+describe('a hireling in the marching order (review of #973, Important 1)', () => {
+  // Purpose: a hireling never chooses an action (the database keeps a line for a character only), so a player who
+  // employs one gets a button for each of their characters and none for the hireling, and nobody sees the hireling
+  // listed as "Choosing…".
+  it('gets no button and is not listed in the party this turn', async () => {
+    const order = [
+      { id: wenna, name: 'Wenna', kind: 'pc', ownerUserId: samId },
+      { id: 'brannoc', name: 'Brannoc the porter', kind: 'hireling', ownerUserId: samId },
+      { id: tamsin, name: 'Tamsin', kind: 'pc', ownerUserId: 'ada' },
+      { id: pell, name: 'Pell', kind: 'pc', ownerUserId: samId },
+    ];
+    const { party, actors } = turnPartyOf(order, new Map(), samId, campaign);
+    expect(party.map((p) => p.name)).toEqual(['Wenna', 'Tamsin', 'Pell']);
+    expect(actors.map((a) => a.name)).toEqual(['Wenna', 'Pell']);
+    render(
+      <ToastHost>
+        <PlayerTurnActions db={db()} user={sam()} campaignId={campaign} storeUser={null} actors={actors} party={party} setting={SETTING} placeActivities={PLACE} step="turn 14" placeName={(id) => PLACES[id] ?? null} />
+      </ToastHost>,
+    );
+    await screen.findByRole('button', { name: 'Pell: What do you do?' });
+    expect(screen.queryByRole('button', { name: /Brannoc/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Wenna: What do you do?' }));
+    const others = await screen.findByRole('region', { name: 'The party this turn' });
+    expect(within(others).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['TamsinChoosing…', 'PellChoosing…']);
+  });
+});
+
 describe("the players' turn and weather tiles (82-13 C)", () => {
   const facts = (icon?: 'clear') => [weatherFact({ kind: 'in', result: 'Drizzle', line: null, ...(icon ? { icon } : {}) })!];
   const view = (icon?: 'clear') => ({ time: { label: 'Dungeon', figure: 'Turn 14' }, facts: facts(icon), onOpen: () => undefined, claim: () => undefined });
