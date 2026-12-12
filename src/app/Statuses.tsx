@@ -126,7 +126,8 @@ async function loadCasters(
 /**
  * The campaign's statuses as this person may see them (a player's device never gets secret timers). `stored`: a
  * player's own Scene on the campaign store (perf P3a) gives the statuses and the clock read there (null: its first
- * read is still out, so nothing is read yet), and the casters' party and names (perf P3d, #738); the campaign's
+ * read is still out, so nothing is read yet), and the casters' party and names (perf P3d, #738); the GM's own Scene
+ * gives the same from his Scene's slice, with the secret timers (ST3c, #1203); the campaign's
  * settings and setting rules stay outside the store (pa-9) and are read here as before.
  */
 export function useStatusBook(
@@ -134,7 +135,7 @@ export function useStatusBook(
   user: CurrentUser,
   campaignId: string,
   refresh: number,
-  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null }; party?: WentCharacter[]; names?: ReadonlyMap<string, string> } | null,
+  stored?: { statuses: CharacterStatus[]; scene: { clock: { seconds: number } | null }; party?: WentCharacter[]; names?: ReadonlyMap<string, string>; secrets?: Map<string, StatusSecret> } | null,
 ): { book: StatusBook | null | 'error'; reload: () => void } {
   const [book, setBook] = useState<StatusBook | null | 'error'>(null);
   const [version, setVersion] = useState(0);
@@ -145,6 +146,8 @@ export function useStatusBook(
   const storeUnread = stored === null;
   const storedParty = stored?.party;
   const storedNames = stored?.names;
+  // The GM's Scene's slice (ST3c, #1203) gives the secret timers too.
+  const storedSecrets = stored?.secrets;
   const onStore = stored !== undefined;
   // On the store (review S2 of the device copy loop): the settings and setting rules, which stay outside it (pa-9), are
   // read beside the book, again with each value of the store as before, and the book is drawn from the last read of
@@ -163,7 +166,7 @@ export function useStatusBook(
     let current = true;
     void Promise.all([
       storedStatuses ?? loadStatuses(db, campaignId),
-      gm ? loadStatusSecrets(db, campaignId) : Promise.resolve(new Map<string, StatusSecret>()),
+      gm ? (storedSecrets ?? loadStatusSecrets(db, campaignId)) : Promise.resolve(new Map<string, StatusSecret>()),
       storedNow ?? loadClockNow(db, campaignId),
       aside ? aside.settings : loadCampaignSettings(db, campaignId),
       aside ? aside.setting : loadCampaignSetting(db, user.id, campaignId),
@@ -188,7 +191,7 @@ export function useStatusBook(
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, onStore, aside]);
+  }, [db, user.id, campaignId, gm, refresh, version, storedStatuses, storedNow, storeUnread, storedParty, storedNames, storedSecrets, onStore, aside]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { book, reload };
 }

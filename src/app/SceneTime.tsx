@@ -26,7 +26,7 @@ import { STORED_SEPARATOR } from '../core/storedWords.ts';
 import { possessive } from '../core/nameWords.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
-import { runAnswered } from '../core/ownWrites.ts';
+import { onOwnWrite, runAnswered } from '../core/ownWrites.ts';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
@@ -57,7 +57,6 @@ import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/
 import {
   addReminder,
   editReminder,
-  loadRecharging,
   loadCheckResults,
   loadCheckReveals,
   loadReminders,
@@ -105,14 +104,13 @@ import {
   latestClockMove,
   clockKey,
   dayStartsAfter,
-  loadRecentPlaces,
   loadScene,
-  loadStartPlace,
   loadWhoWent,
   noteLine,
   PLACE_NAME_MAX,
   passDowntime,
   restRefills,
+  whoWentOf,
   resumedMidDungeon,
   seasonNotNow,
   setTime,
@@ -148,12 +146,12 @@ import { ACTIVE_NIGHT, afterFlip, flipToastWords, OUT_DAY, runsNow, switchesLine
 import { statusWordsOf } from './Statuses.tsx';
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
-import { clockMovedOf, type GmCard } from '../modules/expedition/sceneForGm.ts';
+import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/sceneForGm.ts';
 import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, ranOutLine, setTime as correctTime, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaMethod, departAreaName, departMethodOf, departModeOf, departSetByLine, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, partyInSettlement, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaMethod, departAreaName, departMethodOf, departModeOf, departSetByLine, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
@@ -171,13 +169,14 @@ import { readsNightResults, stepPlan, type AdvanceStep, type StepScene } from '.
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch } from '../ui/parts.tsx';
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
-import { loadLastShownPlaces, loadPackPlaceEntry, loadPackPlaces, loadRecentPlaceRows, loadRegionNow, type Place } from '../modules/expedition/placePlay.ts';
-import { loadLastPlaces } from '../modules/expedition/townPlaces.ts';
+import { loadLastShownPlaces, loadPackPlaceEntry, loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
 import { blocksOfRead, chainAfterRead, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
 import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
+import { loadRecharging } from '../modules/expedition/recharging.ts';
+import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
 import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
@@ -281,6 +280,12 @@ export function SceneTime({
   const retryGmScene = fromGm.retry;
   // The card, the checks and the encounter read from the same slice (ST3b, #1202); null until its first answer.
   const gmCard = gmValue?.card ?? null;
+  // The place, the travel, the rest and the camp read from the same slice too (ST3c, #1203); null until its first
+  // answer. The parts both Scenes read come turned as the players' store turns them (`sliceTime`, below).
+  const gmPlace = gmValue?.place ?? null;
+  const gmTime = gmPlace?.time ?? null;
+  // The players' store's time part on a player's own Scene, the GM's slice's on his own (each null until read).
+  const sliceTime = storeTime ?? gmTime;
   // The GM's place page holds the screen's accent (Move on): the main advance is then plain (5b).
   const accentHeld = useAccentHeld();
   const waitingAccent = useWaitingAccentItem();
@@ -485,7 +490,7 @@ export function SceneTime({
   const [rollFor, setRollFor] = useState<CardLine | null>(null);
   const [recharging, setRecharging] = useState<{ line: CardLine; item: RechargeItem } | null>(null);
   const [ownReminders, setReminders] = useState<Reminder[] | null>([]);
-  const reminders = storeTime ? storeTime.reminders : ownReminders;
+  const reminders = sliceTime ? sliceTime.reminders : ownReminders;
   const [rechargeItems, setRechargeItems] = useState<RechargeItem[]>([]);
   // Encounter tables, full screen (M5b step g3, B2): which opened them (a hit, or Explore's row), and the GM's pins
   // for this session (null until read).
@@ -494,21 +499,24 @@ export function SceneTime({
   // Everyone's lit lights (M5 step 7), named with their characters: they burn on the clock (the database burns them
   // out as it moves); the engine says which warn or burn out on an advance, and what Set time… runs out.
   const [ownLights, setLights] = useState<Awaited<ReturnType<typeof loadPartyLights>>>([]);
-  const lights = storeTime ? storeTime.lights : ownLights;
+  const lights = sliceTime ? sliceTime.lights : ownLights;
   // The party's groups in play (DG14): with a split, each group gets its own wandering checks on the same schedule.
   const [groupNumbers, setGroupNumbers] = useState<number[]>([1]);
   // Statuses and rest (M5 step 9): the statuses on now (their timers on the hour track and in Set time…'s line), who
   // is in play (names, and a player's own characters for Rest this turn), and everyone's rest choices.
   // On the store (perf P3a) it reads again with each answer, not with the log.
-  const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : logVersion + version, onStore ? storeTime : undefined);
+  // The GM's own Scene (ST3c, #1203): from his Scene's slice, with the secret timers; null until its first answer.
+  const statusStored = onStore ? storeTime : gmOnStore ? (gmTime && gmPlace ? { ...gmTime, secrets: gmPlace.statusSecrets } : null) : undefined;
+  // On it, a command of the Scene's own reads the slice again (`version`, below), and the book reads with its answer.
+  const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : gmOnStore ? 0 : logVersion + version, statusStored);
   const [ownMarchers, setMarchers] = useState<Marcher[]>([]);
-  const marchers = storeTime ? storeTime.marchers : ownMarchers;
+  const marchers = sliceTime ? sliceTime.marchers : ownMarchers;
   const [ownRests, setRests] = useState<CharacterRest[]>([]);
-  const rests = storeTime ? storeTime.rests : ownRests;
+  const rests = sliceTime ? sliceTime.rests : ownRests;
   const [restAbout, setRestAbout] = useState(false);
   // The rest flow (B5): which group each character is in (one flow per group), and the GM's Minimise on this device.
   const [ownMembers, setMembers] = useState<GroupOf | null>(null);
-  const members = storeTime ? storeTime.members : ownMembers;
+  const members = sliceTime ? sliceTime.members : ownMembers;
   const [restMinimised, setRestMinimised] = useSticky<boolean>(sticky('restMinimised'), false);
   // The rest panel as a sheet (S8b; T2: a row's Answer… opens it), by the group it answers for.
   const [restSheet, setRestSheet] = useState<number | null>(null);
@@ -517,7 +525,9 @@ export function SceneTime({
   const busy = useRef(false);
   // Today's weather (M5b; ruled 2026-10-30, D1, S2-1, A8–A12): the players' card, folding away (the Weather fact keeps it, S15);
   // the GM's is the Weather fact and its sheet (S10, T6), opened by the fact or by "Weather: to roll" in Waiting for you.
-  const weather = useWeather(db, user, campaign.id, version, onStore ? storeTime : undefined);
+  // The GM's own Scene (ST3c, #1203): the scene, the weather and its people from his Scene's slice, once per answer.
+  const gmWeather = useMemo(() => (gmTime && gmPlace ? { scene: gmTime.scene, weather: gmTime.weather, people: gmPlace.weatherPeople } : null), [gmTime, gmPlace]);
+  const weather = useWeather(db, user, campaign.id, gmOnStore ? 0 : version, onStore ? storeTime : gmOnStore ? gmWeather : undefined);
   const weatherFold = useWeatherFold(weather.view);
   const [weatherOpen, setWeatherOpen] = useState(false);
   // The calls to adventure and rumours sent to this player (P7; page 40): read again with the log, last in the slot;
@@ -626,29 +636,26 @@ export function SceneTime({
       current = false;
     };
   }, [db, gm, compact, campaign.id, expeditionId, logVersion, version, readAs, onStore]);
-  // Where? (DG1), the GM's alone: recent places between expeditions, and where the one under way started.
-  useEffect(() => {
-    if (!gm || compact) return;
-    let current = true;
-    if (expeditionId) void loadStartPlace(db, expeditionId).then((found) => current && setStartPlaceOf({ trip: expeditionId, place: found }));
-    else void loadRecentPlaces(db, campaign.id).then((found) => current && setRecent(found));
-    if (!expeditionId) void loadRecentPlaceRows(db, campaign.id).then((found) => current && setRecentRows(found));
-    void (expeditionId ? loadRegionNow(db, campaign.id, expeditionId) : Promise.resolve(null)).then((found) => current && setRegionNow(found));
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, expeditionId, logVersion, version]);
-  // fno-1: the town screen's own read of where each group is between expeditions; unreadable reads as not in one.
-  // Read when the expedition ends or starts (or the scene reloads), not on every log line: between expeditions no
-  // group can move (a move needs an open expedition), so the answer changes only with the expedition.
-  useEffect(() => {
-    if (!gm || compact || expeditionId) return;
-    let current = true;
-    void loadLastPlaces(db, campaign.id).then((found) => current && setInSettlement(partyInSettlement([...(found?.values() ?? [])])));
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, expeditionId, version]);
+  // Where? (DG1), the GM's alone: recent places between expeditions, and where the one under way started; and fno-1,
+  // whether the party stands in a settlement between expeditions (the town's last places; unreadable reads as not in
+  // one). From the GM's Scene's slice (ST3c, #1203), with the recharging items and the groups in play: set while
+  // rendering, as React's docs adjust state when other state changes (no effect). Each answer, and each change of
+  // expedition, is applied once; Start's tap sets where it started at once meanwhile. Where it started and the region
+  // are taken only from an answer that read this expedition as under way (an older answer would read none).
+  const [placeSliceSeen, setPlaceSliceSeen] = useState<{ place: GmPlace; trip: string | null } | null>(null);
+  if (gmOnStore && gmPlace && (placeSliceSeen?.place !== gmPlace || placeSliceSeen.trip !== expeditionId)) {
+    setPlaceSliceSeen({ place: gmPlace, trip: expeditionId });
+    const thisTrip = expeditionId !== null && gmPlace.trip === expeditionId;
+    if (thisTrip) setStartPlaceOf({ trip: expeditionId, place: gmPlace.startPlace });
+    if (!expeditionId) {
+      setRecent(gmPlace.recentPlaces);
+      setRecentRows(gmPlace.recentRows);
+      setInSettlement(gmPlace.inSettlement);
+    }
+    setRegionNow(thisTrip ? gmPlace.regionNow : null);
+    setRechargeItems(gmPlace.recharging);
+    if (gmPlace.time) setGroupNumbers(groupsOf(gmPlace.time.members, gmPlace.time.marchers.map((m) => m.id)).map((g) => g.number));
+  }
   useEffect(() => {
     if (!gm || compact || !wherePicked || packPlaces) return;
     let current = true;
@@ -661,42 +668,54 @@ export function SceneTime({
   // one unit of the ways leaving the party's place (`stepUnitHere`), read with the GM's Move on read; a turn until it
   // lands, where the ways give none or disagree, and on a player's device (which reads no route).
   const pointToPointNow = scene !== null && scene !== 'error' && isPointToPoint(scene.expedition?.mode);
-  // Each read is stamped with the expedition and the reads it answers (`logVersion`, `version`): until the newest has
-  // landed (on start, after a Move on) the band's step holds, as st-11's hold does, so no tap steps by an old unit.
-  const [unitRead, setUnitRead] = useState<{ expeditionId: string; unit: string | undefined; logVersion: number; version: number } | null>(null);
+  // From the GM's Scene's slice (ST3c, #1203): Move on's campaign rows (the visits, their places, the way states) come
+  // with each answer; the read runs again only when they change (or the setting rules are read afresh), its pack reads
+  // its own (pa-9). Each read is stamped with the expedition and the rows it answers: until the newest has landed (on
+  // start, after a Move on) the band's step holds, as st-11's hold does, so no tap steps by an old unit. After a command
+  // of this Scene's own (each raise of `version`), it holds too until the slice has answered a read sent after it.
+  const moveOnFrom = gmPlace?.moveOnFrom ?? null;
+  const moveOnKey = useMemo(() => (moveOnFrom ? JSON.stringify([moveOnFrom.visits.map((v) => [v.id, v.place_id]), moveOnFrom.wayStates]) : null), [moveOnFrom]);
+  const [moveOnRows, setMoveOnRows] = useState<{ key: string; from: MoveOnFrom } | null>(null);
+  if (moveOnFrom && moveOnKey !== null && moveOnRows?.key !== moveOnKey) setMoveOnRows({ key: moveOnKey, from: moveOnFrom });
+  const [unitRead, setUnitRead] = useState<{ expeditionId: string; unit: string | undefined; key: string } | null>(null);
   useEffect(() => {
-    if (!gm || compact || !expeditionId || !pointToPointNow) return;
+    if (!gmOnStore || !expeditionId || !pointToPointNow || !moveOnRows) return;
     let current = true;
-    void loadMoveOn(db, campaign.id, expeditionId).then((read) => current && setUnitRead({ expeditionId, unit: read ? stepUnitHere(read) : undefined, logVersion, version }));
+    const { key, from } = moveOnRows;
+    void loadMoveOn(db, campaign.id, expeditionId, from).then((read) => current && setUnitRead({ expeditionId, unit: read ? stepUnitHere(read) : undefined, key }));
     return () => {
       current = false;
     };
-  }, [db, gm, compact, campaign.id, expeditionId, pointToPointNow, logVersion, version]);
-  const unitHeld = gm && !compact && pointToPointNow && !(unitRead?.expeditionId === expeditionId && unitRead.logVersion === logVersion && unitRead.version === version);
+  }, [db, gmOnStore, campaign.id, expeditionId, pointToPointNow, moveOnRows, setting]);
+  const [stepMark, setStepMark] = useState<{ version: number; after: number }>({ version: 0, after: 0 });
+  if (gmOnStore && stepMark.version !== version) setStepMark({ version, after: gmSceneReads(db, user.id, campaign.id).sent });
+  const unitHeld = gmOnStore && pointToPointNow && (!(unitRead?.expeditionId === expeditionId && unitRead.key === moveOnRows?.key) || gmAnswered <= stepMark.after);
   // Whether an escape roll is asked: from the GM's Scene's slice (ST3b, #1202), below.
   // C5's "N waiting, Players ›" line went with the band (st-1, plan dec-9-the-whole-scene S1): the Players tab says it.
   // The top-row Procedure button went at the M5 gate (B5, B14): the procedure opens from the strip's mode and turn.
   useEffect(() => () => onTopActions?.(null), [onTopActions]);
   // The compact strip between expeditions shows nothing, so it reads nothing more than the scene.
   const idle = compact && !underWay;
+  // On the players' store or the GM's Scene's slice (ST3c, #1203), these come with each answer: no read of their own.
+  const ownReads = !idle && !onStore && !gmOnStore;
   useEffect(() => {
-    if (idle || onStore) return;
+    if (!ownReads) return;
     let current = true;
     void loadReminders(db, campaign.id).then((found) => current && setReminders(found));
     return () => {
       current = false;
     };
-  }, [db, idle, onStore, campaign.id, logVersion, version]);
+  }, [db, ownReads, campaign.id, logVersion, version]);
   useEffect(() => {
-    if (idle || onStore) return;
+    if (!ownReads) return;
     let current = true;
     void loadPartyLights(db, campaign.id).then((found) => current && setLights(found));
     return () => {
       current = false;
     };
-  }, [db, idle, onStore, campaign.id, logVersion, version]);
+  }, [db, ownReads, campaign.id, logVersion, version]);
   useEffect(() => {
-    if (idle || onStore) return;
+    if (!ownReads) return;
     let current = true;
     void Promise.all([loadGroupMembers(db, campaign.id), loadMarchers(db, campaign.id)]).then(([members, marchers]) => {
       if (!current || !members || !marchers) return;
@@ -706,9 +725,9 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, gm, idle, onStore, campaign.id, logVersion, version]);
+  }, [db, gm, ownReads, campaign.id, logVersion, version]);
   useEffect(() => {
-    if (idle || onStore) return;
+    if (!ownReads) return;
     let current = true;
     void Promise.all([loadMarchers(db, campaign.id), loadRests(db, campaign.id)]).then(([found, chosen]) => {
       if (!current) return;
@@ -718,15 +737,15 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, idle, onStore, campaign.id, logVersion, version]);
+  }, [db, ownReads, campaign.id, logVersion, version]);
   useEffect(() => {
-    if (!gm || idle) return;
+    if (!gm || idle || gmOnStore) return;
     let current = true;
     void loadRecharging(db, campaign.id).then((found) => current && setRechargeItems(found));
     return () => {
       current = false;
     };
-  }, [db, gm, idle, campaign.id, logVersion, version]);
+  }, [db, gm, idle, gmOnStore, campaign.id, logVersion, version]);
   // The pins: from the GM's Scene's slice (ST3b, #1202), below.
   // Encounter waiting (M5b step 2, D11): the cards queued by hits on this expedition, newest first (the GM's alone).
   const [waiting, setWaiting] = useState<EncounterCard[] | null>([]);
@@ -760,12 +779,13 @@ export function SceneTime({
   const [ownOpenCamps, setOpenCamps] = useState<Awaited<ReturnType<typeof loadOpenCamps>>>([]);
   const [ownTravelRows, setTravelRows] = useState<Awaited<ReturnType<typeof loadTravelGroups>>>(null);
   // On the store (perf P3a): the expedition's camps not applied yet, picked once per answer.
-  const storeCamps = storeTime?.camps;
+  // The GM's own Scene: the same from his Scene's slice (ST3c, #1203).
+  const storeCamps = sliceTime?.camps;
   const storeOpenCamps = useMemo(() => (storeCamps ? openCampsIn(storeCamps) : null), [storeCamps]);
   const openCamps = storeOpenCamps ?? ownOpenCamps;
-  const travelRows = storeTime ? storeTime.travel : ownTravelRows;
+  const travelRows = sliceTime ? sliceTime.travel : ownTravelRows;
   useEffect(() => {
-    if (!expeditionId || onStore) return;
+    if (!expeditionId || onStore || gmOnStore) return;
     let current = true;
     void Promise.all([loadOpenCamps(db, campaign.id, expeditionId), loadTravelGroups(db, campaign.id, expeditionId)]).then(([camps, rows]) => {
       if (!current) return;
@@ -775,7 +795,7 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, expeditionId, onStore, logVersion, version]);
+  }, [db, campaign.id, expeditionId, onStore, gmOnStore, logVersion, version]);
   // A row's one-line description at every level (B2): its note, or the stat block's description it names.
   const statBlockLines = useMemo(() => {
     const map = new Map<string, string>();
@@ -844,9 +864,14 @@ export function SceneTime({
       current = false;
     };
   }, [db, campaign.id, onStore, gmOnStore, logVersion, version]);
+  // A command of this device made outside the Scene's own taps (the travel card's Move…, a light, a status) reads the
+  // slice at once too (ST3c, #1203), as the Scene's own reads did on its answer, not only at the tick's settle. One of
+  // the Scene's own raises `version` in the same draw (runAnswered), so the two make one read.
+  const [ownWrites, setOwnWrites] = useState(0);
+  useEffect(() => (gmOnStore ? onOwnWrite(() => setOwnWrites((n) => n + 1)) : undefined), [gmOnStore]);
   useEffect(() => {
-    if (gmOnStore && version > 0) retryGmScene();
-  }, [gmOnStore, version, retryGmScene]);
+    if (gmOnStore && version + ownWrites > 0) retryGmScene();
+  }, [gmOnStore, version, ownWrites, retryGmScene]);
   // The campaign's settings stay outside the store (pa-9); on it they read again with each of its answers, not the log.
   const settingsKey = onStore ? storeTime : logVersion;
   useEffect(() => {
@@ -2787,6 +2812,7 @@ export function SceneTime({
                 expedition={endShown}
                 setting={setting}
                 clockNow={clock?.seconds ?? null}
+                whoWentRows={gmOnStore ? (gmPlace?.whoWent ?? null) : undefined}
                 act={act}
                 // Without a provider (no panel anywhere) nothing else claims the accent while the card is up.
                 accent={waitingAccent === undefined ? owner !== 'session' : accentOn(endId)}
@@ -3715,6 +3741,7 @@ function EndSummary({
   expedition,
   setting,
   clockNow,
+  whoWentRows,
   act,
   accent,
   onUndo,
@@ -3729,6 +3756,11 @@ function EndSummary({
   setting: CampaignSetting | null;
   /** The campaign clock, for the rows' bonus hit points (#716; `bonusHpNow`); null keeps a timed bonus. */
   clockNow: number | null;
+  /**
+   * The GM's own Scene (ST3c, #1203): who went on the newest expedition, from his Scene's slice (null until its first
+   * answer). Not given (the compact strip): its own read.
+   */
+  whoWentRows?: readonly Record<string, unknown>[] | null;
   act: <I, T, O>(command: Command<I, T, O>, input: I) => Promise<O | null>;
   /** The item holds the page's accent (Full rest, then Done). */
   accent: boolean;
@@ -3741,7 +3773,9 @@ function EndSummary({
 }) {
   const logVersion = useLogVersion();
   const [rested, setRested] = useState(expedition.summary?.fullRest === true);
-  const [went, setWent] = useState<WentCharacter[] | null>(null);
+  const [ownWent, setWent] = useState<WentCharacter[] | null>(null);
+  const slicedWent = useMemo(() => (whoWentRows ? whoWentOf(expedition.whoWent, whoWentRows) : null), [whoWentRows, expedition.whoWent]);
+  const went = whoWentRows === undefined ? ownWent : slicedWent;
   // The rest prompt's characters while it is open (dec-8 piece D).
   const [asking, setAsking] = useState<Rester[] | null>(null);
   // Who the rest prompt left out (on ✕), named in the full rest's line (mm-8).
@@ -3751,12 +3785,13 @@ function EndSummary({
   const show = useToast();
 
   useEffect(() => {
+    if (whoWentRows !== undefined) return;
     let current = true;
     void loadWhoWent(db, expedition.whoWent).then((found) => current && setWent(found ?? []));
     return () => {
       current = false;
     };
-  }, [db, expedition.whoWent, logVersion]);
+  }, [db, expedition.whoWent, whoWentRows, logVersion]);
 
   const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.data ?? null) : null);
 

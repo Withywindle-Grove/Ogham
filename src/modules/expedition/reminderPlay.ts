@@ -166,16 +166,6 @@ export async function loadRevealedWords(db: Db, campaignId: string): Promise<Rev
   return error ? null : (data ?? []).map((row) => ({ id: row.id, words: row.words, shownAt: row.shown_at }));
 }
 
-/** Every item line that recharges on a timer (the GM reads them all): its id, name and its own `recharge`. */
-export async function loadRecharging(db: Db, campaignId: string): Promise<{ lineId: string; name: string; recharge: unknown; line: Record<string, unknown> }[]> {
-  const { data, error } = await db.from('inventory_lines').select('*').eq('campaign_id', campaignId);
-  if (error) return [];
-  return ((data ?? []) as Record<string, unknown>[]).flatMap((row) => {
-    const item = isRecord(row.item_data) ? row.item_data : {};
-    return isRecord(item.recharge) ? [{ lineId: String(row.id), name: String(row.name ?? ''), recharge: item.recharge, line: row }] : [];
-  });
-}
-
 // Commands ---------------------------------------------------------------------------------------------------------
 
 type CampaignTarget = { campaignId: string };

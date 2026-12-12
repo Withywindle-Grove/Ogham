@@ -18,7 +18,7 @@ import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 import { doorLetsThrough, doorStateOf, loadDoorStates } from './doors.ts';
-import { asRevealed, loadKeysHeld, loadWayReveals, loadWayStates, type KeyHeld } from './wayStates.ts';
+import { asRevealed, loadKeysHeld, loadWayReveals, loadWayStates, moveOnStart, wayStatesOf, type KeyHeld, type MoveOnFrom } from './wayStates.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
 export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
@@ -261,14 +261,11 @@ async function shownToGroups(db: Db, campaignId: string, placeIds: readonly stri
  * place's pack, and each far end's name, number, campaign place and whether it was shown. Null when the party is at
  * no pack place, or when something can't be read.
  */
-export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string): Promise<MoveOnRead | null> {
-  const visits = await db.from('group_places').select('group_number, place_id, created_at').eq('campaign_id', campaignId).eq('expedition_id', expeditionId).eq('undone', false).eq('moved_on', false).order('group_number').order('created_at', { ascending: false });
-  if (visits.error) return null;
+export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom): Promise<MoveOnRead | null> {
+  const start = await moveOnStart(db, campaignId, expeditionId, from);
+  if (!start) return null;
+  const { visits, herePlace } = start;
   const groups = new Set((visits.data ?? []).map((v) => Number(v.group_number)));
-  const first = (visits.data ?? [])[0];
-  if (!first?.place_id) return null;
-  const herePlace = await db.from('places').select('id, name, pack_id, pack_entry_id').eq('id', String(first.place_id)).maybeSingle();
-  if (herePlace.error || !herePlace.data?.pack_id || !herePlace.data.pack_entry_id) return null;
   const packId = String(herePlace.data.pack_id);
   const herePlaceId = String(herePlace.data.id);
   // The groups whose current place is this one (each group's newest visit not moved on).
@@ -290,7 +287,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     readEntries(db, { packIds: [packId], kinds: ['route'] }),
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
-    loadWayStates(db, campaignId, packId), loadDoorStates(db, campaignId, packId), loadWayReveals(db, campaignId, packId),
+    from ? wayStatesOf(from.wayStates.filter((w) => w.pack_id === packId)) : loadWayStates(db, campaignId, packId), loadDoorStates(db, campaignId, packId), loadWayReveals(db, campaignId, packId),
   ]);
   let hereRow = firstHere;
   const whole = rowsOf(routeRead);
