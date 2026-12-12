@@ -27,8 +27,6 @@ const SENT = 'Strongbox: sent. Open it';
 
 async function open(page: Page, scheme: 'light' | 'dark', who: 'gm' | 'player', b15: '' | 'sent' | 'shown') {
   await page.emulateMedia({ colorScheme: scheme });
-  // The campaign menu folded to its rail, as stored (mn-1), as the place page's other checks open it.
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=${who}&placePage=wreck&session=running${b15 ? `&b15=${b15}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
 }

@@ -25,7 +25,6 @@ async function expectTaps(scope: Locator) {
 }
 
 async function openGmSpot(page: Page, larger = false) {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await refuseFiles(page);
   await page.goto('/layout.html?as=gm&placePage=spot&session=running&picture=1');

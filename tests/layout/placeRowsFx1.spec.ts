@@ -28,7 +28,6 @@ const SIZES = [
 
 async function open(page: Page, scheme: 'light' | 'dark', fx1 = '1', larger = false) {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&details=1&fx1=${fx1}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();

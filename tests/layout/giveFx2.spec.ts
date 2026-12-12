@@ -23,7 +23,6 @@ const LONG = 'Strongbox of the Drowned Wardens of Saltwick';
 
 async function open(page: Page, scheme: 'light' | 'dark', messy = false) {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&sf8=sent${messy ? '&fx2=messy' : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.getByRole('button', { name: 'Bronze ring: sent. Open it' })).toBeVisible();

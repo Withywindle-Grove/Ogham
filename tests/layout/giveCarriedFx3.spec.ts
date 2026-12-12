@@ -23,7 +23,6 @@ const LANTERN = 'Lantern of the Drowned: give its things';
 
 async function open(page: Page, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto('/layout.html?as=gm&placePage=wreck&session=running&carries=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.person-carries')).toBeVisible();

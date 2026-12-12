@@ -17,8 +17,6 @@ import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, asks: '1' | 'long', larger = false) {
-  // mn-1: the campaign menu folded to its rail, as the stored choice says (as waitingPanel.spec.ts).
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running&asks=${asks}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
