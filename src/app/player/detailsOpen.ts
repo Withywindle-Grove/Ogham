@@ -1,5 +1,5 @@
 // Whether Details was left open on the Player tab, for each character, on this device (euf-1, ruled 2026-11-19: "B:
-// heading, remembered"), in the shape of the folded menu's setting (`src/ui/navCollapsed.ts`). Device state only: not a
+// heading, remembered"), as the Scene top's fold is (`src/app/sceneTopOpen.ts`). Device state only: not a
 // command, not an event, never sent anywhere. Folded is the default: the device keeps the ids of the characters whose
 // Details was left open, and a character not kept (or no id, or storage missing, blocked or holding something else)
 // starts folded.

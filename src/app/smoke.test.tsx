@@ -46,8 +46,6 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.removeItem('grimoire.lastPlace');
   localStorage.removeItem('grimoire.packOpen');
-  // The menu's fold starts at its default (folded, mn-1) in every test, whatever the one before chose.
-  localStorage.removeItem('grimoire.navCollapsed');
   window.history.replaceState(null, '', '/');
 });
 
