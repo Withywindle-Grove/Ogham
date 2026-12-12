@@ -38,7 +38,7 @@ describe('a rest naming a condition the setting lacks, in the stand-in', () => {
 
   // Purpose (driver's rule, 12 Dec): a rest naming an old id two conditions both claim (one of them secret) is
   // refused, and nothing is put on; by name is only for an id nothing in the setting claims.
-  it.fails('a rest naming an old id two conditions both claim is refused', async () => {
+  it('a rest naming an old id two conditions both claim is refused', async () => {
     const { add, world } = table();
     world.tables.library_entries.push(
       { id: 'entry-chill', pack_id: 'pack-fen', kind: 'condition', pack_entry_id: 'bog-chill', name: 'Bog chill', data: { id: 'bog-chill', name: 'Bog chill', replaces: ['bog-cold'] } },

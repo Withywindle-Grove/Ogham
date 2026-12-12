@@ -19,7 +19,8 @@
 //   - A secret name with no name for players is refused, never shown as the truth.
 //   - A condition with no secret part is put on exactly as before.
 //   - Push on puts a condition id the setting doesn't hold on by its name alone, with no condition id (Francis, 12 Dec:
-//     "add it by name"); a known one, or a secret one by an old id, goes on as putting it on does.
+//     "add it by name"); a known one, or a secret one by an old id, goes on as putting it on does; an old id two
+//     conditions claim is refused (driver's rule, 12 Dec).
 //   - A patch naming a secret condition by an old id (its `replaces`) is the GM's; an id a plain condition still has,
 //     or an old id two conditions claim, leaves a patch the players'.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -590,13 +591,13 @@ describe('a patch naming a secret condition by an old id is the GM’s (review o
 
   // Purpose (driver's rule, 12 Dec: a GM-only fact never reaches a player): Push on naming an old id two secret
   // conditions both claim is refused, and nothing is put on; by name is only for an id nothing in the setting claims.
-  it.fails('a Push on naming an old id two secret conditions both claim is refused, and nothing is put on', async () => {
+  it('a Push on naming an old id two secret conditions both claim is refused, and nothing is put on', async () => {
     expect((await pushOnBy('marsh-ague', 'Marsh ague')).ok).toBe(false);
     expect(await named('Marsh ague')).toEqual([]);
   });
 
   // Purpose (as above): an old id one secret and one plain condition both claim is refused too, and nothing is put on.
-  it.fails('a Push on naming an old id a secret and a plain condition both claim is refused, and nothing is put on', async () => {
+  it('a Push on naming an old id a secret and a plain condition both claim is refused, and nothing is put on', async () => {
     // Reed wrack, a plain condition, now claims Bog chill's old id too.
     const REED_WRACK = { id: 'reed-wrack', name: 'Reed wrack', replaces: ['bog-cold'] };
     const conditions = [

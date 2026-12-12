@@ -10,8 +10,10 @@
 --     public.add_status             replaces the newest (20261212130000_kpg_patch_old_id.sql), same 16 arguments: with
 --                                   `source` 'rest', a condition id that finds no entry in the campaign's setting rules
 --                                   (private.condition_whole_in, `replaces` included) is dropped and the status is put
---                                   on by its name. An id that finds no entry, even through `replaces`, is no secret
---                                   condition this database knows, so the row holds nothing players may not read.
+--                                   on by its name. An id no condition has or lists in its `replaces` is no secret
+--                                   condition this database knows, so the row holds nothing players may not read. An
+--                                   id some condition claims that still finds no one entry (an old id two conditions
+--                                   claim) is refused, whether or not either is secret (driver's rule, 12 Dec 2026).
 --                                   Unchanged: a status from the conditions (`source` 'condition', the GM's + Status)
 --                                   with such an id is still refused; an id that finds a secret condition, by its id
 --                                   or an old one, is still put on as that secret (name hidden, no id on the row).
@@ -19,7 +21,8 @@
 -- stored row.
 
 -- builds on: public.add_status from 20261212130000_kpg_patch_old_id.sql
--- As there, plus: a rest naming a condition id that finds no entry is put on by its name, with no condition id.
+-- As there, plus: a rest naming a condition id nothing claims is put on by its name, with no condition id; one an
+-- old-id clash leaves unresolved is refused.
 create or replace function public.add_status(
   campaign uuid,
   actors uuid[],
@@ -104,9 +107,20 @@ begin
   if whole is null and kind = 'condition' then
     raise exception 'That condition isn''t in this campaign''s setting rules. Read the setting again and pick it there.';
   end if;
-  -- A rest (Push on, the Next turn's rest) naming a condition id that finds no entry, by its id or a `replaces`, goes on
-  -- by its name alone, with no condition id, and the rest carries on (Francis, 12 Dec 2026: add it by name).
-  if whole is null and kind = 'rest' then
+  -- A rest (Push on, the Next turn's rest) naming a condition id that no condition of the campaign's setting rules has
+  -- or lists in its `replaces` goes on by its name alone, with no condition id, and the rest carries on (Francis,
+  -- 12 Dec 2026: add it by name). An id some condition claims that still finds no one entry (an old id two conditions
+  -- claim, either of which may be secret) is refused: a GM-only fact never reaches a player (driver's rule, 12 Dec).
+  if whole is null and kind = 'rest' and condition is not null then
+    if exists (
+      select 1
+      from public.campaign_packs cp
+      join public.library_entries e on e.pack_id = cp.pack_id and e.kind = 'condition'
+      where cp.campaign_id = campaign
+        and (e.pack_entry_id = condition or (jsonb_typeof(e.data -> 'replaces') = 'array' and (e.data -> 'replaces') ? condition))
+    ) then
+      raise exception 'More than one condition in this campaign''s setting rules answers to that one. Read the setting again and pick it there.';
+    end if;
     condition := null;
   end if;
   if cardinality(parts) > 0 then
