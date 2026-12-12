@@ -132,11 +132,13 @@ export function TopRow({
   // view's heading, the character's name, not to the page (audit fix 3b). Only when nothing holds focus: a tab tapped
   // in the view keeps it.
   const heading = useRef<HTMLSpanElement>(null);
+  const inBar = Boolean(menuBar);
   useEffect(() => {
     if (!named || typeof document === 'undefined') return;
     const at = document.activeElement;
     if (at === null || at === document.body) heading.current?.focus({ preventScroll: true });
-  }, [named]);
+    // Again when the view's row turns into the Menu bar once the screen has opened (a new title element).
+  }, [named, inBar]);
   // Whether the standard bar's title is cut, ending in "…" (dec-14 row 3, ruled 2026-11-24, 2 and 8): a screen whose
   // head can carry the name (the Player tab on a tablet held upright, PlayerScreen.css) then takes it out of the bar,
   // so the name shows once. Measured, not guessed: the span keeps its box while hidden, so the reading stays steady.
@@ -207,7 +209,8 @@ export function TopRow({
           <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
         </div>
         {shownTitle ? (
-          <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`}>
+          // The GM's view (`named`) puts focus on the title as it opens (audit fix 3), on the Menu bar too.
+          <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
             {shownTitle}
           </span>
         ) : (

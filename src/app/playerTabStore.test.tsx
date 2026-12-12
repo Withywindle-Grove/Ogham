@@ -26,6 +26,7 @@
 //      Scene's slice: the hosted sheet there is off the store, so the save itself asks for the read.
 import { useMemo } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -284,7 +285,6 @@ async function caster(stopped: boolean) {
   if (stopped) data.spellcasting = { ...data.spellcasting, blockedBy: { armour: 'any' }, statusName: "Can't kindle" };
 }
 
-const tabButton = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
 const RING = "Can't kindle, while worn. Details";
 
 describe("the Scene's casting status and log on the campaign store (P3f)", () => {
@@ -294,7 +294,7 @@ describe("the Scene's casting status and log on the campaign store (P3f)", () =>
     const user = await open(sam);
     await opened();
     const names = tableReads();
-    await user.click(tabButton(/Scene/));
+    await openTab(user, /Scene/);
     await act(async () => new Promise((done) => setTimeout(done, 500)));
     expect(names.filter((t) => SCENE_OWN.includes(t))).toEqual([]);
   });
@@ -305,12 +305,12 @@ describe("the Scene's casting status and log on the campaign store (P3f)", () =>
     const user = await open(sam);
     await opened();
     expect(await screen.findByRole('button', { name: RING })).toBeTruthy();
-    await user.click(tabButton(/Scene/));
+    await openTab(user, /Scene/);
     await act(async () => new Promise((done) => setTimeout(done, 300)));
     expect(screen.queryByRole('button', { name: RING })).toBeNull();
-    await user.click(tabButton(/Pack/));
+    await openTab(user, /Pack/);
     await act(async () => new Promise((done) => setTimeout(done, 300)));
-    await user.click(tabButton(/Player/));
+    await openTab(user, /Player/);
     expect(await screen.findByRole('button', { name: RING })).toBeTruthy();
   });
 
@@ -319,9 +319,9 @@ describe("the Scene's casting status and log on the campaign store (P3f)", () =>
     await caster(false);
     const user = await open(sam);
     await opened();
-    await user.click(tabButton(/Scene/));
+    await openTab(user, /Scene/);
     await act(async () => new Promise((done) => setTimeout(done, 300)));
-    await user.click(tabButton(/Player/));
+    await openTab(user, /Player/);
     await opened();
     expect(screen.queryByRole('button', { name: /while worn/ })).toBeNull();
   });

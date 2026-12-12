@@ -13,6 +13,7 @@
 // It also keeps a picture of the card at each size (test-results/layout-screens), for the as-built pictures.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page) {
@@ -26,7 +27,7 @@ async function openPlayerScene(page: Page, more = '') {
   await page.goto(`/layout.html?as=player&placePage=spot&session=running&party=five${more}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   // A player lands on their own character; the marching order lives on Scene.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toBeVisible();
 }
 

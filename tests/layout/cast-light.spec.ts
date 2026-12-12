@@ -12,6 +12,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -25,7 +26,7 @@ async function open(page: Page, glimmers: string, scheme: 'light' | 'dark', tab:
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.goto(`/layout.html?as=player&magic=1&glimmers=${glimmers}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: tab, exact: true }).click();
+  await openTab(page, tab);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -67,7 +68,7 @@ for (const scheme of ['light', 'dark'] as const) {
             await open(page, flag, scheme, 'Magic');
             await page.getByRole('button', { name: `Cast ${name}` }).click();
             await expect(page.getByText(`${name} cast`)).toBeVisible();
-            await page.getByRole('button', { name: 'Player', exact: true }).click();
+            await openTab(page, 'Player');
             const block = await lightBlock(page);
             const ring = block.getByRole('button', { name: `Put out ${name}` });
             const ringBox = await boxOf(ring);
@@ -89,7 +90,7 @@ for (const scheme of ['light', 'dark'] as const) {
               await open(page, flag, scheme, 'Magic');
               await page.getByRole('button', { name: `Cast ${name}` }).click();
               await expect(page.getByText(`${name} cast`)).toBeVisible();
-              await page.getByRole('button', { name: 'Player', exact: true }).click();
+              await openTab(page, 'Player');
               await lightBlock(page);
               expect(await page.evaluate(() => (window as unknown as { __gmMovesTime: (turns: number) => Promise<string | null> }).__gmMovesTime(7))).toBeNull();
               const toast = page.locator('.toast').filter({ hasText: `${name} ended` });

@@ -145,7 +145,7 @@ describe('Give to a player… (page 13)', () => {
     render(<Root db={world.db} />);
     await player.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
     // The player's list of characters, from the character's options.
-    await player.click(await screen.findByRole('button', { name: 'Character options' }));
+    await player.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await player.click(screen.getByRole('button', { name: 'Your characters' }));
     await screen.findByText('From your GM, today');
   });

@@ -11,6 +11,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { drawnLines, openP1 } from './atTimesLines.ts';
 
@@ -45,7 +46,7 @@ async function openLightRule(page: Page, width: number, height: number, scheme: 
   await page.setViewportSize({ width, height });
   await page.goto('/layout.html?as=player&placePage=spots&session=running&lights=rule');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light:/ }).click();
   const pop = page.getByRole('dialog', { name: 'Light' });
   await expect(pop).toBeVisible();

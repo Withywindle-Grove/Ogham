@@ -10,12 +10,13 @@
 //     834 px, in light and dark. Each test saves its pictures (the phone and dark ones are owed to Francis, p7-8).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page) {
   await page.goto('/layout.html?as=player&calls=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
 }
 
 for (const width of [375, 834] as const) {
@@ -76,7 +77,7 @@ for (const width of [375, 834] as const) {
       test('keeps an empty live region with no calls, taking no room', async ({ page }) => {
         await page.goto('/layout.html?as=player&placePage=spots&session=running');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        await openTab(page, 'Scene');
         await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
         const live = page.locator('.prompt-slot .calls-slot__live');
         await expect(live).toHaveCount(1);

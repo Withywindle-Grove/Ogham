@@ -4,7 +4,7 @@
 // test below, at 1180 × 820 and 375, light and dark:
 //   1. 64-C1: three timed statuses in the head; at 375 (the rings on their own row) each its ring with its name and
 //      the time left under it ("1 turn left", "2 days left", "until you rest"), the three fitting and each tile above
-//      the hit points box; a tablet held sideways keeps the 96 px head's bare rings (Francis, 6 Dec, "C");
+//      the hit points box; on a tablet each ring has its name and no time words (mpd-4, #1168);
 //      the until-rest ring is full, not the dashed track.
 //   2. 64-C2, 64-C5: a tap on Mire-sleep opens its sheet: "2 of 4 days left" and "Ends after 4 days: the caster's
 //      level (4).".
@@ -12,7 +12,8 @@
 //      or more and 8 px apart; one accent button, Add Mire-sleep.
 //   4. 64-C7: in grey, each ring still carries its symbol and its words (nothing rests on colour alone).
 //   The roll's ask (no frame; pp-27) is pictured for sitting C: Reed-pollen sneeze's "Roll 1d6".
-//   5. A tablet held upright (820 × 1180), one column: the three rings on their own row as tiles, as at 375.
+//   5. A tablet held upright (820 × 1180), one column: the three rings with their names, no time words (mpd-4), above
+//      the hit points.
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
 // test-results/layout-screens/ for sitting C.
 import { expect, type Page } from '@playwright/test';
@@ -62,8 +63,10 @@ for (const size of SIZES) {
           const tops = await page.locator('.player-head .status-ring__mark').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
           for (const top of tops) expect(Math.abs(top - tops[0]!)).toBeLessThanOrEqual(0.5);
         } else {
-          // A tablet held sideways: the 96 px head keeps its bare rings (Francis, 6 Dec, "C"; the aligned top, ls-1).
-          await expect(page.locator('.player-head .status-ring__name')).toHaveCount(0);
+          // A tablet held sideways: each ring with its name, never its time words (mpd-4, #1168); the time stays in its
+          // name for a screen reader.
+          await expect(page.locator('.player-head .status-ring__name')).toHaveCount(3);
+          await expect(page.locator('.player-head .status-ring__words')).toHaveCount(0);
           await expect(rings.nth(2)).toHaveAccessibleName(/Lamp-dazzle/);
         }
         // Until rest has an end: no dashed track.
@@ -138,9 +141,11 @@ for (const size of SIZES) {
 
 test.describe("a condition's length, a tablet held upright", () => {
   test.use({ viewport: { width: 820, height: 1180 }, colorScheme: 'light' });
-  test('one column: the three rings on their own row, each with its name and time left under it', async ({ page }) => {
+  test('one column: the three rings, each with its name and no time words, above the hit points', async ({ page }) => {
     await openTimed(page);
-    await expect(page.locator('.player-head .status-ring__words')).toHaveText(['1 turn left', '2 days left', 'until you rest']);
+    // Every tablet width (mpd-4, #1168): the ring and its name; the time is in its name for a screen reader.
+    await expect(page.locator('.player-head .status-ring__name')).toHaveCount(3);
+    await expect(page.locator('.player-head .status-ring__words')).toHaveCount(0);
     const hpBox = (await page.locator('.hp-box').first().boundingBox())!;
     for (const b of await page.locator('.player-head .status-ring').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
       expect(b.bottom).toBeLessThanOrEqual(hpBox.y + 0.5);

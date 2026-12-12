@@ -8,6 +8,7 @@
 //   Not yet keeps the party in Adventure with ⋯ Start downtime still offered; the summary's Start downtime is 6a's;
 //   players see nothing new.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { moveSomewhereElse, typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -272,7 +273,7 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     await answer(user, await endExpedition(user), 'Yes');
     cleanup();
     const player = await openAs(sam);
-    await player.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(player, 'Scene');
     await screen.findByRole('region', { name: 'Time' });
     expect(screen.queryByRole('group', { name: 'In a safe place?' })).toBeNull();
     expect(offer()).toBeNull();

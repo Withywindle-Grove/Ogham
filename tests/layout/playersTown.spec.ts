@@ -15,13 +15,14 @@
 // by pixel.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openTown(page: Page, extra = '') {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=player${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   const known = page.getByRole('group', { name: 'Places you know' });
   await expect(known).toBeVisible();
   await page.evaluate(async () => {

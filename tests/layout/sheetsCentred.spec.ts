@@ -14,6 +14,7 @@
 // layout page (only the gallery's specimen), so its screen tests carry it (aboutCredits.test.tsx).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -122,7 +123,7 @@ for (const size of SIZES) {
         await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
         await page.goto('/layout.html?as=player&playersTown=3&placePicture=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        await openTab(page, 'Scene');
         const known = page.getByRole('group', { name: 'Places you know' });
         await known.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
         await expectCentred(page, page.getByRole('dialog', { name: /1\. The Lantern Chapel/ }), size, scheme, 'town-players');

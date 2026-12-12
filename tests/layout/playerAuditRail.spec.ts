@@ -1,6 +1,8 @@
 // Batch B of plan dec-14-player-audit-fixes (page 38 of december, frames 38-1, approved 2026-11-24): the rail's tabs and
 // the handle. Ruled 7a: the shared parts (SectionNav, DividerHandle) change on every screen that places them, so the
 // GM's campaign screen is checked beside the Player tab.
+// From mpa2 (#1168, ruling mpd-1): the player's tablet and PC have no rail and no handle (the ≡ Menu bar and its drawer
+// replace them), so 1a to 1d and 1f check the GM's campaign screen only; 1e still checks both on a phone.
 // Purposes, each a plain sentence:
 //   1a. On a tablet held sideways, folded and open, each rail tab is at least 44 px wide and 8 px or more from the next
 //       (the Player tab, a caster's four tabs, and the GM's campaign screen).
@@ -21,7 +23,6 @@ const SIDEWAYS = { width: 1180, height: 820 };
 
 type Who = { name: string; url: string; row: RegExp; nav: string; tabs: number };
 const PLAYER: Who = { name: 'the Player tab', url: '/layout.html?as=player&p1=1', row: /The Storm Lantern Road/, nav: 'Main', tabs: 3 };
-const CASTER: Who = { name: "a caster's four tabs", url: '/layout.html?as=player&magic=1', row: /The Drowned Marches/, nav: 'Main', tabs: 4 };
 const GM: Who = { name: "the GM's campaign screen", url: '/layout.html?as=gm', row: /The Drowned Marches/, nav: 'Campaign sections', tabs: 3 };
 
 async function open(page: Page, who: Who, folded: boolean) {
@@ -65,7 +66,7 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-for (const who of [PLAYER, CASTER, GM]) {
+for (const who of [GM]) {
   for (const folded of [true, false]) {
     const state = folded ? 'folded' : 'open';
     test.describe(`${who.name}, ${state}, sideways`, () => {
@@ -95,7 +96,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test.describe(`the grip, ${state}, ${scheme}`, () => {
       test.use({ viewport: SIDEWAYS, colorScheme: scheme });
 
-      for (const who of [PLAYER, GM]) {
+      for (const who of [GM]) {
         test(`1c. the handle is a 24 by 44 grip, its arrow inside in Ink at 16 px, its edge 3 to 1 on the page (${who.name}, ${state}, ${scheme})`, async ({ page }) => {
           await open(page, who, folded);
           const handle = page.getByRole('button', { name: folded ? 'Show the menu' : 'Fold the menu' });
@@ -145,7 +146,7 @@ for (const scheme of ['light', 'dark'] as const) {
       }
 
       test(`1f. the keyboard's focus ring goes round the grip (${state}, ${scheme})`, async ({ page }) => {
-        const nav = await open(page, PLAYER, folded);
+        const nav = await open(page, GM, folded);
         await nav.getByRole('button').last().focus();
         await page.keyboard.press('Tab');
         const handle = page.getByRole('button', { name: folded ? 'Show the menu' : 'Fold the menu' });
@@ -167,7 +168,7 @@ for (const scheme of ['light', 'dark'] as const) {
 test.describe('the grip with Larger text', () => {
   test.use({ viewport: SIDEWAYS });
 
-  for (const who of [PLAYER, GM]) {
+  for (const who of [GM]) {
     for (const folded of [true, false]) {
       const state = folded ? 'folded' : 'open';
       test(`1c. with Larger text the arrow is inside the grip on both axes (${who.name}, ${state})`, async ({ page }) => {
@@ -188,7 +189,7 @@ test.describe('the grip with Larger text', () => {
 test.describe('upright', () => {
   test.use({ viewport: { width: 820, height: 1180 } });
 
-  for (const who of [PLAYER, CASTER, GM]) {
+  for (const who of [GM]) {
     test(`1d. the tabs in their row are 8 px or more apart (${who.name})`, async ({ page }) => {
       const nav = await open(page, who, false);
       const tabs = await boxes(nav);

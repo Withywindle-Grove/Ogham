@@ -19,6 +19,7 @@
 //   The Attack sheet names what the attack inflicts (applies.conditionId) with the condition's brief effect, and says
 //   nothing when there's none (Design on #569).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -123,7 +124,7 @@ async function openPack() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   await screen.findByRole('heading', { name: 'Wren’s pack' });
   return user;
 }

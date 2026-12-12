@@ -1,8 +1,8 @@
 // The Player tab's tiles and head band (LA-T4, #900; la-5, la-11; page 79, 79-11 and 79-7 B1, approved 2026-12-09), in
 // a real browser on the layout page (`?as=player&p1=…`, src/testing/layoutP1Character.ts). What it checks, in plain
 // words, in light and dark:
-//   1. On a landscape tablet the head and the notices box are one band across both columns, the head left, the box
-//      right, and both columns start level under it.
+//   1. On a landscape tablet the head is one band across both columns, and both columns start level under it (from
+//      mpa2, #1168, mpd-3: the notices box has left the band for the bar's Notices button).
 //   2. The left column is a four-column grid, 12 px apart: hit points two columns wide beside AC and Attack stacked,
 //      the weapon in hand across, the light and the level side by side, then At hand, in that order.
 //   3. On a phone: the head, then the notices box on its own row, then the tiles two across (hit points across, AC
@@ -41,16 +41,15 @@ const boxOf = async (page: Page, selector: string) => (await page.locator(select
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`the Player tab's tiles (${theme})`, () => {
     // Purpose 1.
-    test('on a tablet the head and the notices box are one band, and the columns start level under it', async ({ page }) => {
+    test('on a tablet the head is one band, and the columns start level under it', async ({ page }) => {
       await page.setViewportSize(TABLET);
       await openPlayer(page, '1', theme);
       const band = await boxOf(page, '.player__band');
       const head = await boxOf(page, '.player__band .player-head');
-      const notices = await boxOf(page, '.player__band .notices-box');
       expect(head.y).toBeGreaterThanOrEqual(band.y - 0.5);
-      expect(notices.x).toBeGreaterThan(head.x);
-      expect(notices.y + notices.height).toBeLessThanOrEqual(band.y + band.height + 0.5);
-      await expect(page.locator('.player__right .player__notices')).toHaveCount(0);
+      // From mpa2 (#1168, mpd-3) the notices box has left the band: the bar's Notices button holds the notices.
+      await expect(page.locator('.notices-box')).toHaveCount(0);
+      await expect(page.locator('.top-row--menu-bar .notices-button')).toBeVisible();
       const hp = await boxOf(page, '.vitals__hp');
       const right = await boxOf(page, '.player__right .sheet__section');
       expect(hp.y).toBeGreaterThanOrEqual(band.y + band.height - 0.5);

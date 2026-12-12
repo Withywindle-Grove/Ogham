@@ -10,12 +10,13 @@
 // Each test saves its pictures (the built screen beside EN5 in the pull request).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, flag: '1' | 'long' = '1') {
   await page.goto(`/layout.html?as=player&placePage=spots&session=running&revealed=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
 }
 
 const card = (page: Page) => page.locator('.prompt-slot .call-card--encounter');

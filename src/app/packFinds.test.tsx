@@ -39,6 +39,7 @@
 //      character's purse lines and the campaign's settings are all asked for before any of them answers, and the
 //      read gives the same as when each answers at once.
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { findTab, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -145,7 +146,7 @@ async function openPack(): Promise<User> {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   // The tab's name carries the count once it is read ("Pack, 1 new", K19b).
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ }));
+  await openTab(user, /^Pack\b/);
   expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
   return user;
 }
@@ -306,7 +307,7 @@ describe('New on the Pack tab (K20b)', () => {
     const tessUser = userEvent.setup();
     render(<Root db={world.db} />);
     await tessUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await tessUser.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(tessUser, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Moss’ pack' })).toBeTruthy();
     expect(card()).toBeNull();
     expect(tags()).toEqual([]);
@@ -515,7 +516,7 @@ describe('The local review of #158', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const packTab = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ });
+    const packTab = await findTab(user, /^Pack\b/);
     // Only what the Pack asks for: the Player screen's count (K19b) reads its mark from the campaign store (perf P3b),
     // whose one read is already in, so it asks for no mark of its own meanwhile.
     holding = true;

@@ -14,6 +14,7 @@
 //   The Pack tab's own At hand group keeps its small word buttons ("Use a charge"): its stacked buttons wait for a frame.
 //   Each word maps to its ruled icon (Fire, Drink, Eat and Stance too, p47-2), and a word without one to the generic mark.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -183,7 +184,7 @@ describe('At hand’s stacked buttons on the Player screen (dec-13 C6, first hal
   it('the Pack tab’s At hand group keeps its small word buttons', async () => {
     marshWorld(MARSH);
     const user = await openPlayer();
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await screen.findByRole('heading', { name: 'Wren’s pack' });
     const use = await atHand().findByRole('button', { name: 'Use a charge of Heron wand' });
     expect(use.classList.contains('stacked-button')).toBe(false);

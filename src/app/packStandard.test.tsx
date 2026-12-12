@@ -18,6 +18,7 @@
 //   An item's row, on the Pack and the Party stash, shows its weight at the right and one line: the state words, then
 //   the description (pir-1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -120,7 +121,7 @@ async function openPack(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
   return user;
 }
@@ -157,23 +158,25 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
   it('the bar carries the title on the Pack tab; the Pack keeps its heading for screen readers only', async () => {
     fenWorld([{ name: 'Coil of rope' }]);
     await openPack();
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Wren’s pack');
+    // On a tablet the Menu bar's title is the character's on every tab (mpd-1): Wren has no kindred or title here.
+    expect(document.querySelector('.top-row__title')!.textContent).toBe('Wren');
     expect(screen.getByRole('heading', { name: 'Wren’s pack' }).className).toBe('visually-hidden');
   });
 
   // A name ending in "s" takes a bare apostrophe in the Pack's heading, its region's name and the bar: "Wardens’ pack",
   // never "Wardens’s pack" (Home One audit of #50 round 3, finding 1).
-  it('a name ending in "s" reads "Wren of the Lantern Wardens’ pack" in the heading, the region and the bar', async () => {
+  it('a name ending in "s" reads "Wren of the Lantern Wardens’ pack" in the heading and the region', async () => {
     fenWorld([{ name: 'Coil of rope' }]);
     world.tables.actors.find((a) => a.id === wren)!.name = 'Wren of the Lantern Wardens';
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     const words = 'Wren of the Lantern Wardens’ pack';
     expect(await screen.findByRole('heading', { name: words })).toBeTruthy();
     expect(screen.getByRole('region', { name: words })).toBeTruthy();
-    expect(document.querySelector('.top-row__title')!.textContent).toBe(words);
+    // The Menu bar (a tablet, mpd-1) reads the character's name on every tab; the phone's bar keeps "<name>’s pack".
+    expect(document.querySelector('.top-row__title')!.textContent).toBe('Wren of the Lantern Wardens');
   });
 
   it('puts the load line and its bar first, before any group', async () => {

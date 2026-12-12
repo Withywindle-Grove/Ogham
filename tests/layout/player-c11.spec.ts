@@ -7,7 +7,8 @@
 //   The long title is said whole (wrapped, never cut), 0 and 999 read as figures, and with nothing at hand there is no
 //   At hand and no weapon in hand.
 //   A score change waiting for the GM (bare) is a notice in the notices box (row C1, tfn-2), not in the columns; in its
-//   sheet, its Take back a 44 px target.
+//   sheet, its Take back a 44 px target. From mpa2 (#1168, mpd-3) the tablet has no box: the bar's Notices button
+//   counts it and opens the same sheet.
 //   At Larger text the phone still fits: no sideways scroll, every tap target still 44 px.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -51,9 +52,14 @@ for (const scheme of ['light', 'dark'] as const) {
             // The sheet's waiting change is in the notices box (row C1, tfn-2), not in the columns; in its sheet, its
             // Take back a 44 px target.
             // The box says the one notice's words (fx2-9, B4); nothing else on the page does.
-            await expect(page.getByText('Waiting for your GM: Muscle 15 → 16')).toHaveCount(1);
-            await expect(page.locator('.notices-box')).toHaveText('Waiting for your GM: Muscle 15 → 16');
-            await page.getByRole('button', { name: /, open it$/ }).click();
+            if (size.name === 'phone') {
+              await expect(page.getByText('Waiting for your GM: Muscle 15 → 16')).toHaveCount(1);
+              await expect(page.locator('.notices-box')).toHaveText('Waiting for your GM: Muscle 15 → 16');
+              await page.getByRole('button', { name: /, open it$/ }).click();
+            } else {
+              await expect(page.getByText('Waiting for your GM: Muscle 15 → 16')).toHaveCount(0);
+              await page.getByRole('button', { name: 'Notices, 1 new' }).click();
+            }
             const sheet = page.getByRole('dialog', { name: 'Notices' });
             await expect(sheet.getByText('Waiting for your GM: Muscle 15 → 16')).toBeVisible();
             const takeBack = (await sheet.getByRole('button', { name: 'Take back Muscle 15 → 16' }).boundingBox())!;

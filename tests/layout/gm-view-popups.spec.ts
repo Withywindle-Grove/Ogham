@@ -7,8 +7,8 @@
 //      audit fix 1) then "Got it", both plain and 44 px high, 8 px apart (stacked at the right on a phone, ft-1). Its title is the Plain title (audit fix 4): ink,
 //      sentence case, 20 px, not the book's red capitals. No sideways scrolling, no text under 14 px, no serious
 //      accessibility problem.
-//   2. On a phone the view's top row carries only ⋯ at the right (M3j); on a tablet it keeps the GM's Log, ✉ and
-//      Reference (M3c).
+//   2. On a phone the view's top row carries only ⋯ at the right (M3j); on a tablet the Menu bar carries ✉ alone at the
+//      right: Log, Reference and ⋯ left the bar for the drawer (mpd-1, #1168; M3c superseded).
 //   3. At 375 px Take back's foot stacks ("Go to Waiting for approval" over "Got it"), and the two buttons are one
 //      width, the wider one's, at the right, so the stack looks intended (ft-1 as Francis ruled on 24 Nov: every stacked
 //      foot alike).
@@ -57,7 +57,8 @@ for (const size of [
   for (const scheme of ['light', 'dark'] as const) {
     test(`Take back's pop-up in the view (${size.name}, ${scheme})`, async ({ page }) => {
       await openView(page, size.width, size.height, scheme);
-      await page.getByRole('button', { name: /notice/ }).first().click();
+      // A phone's notices box, or the tablet's Menu bar Notices, which opens the sheet (mpd-3, #1168).
+      await page.getByRole('button', { name: /notice/i }).first().click();
       await page.getByRole('button', { name: /^Take back / }).click();
       const pop = page.getByRole('dialog', { name: 'Only Sam can take back this change' });
       await expect(pop).toBeVisible();
@@ -103,12 +104,12 @@ for (const size of [
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    test(`the view's top row: only ⋯ on a phone, Log, ✉ and Reference on a tablet (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`the view's top row: only ⋯ on a phone, ✉ alone at the right on a tablet (${size.name}, ${scheme})`, async ({ page }) => {
       await openView(page, size.width, size.height, scheme);
       const end = page.locator('.top-row__end').first();
       const names = await end.getByRole('button').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
       if (size.width < 600) expect(names).toEqual(['Character options']);
-      else expect(names).toEqual(['Log', 'Messages', 'Reference', 'Character options']);
+      else expect(names).toEqual(['Messages']);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-bar-${size.width}-${scheme}.png`, fullPage: false });
       expect(await layoutProblems(page)).toEqual([]);
     });

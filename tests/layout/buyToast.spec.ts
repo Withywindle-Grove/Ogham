@@ -14,6 +14,7 @@
 //     375 px with Larger text.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const LONG = 'A bundle of tallow candles wrapped in oilcloth for the Lantern Warden';
@@ -22,7 +23,7 @@ async function openScene(page: Page, bought: '1' | 'long' | 'two', larger = fals
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&coin=1&bought=${bought}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(answer(page).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

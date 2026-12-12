@@ -10,6 +10,7 @@
 //   * nothing scrolls sideways, and axe finds no serious problem, at 375 px and tablet width, light and dark.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const LONG = '999. The Chandlery and Rope Walk of the Heron Wardens Under the Customs Steps';
@@ -17,7 +18,7 @@ const LONG = '999. The Chandlery and Rope Walk of the Heron Wardens Under the Cu
 async function openAskFor(page: Page) {
   await page.goto('/layout.html?as=player&townSections=1&askShops=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await page.getByRole('button', { name: 'Ask for…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Ask for…' });
   await expect(dialog.getByRole('radiogroup', { name: 'Which shop' })).toBeVisible();

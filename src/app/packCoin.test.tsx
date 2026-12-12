@@ -24,6 +24,7 @@
 //      pop-up opened from them are in the book's type; a thing's sheet takes its name as the entry's red heading (PK8),
 //      and an action's sheet, the coin's among them, keeps the app's plain title (psw-4, PC3).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -137,7 +138,7 @@ async function openPack(name = 'Wren'): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   // A name ending in "s" takes the mark alone ("Moss’ pack"; Home One audit of #50 round 3, finding 1).
   expect(await screen.findByRole('heading', { name: /s$/.test(name) ? `${name}’ pack` : `${name}’s pack` })).toBeTruthy();
   return user;
@@ -849,7 +850,8 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     // The fade is once: the coin line drawn again later (after the stash's screen) does not fade again.
     await user.click(screen.getByRole('button', { name: /^Party stash/ }));
     await screen.findByRole('region', { name: 'Party stash' });
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    // The stash's screen keeps its way back in words (mpd-6): back to the pack.
+    await user.click(screen.getByRole('button', { name: /’s pack$/ }));
     expect((await coinRow()).querySelector('.value-return')).toBeNull();
   });
 });

@@ -8,6 +8,7 @@
 //   roll with the pack's modifiers and depth; the GM sends the outcome, and a failure opens the pack's table.
 //   Resumed: after End session and Start session mid-dungeon the strip says where and when it resumed.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
@@ -81,13 +82,13 @@ function withSetting(campaign: string, gm: string, exit: boolean | Record<string
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
 }
 
-async function open(who: string, gm: boolean, section: 'Scene' | 'Players' = 'Scene') {
+async function open(who: string, _gm: boolean, section: 'Scene' | 'Players' = 'Scene') {
   world.signInAs(who);
   forgetCampaignSetting();
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: new RegExp(`^${section}`) }));
+  await openTab(user, new RegExp(`^${section}`));
   return user;
 }
 

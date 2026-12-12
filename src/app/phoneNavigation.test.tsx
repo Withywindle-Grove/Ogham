@@ -12,6 +12,7 @@
 //   the GM's Players tab names what waits by kind and is lit (plan m5b-sheet-revised PR 2); Scene and Rules never are yet;
 //   a tablet keeps its back link, its sections, its whole ⋯ and the top row's Log (Design on #549).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openSections } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -239,18 +240,23 @@ describe("the GM's phone", () => {
 });
 
 describe('a tablet', () => {
-  // Purpose: at 820 px nothing changes: the back link, no ≡, the player's three sections, Log and the whole ⋯ in the
-  // top row; the GM's Players keeps its count in words, and its name for screen readers starts with them.
-  it('keeps its back link, three sections and the top row Log', async () => {
+  // Purpose: at 820 px the player has the Menu bar (mpd-1): ≡ and Notices, no tab row, no back link, no Log or ⋯ in the
+  // top row; ≡'s drawer holds the three sections and Log. The GM's Players keeps its count in words, and its name for
+  // screen readers starts with them.
+  it('gives the player the Menu bar, its drawer holding the three sections and Log', async () => {
     windowOf(820);
     const t = table();
-    await openAs(t.sam);
-    const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack']);
-    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
-    expect(document.querySelector('.top-row__back')).toBeTruthy();
-    expect(within(document.querySelector('.top-row') as HTMLElement).getByRole('button', { name: 'Log' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Character options' })).toBeTruthy();
+    const player = await openAs(t.sam);
+    await screen.findByRole('region', { name: 'Vitals' });
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    const bar = document.querySelector('.top-row--menu-bar') as HTMLElement;
+    expect(within(bar).getByRole('button', { name: 'Menu' })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: /^Notices/ })).toBeTruthy();
+    expect(document.querySelector('.top-row__back')).toBeNull();
+    expect(within(bar).queryByRole('button', { name: 'Log' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Character options' })).toBeNull();
+    const sections = await openSections(player);
+    expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
     cleanup();
 
     const g = table();
