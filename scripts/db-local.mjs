@@ -1,0 +1,79 @@
+// A throwaway local Supabase for the database tests, on the PC (docs/testing.md, "A local test database").
+// Usage: npm run db:local -- start|reset|stop|status [--slot N]   (N from 0 to 9; default DB_LOCAL_SLOT, else 1)
+//   start   copies supabase/ (config and migrations, not the tests) to .local-db/slot-N/, moves its ports up by
+//           N × 100, starts it in Docker (every migration applied from scratch), and writes .env.test.local, so
+//           `npm run test:db` talks to it instead of the shared test project.
+//   reset   copies the migrations again and rebuilds the database from them (after a migration changed).
+//   stop    stops the stack, throws its data away, and removes .env.test.local.
+//   status  says whether the slot's stack runs; never prints its keys.
+// Needs Docker running. Never touches the test project or the main project: it only starts containers on this
+// computer. One slot per worktree; two worktrees on the same slot would share one database.
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { cliArgs, copied, dbPort, envLocal, readSlot, slotConfig, slotDir } from './db-local-lib.mjs';
+import { runCli } from './db-push-test-lib.mjs';
+
+const ENV_FILE = '.env.test.local';
+
+function fail(message) {
+  console.error(`db:local stopped: ${message}`);
+  process.exit(1);
+}
+
+function run(args, options = { stdio: 'inherit' }) {
+  const done = runCli(args, options);
+  if (done.error) fail(`the Supabase CLI didn't start: ${done.error.message}. Run npm ci first.`);
+  return done;
+}
+
+/** Writes .local-db/slot-N/supabase/: the config with this slot's ports and name, and a fresh copy of everything else. */
+function prepare(slot) {
+  const target = join(slotDir(slot), 'supabase');
+  rmSync(join(target, 'migrations'), { recursive: true, force: true });
+  cpSync('supabase', target, { recursive: true, filter: (from) => copied(relative('supabase', from)) });
+  writeFileSync(join(target, 'config.toml'), slotConfig(readFileSync('supabase/config.toml', 'utf8'), slot));
+  return dbPort(readFileSync(join(target, 'config.toml'), 'utf8'));
+}
+
+function writeEnv(slot, port) {
+  const status = run(cliArgs('status', slot), { encoding: 'utf8' });
+  if (status.status !== 0) fail(`'supabase status' failed:\n${status.stderr ?? ''}`);
+  try {
+    writeFileSync(ENV_FILE, envLocal(status.stdout ?? '', port));
+  } catch (error) {
+    fail(error.message);
+  }
+}
+
+let action;
+let slot;
+try {
+  action = process.argv[2];
+  slot = readSlot(process.argv.slice(3), process.env);
+  cliArgs(action ?? '', slot);
+} catch (error) {
+  fail(error.message);
+}
+if (!existsSync('supabase/config.toml')) fail('run it from the repository folder (supabase/config.toml not found).');
+
+if (action === 'start') {
+  const port = prepare(slot);
+  console.log(`Starting the local Supabase in slot ${slot} (database port ${port}). The first start downloads about 5 GB.`);
+  if (run(cliArgs('start', slot)).status !== 0) fail('the local Supabase did not start (the lines above say why). Is Docker running?');
+  writeEnv(slot, port);
+  console.log(`Ready. ${ENV_FILE} points npm run test:db at slot ${slot}. Stop it with npm run db:local -- stop --slot ${slot}.`);
+} else if (action === 'reset') {
+  const port = prepare(slot);
+  if (run(cliArgs('reset', slot)).status !== 0) fail('the reset failed (the lines above say why).');
+  writeEnv(slot, port);
+  console.log(`Slot ${slot} rebuilt from the migrations.`);
+} else if (action === 'stop') {
+  const done = run(cliArgs('stop', slot));
+  rmSync(ENV_FILE, { force: true });
+  console.log(`Slot ${slot} stopped and its data thrown away; ${ENV_FILE} removed, so npm run test:db uses .env.test again.`);
+  if (done.status !== 0) process.exit(done.status ?? 1);
+} else {
+  const done = run(cliArgs('status', slot), { encoding: 'utf8' });
+  console.log(done.status === 0 ? `Slot ${slot} is running.` : `Slot ${slot} is not running.`);
+  console.log(existsSync(ENV_FILE) ? `${ENV_FILE} is there: npm run test:db uses a local Supabase.` : `No ${ENV_FILE}: npm run test:db uses .env.test.`);
+}

@@ -1,0 +1,108 @@
+// The pure parts of `npm run db:local` (scripts/db-local.mjs): a throwaway local Supabase for the database tests on
+// the PC, one per slot, so two worktrees can each have their own (docs/testing.md, "A local test database").
+// Slot 0 is supabase/config.toml as it is (CI's ports, 54320-54329); slot N moves every port up by N × 100 and gives
+// the stack its own name, so its containers and volumes never meet another slot's.
+
+/** The Supabase containers the database tests don't need (the same list as CI's database shards, check.yml). */
+export const EXCLUDED = 'studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta';
+
+export const MAX_SLOT = 9;
+
+/** The folder that holds slot N's copy of supabase/ (git-ignored). */
+export function slotDir(slot) {
+  return `.local-db/slot-${slot}`;
+}
+
+/** The slot from the command line (`--slot N`), else DB_LOCAL_SLOT, else 1. Throws on anything but 0 to 9. */
+export function readSlot(argv, env = {}) {
+  const at = argv.indexOf('--slot');
+  const raw = at >= 0 ? argv[at + 1] : env.DB_LOCAL_SLOT;
+  if (raw === undefined || raw === '') return 1;
+  if (!/^\d$/.test(String(raw)) || Number(raw) > MAX_SLOT) throw new Error(`The slot must be a number from 0 to ${MAX_SLOT}, not "${raw}".`);
+  return Number(raw);
+}
+
+/**
+ * supabase/config.toml for slot N: every `…port = <number>` line moved up by N × 100, and project_id given the slot.
+ * Comments and every other line are kept as they are. Throws when the file has no project_id or no [db] port, so a
+ * changed file stops the start instead of starting a stack on another slot's ports.
+ */
+export function slotConfig(toml, slot) {
+  let sawId = false;
+  const lines = toml.split(/\r?\n/).map((line) => {
+    const id = /^(\s*project_id\s*=\s*")([^"]*)(".*)$/.exec(line);
+    if (id) {
+      sawId = true;
+      return slot === 0 ? line : `${id[1]}${id[2]}-slot${slot}${id[3]}`;
+    }
+    const port = /^(\s*[a-z_]*port\s*=\s*)(\d+)(.*)$/.exec(line);
+    if (port) return `${port[1]}${Number(port[2]) + slot * 100}${port[3]}`;
+    return line;
+  });
+  if (!sawId) throw new Error('supabase/config.toml has no project_id line.');
+  const out = lines.join('\n');
+  if (dbPort(out) === undefined) throw new Error('supabase/config.toml has no port under [db].');
+  return out;
+}
+
+/** The database port a config.toml names under [db] (not [db.pooler] or another table). */
+export function dbPort(toml) {
+  let table = '';
+  for (const line of toml.split(/\r?\n/)) {
+    const head = /^\s*\[([^\]]+)\]/.exec(line);
+    if (head) {
+      table = head[1].trim();
+      continue;
+    }
+    const port = /^\s*port\s*=\s*(\d+)/.exec(line);
+    if (table === 'db' && port) return Number(port[1]);
+  }
+  return undefined;
+}
+
+/** The value of one NAME="value" line of `supabase status -o env`, or ''. */
+function statusValue(statusEnv, name) {
+  for (const line of statusEnv.split(/\r?\n/)) {
+    const match = /^([A-Z_]+)=(.*)$/.exec(line.trim());
+    if (match && match[1] === name) return match[2].replace(/^"(.*)"$/, '$1');
+  }
+  return '';
+}
+
+/**
+ * The lines of .env.test.local for a local stack, from `supabase status -o env` and the slot's database port. Vite's
+ * loadEnv reads .env.test.local after .env.test, so `npm run test:db` then talks to the local stack. The database
+ * address goes in SUPABASE_TEST_DB_URL, so the SQL checks (sqlTarget.ts) reach this slot's database, not slot 0's.
+ * Throws when the address or a key is missing, or the address isn't on this computer.
+ */
+export function envLocal(statusEnv, port) {
+  const url = statusValue(statusEnv, 'API_URL');
+  const publishable = statusValue(statusEnv, 'PUBLISHABLE_KEY') || statusValue(statusEnv, 'ANON_KEY');
+  const secret = statusValue(statusEnv, 'SECRET_KEY') || statusValue(statusEnv, 'SERVICE_ROLE_KEY');
+  if (!url || !publishable || !secret) throw new Error("Couldn't read the local Supabase's address and keys from 'supabase status'.");
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(url)) throw new Error(`The local Supabase's address is not on this computer: ${url}`);
+  return [
+    '# Written by npm run db:local start; removed by npm run db:local stop. Points npm run test:db at a local Supabase.',
+    `VITE_SUPABASE_URL=${url}`,
+    `VITE_SUPABASE_PUBLISHABLE_KEY=${publishable}`,
+    `SUPABASE_SECRET_KEY=${secret}`,
+    `SUPABASE_TEST_DB_URL=postgresql://postgres:postgres@127.0.0.1:${port}/postgres`,
+    '',
+  ].join('\n');
+}
+
+/** The CLI arguments for each action, run against slot N's folder. */
+export function cliArgs(action, slot) {
+  const workdir = ['--workdir', slotDir(slot)];
+  if (action === 'start') return ['start', '-x', EXCLUDED, ...workdir];
+  if (action === 'reset') return ['db', 'reset', '--local', ...workdir];
+  if (action === 'stop') return ['stop', '--no-backup', ...workdir];
+  if (action === 'status') return ['status', '-o', 'env', ...workdir];
+  throw new Error(`Unknown action "${action}". Use start, reset, stop or status.`);
+}
+
+/** Whether a file of supabase/ is copied into a slot's folder: not the tests, nor the CLI's own .temp or .branches. */
+export function copied(relativePath) {
+  const top = relativePath.replace(/\\/g, '/').split('/')[0];
+  return !['tests', '.temp', '.branches', 'CLAUDE.md'].includes(top);
+}
