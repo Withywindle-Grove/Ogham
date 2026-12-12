@@ -29,13 +29,15 @@ const STATEMENTS = new RegExp(
   'gi',
 );
 
+/** The SQL without its comments, in one pass, so the mark that comes first wins (`-- image/*` opens no block). */
+const stripComments = (text) => text.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
+
 /** The public tables the migrations leave, each with the file that made it (or renamed it last), in file order. */
 function migrationTables(files) {
   const tables = new Map();
   const isPublic = (schema) => !schema || schema.toLowerCase() === 'public';
   for (const { name, text } of [...files].sort((a, b) => a.name.localeCompare(b.name))) {
-    const sql = text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
-    for (const m of sql.matchAll(STATEMENTS)) {
+    for (const m of stripComments(text).matchAll(STATEMENTS)) {
       if (m[3] && !m[1] && isPublic(m[2])) tables.set(m[3].toLowerCase(), name);
       else if (m[4]) {
         for (const part of m[4].replace(/\s+(cascade|restrict)\s*$/i, '').split(',')) {
@@ -51,17 +53,32 @@ function migrationTables(files) {
 /**
  * One plain line for each public table the migrations make (less those a later one drops) that is on none of the
  * sandbox copy's lists (#1217): a table added later must be copied or left out on purpose, and only the database test
- * would see it otherwise. `files` is `{ name, text }` per migration file.
+ * would see it otherwise; and one for each APP_TABLES table that has a campaign_id. `files` is `{ name, text }` per
+ * migration file.
  */
 export function unlistedTables(files) {
   const listed = new Set([...COPY_TABLES, ...HAND_TABLES, ...SKIP_TABLES, ...APP_TABLES]);
-  return [...migrationTables(files)]
+  const unlisted = [...migrationTables(files)]
     .filter(([table]) => !listed.has(table))
     .map(
       ([table, file]) =>
         `Table public.${table} (supabase/migrations/${file}) is on none of the sandbox copy's lists: add it to COPY_TABLES, ` +
         `HAND_TABLES or SKIP_TABLES in scripts/sandbox-copy-tables.mjs (or to APP_TABLES there if it holds no campaign's rows).`,
     );
+  // APP_TABLES is a way out of the lists, so a table on it must really hold no campaign's rows: no campaign_id column,
+  // made with the table or added later.
+  const withCampaign = APP_TABLES.filter((table) => {
+    const name = String.raw`(?:"?public"?\s*\.\s*)?"?${table}"?`;
+    const made = new RegExp(String.raw`\bcreate\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?${name}\s*\([^;]*\bcampaign_id\b`, 'i');
+    const added = new RegExp(String.raw`\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${name}\s+[^;]*\badd\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?campaign_id\b`, 'i');
+    return files.some(({ text }) => made.test(stripComments(text)) || added.test(stripComments(text)));
+  });
+  return [
+    ...unlisted,
+    ...withCampaign.map(
+      (table) => `Table public.${table} is on APP_TABLES but has a campaign_id: move it to COPY_TABLES, HAND_TABLES or SKIP_TABLES in scripts/sandbox-copy-tables.mjs.`,
+    ),
+  ];
 }
 
 /** The main project's ref (as scripts/db-backup-lib.mjs and supabase/tests/testProject.ts name it). */

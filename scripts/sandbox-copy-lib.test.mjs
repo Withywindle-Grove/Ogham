@@ -97,7 +97,7 @@ describe('sandbox copy: the tables', () => {
   });
 
   // Purpose: an invented migration that adds an unlisted table fails, and its message names the table, the file and
-  // the three lists.
+  // the lists.
   it('names an unlisted table, its migration and the lists', () => {
     const files = [{ name: '20990101000000_lantern_hooks.sql', text: 'create table public.lantern_hooks (id uuid primary key);' }];
     const problems = unlistedTables(files);
@@ -107,6 +107,30 @@ describe('sandbox copy: the tables', () => {
     expect(problems[0]).toMatch(/COPY_TABLES/);
     expect(problems[0]).toMatch(/HAND_TABLES/);
     expect(problems[0]).toMatch(/SKIP_TABLES/);
+    expect(problems[0]).toMatch(/APP_TABLES/);
+  });
+
+  // Purpose: a table on APP_TABLES that has a campaign_id, made with it or added later, fails, because that list is
+  // only for tables with no campaign's rows.
+  it('keeps campaign tables off the app list', () => {
+    const [appTable] = APP_TABLES;
+    const made = [{ name: '20990101000000_a.sql', text: `create table public.${appTable} (id uuid, campaign_id uuid);` }];
+    const added = [
+      { name: '20990101000000_a.sql', text: `create table public.${appTable} (id uuid);` },
+      { name: '20990102000000_b.sql', text: `alter table public.${appTable} add column if not exists campaign_id uuid;` },
+    ];
+    for (const files of [made, added]) {
+      const problems = unlistedTables(files);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(new RegExp(`${appTable} is on APP_TABLES but has a campaign_id`));
+    }
+    expect(unlistedTables([{ name: '20990101000000_a.sql', text: `create table public.${appTable} (id uuid);` }])).toEqual([]);
+  });
+
+  // Purpose: a block-comment mark inside a line comment opens no comment, so the table after it is still read.
+  it('reads a line comment before a block comment', () => {
+    const files = [{ name: '20990101000000_c.sql', text: "-- pictures only: image/*\ncreate table public.lantern_wicks (id uuid);\nselect 1; -- end */" }];
+    expect(unlistedTables(files).join('\n')).toMatch(/lantern_wicks/);
   });
 
   // Purpose: a table a later migration drops or renames, a temporary table, another schema's table and a commented-out
