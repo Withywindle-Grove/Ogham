@@ -20,6 +20,8 @@ import { answerRest, callRest, restArg } from '../../src/modules/expedition/rest
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
+/** A pack holding the rest condition (Push on refuses a condition the campaign's setting rules don't hold). */
+let packId = '';
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
 const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
@@ -38,6 +40,7 @@ const WEARY = { name: 'Weary', conditionId: 'weary', icon: null, stacks: true, l
 /** A fresh campaign under way: the GM, both players, two characters each. */
 async function freshTable() {
   const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Fen Lantern Road', created_by: world.gm.id }).select().single());
+  must(await world.admin.from('campaign_packs').insert({ campaign_id: campaign.id, pack_id: packId, option_choices: {}, priority: 1 }).select());
   must(
     await world.admin
       .from('members')
@@ -73,9 +76,12 @@ const answer = (person: Person, campaignId: string, characters: Who[], value: 'r
 
 beforeAll(async () => {
   world = await buildWorld();
+  packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Fen afflictions' }).select('id').single()).id as string;
+  must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'condition', pack_entry_id: 'weary', name: 'Weary', data: { id: 'weary', name: 'Weary', stacks: true } }).select('id'));
 }, 300_000);
 
 afterAll(async () => {
+  if (packId) await world.admin.from('packs').delete().eq('id', packId);
   await tearDownWorld(world);
 }, 60_000);
 
