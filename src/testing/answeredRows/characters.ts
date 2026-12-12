@@ -2,6 +2,7 @@
 // points and bonus hit points, a character's edit and a draft's race or class changed, statuses, coin, and a light.
 import type { Coins } from '../../modules/inventory/purse.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin } from '../../modules/inventory/purse.ts';
+import { divideStash } from '../../modules/inventory/stashDivide.ts';
 import type { CarrierRef } from '../../modules/inventory/inventory.ts';
 import { editCharacter, type CharacterRef } from '../../modules/characters/commands.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
@@ -109,6 +110,18 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   rowCase('a player spends coin', spendCoin, 'player', (w) => ({ from: purse(w, w.wren, { heron: 30 }), coins: { heron: 2 }, whatFor: 'Eel pie' })),
   rowCase('a player puts coin in the Party stash', giveCoin, 'player', (w) => ({ from: purse(w, w.wren, { heron: 30 }), to: purse(w, w.stash, {}), coins: { heron: 10 } })),
   rowCase('a player takes coin from the Party stash', takeCoin, 'player', (w) => ({ from: { ...purse(w, w.stash, { heron: 10 }), downOrDead: false }, to: purse(w, w.wren, {}), coins: { heron: 4 } })),
+  // MG-1: a division answers the stash's purse, which every member reads; Undo takes all of it back.
+  rowCase('a player divides the Party stash', divideStash, 'player', (w) => {
+    purse(w, w.wren, {});
+    const thing = w.line(w.stash, { qty: 1 });
+    return { stash: purse(w, w.stash, { heron: 7 }), sharers: [w.wrenId], things: [{ lineId: thing.id, to: w.wrenId }], seenCoins: { heron: 7 } };
+  }),
+  // No coin moves (none in the stash): the first thing given holds the event.
+  rowCase('a player divides only things out of the Party stash', divideStash, 'player', (w) => {
+    purse(w, w.wren, {});
+    const thing = w.line(w.stash, { qty: 1 });
+    return { stash: purse(w, w.stash, {}), sharers: [w.wrenId], things: [{ lineId: thing.id, to: w.wrenId }], seenCoins: {} };
+  }),
   // A light: the character's light row.
   rowCase('a player lights a rushlight', lightLight, 'player', (w) => {
     const line = w.line(w.wren, { name: 'Rushlight', qty: 4 });

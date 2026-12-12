@@ -1,7 +1,7 @@
 // The facts still hidden on an item (K22b; ruling k22-4, picks 6 and 9; docs/plans/k22-reveal.md): one row per fact,
 // in the Reveal pop-up's order, duplicates merged, GM notes never. Read from the line (what it already says, what was
 // told) and its entry as the GM has it (its visible part with its hidden part laid over). The database's twin,
-// private.hidden_facts (supabase/migrations/20261122100000_k22_unidentified_face.sql), decides what a tell may tell;
+// private.hidden_facts (supabase/migrations/20261211060000_mg1c_1066_spark_eye_opens.sql), decides what a tell may tell;
 // the two must give the same ids in the same order.
 
 import { gmChargeUnitOf } from '../../core/chargeUnit.ts';
@@ -122,7 +122,10 @@ const text = (value: unknown) => (typeof value === 'string' ? value : typeof val
 export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | null, trueName = ''): HiddenFact[] {
   const facts: HiddenFact[] = [];
   const data = line.details;
-  if (!line.identified && whole && isMagicItem(whole, line.category) && !line.revealedFields.includes('magic')) {
+  // The spark: on an unidentified magic item until told, and again once shut while the true name stays told (B6, MG-1c;
+  // an item never hidden has no "name" told, so no spark to tell).
+  const sparkCanHide = !line.identified || line.revealedFields.includes('name');
+  if (sparkCanHide && whole && isMagicItem(whole, line.category) && !line.revealedFields.includes('magic')) {
     facts.push({ id: 'magic', label: 'That it’s magic', detail: '' });
   }
   if (!line.identified) facts.push({ id: 'name', label: 'Its true name', detail: trueName });

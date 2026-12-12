@@ -12,6 +12,7 @@ import {
   setBaseArmour,
   setWeaponMode,
   tellItem,
+  untellItem,
   useItem,
 } from '../../modules/inventory/inventory.ts';
 import { setCarryingTreasure } from '../../modules/inventory/treasureSwitch.ts';
@@ -63,6 +64,13 @@ export const INVENTORY_ROW_CASES: RowCase[] = [
     const line = w.line(w.wren, { category: 'wand', qty: 1, charges_hidden: true });
     w.fake.tables.inventory_line_secrets.push({ id: line.id, campaign_id: w.campaignId, charges_total: 4, spent: false } as never);
     return { line, fact: 'charges' as const };
+  }),
+  // MG-1 (B3): the line whose told curse the GM hides again; Undo tells it again.
+  rowCase('the GM hides a told curse again', untellItem, 'gm', (w) => {
+    w.fake.tables.packs.push({ id: 'pack-weir', owner_user_id: w.gm.id, campaign_id: null, name: 'Weir finds', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-12-10T12:00:00Z', extra_meta: {} });
+    w.fake.tables.library_entries.push({ id: 'entry-eel-ring', pack_id: 'pack-weir', kind: 'item', pack_entry_id: 'eel-ring', name: 'Ring of the eel', data: { category: 'ring' } });
+    const line = w.line(w.wren, { category: 'ring', qty: 1, source_pack_id: 'pack-weir', source_entry_id: 'eel-ring', revealed_fields: ['magic', 'cursed'], item_data: { cursed: true } });
+    return { line, fact: 'cursed' as const };
   }),
   rowCase('the GM changes what the players see of a thing', editItemLook, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1 }), appearsAs: 'A knotted cord', noticed: 'It smells of the river.' })),
   rowCase('a player spends a charge', useCharge, 'player', (w) => ({ line: w.line(w.wren, { category: 'wand', qty: 1, charges_left: 2 }), hidden: false })),

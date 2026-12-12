@@ -90,6 +90,16 @@ describe('the facts still hidden on an item', () => {
     expect(hiddenFacts(named, RING, 'Ring of the Drowned Bell')).toEqual([]);
   });
 
+  // Purpose (B6, MG-1c): once the GM shuts only the spark while the true name stays told, "That it's magic" is hidden
+  // again, so its eye can tell it; an item never hidden (identified, its name never told) has no spark to tell, even
+  // with a fact told on it.
+  it('lists the spark again once it is shut while the true name stays told, and never on an item never hidden', () => {
+    const shut = face({ identified: true, details: { slot: 'worn', cursed: true, bonus: '+1 to saves' }, revealedFields: ['name', 'cursed', 'bonus'] });
+    expect(hiddenFacts(shut, RING, 'Ring of the Drowned Bell').map((f) => [f.id, f.label])).toEqual([['magic', 'That it’s magic']]);
+    const neverHidden = face({ identified: true, details: { slot: 'worn', cursed: true }, revealedFields: ['cursed'] });
+    expect(hiddenFacts(neverHidden, RING, 'Ring of the Drowned Bell').map((f) => f.id)).toEqual(['bonus']);
+  });
+
   // Purpose (review of #40, finding 4): a visible field that carries a fact in words (a Bonus or a Curse field) is that
   // fact while the line lacks it, as the database's twin reads it; a field that carries none (Glass) is no fact.
   it('counts a Bonus or Curse field the line lacks as its fact, and makes the item magic', () => {
