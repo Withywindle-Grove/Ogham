@@ -62,7 +62,7 @@ async function openOnPlayer() {
 }
 
 describe('the Menu bar’s Notices after the Player tab was drawn', () => {
-  it.fails('opens the notices on the Player tab from the Pack tab, and keeps its count there', async () => {
+  it('opens the notices on the Player tab from the Pack tab, and keeps its count there', async () => {
     const user = await openOnPlayer();
     await openTab(user, /^Pack\b/);
     await screen.findByRole('button', { name: /^Party stash/ });
@@ -74,7 +74,7 @@ describe('the Menu bar’s Notices after the Player tab was drawn', () => {
     expect(await currentTab(user)).toMatch(/^Player\b/);
   });
 
-  it.fails('is still in the bar after the Party stash opens and closes, and still opens the notices', async () => {
+  it('is still in the bar after the Party stash opens and closes, and still opens the notices', async () => {
     const user = await openOnPlayer();
     await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Party stash/ }));

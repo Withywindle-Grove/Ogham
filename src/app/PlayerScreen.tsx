@@ -283,14 +283,14 @@ export function PlayerScreen({
   const wideWindow = useWide();
   const sideways = short && !wideWindow;
   const bar = !phone && !sideways;
-  // The Notices sheet's open state (mpd-3), held here: the bar's Notices on Scene, Pack or Magic opens the Player tab
-  // with it open. The list is read on the Player tab only (its sheet's notices, the weather, No light), so there the
-  // bar's Notices is the list's own (`noticesLive`), with its count; elsewhere this one, with none.
+  // The bar's Notices (mpd-3), the screen's own on every tab: the Notices sheet's open state is held here, and a tap
+  // opens the Player tab with it open. The list is read on the Player tab (its sheet's notices, the weather, No light),
+  // which reports its count up (`noticesCount`); that tab keeps its last draw while hidden (SB-5), so the count is the
+  // one it last drew, and 0 before the Player tab was first drawn.
   const [noticesOpen, setNoticesOpen] = useState(false);
-  const [noticesLive, setNoticesLive] = useState(false);
-  const [barNoticesPlace, setBarNoticesPlace] = useState<HTMLElement | null>(null);
+  const [noticesCount, setNoticesCount] = useState(0);
   const [stripPlace, setStripPlace] = useState<HTMLElement | null>(null);
-  const noticesInBar = useMemo((): NoticesInBar | undefined => (bar ? { button: barNoticesPlace, strip: stripPlace, onLive: setNoticesLive } : undefined), [bar, barNoticesPlace, stripPlace]);
+  const noticesInBar = useMemo((): NoticesInBar | undefined => (bar ? { strip: stripPlace, onCount: setNoticesCount } : undefined), [bar, stripPlace]);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
   // A field whose option is off, or not for this class or kindred (cs-3), is hidden here too; its value stays saved (of-9).
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOffFor(setting, character));
@@ -541,18 +541,14 @@ export function PlayerScreen({
       // driver's ruling on #1168, citing mpd-6); Notices stays, as the view's notices hold the player-only actions
       // the GM is told about (pg32-6).
       const notices = (
-        <span className="player__bar-notices" ref={setBarNoticesPlace}>
-          {!noticesLive && (
-            <NoticesButton
-              count={0}
-              onOpen={() => {
-                setLogOpen(false);
-                setTab('player');
-                setNoticesOpen(true);
-              }}
-            />
-          )}
-        </span>
+        <NoticesButton
+          count={noticesCount}
+          onOpen={() => {
+            setLogOpen(false);
+            setTab('player');
+            setNoticesOpen(true);
+          }}
+        />
       );
       const start = view ? (
         <>

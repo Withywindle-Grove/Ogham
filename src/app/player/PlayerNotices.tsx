@@ -5,7 +5,6 @@ import type { Db } from '../../core/supabase.ts';
 import { urgentItems, type UrgentItem } from '../../core/urgent.ts';
 import { Icon } from '../../ui/icons.tsx';
 import { WarningSign } from '../../ui/parts.tsx';
-import { NoticesButton } from '../NoticesButton.tsx';
 import type { NoLightView } from '../Darkness.tsx';
 import { useWeatherNotice, type HeldRoll } from '../WeatherCard.tsx';
 import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
@@ -115,11 +114,12 @@ export type NoticesHeld = {
 };
 
 /**
- * Where the notices show on a tablet and a PC (the Menu bar, mpd-3, mpd-8): `button`, the place in the bar's left group
- * for Notices, which counts them and opens the sheet; `strip`, the place in the head for each notice with a one-tap
- * action. `onLive` is told while the list is drawn here, so the screen draws its own Notices only meanwhile.
+ * Where the notices show on a tablet and a PC (the Menu bar, mpd-3, mpd-8): `strip`, the place in the head for each
+ * notice with a one-tap action; `onCount`, told how many notices there are, so the screen's own Notices in the bar
+ * counts them on every tab (0 once the list is no longer drawn). The bar's Notices is the screen's, never drawn here:
+ * this list sits in the Player tab, which keeps its last draw while hidden (SB-5), and a button drawn here would freeze.
  */
-export type NoticesInBar = { button: HTMLElement | null; strip: HTMLElement | null; onLive: (live: boolean) => void };
+export type NoticesInBar = { strip: HTMLElement | null; onCount: (count: number) => void };
 
 /**
  * A notice with a one-tap action, in the head on a tablet and a PC (mpd-8): its sign and words in the warning colour,
@@ -184,16 +184,14 @@ export function PlayerNotices({
   const urgent = useUrgentNotices(characterId, campaignId);
   const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent]);
   const box = noticesBoxOf(all);
-  const onLive = bar?.onLive;
+  const onCount = bar?.onCount;
   useEffect(() => {
-    if (!onLive) return;
-    onLive(true);
-    return () => onLive(false);
-  }, [onLive]);
+    onCount?.(all.length);
+  }, [onCount, all.length]);
+  useEffect(() => (onCount ? () => onCount(0) : undefined), [onCount]);
   if (bar) {
     return (
       <>
-        {bar.button && createPortal(<NoticesButton count={all.length} onOpen={() => setOpen(true)} />, bar.button)}
         {bar.strip &&
           createPortal(
             quickNotices(all).map((n) => <NoticeStrip key={n.key} notice={n} />),
