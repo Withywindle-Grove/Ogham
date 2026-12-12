@@ -3340,9 +3340,11 @@ describe('the full character sheet', () => {
 
     await user.click(screen.getByRole('button', { name: 'Back to Wren' }));
     // Back on the Player screen (its head holds no card line under the Menu bar, mpd-4).
-    expect(await screen.findByRole('heading', { name: 'Wren' })).toBeTruthy();
-    expect(screen.queryByRole('form', { name: 'Edit Wren' })).toBeNull();
+    // The wait names the head's own heading: the full sheet's h1 is also "Wren" (PR 1182 delta review 3, nit 3).
     await waitFor(() => expect(document.querySelector('.player-head')).not.toBeNull());
+    const head = within(document.querySelector<HTMLElement>('.player-head')!);
+    expect(head.getByRole('heading', { name: 'Wren' })).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Edit Wren' })).toBeNull();
   });
 
   // Since page 32 (pg32-1) the GM's Edit is in the row's ⋯ and opens the sheet's form straight away, as the player's

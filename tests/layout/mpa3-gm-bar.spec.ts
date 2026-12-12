@@ -98,6 +98,21 @@ for (const size of SIZES) {
         const want = size.width >= 1024 ? 32 : 24;
         expect(gap).toBeGreaterThanOrEqual(want - 0.5);
         expect(gap).toBeLessThanOrEqual(want + 0.5);
+        // With no expedition under way, Players and Rules start their content as far under the bar as Scene does: the
+        // empty slot for the Compact time strip takes no space (PR 1182 delta review 3, Important 1).
+        // Measured from the bar's top: the slot sits inside the bar, so an empty slot would grow the bar itself.
+        await expect(page.locator('.top-row__below')).toHaveCount(0);
+        const onScene = main.y - under.y;
+        for (const section of [/^Players/, /^Rules$/]) {
+          await bar(page).getByRole('button', { name: 'Menu' }).click();
+          await drawerOf(page).getByRole('region', { name: 'Sections' }).getByRole('button', { name: section }).click();
+          await expect(drawerOf(page)).toBeHidden();
+          await expect(page.locator('.top-row__below .time-strip')).toHaveCount(0);
+          const there = (await bar(page).boundingBox())!;
+          const content = (await page.locator('.gm__main').boundingBox())!;
+          expect(Math.abs(content.y - there.y - onScene), `${section}`).toBeLessThanOrEqual(0.5);
+          expect(Math.abs(there.height - under.height), `${section}: the bar's height`).toBeLessThanOrEqual(0.5);
+        }
       });
 
       test('3. Notices names what waits and opens Players', async ({ page }) => {
