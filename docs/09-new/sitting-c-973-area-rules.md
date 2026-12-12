@@ -1,0 +1,4 @@
+- 2026-12-12 — [expedition] Hidden here shows the setting's Search chance and die on a hidden route (the action of id `search`), and only Search lines count as "searched here"; a route carries no chance of its own — Francis, sitting C of PR 973 (#949 ⚑ 1)
+- 2026-12-12 — [expedition] The door pop-up (82-8) opens from the door on the dungeon map, built with the dungeon maps loop; "Door…" in Player Actions waits for it, and no "which door?" list is drawn — Francis, sitting C of PR 973 (#952 ⚑ 1)
+- 2026-12-12 — [ui] On the GM's place page in a dungeon the rules button reads "Area Rules", as frame 82-1 writes it; on every other place page it stays "Rules" — Francis, sitting C of PR 973 (#952 ⚑ 2)
+- 2026-12-12 — [expedition] A trap's answer stays hidden from players unless they detect it or find out about it and the GM reveals it; once revealed it stays revealed. Fix forward #1193 (a migration, Home One) — Francis, 12 Dec, on #951 ⚑ 1

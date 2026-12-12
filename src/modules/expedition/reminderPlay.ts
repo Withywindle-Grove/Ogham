@@ -13,6 +13,7 @@ import type { ModifierLine } from './checks.ts';
 import type { Amount } from './clock.ts';
 import type { Chance } from './modes.ts';
 import { storedChance, type ReminderSpec } from './reminders.ts';
+import { TRAP_KEY } from './traps.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -282,6 +283,13 @@ const onResult = (id: string): ChangeTarget => ({ table: 'check_results', id });
 export const recordCheck = defineCommand({
   name: 'check.record',
   wrote: (_input, result: CheckResult) => onResult(result.id),
+  // Its log line (cs-42; moved from core's describeEntry, review of #973 nit 1): the check's name and Hit or Miss; a
+  // trap's answer on entering (DT5, #951), keyed TRAP_KEY, is said as the card says it.
+  describe: (entry, { by }) => {
+    const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? entry.main.after ?? {};
+    if (String(made.check_key ?? '').startsWith(TRAP_KEY)) return by(`recorded ${String(made.name ?? 'a trap')}: ${made.outcome === 'hit' ? 'sprung' : 'not sprung'}`);
+    return by(`recorded ${String(made.name ?? 'a check')}: ${made.outcome === 'hit' ? 'a hit' : 'a miss'}`);
+  },
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => recordWith(db, input),
