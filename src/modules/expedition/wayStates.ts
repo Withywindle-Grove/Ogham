@@ -30,6 +30,21 @@ export async function loadWayStates(db: Db, campaignId: string, packId: string):
   return { open, opened };
 }
 
+/**
+ * The `hidden` routes of a pack the GM has shown to the players in the campaign (DT3, `way.reveal`; way_reveals shown,
+ * not undone), by the route's pack id. The GM's read (row-level security: a player reads none). Null when it can't be read.
+ */
+export async function loadWayReveals(db: Db, campaignId: string, packId: string): Promise<Set<string> | null> {
+  const { data, error } = await db.from('way_reveals').select('route_entry_id, shown').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false);
+  if (error) return null;
+  return new Set((data ?? []).filter((r) => r.shown === true).map((r) => String(r.route_entry_id)));
+}
+
+/** A route as the GM's Move on reads it in the campaign: a hidden one the GM has shown (`loadWayReveals`) reads as not hidden. */
+export function asRevealed<T extends { id: string; hidden: boolean }>(route: T | null, reveals: ReadonlySet<string>): T | null {
+  return route?.hidden && reveals.has(route.id) ? { ...route, hidden: false } : route;
+}
+
 /** A lock's key as the GM's step names it: the item's name in the packs, and who in the party carries it. */
 export interface KeyHeld {
   /** The item's name; null when no attached pack has an item by that id (the step then names no key). */

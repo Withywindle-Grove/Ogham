@@ -10,7 +10,7 @@
 import { possessive } from '../../core/nameWords.ts';
 import type { SetIconName } from '../../ui/iconSet.ts';
 import { isPartOfDay, type Amount } from './clock.ts';
-import { POINT_TO_POINT_ID, type Chance, type Mode } from './modes.ts';
+import { POINT_TO_POINT_ID, type Chance, type Mode, type WeatherIcon } from './modes.ts';
 import { isSettlement, type Place } from './placePlay.ts';
 import { checkChanceWords, checkWhenWords, ruleBlocks, type ChainEntry, type RuleBlock } from './placeRules.ts';
 import { areaOf as areaAbove, methodOfArea } from './areas.ts';
@@ -131,6 +131,8 @@ export interface Fact {
   die: string | null;
   /** What the tap does, said after the fact in its accessible name ("Advance by…"); absent where it opens the fact's own rule. */
   tap?: string;
+  /** The weather's state as an icon (DT2: a weather tag's `icon`, weatherIconOf); absent: the built cloud. */
+  icon?: WeatherIcon;
 }
 
 const fact = (f: Pick<Fact, 'id' | 'label' | 'value'> & Partial<Fact>): Fact => ({ sub: null, state: 'quiet', warn: false, die: null, ...f });
@@ -138,10 +140,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const sentence = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`);
 
 /** Weather (st-1): "To roll" while due, with the table's name; today's weather and its first effect once in. */
-export function weatherFact(view: { kind: 'due' | 'in' | 'none'; result?: string | null; line?: string | null; table?: string | null }): Fact | null {
+export function weatherFact(view: { kind: 'due' | 'in' | 'none'; result?: string | null; line?: string | null; table?: string | null; icon?: WeatherIcon | null }): Fact | null {
   if (view.kind === 'none') return null;
   if (view.kind === 'due') return fact({ id: 'weather', label: 'Weather', value: 'To roll', sub: view.table ? sentence(view.table) : null, state: 'due' });
-  return fact({ id: 'weather', label: 'Weather', value: view.result?.trim() || 'Rolled', sub: view.line ? sentence(view.line) : null });
+  // Today's icon only once the weather is in (DT2): before it, the built cloud.
+  return fact({ id: 'weather', label: 'Weather', value: view.result?.trim() || 'Rolled', sub: view.line ? sentence(view.line) : null, ...(view.icon ? { icon: view.icon } : {}) });
 }
 
 export interface LightGroup {

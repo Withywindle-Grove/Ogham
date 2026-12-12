@@ -52,11 +52,36 @@ describe("an action's rule in words or in blocks (d5-16)", () => {
   });
 });
 
+describe("an action's chance (DT2, the checks' chance format)", () => {
+  // Purpose: a pack may give a common player action a chance, as a check writes one ({ die, on } or bare faces); the
+  // reader returns it, and an action with no chance, or one it can't read, has none ("no roll").
+  it('reads a chance in either form, and none when it is missing or malformed', () => {
+    const found = readPlayerActions([
+      rules([
+        { id: 'hark', name: 'Hark at a door', group: 'Doors', chance: { die: 'd6', on: [1, 2] } },
+        { id: 'shove', name: 'Shove a door', group: 'Doors', chance: [1] },
+        { id: 'tap', name: 'Tap the walls' },
+        { id: 'odd', name: 'Odd chance', chance: { die: 'd6', on: ['one'] } },
+        { id: 'words', name: 'Words chance', chance: 'one in six' },
+        { id: 'empty', name: 'No faces', chance: { die: 'd6', on: [] } },
+      ]),
+    ]);
+    expect(found.map((a) => [a.id, a.chance])).toEqual([
+      ['hark', { die: 'd6', on: [1, 2] }],
+      ['shove', { die: null, on: [1] }],
+      ['tap', null],
+      ['odd', null],
+      ['words', null],
+      ['empty', null],
+    ]);
+  });
+});
+
 const list: PlayerAction[] = [
-  { id: '1', name: 'Wave a lantern', group: OTHER_GROUP, text: 'Signal across the bog.', blocks: null, source: null },
-  { id: '2', name: 'Listen at a door', group: 'Doors', text: 'Hold your breath.', blocks: null, source: null },
-  { id: '3', name: 'Tap the walls', group: 'Searching', text: 'Knock for hollow places.', blocks: null, source: null },
-  { id: '4', name: 'Force a door', group: 'Doors', text: 'Shoulder it.', blocks: null, source: null },
+  { id: '1', name: 'Wave a lantern', group: OTHER_GROUP, text: 'Signal across the bog.', blocks: null, source: null, chance: null },
+  { id: '2', name: 'Listen at a door', group: 'Doors', text: 'Hold your breath.', blocks: null, source: null, chance: null },
+  { id: '3', name: 'Tap the walls', group: 'Searching', text: 'Knock for hollow places.', blocks: null, source: null, chance: null },
+  { id: '4', name: 'Force a door', group: 'Doors', text: 'Shoulder it.', blocks: null, source: null, chance: null },
 ];
 
 describe('groupActions', () => {
