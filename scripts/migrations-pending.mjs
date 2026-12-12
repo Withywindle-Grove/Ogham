@@ -143,6 +143,11 @@ export function parseArgs(argv) {
   return { error: 'Usage: npm run migrations:pending [-- --before <timestamp or migration file name>]' };
 }
 
+/** The report's lines that scripts/db-push-main.mjs reads: an overlap stops a push; only a "none" line lets it on. */
+export const OVERLAP = "Overlap: a pending migration older than main's newest touches what a later migration on main touches.";
+export const NO_OVERLAP = "Overlap: none. No pending migration older than main's newest touches what a later migration on main touches.";
+export const NOTHING_PENDING = 'No migration on a remote branch that origin/main lacks';
+
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
   const args = parseArgs(argv);
@@ -152,17 +157,17 @@ export function run(argv, { cwd = process.cwd(), log = console.log, error = cons
   }
   const pending = pendingMigrations({ cwd, before: args.before });
   if (pending.length === 0) {
-    log('No migration on a remote branch that origin/main lacks' + (args.before ? ` before ${timestampOf(args.before)}.` : '.'));
+    log(NOTHING_PENDING + (args.before ? ` before ${timestampOf(args.before)}.` : '.'));
     return 0;
   }
   for (const { file, branch } of pending) log(`${file}  ${branch}`);
   const overlap = overlaps(pending, { cwd });
   log('');
   if (overlap.length === 0) {
-    log("Overlap: none. No pending migration older than main's newest touches what a later migration on main touches.");
+    log(NO_OVERLAP);
     return 0;
   }
-  log("Overlap: a pending migration older than main's newest touches what a later migration on main touches.");
+  log(OVERLAP);
   log('Pushing it with --include-all applies it after that later one. Read each pair before the push:');
   for (const { file, branch, object, later } of overlap) log(`${file}  ${branch}  ${object}  later on main: ${later}`);
   return 0;

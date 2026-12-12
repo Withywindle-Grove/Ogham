@@ -10,6 +10,8 @@ export const PLAYER_TAB_SLICE = 'player_tab_for_players';
 export const PACK_SLICE = 'pack_for_players';
 /** The GM's clock (DC4, #887): the campaign's clock row, read under the GM's own rights; the GM's Scene heading reads it. */
 export const GM_CLOCK_SLICE = 'gm_clock';
+/** The turn's live Player Actions (DT2, #947): every member reads every line (sb-2); the players' turn tile reads it. */
+export const TURN_ACTIONS_SLICE = 'turn_actions';
 
 /** A change made on one slice's value. */
 export interface SlicePrediction {

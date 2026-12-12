@@ -123,6 +123,32 @@ export interface LogNames {
    * names the method ("Now exploring by Wilderness."); without one it says the method changed.
    */
   modeNames?: Map<string, string>;
+  /**
+   * Player Actions closed by a Next turn (#948, DT2), by the line's id, read for the page (`loadTurnLineNames`): a
+   * close logs only `closed`, so the Next turn line names each character's action from these.
+   */
+  turnLines?: Map<string, TurnLineName>;
+}
+
+/** A Player Actions line as the log names it: whose, what (Something else's own words) and where. */
+export interface TurnLineName {
+  actorId: string;
+  actionName: string;
+  words: string | null;
+  placeId: string | null;
+}
+
+/** The Player Actions lines among `ids` the reader may read (every member reads every line, sb-2); empty on a failed read. */
+export async function loadTurnLineNames(db: Db, ids: readonly string[]): Promise<Map<string, TurnLineName>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from('turn_actions').select('id, actor_id, action_name, words, place_id').in('id', [...ids]);
+  if (error || !data) return new Map();
+  return new Map(data.map((r) => [r.id, { actorId: r.actor_id, actionName: r.action_name, words: r.words ?? null, placeId: r.place_id ?? null }]));
+}
+
+/** The ids of the Player Actions lines a page's clock moves closed ("turn"), for `loadTurnLineNames`. */
+export function turnLineIds(events: readonly LogEvent[]): string[] {
+  return events.flatMap((e) => (e.targetTable === 'turn_actions' && e.targetId && e.after?.closed === 'turn' ? [e.targetId] : []));
 }
 
 const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
@@ -839,6 +865,17 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     return `${out.length > 0 ? ` Ran out with the clock: ${out.join(', ')}.` : ''}${rested.length > 0 ? ` Rested: ${rested.join(', ')}.` : ''}${record ? ` ${record}.` : ''}`;
   };
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+  // Next turn's Player Actions (#948, DT2): each line the clock closed, as the page read it; one the reader can't read is left out.
+  const turnWords = () => {
+    const done = entry.events.flatMap((e) => {
+      const line = e.targetTable === 'turn_actions' && e.after?.closed === 'turn' && e.targetId ? names.turnLines?.get(e.targetId) : undefined;
+      if (!line) return [];
+      const what = line.words ? `${line.actionName}: “${line.words}”` : line.actionName;
+      const place = line.placeId ? names.placeNames?.get(line.placeId) : undefined;
+      return [`${named(names.characters, line.actorId, 'Someone')} (${place ? `${what}, ${place}` : what})`];
+    });
+    return done.length > 0 ? ` This turn: ${done.join('; ')}.` : '';
+  };
   // Purses (December step 6b): whose purse each line touched, how much moved, and which way. The coin in the setting's
   // words when the screen passes them in (names.coinAmount, from the coin-words helpers), else by its key.
   const purseLines = entry.events.filter((e) => e.targetTable === 'purses');
@@ -1009,6 +1046,14 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
               ? 'an encounter’s answer'
             : main.targetTable === 'check_dismissals'
               ? 'a dismissed check'
+            : main.targetTable === 'turn_actions'
+              ? 'a choice for the turn'
+            : main.targetTable === 'turn_states'
+              ? 'the turn’s familiar ground mark'
+            : main.targetTable === 'way_reveals'
+              ? 'a hidden way'
+            : main.targetTable === 'door_states'
+              ? 'a door'
             : main.targetTable === 'companies'
               ? `the company ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'
@@ -1248,7 +1293,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // (M5 step 7) what ran out with it: lights the database burnt out in the same move (05, Set time…).
     case 'time.advance':
     case 'time.advanceBy':
-      return `${by(`moved the clock on ${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))}`)}${ranOutWords()}`;
+      return `${by(`moved the clock on ${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))}`)}${ranOutWords()}${turnWords()}`;
     // Next part of day (M5b step 6a, ST1): Simple, a third of the day.
     case 'time.partOfDay':
       return `${by(`moved on to the next part of the day (${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))})`)}${ranOutWords()}`;
@@ -1440,10 +1485,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       if (after.active === false) return by(`stopped ${which}`);
       if (after.active === true) return by(`started ${which} again`);
       return by(`changed ${which}`);
-    }
-    case 'check.record': {
-      const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? after;
-      return by(`recorded ${String(made.name ?? 'a check')}: ${made.outcome === 'hit' ? 'a hit' : 'a miss'}`);
     }
     case 'check.again': {
       const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? after;
@@ -1824,6 +1865,28 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // Open the way (EB8, elb-7 A; 69-12 C): the GM's line alone, by where the way leads.
     case 'way.open':
       return by(WAY_LOG_WORDS.gmOpened(typeof after.label === 'string' ? after.label : null));
+    // The dungeon turn (DT-A, #944): a Player Action chosen or cleared (every member's line, sb-2), and the GM's
+    // familiar mark, hidden way and door (the GM's lines alone). The words of the screens' own tickets may refine these.
+    case 'turnAction.set': {
+      const made = entry.events.find((e) => e.targetTable === 'turn_actions' && e.before === null)?.after ?? after;
+      const said = typeof made.words === 'string' && made.words ? `: “${made.words}”` : '';
+      return by(`chose ${String(made.action_name ?? 'an action')} for ${named(names.characters, made.actor_id, 'a character')} this turn${said}`);
+    }
+    case 'turnAction.clear':
+      // A change logs only what changed (`closed`), so the line can't name the character.
+      return by('cleared a choice for the turn');
+    case 'turn.setFamiliar':
+      return by(after.familiar === false ? 'took off the familiar ground mark for this turn' : 'marked this turn as familiar ground');
+    case 'way.reveal': {
+      const label = typeof after.label === 'string' && after.label ? after.label : typeof before.label === 'string' && before.label ? before.label : null;
+      const way = label ? `the way to ${label}` : 'a hidden way';
+      return by(after.shown === false ? `hid ${way} from players again` : `showed players ${way}`);
+    }
+    case 'door.setState': {
+      // A later change logs only what changed: the door's name is on its first line, else "a door".
+      const label = typeof after.label === 'string' && after.label ? after.label : 'a door';
+      return by(`set ${label} to ${String(after.state ?? 'a new state')}`);
+    }
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);

@@ -220,7 +220,7 @@ On a branch named `fix-…`, the first commit adds the failing test marked `it.f
 
 **Test files change only through the Edit or Write tool** (the tools the test guard watches), never by a shell command (`sed`, a heredoc, a script). Write makes a new test file; that is not a breach (retro of encounter loop B, finding 7: #801 and #802 logged a breach for it).
 
-A test-only correction, where the test is wrong and the app is right, goes on a branch NOT named `fix-` (e.g. `tests-chrome-borders`): its pull request states the cause in one sentence, and the local review confirms no file under `src/` changed (Francis, "A", 2026-11-28; `docs/09-decisions-log.md`).
+A test-only correction, where the test is wrong and the app is right, goes on a branch NOT named `fix-`, which the driver names (e.g. `tests-chrome-borders`): its pull request states the cause in one sentence, and the local review confirms no file under `src/` changed (Francis, "A", 2026-11-28; `docs/09-decisions-log.md`).
 
 ## Measuring
 

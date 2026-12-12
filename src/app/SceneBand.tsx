@@ -31,7 +31,7 @@ import type { SetIconName } from '../ui/iconSet.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf } from '../ui/dice.tsx';
-import { Icon, StepIcon } from '../ui/icons.tsx';
+import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { SyncTag, ValueReturn, WarningSign } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import './SceneBand.css';
@@ -337,7 +337,7 @@ export function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: F
       onClick={onOpen}
     >
       <span className="scene-fact__icon">
-        {fact.id === 'check' ? <Icon name={ENCOUNTER_MARK} size={24} /> : <StepIcon name={FACT_ICON[fact.id]} size={24} />}
+        {fact.id === 'check' ? <Icon name={ENCOUNTER_MARK} size={24} /> : fact.icon ? <WeatherSymbol name={fact.icon} size={24} /> : <StepIcon name={FACT_ICON[fact.id]} size={24} />}
       </span>
       <span className="scene-fact__label label">{fact.label}</span>
       <span className="scene-fact__value">
