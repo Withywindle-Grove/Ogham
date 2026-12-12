@@ -3121,8 +3121,11 @@ describe('the Player screen', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
 
     expect(await screen.findByRole('heading', { name: 'Wren' })).toBeTruthy();
-    expect(await screen.findByText('Marsh folk, Might 13, Level 3')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hit points 14 of 14. Type a value' })).toBeTruthy();
+    // Under the Menu bar the head holds the portrait and the statuses only (mpd-4; review of PR 1182 round 3): no card
+    // line, a character with no class too.
+    expect(screen.queryByText('Marsh folk, Might 13, Level 3')).toBeNull();
+    expect(document.querySelector('.player-head__line')).toBeNull();
 
     await openYourCharacters(user);
     expect(await screen.findByText('Playing, level 3, 14 HP')).toBeTruthy();
@@ -3336,7 +3339,10 @@ describe('the full character sheet', () => {
     expect(await screen.findByText('Saved.')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Back to Wren' }));
-    expect(await screen.findByText('Marsh folk, Level 3')).toBeTruthy();
+    // Back on the Player screen (its head holds no card line under the Menu bar, mpd-4).
+    expect(await screen.findByRole('heading', { name: 'Wren' })).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Edit Wren' })).toBeNull();
+    await waitFor(() => expect(document.querySelector('.player-head')).not.toBeNull());
   });
 
   // Since page 32 (pg32-1) the GM's Edit is in the row's ⋯ and opens the sheet's form straight away, as the player's

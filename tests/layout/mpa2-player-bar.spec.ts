@@ -38,8 +38,12 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       test(`1. the bar: ≡ and Notices, the title, Messages; no column, no tab row (${size.frame})`, async ({ page }) => {
-        await open(page, '/layout.html?as=player&p1=1', /The Storm Lantern Road/);
+        // Frames 89-D3 (upright) and 89-D4 (1180, dark) draw two new notices, the badge reading "2"; 89-D1 draws none
+        // (review of PR 1182 round 3, nit 8). ?p1=finish holds two notices.
+        const badge = size.name === 'upright' || (size.name === 'tablet' && scheme === 'dark');
+        await open(page, `/layout.html?as=player&p1=${badge ? 'finish' : '1'}`, /The Storm Lantern Road/);
         await expect(page.locator('.player__side')).toHaveCount(0);
+        if (badge) await expect(bar(page).getByRole('button', { name: 'Notices, 2 new' })).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
         const menu = (await bar(page).getByRole('button', { name: 'Menu' }).boundingBox())!;
         const notices = (await bar(page).getByRole('button', { name: /^Notices/ }).boundingBox())!;
@@ -126,6 +130,9 @@ for (const size of SIZES) {
         }
         const head = await box(page, '.player-head');
         expect(s.x + s.width).toBeLessThanOrEqual(head.x + head.width + 0.5);
+        // Review of PR 1182 round 3, finding 1 (mpd-4): the head holds the portrait and the statuses only, so a
+        // character with no class shows no card line ("Level 1") there either.
+        await expect(page.locator('.player-head .player-head__line')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/mpa2-strip-rings-${size.name}-${scheme}.png` });
       });
