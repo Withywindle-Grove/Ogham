@@ -5,14 +5,17 @@
 // - HEAD's own pushed copy, even behind HEAD, and a ticket already merged into the integration branch are never the
 //   base.
 // - A branch cut from another ticket branch compares with that branch: the newest fork point wins.
-// - A `<spec-name>-<suffix>` branch finds `<spec-name>` by name first, so it still does after merging it to catch up.
+// - A ticket cut with `git checkout -b <ticket> origin/<spec>` takes that upstream first, whatever its name.
+// - A `<spec-name>-<suffix>` branch finds `<spec-name>` by name, so it still does after merging its newest tip or an
+//   open sibling.
 // - The integration branch itself, a branch cut from main (even one named `menu-put-away-2`), and main compare with
 //   origin/main; a branch named after HEAD (`menu-put-away-9-open`) is never its base.
 // - Of two branches at the same fork, the integration branch wins over a sibling ticket: still at the fork, else the
 //   one with more merges past it.
 // - Shapes the graph cannot tell apart are pinned, so a change to them is seen: a ticket with another name that
 //   merged its integration branch's newest tip, or an open sibling, compares with origin/main; a ticket with a pushed
-//   branch cut from it, then a commit of its own, compares with that branch (docs/testing.md, The quick check, "One
+//   branch cut from it, then a commit of its own, and a detached HEAD ahead of its pushed copy, compare with that
+//   branch (docs/testing.md, The quick check, "One
 //   diff base").
 // The repositories are throwaway ones in the temp folder; git runs with every GIT_* variable stripped.
 import { execFileSync } from 'node:child_process';
@@ -147,6 +150,18 @@ describe('diffBase in a throwaway repository', () => {
     commit();
     push('main');
     git('fetch', '-q', 'origin');
+    // Two tickets cut the usual git way: their upstream is the integration branch until a `push -u`.
+    for (const name of ['mpa9-track', 'menu-put-away-670-track']) {
+      git('checkout', '-q', '-b', name, 'origin/menu-put-away');
+      commit();
+    }
+    // Two `<spec>-…` tickets: one merges the integration branch's newest tip, one an open sibling.
+    branch('menu-put-away-671-late', 'mpa1-bar~1');
+    commit();
+    git('merge', '-q', '--no-ff', '-m', 'Catch up', 'origin/menu-put-away');
+    branch('menu-put-away-672-dep', 'mpa1-bar~1');
+    commit();
+    git('merge', '-q', '--no-ff', '-m', 'Take mpa1-bar', 'origin/mpa1-bar');
   }, 120_000);
 
   afterAll(() => {
@@ -163,7 +178,17 @@ describe('diffBase in a throwaway repository', () => {
     expect(baseOf('fix-bar-gap')).toBe('origin/mpa1-bar');
   }, 30_000);
 
-  it('finds <spec-name> by name after a ticket merged it to catch up, and by the graph once it moved on', () => {
+  it('takes the upstream a ticket was cut with, whatever its name', () => {
+    expect(baseOf('mpa9-track')).toBe('origin/menu-put-away');
+    expect(baseOf('menu-put-away-670-track')).toBe('origin/menu-put-away');
+  }, 30_000);
+
+  it('finds <spec-name> by name after a ticket merged its newest tip or an open sibling', () => {
+    expect(baseOf('menu-put-away-671-late')).toBe('origin/menu-put-away');
+    expect(baseOf('menu-put-away-672-dep')).toBe('origin/menu-put-away');
+  }, 30_000);
+
+  it('finds the integration branch by the graph after a ticket merged it, once it moved on', () => {
     expect(baseOf('menu-put-away-664-lantern')).toBe('origin/menu-put-away');
     expect(baseOf('mpa3-catch')).toBe('origin/menu-put-away');
   }, 30_000);
@@ -186,8 +211,12 @@ describe('diffBase in a throwaway repository', () => {
     expect(baseOf('mpa4-late')).toBe('origin/main');
     // A ticket with another name that merged an open sibling reads as an integration branch: origin/main.
     expect(baseOf('mpa5-dep')).toBe('origin/main');
-    // A ticket with a pushed fix cut from it, then a commit of its own, reads as cut from the fix.
+    // A ticket with a pushed fix cut from it, then a commit of its own, reads as cut from the fix. An integration
+    // branch with an open ticket not named after it, a commit since and no merge, is the same shape.
     expect(baseOf('mpa8-tip')).toBe('origin/fix-tip-gap');
+    // A detached HEAD ahead of its pushed copy reads as cut from that copy.
+    git('checkout', '-q', '--detach', 'mpa-words');
+    expect(diffBase({ cwd: work })).toBe('origin/mpa-words');
   }, 30_000);
 
   it('gives origin/main outside a git repository', () => {

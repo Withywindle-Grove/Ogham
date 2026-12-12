@@ -2,9 +2,11 @@
 // branch HEAD was cut from, else origin/main. A base given on the command line (or OGHAM_QUICK_BASE) still wins. The
 // rules and the shapes they cannot see: docs/testing.md, The quick check, "One diff base".
 //
-// A candidate is an `origin/*` branch, not origin/main, origin/HEAD, HEAD's own pushed copy or its upstream, that
-// shares work beyond main with HEAD (it holds a commit of `origin/main..HEAD`; a branch cut from main shares none).
-// 1. By name first: the longest `origin/<prefix>` of HEAD's branch name, cut at a hyphen, that is a candidate
+// A candidate is an `origin/*` branch, not origin/main, origin/HEAD or HEAD's own pushed copy, that shares work beyond
+// main with HEAD (it holds a commit of `origin/main..HEAD`; a branch cut from main shares none).
+// 0. HEAD's upstream, when it is a candidate: `git checkout -b <ticket> origin/<spec>` sets it to the branch cut from,
+//    until a `git push -u`.
+// 1. By name: the longest `origin/<prefix>` of HEAD's branch name, cut at a hyphen, that is a candidate
 //    (`bog-loop-664-lantern` takes origin/bog-loop). This holds after a ticket merged its integration branch or a
 //    sibling to catch up, which the graph cannot tell from an integration branch merging its tickets.
 // 2. Else by the graph, leaving out: a branch named `<HEAD's name>-…` (cut from HEAD, by the naming rule); a branch
@@ -63,16 +65,18 @@ export function diffBase({ cwd = process.cwd() } = {}) {
     const roots = beyond.filter(([, ...parents]) => !parents.some((parent) => ids.has(parent))).map(([id]) => id);
     if (roots.length === 0) return MAIN;
     const skip = new Set([MAIN, 'origin/HEAD', 'origin', `origin/${own}`]);
-    try {
-      skip.add(git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], cwd));
-    } catch {
-      // No upstream set.
-    }
     const names = new Set(
       roots
         .flatMap((root) => lines(git(['for-each-ref', '--format=%(refname:short)', `--contains=${root}`, 'refs/remotes/origin'], cwd)))
         .filter((name) => !skip.has(name)),
     );
+    let upstream;
+    try {
+      upstream = git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], cwd);
+    } catch {
+      // No upstream set.
+    }
+    if (upstream && names.has(upstream)) return upstream;
     const named = own === 'HEAD' ? undefined : byName(own, names);
     if (named) return named;
 
