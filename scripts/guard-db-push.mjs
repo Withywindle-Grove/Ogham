@@ -123,6 +123,16 @@ function program(word) {
     .toLowerCase();
 }
 
+/** Words that run the command after them: an env setting, or a wrapper such as `env` or `npx`. */
+const WRAPPER = /^(?:env|time|nohup|command|exec|npx|sudo|nice|timeout)$/;
+
+/** True when the command's program, after any `NAME=value` and wrappers (with their options), runs JavaScript. */
+function runner(words) {
+  let i = 0;
+  while (i < words.length && (/^\w+=/.test(words[i]) || WRAPPER.test(program(words[i])) || words[i].startsWith('-') || /^\d+[smh]?$/.test(words[i]))) i++;
+  return /^(?:node|bun|deno|tsx)$/.test(program(words[i] ?? ''));
+}
+
 /** True when the line would run a database push. */
 export function pushes(text) {
   return commands(text).some((words) => {
@@ -130,9 +140,10 @@ export function pushes(text) {
     const cli = names.indexOf('supabase');
     const db = cli < 0 ? -1 : words.indexOf('db', cli + 1);
     if (db > 0 && words.includes('push', db + 1)) return true;
-    // The script itself, run as `node scripts/db-push-main.mjs`, is a push too (review of #1220); a command that only
-    // reads or lints the file is not.
-    if (/^(?:node|bun|deno|tsx)$/.test(names[0] ?? '') && names.includes('db-push-main')) return true;
+    // The script itself, run by node (or bun, deno, tsx), is a push too, with any `NAME=value` or wrapper in front
+    // (`env`, `time`, `npx` …; reviews of #1220). Any run counts, `node --check` included. A command that only reads,
+    // lints or searches the file is not a push.
+    if (runner(words) && names.includes('db-push-main')) return true;
     if ((words.includes('db:push') || words.includes('db:push:main')) && names.some((name) => /^(?:npm|pnpm|yarn|node)$/.test(name))) return true;
     return names.some((name) => SHELL.test(name)) && words.some((word) => /\s/.test(word) && pushes(word));
   });

@@ -3,7 +3,7 @@
 // as its own script because the deny list in .claude/settings.json blocks every `supabase db push --linked`
 // command, the dry run included; this script can only ever run the dry run.
 
-// The one command this script runs. Fixed: nothing from the command line is ever added to it.
+// The one command this script runs. Fixed: from the command line only `--include-all` may be added to it.
 export const DRY_RUN_COMMAND = 'npx supabase db push --linked --dry-run';
 
 // Every argument but exactly `--include-all` is refused, so `npm run db:dry-run -- <flags>` can never turn the dry run

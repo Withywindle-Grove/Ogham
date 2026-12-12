@@ -80,12 +80,14 @@ describe('advisorCount', () => {
   // The advisor's stderr (such as "No issues found") does not spoil the count: only stdout is read.
   it('reads the count from stdout when stderr has lines', () => {
     const answers = happy({ 'npx supabase db advisors': { status: 0, stdout: `${JSON.stringify({ results: [], message: 'db advisors' })}\n`, output: '{"results":[],"message":"db advisors"}\nNo issues found' } });
-    expect(go([A], answers).out).toContain('Advisors (warn and above): 0');
+    const { out } = go([A], answers);
+    expect(out).toContain('Advisors (warn and above): 0\n');
+    expect(out).not.toContain('0 ()');
   });
 });
 
 describe('run', () => {
-  // The whole push in order: backup, pending, dry run, push (Francis answers its prompt), types, advisors, report.
+  // The whole push in order: backup, pending, dry run, push (with --yes: Francis approved the typed command), types, advisors, report.
   it('runs the steps in order and prints one report', () => {
     const { code, calls, interactive, out } = go([A], happy());
     expect(code).toBe(0);
@@ -160,7 +162,7 @@ describe('run', () => {
     expect(out).toContain('the real cause');
   });
 
-  // Step 4: a push that fails (or is answered no) stops before the types and the advisors.
+  // Step 4: a push that fails stops before the types and the advisors.
   it('stops when the push fails', () => {
     const { code, calls, out } = go([A], happy({ 'npm run db:push': { status: 1, output: '' } }));
     expect(code).toBe(1);

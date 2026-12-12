@@ -141,8 +141,27 @@ describe('the one-command push (npm run db:push:main)', () => {
     expect(run('node ./scripts/db-push-main.mjs', 'default')).toBe(NOT_ALONE);
   });
 
+  // Purpose: a setting or a wrapper in front of node does not hide the run (second review of #1220).
+  it.each([
+    'SUPABASE_ACCESS_TOKEN=x node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'env node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'time node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'nohup node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'timeout 60 node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'npx tsx scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'node --check scripts/db-push-main.mjs',
+  ])('blocks %s in auto mode', (command) => {
+    expect(run(command, 'auto')).toBe(wrongMode('auto'));
+  });
+
   // Purpose: a command that only reads, tests or lints the script is no push, in any mode.
-  it.each(['npx eslint scripts/db-push-main.mjs', 'cat scripts/db-push-main.mjs', 'npx vitest run scripts/db-push-main.test.mjs', 'git add scripts/db-push-main.mjs'])(
+  it.each([
+    'npx eslint scripts/db-push-main.mjs',
+    'cat scripts/db-push-main.mjs',
+    'npx vitest run scripts/db-push-main.test.mjs',
+    'git add scripts/db-push-main.mjs',
+    'grep -n node scripts/db-push-main.mjs',
+  ])(
     'lets %s through in auto mode',
     (command) => {
       expect(run(command, 'auto')).toBeNull();

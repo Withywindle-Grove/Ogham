@@ -73,12 +73,15 @@ export function advisorCount(stdout) {
 }
 
 /** "3 (ERROR 1, WARN 2)" */
-const countWords = (c) => `${c.total} (${Object.keys(c).filter((k) => k !== 'total').sort().map((k) => `${k} ${c[k]}`).join(', ')})`;
+const countWords = (c) => {
+  const levels = Object.keys(c).filter((k) => k !== 'total').sort();
+  return levels.length ? `${c.total} (${levels.map((k) => `${k} ${c[k]}`).join(', ')})` : `${c.total}`;
+};
 
 /** The last lines of a command's output, for the report. */
 const tail = (output, n = 3) => (output ?? '').trim().split('\n').slice(-n).join(' | ');
 
-/** Runs a command; interactive ones share the terminal (the push asks Francis to confirm). */
+/** Runs a command; an interactive one shares the terminal, so the push's own output shows as it runs. */
 function runCommand(words, { interactive = false } = {}) {
   const res = spawnSync(words[0], words.slice(1), {
     shell: process.platform === 'win32',
@@ -148,7 +151,7 @@ export function run(argv, { runner = runCommand, listBackups = backupFiles, now 
     report.push('2. migrations:pending: its report was not read (no "Overlap: none" line), output above.');
     return finish('Stopped at step 2. Nothing was pushed.');
   }
-  report.push('2. migrations:pending: no overlap.');
+  report.push('2. migrations:pending: no overlap among the migrations origin/main lacks.');
 
   // 3. The dry run lists exactly the named files.
   const includeAll = args.includeAll ? ['--', '--include-all'] : [];

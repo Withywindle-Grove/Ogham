@@ -1,6 +1,6 @@
 // `npm run db:dry-run`: lists the migrations a push to the MAIN project would apply, and applies nothing.
-// Run it after `npm run db:backup` and before the push (docs/testing.md, Backups). The push itself stays
-// Francis's and stays blocked for Claude (.claude/settings.json, deny list).
+// `npm run db:push:main` runs it after the backup check and before the push (docs/testing.md, Backups). Its one
+// argument may be `--include-all`, for a migration stamped older than main's newest.
 import { spawnSync } from 'node:child_process';
 import { dryRunCommand, failureMessage, isDryRunOutput, readDryRun, refuseArguments } from './db-dry-run-lib.mjs';
 
@@ -11,7 +11,7 @@ if (refusal) {
   process.exit(1);
 }
 
-// The CLI prints its dry-run lines on stderr, so both streams are read. A fixed command line, as db-backup.mjs.
+// The CLI prints its dry-run lines on stderr, so both streams are read. A fixed command line (plus `--include-all` at most), as db-backup.mjs.
 const run = spawnSync(dryRunCommand(args), { shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const output = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
 if (run.status !== 0) {
