@@ -89,9 +89,8 @@ export function PlayersTrail({ trail }: { trail: readonly string[] }) {
 
 /**
  * The left column's card (PL1b, PL1c, PL1d; ppf-6): the trail, the numbered name, at the head's right the rule's icon
- * buttons and the place's picture as a small button once shown (ppf-6 c; a tap opens it whole), Knowledge
- * and Area Rules under the name (sf-10), the shown pieces in the book's format, then what follows it (`children`: P2's
- * "Where to?"). `group` ("Group 2") stands over it where a player has a card for each of their groups.
+ * buttons, the place's picture as a small button once shown (ppf-6 c; a tap opens it whole) and Move on (sl-1), Knowledge
+ * and Area Rules under the name (sf-10), the shown pieces in the book's format, then what follows it (`children`). `group` ("Group 2") stands over it where a player has a card for each of their groups.
  */
 export function PlayersLocationCard({
   card,
@@ -101,6 +100,7 @@ export function PlayersLocationCard({
   turns = null,
   picture = null,
   group = null,
+  moveOn = null,
   children = null,
 }: {
   /** `area`: the Area's name once shown, over the Rules list and the shared sections' list. */
@@ -113,6 +113,8 @@ export function PlayersLocationCard({
   /** The place's picture, once the GM shows it (with what PlacePicture needs). */
   picture?: { db: Db; campaignId: string; assetId: string } | null;
   group?: string | null;
+  /** The accent Move on button at the head's right (sl-1; #914): the players' ask for the next place. */
+  moveOn?: ReactNode;
   children?: ReactNode;
 }) {
   const name = numbered(card.here);
@@ -128,6 +130,7 @@ export function PlayersLocationCard({
           <div className="players-place__tools">
             <PlaceRuleButtons rules={rules} />
             {picture && <PlacePicture load={shown} db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
+            {moveOn}
           </div>
         </div>
         {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}

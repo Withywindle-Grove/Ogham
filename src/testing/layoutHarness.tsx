@@ -2557,6 +2557,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (new URLSearchParams(window.location.search).get('lights') === 'rule') {
     await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
+  // &caller=1 (sl-1, #914): Wren, Sam's, is the caller, so a player's Move on sends the ask.
+  if (new URLSearchParams(window.location.search).get('caller') === '1') {
+    const row = world.tables.campaigns.find((c) => c.id === campaign)!;
+    row.settings = { ...((row.settings as Record<string, unknown> | null) ?? {}), caller: wren };
+  }
   // &party=five (S12, the marching order as circles): five in the party, in two ranks; Ash's statuses as above, Tam
   // Exhausted ×2, Pell's hit points not set (— of 9), and Wren the caller (the campaign's settings, clr-1).
   if (new URLSearchParams(window.location.search).get('party') === 'five') {
