@@ -583,7 +583,7 @@ describe('a patch naming a secret condition by an old id is the GM’s (review o
   // Purpose (local review 2 of PR 1062, Important 1; as the rest rule, driver's rule 12 Dec: a GM-only fact never
   // reaches a player): an old id two secret conditions both claim could name either secret, so a patch naming it is the
   // GM's, and no player reads it.
-  it.fails('a patch naming an old id two secret conditions both claim is the GM’s, and no player reads it', async () => {
+  it('a patch naming an old id two secret conditions both claim is the GM’s, and no player reads it', async () => {
     for (const { who, person } of players()) expect((await playersPatches(person)).some((p) => p.includes('"marsh-ague"')), who).toBe(false);
   });
 
@@ -664,7 +664,7 @@ describe('a patch by a secret condition’s old id stays the GM’s in every cam
 
   // Purpose: a plain condition holding the old id in another campaign's pack doesn't clear the secret, so the player
   // of a campaign with the secret pack alone never reads the patch, or the old id it names.
-  it.fails('the second campaign’s player reads no patch naming the old id, though the first campaign holds a plain Bog cold', async () => {
+  it('the second campaign’s player reads no patch naming the old id, though the first campaign holds a plain Bog cold', async () => {
     const patches = must(await world.newcomer.db.from('library_entries').select('data').eq('pack_id', secretPack).eq('kind', 'patch'));
     expect(JSON.stringify(patches)).not.toContain('bog-cold');
   });

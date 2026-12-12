@@ -38,7 +38,7 @@ function table() {
 describe('a patch by a secret condition’s old id, in the stand-in', () => {
   // Purpose: a plain condition holding the old id in another campaign's pack doesn't clear the secret, so the player
   // of a campaign with the secret pack alone never reads the patch.
-  it.fails('a plain holder of the old id in another campaign’s pack leaves the patch the GM’s', async () => {
+  it('a plain holder of the old id in another campaign’s pack leaves the patch the GM’s', async () => {
     const { world, wharf, ferry, ola, attach, patchesRead } = table();
     secretCondition(world, 'pack-chills', 'bog-chill', ['bog-cold']);
     patch(world, 'pack-chills', 'chill-mark', ['bog-cold']);
@@ -50,7 +50,7 @@ describe('a patch by a secret condition’s old id, in the stand-in', () => {
   });
 
   // Purpose: an old id two secret conditions of one pack both claim could name either secret, so the patch is the GM's.
-  it.fails('an old id two secret conditions both claim leaves the patch the GM’s', async () => {
+  it('an old id two secret conditions both claim leaves the patch the GM’s', async () => {
     const { world, wharf, sam, attach, patchesRead } = table();
     secretCondition(world, 'pack-chills', 'bog-chill', ['marsh-ague']);
     secretCondition(world, 'pack-chills', 'fen-shade', ['marsh-ague']);
