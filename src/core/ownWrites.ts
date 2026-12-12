@@ -8,7 +8,7 @@
 // Request ids of commands this page has run, newest last. A session runs far fewer than this between reloads.
 const KEPT = 500;
 const own = new Set<string>();
-const listeners = new Set<() => void>();
+const listeners = new Set<(requestId?: string) => void>();
 
 /** A logged command starts under this request id. */
 export function noteOwnRequest(requestId: string): void {
@@ -31,14 +31,40 @@ export function isOwnRequest(requestId: unknown): boolean {
 }
 
 /** A logged command has answered (done or failed): what it changed is in the database now. */
-export function ownWriteDone(): void {
-  for (const listener of [...listeners]) listener();
+export function ownWriteDone(requestId?: string): void {
+  for (const listener of [...listeners]) listener(requestId);
 }
 
-/** Calls `listener` each time one of this page's logged commands has answered. Returns a function that stops it. */
-export function onOwnWrite(listener: () => void): () => void {
+/**
+ * Calls `listener` each time one of this page's logged commands has answered, with its request id. Returns a function
+ * that stops it.
+ */
+export function onOwnWrite(listener: (requestId?: string) => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
+}
+
+/**
+ * Runs a command under a new request id and calls `answered` the moment that command's answer reloads the screens: in
+ * the same draw as the campaign's own reload, so the reads behind run once (#1194). A draw can come between the answer
+ * and the caller's next line (a tap shown at once wakes its slice's listeners), so a count raised after the await
+ * would run them all a second time. Says whether it happened: a command refused before it was sent, one that logs
+ * nothing, or a tap the queue gave up on at its limit (its late answer reloads only the screens) never answers here,
+ * and its caller reloads as before.
+ */
+export async function runAnswered<T>(run: (requestId: string) => Promise<T>, answered: () => void): Promise<{ value: T; answered: boolean }> {
+  const requestId = crypto.randomUUID();
+  let seen = false;
+  const stop = onOwnWrite((id) => {
+    if (id !== requestId) return;
+    seen = true;
+    answered();
+  });
+  try {
+    return { value: await run(requestId), answered: seen };
+  } finally {
+    stop();
+  }
 }
