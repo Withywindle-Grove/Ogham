@@ -40,6 +40,7 @@
     "gallery:changed": "node scripts/gallery-changed.mjs",
     "db:backup": "node scripts/db-backup.mjs",
     "db:dry-run": "node scripts/db-dry-run.mjs",
+    "db:local": "node scripts/db-local.mjs",
     "pack:check": "node scripts/check-pack.mjs",
     "pack:diff": "node scripts/diff-pack.mjs",
     "names:check": "node scripts/check-names.mjs --all",

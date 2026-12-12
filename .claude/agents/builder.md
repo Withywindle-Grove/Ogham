@@ -25,7 +25,7 @@ You build Tome one row at a time, as a worker the driver starts from a brief. Th
 ## Database
 The migration rules are in `CLAUDE.md`, Database changes. For a builder:
 - Stop and report before you write a migration; the driver says how it goes. Builders never run a database session (`driver.md`, Database).
-- A migration goes to the test project first, in three steps: `npm run db:push:test` (it lists what it would apply and applies nothing), check that the list holds only this branch's migrations, then `npm run db:push:test -- --yes`; then the affected `npm run test:db -- <file>`.
+- A migration's database tests run on the ticket's own local stack, never on the test project (`npm run db:local -- start --slot <n>`, the slot the brief names, then `npm run test:db`; after a change, `npm run db:local -- reset --slot <n>`; `docs/testing.md`, "A local test database"). The test project gets a loop's migrations once, before sitting C, by Home One (`.claude/briefs/home-one.md`); a builder never runs `npm run db:push:test`.
 - When a migration replaces a function, start from that function's **newest** definition (search all migrations), not the first.
 - A backup (`npm run db:backup`) comes before any push to the main project.
 
