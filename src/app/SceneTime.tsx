@@ -24,7 +24,7 @@
 import { partyMembersOf } from './partyMembers.ts';
 import { STORED_SEPARATOR } from '../core/storedWords.ts';
 import { possessive } from '../core/nameWords.ts';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
 import { runAnswered } from '../core/ownWrites.ts';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
@@ -89,7 +89,6 @@ import {
   nextPartOfDay,
   startDowntime,
   campaignUnits,
-  clockHasMoved,
   DEFAULT_START_TIME,
   setStartTime,
   startTimeOf,
@@ -148,7 +147,8 @@ import { loadTownSwitches, setActiveNight, setOutDay } from '../modules/expediti
 import { ACTIVE_NIGHT, afterFlip, flipToastWords, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { statusWordsOf } from './Statuses.tsx';
 import { useStatusBook } from './Statuses.tsx';
-import { useGmClock, usePlayersScene } from './useCampaignStore.ts';
+import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
+import { clockMovedOf } from '../modules/expedition/sceneForGm.ts';
 import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, ranOutLine, setTime as correctTime, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -271,6 +271,13 @@ export function SceneTime({
   const clockOnStore = gm && !compact;
   const gmClock = useGmClock(db, clockOnStore ? user.id : null, campaign.id);
   const clockTap = useTapState(clockOnStore ? db : null, campaign.id, [clockKey(campaign.id)]);
+  // The GM's own Scene reads its band and clock from his Scene's slice (ST3a, #1200): one read after a change settles.
+  const gmOnStore = clockOnStore;
+  const fromGm = useGmScene(db, gmOnStore ? user.id : null, campaign.id);
+  const gmValue = gmOnStore ? fromGm.value : null;
+  // A command of this Scene's own that answered (each raise of `version`, below) reads the slice at once, as the
+  // Scene's own reads did; the tick that follows reads nothing more once this read holds it (campaignStore.ts, request).
+  const retryGmScene = fromGm.retry;
   // The GM's place page holds the screen's accent (Move on): the main advance is then plain (5b).
   const accentHeld = useAccentHeld();
   const waitingAccent = useWaitingAccentItem();
@@ -283,16 +290,33 @@ export function SceneTime({
   const toasts = useToastSwap();
   // End's toast (6 s, with Undo): taken down when downtime starts, so its Undo can't un-end an expedition mid-downtime.
   const endToast = useRef<number | null>(null);
-  const [ownScene, setScene] = useState<SceneState | null | 'error'>(null);
+  const [ownScene, setOwnScene] = useState<SceneState | null | 'error'>(null);
+  // ST3a (#1200): on the GM's Scene's slice, what a tap here sets shows at once over the slice, until an answer of a
+  // read sent after it (the store's marks): a read already out when the tap ended can't take it back.
+  const gmAnswered = gmOnStore ? gmSceneReads(db, user.id, campaign.id).answered : 0;
+  const [sceneHeld, setSceneHeld] = useState<{ after: number; scene: SceneState } | null>(null);
+  const [switchesHeld, setSwitchesHeld] = useState<{ after: number; switches: TownSwitches | null } | null>(null);
+  const gmScene = gmValue && sceneHeld && gmAnswered <= sceneHeld.after ? sceneHeld.scene : (gmValue?.scene ?? null);
   // On the store: its scene; while its first read is out, loading; refused, or no answer with nothing read, the error.
-  const scene: SceneState | null | 'error' = !onStore ? ownScene : storeTime ? storeTime.scene : fromStore.status === 'refused' || fromStore.failed || fromStore.value ? 'error' : null;
+  const scene: SceneState | null | 'error' = gmOnStore ? (gmScene ? gmScene : fromGm.status === 'refused' || fromGm.failed ? 'error' : null) : !onStore ? ownScene : storeTime ? storeTime.scene : fromStore.status === 'refused' || fromStore.failed || fromStore.value ? 'error' : null;
   // st-11: how many scene reads had begun, and which of them the shown `scene` is (for the band's hold below).
   const readsBegun = useRef(0);
   const [sceneBegun, setSceneBegun] = useState(0);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   // The town switches (M5b step 6.0, sw-1 … sw-4): kept with the campaign, read again with the log.
-  const [ownSwitches, setSwitches] = useState<TownSwitches | null>(null);
-  const switches = storeTime ? storeTime.switches : ownSwitches;
+  const [ownSwitches, setOwnSwitches] = useState<TownSwitches | null>(null);
+  const gmSwitches = gmValue && switchesHeld && gmAnswered <= switchesHeld.after ? switchesHeld.switches : (gmValue?.switches ?? null);
+  const switches = storeTime ? storeTime.switches : gmValue ? gmSwitches : ownSwitches;
+  /** The scene and the switches as a tap here sets them: the GM's held over his slice (ST3a), else the own read's. */
+  const setScene = (next: SetStateAction<SceneState | null | 'error'>) => {
+    if (!gmOnStore) return setOwnScene(next);
+    const now = typeof next === 'function' ? next(scene) : next;
+    if (now && now !== 'error') setSceneHeld({ after: gmSceneReads(db, user.id, campaign.id).sent, scene: now });
+  };
+  const setSwitches = (next: SetStateAction<TownSwitches | null>) => {
+    if (!gmOnStore) return setOwnSwitches(next);
+    setSwitchesHeld({ after: gmSceneReads(db, user.id, campaign.id).sent, switches: typeof next === 'function' ? next(switches) : next });
+  };
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
   const [version, setVersion] = useState(0);
   const [ended, setEnded] = useState<Expedition | null>(null);
@@ -323,8 +347,6 @@ export function SceneTime({
   // is the count of scene reads begun when Start's command ended (Infinity while it runs): only a read that shows the
   // expedition, or one begun after that, releases it; a town read begun earlier that lands late does not (fix-bandhold).
   const [heldUntil, setHeldUntil] = useState<number | null>(null);
-  // B13's scope check (ruled 2026-11-01, A): whether the clock has moved, for the GM's quiet Set start time ›.
-  const [clockMoved, setClockMoved] = useState<boolean | null>(null);
   // Leave the dungeon (M5 step 12, DG17): opened from its quick button, or from End expedition while the pack's
   // dungeon-exit rule is on and no escape rolls were asked for yet; and whether rolls were asked for this expedition.
   const [leaveFor, setLeaveFor] = useState<'leave' | 'end'>('leave');
@@ -532,16 +554,10 @@ export function SceneTime({
     setEndedQuiet(false);
     setEndedLines(null);
   }, [expeditionId, endedLines, setLastFresh, setEndedQuiet, setEndedLines, shownExpeditionRef]);
-  // Set start time › (B13, ruled 2026-11-01): the GM's full strip asks the log whether the clock has moved.
+  // Set start time › (B13, ruled 2026-11-01, A): whether the clock has moved, for the GM's quiet Set start time ›. The
+  // GM's full strip reads the log's facts from his Scene's slice (ST3a, #1200); null until both are read.
   const sceneClock = scene && scene !== 'error' ? scene.clock : null;
-  useEffect(() => {
-    if (!gm || compact || !sceneClock || !settings || underWay) return;
-    let current = true;
-    void clockHasMoved(db, campaign.id, sceneClock.seconds, campaignUnits(settings, setting?.rulesSets ?? [])).then((moved) => current && setClockMoved(moved));
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, sceneClock, settings, setting, underWay]);
+  const clockMoved = gm && !compact && sceneClock && settings && gmValue ? clockMovedOf(sceneClock.seconds, campaignUnits(settings, setting?.rulesSets ?? []), gmValue.clockMoves) : null;
   // The place's own check standing in (dec-7 piece 3), the GM's: on the Scene and in the compact strip alike, so an
   // advance from either sets the mode's encounter checks aside there (review of a5e54923).
   useEffect(() => {
@@ -795,12 +811,12 @@ export function SceneTime({
   const noneHere = placeCheck?.inForce === true && placeCheck.none;
 
   useEffect(() => {
-    if (onStore) return;
+    if (onStore || gmOnStore) return;
     let current = true;
     const begun = (readsBegun.current += 1);
     const land = (found: SceneState | 'error') => {
       if (!current) return;
-      setScene(found);
+      setOwnScene(found);
       setSceneBegun(begun);
     };
     loadScene(db, campaign.id).then(
@@ -810,7 +826,10 @@ export function SceneTime({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, onStore, logVersion, version]);
+  }, [db, campaign.id, onStore, gmOnStore, logVersion, version]);
+  useEffect(() => {
+    if (gmOnStore && version > 0) retryGmScene();
+  }, [gmOnStore, version, retryGmScene]);
   // The campaign's settings stay outside the store (pa-9); on it they read again with each of its answers, not the log.
   const settingsKey = onStore ? storeTime : logVersion;
   useEffect(() => {
@@ -822,13 +841,13 @@ export function SceneTime({
     };
   }, [db, campaign.id, settingsKey]);
   useEffect(() => {
-    if (onStore) return;
+    if (onStore || gmOnStore) return;
     let current = true;
-    void loadTownSwitches(db, campaign.id).then((found) => current && setSwitches(found));
+    void loadTownSwitches(db, campaign.id).then((found) => current && setOwnSwitches(found));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, onStore, logVersion, version]);
+  }, [db, campaign.id, onStore, gmOnStore, logVersion, version]);
   useEffect(() => {
     let current = true;
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
@@ -842,7 +861,9 @@ export function SceneTime({
   const sceneRead = scene !== null && scene !== 'error' ? scene : null;
   // The band's taps are ignored while it holds (each tap checks it): st-11, until a read shows the expedition or began
   // after Start's command.
-  const bandHeld = heldUntil !== null && sceneRead !== null && !sceneRead.expedition && sceneBegun <= heldUntil;
+  // On the GM's Scene's slice (ST3a), the reads are the store's: the newest of his Scene's that answered.
+  const shownBegun = gmOnStore ? gmSceneReads(db, user.id, campaign.id).answered : sceneBegun;
+  const bandHeld = heldUntil !== null && sceneRead !== null && !sceneRead.expedition && shownBegun <= heldUntil;
   useStripPaused(gm && !compact && !!sceneRead && !sceneRead.session);
   // DC4 (#887; pst-2, 80-C2): the time the heading shows (the GM's clock slice, the advance shown at once) and the time
   // the rest of the Scene was read at. While they differ, what the move brings (the light, the rest) waits for the
@@ -2236,6 +2257,8 @@ export function SceneTime({
         // the step runs without a season even if this can't be saved.
         setScene((s) => (s && s !== 'error' ? { ...s, seasonNotNow: true } : s));
         await act(seasonNotNow, { campaignId: campaign.id });
+        // On the GM's slice (ST3a), held again from the command's end: a read sent before it can't take it back.
+        if (gmOnStore) setScene((s) => (s && s !== 'error' ? { ...s, seasonNotNow: true } : s));
         go?.(null);
       }}
       onCancel={() => {
@@ -2780,7 +2803,7 @@ export function SceneTime({
     const named = picked.kind === 'other' ? picked.name.trim() : picked.kind === 'unnamed' ? '' : picked.place.name;
     setStartPlaceOf({ trip: started.value.id, place: named ? { name: named, mode: departMode.id } : null });
     // Every read begun until now (the command's own included) releases it only by showing the expedition (st-11).
-    setHeldUntil(readsBegun.current);
+    setHeldUntil(gmOnStore ? gmSceneReads(db, user.id, campaign.id).sent : readsBegun.current);
     setAsking(null);
     setDepartPick(null);
     setDepartFrom(null);

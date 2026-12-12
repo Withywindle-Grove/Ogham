@@ -10,6 +10,8 @@ export const PLAYER_TAB_SLICE = 'player_tab_for_players';
 export const PACK_SLICE = 'pack_for_players';
 /** The GM's clock (DC4, #887): the campaign's clock row, read under the GM's own rights; the GM's Scene heading reads it. */
 export const GM_CLOCK_SLICE = 'gm_clock';
+/** The GM's Scene (ST3a, #1200): public.scene_for_gm, read under the GM's own rights; the band and the clock read it. */
+export const GM_SCENE_SLICE = 'scene_for_gm';
 
 /** A change made on one slice's value. */
 export interface SlicePrediction {

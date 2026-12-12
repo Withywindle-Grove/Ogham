@@ -528,6 +528,9 @@ describe('the time strip (M5 step 5)', () => {
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
+    // Start's reads land first (the GM's Scene's slice and its clock's, ST3a #1200): under load, one landing after the
+    // quiet move below would already show it, and nothing would be refused.
+    await act(async () => new Promise((done) => setTimeout(done, 500)));
     // Another device moved it on meanwhile (quietly, as far as this screen knows).
     Object.assign(clock(), { seconds: 1200, version: 5 });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
