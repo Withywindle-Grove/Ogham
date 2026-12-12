@@ -2891,7 +2891,7 @@ describe('the GM’s sections (ruled 2026-10-23)', () => {
     expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull();
     await gmPlayers(user);
     expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Companies' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Parties' })).toBeTruthy();
     // Nothing waits, so no Waiting for you.
     expect(screen.queryByRole('heading', { name: 'Waiting for you' })).toBeNull();
 
@@ -2927,7 +2927,7 @@ describe('companies', () => {
   async function openCompanies(user: ReturnType<typeof openApp>) {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(user);
-    await screen.findByRole('heading', { name: 'Companies' });
+    await screen.findByRole('heading', { name: 'Parties' });
   }
 
   it('a player founds a company with a co-founder from the Company page; the co-founder accepts and becomes a founder', async () => {
@@ -2991,7 +2991,7 @@ describe('companies', () => {
     await gmUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(gmUser);
     await screen.findByRole('heading', { name: 'Players and characters' });
-    expect(screen.queryByRole('heading', { name: 'Companies' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Parties' })).toBeNull();
   });
 
   // Purpose (review on #561): the busy guard covers buttons only, so a company chosen while the last choice still
@@ -3001,7 +3001,7 @@ describe('companies', () => {
     world.signInAs(gm);
     const user = openApp();
     await openCompanies(user);
-    await user.click(await screen.findByRole('button', { name: 'Companies options' }));
+    await user.click(await screen.findByRole('button', { name: 'Parties options' }));
     await user.click(screen.getByRole('button', { name: 'New company (GM)' }));
     await user.type(screen.getByLabelText('Company name'), 'The Sluice Gate Company');
     await user.click(screen.getByRole('button', { name: 'Create company' }));
@@ -3023,7 +3023,7 @@ describe('companies', () => {
     await openCompanies(user);
     expect(await screen.findByText('No companies yet.')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Companies options' }));
+    await user.click(screen.getByRole('button', { name: 'Parties options' }));
     await user.click(screen.getByRole('button', { name: 'New company (GM)' }));
     await user.click(screen.getByRole('button', { name: 'Create company' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Give the company a name.');
@@ -3483,7 +3483,7 @@ describe('undo', () => {
     const name = await screen.findByLabelText('Campaign name');
     await user.clear(name);
     await user.type(name, 'The Drowned Marches');
-    await user.click(within(screen.getByRole('form', { name: 'Edit the campaign' })).getByRole('button', { name: 'Save' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Edit the campaign' })).getByRole('button', { name: 'Save' }));
     expect(await findRenameTap('The Drowned Marches')).toBeTruthy();
 
     await openLog(user);
@@ -3523,8 +3523,8 @@ describe('undo', () => {
     await writeBackstory(gmUser, 'Owes the ferryman');
     await screen.findByText('Saved.');
     // Saved from the form, it comes back to Players (pg32-1: Edit in the row's ⋯, as the player's Edit).
-    await screen.findByRole('heading', { name: 'Companies' });
-    await gmUser.click(await screen.findByRole('button', { name: 'Companies options' }));
+    await screen.findByRole('heading', { name: 'Parties' });
+    await gmUser.click(await screen.findByRole('button', { name: 'Parties options' }));
     await gmUser.click(screen.getByRole('button', { name: 'New company (GM)' }));
     await gmUser.type(screen.getByLabelText('Company name'), 'The Reed Cutters');
     await gmUser.click(screen.getByRole('button', { name: 'Create company' }));

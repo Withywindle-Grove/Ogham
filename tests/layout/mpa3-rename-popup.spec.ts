@@ -48,7 +48,7 @@ for (const width of [820, 1180]) {
 test.describe('the form inside the pop-up (1180×820)', () => {
   test.use({ viewport: { width: 1180, height: 820 } });
 
-  test.fails('2. the dialog names the form; the form takes no second name', async ({ page }) => {
+  test('2. the dialog names the form; the form takes no second name', async ({ page }) => {
     const dialog = await openPopUp(page);
     await expect(dialog.getByRole('form')).toHaveCount(0);
     await expect(dialog.locator('form')).toHaveCount(1);

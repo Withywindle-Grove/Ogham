@@ -75,6 +75,8 @@ for (const size of SIZES) {
     test.describe(`${size.name}, ${scheme}`, () => {
       test(`${tablet ? 'C1, C2' : 'P3, P3t'}: catching up on the Pack, then its sentence`, async ({ page }) => {
         await open(page, size.width, size.height, scheme, 'live', '&coin=1');
+        // The Player tab finishes its first open before Pack is tapped, or its "Opening…" stays hidden in the page.
+        await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
         await openTab(page, 'Pack');
         await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
         await expect(page.getByText('Opening…')).toHaveCount(0);

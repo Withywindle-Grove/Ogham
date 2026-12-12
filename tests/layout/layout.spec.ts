@@ -1146,7 +1146,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await gmPlayers(page);
-      await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Parties' })).toBeVisible();
       await expect(page.getByLabel('Company for Wren of the Lantern Wardens')).toBeVisible();
     },
   },
