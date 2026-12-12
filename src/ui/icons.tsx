@@ -4,7 +4,7 @@
 // (iconSet.ts, ds-6) are filled on its 512 grid. Both take the text colour, fill the same box, and
 // are always decorative: the button or tab beside them carries the words (or an aria-label when icon-only).
 import type { ReactNode } from 'react';
-import { ICONS as STEP_ICON_NAMES } from '../modules/expedition/modes.ts';
+import { ICONS as STEP_ICON_NAMES, type WeatherIcon } from '../modules/expedition/modes.ts';
 import { symbolNameOf, type StatusSymbolName } from '../modules/expedition/statusLook.ts';
 import { ICON_SET, isSetIconName, type SetIconName } from './iconSet.ts';
 
@@ -595,6 +595,46 @@ const STATUS_PATHS: Record<StatusSymbolName, ReactNode> = {
     </>
   ),
 };
+
+// The weather states (DT2 of docs/specs/dungeon-turn.md; Francis's comment on 82-13 C): the small fixed set a weather
+// tag's `icon` names (modes.ts, WEATHER_ICONS), drawn in the step symbols' line; cloudy is the built cloud, the one the
+// weather tile shows when no tag names an icon. The Record makes sure every name has its drawing.
+const CLOUD = 'M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18z';
+const HIGH_CLOUD = 'M7 14h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 14z';
+const WEATHER_PATHS: Record<WeatherIcon, ReactNode> = {
+  clear: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" />
+    </>
+  ),
+  cloudy: <path d={CLOUD} />,
+  rain: (
+    <>
+      <path d={HIGH_CLOUD} />
+      <path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3" />
+    </>
+  ),
+  storm: (
+    <>
+      <path d={HIGH_CLOUD} />
+      <path d="M12.5 15.5L10 19h3.5L11 22.5" />
+    </>
+  ),
+  snow: (
+    <>
+      <path d={HIGH_CLOUD} />
+      <path d="M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01" strokeWidth="2.4" />
+    </>
+  ),
+  fog: <path d="M4 8h16M6 12h12M4 16h16M8 20h8" />,
+  wind: <path d="M3 9h10a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h6" />,
+};
+
+/** Today's weather state (DT2): a weather tag's icon, in the text colour; decorative, as every icon here. */
+export function WeatherSymbol({ name, size = 24 }: { name: WeatherIcon; size?: number }) {
+  return <Svg size={size}>{WEATHER_PATHS[name]}</Svg>;
+}
 
 /** A status symbol (players/03), stroke 2, in the text colour (the ring sets its tone's colour). */
 export function StatusIcon({ name, size = 24 }: { name: StatusSymbolName; size?: number }) {

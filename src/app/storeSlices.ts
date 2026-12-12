@@ -12,6 +12,8 @@ export const PACK_SLICE = 'pack_for_players';
 export const GM_CLOCK_SLICE = 'gm_clock';
 /** The GM's Scene (ST3a, #1200): public.scene_for_gm, read under the GM's own rights; the band and the clock read it. */
 export const GM_SCENE_SLICE = 'scene_for_gm';
+/** The turn's live Player Actions (DT2, #947): every member reads every line (sb-2); the players' turn tile reads it. */
+export const TURN_ACTIONS_SLICE = 'turn_actions';
 
 /** A change made on one slice's value. */
 export interface SlicePrediction {

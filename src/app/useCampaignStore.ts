@@ -9,8 +9,9 @@ import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sc
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
 import { readSceneForGm, type GmScene } from '../modules/expedition/sceneForGm.ts';
+import { readTurnActions, type TurnLine } from '../modules/expedition/turnActions.ts';
 import { registerStorePredictions } from './storePredictions.ts';
-import { GM_CLOCK_SLICE, GM_SCENE_SLICE, PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE } from './storeSlices.ts';
+import { GM_CLOCK_SLICE, GM_SCENE_SLICE, PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE, TURN_ACTIONS_SLICE } from './storeSlices.ts';
 
 // Taps shown at once (perf P7b, #730): the three commands' changes show on the store's slices from the moment a screen
 // that reads the store is in the app. Registered here, beside the store's hook, once (P7a ⚑ 1's read is built first).
@@ -152,4 +153,13 @@ export function useGmScene(db: Db, userId: string | null, campaignId: string): S
 export function gmSceneReads(db: Db, userId: string, campaignId: string): { sent: number; answered: number } {
   const store = campaignStore(db, userId, campaignId);
   return { sent: store.readsSent(), answered: store.answeredSeq(GM_SCENE_SLICE) };
+}
+
+/**
+ * The turn's live Player Actions (DT2, #947; sb-2) from the store of `userId`: the signed-in player, on their own Scene
+ * in a dungeon mode, whose turn tile and "What do you do?" sheet read them. Every turn_actions change ticks the
+ * campaign, so a line another player sets shows here at the next tick. Null: not on the store, and nothing is read.
+ */
+export function useTurnActions(db: Db, userId: string | null, campaignId: string): StoreRead<TurnLine[]> {
+  return useCampaignStore(db, userId, campaignId, TURN_ACTIONS_SLICE, readTurnActions);
 }
