@@ -124,6 +124,17 @@
   border-color: var(--danger);
 }
 
+/* The leaving fill (K1 Rose, pt-39; page 85, 85-K): Give, Use and Drop, which take a thing out of the pack, on their
+   own fill and edge, ink words; pressed, it keeps its fill and drops 1 px. No words explain it (pt-17). */
+.button-secondary--leaving {
+  border-color: var(--leaving-edge);
+  background: var(--leaving-fill);
+}
+
+.button-secondary--leaving:active {
+  background: var(--leaving-fill);
+}
+
 /* Busy: the action is running (aria-busy, never disabled: a second tap does nothing, src/ui/busyGuard.ts). */
 .button-primary[aria-busy='true'],
 .button-secondary[aria-busy='true'],

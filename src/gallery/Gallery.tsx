@@ -25,6 +25,7 @@ import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { TileGridSpecimens } from './TileGridSpecimens.tsx';
+import { PackPicksSpecimens } from './PackPicksSpecimens.tsx';
 import { FindCardSpecimens } from './FindCardSpecimens.tsx';
 import { TraitListSpecimens } from './TraitListSpecimens.tsx';
 import { GmAttentionSpecimens } from './GmAttentionSpecimens.tsx';
@@ -1000,6 +1001,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (la-5, 79-7 B1, 79-11); new pictures. */}
       <Section id="tile-grid" title="The tile grid: four columns, static and outlined tiles">
         <TileGridSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
+      <Section id="pack-picks" title="The Pack tab's picks: J2, the track; K1 Rose, the leaving fill">
+        <PackPicksSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
