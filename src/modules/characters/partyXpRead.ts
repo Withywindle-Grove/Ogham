@@ -86,17 +86,17 @@ export interface TreasureCount {
 /**
  * The treasure a group's return to a settlement counts (lu-3, lu-7, lu-9): each approved inventory line a carrier of
  * the group carries that is treasure (`isTreasure`), worth something in the setting's coins (`value`), magical only
- * where the setting says so (`xp.treasure.magical`, an option's choice read from `choices`), and not counted yet
- * (`counted`: the inventory lines a standing treasure line names). Its XP is its worth in gold times perGp times how
- * many, rounded down. `notCounted` names every treasure carried by a carrier and not counted yet (the pop-up's line),
+ * where the setting says so (`xp.treasure.magical`, an option's choice read from `choices`), and not all counted yet
+ * (`counted`: the units of it counted before). Its XP is its worth in gold times perGp times how many are not counted
+ * yet, rounded down. `notCounted` names every treasure carried by a carrier and not counted yet (the pop-up's line),
  * whatever its worth. Nothing, either way, when treasure gives no XP.
  */
 export function treasureToCount(input: {
   lines: readonly InventoryLine[];
   /** The characters whose carried treasure counts (the arriving group; for the pop-up, the party). */
   carriers: ReadonlySet<string>;
-  /** The inventory lines already counted (a standing `treasure` line names each). */
-  counted: ReadonlySet<string>;
+  /** How many units of each inventory line are counted already (`countedTreasure`). */
+  counted: ReadonlyMap<string, number>;
   rulesSets: readonly Record<string, unknown>[];
   encumbrance: { treasureWeights: Record<string, number | null> };
   /** The campaign's Treasure gives XP: null follows the pack. */
@@ -109,13 +109,14 @@ export function treasureToCount(input: {
   const magicCounts = rules.magical === true || (rules.magical !== false && optionSpecOn(rules.magical.option, input.choices));
   const coins = coinsOf(input.rulesSets);
   const gold = goldOf(coins);
+  const uncounted = (l: InventoryLine) => Math.max(1, l.qty) - (input.counted.get(l.id) ?? 0);
   const waiting = input.lines.filter(
-    (l) => l.actorId !== null && input.carriers.has(l.actorId) && l.approval === 'approved' && isTreasure(l, input.encumbrance) && !input.counted.has(l.id),
+    (l) => l.actorId !== null && input.carriers.has(l.actorId) && l.approval === 'approved' && isTreasure(l, input.encumbrance) && uncounted(l) > 0,
   );
   const count = waiting.flatMap((l): TreasureCount[] => {
     if (!gold || (!magicCounts && isMagicItem(l.details, l.category))) return [];
     const each = priceOf(l.details.value, coins, gold);
-    const xp = each === null ? 0 : Math.floor((each * Math.max(1, l.qty) * perGp) / gold.valueInBase);
+    const xp = each === null ? 0 : Math.floor((each * uncounted(l) * perGp) / gold.valueInBase);
     return xp > 0 ? [{ lineId: l.id, name: l.name, xp }] : [];
   });
   return { count, notCounted: waiting.map((l) => l.name) };

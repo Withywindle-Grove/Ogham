@@ -125,10 +125,14 @@ describe('1. who reads and who writes', () => {
   }, 120_000);
 
   // Purpose (hard rule 5, lu-16): a mentor the GM marked and has not shown, and the place where to find them, reach
-  // the GM alone: not in the table, not in the log. Shown, every member reads them; hidden again, only the GM.
+  // the GM alone: not in the table, not in the log. Shown, every member reads them (their words, LU7b); hidden again,
+  // only the GM.
   it('a hidden mentor and its place are the GM’s alone, in the table and the log', async () => {
     const mentor = await ok(as(world.gm, markMentor, { campaignId: t.campaignId, person: { actorId: t.dame }, words: ORRIN }));
-    const read = async (person: Person) => must(await person.db.from('mentors').select('id, name, place').eq('campaign_id', t.campaignId)) as { id: string }[];
+    const read = async (person: Person) =>
+      person === world.gm
+        ? (must(await person.db.from('mentors').select('id, name, place').eq('campaign_id', t.campaignId)) as { id: string }[])
+        : (must(await person.db.rpc('shown_mentors', { campaign: t.campaignId })) as { id: string; name: string; place: string }[]).map(({ id, name, place }) => ({ id, name, place }));
     const logged = async (person: Person) => must(await person.db.from('events').select('id').eq('campaign_id', t.campaignId).eq('target_table', 'mentors')) as { id: string }[];
     expect(await read(world.gm)).toEqual([{ id: mentor.id, name: 'Dame Orrin', place: 'The Fenwatch keep, a day north' }]);
     expect((await logged(world.gm)).length).toBeGreaterThan(0);
@@ -341,7 +345,7 @@ describe('5. the mentor list (lu-16, lu-19)', () => {
     const pack = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: t.campaignId, name: 'Homebrew', kind: 'homebrew' }).select('id').single()).id as string;
     const shown = await ok(as(world.gm, showMentor, { campaignId: t.campaignId, person: { packId: pack, entryId: 'gaffer-sedge' }, words: { ...ORRIN, name: 'Gaffer Sedge', level: 5, trainsTo: 4, place: 'The Mill House' } }));
     expect(await mentorOf(shown.id)).toMatchObject({ from_pack: true, marked: false, shown: true, place: 'The Mill House' });
-    expect(must(await world.playerA.db.from('mentors').select('name').eq('id', shown.id))).toEqual([{ name: 'Gaffer Sedge' }]);
+    expect((must(await world.playerA.db.rpc('shown_mentors', { campaign: t.campaignId })) as { id: string; name: string }[]).filter((m) => m.id === shown.id).map((m) => m.name)).toEqual(['Gaffer Sedge']);
     const odoAsPerson = { actorId: t.odo.id };
     expect(said(await as(world.gm, showMentor, { campaignId: t.campaignId, person: odoAsPerson, words: ORRIN }))).toBe('Mark them as a mentor first.');
     expect((await as(world.playerA, markMentor, { campaignId: t.campaignId, person: odoAsPerson, words: ORRIN })).ok).toBe(false);

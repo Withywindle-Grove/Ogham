@@ -113,7 +113,7 @@ describe('treasure counted at a settlement (LU3, lu-3)', () => {
 describe('a counted treasure split or added to (lu-3: once per treasure; review of #1049, Important 4)', () => {
   // Purpose (lu-3): part of a counted stack handed to another carrier is the same treasure: a second return to a
   // settlement counts nothing for it.
-  it.fails('counts nothing again for part of a counted stack split off', async () => {
+  it('counts nothing again for part of a counted stack split off', async () => {
     const w = setup();
     expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(65);
     const carrier = (actorId: string) => ({ campaignId: w.camp, actorId, locationId: null, ownerUserId: w.playerId, archived: false });
@@ -126,7 +126,7 @@ describe('a counted treasure split or added to (lu-3: once per treasure; review 
 
   // Purpose (lu-3): treasure found later and added to a counted stack is a new treasure: the next return counts it,
   // and only it.
-  it.fails('counts what was added to a counted stack, and only that', async () => {
+  it('counts what was added to a counted stack, and only that', async () => {
     const w = setup();
     const pearls = w.fake.tables.inventory_lines.find((l) => l.id === 'pearls')!;
     Object.assign(pearls, { stack: 10, source_pack_id: 'pack-fen' });
@@ -138,6 +138,33 @@ describe('a counted treasure split or added to (lu-3: once per treasure; review 
     expect(w.fake.tables.inventory_lines.filter((l) => l.name === 'River pearls').map((l) => [l.id, l.qty])).toEqual([['pearls', 5]]);
     expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(10);
     expect((await standing(w)).total).toBe(75);
+  });
+
+  // Purpose (lu-3, LU7b): the Undo of a split and of a merge brings the counted units back with the treasure, so the
+  // next return still counts nothing.
+  it('counts nothing again after the Undo of a split and of a merge', async () => {
+    const w = setup();
+    const pearls = w.fake.tables.inventory_lines.find((l) => l.id === 'pearls')!;
+    Object.assign(pearls, { stack: 10, source_pack_id: 'pack-fen' });
+    const arrive = () => countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING);
+    expect(await arrive()).toBe(65);
+    const carrier = (actorId: string) => ({ campaignId: w.camp, actorId, locationId: null, ownerUserId: w.playerId, archived: false });
+    const version = () => Number(w.fake.tables.inventory_lines.find((l) => l.id === 'pearls')!.version);
+    const give = (qty: number) => runCommand(registry, w.db, w.gm, moveItem, { line: { id: 'pearls', carrier: carrier(w.wren), version: version() }, to: carrier(w.bram), qty, of: 3 });
+    const held = () => w.fake.tables.inventory_lines.filter((l) => l.name === 'River pearls').map((l) => l.qty);
+    expect((await give(1)).ok).toBe(true);
+    expect(held()).toEqual([2, 1]);
+    expect((await undoLatest(registry, w.db, w.gm, w.camp, moveItem.name, null)).kind).toBe('undone');
+    expect(held()).toEqual([3]);
+    expect(await arrive()).toBe(0);
+    w.fake.tables.inventory_lines.push({ ...structuredClone(pearls), id: 'bram-pearls', actor_id: w.bram, qty: 2, version: 1 });
+    expect((await give(3)).ok).toBe(true);
+    expect(held()).toEqual([5]);
+    expect((await undoLatest(registry, w.db, w.gm, w.camp, moveItem.name, null)).kind).toBe('undone');
+    expect(held().sort()).toEqual([2, 3]);
+    // Bram's own two were never counted: they are, once, and nothing else.
+    expect(await arrive()).toBe(10);
+    expect(await arrive()).toBe(0);
   });
 });
 

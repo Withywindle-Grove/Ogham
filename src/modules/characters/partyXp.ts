@@ -3,7 +3,9 @@
 //   * Party XP is one line a thing that fed it (lu-1, lu-5, lu-6): its source (`foes`, `treasure`, `gm`, or a pack's
 //     own), a whole number, what fed it in words, and what it came from. Every member reads it. A line is never
 //     deleted: an edit or a removal is a change, and Undo puts it back.
-//   * A treasure counted for XP is a `treasure` line naming the treasure (lu-3); the database keeps one a treasure.
+//   * A treasure counted for XP is a `treasure` line naming the treasure (lu-3). The database keeps how many units of
+//     which inventory line each counted (public.party_xp_counts, LU7b) and carries them along a split and a merge, so
+//     no unit counts twice and one added to a counted stack counts once.
 //   * The share-out (xp.shareOut) marks the lines the GM saw shared, writes one record a character (its XP given and
 //     its parts, for where-from, lu-10) and raises each character's XP (`actors.classes[].xp`), in one request.
 //   * xp.give raises characters' XP at once (lu-29), a GM ruling with its reason; or puts XP into party XP.
@@ -40,6 +42,8 @@ export interface PartyXpLine {
   undone: boolean;
   version: number;
   createdAt: string;
+  /** A treasure's count: the units it counted, by the inventory line they are on now (read with the lines). */
+  counted?: { lineId: string; units: number }[];
 }
 
 /**
@@ -91,6 +95,9 @@ export function toPartyXpLine(row: Record<string, unknown>): PartyXpLine {
     undone: row.undone === true,
     version: typeof row.version === 'number' ? row.version : 1,
     createdAt: String(row.created_at ?? ''),
+    ...(Array.isArray(row.party_xp_counts)
+      ? { counted: row.party_xp_counts.filter(isRecord).map((c) => ({ lineId: String(c.line_id), units: typeof c.units === 'number' ? c.units : 0 })) }
+      : {}),
   };
 }
 
@@ -283,7 +290,7 @@ export const giveXp = defineCommand({
 
 /** Every line of a campaign's party XP, oldest first (every member reads them, lu-1); null when they can't be read. */
 export async function loadPartyXpLines(db: Db, campaignId: string): Promise<PartyXpLine[] | null> {
-  const { data, error } = await db.from('party_xp_lines').select('*').eq('campaign_id', campaignId).order('created_at');
+  const { data, error } = await db.from('party_xp_lines').select('*, party_xp_counts(line_id, units)').eq('campaign_id', campaignId).order('created_at');
   if (error) return null;
   return (data ?? []).filter(isRecord).map(toPartyXpLine);
 }
@@ -345,9 +352,15 @@ export async function loadSharesSince(db: Db, campaignId: string, since: string)
   return given;
 }
 
-/** The inventory lines a standing `treasure` line names (lu-3): counted already, never again. */
-export const countedTreasure = (lines: readonly PartyXpLine[]): Set<string> =>
-  new Set(lines.filter((l) => l.source === 'treasure' && !l.undone && l.from?.kind === TREASURE_FROM).map((l) => l.from!.ref));
+/** How many units of each inventory line the standing lines of party XP have counted (lu-3): never again. */
+export function countedTreasure(lines: readonly PartyXpLine[]): Map<string, number> {
+  const counted = new Map<string, number>();
+  for (const line of lines) {
+    if (line.undone) continue;
+    for (const { lineId, units } of line.counted ?? []) counted.set(lineId, (counted.get(lineId) ?? 0) + units);
+  }
+  return counted;
+}
 
 /** What a treasure's line came from: its inventory line (`from_kind`). */
 export const TREASURE_FROM = 'inventory_line';

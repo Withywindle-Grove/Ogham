@@ -1,7 +1,7 @@
 ---
-status: pending
+status: superseded
 milestone: December first play (look of the app follow-up, issue 1127)
-absorbed-into: —
+absorbed-into: — (mpa-1 to mpa-5 superseded by `menu-put-away-b-2026-12-11.md`, mpd-1 to mpd-7; mpa-6 stands there)
 supersedes: the landscape menu column (06 "Same on every device"), B15's fold, lr-4 (the divider handle) and mn-1 (starts folded); mn-2's folded sigil
 ---
 

@@ -15,6 +15,7 @@ import { findLatestChange, undoLatest } from '../../core/undo.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { allowTraining, askTraining, hideMentor, markMentor, notYetTraining, showMentor, toMentor, toTraining, unmarkMentor, type MentorWords } from './levelUpData.ts';
 import { loadLog } from '../../core/events.ts';
+import { loadMentorPlace, loadShownMentors } from './trainingData.ts';
 import { undoAllowedTraining } from './trainingUndo.ts';
 
 const registry = createAppRegistry();
@@ -138,7 +139,8 @@ describe('training.ask, allow and not yet (LU10, #832)', () => {
 });
 
 describe('the GM’s mentors (LU10, #832)', () => {
-  // Purpose (hard rule 5, lu-16): a player reads a mentor only once shown; the GM reads them all.
+  // Purpose (hard rule 5, lu-16; LU7b): a player reads a mentor only once shown, and then its words alone, never who it
+  // is in the pack or the campaign; the GM reads them all.
   it('hides a mentor from players until shown, and again once hidden', async () => {
     const w = setup();
     w.fake.signInAs(w.gmId);
@@ -147,22 +149,27 @@ describe('the GM’s mentors (LU10, #832)', () => {
     const read = async () => ((await w.db.from('mentors').select('*')).data ?? []).map((r) => toMentor(r as Record<string, unknown>));
     expect((await read()).map((m) => [m.name, m.marked, m.shown])).toEqual([['Dame Orrin', true, false]]);
     w.fake.signInAs(w.playerId);
-    expect(await read()).toEqual([]);
+    const words = () => loadShownMentors(w.db, w.camp);
+    expect(await words()).toEqual([]);
     w.fake.signInAs(w.gmId);
     const shown = await runCommand(registry, w.db, w.gm, showMentor, { campaignId: w.camp, person: { actorId: w.wren }, words: ORRIN });
     expect(shown.ok).toBe(true);
     w.fake.signInAs(w.playerId);
-    expect((await read()).map((m) => m.name)).toEqual(['Dame Orrin']);
+    const mentorId = shown.ok ? shown.value.id : '';
+    expect(await words()).toEqual([{ id: mentorId, ...ORRIN }]);
+    expect(await loadMentorPlace(w.db, w.camp, mentorId)).toBe('The Fenwatch keep');
+    expect(await read()).toEqual([]);
     w.fake.signInAs(w.gmId);
     const hidden = await runCommand(registry, w.db, w.gm, hideMentor, { mentor: shown.ok ? shown.value : (null as never) });
     expect(hidden.ok).toBe(true);
     w.fake.signInAs(w.playerId);
-    expect(await read()).toEqual([]);
+    expect(await words()).toEqual([]);
+    expect(await loadMentorPlace(w.db, w.camp, mentorId)).toBe('');
     // The hide is undone from the log: shown again.
     w.fake.signInAs(w.gmId);
     expect((await undoLatest(registry, w.db, w.gm, w.camp, 'mentor.hide', null)).kind).toBe('undone');
     w.fake.signInAs(w.playerId);
-    expect((await read()).map((m) => m.name)).toEqual(['Dame Orrin']);
+    expect((await words())?.map((m) => m.name)).toEqual(['Dame Orrin']);
   });
 
   // Purpose (lu-16): a player can't show a mentor.
@@ -180,7 +187,6 @@ describe('the GM’s mentors (LU10, #832)', () => {
   it('unmark hides only a mentor the GM marked, never one shown from the pack', async () => {
     const w = setup();
     w.fake.signInAs(w.gmId);
-    const read = async () => ((await w.db.from('mentors').select('*')).data ?? []).map((r) => toMentor(r as Record<string, unknown>));
     const shownFirst = await runCommand(registry, w.db, w.gm, showMentor, { campaignId: w.camp, person: { packId: 'pack-fen', entryId: 'orrin' }, words: ORRIN });
     if (!shownFirst.ok) throw new Error(shownFirst.message);
     const markedToo = await runCommand(registry, w.db, w.gm, markMentor, { campaignId: w.camp, person: { packId: 'pack-fen', entryId: 'orrin' }, words: ORRIN });
@@ -193,7 +199,7 @@ describe('the GM’s mentors (LU10, #832)', () => {
     if (!shownThen.ok) throw new Error(shownThen.message);
     expect((await runCommand(registry, w.db, w.gm, unmarkMentor, { mentor: shownThen.value })).ok).toBe(true);
     w.fake.signInAs(w.playerId);
-    expect((await read()).map((m) => m.name)).toEqual(['Dame Orrin']);
+    expect((await loadShownMentors(w.db, w.camp))?.map((m) => m.name)).toEqual(['Dame Orrin']);
   });
 
   // Purpose (the stand-in kept to private.log_audience_mentors and log_audience_trainings, review of #1049, nit 4;

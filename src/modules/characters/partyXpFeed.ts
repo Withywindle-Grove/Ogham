@@ -2,7 +2,7 @@
 // lu-7, lu-9). When the party's group arrives at a settlement (a place its pack marks one, or one the GM marked Safe or
 // Hostile: `isSettlement`; a wayside inn included), each treasure the group carries that the setting counts and that is
 // not counted yet becomes one line of party XP (xp.addToParty, source `treasure`, naming its inventory line), once per
-// treasure: the database keeps one standing line a treasure, so a second return counts nothing. Each line is its own
+// treasure: the database keeps how many units are counted, along a split and a merge, so a second return counts nothing. Each line is its own
 // request, logged and undoable from the log; the arrival's own toast and Undo are unchanged. Run on the GM's device
 // after Where now? (place.set) and Move on (place.moveOn) succeed. Foes' XP has no end command to follow yet: see
 // `foesXpOf` (partyXpRead.ts) and LU3's pr-text. The app's own wrapper

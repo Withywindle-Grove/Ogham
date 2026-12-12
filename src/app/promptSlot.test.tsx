@@ -6,8 +6,10 @@
 //   A prompt that goes and comes back comes back on top.
 //   While focus is inside the slot, nothing moves; it moves when focus leaves.
 //   A call to adventure (the slot's `after`) comes last, after rest and the rest, even when it arrived after them (p7-9).
+//   In a kept tab, the slot opens afresh each time its tab shows again, as when a tab change mounted it.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { TabShown } from '../ui/tabShown.ts';
 import { PromptSlot, slotOrder } from './PromptSlot.tsx';
 
 afterEach(() => cleanup());
@@ -121,5 +123,27 @@ describe('the prompt slot', () => {
     );
     await settle();
     expect(shownOrder()).toEqual(['Message from the GM', 'Rest due', 'A call to adventure']);
+  });
+
+  // Purpose (SB-5, #883; the review of the first fix round, finding 2): in a kept tab, the slot opens afresh each
+  // time its tab shows again, as when a tab change mounted it: what is there keeps the given order, not the order of
+  // arrival from before.
+  it('opens afresh when its kept tab shows again: what is there keeps the given order', async () => {
+    const at = (shown: boolean, message: boolean) => (
+      <TabShown.Provider value={shown}>
+        <Slot rest message={message} settleMs={30} />
+      </TabShown.Provider>
+    );
+    const view = render(at(true, false));
+    await settle();
+    await new Promise((r) => setTimeout(r, 40));
+    view.rerender(at(true, true));
+    await settle();
+    expect(shownOrder()).toEqual(['Message from the GM', 'Rest due']);
+    view.rerender(at(false, true));
+    await settle();
+    view.rerender(at(true, true));
+    await settle();
+    expect(shownOrder()).toEqual(['Rest due', 'Message from the GM']);
   });
 });

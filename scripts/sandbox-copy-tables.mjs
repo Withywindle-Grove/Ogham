@@ -69,6 +69,8 @@ export const COPY_TABLES = [
   'notes',
   // The party XP not yet shared out, and each treasure's mark (LU2, #824): the pool the copy's GM shares next.
   'party_xp_lines',
+  // How many units of which treasure each line counted (LU7b, #834), so the copy's treasure counts once too.
+  'party_xp_counts',
   // The GM's mentors (LU7, #830), then the trainings that name them and the levels the GM gave and not yet taken:
   // the copy's characters keep a training under way and a given level (a training's request is not copied: its link
   // empties).

@@ -1,15 +1,24 @@
-// Training's reads (the level-up loop, LU10, #832): the GM's mentor list (a player reads only those shown: hard rule 5,
-// row-level security), one training, the answers to asked trainings, a running training's mentor's place, and who is
-// in training now. The screens call these; they never read the database themselves.
+// Training's reads (the level-up loop, LU10, #832): the GM's mentor list (the table is the GM's alone), the words of the
+// mentors shown (a member reads no more: hard rule 5, public.shown_mentors, LU7b), one training, the answers to asked
+// trainings, a running training's mentor's place, and who is in training now. The screens call these; they never read
+// the database themselves.
 import type { Db } from '../../core/supabase.ts';
 import { toMentor, toTraining, type Mentor, type Training } from './levelUpData.ts';
+import type { TrainingMentor } from './training.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The campaign's mentors as this person may read them (the GM every one; a player those shown). Null on a failed read. */
+/** The campaign's mentors, shown or not: the GM's read (a player reads none here). Null on a failed read. */
 export async function loadMentors(db: Db, campaignId: string): Promise<Mentor[] | null> {
   const { data, error } = await db.from('mentors').select('*').eq('campaign_id', campaignId);
   return error ? null : (data ?? []).filter(isRecord).map(toMentor);
+}
+
+/** The mentors the GM has shown, by their words, never who each is in the pack or the campaign. Null on a failed read. */
+export async function loadShownMentors(db: Db, campaignId: string): Promise<TrainingMentor[] | null> {
+  const { data, error } = await db.rpc('shown_mentors', { campaign: campaignId });
+  if (error) return null;
+  return (data ?? []).map((m) => ({ id: m.id, name: m.name, classes: Array.isArray(m.classes) ? m.classes.map(String) : 'any', level: m.level, trainsTo: m.trains_to, place: m.place }));
 }
 
 /** One training; null when it can't be read. */
@@ -33,10 +42,9 @@ export async function loadClosedAsks(db: Db, requestIds: readonly string[]): Pro
   );
 }
 
-/** Where to find a mentor, in words ('' when unread or none). */
-export async function loadMentorPlace(db: Db, mentorId: string): Promise<string> {
-  const { data } = await db.from('mentors').select('place').eq('id', mentorId).maybeSingle();
-  return isRecord(data) && typeof data.place === 'string' ? data.place : '';
+/** Where to find a shown mentor, in words ('' when unread, hidden or none). */
+export async function loadMentorPlace(db: Db, campaignId: string, mentorId: string): Promise<string> {
+  return (await loadShownMentors(db, campaignId))?.find((m) => m.id === mentorId)?.place ?? '';
 }
 
 /**

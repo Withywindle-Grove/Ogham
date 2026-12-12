@@ -3651,6 +3651,42 @@ export type Database = {
           },
         ]
       }
+      party_xp_counts: {
+        Row: {
+          campaign_id: string
+          line_id: string
+          units: number
+          xp_line_id: string
+        }
+        Insert: {
+          campaign_id: string
+          line_id: string
+          units: number
+          xp_line_id: string
+        }
+        Update: {
+          campaign_id?: string
+          line_id?: string
+          units?: number
+          xp_line_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_xp_counts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_xp_counts_xp_line_id_fkey"
+            columns: ["xp_line_id"]
+            isOneToOne: false
+            referencedRelation: "party_xp_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       party_xp_lines: {
         Row: {
           amount: number
@@ -6366,6 +6402,10 @@ export type Database = {
           removed: boolean
         }[]
       }
+      campaign_rules: {
+        Args: { campaign: string; held?: Json }
+        Returns: Json
+      }
       campaign_ways_on:
         | {
             Args: { campaign: string }
@@ -7523,6 +7563,66 @@ export type Database = {
           to_location: string
         }
         Returns: string
+      }
+      move_line: {
+        Args: {
+          how_many: number
+          line: string
+          seen_version?: number
+          to_actor: string
+          to_container: string
+          to_location: string
+          whole: boolean
+        }
+        Returns: {
+            actor_id: string | null
+            appears_as: string
+            approval: string
+            at_hand_hidden: boolean
+            base_armour_id: string | null
+            campaign_id: string
+            category: string
+            charges_hidden: boolean
+            charges_left: number | null
+            charges_used: number
+            container_line_id: string | null
+            cost: string
+            created_at: string
+            created_by: string | null
+            equipped: boolean
+            fuel_left_seconds: number | null
+            given_to: string | null
+            how_got: string
+            id: string
+            identified: boolean
+            item_data: Json
+            last_roll: string | null
+            library_entry_id: string | null
+            location_id: string | null
+            mode_id: string | null
+            name: string
+            needs_fuel: boolean
+            notes: string
+            noticed: string
+            per_units: number
+            pinned: boolean
+            qty: number
+            revealed_fields: string[]
+            slots: number | null
+            source_entry_id: string | null
+            source_pack_id: string | null
+            spent_shown: boolean
+            stack: number
+            updated_at: string
+            version: number
+            weight_coin: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "inventory_lines"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       name_item_truth: {
         Args: { lines: string[]; piece: string }
@@ -9049,6 +9149,18 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      shown_mentors: {
+        Args: { campaign: string }
+        Returns: {
+          classes: Json
+          id: string
+          level: number
+          name: string
+          place: string
+          shown: boolean
+          trains_to: number
+        }[]
       }
       split_inventory_line: {
         Args: { how_many: number; line: string; seen_version?: number }
