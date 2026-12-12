@@ -21,8 +21,9 @@
 //   - Push on puts a condition id the setting doesn't hold on by its name alone, with no condition id (Francis, 12 Dec:
 //     "add it by name"); a known one, or a secret one by an old id, goes on as putting it on does; an old id two
 //     conditions claim is refused (driver's rule, 12 Dec).
-//   - A patch naming a secret condition by an old id (its `replaces`) is the GM's; an id a plain condition still has,
-//     or an old id two conditions claim, leaves a patch the players'.
+//   - A patch naming a secret condition by an old id (its `replaces`) is the GM's, an old id two secret conditions
+//     claim included, and a plain entry holding that id in another campaign's pack doesn't clear it (local review 2 of
+//     PR 1062, Important 1); an id a plain condition of the same pack still has leaves a patch the players'.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -579,10 +580,11 @@ describe('a patch naming a secret condition by an old id is the GM’s (review o
     for (const { who, person } of players()) expect((await playersPatches(person)).some((p) => p.includes('"reed-itch"')), who).toBe(true);
   });
 
-  // Purpose: an old id two conditions claim finds neither (07, Entry `replaces`), so a patch naming it hides nothing
-  // and stays the players'.
-  it('a patch naming an old id two secret conditions both claim finds neither, and stays the players’', async () => {
-    for (const { who, person } of players()) expect((await playersPatches(person)).some((p) => p.includes('"marsh-ague"')), who).toBe(true);
+  // Purpose (local review 2 of PR 1062, Important 1; as the rest rule, driver's rule 12 Dec: a GM-only fact never
+  // reaches a player): an old id two secret conditions both claim could name either secret, so a patch naming it is the
+  // GM's, and no player reads it.
+  it.fails('a patch naming an old id two secret conditions both claim is the GM’s, and no player reads it', async () => {
+    for (const { who, person } of players()) expect((await playersPatches(person)).some((p) => p.includes('"marsh-ague"')), who).toBe(false);
   });
 
   const pushOnBy = (id: string, name: string) =>
@@ -612,5 +614,58 @@ describe('a patch naming a secret condition by an old id is the GM’s (review o
     await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packFile('6', conditions, PATCHES) }));
     expect((await pushOnBy('bog-cold', 'Bog cold')).ok).toBe(false);
     expect(await named('Bog cold')).toEqual([]);
+  });
+});
+
+describe('a patch by a secret condition’s old id stays the GM’s in every campaign (local review 2 of PR 1062, Important 1)', () => {
+  /** A pack of its own, named apart (packFile names every pack "Fenreach Afflictions"). */
+  const packNamed = (name: string, conditions: Record<string, unknown>[], patches: Record<string, unknown>[] = []) => {
+    const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name, version: '1' }, conditions, ...(patches.length > 0 ? { patches } : {}) }));
+    if (!read.ok) throw new Error(read.message);
+    return read.pack;
+  };
+  let secretPack = '';
+  let plainPack = '';
+  const campaigns: string[] = [];
+  const newCampaign = async (name: string, player: Person) => {
+    const id = must(await world.admin.from('campaigns').insert({ name, created_by: world.gm.id }).select().single()).id as string;
+    must(
+      await world.admin
+        .from('members')
+        .insert([
+          { campaign_id: id, user_id: world.gm.id, base_role: 'gm' },
+          { campaign_id: id, user_id: player.id, base_role: 'player' },
+        ])
+        .select(),
+    );
+    campaigns.push(id);
+    return id;
+  };
+
+  beforeAll(async () => {
+    // The secret pack: Bog chill (once Bog cold) and a symbol-only patch written against the old id.
+    secretPack = await ok(
+      as(world.gm, importPack, { pack: packNamed('Saltmarsh Chills', [BOG_CHILL], [{ id: 'chill-mark', match: { kind: 'condition', ids: ['bog-cold'] }, change: { icon: '❄' } }]) }),
+    );
+    // A plain pack that still holds a condition with the old id.
+    plainPack = await ok(as(world.gm, importPack, { pack: packNamed('Saltmarsh Weather', [{ id: 'bog-cold', name: 'Bog cold' }]) }));
+    // The first campaign holds both packs; the second, the secret pack alone.
+    const first = await newCampaign('The Saltmarsh Wharf', world.latecomer);
+    const second = await newCampaign('The Saltmarsh Ferry', world.newcomer);
+    await ok(as(world.gm, attachPack, { campaignId: first, packId: secretPack }));
+    await ok(as(world.gm, attachPack, { campaignId: first, packId: plainPack }));
+    await ok(as(world.gm, attachPack, { campaignId: second, packId: secretPack }));
+  }, 120_000);
+
+  afterAll(async () => {
+    for (const id of [secretPack, plainPack]) if (id) await world.admin.from('packs').delete().eq('id', id);
+    for (const id of campaigns) await world.admin.from('campaigns').delete().eq('id', id);
+  }, 60_000);
+
+  // Purpose: a plain condition holding the old id in another campaign's pack doesn't clear the secret, so the player
+  // of a campaign with the secret pack alone never reads the patch, or the old id it names.
+  it.fails('the second campaign’s player reads no patch naming the old id, though the first campaign holds a plain Bog cold', async () => {
+    const patches = must(await world.newcomer.db.from('library_entries').select('data').eq('pack_id', secretPack).eq('kind', 'patch'));
+    expect(JSON.stringify(patches)).not.toContain('bog-cold');
   });
 });
