@@ -251,7 +251,7 @@ export function SceneTime({
    * characters' group and Rest; what the GM does here still runs as his, through `can()`.
    */
   player?: string;
-  tableView?: { /** The slot's other prompts, one keyed element each (the slot orders them, newest on top). */ prompts: ReactNode; /** The player's own light, for the Light pop-up's "Light" (PL8). */ light?: CharacterLightView; body: (restButton: (group: number) => ReactNode, dark?: (group: number) => boolean) => ReactNode };
+  tableView?: { /** The slot's other prompts, one keyed element each (the slot orders them, newest on top). */ prompts: ReactNode; /** The player's own light, for the Light pop-up's "Light" (PL8). */ light?: CharacterLightView; body: (restButton: (group: number, tile?: boolean) => ReactNode, dark?: (group: number) => boolean) => ReactNode };
 }) {
   const gm = isGm(user, campaign.id) && player === undefined;
   // Whose characters are "mine": the player's in the GM's view, else the reader's.
@@ -1646,11 +1646,19 @@ export function SceneTime({
   /** The rest prompt and the GM's panel for the flows this person sees. */
   const restViews = myFlows.filter((f) => f.open);
   const restSummary = restWords[0] ?? null;
-  /** The Rest button under a group's marching order (B5, B18): for a player with a character in it, while the mode has a rest rule. */
-  const restButton = (group: number) => {
+  /**
+   * The Rest button under a group's marching order (B5, B18): for a player with a character in it, while the mode has a
+   * rest rule. `tile`: the players' turn tile's Rest while due (sl-2; 81-1 R), small, the tent beside its word.
+   */
+  const restButton = (group: number, tile = false) => {
     const flow = flows.find((f) => f.group === group);
     if (gm || !flow || !flow.members.some((id) => mineIds.includes(id))) return null;
-    return (
+    return tile ? (
+      <button type="button" className="button-secondary button-secondary--small players-facts__rest-button" onClick={() => void restCalled(group)}>
+        <UiIcon name="camping-tent" size={20} />
+        <span>Rest</span>
+      </button>
+    ) : (
       <button type="button" className="button-secondary rest-call" onClick={() => void restCalled(group)}>
         Rest
       </button>
@@ -2986,12 +2994,16 @@ export function SceneTime({
   // The players' page (la-7; LA6; 79-12; the driver's ruling on #902): its left column takes the facts as tiles, and
   // says so (`claim`), so the band shows no row of them there. Where no players' page takes them (a wilderness day,
   // between expeditions), the band keeps its row. Folded (sf-11), the facts' tiles go with the band's fold.
+  // Rest on the turn tile (sl-2; 81-1 R): only while the rules say the player's group must rest (the Rest fact due);
+  // the page draws `restButton(group, true)` there, never under the marching order.
+  const restDue = !gm && myFlows.length > 0 && bandRest?.state === 'due';
   const pageFacts = !gm && tableView && expedition && mode && topShown
     ? {
         time: sessionNow === 'none' ? null : { label: mode.name, figure: stepFigure(stepOfLine(title, mode.name), mode.name) },
         facts: bandFacts,
         onOpen: openFact,
         claim: setFactsInPage,
+        restDue,
       }
     : null;
   const playersBand = (

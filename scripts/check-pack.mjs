@@ -48,7 +48,7 @@ import { tableRowErrors } from './pack-stack.mjs';
 import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
 import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
-import { arrivalPlaceNotes, beingTwiceNotes } from './pack-place-notes.mjs';
+import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
 import { classMarkErrors, classMarkNotes } from './pack-class-marks.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 import { kitAddedCount, kitAddedLines, kitAddedNotes } from './pack-kit-added.mjs';
@@ -156,7 +156,7 @@ async function checkOne(path) {
   // Format notes, in order (each module's head says what it finds): F9, F13; a source list (A-F6, #374); a treasure line
   // with no itemId (A-I1, #376); an Area (lb-19, #372); the #373 marks; a core entry naming the toolkit (lb-14); A-D16.
   notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file), ...treasureItemNotes([{ name: meta.name, file, entries }]));
-  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7)
+  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7); SC4 (#912)
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));

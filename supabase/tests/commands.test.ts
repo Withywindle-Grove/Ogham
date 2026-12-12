@@ -686,6 +686,13 @@ beforeAll(async () => {
       );
       return campaignId;
     },
+    async freshCaller() {
+      const campaignId = await this.freshPlayersCampaign();
+      const pc = (name: string, owner: 'playerA' | 'playerB') => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: person(owner).id, approval: 'approved', status: 'active' });
+      const [caller, other] = must(await world.admin.from('actors').insert([pc('Wenna Rook', 'playerA'), pc('Tam of the Reeds', 'playerB')]).select());
+      must(await world.admin.from('campaigns').update({ settings: { caller: caller!.id } }).eq('id', campaignId).select());
+      return { caller: toCharacterRef(caller!), other: toCharacterRef(other!) };
+    },
     async freshWeather(rolledBy) {
       const campaignId = await this.freshPlayersCampaign();
       must(await world.admin.from('campaigns').update({ settings: { weatherRolledBy: rolledBy } }).eq('id', campaignId).select());

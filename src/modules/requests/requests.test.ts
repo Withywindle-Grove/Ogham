@@ -1,7 +1,8 @@
 // Requests (M5 step 12): the escape roll's prompt and total, pure. Invented rules only.
 import { describe, expect, it } from 'vitest';
 import type { RolledExit } from '../expedition/dungeonExit.ts';
-import { escapePromptOf, escapeTotal, mine, readEscapePrompt, readSecretActivityPrompt, type Request } from './requests.ts';
+import { moveOnPromptOf, readMoveOnPrompt } from './moveOnAsk.ts';
+import { escapePromptOf, escapeTotal, mine, readEscapePrompt, readSecretActivityPrompt, REQUEST_KINDS, type Request } from './requests.ts';
 
 const rule: RolledExit = {
   roll: { save: 'nerve' },
@@ -66,5 +67,45 @@ describe("a player's own requests and the party's", () => {
 
   it("doesn't show another player a question whose player was deleted (no player, but a character)", () => {
     expect(mine([ask('orphan', { actorId: 'wren', kind: 'askGm' })], 'u-bryn')).toEqual([]);
+  });
+});
+
+// The caller's ask (sl-1; scene-loop SC1, #909): a request kind of its own, whose prompt holds only what the player's
+// ways list holds.
+describe("the caller's ask to move on", () => {
+  const tapped = { to: 'route-sunken-mill', place: '3. Unexplored', way: 'route-sunken-mill:boat', word: 'Rowing', time: '2 turns', by: 'boat' };
+
+  // Purpose: moveOn is one of the closed list of request kinds, so a stored ask reads back as one.
+  it('is in the closed list of request kinds', () => {
+    expect(REQUEST_KINDS).toContain('moveOn');
+  });
+
+  // Purpose: the prompt carries the six fields the player read and nothing else, even when handed a wider object
+  // (hidden means hidden: a lock, the pack's ids or the GM's notes never ride along).
+  it('keeps only what the player read', () => {
+    const wider = { ...tapped, lock: 'the strongroom door', gmNote: 'A trap waits.' };
+    expect(moveOnPromptOf(wider)).toEqual(tapped);
+    expect(JSON.stringify(moveOnPromptOf(wider))).not.toContain('strongroom');
+  });
+
+  // Purpose: a stored prompt reads back whole, and one without the far end or the way is no ask.
+  it('reads back, and needs the far end and the way', () => {
+    expect(readMoveOnPrompt({ ...tapped })).toEqual(tapped);
+    expect(readMoveOnPrompt({ ...tapped, to: '' })).toBeNull();
+    expect(readMoveOnPrompt({ place: '3. Unexplored' })).toBeNull();
+    expect(readMoveOnPrompt({ ...tapped, time: 7 })?.time).toBe('');
+  });
+
+  // Purpose: once the GM moves the party the caller's ask disappears from the caller's requests (stories 11, 12),
+  // whether the GM answered it Yes or No; while it waits it stays.
+  it("leaves the caller's requests once answered, and stays while it waits", () => {
+    const base: Request = {
+      id: 'ask-1', campaignId: 'c', expeditionId: null, group: 1, requesterId: 'u-wenna', actorId: 'wenna', kind: 'moveOn', direction: 'playerAsks',
+      text: '3. Unexplored', costText: '', prompt: tapped, entry: null, status: 'waiting', answerKind: 'yesNo', answer: null, answeredAt: null,
+      reply: null, createdAt: '', version: 1,
+    };
+    const yes: Request = { ...base, id: 'ask-2', status: 'answered', answer: { kind: 'yesNo', yes: true, turns: 0, note: '' } };
+    const no: Request = { ...base, id: 'ask-3', status: 'answered', answer: { kind: 'yesNo', yes: false, turns: 0, note: '' } };
+    expect(mine([base, yes, no], 'u-wenna').map((r) => r.id)).toEqual(['ask-1']);
   });
 });

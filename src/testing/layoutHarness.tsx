@@ -1080,6 +1080,9 @@ world.tables.library_entries.push(
 );
 world.tables.campaign_packs.push({ id: 'campaign-pack-causeway', campaign_id: causeway, pack_id: 'pack-causeway', option_choices: {}, overrides: {}, priority: 1 });
 world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1200;
+// &restDue=1 (SC6, sl-2; page 81, 81-1 R): the clock a turn on, at the third turn, so the rest falls due and the players'
+// turn tile shows "▲ Rest due now" and the Rest button.
+if (new URLSearchParams(window.location.search).get('restDue') === '1') world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1800;
 // &torch=1 (FX2-4, fx2-9; page 72, frames 72-A1, A3, P1): three reed torches in Bram's pack, so "No light" has its one
 // action and the notices box reads "No light · Light a torch" and lights one in one tap. Invented.
 if (new URLSearchParams(window.location.search).get('torch') === '1') {
@@ -2554,6 +2557,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (new URLSearchParams(window.location.search).get('lights') === 'rule') {
     await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
+  // &caller=1 (sl-1, #914): Wren, Sam's, is the caller, so a player's Move on sends the ask.
+  if (new URLSearchParams(window.location.search).get('caller') === '1') {
+    const row = world.tables.campaigns.find((c) => c.id === campaign)!;
+    row.settings = { ...((row.settings as Record<string, unknown> | null) ?? {}), caller: wren };
+  }
   // &party=five (S12, the marching order as circles): five in the party, in two ranks; Ash's statuses as above, Tam
   // Exhausted ×2, Pell's hit points not set (— of 9), and Wren the caller (the campaign's settings, clr-1).
   if (new URLSearchParams(window.location.search).get('party') === 'five') {
@@ -2903,6 +2911,21 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         answer_kind: 'hitMissChoice', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: sam, created_at: `2026-11-14T11:0${9 - i}:00Z`,
       });
     }
+  }
+  // &callerAsk=1|long with ways=1|messy (sl-1, #911; 81-3 C): Wren, the caller, has asked the GM to move on: `1` rowing
+  // to the wreck, `long` climbing 999 turns to the water stair named at length (ways=messy). As #909's send_request
+  // stores it: the players' route row id and the way's `by` name the way.
+  const callerAskFlag = new URLSearchParams(window.location.search).get('callerAsk');
+  if (started.data && (callerAskFlag === '1' || callerAskFlag === 'long')) {
+    const long = callerAskFlag === 'long';
+    const prompt = long
+      ? { to: 'entry-reed-jetty-shed', place: 'Unexplored', way: 'entry-reed-jetty-shed|climb', word: 'Climbing', time: '999 turns', by: 'climb' }
+      : { to: 'entry-reed-jetty-wreck', place: 'The wreck', way: 'entry-reed-jetty-wreck|row', word: 'Rowing', time: '1 turn', by: 'row' };
+    world.tables.requests.push({
+      id: 'caller-ask', campaign_id: campaign, expedition_id: started.data.id, group_number: 1, requester_id: sam, actor_id: wren, kind: 'moveOn', direction: 'playerAsks',
+      text: prompt.place, cost_text: '', prompt, entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1,
+      created_by: sam, created_at: '2026-11-14T11:20:00Z',
+    });
   }
   // &revealed=1|long: a hit whose words the GM showed the players (sf-7b; EN5), so the player's slot holds the revealed
   // card: EN5's words, or a reveal of forty-odd words that wraps.

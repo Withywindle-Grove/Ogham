@@ -1,7 +1,7 @@
 // Something else… reference list (M5 step 11), pure: the pack's common player actions, read from the highest rules
 // set that lists any, grouped, searched. Invented actions only.
 import { describe, expect, it } from 'vitest';
-import { activitiesWithRules, groupActions, OTHER_GROUP, readPlayerActions, type PlayerAction } from './playerActions.ts';
+import { activitiesWithRules, groupActions, OTHER_GROUP, placeOwnActions, readPlayerActions, type PlayerAction } from './playerActions.ts';
 
 const rules = (actions: unknown[]) => ({ exploration: { playerActions: actions } });
 
@@ -72,5 +72,47 @@ describe('groupActions', () => {
     expect(groupActions(list, 'shoulder').flatMap((g) => g.actions.map((a) => a.id))).toEqual(['4']);
     expect(groupActions(list, 'nothing like this')).toEqual([]);
     expect(groupActions(list, '   ').flatMap((g) => g.actions)).toHaveLength(4);
+  });
+});
+
+describe("a place's own activities, then its Area's (SC4; sl-8, sb-2)", () => {
+  const place = (actions: unknown, extra: Record<string, unknown> = {}) => ({ id: 'sm-sluice', name: 'The Sluice', type: 'location', playerActions: actions, ...extra });
+  const MILL = { id: 'sm', name: 'The Sunken Mill', type: 'area', playerActions: [{ id: 'sm-wheel', name: 'Turn the millwheel', group: 'Mill', text: 'Two hands on the spoke.', source: 'p. 4' }] };
+
+  // Purpose: a shown place reads its own activities in the pack's order, then its Area's, each in the common actions' shape.
+  it("returns the place's own, in order, then its Area's", () => {
+    const own = [
+      { id: 'sm-gate', name: 'Lift the sluice gate', group: 'Sluice', text: 'The chain is rusted.' },
+      { id: 'sm-eels', name: 'Count the eels', text: { blocks: [{ p: 'One by one.' }] } },
+    ];
+    const read = placeOwnActions(place(own), MILL);
+    expect(read.map((a) => a.id)).toEqual(['sm-gate', 'sm-eels', 'sm-wheel']);
+    expect(read[1]).toMatchObject({ name: 'Count the eels', group: OTHER_GROUP, text: 'One by one.', source: null });
+    expect(read[1]!.blocks?.blocks.map((b) => b.kind)).toEqual(['p']);
+    expect(read[2]).toMatchObject({ name: 'Turn the millwheel', group: 'Mill', text: 'Two hands on the spoke.', source: 'p. 4' });
+  });
+
+  // Purpose: a place with none, and an Area with none or no Area at all, give an empty list.
+  it('gives an empty list when neither has any', () => {
+    expect(placeOwnActions(place(undefined), { id: 'sm', name: 'The Sunken Mill', type: 'area' })).toEqual([]);
+    expect(placeOwnActions(place([]), null)).toEqual([]);
+    expect(placeOwnActions(null, null)).toEqual([]);
+  });
+
+  // Purpose: a place with none still shows its Area's; an Area with none leaves the place's own alone.
+  it("reads one side when the other has none", () => {
+    expect(placeOwnActions(place(undefined), MILL).map((a) => a.id)).toEqual(['sm-wheel']);
+    expect(placeOwnActions(place([{ id: 'sm-gate', name: 'Lift the sluice gate', text: 'Rusted.' }]), null).map((a) => a.id)).toEqual(['sm-gate']);
+  });
+
+  // Purpose: what can't be read is left out, never thrown on: a field that is not a list, an entry that is not an
+  // object or has no name; an entry with no id gets one from its side and place, so a place's and its Area's never clash.
+  it('leaves out what it cannot read and names an entry with no id', () => {
+    expect(placeOwnActions(place('Lift the gate'), { playerActions: { name: 'Turn' } })).toEqual([]);
+    const read = placeOwnActions(place([7, { text: 'No name.' }, { name: 'Wade in' }]), { playerActions: [{ name: 'Shout down the well' }] });
+    expect(read.map((a) => [a.id, a.name])).toEqual([
+      ['place-action-1', 'Wade in'],
+      ['area-action-0', 'Shout down the well'],
+    ]);
   });
 });

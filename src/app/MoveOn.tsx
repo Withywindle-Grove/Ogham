@@ -9,7 +9,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { WAY_LOG_WORDS } from '../core/moveWords.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { destinationsOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf } from '../modules/expedition/moveOnRows.ts';
+import { destinationsOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf, type MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
 import { openWay } from '../modules/expedition/placeMove.ts';
@@ -17,7 +17,7 @@ import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
-import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover } from './sceneMove.tsx';
+import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 
@@ -32,8 +32,32 @@ export const MOVE_ON_PLAYERS_UNREAD = "Couldn't check what the players read. Tho
 export const MOVE_ON_NO_STRIP = 'Move on works on Scene, beside the time strip.';
 
 /**
+ * The move a way makes, as the strip takes it (`SceneMover.move`): the far end, the way's time, the obstacle's extra
+ * turns, the crossing's check and method, and a shut lock left open (EB8, elb-6 A: only after the GM's Yes). Null when
+ * the read has no such way. Move on's tap and the caller's ask (sl-1, #911) send the same.
+ */
+export function moveRequestOf(read: MoveOnRead, destinationId: string, key: string, method: MethodNow | null): MoveRequest | null {
+  const found = wayOf(read, destinationId, key);
+  const far = read.farEnds.get(destinationId);
+  if (!found || !far) return null;
+  const { link, way } = found;
+  const lockName = link.locked ? lockNameOf(read, link.barrier) : null;
+  return {
+    to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name },
+    time: { value: way.value, unit: way.unit },
+    extraTurns: link.barrier?.extraTurns ?? 0,
+    way: way.by ? { by: way.by, name: way.name } : null,
+    throughCheck: throughOf(read, link.barrier?.through ?? null)?.check ?? null,
+    intoNone: intoNoneOf(read, destinationId),
+    method: methodChangeOf(read, destinationId, method),
+    opens: link.locked ? { route: link.route.id, label: lockName, words: WAY_LOG_WORDS.isOpen(lockName) } : null,
+  };
+}
+
+/**
  * The GM's Move on sheet for the expedition under way, read afresh each time it opens (and when the log changes).
- * Move, or Yes on a way whose obstacle the GM decides, makes the move; No closes the sheet and moves nothing (nothing
+ * A tap on a way makes the move at once (sl-9: no second step; the strip's toast carries its Undo), and Yes on a way
+ * whose obstacle the GM decides makes it after the question; No closes the sheet and moves nothing (nothing
  * is logged in this cut: what a No records is 4b's). While the party is split, a move is not sent: `onBlocked` gets the refusal's words.
  * At a Location the pack marks a way out, the list ends with "End expedition" (B10), which ends it through the strip.
  * A shut lock's Yes sends the move with the lock left open, in the same request (EB8, elb-6 A); Open the way on a way not
@@ -113,22 +137,9 @@ export function MoveOnWiring({
     if (blocked) return onBlocked(blocked);
     const strip = mover();
     if (!strip) return show({ text: MOVE_ON_NO_STRIP, error: true });
-    const found = wayOf(read, destinationId, key);
-    const far = read.farEnds.get(destinationId);
-    if (!found || !far) return;
-    const { link, way } = found;
-    // A shut lock (EB8): the GM's Yes lets them through and leaves it open for the campaign, in the move's request.
-    const lockName = link.locked ? lockNameOf(read, link.barrier) : null;
-    const sent = await strip.move({
-      to: { placeId: far.placeId, packId: read.here.packId, entryId: far.entryId, name: far.name },
-      time: { value: way.value, unit: way.unit },
-      extraTurns: link.barrier?.extraTurns ?? 0,
-      way: way.by ? { by: way.by, name: way.name } : null,
-      throughCheck: throughOf(read, link.barrier?.through ?? null)?.check ?? null,
-      intoNone: intoNoneOf(read, destinationId),
-      method: methodChangeOf(read, destinationId, method),
-      opens: link.locked ? { route: link.route.id, label: lockName, words: WAY_LOG_WORDS.isOpen(lockName) } : null,
-    });
+    const request = moveRequestOf(read, destinationId, key, method);
+    if (!request) return;
+    const sent = await strip.move(request);
     if (sent) onMoved?.();
   }
 

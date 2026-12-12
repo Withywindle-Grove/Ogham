@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { arrivalPlaceNotes, beingTwiceNotes } from './pack-place-notes.mjs';
+import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -215,6 +215,55 @@ describe('pack:check on the two notes', () => {
         expect(result.stdout).toContain('locations: "mf-hall": Oswy the reed-cutter (mf-npc-oswy) is written as a person and as contents[0]');
         expect(result.status).toBe(0);
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a place's own activities (SC4, #912; sl-8, sb-2)", () => {
+  const GATE = { id: 'sm-gate', name: 'Lift the sluice gate', group: 'Sluice', text: 'The chain is rusted.', source: 'p. 4' };
+  const WHEEL = { id: 'sm-wheel', name: 'Turn the millwheel', text: { blocks: [{ p: 'Two hands on the spoke.' }] } };
+
+  // Purpose: a well-formed list on a place and on an Area, and a place with none, earn no note.
+  it('says nothing of a well-formed list on a place and on an Area', () => {
+    expect(placeActionNotes(pack([{ ...MILL, playerActions: [WHEEL] }, { ...SLUICE, playerActions: [GATE, { ...WHEEL, id: 'sm-eels' }] }]))).toEqual([]);
+    expect(placeActionNotes(pack([MILL, SLUICE]))).toEqual([]);
+  });
+
+  // Purpose: the checker's three notes: an activity with no name, one with no text, and an id another activity of the
+  // same place has, each naming the place and the activity.
+  it('notes no name, no text and a duplicate id within its place', () => {
+    expect(placeActionNotes(pack([MILL, { ...SLUICE, playerActions: [GATE, { id: 'sm-wade', text: 'Cold.' }, { id: 'sm-eels', name: 'Count the eels' }, { ...GATE, name: 'Lower the gate' }] }]))).toEqual([
+      'locations: "sm-sluice": playerActions[1] has no name, so players never see it.',
+      'locations: "sm-sluice": playerActions[2] has no text, so it has no words to open.',
+      'locations: "sm-sluice": playerActions[3]: the id "sm-gate" is another activity\'s of this place; give each its own.',
+    ]);
+  });
+
+  // Purpose: one id on a place and on its Area is no fault: the duplicate note is within one place only.
+  it("lets a place and its Area share an id", () => {
+    expect(placeActionNotes(pack([{ ...MILL, playerActions: [GATE] }, { ...SLUICE, playerActions: [GATE] }]))).toEqual([]);
+  });
+
+  // Purpose: a field that is not a list, and an entry that is not an activity, are noted, never thrown on.
+  it('notes a field that is not a list and an entry that is not an activity', () => {
+    expect(placeActionNotes(pack([{ ...MILL, playerActions: 'Lift the gate' }, { ...SLUICE, playerActions: [7] }]))).toEqual([
+      'locations: "sm": playerActions should be a list of activities, each { id, name, group?, text, source? } (07, A place\'s own activities).',
+      'locations: "sm-sluice": playerActions[0] isn\'t an activity: write { id, name, group?, text, source? }.',
+    ]);
+    expect(placeActionNotes(null)).toEqual([]);
+  });
+
+  // Purpose: the command prints the note among the format notes, and the exit code stays 0.
+  it('prints the note through the command', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pack-place-actions-'));
+    try {
+      const file = join(dir, 'mill.pack.json');
+      writeFileSync(file, JSON.stringify(pack([MILL, { ...SLUICE, playerActions: [{ id: 'sm-eels', name: 'Count the eels' }] }])));
+      const result = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), file], { cwd: CHECKOUT, encoding: 'utf8' });
+      expect(result.stdout).toContain('locations: "sm-sluice": playerActions[0] has no text, so it has no words to open.');
+      expect(result.status).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

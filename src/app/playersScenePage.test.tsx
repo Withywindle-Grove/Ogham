@@ -20,7 +20,9 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
-import { NothingSharedYet, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
+import type { Fact } from '../modules/expedition/sceneTop.ts';
+import { CAMPAIGN_RULES_GM_VIEW, CampaignRulesButton, NothingSharedYet, PlayersSceneFacts, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
+import { CampaignMenuProvider } from './shellMenu.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -347,10 +349,10 @@ describe("the players' place card on the page (P4)", () => {
   }
 
   // Purpose (ppf-6, ppf-1, sf-10): once the jetty is shown and the GM has shared one section of the Area, the left
-  // column holds the Location's card ("1. The Jetty" under the trail, in place of today's place line) with "What
-  // everyone knows" under its name, which opens the section's words; no Area card while no other Location is known
+  // column holds the Location's card ("1. The Jetty" under the trail, in place of today's place line) with Knowledge
+  // (sl-11) under its name, which opens the section's words; no Area card while no other Location is known
   // (fx3-5, 77-B1: its heading alone only repeated the map's title); nothing of the section not shared is anywhere.
-  it("shows the Location's card with What everyone knows, no empty Area card, and nothing of what was not shared", async () => {
+  it("shows the Location's card with Knowledge, no empty Area card, and nothing of what was not shared", async () => {
     const t = await packTable();
     const visit = (await loadGroupPlaces(world.db, t.campaign, (world.tables.expeditions[0] as { id: string }).id))!.get(1)!;
     expect((await runCommand(t.registry, world.db, t.users.gm, showPiece, { campaignId: t.campaign, row: visit, piece: visit.pieces[0]! })).ok).toBe(true);
@@ -363,7 +365,7 @@ describe("the players' place card on the page (P4)", () => {
     expect(within(location).getByRole('navigation', { name: 'Where this is' }).textContent).toBe('The Drowned Harbour');
     expect(within(location).getByText('Black piles and a slick deck.')).toBeTruthy();
     expect(container.querySelector('.place-line')).toBeNull();
-    const known = await within(location).findByRole('button', { name: 'What everyone knows' });
+    const known = await within(location).findByRole('button', { name: 'Knowledge' });
     expect(container.querySelector('.players-area')).toBeNull();
     expect(container.textContent).not.toContain('eel-mother');
     await userEvent.setup().click(known);
@@ -390,6 +392,85 @@ describe("the players' place card on the page (P4)", () => {
     const row = await within(column(container, 'right')).findByRole('button', { name: /^2\. The Wreck/ });
     expect(row.querySelector('.list-row__sub')?.textContent).toBe('A cog on her side on the bar.');
     expect(container.textContent).not.toContain('tarred box');
+  });
+});
+
+describe("the right column's tiles (SC6; sl-2, sl-4, sl-12; page 81, 81-1)", () => {
+  // Purpose (sl-2, sl-4, sl-12; 81-1): the right column has the caller's tile, Campaign Rules beside it and the
+  // marching order, with no "Marching" tile, no Saved orders and no Rest button; Campaign Rules opens the player's
+  // Setting rules screen, as the ⋯'s own item does.
+  it('shows Campaign Rules beside the caller, no Marching tile and no Saved orders, and opens the rules screen', async () => {
+    const t = await table();
+    await t.showFirst();
+    const rules = vi.fn();
+    world.signInAs(t.sam);
+    const campaign = { id: t.campaign, name: 'The Ash Barrows', role: 'player' as const, line: null };
+    const { container } = render(
+      <ToastHost>
+        <CampaignMenuProvider rules={rules}>
+          <PartyGroups db={world.db} user={t.users.sam} campaign={campaign} restButton={() => <button type="button">Rest</button>} />
+        </CampaignMenuProvider>
+      </ToastHost>,
+    );
+    // The loading bars give way to the page (its columns drawn anew), then the right column is read.
+    await screen.findByRole('heading', { name: 'Marching order' });
+    const right = within(column(container, 'right'));
+    const button = right.getByRole('button', { name: 'Campaign Rules' });
+    expect(container.querySelector('.players-marching__beside')!.contains(button)).toBe(true);
+    expect(right.queryByRole('button', { name: 'Saved orders' })).toBeNull();
+    expect(right.queryByRole('button', { name: 'Rest' })).toBeNull();
+    expect(container.querySelector('.players-marching__buttons')).toBeNull();
+    expect(right.queryByText('Marching', { exact: true })).toBeNull();
+    await userEvent.setup().click(button);
+    expect(rules).toHaveBeenCalledTimes(1);
+  });
+
+  // Purpose (hard rule 10): with no player's menu to open (the GM's view as a player), Campaign Rules stays tappable
+  // and says why in a pop-up.
+  it('says why Campaign Rules opens nothing where no player menu stands', async () => {
+    render(<CampaignRulesButton />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Campaign Rules' }));
+    expect((await screen.findByRole('dialog')).textContent).toContain(CAMPAIGN_RULES_GM_VIEW);
+  });
+});
+
+describe("Rest on the turn tile (SC6; sl-2; page 81, 81-1 R)", () => {
+  const facts = (state: 'due' | 'quiet'): Fact[] => [
+    { id: 'rest', label: 'Rest', value: state === 'due' ? 'Rest due' : 'In 2 turns', sub: null, state, warn: false } as Fact,
+    { id: 'check', label: 'Encounter check', value: 'Every 2 turns', sub: null, state: 'quiet', warn: false } as Fact,
+  ];
+  const view = (state: 'due' | 'quiet') => ({ time: { label: 'Dungeon', figure: 'Turn 16' }, facts: facts(state), onOpen: vi.fn(), claim: vi.fn(), restDue: state === 'due' });
+  /** The Scene's Rest button as `restButton(group, true)` draws it: the tent beside the word. */
+  const restButton = (onTap: () => void) => (
+    <button type="button" onClick={onTap}>
+      <svg aria-hidden="true" />
+      <span>Rest</span>
+    </button>
+  );
+
+  // Purpose (81-1 R; 06 rule 12): while rest is due, the turn tile says "Rest due now" after the warning sign and has
+  // the Rest button with the tent; a tap on it calls the rest.
+  it('shows "Rest due now" and Rest while rest is due, and the tap calls it', async () => {
+    const rest = vi.fn();
+    const { container } = render(<PlayersSceneFacts view={view('due')} rest={restButton(rest)} />);
+    const tile = container.querySelector<HTMLElement>('.players-facts__time')!;
+    expect(tile.textContent).toContain('Rest due now');
+    expect(tile.querySelector('.players-facts__warn .warning-sign')).toBeTruthy();
+    const button = within(tile).getByRole('button', { name: 'Rest' });
+    expect(button.querySelector('svg')).toBeTruthy();
+    await userEvent.setup().click(button);
+    expect(rest).toHaveBeenCalledTimes(1);
+    // The other lines stay as la-7 draws them.
+    expect(tile.textContent).toContain('Encounter check');
+  });
+
+  // Purpose (sl-2): with no rest due there is no Rest button, and the Rest line reads as la-7 draws it.
+  it('has no Rest button while rest is not due', () => {
+    const { container } = render(<PlayersSceneFacts view={view('quiet')} rest={restButton(vi.fn())} />);
+    const tile = container.querySelector<HTMLElement>('.players-facts__time')!;
+    expect(within(tile).queryByRole('button', { name: 'Rest' })).toBeNull();
+    expect(tile.textContent).not.toContain('Rest due now');
+    expect(tile.textContent).toContain('In 2 turns');
   });
 });
 

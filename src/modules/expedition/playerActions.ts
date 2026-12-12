@@ -32,19 +32,36 @@ export const OTHER_GROUP = 'Other';
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const words = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
+/** A list of actions as the pack writes them, in its order: an entry with no name is left out; one with no id is named `<prefix>-<n>`. */
+function readActionList(listed: unknown, prefix: string): PlayerAction[] {
+  if (!Array.isArray(listed)) return [];
+  return listed.filter(isRecord).flatMap((a, i): PlayerAction[] => {
+    const name = words(a.name);
+    if (!name) return [];
+    const rule = readWordsOrBlocks(a.text);
+    return [{ id: words(a.id) ?? `${prefix}-${i}`, name, group: words(a.group) ?? OTHER_GROUP, text: rule.words, blocks: rule.blocks, source: words(a.source) }];
+  });
+}
+
 /** The common player actions of the highest rules set (lowest first in `rulesSets`) that lists any. */
 export function readPlayerActions(rulesSets: readonly Record<string, unknown>[]): PlayerAction[] {
   for (const rules of [...rulesSets].reverse()) {
-    const listed = isRecord(rules.exploration) && Array.isArray(rules.exploration.playerActions) ? rules.exploration.playerActions : [];
-    const actions = listed.filter(isRecord).flatMap((a, i): PlayerAction[] => {
-      const name = words(a.name);
-      if (!name) return [];
-      const rule = readWordsOrBlocks(a.text);
-      return [{ id: words(a.id) ?? `action-${i}`, name, group: words(a.group) ?? OTHER_GROUP, text: rule.words, blocks: rule.blocks, source: words(a.source) }];
-    });
+    const actions = readActionList(isRecord(rules.exploration) ? rules.exploration.playerActions : undefined, 'action');
     if (actions.length > 0) return actions;
   }
   return [];
+}
+
+/**
+ * A place's own activities (SC4 of docs/specs/scene-loop.md; sl-8, sb-2): the place's `playerActions`, in the pack's
+ * order, then its Area's, each in the common actions' shape (07, A place's own activities). `place` and `area` are the
+ * pack's entries as written (the Area null for a place in none); an empty list when neither has any. Pure: it decides
+ * nothing about who may read them. A player's device gets a place's only through the players' read of a shown place,
+ * which the database decides (hard rule 5).
+ */
+export function placeOwnActions(place: unknown, area: unknown): PlayerAction[] {
+  const listOf = (entry: unknown) => (isRecord(entry) ? entry.playerActions : undefined);
+  return [...readActionList(listOf(place), 'place-action'), ...readActionList(listOf(area), 'area-action')];
 }
 
 /**

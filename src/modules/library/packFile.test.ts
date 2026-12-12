@@ -256,6 +256,27 @@ describe('reading a pack file', () => {
     ]);
   });
 
+  it("keeps a place's and an Area's own activities as written, and nothing makes the place a player's entry (SC4, #912)", () => {
+    // Purpose: the importer keeps `playerActions` on a place and on an Area exactly as the pack writes them, with no
+    // warning; a place stays the GM's entry, so its activities reach a player only through the players' read of a shown place.
+    const gate = { id: 'sm-gate', name: 'Lift the sluice gate', group: 'Sluice', text: { blocks: [{ p: 'The chain is rusted.' }] }, source: 'p. 4' };
+    const wheel = { id: 'sm-wheel', name: 'Turn the millwheel', text: 'Two hands on the spoke.' };
+    const read = readPackJson(
+      pack({
+        locations: [
+          { id: 'sm', name: 'The Sunken Mill', type: 'area', playerActions: [wheel] },
+          { id: 'sm-sluice', name: 'The Sluice', type: 'location', parentId: 'sm', playerActions: [gate] },
+        ],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const data = (id: string) => read.pack.entries.find((e: PackEntry) => e.packEntryId === id)!.data;
+    expect(data('sm').playerActions).toEqual([wheel]);
+    expect(data('sm-sluice').playerActions).toEqual([gate]);
+    expect(PLAYER_FACING).not.toContain('location');
+    expect(read.pack.warnings).toEqual([]);
+  });
+
   it("leaves a row's whole treasure off a table opened to players, whatever its shape, and says so (F7, hard rule 5, #308 ruled A)", () => {
     // Purpose: a table marked "gmOnly": false is read whole by players and the database splits only an entry's own
     // fields, so each row's whole treasure (a list or not) is left out of it, and the note says so for each row; the

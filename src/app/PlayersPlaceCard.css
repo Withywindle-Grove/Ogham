@@ -68,7 +68,7 @@
   justify-content: flex-end;
 }
 
-/* "What everyone knows" and "Rules" under the place's name (sf-10; page 44, PS1, PS3 A): stacked buttons in two halves
+/* Knowledge and Area Rules under the place's name (sf-10; page 44, PS1, PS3 A): stacked buttons in two halves
    of the row, each filling its half; one alone keeps the first half, at the leading edge (sb4-5). A half too narrow
    for its word (a phone's) grows to the word's width and the other takes what is left (PS3's fix), so the word keeps
    to one line. */
@@ -126,4 +126,26 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Move on (sl-1; #914): the page's one accent button, at the head's right after the rule's icons and the picture,
+   the travel icon left of the word. It keeps to one line; where the head is too narrow it wraps under the name. */
+.players-place__tools > .players-move-on {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  white-space: nowrap;
+}
+
+/* On a phone Move on takes the whole width on its own line under the name (SC2; 81-P1 head). */
+@media (max-width: 599px) {
+  .players-place__tools:has(> .players-move-on) {
+    flex: 1 0 100%;
+  }
+
+  .players-place__tools > .players-move-on {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
 }

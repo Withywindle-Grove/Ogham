@@ -193,11 +193,11 @@ describe('A locked way (EB8, elb-6 A)', () => {
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
     const back = await rowOf('6. The Counting Room');
     expect(back.queryByText(/Locked/)).toBeNull();
+    // Open now, the way moves in one tap (sl-9): no step, no question.
     await user.click(back.getByRole('button', { name: 'Walk, 1 turn, to 6. The Counting Room' }));
-    const step = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 6. The Counting Room' }));
-    expect(step.queryByText(/Locked/)).toBeNull();
-    expect(step.queryByText('Do they get through?')).toBeNull();
-    expect(step.getByRole('button', { name: 'Move' })).toBeTruthy();
+    await waitFor(() => expect(hereNow(t)).toBe('place-counting'));
+    expect(screen.queryByRole('dialog', { name: 'Move on: Walk to 6. The Counting Room' })).toBeNull();
+    expect(screen.queryByText('Do they get through?')).toBeNull();
   }, 30000);
 
   it('one Undo puts the party back and locks the way again; the toast and the log leave the same state', async () => {

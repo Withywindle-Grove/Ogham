@@ -1,9 +1,11 @@
 // The players' Scene in tiles (LA-T6 #902; la-7, la-13 to la-15; page 79, frames 79-12 and 79-9 A, approved
 // 2026-12-09; the driver's ruling on #902's facts, 2026-12-11), in a real browser on the layout page's invented harbour.
 // What it checks, in plain words:
-//   * at the left the place's card across, then the time and the weather side by side (the time across with no
-//     weather), then the player's own light across; at the right the map across, the caller and "Marching" side by
-//     side on one line, then the marching order across;
+//   * at the left the place's card across (Knowledge and Area Rules, sl-10, sl-11), then the time and the weather side
+//     by side (the time across with no weather), then the player's own light across; at the right the map across, the
+//     caller and Campaign Rules side by side on one line (sl-12; page 81, 81-1), then the marching order across; no
+//     Marching tile, no Saved orders and no Rest there (sl-2, sl-4);
+//   * while rest is due, the turn tile says "Rest due now" after the warning sign, with the Rest button (sl-2; 81-1 R);
 //   * the band shows no row of facts on this page, and its heading names no place ("Dungeon, turn 1");
 //   * before anything is shown, "Somewhere new" and the facts' tiles at the left, the empty map and "This place" at
 //     the right, then the caller, Marching and the order;
@@ -55,18 +57,26 @@ for (const width of [1180, 375] as const) {
         // With no weather to show, the time goes across, as the light does.
         expect(Math.abs(time.width - place.width)).toBeLessThanOrEqual(1);
         expect(Math.abs(light.width - place.width)).toBeLessThanOrEqual(1);
-        // The right column: the map across, then the caller and Marching side by side, then the order across.
+        // The right column: the map across, then the caller and Campaign Rules side by side (sl-12; 81-1), then the
+        // order across; no Marching tile, no Saved orders and no Rest under the order (sl-2, sl-4).
         const map = await box(page, '.players-page__map');
         const caller = await box(page, '.players-marching__caller');
-        const marching = await box(page, '.players-marching__buttons');
+        const rules = await box(page, '.players-marching__beside');
         const order = await box(page, '.players-marching__order');
         expect(caller.y).toBeGreaterThanOrEqual(map.y + map.height);
-        expect(Math.abs(caller.y - marching.y)).toBeLessThanOrEqual(1);
-        expect(marching.x).toBeGreaterThan(caller.x + caller.width);
+        expect(Math.abs(caller.y - rules.y)).toBeLessThanOrEqual(1);
+        expect(rules.x).toBeGreaterThan(caller.x + caller.width);
         expect(order.y).toBeGreaterThanOrEqual(caller.y + caller.height);
         expect(Math.abs(order.width - map.width)).toBeLessThanOrEqual(1);
         await expect(right(page).getByRole('button', { name: /^Caller: / })).toBeVisible();
-        await expect(right(page).locator('.players-marching__buttons').getByRole('button', { name: 'Saved orders' })).toBeVisible();
+        const campaignRules = right(page).locator('.players-marching__beside').getByRole('button', { name: 'Campaign Rules' });
+        await expect(campaignRules).toBeVisible();
+        expect((await campaignRules.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect(page.locator('.players-marching__buttons')).toHaveCount(0);
+        await expect(right(page).getByRole('button', { name: 'Saved orders' })).toHaveCount(0);
+        await expect(right(page).getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
+        // The place's tile: Knowledge and Area Rules (sl-10, sl-11).
+        await expect(left(page).locator('.players-place__pair').getByRole('button', { name: 'Knowledge' })).toBeVisible();
         if (!phone) {
           // Two columns from 768 px, starting level.
           const [l, r] = [(await left(page).boundingBox())!, (await right(page).boundingBox())!];
@@ -114,6 +124,34 @@ for (const width of [1180, 375] as const) {
         await expect(right(page).locator('.players-marching__order')).toContainText('elsewhere');
         await shot(page, `split-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
+      });
+    });
+  }
+}
+
+// Purpose (sl-2; page 81, 81-1 R): while the rest is due, the turn tile reads "Rest due now" after the warning sign, with the Rest button
+// (the tent beside the word, a 44 px tap) on the tile's last line, nothing past the tile's edge, at 1180 and 375 px, in
+// light and dark.
+for (const width of [1180, 375] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`Rest on the players' turn tile (${width} px, ${scheme})`, () => {
+      test.use({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
+      test('while the rest is due', async ({ page }) => {
+        await page.goto('/layout.html?as=player&restDue=1');
+        await page.getByRole('button', { name: /The Weary Causeway/ }).click();
+        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        const tile = page.locator('.players-facts__time');
+        await expect(tile).toContainText('Rest due now');
+        const rest = tile.getByRole('button', { name: 'Rest', exact: true });
+        await expect(rest.locator('svg')).toBeVisible();
+        const [restBox, tileBox] = [(await rest.boundingBox())!, (await tile.boundingBox())!];
+        expect(restBox.height).toBeGreaterThanOrEqual(44);
+        expect(restBox.x + restBox.width).toBeLessThanOrEqual(tileBox.x + tileBox.width + 0.5);
+        // Rest is on the turn tile only: none under the marching order.
+        await expect(right(page).getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
+        await shot(page, `rest-due-${width}-${scheme}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
       });
     });
   }
