@@ -96,6 +96,7 @@ export function TopRow({
    * The campaign store's "Catching up…" pill (pst-3, pst-12; page 71, C1, C2, P3, P3t), shown while `catchingUp` is
    * given: before the icons on a tablet, with its sentence as a pop-up under it while `open`; in the title's place on a
    * phone, where the screen puts the sentence in its page's flow (`CatchingUpSay`).
+   * The GM's top row (not `standard`, ST3a): before the icons at every width, its sentence under it but on a phone.
    */
   catchingUp?: { open: boolean; onToggle: () => void };
   /**
@@ -262,6 +263,18 @@ export function TopRow({
         </button>
       )}
       <div className="top-row__end">
+        {/* The GM's Scene's pill (ST3a, #1200; page 71, pst-3): before the icons, as the standard bar's; its sentence
+            opens under it, on a phone as the page's first line instead (pst-12, GmCampaign.tsx). */}
+        {pill && (
+          <span className="top-row__pill">
+            {pill}
+            {!phone && catchingUp.open && (
+              <span className="catching-up-say" role="status">
+                {CATCHING_UP_SAY}
+              </span>
+            )}
+          </span>
+        )}
         {actions}
         {/* ✉ Messages (M5 gate B3): the GM and players, with the unread count. */}
         <MessagesButton />

@@ -8,8 +8,9 @@ import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.t
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
+import { readSceneForGm, type GmScene } from '../modules/expedition/sceneForGm.ts';
 import { registerStorePredictions } from './storePredictions.ts';
-import { GM_CLOCK_SLICE, PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE } from './storeSlices.ts';
+import { GM_CLOCK_SLICE, GM_SCENE_SLICE, PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE } from './storeSlices.ts';
 
 // Taps shown at once (perf P7b, #730): the three commands' changes show on the store's slices from the moment a screen
 // that reads the store is in the app. Registered here, beside the store's hook, once (P7a ⚑ 1's read is built first).
@@ -133,4 +134,22 @@ export function usePack(db: Db, userId: string | null, campaignId: string): Stor
  */
 export function useGmClock(db: Db, userId: string | null, campaignId: string): StoreRead<GmClock> {
   return useCampaignStore(db, userId, campaignId, GM_CLOCK_SLICE, readGmClock);
+}
+
+/**
+ * The GM's Scene (ST3a, #1200; public.scene_for_gm) from the store of `userId`: the GM, on his own Scene. A change
+ * brings one read after the settle. Null: not on the store (a player, the GM's view as a player, the compact strip),
+ * and nothing is read. Beside his clock slice, which the heading reads (taps shown at once).
+ */
+export function useGmScene(db: Db, userId: string | null, campaignId: string): StoreRead<GmScene> {
+  return useCampaignStore(db, userId, campaignId, GM_SCENE_SLICE, readSceneForGm);
+}
+
+/**
+ * The marks of the GM's Scene's reads (st-11's band hold, on the store): how many reads the store has sent so far, and
+ * the number of the newest read of his Scene that answered. Read as the screen draws; each answer draws it again.
+ */
+export function gmSceneReads(db: Db, userId: string, campaignId: string): { sent: number; answered: number } {
+  const store = campaignStore(db, userId, campaignId);
+  return { sent: store.readsSent(), answered: store.answeredSeq(GM_SCENE_SLICE) };
 }

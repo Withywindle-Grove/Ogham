@@ -55,7 +55,8 @@ export const turnTwo = (page) => page.getByRole('heading', { name: /, turn 2$/ }
  * Player tab is kept drawn while hidden (KeptTab), so its mark is its own tab marked as the page.
  */
 export const REOPEN = {
-  'gm-scene': { away: (page) => gmNav(page, /^Players/), back: (page) => gmNav(page, /^Scene/), shown: (page) => page.getByRole('button', { name: 'Next turn' }) },
+  // The band's session line (only the GM's whole band has it): Next turn stays on the Players tab, in the compact strip.
+  'gm-scene': { away: (page) => gmNav(page, /^Players/), back: (page) => gmNav(page, /^Scene/), shown: (page) => page.getByRole('button', { name: /Change the number$/ }) },
   'players-scene': { away: (page) => nav(page, 'Player'), back: (page) => nav(page, 'Scene'), shown: turnTwo },
   'player-tab': { away: (page) => nav(page, 'Scene'), back: (page) => nav(page, 'Player'), shown: (page) => page.locator('nav[aria-label="Main"] button[aria-current="page"]', { hasText: 'Player' }) },
   'pack-tab': { away: (page) => nav(page, 'Player'), back: (page) => nav(page, 'Pack'), shown: (page) => page.getByText('Coil of rope') },

@@ -5658,6 +5658,50 @@ export function createFakeDb(): FakeWorld {
     };
   };
 
+  // Like public.scene_for_gm (ST3a, #1200; …_st3a_1200_scene_for_gm.sql): the GM's Scene in one read, under his own
+  // rights, refused to anyone but the campaign's GM. The parts the client reads so far (the band and the clock): the
+  // time part, as the players' read sends it, and the clock-moved facts (play.ts's CLOCK_MOVES). The tick is the count
+  // of the campaign's log lines, as the players' read's.
+  const sceneForGm = async ({ campaign }: Row): Promise<Result> => {
+    if (!tables.members.some((m) => m.campaign_id === campaign && m.user_id === me() && m.base_role === 'gm')) return { data: { refused: true }, error: null };
+    const read = async (query: PromiseLike<unknown>) => {
+      const { data, error } = (await query) as Result;
+      if (error) throw error;
+      return data;
+    };
+    try {
+      const id = String(campaign);
+      const latest = (await read(db.from('sessions').select('started_at, number').eq('campaign_id', id).eq('undone', false).order('started_at', { ascending: false }).limit(1))) as Row[];
+      const lastTrip = (await read(db.from('expeditions').select('mode').eq('campaign_id', id).eq('undone', false).order('created_at', { ascending: false }).limit(1))) as Row[];
+      const moves = ['time.advance', 'time.advanceBy', 'time.partOfDay', 'time.downtime', 'time.set', 'place.moveOn'];
+      const reverted = new Set(tables.events.map((e) => e.reverts_event_id).filter((r) => r));
+      const row = tables.campaigns.find((c) => c.id === campaign);
+      return {
+        data: {
+          role: 'gm',
+          tick: tables.events.filter((e) => e.campaign_id === campaign).length,
+          campaign: { mode: row?.mode ?? null, adventure_mode: row?.adventure_mode ?? null, active_night: row?.active_night ?? false, out_day: row?.out_day ?? false, season_not_now_at: row?.season_not_now_at ?? null },
+          parts: {
+            scene_time: {
+              clock: await read(db.from('campaign_clocks').select('*').eq('campaign_id', id).maybeSingle()),
+              session: await read(db.from('sessions').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).maybeSingle()),
+              expedition: await read(db.from('expeditions').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).maybeSingle()),
+              latest_session: latest[0] ?? null,
+              last_expedition: lastTrip[0] ?? null,
+            },
+            clock_moves: {
+              expedition: tables.expeditions.some((e) => e.campaign_id === campaign && !e.undone),
+              move: tables.events.some((e) => e.campaign_id === campaign && moves.includes(String(e.type)) && !reverted.has(e.id)),
+            },
+          },
+        },
+        error: null,
+      };
+    } catch (error) {
+      return { data: null, error: error as Result['error'] };
+    }
+  };
+
   // Like public.player_tab_for_players (perf P4; …_perf_728_player_tab_parts.sql): what only the Player tab reads, in
   // one read, each part as this fake answers the tab's own read (its read rules included), refused as the Scene's read
   // is. Someone named (the GM's view as a player) gets no part (⚑ 17).
@@ -5915,6 +5959,7 @@ export function createFakeDb(): FakeWorld {
             if (name === 'undo_request' || name === 'undo_request_said') return undo(String(args.event_id), readTag(headers));
             if (name === 'import_pack') return importPack(args);
             if (name === 'scene_for_players') return sceneForPlayers(args);
+            if (name === 'scene_for_gm') return sceneForGm(args);
             if (name === 'player_tab_for_players') return playerTabForPlayers(args);
             if (name === 'pack_for_players') return packForPlayers(args);
             if (name === 'campaign_rules') return campaignRules(args);

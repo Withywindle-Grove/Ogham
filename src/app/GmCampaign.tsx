@@ -83,6 +83,8 @@ import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneWaitingProvider, useWaitingState } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
+import { useGmSceneStates } from './gmSceneStates.tsx';
+import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -373,6 +375,8 @@ export function GmCampaign({
   // The Compact time strip (DG2): under the top row on every GM screen but Scene (which has the whole strip), shown
   // only while an expedition is under way. Its "Scene ›" comes back to Scene.
   const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
+  // Page 71's pill and Error line on the GM's Scene, from his Scene's slice (ST3a, #1200), as on a player's.
+  const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
   const compactStrip = onScene ? null : (
     <SceneTime
       db={db}
@@ -476,7 +480,7 @@ export function GmCampaign({
       <BelowTopRowProvider below={compactStrip}>
     <section className={navCollapsed ? 'gm gm--nav-collapsed' : 'gm'}>
       {/* The big heading below carries the campaign's name and the way into editing it (2026-10-23). */}
-      <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} actions={section === 'scene' ? sceneActions : undefined} drawer={campaign.name} logTab />
+      <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} actions={section === 'scene' ? sceneActions : undefined} drawer={campaign.name} logTab catchingUp={section === 'scene' ? sceneStates.pill : undefined} />
       <div className="gm__side">
         <CampaignHeading
           db={db}
@@ -526,6 +530,9 @@ export function GmCampaign({
       <div className="gm__main">
         {section === 'scene' ? (
           <>
+            {/* The pill's sentence on a phone, the page's first line (pst-12); the Error line over the last content (pst-4). */}
+            {phone && sceneStates.sayShown && <CatchingUpSay />}
+            {sceneStates.noAnswer && <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: sceneStates.retry }} />}
             {/* The GM console's Explore, as far as M5 step 8 goes: the time strip with the reminder card, the
                 encounter table and the reminders, the party's groups and marching order, then a few recent log
                 lines. */}
