@@ -15,6 +15,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openScene(page: Page, state: 'before' | 'after' | 'skipped' | 'long', as: 'gm' | 'player' = 'gm') {
   await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
@@ -180,7 +181,7 @@ for (const size of [
       // closed eye and its words on one line inside the log, never colour alone.
       test('the GM’s log: four lines, the reaction marked Only you', async ({ page }) => {
         await openScene(page, 'after');
-        await page.getByRole('button', { name: 'Log', exact: true }).first().click();
+        await openTab(page, 'Log');
         const log = page.getByRole('dialog', { name: 'Log' });
         for (const words of ['The other side was surprised (Lurkers).', 'They met at 40 feet.', 'The party won initiative.']) {
           const entry = log.locator('.log__entry', { has: page.locator('.log__line', { hasText: words }) });
@@ -208,7 +209,7 @@ for (const size of [
       // reaction.
       test('a player’s log: three lines, no reaction', async ({ page }) => {
         await openScene(page, 'after', 'player');
-        await page.getByRole('button', { name: 'Log', exact: true }).first().click();
+        await openTab(page, 'Log');
         const log = page.getByRole('dialog', { name: 'Log' });
         await expect(log.locator('.log__line', { hasText: 'The other side was surprised (Lurkers).' })).toHaveCount(1);
         await expect(log.locator('.log__line', { hasText: 'They met at 40 feet.' })).toHaveCount(1);

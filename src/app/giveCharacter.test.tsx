@@ -21,6 +21,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -58,7 +59,7 @@ async function openPlayers() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await screen.findByRole('button', { name: 'More for Ash' });
   return user;
 }
@@ -145,7 +146,7 @@ describe('Give to a player… (page 13)', () => {
     render(<Root db={world.db} />);
     await player.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
     // The player's list of characters, from the character's options.
-    await player.click(await screen.findByRole('button', { name: 'Character options' }));
+    await player.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await player.click(screen.getByRole('button', { name: 'Your characters' }));
     await screen.findByText('From your GM, today');
   });

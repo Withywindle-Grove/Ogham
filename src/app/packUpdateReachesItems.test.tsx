@@ -6,6 +6,7 @@
 //   2. The GM's character overview reads the same bow with its quiver: "Reed bow, Quiver: Reed arrows ×18".
 //   3. The item sheet's source line shows the book's title (the pack's meta.sourceTitles), not its code.
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -100,7 +101,7 @@ async function openPack() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   await screen.findByRole('heading', { name: 'Wren’s pack' });
   return user;
 }

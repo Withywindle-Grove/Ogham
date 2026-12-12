@@ -9,12 +9,13 @@
 //     1440 and 375 px, in light and dark. Each test saves its picture (test-results/layout-screens).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, extra: string) {
   await page.goto(`/layout.html?as=player&placePage=spots&session=running&party=six${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toBeVisible();
 }
 
@@ -99,7 +100,7 @@ for (const size of [
       test('a long name whole, in its rank', async ({ page }) => {
         await page.goto('/layout.html?as=player&placePage=spots&session=running&party=names');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        await openTab(page, 'Scene');
         const name = card(page).locator('.party-circle__name', { hasText: 'Bartholomew Reedwater-Finch of the Lower Fens' });
         await expect(name).toHaveText('Bartholomew Reedwater-Finch of the Lower Fens');
         expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).toBe(false);

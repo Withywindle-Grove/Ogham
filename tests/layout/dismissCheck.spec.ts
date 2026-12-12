@@ -11,6 +11,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openScene(page: Page) {
   await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
@@ -44,10 +45,10 @@ for (const size of [
         await page.screenshot({ path: `test-results/layout-screens/dismiss-toast-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
 
-        // The GM's log, from the top row's Log.
+        // The GM's log: the tab bar's Log on a phone, the drawer's Log on a tablet and a PC (#1169).
         // The place page's "Recently" carries the same mark (the log's recent lines).
         await expect(page.getByRole('region', { name: 'Recently' }).locator('.log__line', { hasText: LINE }).locator('.gm-mark')).toHaveText('Only you');
-        await page.getByRole('button', { name: 'Log', exact: true }).first().click();
+        await openTab(page, 'Log');
         const entry = page.getByRole('dialog', { name: 'Log' }).locator('.log__entry', { has: page.locator('.log__line', { hasText: LINE }) });
         await expect(entry).toHaveCount(1);
         const mark = entry.locator('.gm-mark');

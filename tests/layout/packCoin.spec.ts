@@ -10,6 +10,7 @@
 //      44 px, readable text, no serious accessibility problem; the accent's words on one line.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -20,7 +21,7 @@ const SIZES = [
 async function openPack(page: Page, coin: '1' | 'messy' = '1') {
   await page.goto(`/layout.html?as=player&coin=${coin}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
 }
 
@@ -28,7 +29,7 @@ async function openPack(page: Page, coin: '1' | 'messy' = '1') {
 async function openPackAsGm(page: Page) {
   await page.goto('/layout.html?as=gm&coin=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await page.getByRole('button', { name: "Open Wren of the Lantern Wardens’ pack" }).click();
   await expect(page.getByRole('region', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
 }

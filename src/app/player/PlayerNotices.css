@@ -76,6 +76,42 @@
   block-size: calc(var(--space-6) + var(--space-1));
 }
 
+/* A notice with a one-tap action, in the head on a tablet and a PC (mpd-8): the lit box's heavy edge, its sign and
+   words in the warning colour, its action in ink; it wraps, never cut, and stays a 44 px target. */
+.notice-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-block-size: var(--tap);
+  max-inline-size: 100%;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: var(--line-selected) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-heading);
+  text-align: start;
+  cursor: pointer;
+}
+
+.notice-strip__sign {
+  display: inline-flex;
+  flex: none;
+}
+
+.notice-strip__words {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice-strip__notice {
+  color: var(--warning);
+}
+
 /* The sheet (M1d, M1e): "1 of 3", the notice, its own button under its words, then Back and Next at the foot's right. */
 .notices__at,
 .notices__none {

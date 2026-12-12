@@ -1,7 +1,7 @@
 // The Player screen brought to frame P1 (Francis's approval of 19 Nov 2026 with its fixes; `dec13-fix-p1-departures`), on
 // the shared P1-like character (layout.html?as=player&p1=1). Purposes, in plain words:
-//   1. On a tablet held sideways the menu starts folded to icons (mn-1); opened, it shows its three sections in words,
-//      "Player", "Scene", "Pack", as P1 draws them.
+//   1. On a tablet held sideways ≡ opens the drawer, whose Sections show the three tabs in words, "Player", "Scene",
+//      "Pack" (the Menu bar, mpd-2, #1168; the folded menu of mn-1 is retired).
 //   2. The tiles' labels are plain case (no small capitals), and the hit points box keeps its small-capitals label.
 //   3. The pinned knife's rolls with their die glyphs, the trait's pips and the Movement card fit a 375 px phone with no
 //      sideways scroll and nothing under 14 px, in light and dark.
@@ -18,6 +18,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openPlayer(page: Page) {
   await page.goto('/layout.html?as=player&p1=1');
@@ -27,15 +28,13 @@ async function openPlayer(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-test('the folded menu opens to its three sections in words (tablet held sideways)', async ({ page }) => {
+test('≡ opens the drawer with the three sections in words (tablet held sideways)', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await openPlayer(page);
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  // Folded (mn-1): icons only, no words drawn.
-  await expect(page.getByRole('button', { name: 'Show the menu' })).toBeVisible();
-  await page.getByRole('button', { name: 'Show the menu' }).click();
-  await expect(page.getByRole('button', { name: 'Fold the menu' })).toBeVisible();
-  for (const name of ['Player', 'Scene', 'Pack']) await expect(nav.getByRole('button', { name }).getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+  await page.locator('.top-row--menu-bar').getByRole('button', { name: 'Menu' }).click();
+  const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
+  for (const name of ['Player', 'Scene', 'Pack']) await expect(drawer.getByRole('button', { name, exact: true })).toBeVisible();
 });
 
 test('the tiles’ labels are plain case; the hit points label keeps its small capitals', async ({ page }) => {
@@ -104,7 +103,7 @@ test('the Pack tab’s row names are in the book’s bold, as page 08 draws them
   // The Pack tab's At hand: bold, as page 08 draws it (PK1, PK6; "Bold, as drawn", Francis, 26 Nov 2026, K29).
   await page.getByRole('button', { name: /^Back to / }).first().click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   // The shown tab's row (the Player tab stays drawn, hidden, with At hand's own: SB-5).
   const knife = page.locator('.pack__item:visible').filter({ hasText: /^Eel knife/ }).first();
   const onPack = await nameWeight(knife);

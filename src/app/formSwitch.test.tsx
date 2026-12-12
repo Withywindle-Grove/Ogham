@@ -11,6 +11,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -115,7 +116,7 @@ describe('the class form switch (eq-8)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
     const form = within(await screen.findByRole('group', { name: 'Form' }));
     await user.click(form.getByRole('button', { name: 'Dawn phase ✓' }));

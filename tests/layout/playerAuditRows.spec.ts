@@ -15,6 +15,7 @@
 //   (A score that adds nothing leaves no line: no test character has one, so explain.test.ts covers it.)
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const PHONE = { width: 375, height: 812 };
@@ -90,7 +91,7 @@ for (const scheme of SCHEMES) {
     test(`6c. the Pack tab's own At hand rows do the same on a phone (${scheme})`, async ({ page }) => {
       await page.setViewportSize(PHONE);
       await openModes(page);
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+      await openTab(page, 'Pack');
       // The shown tab's (the Player tab stays drawn, hidden, with At hand's own rows: SB-5).
       const pack = page.locator('.player__tab:not([hidden]) .pack');
       await expect(pack.getByRole('button', { name: 'Quiver of Heron bow' })).toBeVisible();

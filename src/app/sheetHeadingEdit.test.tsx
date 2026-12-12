@@ -98,10 +98,10 @@ async function openPlayer(user: User) {
   await screen.findByRole('region', { name: 'Vitals' });
 }
 
-/** Your characters, from the campaign's menu (the drawer on a phone, ⋯ on a tablet). */
+/** Your characters, from the campaign's menu (≡'s drawer on a phone, and on a tablet's Menu bar, mpd-1). */
 async function openYourCharacters(user: User) {
   await openPlayer(user);
-  await user.click(screen.getByRole('button', { name: window.innerWidth < 600 ? 'Menu' : 'Character options' }));
+  await user.click(screen.getByRole('button', { name: 'Menu' }));
   await user.click(screen.getByRole('button', { name: 'Your characters' }));
   await screen.findByText("Level 1, waiting for your GM's approval.");
 }
@@ -160,15 +160,15 @@ describe('"To finish" is off the Player tab’s columns: it is a notice in the n
     expect(await screen.findByRole('region', { name: 'To finish' })).toBeTruthy();
   });
 
-  it('on a tablet held sideways the box reads "To finish" (its one notice, fx2-9 B4) and its sheet shows "To finish" with its step', async () => {
-    // Purpose: beside, "To finish" leaves the right column for the notices box (row C1, tfn-2; frame M1e), its steps as rows.
+  it('on a tablet held sideways the bar’s Notices counts "To finish" and its sheet shows "To finish" with its step', async () => {
+    // Purpose: beside, "To finish" leaves the right column for the notices (row C1, tfn-2; frame M1e), its steps as rows;
+    // from mpa2 (#1168, mpd-3) the notices are behind the bar's Notices.
     windowOf(1024);
     fenWorld({ toFinish: true });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await openPlayer(user);
-    const box = await screen.findByRole('button', { name: /, open it$/ });
-    expect(box.textContent).toBe('To finish');
+    const box = await screen.findByRole('button', { name: 'Notices, 1 new' });
     expect(screen.queryByRole('region', { name: 'To finish' })).toBeNull();
     await user.click(box);
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));

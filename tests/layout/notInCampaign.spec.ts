@@ -8,6 +8,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
 declare const Buffer: { from(text: string): never };
@@ -29,7 +30,7 @@ const ZINE = {
 async function openGm(page: Page) {
   await page.goto('/layout.html?as=gm');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   await page.getByLabel('Import a file').setInputFiles({ name: 'zine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ZINE)) });
   await page.getByRole('button', { name: 'Save to your library' }).click();
   await page.getByRole('button', { name: 'Browse these rules' }).click();
@@ -40,8 +41,7 @@ async function openGm(page: Page) {
 async function openPlayer(page: Page) {
   await page.goto('/layout.html?as=player&supplement=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  if (page.viewportSize()!.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-  else await page.getByRole('button', { name: 'Character options' }).click();
+  await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Setting rules' }).click();
   await page.getByText(/^Items: /).click();
 }

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -63,7 +64,7 @@ describe('Rules for this campaign: an option another pack extends (of-1)', () =>
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
 
     // The overlay's group lists only its own rule; the extending one isn't a row of its own.

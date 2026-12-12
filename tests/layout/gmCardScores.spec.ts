@@ -8,6 +8,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
@@ -19,7 +20,7 @@ for (const size of [
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/layout.html?as=gm&gmWaiting=1');
       await page.getByRole('button', { name: /The Fen Reckoning/ }).click();
-      await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+      await openTab(page, 'Players');
       const card = page.locator('.gm__approval', { hasText: 'New character waiting: Tam' });
       await expect(card).toBeVisible();
 

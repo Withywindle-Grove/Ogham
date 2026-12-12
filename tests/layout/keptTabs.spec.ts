@@ -6,6 +6,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openPlayer(page: Page) {
   await page.goto('/layout.html?as=player&p1=1');
@@ -15,7 +16,7 @@ async function openPlayer(page: Page) {
 }
 
 async function showTab(page: Page, name: 'Player' | 'Scene' | 'Pack') {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${name}\\b`) }).click();
+  await openTab(page, name);
 }
 
 /** Tabs through the page (60 stops) and gives back the stops that landed inside a hidden tab. */

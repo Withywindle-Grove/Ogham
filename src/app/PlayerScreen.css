@@ -22,26 +22,23 @@
   }
 }
 
-/* Landscape tablet: the sections on the left, then the screen's two columns (on Player, the left and the right
-   column, dec-13 C1; on Magic, the full sheet beside it; on Pack, Add item's side). Scene takes both columns. */
+/* Landscape tablet: the screen's two columns (on Player, the left and the right column, dec-13 C1; on Magic, the full
+   sheet beside it; on Pack, Add item's side). Scene takes both. No sections column: the tabs are in the Menu bar's
+   drawer (mpd-1). */
 .player--wide {
   display: grid;
-  grid-template-columns: auto minmax(320px, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
   align-items: start;
   gap: var(--space-6);
 }
 
-.player--wide > .player__side {
-  grid-column: 1;
-  position: sticky;
-  top: calc(var(--top-row-h, 0px) + var(--pad));
-  /* Room for the divider handle's tap zone (lr-4), which straddles this edge, and 8 px more so it sits clear of the
-     tabs (plan dec-14 row 1, frame 38-1). */
-  padding-right: calc(var(--tap) / 2 + var(--space-2));
+.player--solo > .player__pane {
+  grid-column: 1 / -1;
 }
 
-.player--solo > .player__pane {
-  grid-column: 2 / -1;
+/* The bar's Notices place (mpd-3): no box of its own, so Notices is one of the left group's own buttons. */
+.player__bar-notices {
+  display: contents;
 }
 
 .player__aside {
@@ -53,7 +50,7 @@
 /* The Player screen's two columns (dec-13 C1, ps-2; frame P1): the left for now, the right for reference, a little
    wider (1 to 1.25). */
 .player--play {
-  grid-template-columns: auto minmax(320px, 4fr) minmax(0, 5fr);
+  grid-template-columns: minmax(320px, 4fr) minmax(0, 5fr);
 }
 
 /* The right column: its parts one above the other, as the left's. */
@@ -140,10 +137,44 @@
    GM's card line), when it grows to hold it; so the right column's top (the notices box over the Scores heading) can
    match it and the first row of score boxes start level with the hit points box (the aligned top). */
 .player-head--fixed {
-  block-size: 96px;
+  min-block-size: 96px;
 }
 
-/* In one column (frames M1c, M1f): the line and the notices box beside the portrait; the rings their own row under. */
+/* A tablet and a PC (mpd-4, mpd-8; frames 89-D1, 89-D3): the rings, each over its name, then the one-tap notice's
+   strip in the same row; when the strip does not fit beside the rings it goes under them, whole, never under a ring. */
+.player-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.player-head__row > .char-statuses--head {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.player-head__strip {
+  display: flex;
+  flex: 1 1 calc(var(--tap) * 5);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.player-head__strip:empty {
+  display: none;
+}
+
+/* The head's rings over their names level at the top (mpd-4). */
+.player-head__row .status-ring-row {
+  align-items: flex-start;
+}
+
+/* In one column (frames M1c, M1f; a phone on its side): the line and the notices box beside the portrait; the rings
+   their own row under. */
 .player-head__notices {
   display: flex;
 }
@@ -534,14 +565,9 @@
   margin: 0;
 }
 
-/* Landscape tablet: the Error line stands over the content's full width, above both columns (#807; D1 to D3), and the
-   sections column spans its row too, so the line's row is only as tall as the line. */
+/* Landscape tablet: the Error line stands over the content's full width, above both columns (#807; D1 to D3). */
 .player--wide > .player__error-top {
-  grid-column: 2 / -1;
-}
-
-.player--wide:has(> .player__error-top) > .player__side {
-  grid-row: span 2;
+  grid-column: 1 / -1;
 }
 
 /* The pill's sentence on a phone (pst-12, P3t): the page's first line, in its flow, so it covers no row. */

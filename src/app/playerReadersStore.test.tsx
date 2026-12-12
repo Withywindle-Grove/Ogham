@@ -10,6 +10,7 @@
 //   3. The GM's view as the player keeps its own reads of the requests and the marching order, and never reads the
 //      store (⚑ 17).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -136,7 +137,7 @@ async function openScene() {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Eel Weirs/ }));
   expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
-  await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /Scene/ }));
+  await openTab(user, /Scene/);
   expect(await screen.findByRole('article', { name: 'Sent to the GM' })).toBeTruthy();
   expect(await screen.findByRole('heading', { name: 'Marching order' })).toBeTruthy();
 }

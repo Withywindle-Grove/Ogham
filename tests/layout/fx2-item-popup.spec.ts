@@ -11,6 +11,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -26,7 +27,7 @@ async function openItem(page: Page, name: string, size: (typeof SIZES)[number], 
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.goto('/layout.html?as=player&fx2item=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
   await page.getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
   const sheet = page.getByRole('region', { name });
@@ -88,8 +89,7 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/layout.html?as=player&fx2item=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      if (size.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-      else await page.getByRole('button', { name: 'Character options' }).click();
+      await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
       await page.getByRole('button', { name: 'Setting rules' }).click();
       await page.getByText(/^Items: /).click();
       await page.getByRole('button', { name: /^Eel trap/ }).click();

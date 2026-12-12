@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -85,7 +86,7 @@ async function openRules(title: string, ...chapters: string[]) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(await screen.findByRole('button', { name: 'Rules' }));
+  await openTab(user, 'Rules');
   const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
   const setting = within(await rules.findByRole('region', { name: title }));
   for (const name of chapters) await user.click(setting.getByRole('button', { name: new RegExp(`^${name}, `) }));
@@ -430,7 +431,7 @@ describe("set-up step 3: a setting's chapters (57-3)", () => {
     expect(setting.getByText('1 more choice when on')).toBeTruthy();
     expect(setting.getByText('5 choices, 1 on')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const tab = within(await screen.findByRole('region', { name: 'Fen Rules, Advanced' }));
     expect(tab.getByText('The setting. 5 choices, 1 on.')).toBeTruthy();
     await user.click(tab.getByRole('button', { name: 'Adventuring, 3 choices, 1 on; GM toolkit off' }));

@@ -116,15 +116,14 @@ for (const size of [
   });
 }
 
-// Purpose: with the campaign menu open at 1024 px the card is narrower, so the head's buttons go under the name and its
-// line (T12 A), every word of the longest name whole (a picture for the lead).
-test.describe('the menu open (1024 px)', () => {
+// Purpose: at 1024 px the longest name keeps every word whole beside or above the head's buttons (T12 A; a picture for
+// the lead). The open campaign menu that once narrowed the card is retired with the GM's column (#1169).
+test.describe('the longest name (1024 px)', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
-  test('the buttons under the name, words unbroken', async ({ page }) => {
+  test('the buttons and the name, words unbroken', async ({ page }) => {
     await openPlace(page, 'long', 'open');
     await expect(page.getByRole('button', { name: 'Someone fell in' }).first()).toBeVisible();
     expect(await wordSplit(page)).toBeNull();
-    await expect(page.locator('.place-page__title-row--under .place-page__head-actions')).toHaveCount(1);
     await page.screenshot({ path: 'test-results/layout-screens/place-head-long-1024-menu-open.png', fullPage: true });
   });
 });

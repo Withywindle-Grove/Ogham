@@ -10,6 +10,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const PACK = 'The Reed Zine of the Cinder Roads';
 const MEMBER = 'Read the old runes of the drowned abbey beneath the Reedmouth marshes at dusk';
@@ -38,7 +39,7 @@ for (const size of [
       // magic=1: Fen Rules' Lantern Warden is attached to The Drowned Marches.
       await page.goto('/layout.html?as=gm&magic=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByLabel('Import a file').setInputFiles({ name: 'reed-zine.json', mimeType: 'application/json', buffer: Buffer.from(zine) });
       const preview = page.getByRole('region', { name: 'Preview' });
       await expect(preview.getByRole('heading', { name: `Import ${PACK}?` })).toBeVisible();

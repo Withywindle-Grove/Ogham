@@ -16,6 +16,7 @@
 //     not shown or the place's check table and note (the database's own test: supabase/tests/dec-9-s15-players-top-
 //     hidden.test.ts).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -291,7 +292,7 @@ async function openScene(who: string) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: /Main|Campaign sections/ })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   return user;
 }
 
@@ -301,7 +302,7 @@ async function openGmViewScene(gm: string) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Open Wren’s scene' }));
   return user;
 }

@@ -28,7 +28,7 @@ import { forgetCampaignSetting } from '../campaignSetting.ts';
 import { finishSteps } from '../FinishCreation.tsx';
 import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
 import { lightQuickWords } from '../../modules/expedition/darkness.ts';
-import { noLightNotice, noticesBoxOf, noticesWords, orderNotices, PlayerNotices, type NoticesHeld } from './PlayerNotices.tsx';
+import { noLightNotice, NoticeStrip, noticesBoxOf, noticesWords, orderNotices, PlayerNotices, quickNotices, type NoticesHeld } from './PlayerNotices.tsx';
 
 const offline = vi.hoisted(() => ({ asOf: null as string | null }));
 vi.mock('../campaignSetting.ts', async () => {
@@ -270,7 +270,53 @@ async function brannoch({ another = false, whileOpening }: { another?: boolean; 
   return { user };
 }
 
+/** A window this many pixels wide: matchMedia answers min-width and max-width queries for it. */
+function windowOf(width: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  window.matchMedia = ((query: string) => {
+    const min = /min-width:\s*(\d+)px/.exec(query);
+    const max = /max-width:\s*(\d+)px/.exec(query);
+    const matches = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1])) && Boolean(min || max);
+    return { matches, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false };
+  }) as typeof window.matchMedia;
+}
+
+describe('the head’s strip (mpd-8)', () => {
+  // Purpose: a notice with a one-tap action is a strip of its words and the action's, heard whole, and one tap runs it;
+  // only such notices make strips.
+  it('says the notice and its action, is heard with what is left, and runs the action on a tap', async () => {
+    const run = vi.fn();
+    const notice = note('no-light', { title: 'No light', sign: 'warning', quick: { words: 'Light a torch', heard: 'Light a torch, 3 left', run } });
+    render(<NoticeStrip notice={notice as Parameters<typeof NoticeStrip>[0]['notice']} />);
+    const strip = screen.getByRole('button', { name: 'No light. Light a torch, 3 left' });
+    expect(strip.textContent).toBe('No light, Light a torch');
+    await userEvent.setup().click(strip);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(quickNotices([notice, note('weather')]).map((n) => n.key)).toEqual(['no-light']);
+  });
+});
+
+describe('the Menu bar’s Notices on a tablet (mpd-3)', () => {
+  // Purpose: on a tablet there is no box; the bar's Notices counts the notices in words and opens the same sheet.
+  it('counts a change waiting for the GM, opens the sheet, and counts nothing once it is taken back', async () => {
+    const { user } = await brannoch();
+    expect(document.querySelector('.notices-box')).toBeNull();
+    const bar = within(document.querySelector('.top-row--menu-bar') as HTMLElement);
+    await user.click(await bar.findByRole('button', { name: 'Notices, 1 new' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
+    await user.click(sheet.getByRole('button', { name: 'Take back Muscle 15 → 16' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull());
+    expect(await bar.findByRole('button', { name: 'Notices' })).toBeTruthy();
+  });
+});
+
+// The box is the phone's from mpa2 (#1168, mpd-3).
 describe('the box on the Player tab', () => {
+  beforeEach(() => windowOf(375));
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
   it('holds a change waiting for the GM, not the columns; Take back takes it out and the box goes quiet', async () => {
     const { user } = await brannoch();
     const box = await screen.findByRole('button', { name: /, open it$/ });

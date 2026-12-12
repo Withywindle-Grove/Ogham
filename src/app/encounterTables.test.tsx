@@ -10,6 +10,7 @@
 //   Pins are made in the Table library ›, belong to the session (or the next one), and vanish at End session,
 //   reappearing nowhere.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -84,12 +85,12 @@ function table() {
   return { gm, sam, campaign };
 }
 
-async function openScene(who: string, gm = true) {
+async function openScene(who: string) {
   world.signInAs(who);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   // The GM's band reads "No session yet" before the first session (st-2); players keep the strip's "Downtime".
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   return user;
@@ -292,7 +293,7 @@ describe('Encounter tables, full screen (B2)', () => {
 
   it('a player never sees the encounter tables, the library or a pin', async () => {
     const { sam } = table();
-    await openScene(sam, false);
+    await openScene(sam);
     expect(screen.queryByRole('button', { name: 'Table library ›' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
   });

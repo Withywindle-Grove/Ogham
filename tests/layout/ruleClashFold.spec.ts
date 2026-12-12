@@ -10,13 +10,14 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const LONG = /^Initiative ties between two lantern wardens on the same count, /;
 
 async function openRules(page: Page) {
   await page.goto('/layout.html?as=gm&clash=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   await expect(page.getByRole('button', { name: LONG })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

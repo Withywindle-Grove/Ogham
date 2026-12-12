@@ -2674,8 +2674,9 @@ export function PlayerCampaign({
         </MenuItem>
       )}
       {active && withCompanies && active.approval === 'approved' && (
+        // "Party", not "Company", in the menu (mpd-5; Francis's standing rule, 11 Dec 2026).
         <MenuItem icon="company" onClick={() => go('company')}>
-          Company
+          Party
         </MenuItem>
       )}
       <MenuItem icon="scales" onClick={() => go('rules')}>

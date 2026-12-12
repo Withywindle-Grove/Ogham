@@ -5,6 +5,7 @@
 //   into the pack as bought. A Sell… offer the player declines changes nothing. A lodging pick logs its cost. A town
 //   activity reaches the GM with its rule. The overnight card arrives once per morning with last night's lodging.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { findTab, openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -102,7 +103,7 @@ async function openAs(person: string, section?: 'Players') {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  if (section) await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  if (section) await openTab(user, /^Players/);
   return user;
 }
 
@@ -132,7 +133,7 @@ async function townReady(gm: string) {
 async function playerTown(person: string) {
   cleanup();
   const user = await openAs(person);
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   await screen.findByRole('region', { name: 'In Quay Gate: Wren' });
   return user;
 }
@@ -387,7 +388,7 @@ describe('Ask for… answered at once (TC13 piece A)', () => {
   async function gmHasNoCard(gm: string) {
     cleanup();
     await openAs(gm, 'Players');
-    await screen.findByRole('navigation', { name: 'Campaign sections' });
+    await screen.findByRole('heading', { name: 'Players and characters' });
     await screen.findAllByText(/Wren/);
     expect(screen.queryByText(/Wren asks for/)).toBeNull();
     expect(world.tables.requests.filter((r) => r.status === 'waiting')).toEqual([]);
@@ -842,7 +843,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
   async function sceneOf(person: string) {
     cleanup();
     const user = await openAs(person);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     return user;
   }
 
@@ -913,7 +914,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
     const user = await sceneOf(sam);
     await user.click(within(await screen.findByRole('article', { name: "The GM's answer" })).getByRole('button', { name: 'Buy it' }));
     await waitFor(() => expect(toastWords()).toBe('Wren bought Coil of rope. Its cost, 1 heron, is not spent yet.'));
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: "The GM's answer" })).toBeNull();
     await user.click(within(await shownToast()).getByRole('button', { name: 'Spend 1 heron' }));
@@ -1076,7 +1077,6 @@ describe("Buy it's toast (TC13 piece C)", () => {
     world.addMember(campaign, rue, 'player', moss);
     answered(campaign, sam, wren);
     await sceneOf(rue);
-    await screen.findByRole('navigation', { name: 'Main' });
     expect(screen.queryByText('In stock: Coil of rope')).toBeNull();
     cleanup();
     const { runCommand } = await import('../core/commands.ts');
@@ -1114,12 +1114,12 @@ describe("Buy it's toast (TC13 piece C)", () => {
     await user.click(within(await screen.findByRole('article', { name: "The GM's answer" })).getByRole('button', { name: 'Buy it' }));
     await waitFor(() => expect(rope()).toBeTruthy());
     expect(document.querySelector('.find-card')?.textContent ?? '').toBe('');
-    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    await user.click(nav.getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await screen.findByText('Coil of rope');
     expect(document.querySelector('.find-card')?.textContent ?? '').toBe('');
     expect(document.querySelectorAll('.pack__new')).toHaveLength(0);
-    expect(nav.getByRole('button', { name: 'Pack' })).toBeTruthy();
+    // No count: the drawer's Pack row says its name alone (mpd-2).
+    expect((await findTab(user, /^Pack/)).textContent).toBe('Pack');
     // The control: coin the GM gives Wren is news, on the same Pack.
     const { runCommand } = await import('../core/commands.ts');
     const { addCoin } = await import('../modules/inventory/purse.ts');
@@ -1128,7 +1128,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect((await runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, addCoin, { to: { campaignId: campaign, actorId: wren, locationId: null, ownerUserId: sam, archived: false }, coins: { heron: 5 } })).ok).toBe(true);
     world.signInAs(sam);
     const again = await sceneOf(sam);
-    await again.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ }));
+    await openTab(again, /^Pack\b/);
     await screen.findByRole('button', { name: /^Coin: .*, new$/ });
     expect(screen.getByText('Coil of rope').closest('li')!.querySelector('.pack__new')).toBeNull();
   });
@@ -1151,7 +1151,7 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
       </PlayerViewContext.Provider>,
     );
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     return user;
   }
   /** The pop-up by its title; "Got it" puts it away. */

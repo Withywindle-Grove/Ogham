@@ -124,10 +124,18 @@ async function openCampaign(page, ctx) {
   await page.goto(ctx.home);
   await passFirstScreen(page, ctx);
   await page.getByRole('button', { name: ctx.campaign }).first().click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).waitFor();
+  await page.getByRole('navigation', { name: 'Campaign sections' }).or(page.locator('.top-row--menu-bar')).first().waitFor();
 }
 
-const section = (page, name) => page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name });
+// The GM's section: the tab bar on a phone; on a tablet and a PC the Menu bar's ≡, then the drawer's Sections row (#1169).
+async function openSection(page, name) {
+  const nav = page.getByRole('navigation', { name: 'Campaign sections' });
+  if (await nav.isVisible()) return nav.getByRole('button', { name }).click();
+  await page.locator('.top-row--menu-bar').getByRole('button', { name: 'Menu' }).click();
+  const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
+  await drawer.getByRole('button', { name }).first().click();
+  await drawer.waitFor({ state: 'hidden' });
+}
 
 const OPEN = {
   async campaign(page, ctx) {
@@ -136,12 +144,12 @@ const OPEN = {
   },
   async rules(page, ctx) {
     await openCampaign(page, ctx);
-    await section(page, 'Rules').click();
+    await openSection(page, 'Rules');
     await shoot(page, ctx, 'rules');
   },
   async players(page, ctx) {
     await openCampaign(page, ctx);
-    await section(page, /^Players/).click();
+    await openSection(page, /^Players/);
     await shoot(page, ctx, 'players');
   },
 };

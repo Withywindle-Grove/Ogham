@@ -15,6 +15,8 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { MANUAL_LINK, MANUAL_NOTE, MANUAL_WORDS, RuleRow } from '../ui/ruleRows.tsx';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
+import { findCampaignTitle } from '../testing/gmBar.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -116,7 +118,7 @@ describe('campaign set-up (ex-7)', () => {
     expect(within(screen.getByRole('group', { name: 'Lantern oil' })).queryByRole('button', { name: MANUAL_LINK })).toBeNull();
     await user.click(winds.getByRole('switch', { checked: false }));
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    expect(await screen.findByRole('heading', { name: 'The Lantern Road' })).toBeTruthy();
+    expect(await findCampaignTitle('The Lantern Road')).toBeTruthy();
     await waitFor(() => expect(world.tables.campaign_packs[0]?.option_choices).toMatchObject({ 'reed-winds': 'on' }));
   });
 });
@@ -131,7 +133,7 @@ describe('Rules for this campaign (ex-7)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
     await user.click(await rules.findByRole('button', { name: /Optional rules: Fen Rules, Advanced, 2 rules/ }));
 

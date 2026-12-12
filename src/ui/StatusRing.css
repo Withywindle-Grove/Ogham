@@ -147,6 +147,16 @@
   font-size: var(--text-16);
 }
 
+/* Named (the Player screen's head on a tablet and a PC, mpd-4; frames 89-D1, 89-D3): the tile's ring over its name in
+   the head's 16 px, no time left (the ring and the name tell it; the tap and the label give it whole). */
+.status-ring--named {
+  min-block-size: 0;
+}
+
+.status-ring--named .status-ring__name {
+  font-size: var(--text-16);
+}
+
 /* "+N": the statuses not in view (frame P1), a 44 px circle with its count. */
 .status-ring-more {
   display: inline-flex;

@@ -12,6 +12,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const ZINE = /^The Reed Zine, issues 1 to 7/;
 const ABBEY = 'The Drowned Abbey of the Seventeen Lanterns, its undercroft and the river gate';
@@ -34,7 +35,7 @@ async function openSetupStep(page: Page) {
 async function openRulesTab(page: Page) {
   await page.goto('/layout.html?as=gm&supplement=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   const group = page.getByRole('region', { name: ZINE });
   for (const kind of [/^GM toolkit, /, /^Adventures, /]) {
     const fold = group.getByRole('button', { name: kind });

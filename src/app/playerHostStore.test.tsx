@@ -13,6 +13,7 @@
 //      store, and Try again opens the Player screen.
 //   5. With a setting whose class caps a ward, the status book counts the caster from the store.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openMenuItem, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -116,11 +117,11 @@ describe("the Player screen's host and the status book on the campaign store (P3
     const user = await open();
     await gmSetsHp(2);
     await settle();
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /Scene/ }));
+    await openTab(user, /Scene/);
     await settle();
     await gmSetsHp(3);
     await settle();
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /Pack/ }));
+    await openTab(user, /Pack/);
     await settle();
     await gmSetsHp(4);
     await settle();
@@ -146,7 +147,7 @@ describe("the Player screen's host and the status book on the campaign store (P3
     const reads = countReads();
     const user = await open();
     expect(reads.handOvers()).toBe(0);
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await user.click(screen.getByRole('button', { name: 'Your characters' }));
     expect(await screen.findByText(/Playing, level/)).toBeTruthy();
     expect(screen.getByText("Level 1, waiting for your GM's approval.")).toBeTruthy();
@@ -206,7 +207,8 @@ describe("the Player screen's host and the status book on the campaign store (P3
   it('waits for the next answer when it opens again, never showing what the store held from before', async () => {
     const user = await open();
     expect(within(screen.getByRole('region', { name: 'Vitals' })).queryByRole('button', { name: /^Hit points 7\./ })).toBeNull();
-    await user.click(screen.getAllByRole('button', { name: /The Eel Weirs/ })[0]!);
+    // Back to the campaigns: the drawer's Your campaigns on the Menu bar (mpd-1).
+    await openMenuItem(user, 'Your campaigns');
     const back = await screen.findByRole('button', { name: /The Eel Weirs/ });
     // Meanwhile Wren's hit points change, while nothing of the campaign is shown (no tick is heard).
     world.tables.actors.find((a) => a.id === wren)!.hp_current = 7;

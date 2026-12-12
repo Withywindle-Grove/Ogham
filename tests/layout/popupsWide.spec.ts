@@ -14,6 +14,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ });
 
@@ -38,7 +39,7 @@ async function expectCentred(dialog: Locator, width: number, what: string) {
 async function openRules(page: Page) {
   await page.goto('/layout.html?as=gm&longRule=1');
   await campaignRow(page).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   await page.getByRole('button', { name: 'Optional rules, 1 changed' }).click();
   await page.getByRole('button', { name: 'Change rules for this campaign' }).click();
   await expect(page.locator('.campaign-rules .rule-row').first()).toBeVisible();

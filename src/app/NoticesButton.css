@@ -1,0 +1,41 @@
+/* Notices in the Menu bar's left group (mpd-3): a 44 px icon button like ≡ beside it; what is new is a figure in the
+   tab badge's look (SectionNav.css, .section-nav__badge) at its top right, inside the target. */
+
+.notices-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.notices-button:active {
+  background: var(--tint);
+}
+
+.notices-button__badge {
+  position: absolute;
+  top: 0;
+  left: calc(100% - var(--space-5));
+  min-width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-14);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}

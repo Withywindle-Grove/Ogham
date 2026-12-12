@@ -17,13 +17,12 @@ export function kindredAndTitle(kindred: string | null | undefined, title: strin
 }
 
 /**
- * The bar's title on a tablet (frame P1): "Brannoch the Hornkin, Shieldbearer"; with no kindred, "Brannoch,
- * Shieldbearer"; with neither, the name alone.
+ * The Menu bar's title on a tablet and a PC (mpd-1; frames 89-D1, 89-D3): "Brannoch, the Hornkin, Shieldbearer"; with
+ * no kindred, "Brannoch, Shieldbearer"; with neither, the name alone.
  */
 export function nameKindredTitle(name: string, kindred: string | null | undefined, title: string | null | undefined): string {
   const words = kindredAndTitle(kindred, title);
-  if (!words) return name;
-  return `${name}${nameSeparator(words)}${words}`;
+  return words ? `${name}, ${words}` : name;
 }
 
 /** What joins the name to the words after it: a space before "the" kindred, a comma before a title alone. */
@@ -40,6 +39,8 @@ function nameSeparator(words: string): string {
  * aligned top); the name, "the" kindred and the title are the bar's. In one column (a phone, a portrait tablet) the
  * bar keeps a name that fits (a cut one leads the head's line instead); beside the portrait the head's first line, `line`, gives the rest ("the Hornkin,
  * Shieldbearer") with the notices box under it, and the rings take their own row under the portrait (frame M1c).
+ * On a tablet and a PC (the Menu bar, mpd-4; `strip` given) the head is the portrait and the rings, each over its
+ * name, then the one-tap notice's strip (mpd-8); the name, the kindred and the title are the bar's at every width.
  */
 export function PlayerHead({
   db,
@@ -54,6 +55,7 @@ export function PlayerHead({
   onPortraitSaved,
   onOpenLog,
   notices,
+  strip,
   hp,
   downAt,
 }: {
@@ -72,17 +74,24 @@ export function PlayerHead({
   onPortraitSaved?: (() => void) | undefined;
   onOpenLog: () => void;
   /**
-   * In one column (a phone, a portrait tablet), the place for the notices box, under the head's line (row C1; frames
-   * M1c, M1f); the rings then take their own row under the portrait. `null`: one column with the box elsewhere (a
-   * phone, where it sits under the hit points: 72-P1, finding 17). Beside (undefined), the box is the right column's.
+   * `null`: a phone, one column, the notices box out of the head (under it: 72-P1, finding 17); the rings take their own
+   * row under the portrait. Undefined: the rings beside the portrait (a tablet and a PC, where the box is gone, mpd-3).
+   * A node: the box's place under the head's line (no screen gives one since the Menu bar, mpd-3).
    */
   notices?: ReactNode | null;
+  /**
+   * A tablet and a PC (the Menu bar, mpd-4, mpd-8; frames 89-D1, 89-D3): the place for the one-tap notice's strip,
+   * beside the rings. Given, the head is the portrait and the rings, each ring over its name, with no time words; the
+   * strip follows the rings in the same row and goes under them, whole and wrapping, when it does not fit beside.
+   */
+  strip?: ReactNode;
   /** The hit points the box shows (null: not set), for Down (pss-7). */
   hp: number | null;
   /** The HP at which the rules set marks a character Down (`downAtOf`); null: never Down. */
   downAt: number | null;
 }): ReactNode {
   const column = notices !== undefined;
+  const named = strip !== undefined;
   const rings = (
     <CharacterStatuses
       db={db}
@@ -93,6 +102,7 @@ export function PlayerHead({
       rings
       inView={phone ? 3 : 4}
       crowded={column ? 'tile' : 'bare'}
+      named={named}
       extra={casting ? (layout) => <CastingStatusView status={casting} ring layout={layout} /> : undefined}
       onOpenLog={onOpenLog}
       hp={{ current: hp, downAt }}
@@ -125,7 +135,16 @@ export function PlayerHead({
             {line && <p className="player-head__line">{line}</p>}
           </>
         )}
-        {column ? notices : rings}
+        {column ? (
+          notices
+        ) : named ? (
+          <div className="player-head__row">
+            {rings}
+            {strip}
+          </div>
+        ) : (
+          rings
+        )}
       </div>
       {column && <div className="player-head__rings">{rings}</div>}
     </div>

@@ -13,6 +13,7 @@
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px (layoutProblems).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -91,7 +92,7 @@ for (const size of SIZES) {
       // Purpose: HM4, the player who holds the lantern reads its real name and what it does, once shown.
       test('HM4: Wren’s player reads the lantern by its real name', async ({ page }) => {
         await open(page, scheme, 'player', 'shown');
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+        await openTab(page, 'Pack');
         await expect(page.getByText(NAME).first()).toBeVisible();
         await expect(page.getByText('Hooded lantern')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);

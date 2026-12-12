@@ -15,6 +15,7 @@
 //   Hide from At hand in the pop-up takes the weapon in hand off At hand, and the change is logged (nit 2).
 //   A weapon pinned while in hand stays At hand when it is put away (tfh-4's second half; nit 3).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -188,7 +189,7 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
 
   it('leaves the Pack tab’s item sheet as it was', async () => {
     const { user } = await brannoch();
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await screen.findByRole('heading', { name: /’s pack$/ });
     // The pinned knife in the Pack tab's At hand, and the spear in "Worn and in hand": each opens the item's sheet with
     // its details and Drop set apart, not the short pop-up.

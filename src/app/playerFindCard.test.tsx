@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openTab } from '../testing/playerTabs.ts';
 import { giveFind } from '../modules/expedition/findSend.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -50,6 +51,9 @@ beforeEach(() => {
   localStorage.removeItem('grimoire.packOpen');
   window.history.replaceState(null, '', '/');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  // A phone unless a test says otherwise: its tab row carries the Pack's count and the current tab (a tablet's tabs
+  // are rows in ≡'s drawer from mpa2, #1168, mpd-1).
+  windowOf(375);
 });
 
 afterEach(() => {
@@ -136,9 +140,10 @@ describe('The find card on every other tab (K18c)', () => {
     // First: nothing drawn in the right column comes before it (the sheet's slots, Scores among them, follow).
     const opened = right.querySelector('.player__opened')!;
     expect(opened.firstElementChild?.contains(head)).toBe(true);
-    // The notices box is the band's, above both columns (la-12), no longer in the right column.
+    // No notices box in the columns or the band: the bar's Notices holds them (mpd-3).
     expect(right.querySelector('.player__notices')).toBeNull();
-    expect(document.querySelector('.player__band .player__notices')).toBeTruthy();
+    expect(document.querySelector('.notices-box')).toBeNull();
+    expect(document.querySelector('.top-row--menu-bar .notices-button')).toBeTruthy();
   });
 
   it('on a phone stands above the head', async () => {
@@ -224,7 +229,7 @@ describe('The find card on every other tab (K18c)', () => {
     await findsWorld();
     await send([{ name: 'Bronze ring', qty: 1 }], gm);
     const user = await openAs(gm);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, 'Players');
     await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
     await screen.findByRole('heading', { name: /Wren/ });
     // Long enough for a read of what is new to have come back, had there been one.
