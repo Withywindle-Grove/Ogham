@@ -4,7 +4,9 @@ import { decide, isTestFile, onlyAddsFailsTests, onlyRemovesFails } from './guar
 import { branchOf, canonicalPath, committedOf, headOf, runGit } from './guard-tests.mjs';
 import { execFileSync } from 'node:child_process';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -616,6 +618,22 @@ describe('the fix-branch test guard: reading what the branch has committed (gd-1
       // Not the last commit's text: judged as before, and refused.
       const other = edit("it('split stack', () => {", "it.fails('split stack', () => {\n  expect(4).toBe(4);", file);
       expect(decide(other, fix, fileHolds(unmarked), committedHere, undefined, headHere)).toMatch(/Blocked/);
+      // The hook as Claude Code runs it: exit 0 lets the put-back through, exit 2 blocks the other edit.
+      const hook = (call) =>
+        spawnSync(process.execPath, [fileURLToPath(new URL('./guard-tests.mjs', import.meta.url))], {
+          cwd: repo,
+          input: JSON.stringify(call),
+          env: { ...inherited, GIT_CONFIG_NOSYSTEM: '1' },
+          encoding: 'utf8',
+        }).status;
+      expect(hook(putBack)).toBe(0);
+      expect(hook(other)).toBe(2);
+      // An amended commit that never touched the file leaves the allowance on.
+      writeFileSync(join(repo, 'notes.md'), 'a note\n');
+      git('add', 'notes.md');
+      git('commit', '-q', '-m', 'a note');
+      git('commit', '-q', '--amend', '-m', 'a note, reworded');
+      expect(hook(putBack)).toBe(0);
       expect(headHere(join(repo, 'src', 'brandNew.test.ts'))).toBeNull();
       // Another case is another file on a case-sensitive disk: a Write there must not make a second copy.
       expect(headHere(join(repo, 'src', 'RuleText.test.ts'))).toBeNull();
@@ -693,13 +711,6 @@ describe('the fix-branch test guard: an edit back to the last commit (menu put-a
   it('lets a MultiEdit put back the committed text too', () => {
     const edits = [{ old_string: "it('undoes a partial give", new_string: "it.fails('undoes a partial give" }];
     expect(decide(multi(edits), fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
-  });
-
-  it('reads the last commit through the hook\'s own headOf when it runs as a script', () => {
-    const putBack = edit("it('undoes a partial give", "it.fails('undoes a partial give");
-    const source = readFileSync(new URL('./guard-tests.mjs', import.meta.url), 'utf8');
-    expect(source).toMatch(/decide\(input, branchOf, readFile, committedOf, canonicalPath, headOf\)/);
-    expect(decide(putBack, fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
   });
 
   it('refuses when a git step fails, instead of taking any text as the last commit\'s', () => {

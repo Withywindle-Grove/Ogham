@@ -10,7 +10,7 @@
 // and a test file in no commit yet is wholly free; the two rules above hold from the first commit that contains it.
 // And (menu put-away retro, finding 7, 2026-12-12): any edit whose result is the file's text in HEAD goes through, as
 // it only undoes uncommitted work (a .fails removed in the working folder, put back); the committed test is what stays.
-// Not while HEAD was moved back or a merge is under way (see headOf).
+// Not while a reset or an amend has dropped a commit of the file, or a merge is under way (see headOf).
 // The branch is read from the folder of the file being edited, so a helper agent's worktree uses its own branch.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { execFileSync } from 'node:child_process';
@@ -32,7 +32,7 @@ export const MESSAGE =
   'nothing else in that test, which must now pass. A test not in a commit yet may be changed freely (gd-1); a ' +
   'committed test allows only two edits: add new tests that are all marked `.fails` (any `import` lines they need ' +
   'as their own edit), or remove `.fails` alone; and any edit that puts the file back exactly as the last commit ' +
-  'holds it passes. ' +
+  'holds it passes, unless a reset or an amend dropped a commit of this file or a merge is under way. ' +
   'Keep helpers inside the new test. Commit only on the branch your brief names. To change a test any other way, ' +
   'do not pick a branch yourself. Stop and report to the driver, who names the branch.';
 
@@ -646,8 +646,10 @@ export function committedOf(filePath, git = runGit) {
  * The file's text in HEAD, the last commit of the repo that holds it, when HEAD is the branch's newest commit; null
  * when HEAD holds no file of that exact name (another case is another file here: a Write must not make a second
  * copy); undefined when it can't tell: no repo, no commit, a detached HEAD, a merge, cherry-pick or revert under
- * way (HEAD's text would drop the other side), an earlier tip of the branch that HEAD does not reach (a reset or an
- * amend moved it back, and HEAD's text could undo a later commit), or any git step failing (review of #1240).
+ * way (HEAD's text would drop the other side), a commit of this file that an earlier tip of the branch holds and HEAD
+ * does not reach (a reset or an amend dropped it, and HEAD's text could undo it), or any git step failing (review of
+ * #1240). A merge --squash, a cherry-pick -n or a conflicted stash pop leave no marker: what they bring is uncommitted
+ * on this branch, so HEAD's text is still the committed one.
  * `git(args, cwd, input)` runs git (replaceable in tests).
  */
 export function headOf(filePath, git = runGit) {
@@ -666,7 +668,9 @@ export function headOf(filePath, git = runGit) {
     }
     const tips = git(['reflog', 'show', '--format=%H', `refs/heads/${branch}`, '--'], top).split('\n').filter(Boolean);
     const revs = [...new Set(tips), `^${sha}`].join('\n') + '\n';
-    if (git(['rev-list', '--stdin'], top, revs).trim() !== '') return undefined;
+    // Only a dropped commit that touched this file counts: an amended message elsewhere leaves the allowance on.
+    const dropped = git(['rev-list', '--stdin', '--full-history', '--', `:(icase)${path}`], top, revs);
+    if (dropped.trim() !== '') return undefined;
     const names = git(['ls-tree', '-r', '-z', '--name-only', '--full-tree', sha], top).split('\0');
     if (!names.includes(path)) return null;
     return git(['show', `${sha}:${path}`], top);
