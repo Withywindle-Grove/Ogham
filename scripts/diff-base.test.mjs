@@ -14,8 +14,8 @@
 //   one with more merges past it.
 // - Shapes the graph cannot tell apart are pinned, so a change to them is seen: a ticket with another name that
 //   merged its integration branch's newest tip, or an open sibling, compares with origin/main; a ticket with a pushed
-//   branch cut from it, then a commit of its own, and a detached HEAD ahead of its pushed copy, compare with that
-//   branch (docs/testing.md, The quick check, "One
+//   branch cut from it, then a commit of its own, a detached HEAD ahead of its pushed copy, and a ticket pushed with
+//   -u under another name, compare with that branch (docs/testing.md, The quick check, "One
 //   diff base").
 // The repositories are throwaway ones in the temp folder; git runs with every GIT_* variable stripped.
 import { execFileSync } from 'node:child_process';
@@ -155,6 +155,9 @@ describe('diffBase in a throwaway repository', () => {
       git('checkout', '-q', '-b', name, 'origin/menu-put-away');
       commit();
     }
+    // A `<spec>-…` ticket cut from a ticket, the usual git way: the upstream comes before the name.
+    git('checkout', '-q', '-b', 'menu-put-away-673-track', 'origin/mpa1-bar');
+    commit();
     // Two `<spec>-…` tickets: one merges the integration branch's newest tip, one an open sibling.
     branch('menu-put-away-671-late', 'mpa1-bar~1');
     commit();
@@ -181,6 +184,8 @@ describe('diffBase in a throwaway repository', () => {
   it('takes the upstream a ticket was cut with, whatever its name', () => {
     expect(baseOf('mpa9-track')).toBe('origin/menu-put-away');
     expect(baseOf('menu-put-away-670-track')).toBe('origin/menu-put-away');
+    // Before the name rule, which would say origin/menu-put-away.
+    expect(baseOf('menu-put-away-673-track')).toBe('origin/mpa1-bar');
   }, 30_000);
 
   it('finds <spec-name> by name after a ticket merged its newest tip or an open sibling', () => {
@@ -217,6 +222,13 @@ describe('diffBase in a throwaway repository', () => {
     // A detached HEAD ahead of its pushed copy reads as cut from that copy.
     git('checkout', '-q', '--detach', 'mpa-words');
     expect(diffBase({ cwd: work })).toBe('origin/mpa-words');
+    // A ticket pushed with -u under another name, then a commit, takes that copy: only its unpushed work is checked.
+    // Made last: the pushed copy is a candidate for every branch cut from the same tip.
+    git('checkout', '-q', '-b', 'mpa11-own', 'origin/menu-put-away');
+    commit();
+    git('push', '-q', '-u', 'origin', 'mpa11-own:mpa11-copy');
+    commit();
+    expect(baseOf('mpa11-own')).toBe('origin/mpa11-copy');
   }, 30_000);
 
   it('gives origin/main outside a git repository', () => {
