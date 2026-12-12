@@ -740,7 +740,7 @@ export function PlayerScreen({
         <RetiredBanner db={db} user={user} campaign={campaign} />
         {/* Each tab stays drawn after its first draw, hidden while another shows (SB-5). */}
         {drawn.has('player') && (
-          // Drawn again on a turn while hidden (#1187): its slots move to the band and the right column, or back.
+          // A turn while hidden lets its kept draw go (#1187): its slots move to the band and the right column, or back.
           <KeptTab shown={current === 'player'} drawAgainOn={wide}>
           {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair); on a landscape tablet, the band's. */}
           {!wide && view?.flag}

@@ -243,7 +243,8 @@ function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
         expect(kept.words).toEqual(fresh.words);
         expect(kept.popUps).toEqual(fresh.popUps);
         if (row.toastOnReturn) {
-          expect(kept.toasts).toContain(row.toastOnReturn.words());
+          // Told once, never twice.
+          expect(kept.toasts.filter((toast) => toast === row.toastOnReturn?.words())).toHaveLength(1);
           expect(fresh.toasts).not.toContain(row.toastOnReturn.words());
         } else expect(kept.toasts).toEqual(fresh.toasts);
       });
@@ -293,6 +294,20 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
     // Failed before #1187: the hidden Player tab kept its upright slots, and letting them go on its return took the
     // notices box and the whole right column (Scores to Languages) with them.
     shows: ['No notices', 'Scores'],
+  },
+  {
+    name: 'a sheet change is answered, then the tablet turns from upright to landscape',
+    setUp: () => {
+      answerWords = askMaxHp();
+    },
+    hidden: async () => {
+      await asGm(() => world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 }));
+      await turnTo(LANDSCAPE);
+    },
+    // The turn lets the hidden tab's draw go (#1187), and the answer is told once, as row 2 tells it: not twice, once
+    // at the turn and again on the return (the speed batch review of #1187, finding 1).
+    shows: ['20', 'No notices', 'Scores'],
+    toastOnReturn: { why: 'as row 2: a tab change on main told the answer, once; a cold app does not', words: () => answerWords },
   },
   {
     name: 'the tablet turns from upright to landscape while the Player tab shows',
