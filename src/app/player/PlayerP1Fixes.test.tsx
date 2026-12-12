@@ -69,6 +69,7 @@ const fenPack = JSON.parse(fixture) as Record<string, Record<string, unknown>[]>
 const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
 const playerCss = fs.readFileSync('./src/app/PlayerScreen.css', 'utf8');
 const packCss = fs.readFileSync('./src/app/PackScreen.css', 'utf8');
+const tilesCss = fs.readFileSync('./src/app/player/PlayerTiles.css', 'utf8');
 const partsCss = fs.readFileSync('./src/ui/parts.css', 'utf8');
 
 /** A landscape tablet: the media queries for 1024 px and up match (two columns, the full sheet's foot beside). */
@@ -117,12 +118,15 @@ describe('the Player screen brought to frame P1', () => {
   it('labels the armour class and attack tiles in whole words, drawn in plain case', async () => {
     await brannoch();
     const vitals = screen.getByRole('region', { name: 'Vitals' });
-    expect([...vitals.querySelectorAll('.stat-row .stat-tile__label')].map((l) => l.textContent)).toEqual(['Armour class', 'Attack']);
-    // The tiles' labels (armour class and attack, scores, saves); the hit points box keeps its small-capitals label (P1).
+    expect([...vitals.querySelectorAll('.vitals__tiles .tile > .stat-tile .stat-tile__label')].map((l) => l.textContent)).toEqual(['Armour class', 'Attack']);
+    // The tiles' labels (scores, saves; and, in their tiles since la-5, armour class and attack).
     const rule = ruleOf(playerCss, '.player .book-type :is(.stat-row, .score-row, .save-tiles) .stat-tile__label');
-    expect(rule).toMatch(/font-variant:\s*normal/);
-    expect(rule).toMatch(/font-family:\s*var\(--font-book-text\)/);
-    expect(rule).toMatch(/letter-spacing:\s*0/);
+    const tileRule = ruleOf(tilesCss, '.player .book-type .vitals__tiles .stat-tile__label');
+    for (const r of [rule, tileRule]) {
+      expect(r).toMatch(/font-variant:\s*normal/);
+      expect(r).toMatch(/font-family:\s*var\(--font-book-text\)/);
+      expect(r).toMatch(/letter-spacing:\s*0/);
+    }
   });
 
   // Purpose 2a.

@@ -263,7 +263,7 @@ describe('a burst the database refuses (perf P7b, #730; page 71, A2, P1)', () =>
     expect(screen.getByText('Took 1 damage, 8 of 9')).toBeTruthy();
     write.open();
     const refusal = await screen.findByRole('alert', {}, { timeout: 4000 });
-    expect(refusal.textContent).toBe("You can't change this now.");
+    expect(refusal.textContent).toBe("Problem: You can't change this now.");
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     const figure = await screen.findByRole('button', { name: 'Hit points 9 of 9. Type a value' });

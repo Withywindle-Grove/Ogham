@@ -2,8 +2,8 @@
 // (docs/design/mockups/december/72-fixes-loop-2-sitting-a.html, frames 72-A1, A3, A3b, A4, E1 and P1, approved
 // 2026-12-07), at 1180 × 820, the PC and 375, light and dark. Details' own frames are in player-p3-details.spec.ts.
 // Purposes, each a plain sentence:
-//   1. 72-A1, P1: one notice with an action, "No light, Light a torch…", is one 44 px box; on a phone it sits right
-//      under the hit points, the column's width (finding 17).
+//   1. 72-A1, P1: one notice with an action, "No light, Light a torch…", is one 44 px box; on a phone it sits on its
+//      own row between the head and the hit points, the column's width (79-11, la-5).
 //   2. 72-A3, B14, B15: one tap lights it, with the toast and Undo as built, and no sheet; the box reads "No notices"
 //      in the same place and at the same height.
 //   3. 72-A3b, B15: two notices read "2 notices", at the box's same height, and a tap opens the sheet.
@@ -46,10 +46,12 @@ for (const size of SIZES) {
       const before = (await box.boundingBox())!;
       expect(before.height).toBeGreaterThanOrEqual(44);
       if (phone) {
-        // Under the hit points, the column's width (72-P1, finding 17).
+        // On its own row between the head and the hit points, the column's width (79-11, la-5; it replaces 72-P1's
+        // place under the hit points).
+        const head = (await page.locator('.player-head').boundingBox())!;
         const hp = (await page.getByRole('region', { name: 'Vitals' }).getByRole('group', { name: 'Hit points' }).boundingBox())!;
-        expect(before.y).toBeGreaterThan(hp.y + hp.height - 1);
-        expect(before.y - (hp.y + hp.height)).toBeLessThanOrEqual(32);
+        expect(before.y).toBeGreaterThan(head.y + head.height - 1);
+        expect(before.y + before.height).toBeLessThanOrEqual(hp.y + 1);
         expect(before.width).toBeGreaterThan(size.width - 64);
       }
       expect(await layoutProblems(page)).toEqual([]);

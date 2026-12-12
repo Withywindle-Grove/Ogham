@@ -121,11 +121,11 @@ describe('the reminder card (M5 step 6)', () => {
     await madeReminder(campaign, gm);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     const prompted: number[] = [];
     for (let turn = 1; turn <= 6; turn += 1) {
       await user.click(screen.getByRole('button', { name: 'Next turn' }));
-      await screen.findByRole('heading', { name: `The Mustering Field, turn ${turn + 1}` });
+      await screen.findByRole('heading', { name: `Dungeon, turn ${turn + 1}` });
       const due = card();
       if (due && within(due).queryByRole('button', { name: 'Hit, Wandering check' })) {
         prompted.push(turn);
@@ -173,9 +173,9 @@ describe('the reminder card (M5 step 6)', () => {
     const user = await openScene(gm, true);
     await startExpedition(user);
     await user.click(await screen.findByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 3' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 3' });
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
     // Counted as the strip counts (m5b-2 Departures item 9): due on turn 3, every 2 turns, so next on the strip's turn 5.
@@ -198,10 +198,10 @@ describe('the reminder card (M5 step 6)', () => {
     expect(due.getByText('next at turn 5')).toBeTruthy();
     await user.click(due.getByRole('button', { name: 'Miss, Wandering check' }));
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 4' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 4' });
     expect(screen.queryByRole('button', { name: 'Hit, Wandering check' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 5' });
+    await screen.findByRole('heading', { name: 'Dungeon, turn 5' });
     expect(await screen.findByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
   });
 
@@ -210,7 +210,7 @@ describe('the reminder card (M5 step 6)', () => {
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     // A turn with nothing due says so in its toast (sf-3, ⚑ 4).
     // Its words lead with the heading's new time (review ⚑ 3, Francis, 9 Dec).
@@ -328,7 +328,7 @@ describe('the reminder card (M5 step 6)', () => {
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     // B5, B14: the procedure opens by tapping the mode and turn (no Procedure button).
     expect(screen.queryByRole('button', { name: 'Procedure' })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'The Mustering Field, turn 1' }));
+    await user.click(await screen.findByRole('button', { name: 'Dungeon, turn 1' }));
     expect(await screen.findByRole('dialog', { name: 'Dungeon: the procedure' })).toBeTruthy();
   });
 
@@ -398,9 +398,9 @@ describe('the reminder card (M5 step 6)', () => {
     withSetting(campaign, gm, true);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
-    await nextTurn(user, 'The Mustering Field', 2);
-    await nextTurn(user, 'The Mustering Field', 3);
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
+    await nextTurn(user, 'Creeping', 2);
+    await nextTurn(user, 'Creeping', 3);
     // S8b: each line of the card is its own item of "Waiting for you" (both named "Wandering things"): the check is
     // open, its Hit the one Hit on the page; the second look is the row after it, its button Check again.
     // One prompt for the check, and the optional second look (05, Once per period; ruled 2026-10-29).

@@ -1,8 +1,8 @@
 // Row C1 of plans/test-feedback-2026-11-19.md (tfn-1, tfn-2; mockup page M1, frames M1a to M1f, approved 2026-11-19
 // with fixes): the Player tab's notices box and its sheet, in a real browser. Purposes, each a test below:
-//   1. With "No light" standing (The Weary Causeway), nothing sits above the head: the two columns start level, the
-//      box at the top of the right column glows, and the first row of score boxes starts level with the hit points
-//      box when the character has scores (the P1 character, whose box stays quiet with nothing in it).
+//   1. With "No light" standing (The Weary Causeway), the head and the box are one band across both columns (79-11,
+//      la-5), the box right of the head, and it glows; under the band the two columns start level (the P1 character,
+//      whose box stays quiet with nothing in it).
 //   2. The box with nothing is quiet and with something lit, and the two stay apart with the hue taken away: the lit
 //      box's edge is heavier and its words bold (never the glow alone).
 //   3. The box opens the notices one at a time: "No light" with its light, the sheet on screen, inside 375 px.
@@ -12,7 +12,7 @@
 //      screen; the change is in the sheet. (A long name and nine statuses: player-c2.spec.ts's messy test.)
 //   7. Two notices (p1=finish): "1 of 2", Next and Back; "To finish"'s step opens as a Sheet, its own form on the
 //      Player tab before C1, over the Notices sheet, on screen and inside 375 px.
-//   8. Turning a tablet moves the box (the right's top to under the head's line): an open Notices sheet stays open and
+//   8. Turning a tablet moves the box (the band beside the head to under the head's line): an open Notices sheet stays open and
 //      a half-typed weather roll stays typed.
 //   Each at a 375 px phone and a 1180 px tablet where it says so, in light and dark, with the shared checks (no
 //   sideways scroll, 44 px targets, nothing under 14 px, axe).
@@ -56,28 +56,30 @@ for (const scheme of SCHEMES) {
     test(`tablet: with "No light" the columns start level and the box at the right's top glows (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       await open(page, '/layout.html?as=player', /The Weary Causeway/);
-      const box = page.locator('.player__right .notices-box');
+      const box = page.locator('.player__band .notices-box');
       await expect(box).toHaveClass(/notices-box--lit/);
-      // Nothing above the head in the left column: the head and the box start level.
-      const [head, notices] = [await boxOf(page, '.player-head'), (await box.boundingBox())!];
-      expect(Math.abs(head.y - notices.y)).toBeLessThanOrEqual(1);
+      // The head and the box are one band across both columns (79-11, la-5): the box right of the head, inside the band.
+      const [band, head, notices] = [await boxOf(page, '.player__band'), await boxOf(page, '.player-head'), (await box.boundingBox())!];
+      expect(notices.x).toBeGreaterThan(head.x + head.width - 0.5);
+      expect(notices.y).toBeGreaterThanOrEqual(band.y - 0.5);
+      expect(notices.y + notices.height).toBeLessThanOrEqual(band.y + band.height + 0.5);
       await expect(page.locator('.player__pane--play .no-light')).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '.player')).toEqual([]);
     });
 
-    test(`tablet: the box over Scores, quiet with nothing; the first score boxes level with hit points (${scheme})`, async ({ page }) => {
+    test(`tablet: the box in the band over Scores, quiet with nothing; the columns start level (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       await open(page, '/layout.html?as=player&p1=1', /The Storm Lantern Road/);
-      const box = page.locator('.player__right .notices-box');
+      const box = page.locator('.player__band .notices-box');
       await expect(box).toHaveText('No notices');
       await expect(box).not.toHaveClass(/notices-box--lit/);
       const notices = (await box.boundingBox())!;
       const scores = await boxOf(page, ".player__right .sheet__section[aria-label='Scores']");
       expect(notices.y + notices.height).toBeLessThanOrEqual(scores.y + 0.5);
-      const hp = await boxOf(page, '.player__pane--play .hp-box');
-      const score = await boxOf(page, '.player__right .score-row .stat-tile');
-      expect(Math.abs(score.y - hp.y)).toBeLessThanOrEqual(1);
+      // Under the band the columns start level (79-11, la-5): the Scores tile tops level with the hit points (la-11).
+      const hp = await boxOf(page, '.vitals__hp');
+      expect(Math.abs(scores.y - hp.y)).toBeLessThanOrEqual(1);
       // A tap with nothing opens "Nothing new." (never a dead button).
       await box.click();
       await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('Nothing new.')).toBeVisible();
@@ -194,7 +196,7 @@ for (const scheme of SCHEMES) {
 test('turning a tablet keeps the Notices sheet open and the typed weather roll', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await open(page, '/layout.html?as=player', /The Wet Road/);
-  await expect(page.locator('.player__right .notices-box')).toBeVisible();
+  await expect(page.locator('.player__band .notices-box')).toBeVisible();
   await page.locator('.notices-box').click();
   await page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6').fill('4');
   // Upright: one column, the box under the head's line.
@@ -203,6 +205,6 @@ test('turning a tablet keeps the Notices sheet open and the typed weather roll',
   await expect(page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6')).toHaveValue('4');
   // And back again.
   await page.setViewportSize({ width: 1180, height: 820 });
-  await expect(page.locator('.player__right .notices-box')).toBeVisible();
+  await expect(page.locator('.player__band .notices-box')).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6')).toHaveValue('4');
 });

@@ -406,6 +406,9 @@ describe('inventory lines in the log (M4)', () => {
     expect(fromEntry).toBe('Priya changed how Hooded lantern is used.');
     expect(fromEntry).not.toContain('thrown-far');
     expect(chose({ mode_id: null })).toBe('Priya chose Hooded lantern: nothing.');
+    // The Thrown grip the app adds (#1174) is in no pack's list, and still logs by its name.
+    expect(chose({ mode_id: 'app-thrown' })).toBe('Priya chose Hooded lantern: thrown.');
+    expect(chose({ mode_id: 'app-held' })).toBe('Priya chose Hooded lantern: held.');
     const lastUse = describeEntry(
       groupEntries([
         event('item.use', { id: 'e1', seq: 1, requestId: 'r1', targetTable: 'inventory_lines', targetId: 'line-arrows', before: { name: 'Bone-tipped arrows', qty: 1, category: 'ammunition', item_data: {}, stack: 20 }, after: null }),
@@ -688,14 +691,13 @@ describe('statuses and rest in the log (M5 step 9)', () => {
   });
 });
 
-describe('places and messages in plain words (M5 step 11)', () => {
+describe('places in plain words (M5 step 11)', () => {
   const gm = { actorUserId: 'user-priya' };
   const placed = (extra: Partial<LogEvent>) => event('place.set', { targetTable: 'group_places', targetId: 'gp-1', ...extra });
   const withPlaces: LogNames = {
     ...names,
     placeNames: new Map([['place-gallery', 'The Moth Gallery']]),
     groupPlaces: new Map([['gp-1', 'place-gallery']]),
-    messages: new Map([['msg-1', 'Bring the lantern.']]),
   };
   const sayP = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, withPlaces);
 
@@ -864,14 +866,7 @@ describe('places and messages in plain words (M5 step 11)', () => {
     expect(say(event('place.shareMap', { targetTable: 'assets', targetId: 'asset-chart', before: { visibility: 'all' }, after: { visibility: 'gm' } }))).toBe('Priya took a map back from the players.');
   });
 
-  it("the GM's Send line keeps the text and says who and how; a player's line is the short one", () => {
-    const sent = (burn: boolean) =>
-      event('message.send', { targetTable: 'gm_messages', targetId: 'msg-1', before: null, after: { body: 'Bring the lantern.', everyone: true, burn, keep: false } });
-    expect(sayP(sent(true))).toBe('Priya sent everyone (burn after reading): “Bring the lantern.”.');
-    expect(sayP(sent(false))).toBe('Priya sent everyone: “Bring the lantern.”.');
-    const mine = event('message.send', { targetTable: 'message_recipients', targetId: 'rec-1', before: null, after: { message_id: 'msg-1', user_id: 'user-sam' } });
-    expect(sayP(mine)).toBe('The GM sent you a message: “Bring the lantern.”.');
-  });
+  // The Send line's test moved to the messages module's tests with its sentence (LW3).
 });
 
 describe('sheet changes in plain words (plan m5b-sheet-revised B)', () => {

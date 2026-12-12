@@ -239,7 +239,9 @@ for (const size of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
-      // A picture of the page for the pull request, once the last toast has gone (it would cover the card).
+      // A picture of the page for the pull request, once the last toast has gone (it would cover the card). The mouse
+      // is moved off first: a pointer resting over a toast holds it (tr-2).
+      await page.mouse.move(0, 0);
       await expect(page.locator('.toast-host').getByRole('button', { name: 'Undo' })).toHaveCount(0, { timeout: 12_000 });
       // Tall enough that the page needs no scrolling, so the fixed top bar never lies over the card in the picture.
       await page.setViewportSize({ width: size.width, height: 3000 });

@@ -4,7 +4,10 @@
 //   The weapon in hand is its own bordered block, under armour class and attack and above At hand, outside it.
 //   Its name is 20 px and its roll lines' figures 20 px, their small words 14 px (nothing under 14); its name and its
 //   Attack are 44 px targets at least.
-//   With two buttons (Grip and Attack) they take their own line under the name, at the block's right, 8 px apart (P1).
+//   With two buttons (Grip and Attack) they take their own line under the name, at the block's right, 8 px apart (P1);
+//   from 600 px the rolls share that line, at its left, each figure on one line (#1174, alternative A).
+//   The Grip sheet lists the app's Thrown (#1174); picked, the block shows the missile line alone.
+//   A weapon both kinds with no pack grip (`p1=heldthrown`) gets Grip, Held and Thrown, Held showing the melee line.
 //   Everything stays inside the block and the page never scrolls sideways, at 375 px (a phone) and 1024 px (a tablet).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -64,7 +67,7 @@ for (const size of SIZES) {
     await staysInside(page);
   });
 
-  test(`a long weapon with a Grip keeps its two buttons on their own line, inside the block (${size.name}, ${size.width} px)`, async ({ page }) => {
+  test(`a long weapon with a Grip keeps its two buttons together under the name, inside the block (${size.name}, ${size.width} px)`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await openPlayer(page, 'weapon');
     const region = page.getByRole('region', { name: 'Weapon in hand' });
@@ -78,9 +81,69 @@ for (const size of SIZES) {
     expect(attack.x - (grip.x + grip.width)).toBeGreaterThanOrEqual(8 - 0.5);
     expect(block.x + block.width - (attack.x + attack.width)).toBeLessThan(24);
     for (const b of [grip, attack]) expect(b.height).toBeGreaterThanOrEqual(44);
-    // Two kinds: a to-hit for each, named, then the damage.
-    await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit, in melee$/, /^d20 \+\d+ to hit, as a missile$/, '2d4 damage']);
+    // Two kinds, held in one hand: the melee line alone, then the damage (#1174; the app's Thrown grip shows the missile line).
+    await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit$/, '2d4 damage']);
     await expect(region.getByText('In hand, Grip: One hand')).toBeVisible();
+    // From 600 px (#1174, alternative A) the rolls share the buttons' line, at their left; a phone keeps them under the buttons.
+    const rolls = (await region.locator('.weapon-in-hand__rolls').boundingBox())!;
+    if (size.width >= 600) {
+      expect(rolls.x + rolls.width).toBeLessThanOrEqual(grip.x + 0.5);
+      expect(rolls.y).toBeLessThan(attack.y + attack.height);
+      expect(rolls.y + rolls.height).toBeGreaterThan(attack.y);
+    } else expect(rolls.y).toBeGreaterThanOrEqual(attack.y + attack.height - 0.5);
     await staysInside(page);
+  });
+
+  test(`the Grip sheet lists the app's Thrown; picked, the block shows the missile line alone (${size.name}, ${size.width} px)`, async ({ page }) => {
+    // Purpose: a weapon both melee and missile whose pack grips name no kind gets a Thrown row from the app (#1174), and
+    // picking it leaves one to-hit line and the damage, inside the block.
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await openPlayer(page, 'weapon');
+    const region = page.getByRole('region', { name: 'Weapon in hand' });
+    await region.getByRole('button', { name: /^Grip/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Grip' });
+    await expect(sheet).toBeVisible();
+    for (const row of ['One hand', 'Two hands', 'Thrown']) await expect(sheet.getByText(row, { exact: true })).toBeVisible();
+    await sheet.getByText('Thrown', { exact: true }).click();
+    await expect(region.getByText('In hand, Grip: Thrown')).toBeVisible();
+    await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit$/, '2d4 damage']);
+    await staysInside(page);
+  });
+
+  test(`a weapon both kinds with no pack grip gets Grip: Held and Thrown (${size.name}, ${size.width} px)`, async ({ page }) => {
+    // Purpose: #1174 (Francis 2026-12-11, "Add a Grip button to them"): the app's Grip, Held first and in use (the melee
+    // line alone), then Thrown; the two buttons as on any Grip, inside the block.
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await openPlayer(page, 'heldthrown');
+    const region = page.getByRole('region', { name: 'Weapon in hand' });
+    await expect(region.getByText('In hand, Grip: Held')).toBeVisible();
+    await expect(region.locator('.weapon-in-hand__roll')).toHaveText([/^d20 \+\d+ to hit$/, '2d4 damage']);
+    await region.getByRole('button', { name: /^Grip/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Grip' });
+    await expect(sheet.getByRole('checkbox')).toHaveCount(2);
+    for (const row of ['Held', 'Thrown']) await expect(sheet.getByText(row, { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await staysInside(page);
+  });
+
+  test(`each roll stays on one line, with wide figures and at Larger text (${size.name}, ${size.width} px)`, async ({ page }) => {
+    // Purpose: beside the buttons (alternative A) a wide roll ("d20 +13", "2d12 +11 damage", Larger text) never breaks:
+    // the buttons go under the rolls instead (review of #1176, Important 3).
+    await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await openPlayer(page, 'weapon');
+    const region = page.getByRole('region', { name: 'Weapon in hand' });
+    const figures = region.locator('.weapon-in-hand__figure');
+    await figures.first().evaluate((el) => (el.textContent = 'd20 +13'));
+    await figures.last().evaluate((el) => (el.textContent = '2d12 +11'));
+    // The tablet's width, then 600 px, the narrowest that sets the rolls beside the buttons.
+    for (const width of size.width >= 600 ? [size.width, 600] : [size.width]) {
+      await page.setViewportSize({ width, height: size.height });
+      for (const roll of await region.locator('.weapon-in-hand__roll').all()) {
+        const figure = (await roll.locator('.weapon-in-hand__figure').boundingBox())!;
+        expect((await roll.boundingBox())!.height).toBeLessThan(figure.height * 1.5);
+      }
+      await staysInside(page);
+    }
   });
 }

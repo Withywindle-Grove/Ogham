@@ -3,8 +3,9 @@
 // long names and 999; `gm` the GM's Knowledge with its eyes). What it checks, in plain words:
 //   * the two cards stand in the page's columns (one column on a phone, the Location first), the Area's rows each a
 //     44 px target; nothing scrolls sideways and axe finds no serious problem, in light and dark;
-//   * "What everyone knows" and "Rules" under the place's name (sf-10, sb4-5; page 44, PS1, PS3 A): side by side, each
-//     word on one line, a 44 px target; one alone in the row's first half; on the players' Scene too, at 375 px;
+//   * "What everyone knows" and "Rules" under the place's name (sf-10, sb4-5; page 44, PS1, PS3 A): one button group
+//     (la-4, #897 part B), side by side at one width or, where they don't fit, the group's list; each word on one line,
+//     a 44 px target; one alone in the row's first half; on the players' Scene too, at 375 px;
 //   * a known Location opens its shown pieces in the standard sheet, "Rules" its list, "What everyone knows" its list;
 //   * the GM's eye on an unfolded section is a 44 px switch, and a tap shares it (its line and the count change);
 //   * on the players' Scene itself (ppf-6; `?as=player&placePage=spot&ways=1&picture=1`): the Location's card at the
@@ -30,11 +31,20 @@ async function expectPair(location: Locator, words: string[]) {
       return { x: box.x, y: box.y, width: box.width, height: box.height, fits: b.scrollWidth <= b.clientWidth + 1, lines: Math.round(word.getBoundingClientRect().height / parseFloat(getComputedStyle(word).lineHeight)) };
     }),
   );
-  for (const b of buttons) {
+  // Both standing, the pair is a button group (la-4; page 79, 79-4 G2; #897 part B): side by side at one width where
+  // both words fit their halves, else the group's list, one under the other the row's width, in reading order.
+  const listed = await pair.locator('.button-group--list').count();
+  for (const [i, b] of buttons.entries()) {
     expect(b.height).toBeGreaterThanOrEqual(44);
     expect(b.fits).toBe(true);
     expect(b.lines).toBe(1);
-    expect(Math.abs(b.y - buttons[0]!.y)).toBeLessThan(1);
+    if (listed) {
+      expect(Math.abs(b.x - buttons[0]!.x)).toBeLessThan(1);
+      if (i > 0) expect(b.y).toBeGreaterThanOrEqual(buttons[i - 1]!.y + buttons[i - 1]!.height);
+    } else {
+      expect(Math.abs(b.y - buttons[0]!.y)).toBeLessThan(1);
+      expect(Math.abs(b.width - buttons[0]!.width)).toBeLessThan(1);
+    }
   }
   const [row, name, text] = await Promise.all([pair.boundingBox(), location.locator('.players-place__name').boundingBox(), location.locator('.players-place__pieces').boundingBox()]);
   expect(row!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);

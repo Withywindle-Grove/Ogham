@@ -8,7 +8,8 @@
 //   lines, to hit then damage, whose sums are the Attack sheet's own lines (never a second sum).
 //   Its name opens the item's sheet and its Attack opens the Attack sheet, as the At hand row's did.
 //   With nothing else at hand the block stands alone, with no "At hand" heading under it.
-//   A light that isn't lit sits in At hand, under the weapon in hand, with no Light section (lt-4, page 35).
+//   A light that isn't lit sits in its tile, under the weapon in hand, with no Light section (lt-4, page 35; la-5,
+//   79-11: the light's tile beside the level, above At hand).
 //   Wield on the pinned knife puts it in hand, and it becomes the block (the row's own command and Undo, unchanged).
 //   A burning light whose line is also the weapon in hand shows once as the block and once as the light's rows, and the
 //   light's name opens one sheet for it, never two (dec-13 C6's second half).
@@ -62,6 +63,14 @@ async function brannoch(change: (lines: FakeWorld['tables']['inventory_lines']) 
 }
 
 const order = (el: Element) => [...document.querySelectorAll('*')].indexOf(el);
+
+/** The light's tile, beside the level and above At hand (la-5, 79-11), once the light is drawn in it. */
+const lightTile = () =>
+  waitFor(() => {
+    const tile = document.querySelector<HTMLElement>('.player-tiles__light');
+    if (!tile || tile.childElementCount === 0) throw new Error('no light tile yet');
+    return tile;
+  });
 
 describe('the weapon in hand (dec-13 C14)', () => {
   // Purpose: its own block, above At hand and outside it; At hand keeps the pinned knife and no longer lists the spear.
@@ -119,12 +128,11 @@ describe('the weapon in hand (dec-13 C14)', () => {
     expect(screen.queryByRole('heading', { name: 'At hand' })).toBeNull();
   });
 
-  // Purpose: a light not lit sits in At hand, under the weapon in hand, with no Light section (lt-4, page 35).
-  it('keeps an unlit light in At hand, under the weapon in hand', async () => {
+  // Purpose: a light not lit sits in its tile, under the weapon in hand, with no Light section (lt-4, page 35; la-5).
+  it('keeps an unlit light in its tile, under the weapon in hand', async () => {
     const { user } = await brannoch();
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    await user.click(await within(atHand).findByRole('button', { name: 'Put out Storm lantern' }));
-    const ring = await within(screen.getByRole('region', { name: 'At hand' })).findByRole('button', { name: 'Light Storm lantern' });
+    await user.click(await within(await lightTile()).findByRole('button', { name: 'Put out Storm lantern' }));
+    const ring = await within(await lightTile()).findByRole('button', { name: 'Light Storm lantern' });
     const block = screen.getByRole('region', { name: 'Weapon in hand' });
     expect(order(block)).toBeLessThan(order(ring));
     expect(screen.queryByRole('region', { name: 'Light' })).toBeNull();
@@ -138,24 +146,24 @@ describe('the weapon in hand (dec-13 C14)', () => {
     });
     const block = await screen.findByRole('region', { name: 'Weapon in hand' });
     expect(within(block).getByRole('button', { name: /^Reed spear/ })).toBeTruthy();
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    await user.click(within(atHand).getByRole('button', { name: 'Storm lantern' }));
+    await user.click(within(await lightTile()).getByRole('button', { name: 'Storm lantern' }));
     await screen.findByRole('dialog', { name: 'Reed spear' });
     expect(screen.getAllByRole('dialog', { name: 'Reed spear' })).toHaveLength(1);
   });
 
-  // Purpose: when the lit weapon in hand is all that is at hand, At hand holds the light's rows and no empty item list
-  // (no "Nothing carried yet" line under its heading).
-  it('draws no empty item list in At hand when the lit weapon in hand is all there is', async () => {
+  // Purpose: when the lit weapon in hand is all that is at hand, the light's tile holds the light's rows and no item
+  // list (no "Nothing carried yet" line), and there is no At hand under them.
+  it('draws no item list and no At hand when the lit weapon in hand is all there is', async () => {
     await brannoch((lines) => {
       world.tables.character_lights[0]!.line_id = 'line-p1-spear';
       lineOf(lines, 'line-p1-knife').pinned = false;
     });
     expect(await screen.findByRole('region', { name: 'Weapon in hand' })).toBeTruthy();
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    expect(within(atHand).getByRole('button', { name: 'Storm lantern' })).toBeTruthy();
-    expect(within(atHand).queryByText(/Nothing carried yet/)).toBeNull();
-    expect(atHand.querySelector('.pack__group')).toBeNull();
+    const light = await lightTile();
+    expect(within(light).getByRole('button', { name: 'Storm lantern' })).toBeTruthy();
+    expect(within(light).queryByText(/Nothing carried yet/)).toBeNull();
+    expect(light.querySelector('.pack__group')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull();
   });
 
   // Purpose: two weapons in hand give two blocks in the "Weapon in hand" region (pib-2: every weapon in hand, no cap),
@@ -168,7 +176,8 @@ describe('the weapon in hand (dec-13 C14)', () => {
     await waitFor(() => expect(block.querySelectorAll('.weapon-in-hand')).toHaveLength(2));
     expect(within(block).getByRole('button', { name: /^Reed spear/ })).toBeTruthy();
     expect(within(block).getByRole('button', { name: /^Eel knife/ })).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'At hand' })).queryByRole('button', { name: /^Eel knife|^Reed spear/ })).toBeNull();
+    // Nothing else is at hand (the light is in its tile), so At hand lists neither: it isn't there at all.
+    expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull();
   });
 
   // Purpose: every weapon in hand gets a block, with no cap (pib-2): three in hand are three blocks, none in At hand.
@@ -180,7 +189,7 @@ describe('the weapon in hand (dec-13 C14)', () => {
     const block = await screen.findByRole('region', { name: 'Weapon in hand' });
     await waitFor(() => expect(block.querySelectorAll('.weapon-in-hand')).toHaveLength(3));
     for (const name of [/^Reed spear/, /^Eel knife/, /^Bone club/]) expect(within(block).getByRole('button', { name })).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'At hand' })).queryByRole('button', { name: /^Eel knife|^Reed spear|^Bone club/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull();
   });
 
   // Purpose: a weapon worn ready (horns on the worn slot, pinned) is an At hand row with Attack and its mode button, never

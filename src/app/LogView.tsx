@@ -5,7 +5,10 @@ import {
   groupEntries,
   loadLog,
   loadLogNames,
+  loadTurnLineNames,
+  turnLineIds,
   packUpdateLists,
+  undoTarget,
   watchLog,
   type LogEntry,
   type LogEvent,
@@ -24,6 +27,7 @@ import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { registry } from './services.ts';
 import { GmMark } from '../ui/GmLine.tsx';
+import { useTabShown } from '../ui/tabShown.ts';
 import './LogView.css';
 
 // The lines only the GM reads that carry the "Only you" mark (the GM's line part's Mark variant; page 65, 65-9: a
@@ -60,6 +64,8 @@ export function LogView({
   const [notes, setNotes] = useState<Note[]>([]);
   const [party, setParty] = useState<PartyMember[]>([]);
   const [names, setNames] = useState<LogNames | null>(null);
+  // Next turn's Player Actions on the page, by the line's id (#948): its log line names each character's action.
+  const [turnLines, setTurnLines] = useState<LogNames['turnLines']>(undefined);
   const [verbose, setVerbose] = useState(false);
   const [more, setMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -71,7 +77,11 @@ export function LogView({
   const [writing, setWriting] = useState(() => drafts.has(campaignId));
   const [open, setOpen] = useState<string | null>(null);
 
+  // The Scene's lines in a tab kept drawn while another shows (SB-5): no reads while hidden; read once when shown.
+  const shown = useTabShown();
+
   useEffect(() => {
+    if (!shown) return;
     let current = true;
     // The newest page, the notes, and fresh names (a new entry may mention a new character or company).
     const load = () =>
@@ -112,7 +122,7 @@ export function LogView({
       stop();
       if (pending.current) clearTimeout(pending.current);
     };
-  }, [db, campaignId, user.id, verbose, version, recent]);
+  }, [db, campaignId, user.id, verbose, version, recent, shown]);
 
   async function older() {
     if (!Array.isArray(events) || events.length === 0) return;
@@ -149,11 +159,21 @@ export function LogView({
     return true;
   }
 
+  const lineIds = Array.isArray(events) ? turnLineIds(events).join(',') : '';
+  useEffect(() => {
+    if (!lineIds) return;
+    let current = true;
+    void loadTurnLineNames(db, lineIds.split(',')).then((found) => current && setTurnLines(found));
+    return () => {
+      current = false;
+    };
+  }, [db, lineIds]);
+
   const gm = isGm(user, campaignId);
   const loaded = Array.isArray(events) ? events : [];
   const eventIds = new Set(loaded.map((e) => e.id));
   // What each undo undid, for its line ("You undid a drop: …").
-  const named = names && { ...names, eventTypes: new Map(loaded.map((e) => [e.id, e.type])) };
+  const named = names && { ...names, eventTypes: new Map(loaded.map((e) => [e.id, e.type])), turnLines };
   const undone = new Set(loaded.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
   const noteById = new Map(notes.map((n) => [n.id, n]));
   const mayEdit = (note: Note) => gm || note.authorUserId === user.id;
@@ -179,7 +199,7 @@ export function LogView({
             {lines.map((entry) => (
               <li key={entry.main.id} className="log__entry">
                 <p className="log__line">
-                  {describeEntry(entry, named ?? names)}
+                  {describeEntry(entry, named ?? names, registry)}
                   {ONLY_YOU.has(entry.main.type) && (
                     <>
                       {' '}
@@ -250,7 +270,7 @@ export function LogView({
             <LogLine
               key={entry.main.id}
               entry={entry}
-              line={describeEntry(entry, named ?? names)}
+              line={describeEntry(entry, named ?? names, registry)}
               open={open === entry.main.id}
               onToggle={() => setOpen(open === entry.main.id ? null : entry.main.id)}
               note={entry.main.targetTable === 'notes' ? noteById.get(entry.main.targetId ?? '') : undefined}
@@ -282,7 +302,8 @@ export function LogView({
                         outcome?.error ? { ok: false as const, message: outcome.text, changed: true } : { ok: true as const, value: null },
                       );
                     }
-                    return runCommand(registry, db, user, undoChange, { campaignId, eventId: entry.main.id, authorUserId: entry.main.actorUserId });
+                    // A step's morning reset (its own line, #1097) is undone through the step's own lead: one Undo for the step.
+                    return undoTarget(db, campaignId, entry).then((eventId) => runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: entry.main.actorUserId }));
                   },
                   // A give some of which was used: what's left came back, and how much was used (5b).
                   (back: CameBack | null | undefined) => cameBackText(back ?? null) ?? 'Undone.',

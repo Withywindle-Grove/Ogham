@@ -3,16 +3,32 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { campaignStore, type ScreenState, type StoreReader } from '../core/campaignStore.ts';
 import type { Db } from '../core/supabase.ts';
+import { useHeldWhileHidden, useTabShown } from '../ui/tabShown.ts';
 import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.ts';
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
+import { readTurnActions, type TurnLine } from '../modules/expedition/turnActions.ts';
 import { registerStorePredictions } from './storePredictions.ts';
-import { GM_CLOCK_SLICE, PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE } from './storeSlices.ts';
+import { GM_CLOCK_SLICE, PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE, TURN_ACTIONS_SLICE } from './storeSlices.ts';
 
 // Taps shown at once (perf P7b, #730): the three commands' changes show on the store's slices from the moment a screen
 // that reads the store is in the app. Registered here, beside the store's hook, once (P7a ⚑ 1's read is built first).
 registerStorePredictions();
+
+/** Other slices read beside a screen's own, ahead of their screens (SB-4): each slice's name and its one read function. */
+type ReadAhead = readonly (readonly [string, StoreReader<unknown>])[];
+const NONE_AHEAD: ReadAhead = [];
+
+/**
+ * A player's open (SB-4, #882): the Player tab's and the Pack tab's slices are read beside the Scene's, which every
+ * player's screen shows first, so none waits for another's answer and a tab's first visit has its content. After the
+ * open, ticks read the shown slices only; one not shown reads when it is (campaignStore.ts, readAhead).
+ */
+const BESIDE_THE_SCENE: ReadAhead = [
+  [PLAYER_TAB_SLICE, readPlayerTabForPlayers as StoreReader<unknown>],
+  [PACK_SLICE, readPackForPlayers as StoreReader<unknown>],
+];
 
 /** A screen's slice, and its Try again. */
 export type StoreRead<T> = ScreenState<T> & { retry: () => void };
@@ -27,11 +43,23 @@ const noRetry = () => undefined;
  * screen is not on the store: nothing is read and the slice stays unread. `reader` must be one function for the
  * screen (a module-level one), as the store keeps the first it is given.
  */
-export function useCampaignStore<T>(db: Db, userId: string | null, campaignId: string, screen: string, reader: StoreReader<T>): StoreRead<T> {
+export function useCampaignStore<T>(db: Db, userId: string | null, campaignId: string, screen: string, reader: StoreReader<T>, ahead: ReadAhead = NONE_AHEAD): StoreRead<T> {
   const store = userId === null ? null : campaignStore(db, userId, campaignId);
-  const subscribe = useCallback((told: () => void) => (store ? store.subscribe(screen, reader, told) : () => undefined), [store, screen, reader]);
+  // In a tab kept drawn while another shows (SB-5), the part does not show its slice: it keeps its last content, the
+  // slice is marked stale on a tick, and it reads when the tab shows again.
+  const shown = useTabShown();
+  const subscribe = useCallback(
+    (told: () => void) => {
+      if (!store || !shown) return () => undefined;
+      const stop = store.subscribe(screen, reader, told);
+      for (const [other, read] of ahead) store.readAhead(other, read);
+      return stop;
+    },
+    [store, shown, screen, reader, ahead],
+  );
   const snapshot = useCallback(() => (store ? store.snapshot<T>(screen) : NOT_READ), [store, screen]);
-  const state = useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : notRead, store ? snapshot : notRead);
+  // Hidden, the last content it showed, though the part draws again (a context it reads changed).
+  const state = useHeldWhileHidden(useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : notRead, store ? snapshot : notRead));
   const retry = useCallback(() => store?.refresh(screen), [store, screen]);
   return { ...state, retry: store ? retry : noRetry };
 }
@@ -65,10 +93,11 @@ export function useNoAnswerAt(db: Db, userId: string | null, campaignId: string,
 
 /**
  * The players' Scene (public.scene_for_players) from the store of `userId`: the signed-in player, reading their own
- * Scene (perf P2). Null: not on the store (the GM, the GM's view as a player, ⚑ 17), and nothing is read.
+ * Scene (perf P2). Null: not on the store (the GM, the GM's view as a player, ⚑ 17), and nothing is read. The Player
+ * tab's and the Pack tab's slices are read ahead beside it, once (SB-4, `BESIDE_THE_SCENE`).
  */
 export function usePlayersScene(db: Db, userId: string | null, campaignId: string): StoreRead<PlayersScene> {
-  return useCampaignStore(db, userId, campaignId, SCENE_SLICE, readSceneForPlayers);
+  return useCampaignStore(db, userId, campaignId, SCENE_SLICE, readSceneForPlayers, BESIDE_THE_SCENE);
 }
 
 /**
@@ -105,4 +134,13 @@ export function usePack(db: Db, userId: string | null, campaignId: string): Stor
  */
 export function useGmClock(db: Db, userId: string | null, campaignId: string): StoreRead<GmClock> {
   return useCampaignStore(db, userId, campaignId, GM_CLOCK_SLICE, readGmClock);
+}
+
+/**
+ * The turn's live Player Actions (DT2, #947; sb-2) from the store of `userId`: the signed-in player, on their own Scene
+ * in a dungeon mode, whose turn tile and "What do you do?" sheet read them. Every turn_actions change ticks the
+ * campaign, so a line another player sets shows here at the next tick. Null: not on the store, and nothing is read.
+ */
+export function useTurnActions(db: Db, userId: string | null, campaignId: string): StoreRead<TurnLine[]> {
+  return useCampaignStore(db, userId, campaignId, TURN_ACTIONS_SLICE, readTurnActions);
 }

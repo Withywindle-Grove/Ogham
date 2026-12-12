@@ -48,10 +48,19 @@ function premadeNotes(premade: Record<string, unknown>, index: number): string[]
     if (!Array.isArray(premade.itemRefs)) notes.push(`${at}: itemRefs should be a list of "<pack id>:<id>".`);
     else for (const ref of premade.itemRefs) notes.push(...refNote(at, 'itemRefs', ref, 'river-rules:rope-50ft'));
   }
-  if (premade.use !== undefined && !PREMADE_USES.includes(words(premade.use) as (typeof PREMADE_USES)[number])) {
-    notes.push(`${at}: use ${shown(premade.use)} isn't one of ${PREMADE_USES.map((u) => `"${u}"`).join(' or ')}.`);
-  }
+  if (premade.use !== undefined) notes.push(...notesOnUse(at, premade.use));
   return notes;
+}
+
+const isUse = (value: unknown) => PREMADE_USES.includes(words(value) as (typeof PREMADE_USES)[number]);
+const useWords = PREMADE_USES.map((u) => `"${u}"`);
+
+/** A premade's `use`: one of 07 §11's words, or a list of them (AS-T2, #1099); each odd word is named. */
+function notesOnUse(at: string, use: unknown): string[] {
+  const oddWord = (value: unknown) => `${at}: use ${shown(value)} isn't one of ${useWords.join(' or ')}.`;
+  if (!Array.isArray(use)) return isUse(use) ? [] : [oddWord(use)];
+  if (use.length === 0) return [`${at}: use [] names no use; write ${useWords.join(', ')} or both.`];
+  return use.filter((value) => !isUse(value)).map(oddWord);
 }
 
 const COUNT_WORDS: Record<(typeof KEPT_PARTS)[number], [string, string]> = { timeline: ['beat', 'beats'], premades: ['premade', 'premades'] };

@@ -8,6 +8,7 @@
 import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { taggedDb } from '../../core/eventTags.ts';
 import { typeRefused, typeRefusedWords } from '../../core/files.ts';
+import type { LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 
 /** The longest message the database takes. */
@@ -173,6 +174,34 @@ export async function sendEventId(db: Db, campaignId: string, requestId: string)
 }
 
 /**
+ * Send's log line (M5b g4, B3; moved from describeEntry in LW3): one line per send, naming the characters written to
+ * (the GM) or "the GM" (a player); the text stays in the line (a disappearing one's line is the GM's alone). Old Send
+ * lines (M5 step 11, D26) read as before: the GM's send to everyone or a count, and the reader's own line.
+ */
+const sendSentence: LogSentence = (entry, { names, by, named }) => {
+  const written = entry.events.filter((e) => e.targetTable === 'messages' && e.before === null).map((e) => e.after ?? {});
+  if (written.length > 0) {
+    const first = written[0]!;
+    const to = first.from_gm === true ? written.map((m) => named(names.characters, m.actor_id, 'a character')).join(', ') : 'the GM';
+    const how = first.disappears === true ? ' (disappears once read)' : '';
+    const what = [String(first.body ?? '').trim() ? `“${String(first.body)}”` : '', first.attachment_name ? `a picture (${String(first.attachment_name)})` : ''].filter(Boolean).join(' and ');
+    return by(`wrote to ${to}${how}: ${what}`);
+  }
+  const sent = entry.events.find((e) => e.targetTable === 'gm_messages' && e.before === null)?.after;
+  if (sent) {
+    const count = entry.events.filter((e) => e.targetTable === 'message_recipients' && e.before === null).length;
+    const to = sent.everyone === true ? 'everyone' : count === 1 ? '1 character' : `${count} characters`;
+    const how = sent.burn === true ? ' (burn after reading)' : sent.keep === true ? ' (kept in Handouts)' : '';
+    return by(`sent ${to}${how}: “${String(sent.body ?? '')}”`);
+  }
+  const body = named(names.messages ?? new Map(), entry.main.after?.message_id, '');
+  return `The GM sent you a message${body ? `: “${body}”` : ''}.`;
+};
+
+/** Close's log line: an older kind (M5 step 11) no command writes now, which old lines carry. */
+export const closeSentence: LogSentence = (_entry, { by }) => by('read a message from the GM');
+
+/**
  * Send (message.send): to one or more characters (the GM), or to the GM as one of the player's own characters; a
  * message to several lands in each one's thread. The picture, if any, is uploaded next to each message made; if that
  * fails the send is taken back and the person told. Undo (6 s) marks the messages undone.
@@ -180,6 +209,7 @@ export async function sendEventId(db: Db, campaignId: string, requestId: string)
 export const sendMessages = defineCommand({
   name: 'message.send',
   log: 'simple',
+  describe: sendSentence,
   target: (input: { campaignId: string; to: { id: string; ownerUserId: string }[]; draft: Draft }) => ({
     campaignId: input.campaignId,
     attaching: input.draft.attachment !== null,
@@ -237,6 +267,7 @@ export const messageKey = (messageId: string): string => `message:${messageId}`;
 export const readMessages = defineCommand({
   name: 'message.read',
   log: 'verbose',
+  describe: (_entry, { by }) => by('read a message'),
   target: (input: { campaignId: string; messageIds: string[]; recipient: boolean }) => ({ campaignId: input.campaignId, recipient: input.recipient }),
   allowed: (user: CurrentUser, target: { campaignId: string; recipient: boolean }) => isMember(user, target.campaignId) && target.recipient,
   // Shown at once (DC8, #894): the messages read now. When is the database's (its clock); the device's time stands in.

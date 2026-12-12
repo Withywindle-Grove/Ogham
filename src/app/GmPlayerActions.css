@@ -1,0 +1,64 @@
+/* The GM's Player Actions (DT2, #948; frames 82-1 and 82-11). */
+
+/* The tile's button: its count and the chevron, at the tile's start (82-1). */
+.gm-turn-actions__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  max-inline-size: 100%;
+  min-block-size: var(--tap);
+}
+
+/* The sheet's rows (82-11): the name, the line taking the room left, the chance or Set for at the end; a long name or
+   line wraps, and the chance goes under it before anything leaves the card. */
+.gm-turn-actions__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gm-turn-actions__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-2);
+  border-block-start: var(--row-rule);
+}
+
+.gm-turn-actions__row:first-child {
+  border-block-start: none;
+}
+
+.gm-turn-actions__name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.gm-turn-actions__line {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.gm-turn-actions__line--choosing,
+.gm-turn-actions__chance--none {
+  color: var(--muted);
+}
+
+.gm-turn-actions__chance {
+  margin-inline-start: auto;
+}
+
+.gm-turn-actions__set {
+  margin-inline-start: auto;
+  min-block-size: var(--tap);
+}
+
+/* Next turn at the sheet's right (story 27). */
+.gm-turn-actions__foot {
+  justify-content: flex-end;
+}

@@ -32,7 +32,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import './CampCard.css';
 import { possessive } from '../core/nameWords.ts';
-import { useSeesAsGm } from './playerView.ts';
+import { useViewer } from './playerView.ts';
 
 export interface CampMember {
   id: string;
@@ -91,9 +91,9 @@ const kindWord = (kind: string | null) => (kind ? ` (${kind})` : '');
 
 export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, members, now, hour, forcedMarch = false, onChanged, atOnce = false, player }: CampCardProps) {
   const show = useToast();
-  // What the GM sees, but not in his view as a player, which shows the player's card exactly (pg32-3, #1071).
-  const gm = useSeesAsGm(user, campaign.id);
-  const me = player ?? user.id;
+  // Who is looking (ap5-10): what the GM sees, but not in his view as a player, which shows the player's card exactly
+  // (pg32-3, #1071); "mine" is that player's, else the user's.
+  const { seesAsGm: gm, readsAs: me } = useViewer(user, campaign.id, player);
   const [lines, setLines] = useState<InventoryLine[] | null | 'error'>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState(false);

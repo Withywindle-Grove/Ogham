@@ -1,5 +1,5 @@
 // The marching order's whole names (FX2-16, item 21; page 72, frames 72-D1 and 72-P4, approved 2026-12-07), in a real
-// browser on the layout page's invented harbour, as a player sees it on their Scene (`&party=names`: page 72's party,
+// browser on the layout page's invented harbour, on the GM's Scene (`&party=names`: page 72's party,
 // a 45-letter name and Old Mother Heronfoot at 0 of 999). What it checks, in plain words:
 //   * a name is never cut: the 45-letter name shows whole, wrapping, nothing hidden;
 //   * the step-down: past 20 letters a name is 16 px on every screen; past 14 letters 16 px on a phone only; a short
@@ -14,10 +14,11 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const LONG = 'Bartholomew Reedwater-Finch of the Lower Fens';
 
+// On the GM's Scene since LA-T7 #899: the players' card reads its ranks left to right (la-13, 79-12; checked in
+// playersMarchingRanks.spec.ts), so page 72's ranks top to bottom, side by side, are the GM's card now.
 async function openScene(page: Page) {
-  await page.goto('/layout.html?as=player&placePage=spots&session=running&party=names');
+  await page.goto('/layout.html?as=gm&placePage=spots&session=running&party=names');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
   await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toBeVisible();
 }
 

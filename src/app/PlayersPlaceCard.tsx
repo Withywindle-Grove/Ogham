@@ -24,10 +24,12 @@ import { loadShownPlaces } from '../modules/expedition/placePlay.ts';
 import type { PlayersRule } from '../modules/expedition/placeRules.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ListRow, OpenCard, RowList, StackedButton } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { namedParts, PictureFailed, PlacePicture, usePlacePicture } from './PlaceCard.tsx';
+import { PlayersTile } from './PlayersScenePage.tsx';
 import { SectionWords } from './PlaceFacts.tsx';
 import { PlaceRuleButtons, usePlayersRules } from './PlaceRules.tsx';
 import './PlayersPlaceCard.css';
@@ -117,26 +119,29 @@ export function PlayersLocationCard({
   // A picture that fails leaves the square out and says so under the head, with Try again (52-3, l5-5).
   const shown = usePlacePicture(picture);
   return (
-    <section className="players-page__card players-place" aria-label={group ? `${group}: where you are: ${name}` : `Where you are: ${name}`}>
-      {group && <p className="players-page__over">{group}</p>}
-      <PlayersTrail trail={card.trail} />
-      <div className="players-place__head">
-        <h3 className="players-place__name">{name}</h3>
-        <div className="players-place__tools">
-          <PlaceRuleButtons rules={rules} />
-          {picture && <PlacePicture load={shown} db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
+    <PlayersTile className="players-place__tile">
+      <section className="players-page__card players-place" aria-label={group ? `${group}: where you are: ${name}` : `Where you are: ${name}`}>
+        {group && <p className="players-page__over">{group}</p>}
+        <PlayersTrail trail={card.trail} />
+        <div className="players-place__head">
+          <h3 className="players-place__name">{name}</h3>
+          <div className="players-place__tools">
+            <PlaceRuleButtons rules={rules} />
+            {picture && <PlacePicture load={shown} db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
+          </div>
         </div>
-      </div>
-      {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}
-      <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
-      <ShownPiecesText pieces={pieces} />
-      {children}
-    </section>
+        {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}
+        <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
+        <ShownPiecesText pieces={pieces} />
+        {children}
+      </section>
+    </PlayersTile>
   );
 }
 
 /**
- * "What everyone knows" and "Rules" under the place's name (sf-10; page 44, PS1 and PS3 A, approved 2026-11-26): two
+ * "What everyone knows" and "Rules" under the place's name (sf-10; page 44, PS1 and PS3 A, approved 2026-11-26; both
+ * standing, one button group, la-4, page 79, 79-4 G2: the icon beside the word, a list where the two don't fit): two
  * stacked buttons side by side in two halves of the row, the longer word taking its own width where a half is too
  * narrow for it (PS3's fix). Each only when it has something: one left stands alone in the first half (sb4-5); with
  * neither, no row. One shared section, or one rule, opens at once; more open their list. The sheets stand outside the
@@ -152,10 +157,16 @@ function PlayersPair({ here, over, knowledge, rules, turns }: { here: string; ov
   return (
     <>
       {buttons.length > 0 && (
-        <div className={`players-place__pair${buttons.length === 1 ? ' players-place__pair--one' : ''}`}>
-          {buttons.map((b) => (
-            <StackedButton key={b.label} icon={b.icon} label={b.label} aria-haspopup="dialog" onClick={b.onClick} />
-          ))}
+        <div className={`players-place__pair${buttons.length === 1 ? ' players-place__pair--one' : ' players-place__pair--group'}`}>
+          {buttons.length > 1 ? (
+            <ButtonGroup>
+              {buttons.map((b) => (
+                <StackedButton key={b.label} icon={b.icon} label={b.label} aria-haspopup="dialog" onClick={b.onClick} />
+              ))}
+            </ButtonGroup>
+          ) : (
+            buttons.map((b) => <StackedButton key={b.label} icon={b.icon} label={b.label} aria-haspopup="dialog" onClick={b.onClick} />)
+          )}
         </div>
       )}
       {known.sheets}
@@ -257,17 +268,19 @@ export function PlayersAreaCard({
   if (!areaCardShows(card)) return sheets;
   return (
     <>
-      <section className="players-page__card players-area" aria-label={group ? `${group}: ${label}` : label}>
-        {group && <p className="players-page__over">{group}</p>}
-        {card.area && <h3 className="players-page__heading">{card.area}</h3>}
-        {card.known.length > 0 && (
-          <RowList label={card.area ? `Other places of ${card.area}` : 'Other places you know here'} dotted>
-            {card.known.map((place) => (
-              <ListRow key={place.placeId} title={numbered(place)} sub={place.line || undefined} onOpen={() => setLocation(place)} />
-            ))}
-          </RowList>
-        )}
-      </section>
+      <PlayersTile className="players-area__tile">
+        <section className="players-page__card players-area" aria-label={group ? `${group}: ${label}` : label}>
+          {group && <p className="players-page__over">{group}</p>}
+          {card.area && <h3 className="players-page__heading">{card.area}</h3>}
+          {card.known.length > 0 && (
+            <RowList label={card.area ? `Other places of ${card.area}` : 'Other places you know here'} dotted>
+              {card.known.map((place) => (
+                <ListRow key={place.placeId} title={numbered(place)} sub={place.line || undefined} onOpen={() => setLocation(place)} />
+              ))}
+            </RowList>
+          )}
+        </section>
+      </PlayersTile>
       {sheets}
     </>
   );

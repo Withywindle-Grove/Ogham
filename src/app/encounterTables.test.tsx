@@ -113,9 +113,9 @@ async function hitOnTurn3(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByText('Session 1.');
   }
   await startExpedition(user);
-  await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 2' });
   await user.click(screen.getByRole('button', { name: 'Next turn' }));
   const due = within(await screen.findByRole('region', { name: 'Due' }));
   await user.click(due.getByRole('button', { name: 'Hit, Wandering things' }));
@@ -351,9 +351,9 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
     await screen.findByText('Session 1.');
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 2' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     expect((await screen.findAllByText(/Mind the reeds/)).length).toBeGreaterThan(0);
     expect(screen.queryAllByText(/Hum a song/)).toEqual([]);
   });
