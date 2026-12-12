@@ -78,7 +78,7 @@ const idsOf = (rows: Row[], kind: string) => rows.filter((r) => r.kind === kind)
 
 describe('a player of the campaign', () => {
   // Purpose: the campaign's library sends the player the panel the pack leaves open, over SB-3's per-kind read.
-  it.fails('reads the open panel through the campaign library', async () => {
+  it('reads the open panel through the campaign library', async () => {
     expect(idsOf(await libraryRead(world.playerA, [panelPack]), 'gmReferencePanel')).toEqual(['reeds']);
   });
 
