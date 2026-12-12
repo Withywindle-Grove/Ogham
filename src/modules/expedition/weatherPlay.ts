@@ -72,12 +72,14 @@ export async function loadWeatherDie(db: Db, campaignId: string, tableId: string
 export async function loadWeatherPeople(db: Db, campaignId: string): Promise<Map<string, { name: string; gm: boolean }>> {
   const { data, error } = await db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', campaignId);
   if (error || !data) return new Map();
-  return new Map(
-    (data as { user_id: string; base_role: string | null; profiles: { display_name: string | null } | null }[]).map((m) => [
-      m.user_id,
-      { name: m.profiles?.display_name?.trim() || 'Someone', gm: m.base_role === 'gm' },
-    ]),
+  return weatherPeopleOf(
+    (data as { user_id: string; base_role: string | null; profiles: { display_name: string | null } | null }[]).map((m) => ({ user_id: m.user_id, base_role: m.base_role, display_name: m.profiles?.display_name ?? null })),
   );
+}
+
+/** The members, with their names, by user id (`loadWeatherPeople`'s turn; the GM's Scene's slice, ST3c). Pure. */
+export function weatherPeopleOf(rows: readonly { user_id: unknown; base_role: unknown; display_name: unknown }[]): Map<string, { name: string; gm: boolean }> {
+  return new Map(rows.map((m) => [String(m.user_id), { name: (typeof m.display_name === 'string' ? m.display_name.trim() : '') || 'Someone', gm: m.base_role === 'gm' }]));
 }
 
 /**

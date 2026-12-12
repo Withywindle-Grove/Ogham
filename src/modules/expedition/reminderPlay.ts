@@ -166,10 +166,23 @@ export async function loadRevealedWords(db: Db, campaignId: string): Promise<Rev
 }
 
 /** Every item line that recharges on a timer (the GM reads them all): its id, name and its own `recharge`. */
-export async function loadRecharging(db: Db, campaignId: string): Promise<{ lineId: string; name: string; recharge: unknown; line: Record<string, unknown> }[]> {
+export async function loadRecharging(db: Db, campaignId: string): Promise<RechargeItem[]> {
   const { data, error } = await db.from('inventory_lines').select('*').eq('campaign_id', campaignId);
   if (error) return [];
-  return ((data ?? []) as Record<string, unknown>[]).flatMap((row) => {
+  return rechargeItemsOf((data ?? []) as Record<string, unknown>[]);
+}
+
+/** An item line that recharges on a timer: its id, name and its own `recharge`. */
+export interface RechargeItem {
+  lineId: string;
+  name: string;
+  recharge: unknown;
+  line: Record<string, unknown>;
+}
+
+/** Of these item lines, those that recharge on a timer (`loadRecharging`'s turn; the GM's Scene's slice, ST3c). Pure. */
+export function rechargeItemsOf(rows: readonly Record<string, unknown>[]): RechargeItem[] {
+  return rows.flatMap((row) => {
     const item = isRecord(row.item_data) ? row.item_data : {};
     return isRecord(item.recharge) ? [{ lineId: String(row.id), name: String(row.name ?? ''), recharge: item.recharge, line: row }] : [];
   });
