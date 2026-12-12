@@ -164,4 +164,16 @@ describe('what is hidden here (82-3)', () => {
     expect(await within(sheet).findByText(HIDDEN_HERE_WORDS.nothing)).toBeTruthy();
     expect(within(sheet).getByText('Pell searched here on turn 12.')).toBeTruthy();
   });
+
+  // Purpose (review of #973, nit 3): only this expedition's searches are listed, since its turns are counted from its
+  // own start; a search made here on an earlier expedition would read with a wrong turn.
+  it.fails('lists only the searches made on this expedition', async () => {
+    // Pell's search (6600) was on an earlier expedition, which ended before this one started at 7000.
+    world.tables.expeditions.find((e) => e.id === 'trip')!.started_at = 7000;
+    world.tables.expeditions.push({ id: 'old-trip', campaign_id: campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: 6900, who_went: [], summary: null, started_by: gmId, undone: false, version: 1 });
+    world.tables.turn_actions.push({ id: 'line-wenna-now', campaign_id: campaign, actor_id: wenna, group_number: 1, clock_seconds: 7800, place_id: 'place-gate', action_id: 'search', action_name: 'Search', words: null, closed: 'turn', undone: false, version: 1, created_by: gmId, created_at: '2026-12-11T12:30:00Z' });
+    const sheet = await draw();
+    expect(await within(sheet).findByText('Wenna searched here on turn 14.')).toBeTruthy();
+    expect(within(sheet).queryByText(/Pell searched/)).toBeNull();
+  });
 });

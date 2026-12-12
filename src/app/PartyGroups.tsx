@@ -65,7 +65,7 @@ import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeR
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
 import { activitiesWithRules, readPlayerActions } from '../modules/expedition/playerActions.ts';
-import { PlayerTurnActions, turnActorOf, turnPartyOf } from './PlayerTurnActions.tsx';
+import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
 import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
@@ -591,7 +591,7 @@ export function PartyGroups({
             turnAt: now,
             perStep: tripMode.perStep,
             members: turnTravellers.get(n) ?? [],
-            party: marchers.map((m) => turnActorOf(m, members, campaign.id)),
+            party: turnPartyOf(marchers, members, me, campaign.id).party,
             actions: readPlayerActions(setting?.rulesSets ?? []),
             nextCheck: (check) => nextCheckStep(check, tripMode, expedition, now, units),
             stepAt: (seconds) => stepNowOf(tripMode, expedition, seconds, units),

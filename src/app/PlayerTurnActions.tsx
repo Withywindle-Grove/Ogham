@@ -160,13 +160,17 @@ export interface TurnActor extends TurnCharacter {
   ref: CharacterRef;
 }
 
+/** One of the marching order as the turn reads it; `kind` missing reads as a character. */
+export type TurnMarcher = Pick<Marcher, 'id' | 'name' | 'ownerUserId'> & { kind?: string };
+
 /**
  * Who acts this turn, from the marching order's characters (in its order) and their groups: `party` every one with its
- * group, `actors` the ones `me` plays. A character in another group acts for its own group (story 19).
+ * group (the GM's tile and the players' "The party this turn"), `actors` the ones `me` plays. A character in another
+ * group acts for its own group (story 19).
  */
-export function turnPartyOf(marchers: readonly Pick<Marcher, 'id' | 'name' | 'ownerUserId'>[], members: GroupOf, me: string, campaignId: string): { party: TurnCharacter[]; actors: TurnActor[] } {
-  const party = marchers.map((m) => ({ id: m.id, name: m.name, group: groupOf(members, m.id) }));
-  const actors = marchers.filter((m) => m.ownerUserId === me).map((m) => turnActorOf(m, members, campaignId));
+export function turnPartyOf(marchers: readonly TurnMarcher[], members: GroupOf, me: string, campaignId: string): { party: TurnActor[]; actors: TurnActor[] } {
+  const party = marchers.map((m) => turnActorOf(m, members, campaignId));
+  const actors = party.filter((a) => a.ref.ownerUserId === me);
   return { party, actors };
 }
 
