@@ -231,7 +231,13 @@ async function openDevices(kind, project, world) {
   return { devices, records, quiet, snapshot, close: () => browser.close() };
 }
 
-const nav = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
+/** The ≡ that opens the drawer; on a tablet the tabs are the drawer's Sections rows (mpd-1, mpd-2; #1167). */
+const menu = (page) => page.getByRole('button', { name: 'Menu' }).first();
+/** Opens the drawer and taps the Sections row whose words start with name (a row may add what waits, "Pack, 2 new"). */
+const goTo = async (page, name) => {
+  await menu(page).click();
+  await page.getByRole('region', { name: 'Sections' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+};
 
 /** The run in the browsers: the first open, the GM's Next turn and the Pack player's give. Returns the phases' times. */
 async function drive({ devices, quiet }, home) {
@@ -250,10 +256,10 @@ async function drive({ devices, quiet }, home) {
       openAt[id] = Date.now();
       await page.getByRole('button', { name: CAMPAIGN }).first().click();
       if (screen === 'players-scene' || screen === 'pack-tab') {
-        await nav(page, 'Scene').waitFor({ timeout: 30_000 });
+        await menu(page).waitFor({ timeout: 30_000 });
         await quiet('the Player tab opening', id);
         openAt[id] = Date.now();
-        await nav(page, screen === 'pack-tab' ? 'Pack' : 'Scene').click();
+        await goTo(page, screen === 'pack-tab' ? 'Pack' : 'Scene');
       }
     }),
   );
