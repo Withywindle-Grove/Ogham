@@ -56,6 +56,8 @@ beforeAll(async () => {
           name: 'Marsh sky',
           data: { id: 'marsh-sky', name: 'Marsh sky', die: 'd6', rows: [{ min: 1, max: 2, result: 'Drizzle' }, { min: 3, max: 4, result: 'Mist' }, { min: 5, max: 6, result: 'Clear' }] },
         },
+        // The condition section 3 puts on (a condition the campaign's setting rules don't hold is refused).
+        { pack_id: packId, kind: 'condition', pack_entry_id: 'wet', name: 'Wet', data: { id: 'wet', name: 'Wet' } },
       ])
       .select('id'),
   );
@@ -170,7 +172,7 @@ describe("2. only the weather that's due now", () => {
 
 describe('3. a status changes only through its commands', () => {
   it("a player's direct update of their own status's end or name is refused; the commands still work", async () => {
-    const t = await freshTable();
+    const t = await freshTable(true);
     const [made] = await ok(as(world.gm, addStatus, { target: { campaignId: t.campaignId, characters: [t.reed], secret: false }, status: typed('Muddy boots') }));
     for (const change of [{ name: 'Clean boots' }, { ended_at: 0, end_reason: 'removed' }, { undone: true }, { stacks: 5 }, { ends_at: 600, total_seconds: 600 }]) {
       const direct = await world.playerA.db.from('character_statuses').update(change).eq('id', made!.id).select('id');
