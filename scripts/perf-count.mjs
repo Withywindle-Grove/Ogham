@@ -35,7 +35,9 @@ export const MEASURED_PER_TAP = {
   // The GM's device (#1194): its Next turn and another device's move, the highest of the CI runs of PR 1206 once its
   // doubled reads were fixed (78 on 8 to 10 Dec, before the device copy merge; 79 after the fix: one more clock read).
   // 80 on a turn with ST1's 150 ms wait (#1198): one more clock read (docs/09-new/st1-gm-turn-target-1198.md).
-  'gm-scene': { turn: 80, move: 78 },
+  // 69 and 60 once ST3a and ST3b (#1200, #1202) read the band, clock, card, checks and encounter from scene_for_gm
+  // (PR 1208's CI on 26ec27b0, database shard 1/3); ST3c (#1203) brings the rest.
+  'gm-scene': { turn: 69, move: 60 },
   'players-scene': { turn: 9, move: 9 },
   'player-tab': { turn: 6, move: 6 },
   'pack-tab': { turn: 6, move: 9 },
@@ -240,11 +242,9 @@ export const TIMED_STEPS = [
  * new one cannot come in unseen. A step over budget that is not listed fails the gate.
  * - Next turn on a players' Scene: a tick, the 150 ms settle, then reads in a row; no ticket of this spec meets it; its
  *   follow-up, #1209, comes after the push trial (#1205).
- * - The GM's Scene opened again: it reads its parts afresh (about 25); ST3a, #1200, gives it one read through the store.
  */
 export const OWED_STEPS = {
   'next-turn.change.players-scene': '#1209',
-  'reopen.reopen.gm-scene': '#1200',
 };
 
 /** A timed step's id from its measure. */
