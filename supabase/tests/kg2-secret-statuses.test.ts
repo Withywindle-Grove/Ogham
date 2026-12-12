@@ -825,18 +825,18 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
 
   // Purpose (local review 4 of PR 1062, Important 1): an old id padded with a tab is the same old id, as the app's .trim()
   // reads it, so no player reads a patch naming it.
-  it.fails('no player reads a patch naming an old id the secret condition lists with tabs round it', async () => {
+  it('no player reads a patch naming an old id the secret condition lists with tabs round it', async () => {
     expect(await patchesOf(world.playerA)).not.toContain('sea-mist');
   });
 
   // Purpose (as above): an old id padded with a no-break space is the same old id, so no player reads a patch naming it.
-  it.fails('no player reads a patch naming an old id the secret condition lists with no-break spaces round it', async () => {
+  it('no player reads a patch naming an old id the secret condition lists with no-break spaces round it', async () => {
     expect(await patchesOf(world.playerA)).not.toContain('salt-ghost');
   });
 
   // Purpose (private.patch_ids, as the app's .trim()): a patch whose own id is padded with a no-break space still names
   // the secret condition by its current id, so no player reads it.
-  it.fails('no player reads a patch naming a secret condition by its current id padded with a no-break space', async () => {
+  it('no player reads a patch naming a secret condition by its current id padded with a no-break space', async () => {
     expect(await patchesOf(world.playerA)).not.toContain('bog-mist');
   });
 
@@ -855,14 +855,14 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
   });
 
   // Purpose (private.condition_whole_in): a status put on by an old id padded with a tab is put on as the secret it is.
-  it.fails('a status by an old id listed with tabs round it is put on as the secret it is', async () => {
+  it('a status by an old id listed with tabs round it is put on as the secret it is', async () => {
     const [made] = await ok(putOnBy('sea-mist', TIDE_MIST));
     expect(made).toMatchObject({ name: 'Clammy', conditionId: null });
     expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'tide-mist', name: 'Tide mist', players_name: 'Clammy' });
   });
 
   // Purpose (as above): a status put on by an old id padded with a no-break space is put on as the secret it is.
-  it.fails('a status by an old id listed with no-break spaces round it is put on as the secret it is', async () => {
+  it('a status by an old id listed with no-break spaces round it is put on as the secret it is', async () => {
     const [made] = await ok(putOnBy('salt-ghost', SALT_HAUNT));
     expect(made).toMatchObject({ name: 'Chilled', conditionId: null });
     expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'salt-haunt', name: 'Salt haunt', players_name: 'Chilled' });
@@ -870,13 +870,13 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
 
   // Purpose (the rest's check): an old id two conditions list with a tab is still a claim, so a Push on naming it is
   // refused, and nothing is put on.
-  it.fails('a Push on naming an old id two conditions list with a tab is refused, and nothing is put on', async () => {
+  it('a Push on naming an old id two conditions list with a tab is refused, and nothing is put on', async () => {
     expect(await pushOnBy('dune-wraith', 'Dune wraith')).toMatchObject({ ok: false, message: expect.stringMatching(MORE_THAN_ONE) });
     expect(await namedHere('Dune wraith')).toEqual([]);
   });
 
   // Purpose (as above): an old id two conditions list with a no-break space is still a claim: refused, nothing put on.
-  it.fails('a Push on naming an old id two conditions list with a no-break space is refused, and nothing is put on', async () => {
+  it('a Push on naming an old id two conditions list with a no-break space is refused, and nothing is put on', async () => {
     expect(await pushOnBy('marsh-keen', 'Marsh keen')).toMatchObject({ ok: false, message: expect.stringMatching(MORE_THAN_ONE) });
     expect(await namedHere('Marsh keen')).toEqual([]);
   });

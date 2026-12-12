@@ -32,7 +32,7 @@ describe('the blanks an id is trimmed of', () => {
   });
 
   // Purpose: the database's two trims (private.replaces_of and private.patch_ids) name the same blanks as the stand-in.
-  it.fails('the database trims an old id and a patch’s ids of the same blanks', () => {
+  it('the database trims an old id and a patch’s ids of the same blanks', () => {
     const texts = Object.values(migrations);
     expect(texts).toHaveLength(1);
     const sql = texts[0]!;
