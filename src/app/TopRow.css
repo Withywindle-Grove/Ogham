@@ -215,6 +215,12 @@ body:has(.creation-step__bar--app) .top-row__back {
   padding-top: var(--space-2);
 }
 
+/* A slot whose part draws nothing (the Compact time strip with no expedition under way) takes no space: Players and
+   Rules start as far under the bar as Scene does (review of PR 1182, delta review 3). */
+.top-row__below:empty {
+  display: none;
+}
+
 /* Outside a campaign's messaging (the gallery) Messages draws nothing: no empty ring. */
 .top-row__group:empty {
   display: none;
