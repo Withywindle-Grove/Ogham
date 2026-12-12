@@ -18,7 +18,7 @@ import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 import { doorLetsThrough, doorStateOf, loadDoorStates } from './doors.ts';
-import { loadKeysHeld, loadWayStates, type KeyHeld } from './wayStates.ts';
+import { asRevealed, loadKeysHeld, loadWayReveals, loadWayStates, type KeyHeld } from './wayStates.ts';
 
 /** What the players know of a far end (MoveOnParts' `ShownToPlayers`, the same three). */
 export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
@@ -286,15 +286,15 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const oldIdsReads: PackLocationReads = new Map();
   const hereLocation = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id });
 
-  const [routeRead, firstHere, renames, states, doors] = await Promise.all([
+  const [routeRead, firstHere, renames, states, doors, reveals] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['route'] }),
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
-    loadWayStates(db, campaignId, packId), loadDoorStates(db, campaignId, packId),
+    loadWayStates(db, campaignId, packId), loadDoorStates(db, campaignId, packId), loadWayReveals(db, campaignId, packId),
   ]);
   let hereRow = firstHere;
   const whole = rowsOf(routeRead);
-  if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states || !doors) return null;
+  if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states || !doors || !reveals) return null;
   const renamed = renames.get(madeAs);
   if (hereRow.kind === 'nothing' && renamed) {
     hereEntry = renamed;
@@ -309,7 +309,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const shut = (route: Route) => !!route.locked && !doorLetsThrough(doorStateOf(route, doors.get(route.id) ?? null, states.open.has(route.id)));
   const closed = (route: Route) => !!route.onlyAfter && !states.opened.has(route.id);
   const read = whole.flatMap((r) => {
-    const route = readRoute(r.packEntryId, r.data);
+    const route = asRevealed(readRoute(r.packEntryId, r.data), reveals);
     const barrier = readBarrier(r.data.barrier, 'gm');
     return route ? [{ route, barrier: shut(route) ? obstacleOf(route, barrier) : barrier }] : [];
   });

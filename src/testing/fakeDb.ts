@@ -4809,7 +4809,9 @@ export function createFakeDb(): FakeWorld {
           // this campaign; once opened it is sent even when `hidden` (#805's ⚑ 1, ruled A, …_elb_805_reveal_on_open.sql).
           const waits = isPlainObject(whole.onlyAfter);
           const opened = waits && tables.way_states.some((ws) => ws.campaign_id === campaign && ws.pack_id === here.pack_id && ws.route_entry_id === r.pack_entry_id && ws.state === 'opened' && !ws.undone);
-          if (!plainFalse(whole.hidden) && !opened) continue;
+          // DT3 (…_dt_a_944_dungeon_turn.sql, way.reveal): a hidden route the GM has shown in this campaign is sent too.
+          const revealed = tables.way_reveals.some((w) => w.campaign_id === campaign && w.pack_id === here.pack_id && w.route_entry_id === r.pack_entry_id && w.shown === true && !w.undone);
+          if (!plainFalse(whole.hidden) && !opened && !revealed) continue;
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
           const isHere = (named: unknown) => end(named) === here.pack_entry_id || end(named) === entryNow(here.pack_id, here.pack_entry_id);
           const leaves = isHere(whole.from);
