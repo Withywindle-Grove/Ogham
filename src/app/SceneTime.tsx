@@ -26,6 +26,7 @@ import { STORED_SEPARATOR } from '../core/storedWords.ts';
 import { possessive } from '../core/nameWords.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
+import { runAnswered } from '../core/ownWrites.ts';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
@@ -40,7 +41,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
 import { askRequests, escapePromptOf, loadRequests } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
-import { useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
+import { NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
 import { METHOD_WORDS } from '../core/moveWords.ts';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -181,6 +182,7 @@ import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap, type ToastRequest } from '../ui/ToastHost.tsx';
+import { useTabRef } from '../ui/tabShown.ts';
 import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -195,6 +197,7 @@ import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } fr
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import { metCardParts } from './placeMeet.ts';
 import { shortNameOf } from '../modules/expedition/encounterSequence.ts';
+import { weatherIconOf } from '../modules/expedition/weatherPlay.ts';
 import { EncounterWaitingSource, shownWatch } from './EncounterWaiting.tsx';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
@@ -517,18 +520,19 @@ export function SceneTime({
   const startPlace = startPlaceOf && startPlaceOf.trip === expeditionId ? startPlaceOf.place : null;
   // On the store (perf P3a): its last answer's, during an expedition only, as the players' own read below.
   const playersChecks = storeTime ? (expeditionId ? storeTime.checks : []) : shownRead.trip === expeditionId ? shownRead.checks : [];
-  // Starts empty on each mount (no expedition shown yet), so one already in play when the strip is drawn again counts.
-  const shownExpedition = useRef<string | null>(null);
+  // Starts empty on each mount (no expedition shown yet) and as a kept tab shows (useTabRef), so one already in play when
+  // the strip is drawn or shown again counts.
+  const shownExpeditionRef = useTabRef<string | null>(null);
   useEffect(() => {
-    const before = shownExpedition.current;
-    shownExpedition.current = expeditionId;
+    const before = shownExpeditionRef.current;
+    shownExpeditionRef.current = expeditionId;
     // An expedition in play after none was shown, not merely still shown as End expedition is sent.
     if (!endedLines || before !== null || expeditionId === null) return;
     setLastFresh(endedLines.lines);
     lastFreshNow.current = endedLines.lines;
     setEndedQuiet(false);
     setEndedLines(null);
-  }, [expeditionId, endedLines, setLastFresh, setEndedQuiet, setEndedLines]);
+  }, [expeditionId, endedLines, setLastFresh, setEndedQuiet, setEndedLines, shownExpeditionRef]);
   // Set start time › (B13, ruled 2026-11-01): the GM's full strip asks the log whether the clock has moved.
   const sceneClock = scene && scene !== 'error' ? scene.clock : null;
   useEffect(() => {
@@ -958,10 +962,14 @@ export function SceneTime({
   async function actOn<I, T, O>(command: Command<I, T, O>, input: I, failed?: (message: string) => string): Promise<{ value: O; on: ChangeTarget | null } | null> {
     if (busy.current) return null;
     busy.current = true;
-    const result = await runCommand(registry, db, user, command, input);
+    // The answer reloads the screens and this Scene in one draw (#1194); only a command that never answered (refused
+    // before it was sent, not logged, or a tap the queue gave up on at its limit) raises the counts here.
+    const { value: result, answered } = await runAnswered((requestId) => runCommand(registry, db, user, command, input, { requestId }), () => setVersion((v) => v + 1));
     busy.current = false;
-    setVersion((v) => v + 1);
-    logChanged();
+    if (!answered) {
+      setVersion((v) => v + 1);
+      logChanged();
+    }
     if (!result.ok) {
       show({ text: failed ? failed(result.message) : result.message, error: true });
       return null;
@@ -1350,10 +1358,16 @@ export function SceneTime({
     // the card never sees its day behind the clock and starts it again.
     // Only the days the groups were moved on to; a first day (a new expedition, a group split off since) stays.
     const starts = expedition ? await dayStartsAfter(db, campaign.id, expedition.id, eventId) : [];
-    const undone = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id, ...(shown ? { shown } : {}) });
+    // Shown at once, the Undo is answered like `actOn`'s commands: the Scene reloads in the answer's draw (#1194).
+    const { value: undone, answered } = await runAnswered(
+      (requestId) => runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id, ...(shown ? { shown } : {}) }, { requestId }),
+      () => setVersion((v) => v + 1),
+    );
     dropUndo(shown, undone.ok ? null : undone.message);
     const whose = (group: number) => (groupsInPlay.length > 1 ? `Group ${group}'s` : "the party's");
     let travelRefused: string | null = starts === null ? "the day's travel stays: the travel days couldn't be read" : null;
+    // The travel days' Undos show nothing at once: no draw comes between their answers and the counts raised below.
+    const travelBack = undone.ok && (starts?.length ?? 0) > 0;
     if (undone.ok) {
       for (const start of starts ?? []) {
         const back = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId: start.eventId, authorUserId: null });
@@ -1363,8 +1377,10 @@ export function SceneTime({
         }
       }
     }
-    setVersion((v) => v + 1);
-    logChanged();
+    if (!answered || travelBack) {
+      setVersion((v) => v + 1);
+      logChanged();
+    }
     if (!undone.ok) {
       show({ text: undone.message, error: true });
       return false;
@@ -1761,6 +1777,20 @@ export function SceneTime({
         return false;
       }
       return endWithToast();
+    },
+    // The band's Next turn, from the GM's Player Actions sheet on the place page in a dungeon (DT2, DT6; #952): as the
+    // band's own button, only while a session runs and nothing holds the band; otherwise it says why.
+    next: () => {
+      if (sessionNow !== 'running' || !expedition || !mode) {
+        show({ text: NEXT_TURN_HELD });
+        return false;
+      }
+      if (bandHeld || unitHeld || busy.current) {
+        show({ text: 'Still saving…' });
+        return false;
+      }
+      advanceNow();
+      return true;
     },
   };
 
@@ -2392,7 +2422,7 @@ export function SceneTime({
   const bandWeather = () =>
     weatherFact(
       weather.view.kind === 'in'
-        ? { kind: 'in', result: weather.view.weather?.result ?? null, line: weather.view.lines[0] ?? null }
+        ? { kind: 'in', result: weather.view.weather?.result ?? null, line: weather.view.lines[0] ?? null, icon: weatherIconOf(weather.view.weather?.tags ?? [], weather.view.now.tags) }
         : weather.view.kind === 'due' || weather.view.kind === 'waiting' || weather.view.kind === 'unset'
           ? // A player never gets the weather's table, not even its name (wr-1, S15).
             { kind: 'due', table: gm && weather.view.now.tableId ? (tables.get(weather.view.now.tableId)?.name ?? null) : null }

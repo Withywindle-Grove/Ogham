@@ -94,6 +94,7 @@ export function MarchingOrder({
   player,
   tiles = false,
   beside,
+  across: acrossWanted = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -123,6 +124,11 @@ export function MarchingOrder({
   tiles?: boolean;
   /** In tiles: the tile beside the caller's (sl-12: Campaign Rules), across where the caller has none. */
   beside?: ReactNode;
+  /**
+   * The ranks across for the GM too (la-13; frame 82-1: the GM's place page in a dungeon, DT6, #952): "Front → Rear" on
+   * the title line, a column a rank. The players' card is across whatever this says.
+   */
+  across?: boolean;
 }) {
   const show = useToast();
   const blocked = useBlockedSheet();
@@ -237,8 +243,8 @@ export function MarchingOrder({
   // In the GM's view the tiles read as the player's (C15f): hit points and statuses as that player sees them.
   const seesAsGm = gm && player === undefined;
   const viewer = seesAsGm ? 'gm' : 'player';
-  // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom.
-  const across = !seesAsGm;
+  // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom, but on his place page in a dungeon (82-1).
+  const across = !seesAsGm || acrossWanted;
   const target: MarchingTarget = { campaignId: campaign.id, group, playersReorder: playersReorderOf(settings) };
   const why = whyNot(user, target);
   const rows = moving ?? arrange(order?.rows ?? [], party.map((m) => m.id));

@@ -11,6 +11,11 @@
 #   spec PR that leaves draft at its merge paid for a review after the merge). Leave "ready" on: taking it off and
 #   putting it back pays for a second review and a second layout run. The "review" label still asks for one.
 #   A "ready" added while the opening review still runs cancels it and reviews once, at "ready": one review, not two.
+#   On a "Spec:" pull request, "ready" skips the paid review when the local review's comment covers the head
+#   (`npm run review:covers -- --skip-paid`; Francis's spend ruling, 12 Dec 2026, retro of the speed batch, finding 2):
+#   the status reads success "Skipped: the local review covers <sha>" and the comment says so. When it does not cover
+#   the head (a fix round after it changed src/ or supabase/), the review runs as before. The "review" label pays for
+#   one; add it after "ready", since a "ready" added while a "review" run is in flight cancels that run and may skip.
 # - Claude reads only: Read, Grep, Glob, git diff/log and gh pr view/diff. It returns the review as text, and a
 #   separate job (which Claude never runs in) posts it as one comment, updated on each run. When there is no review
 #   (the credit is used up, Claude didn't start), that comment says so and why (2026-11-10), and a failing commit
@@ -80,16 +85,38 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      issues: read # the local review's comment, for the skip
     outputs:
       result: ${{ steps.text.outputs.body }}
+      # Set when the paid review was skipped because the local review covers the head: the head's short sha.
+      skipped: ${{ steps.skip.outputs.skipped }}
       # Why there is no review, when there is none: the comment job says so on the pull request.
       problem: ${{ steps.text.outputs.problem }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Spend (Francis, 12 Dec 2026): on "ready", a Spec pull request whose local review covers its head is not
+      # reviewed again for money. Any answer but exit 0 (not covered, no local comment, GitHub unread) runs the review.
+      - name: Does the local review cover the head?
+        id: skip
+        if: github.event.action == 'labeled' && github.event.label.name == 'ready' && startsWith(github.event.pull_request.title, 'Spec:')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set +e
+          if [ ! -f scripts/review-covers.mjs ] || ! grep -q -- '--skip-paid' scripts/review-covers.mjs; then
+            echo "Not checked: this branch's review-covers has no --skip-paid yet. The paid review runs." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/review-covers.mjs --skip-paid "$PR_NUMBER" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "${PIPESTATUS[0]}" = 0 ]; then echo "skipped=${SHA:0:8}" >> "$GITHUB_OUTPUT"; fi
+          exit 0
       - name: Pick the model
         id: model
+        if: steps.skip.outputs.skipped == ''
         # The checkout is the merge commit; its first parent is main, so this lists what the pull request changes.
         run: |
           if git diff --name-only HEAD^1 HEAD | grep -q '^supabase/'; then
@@ -101,6 +128,7 @@ jobs:
           fi
       - name: Review against REVIEW.md
         id: review
+        if: steps.skip.outputs.skipped == ''
         uses: anthropics/claude-code-action@v1.0.290
         env:
           GH_TOKEN: ${{ github.token }}
@@ -131,7 +159,7 @@ jobs:
       # unseen, because this job may fail without turning the run red).
       - name: Read the review
         id: text
-        if: always()
+        if: always() && steps.skip.outputs.skipped == ''
         env:
           FILE: ${{ steps.review.outputs.execution_file }}
         run: |
@@ -157,7 +185,9 @@ jobs:
   # write comments never reaches it. !cancelled(): the review job fails when there is no review, and this still runs.
   comment:
     needs: [pick, review]
-    if: ${{ !cancelled() && (needs.review.outputs.result != '' || needs.review.outputs.problem != '') }}
+    # Also when the review job ended with none of the three (a timeout): the status says "Not run", so the comment must too,
+    # or the local-review job in check.yml, which reads the comment, would read green.
+    if: ${{ !cancelled() && needs.pick.result == 'success' }}
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     continue-on-error: true
     permissions:
@@ -175,9 +205,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ needs.review.outputs.result }}
           PROBLEM: ${{ needs.review.outputs.problem }}
+          SKIPPED: ${{ needs.review.outputs.skipped }}
+          REVIEW_JOB: ${{ needs.review.result }}
           HEADER: Automatic review (Claude, against REVIEW.md). Comments only; it never blocks a merge.
         run: |
-          if [ -n "$RESULT" ]; then
+          PROBLEM="${PROBLEM:-the review job ended with no review ($REVIEW_JOB).}"
+          if [ -n "$SKIPPED" ]; then
+            { echo "**Automatic review skipped.** The local review covers $SKIPPED, so the paid review was skipped (Francis's spend ruling, 12 Dec 2026)."; echo
+              echo "To pay for one anyway, add the **review** label (remove it first if it's on). [The run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            } > review.md
+          elif [ -n "$RESULT" ]; then
             { echo "**$HEADER**"; echo; echo "$RESULT"; } > review.md
           else
             { echo "**Automatic review didn't run.** $PROBLEM"; echo
@@ -207,9 +244,13 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           RESULT: ${{ needs.review.outputs.result }}
           PROBLEM: ${{ needs.review.outputs.problem }}
+          SKIPPED: ${{ needs.review.outputs.skipped }}
           REVIEW_JOB: ${{ needs.review.result }}
         run: |
-          if [ -n "$RESULT" ]; then
+          if [ -n "$SKIPPED" ]; then
+            state=success
+            why="Skipped: the local review covers $SKIPPED."
+          elif [ -n "$RESULT" ]; then
             state=success
             why="Ran: its comment is on the pull request."
           else

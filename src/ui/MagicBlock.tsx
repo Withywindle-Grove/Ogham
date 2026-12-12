@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useTabState } from './tabShown.ts';
 import { tabLabel, type Magic, type MagicRow } from '../modules/characters/magic.ts';
 import { EntryList } from './creation.tsx';
 import { ButtonRow, UsePips } from './parts.tsx';
@@ -17,8 +18,9 @@ const TAB_ROWS = 2;
  * folds, "N more" (a small button) opening it in place. Reading only: Cast and Prepare stay in M7.
  */
 export function MagicBlock({ magic, onOpen }: { magic: Magic; onOpen: (row: MagicRow) => void }) {
-  const [tabId, setTabId] = useState(magic.tabs[0]?.id ?? '');
-  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [tabId, setTabId] = useTabState(magic.tabs[0]?.id ?? '');
+  const [unfolded, setUnfolded] = useTabState<ReadonlySet<string>>(() => new Set());
   const tab = magic.tabs.find((t) => t.id === tabId) ?? magic.tabs[0];
   const open = !!tab && (unfolded.has(tab.id) || tab.rows.length <= MAGIC_FOLD);
   const rows = tab ? (open ? tab.rows : tab.rows.slice(0, MAGIC_FOLD)) : [];

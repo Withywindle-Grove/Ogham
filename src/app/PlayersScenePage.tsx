@@ -124,8 +124,11 @@ export function stepFigure(step: string | null, modeName: string): string {
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
 export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
 
-/** `rest`: the turn tile's Rest button (the Scene's `restButton(group, true)`), drawn while `restDue`. */
-export function PlayersSceneFacts({ view, rest = null }: { view: PlayersSceneFactsView | null; rest?: ReactNode }) {
+/**
+ * `rest`: the turn tile's Rest button (the Scene's `restButton(group, true)`), drawn while `restDue`. `turn`: the
+ * players' turn button (DT2, #947), in a dungeon mode only.
+ */
+export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: PlayersSceneFactsView | null; rest?: ReactNode; turn?: ReactNode }) {
   const claim = view?.claim;
   useLayoutEffect(() => {
     if (!claim) return;
@@ -139,8 +142,8 @@ export function PlayersSceneFacts({ view, rest = null }: { view: PlayersSceneFac
   // While rest is due, its line becomes the warning sign, "Rest due now" and the Rest button, at the tile's foot (81-1 R).
   const restDue = due && rest && time ? facts.find((f) => f.id === 'rest') : undefined;
   const lines = facts.filter((f) => f !== weather && f !== light && f !== restDue);
-  const factTile = (f: Fact, cols: 2 | 4, className: string) => (
-    <Tile key={f.id} cols={cols} phone={cols === 4 ? 'full' : 'half'} flush className={`players-facts__fact ${className}`}>
+  const factTile = (f: Fact, cols: 2 | 4, className: string, phone?: 'full') => (
+    <Tile key={f.id} cols={cols} phone={phone ?? (cols === 4 ? 'full' : 'half')} flush className={`players-facts__fact ${className}`}>
       <FactTile fact={f} onOpen={() => onOpen(f.id)} />
     </Tile>
   );
@@ -149,7 +152,9 @@ export function PlayersSceneFacts({ view, rest = null }: { view: PlayersSceneFac
   return (
     <div role="group" aria-label="Scene facts" className="players-facts tile-grid">
       {time ? (
-        <Tile cols={weather ? 2 : 4} phone={weather ? 'half' : 'full'} label={time.label} figure={time.figure} className="players-facts__time">
+        <Tile cols={weather ? 2 : 4} phone={turn || !weather ? 'full' : 'half'} label={time.label} figure={time.figure} className="players-facts__time">
+          {/* "What do you do?" under the turn, in a dungeon mode (DT2, sb-1; 82-13 C): the Scene's caller places it. */}
+          {turn}
           {lines.map((f) => (
             <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
               <span className="players-facts__line-label">{f.label}:</span> {f.value}
@@ -172,7 +177,7 @@ export function PlayersSceneFacts({ view, rest = null }: { view: PlayersSceneFac
       ) : (
         lines.map((f) => factTile(f, 2, 'players-facts__other'))
       )}
-      {weather && factTile(weather, time ? 2 : 4, 'players-facts__weather')}
+      {weather && factTile(weather, time ? 2 : 4, 'players-facts__weather', turn ? 'full' : undefined)}
       {light && factTile(light, 4, 'players-facts__light')}
     </div>
   );

@@ -1,0 +1,215 @@
+// What is hidden here (DT3 of docs/specs/dungeon-turn.md; #949; frame 82-3 of
+// design/mockups/december/82-dungeon-exploration-sitting-a.html, approved 2026-12-10; stories 30 to 37). The GM's
+// alone: the pack's hidden routes leaving the party's place (`hidden: true`, of any type) and the place's hazards, each
+// with its chance and die where the pack gives one, whether the players see it now, and who searched here on which
+// turn (DT2's lines). A route is shown or hidden again by DT-A's `way.reveal` (`way_reveals`); a hazard by the built
+// piece eye (its `appearance` piece, place.showPiece / place.hidePiece). No screen here: src/app/HiddenHere.tsx.
+import type { Db } from '../../core/supabase.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
+import { readRoute } from '../library/routes.ts';
+import { ofKindByRef } from '../library/stack.ts';
+import { chanceText } from './checks.ts';
+import { readHazards } from './hazards.ts';
+import { waysFrom } from './moveOnWays.ts';
+import type { PlayerAction } from './playerActions.ts';
+import type { Piece } from './placePlay.ts';
+import { loadPlaceChain } from './placeRules.ts';
+import { keyedName } from './placeTree.ts';
+import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
+import { loadWayReveals } from './wayStates.ts';
+
+/**
+ * The common player action whose lines count as a search here ("Pell searched here on turn 12."), and whose chance a
+ * hidden route shows: the setting's action of this id (07 names the Doors ids the same way).
+ */
+export const SEARCH_ACTION = 'search';
+
+export const HIDDEN_HERE_WORDS = {
+  title: 'Hidden here',
+  /** The button that opens it, on the GM's place page. */
+  open: 'Hidden here',
+  show: (what: string) => `Show players: ${what}`,
+  shown: (what: string) => `Shown to the players: ${what}`,
+  hidden: (what: string) => `Hidden from the players: ${what}`,
+  searched: (name: string, step: string | null) => (step ? `${name} searched here on ${step}.` : `${name} searched here.`),
+  springs: 'Springs on',
+  nothing: 'The pack hides nothing here.',
+  noOneSearched: 'No one has searched here yet.',
+  noLook: 'Nothing to show: the pack gives this hazard no look for the players. Tell it in the story.',
+  reading: 'Reading what the pack hides here…',
+  notRead: "Couldn't read what the pack hides here. Check your connection.",
+  handMade: 'A place typed by hand hides nothing the app knows of.',
+} as const;
+
+/** A hidden route leaving the party's place, as Hidden here lists it. */
+export interface HiddenRoute {
+  routeId: string;
+  /** "A secret door", "A hidden door", "A hidden way". */
+  title: string;
+  /** The pack's notes on it, then where it leads: "north wall of 1, to 5. Hidden store". */
+  detail: string;
+  /** Where it leads, for `way.reveal`'s log line and the toast: "5. Hidden store". */
+  label: string;
+  /** Shown to the players in this campaign (way_reveals). */
+  shown: boolean;
+}
+
+/** One of the place's hazards, as Hidden here lists it. */
+export interface HiddenHazard {
+  key: string;
+  name: string;
+  /** Its trigger, the GM's words; null when the pack gives none. */
+  trigger: string | null;
+  /** "1–3 on d8", the chance it springs; null when the pack gives none. */
+  chance: string | null;
+  /** The piece that shows it to the players (its `appearance`); null when it has no look to show. */
+  piece: Pick<Piece, 'id' | 'shown'> | null;
+}
+
+/** A search at this place: who, and the clock when they chose it. */
+export interface Searched {
+  actorId: string;
+  clockSeconds: number;
+}
+
+/** What Hidden here reads; the routes' chance is the setting's Search's, given by the caller. */
+export interface HiddenHereRead {
+  routes: HiddenRoute[];
+  hazards: Omit<HiddenHazard, 'piece'>[];
+  searches: Searched[];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const words = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/** A hidden route's title, by the pack's `type`: a secret door, a door, or any other way. */
+export function hiddenRouteTitle(type: string): string {
+  if (type === 'secret') return 'A secret door';
+  if (type === 'door') return 'A hidden door';
+  return 'A hidden way';
+}
+
+/** The setting's Search chance ("1–2 on d8"), for a hidden route; null when the setting gives none. */
+export function searchChance(setting: readonly PlayerAction[]): string | null {
+  const chance = setting.find((a) => a.id === SEARCH_ACTION)?.chance ?? null;
+  return chance && chance.on.length > 0 ? chanceText(chance) : null;
+}
+
+/**
+ * The hazards with the pieces that show them: a hazard's piece is the place's `hazard` piece made from its `appearance`
+ * (placeFromPack.ts: its text the look, its GM value the hazard's name). A hazard with no look has none.
+ */
+export function withPieces(hazards: readonly Omit<HiddenHazard, 'piece'>[], appearances: ReadonlyMap<string, string | null>, pieces: readonly Piece[]): HiddenHazard[] {
+  const used = new Set<string>();
+  return hazards.map((h) => {
+    const look = appearances.get(h.key) ?? null;
+    const piece = look
+      ? (pieces.find((p) => p.kind === 'hazard' && !used.has(p.id) && p.text === look && (p.gm.value === h.name || p.gm.value === '')) ?? pieces.find((p) => p.kind === 'hazard' && !used.has(p.id) && p.text === look))
+      : undefined;
+    if (piece) used.add(piece.id);
+    return { ...h, piece: piece ? { id: piece.id, shown: piece.shown } : null };
+  });
+}
+
+/**
+ * Who searched here (story 32): each character's searches at this place, a line per turn, oldest first, named as the
+ * caller names them ("Pell searched here on turn 12."); `stepAt` gives the mode's count at a clock ("turn 12"), null
+ * where the mode counts none. A character the caller doesn't name is left out (never an id).
+ */
+export function searchedLines(searches: readonly Searched[], nameOf: (actorId: string) => string | null, stepAt: (clockSeconds: number) => string | null): string[] {
+  const seen = new Set<string>();
+  return [...searches]
+    .sort((a, b) => a.clockSeconds - b.clockSeconds)
+    .flatMap((s) => {
+      const name = nameOf(s.actorId);
+      if (!name) return [];
+      const step = stepAt(s.clockSeconds);
+      const key = `${s.actorId}|${step ?? s.clockSeconds}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [HIDDEN_HERE_WORDS.searched(name, step)];
+    });
+}
+
+/**
+ * The GM's read of what is hidden at a campaign place made from a pack's location: the hidden routes leaving it (as
+ * Move on reads links, through renames), the place's hazards (with their looks, for the pieces), and the searches made
+ * there (DT2's lines of the setting's Search, live or ended by the clock; never a replaced or cleared one). Null when
+ * something can't be read.
+ */
+export async function loadHiddenHere(db: Db, campaignId: string, place: { id: string; packId: string; entryId: string }): Promise<(HiddenHereRead & { appearances: Map<string, string | null> }) | null> {
+  const reads: PackLocationReads = new Map();
+  const [chain, routeRead, renames, reveals, lines, trip] = await Promise.all([
+    loadPlaceChain(db, place.packId, place.entryId, reads),
+    readEntries(db, { packIds: [place.packId], kinds: ['route'] }),
+    loadRenames(db, place.packId, reads),
+    loadWayReveals(db, campaignId, place.packId),
+    db.from('turn_actions').select('actor_id, clock_seconds, action_id, closed').eq('campaign_id', campaignId).eq('place_id', place.id).eq('undone', false),
+    // The expedition under way: its turns count from its start, so only its own searches are said (review of #973, nit 3).
+    db.from('expeditions').select('started_at').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
+  ]);
+  const whole = rowsOf(routeRead);
+  if (!chain || !whole || !renames || !reveals || lines.error || trip.error) return null;
+  const startedAt = trip.data ? Number(trip.data.started_at) : 0;
+  const here = chain[0];
+  const hereEntry = here?.entryId ?? place.entryId;
+  const dataOf = new Map(whole.map((r) => [r.packEntryId, r.data]));
+  const hidden = whole.flatMap((r) => {
+    const route = readRoute(r.packEntryId, r.data);
+    return route?.hidden ? [{ route, barrier: null }] : [];
+  });
+  const ways = waysFrom(hidden, hereEntry, place.entryId, renames);
+  const farIds = [...new Set(ways.map((w) => w.farEnd))];
+  const farRead =
+    farIds.length === 0
+      ? []
+      : rowsOf(
+          await readEntries(db, {
+            packIds: [place.packId],
+            kinds: ['location'],
+            entryIds: farIds,
+          }),
+        );
+  if (!farRead) return null;
+  const seenRoutes = new Set<string>();
+  const routes = ways.flatMap((w): HiddenRoute[] => {
+    if (seenRoutes.has(w.route.id)) return [];
+    seenRoutes.add(w.route.id);
+    const data = dataOf.get(w.route.id) ?? {};
+    const far = ofKindByRef(farRead, 'location', w.farEnd);
+    const label = far ? keyedName(words(far.data.key) || null, words(far.name) || w.farEnd) : w.farEnd;
+    const notes = words(data.notes);
+    return [
+      {
+        routeId: w.route.id,
+        title: hiddenRouteTitle(words(data.type)),
+        detail: notes ? `${notes}, to ${label}` : `to ${label}`,
+        label,
+        shown: reveals.has(w.route.id),
+      },
+    ];
+  });
+  const appearances = new Map<string, string | null>();
+  const hazards = readHazards(here?.data ?? {}).map((h, i) => {
+    const key = `hazard-${i}`;
+    appearances.set(key, h.appearance);
+    return {
+      key,
+      name: h.name,
+      trigger: h.trigger,
+      chance: h.chance && h.chance.on.length > 0 ? chanceText(h.chance) : null,
+    };
+  });
+  const searches = (lines.data ?? []).flatMap((r): Searched[] => {
+    if (!isRecord(r) || r.action_id !== SEARCH_ACTION || (r.closed != null && r.closed !== 'turn')) return [];
+    const seconds = Number(r.clock_seconds);
+    if (seconds < startedAt) return [];
+    return [
+      {
+        actorId: String(r.actor_id),
+        clockSeconds: Number.isFinite(seconds) ? seconds : 0,
+      },
+    ];
+  });
+  return { routes, hazards, searches, appearances };
+}

@@ -152,6 +152,7 @@ const tome = {
 // (docs/specs/hard-rule-and-size-checks.md, check 1).
 const ALLOWED_CORE_FILES = [
   'alignments.ts',
+  'appGrip.ts', // the app's grips' ids and names (Held, Thrown), read by the weapon modes and the log (#1174)
   'campaignCommands.ts',
   'campaignSettings.ts',
   'chargeUnit.ts',
