@@ -3295,10 +3295,14 @@ export function createFakeDb(): FakeWorld {
       // rest) naming an id no condition has or claims goes on by its name, with no condition id; one some condition
       // claims that still finds no one entry is refused (driver's rule, 12 Dec 2026).
       const packsIn = new Set(tables.campaign_packs.filter((cp) => cp.campaign_id === args.campaign).map((cp) => cp.pack_id));
+      // `replaces` read from the whole entry, each old id trimmed, as private.replaces_of (…_kpg_old_id_whole_entry.sql,
+      // …_kpg_rest_claim_whole_entry.sql).
       const claimants = (id: string) =>
         tables.library_entries.filter((e) => {
-          const was = (e.data as Row | null)?.replaces;
-          return packsIn.has(e.pack_id) && e.kind === 'condition' && (e.pack_entry_id === id || (Array.isArray(was) && was.includes(id)));
+          const hidden = (tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row;
+          const was = { ...((e.data ?? {}) as Row), ...hidden }.replaces;
+          const old = Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map((r) => r.trim()) : [];
+          return packsIn.has(e.pack_id) && e.kind === 'condition' && (e.pack_entry_id === id || old.includes(id));
         });
       const finds = (id: string) => {
         const all = claimants(id);

@@ -782,14 +782,14 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
   // Purpose (driver's ruling, round 4: a GM-only fact never reaches a player): an old id two secret conditions claim
   // only in the `replaces` their gmOnly lists keep apart is still a claim, so a Push on naming it is refused, and
   // nothing is put on (never put on by its name).
-  it.fails('a Push on naming an old id two secret conditions claim in a replaces kept apart is refused, and nothing is put on', async () => {
+  it('a Push on naming an old id two secret conditions claim in a replaces kept apart is refused, and nothing is put on', async () => {
     expect((await pushOnBy('grey-haze', 'Grey haze')).ok).toBe(false);
     expect(await namedHere('Grey haze')).toEqual([]);
   });
 
   // Purpose (as above): an old id two secret conditions list with spaces round it is still a claim, so a Push on naming
   // it is refused, and nothing is put on.
-  it.fails('a Push on naming an old id two secret conditions list with spaces round it is refused, and nothing is put on', async () => {
+  it('a Push on naming an old id two secret conditions list with spaces round it is refused, and nothing is put on', async () => {
     expect((await pushOnBy('reed-wraith', 'Reed wraith')).ok).toBe(false);
     expect(await namedHere('Reed wraith')).toEqual([]);
   });

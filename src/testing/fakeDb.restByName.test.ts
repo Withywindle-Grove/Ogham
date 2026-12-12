@@ -52,7 +52,7 @@ describe('a rest naming a condition the setting lacks, in the stand-in', () => {
 
   // Purpose (driver's ruling, round 4 of PR 1062's local review): an old id two secret conditions claim only in the
   // `replaces` their gmOnly lists keep apart is still a claim, so a rest naming it is refused, never put on by name.
-  it.fails('a rest naming an old id two conditions claim in a replaces kept apart is refused', async () => {
+  it('a rest naming an old id two conditions claim in a replaces kept apart is refused', async () => {
     const { add, world } = table();
     for (const id of ['grey-veil', 'grey-shroud']) {
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'condition', pack_entry_id: id, name: 'Hazy', data: { id, appearsAs: 'Hazy' } });
@@ -65,7 +65,7 @@ describe('a rest naming a condition the setting lacks, in the stand-in', () => {
 
   // Purpose (as above): an old id two conditions list with spaces round it is still a claim, so a rest naming it is
   // refused.
-  it.fails('a rest naming an old id two conditions list with spaces round it is refused', async () => {
+  it('a rest naming an old id two conditions list with spaces round it is refused', async () => {
     const { add, world } = table();
     for (const id of ['reed-moan', 'reed-sigh'])
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'condition', pack_entry_id: id, name: id, data: { id, name: id, replaces: [' reed-wraith '] } });
