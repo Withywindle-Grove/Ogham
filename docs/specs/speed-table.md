@@ -1,13 +1,13 @@
 ---
-status: written 2026-12-12 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (spd-0 to spd-5) or is technical (Claude's). Test seams: see Further Notes, "Seams".
+status: written 2026-12-12 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (spd-0 to spd-5) or is technical (Claude's). Test seams agreed by Francis on 2026-12-12 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #1198 to #1205 made 2026-12-12 from `/to-tickets` (Francis, "File them").
 loop: fast at the table (the speed loop of 12 Dec 2026; one spec)
 parent: #1196
 rulings: docs/design/rulings/speed-table-a-2026-12-12.md (spd-0 to spd-5). Earlier rulings read with them: dc-1 to dc-5 (docs/design/rulings/device-copy-a-2026-12-09.md); pst-1 to pst-14 (docs/design/rulings/perf-states-a-2026-12-06.md); pa-1 to pa-4 and pa-9 (docs/design/rulings/performance-architecture-2026-12-06.md)
 intents: docs/intents/speed-table-2026-12-12.md; findings and measures in grimoire-notes scratch/speed-next/plan-2026-12-12.md and scratch/speed-check/report-2026-12-12.md
 mockups: december/90-speed-table-sitting-a.html, approved 2026-12-12 (Francis the tablet and PC, "Approved"; Claude the phone); december/71-perf-states-sitting-a.html, approved 2026-12-06 (every slow, refused, waiting and emptied state)
 depends on: the GM's doubled reads fix (stage 0a, its own thread and ticket, outside this spec) before ST3's counts are set; #886 (device copy DC2) stands alone
-order: ST1 and ST2 now; ST3 now (its migration on Home One); ST4 after ST3; ST5 now; ST6 after ST3 is merged (spd-5)
-migrations: ST3 (the GM's Scene read function) and ST6 (the push trigger and the channel policies); ST2 only if its ticket finds one is needed. Each runs on Home One, never in a cloud thread
+order: ST1 #1198 after #1194 (the doubled reads fix); ST2 #1199 now; ST3a #1200 now (migration, Home One); ST3b #1202 after #1200; ST3c #1203 after #1202 (same file); ST4 #1204 after #1202; ST5 #1201 now; ST6 #1205 after #1203 (spd-5; migration, Home One)
+migrations: ST3a #1200 (the GM's Scene read function) and ST6 #1205 (the push trigger and the channel policies); ST2 only if its ticket finds one is needed. Each runs on Home One, never in a cloud thread
 ---
 
 # Spec: fast at the table
