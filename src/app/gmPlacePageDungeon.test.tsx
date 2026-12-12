@@ -225,6 +225,22 @@ describe('the GM’s place page in a dungeon', () => {
     expect(await within(card()).findByText('None here')).toBeTruthy();
   });
 
+  // Purpose (82-1; Francis, sitting C of PR 973, 12 Dec): in a dungeon the rules button reads "Area Rules", as the frame
+  // writes it; elsewhere it keeps "Rules".
+  it('names the rules button Area Rules in a dungeon, and Rules elsewhere', async () => {
+    const t = await table({ playerView: { text: ROOM_WORDS } });
+    page(t);
+    expect(await within(card()).findByRole('button', { name: 'Area Rules' })).toBeTruthy(); // words: names
+    expect(within(card()).queryByRole('button', { name: 'Rules' })).toBeNull();
+    cleanup();
+    world = createFakeDb();
+    forgetCampaignSetting();
+    forgetPackPlaces();
+    const plain = await table({ playerView: { text: ROOM_WORDS } });
+    page(plain, { dungeon: null });
+    expect(await within(card()).findByRole('button', { name: 'Rules' })).toBeTruthy();
+  });
+
   // Purpose: outside a dungeon the page is as it was: no turn tiles, no Player Actions, no From the book.
   it('draws none of the dungeon’s tiles outside a dungeon', async () => {
     const t = await table({ playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
