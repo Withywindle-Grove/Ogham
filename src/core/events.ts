@@ -1488,6 +1488,8 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     }
     case 'check.record': {
       const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? after;
+      // A trap's answer on entering (DT5, #951): its result keyed "trap:", said as the card says it.
+      if (String(made.check_key ?? '').startsWith('trap:')) return by(`recorded ${String(made.name ?? 'a trap')}: ${made.outcome === 'hit' ? 'sprung' : 'not sprung'}`);
       return by(`recorded ${String(made.name ?? 'a check')}: ${made.outcome === 'hit' ? 'a hit' : 'a miss'}`);
     }
     case 'check.again': {

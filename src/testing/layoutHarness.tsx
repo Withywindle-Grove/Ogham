@@ -3428,7 +3428,17 @@ const turnTile = new URLSearchParams(window.location.search).get('turnTile');
 const playerTurn = new URLSearchParams(window.location.search).get('playerTurn');
 const gmTurn = new URLSearchParams(window.location.search).get('gmTurn');
 const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
-if (hiddenHere) {
+const trap = new URLSearchParams(window.location.search).get('trap');
+if (trap) {
+  // The trap card (DT5, #951): the GM's place page asks it on entering a place with a trap the pack gives a chance.
+  const { TrapLayoutPage } = await import('../gallery/TrapSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <TrapLayoutPage state={trap} />
+    </StrictMode>,
+  );
+} else if (hiddenHere) {
   // The GM's Hidden here (DT3, #949): its pop-up and the button; the GM's place page in a dungeon (#952) places them.
   const { HiddenHereLayoutPage } = await import('../gallery/HiddenHereSpecimens.tsx');
   await import('../gallery/Gallery.css');
