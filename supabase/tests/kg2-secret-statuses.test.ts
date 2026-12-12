@@ -450,7 +450,7 @@ describe('Push on names a condition the setting knows (Francis, sitting C, 12 De
 
   // Purpose: Push on with a condition id the campaign's setting rules don't hold is refused, and puts nothing on the
   // character, as putting a status on from the conditions is.
-  it.fails('a Push on whose condition matches nothing is refused, and nothing is put on', async () => {
+  it('a Push on whose condition matches nothing is refused, and nothing is put on', async () => {
     const refused = await pushed({ name: 'Reed fever', condition: { ...asCondition(SOAKED), id: 'reed-fever', name: 'Reed fever' }, timer: null, secret: false });
     expect(refused.ok).toBe(false);
     expect(must(await world.admin.from('character_statuses').select('id').eq('campaign_id', campaignId).eq('name', 'Reed fever'))).toEqual([]);
@@ -532,25 +532,25 @@ describe('a patch naming a secret condition by an old id is the GM’s (review o
     must(await person.db.from('library_entries').select('kind, data').eq('pack_id', packId).eq('kind', 'patch')).map((e) => JSON.stringify(e.data));
 
   beforeAll(async () => {
+    const conditions = [
+      { ...FEN_LURE, notes: 'Must follow the marsh lights until dawn' },
+      NAMELESS,
+      { ...SOAKED, notes: 'Wet to the bone' },
+      { ...BOG_CHILL, replaces: ['bog-cold', 'reed-itch', 'marsh-ague'] },
+      REED_ITCH,
+      FEN_SHADE,
+    ];
+    // The conditions come first, in an update of their own: an update's players' line is worked out against the
+    // entries the pack already has, so a patch arriving with its secret condition in one update is another case
+    // (Bog chill left the pack at version 2).
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packFile('4', conditions, PATCHES.slice(0, 1)) }));
     seen = must(await world.admin.from('events').select('seq').eq('campaign_id', campaignId).order('seq', { ascending: false }).limit(1).single()).seq as number;
-    const v4 = packFile(
-      '4',
-      [
-        { ...FEN_LURE, notes: 'Must follow the marsh lights until dawn' },
-        NAMELESS,
-        { ...SOAKED, notes: 'Wet to the bone' },
-        { ...BOG_CHILL, replaces: ['bog-cold', 'reed-itch', 'marsh-ague'] },
-        REED_ITCH,
-        FEN_SHADE,
-      ],
-      PATCHES,
-    );
-    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: v4 }));
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packFile('5', conditions, PATCHES) }));
   }, 120_000);
 
   // Purpose: a patch that changes only a secret condition's symbol and names it by its old id (one its `replaces`
   // lists) reaches no player, by a read or the update's line, and so carries no id to a player; the GM's line names it.
-  it.fails('a symbol-only patch naming a secret condition by its old id reaches no player; the GM’s line names it', async () => {
+  it('a symbol-only patch naming a secret condition by its old id reaches no player; the GM’s line names it', async () => {
     for (const { who, person } of players()) {
       const entries = must(await person.db.from('library_entries').select('pack_entry_id, data').eq('pack_id', packId));
       const library = must(await person.db.rpc('campaign_library', { campaign: campaignId }));
