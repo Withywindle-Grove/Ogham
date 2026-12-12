@@ -32,6 +32,8 @@ let sam = '';
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
 /** How the store's read functions answer from now on: as the database does, never, with no answer, or refused. */
 let reads: 'live' | 'hold' | 'none' | 'refuse' = 'live';
+/** The Pack's own read gets no answer, whatever `reads` says (it is read at the open, SB-4). */
+let packNone = false;
 /** The reads held (`hold`), each sent on as the database answers it when released. */
 let held: (() => void)[] = [];
 const release = () =>
@@ -54,10 +56,11 @@ beforeEach(() => {
   const wren = world.addCharacter(campaign, 'Wren Sluicewright', { ownerId: sam });
   world.addMember(campaign, sam, 'player', wren);
   reads = 'live';
+  packNone = false;
   held = [];
   const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
   vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
-    const mode = STORE_READS.has(name) ? reads : 'live';
+    const mode = packNone && name === 'pack_for_players' ? 'none' : STORE_READS.has(name) ? reads : 'live';
     if (mode === 'hold') return new Promise((done) => held.push(() => done(rpc(name, args))));
     if (mode === 'none') return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
     if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
@@ -160,8 +163,10 @@ describe('page 71’s states on the campaign store (P8)', () => {
 
   // Purpose 3: nothing read yet, the line alone (D2).
   it('shows the line alone on the Pack with nothing read yet', async () => {
+    // The Pack's own read has never answered on this device: not at the open, where it is read ahead (SB-4), nor when
+    // the Pack is shown.
+    packNone = true;
     const user = await open();
-    // The Pack's own read has never answered on this device.
     reads = 'none';
     await user.click(tab(/^Pack\b/));
     expect(await screen.findByText('The server didn’t answer.')).toBeTruthy();

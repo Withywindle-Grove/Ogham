@@ -9,6 +9,7 @@
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
@@ -270,8 +271,8 @@ export function PartyGroups({
   // A refresh that failed after a good read (piece E, TC1): the GM's page keeps what it had, with Try again.
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [version, setVersion] = useState(0);
-  // The GM's group in focus (this device's).
-  const [focus, setFocus] = useState(1);
+  // The GM's group in focus (this device's); back to the first when the tab hides (useTabState; the review of PR 906).
+  const [focus, setFocus] = useTabState(1);
   const [splitting, setSplitting] = useState(false);
   const [joining, setJoining] = useState(false);
   const [busy, setBusy] = useState(false);
