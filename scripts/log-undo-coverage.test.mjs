@@ -51,7 +51,7 @@ describe('uncoveredCommands', () => {
     expect(uncoveredCommands({ names: ['lantern.light', 'bog.cross'], identifiers, testFiles })).toEqual(['bog.cross', 'lantern.light']);
   });
 
-  it.fails('a plain word used as a field or property, not as the command, does not cover it (the #1200 case)', () => {
+  it('a plain word used as a field or property, not as the command, does not cover it (the #1200 case)', () => {
     const ids = new Map([['inventory.recharge', new Set(['recharge'])]]);
     const testFiles = [
       { path: 'a.test.ts', text: "await as(gm, undoChange, {});\nconst item = { recharge: { every: 1 } };\nexpect(line.item_data.recharge).toBeDefined();" },
