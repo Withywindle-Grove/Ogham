@@ -10,6 +10,11 @@
 //      answer.", and Try again reads again and the line goes.
 //   4. Page 71's 1 s threshold on the GM's Scene: a read out under a second shows nothing; over it, "Catching up…"
 //      stands in the top row until the answer.
+//   5. After the GM's Next turn, the card's, the checks' and the encounter's own reads are gone (ST3b, #1202): the
+//      undone dismissals, the place's visit, place and switches, the requests, the pins, the waiting cards, their hits
+//      and places, and the reveals. They come from the one scene_for_gm read.
+//   6. After an encounter tap (Start encounter, then the surprise answered), the same: one scene_for_gm read, none of
+//      those reads; and the card's waiting encounter shows from the slice.
 // Set start time's facts from the slice are checked by sceneTime.test.tsx ("the GM's date line offers the start
 // time…"), and the town switches by townSwitches.test.tsx, both on the slice since this ticket.
 // The live channels are given as the real database serves them (docs/health/fakedb-drift.md): the tick table's line
@@ -25,6 +30,9 @@ import { Root } from './App.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { SceneTime } from './SceneTime.tsx';
+import { SceneWaitingProvider, useWaitingPanel } from './sceneWaiting.tsx';
+import { WaitingPanel } from './WaitingForYou.tsx';
+import { openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -139,6 +147,22 @@ async function gmScene() {
 // loadScene's six reads: after this ticket sent once each per change, by the weather's hook (useWeather).
 const SCENE_READS = ['from:campaign_clocks:*', 'from:sessions:*', 'from:expeditions:*', 'from:campaigns:season_not_now_at, mode', 'from:sessions:started_at, number', 'from:expeditions:mode'];
 
+// The own reads of the card, the checks and the encounter (ST3b, #1202): loadUndoneDismissals, readPlaceRulesNow's
+// three, loadRequests, loadTablePins, loadWaitingEncounters with its hits, loadMetEncounters with its places, and
+// loadCheckReveals. Each read from the slice now. readPlaceRulesNow's first read (the visits) is the same as
+// loadRegionNow's (Where?, #1203's), so its next two stand for it.
+const CARD_READS = [
+  'from:check_dismissals:id, undone',
+  'from:places:pack_id, pack_entry_id',
+  'from:place_rule_switches:pack_id, entry_id, rule_id, which, value',
+  'from:requests:id, campaign_id, expedition_id, group_number, requester_id, actor_id, kind, direction, text, cost_text, prompt, entry, status, answer_kind, answer, answered_at, reply, created_at, version',
+  'rpc:table_pins_now',
+  'from:waiting_encounters:*',
+  'from:check_results:*',
+  'from:places:id, name, pack_key',
+  'from:check_reveals:*',
+];
+
 describe("the GM's Scene reads its band and clock from one read (ST3a, #1200)", () => {
   // Purpose 1.
   it("after the GM's Next turn, reads scene_for_gm once, and the band's own reads are gone", async () => {
@@ -156,6 +180,19 @@ describe("the GM's Scene reads its band and clock from one read (ST3a, #1200)", 
     // and the weather's loadScene. Before this ticket, a fourth: the band's own loadScene.
     expect(reads('from:campaign_clocks:*')).toBe(3);
     for (const read of SCENE_READS.slice(1)) expect({ read, reads: reads(read) }).toEqual({ read, reads: 1 });
+  });
+
+  // Purpose 5.
+  it("after the GM's Next turn, reads none of the card's, the checks' and the encounter's own reads (ST3b, #1202)", async () => {
+    const user = await gmScene();
+    await screen.findByRole('button', { name: 'Next turn' });
+    await settle();
+    const reads = countReads();
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await settle();
+    expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
+    expect(reads('rpc:scene_for_gm')).toBe(1);
+    expect(CARD_READS.map((read) => ({ read, reads: reads(read) }))).toEqual(CARD_READS.map((read) => ({ read, reads: 0 })));
   });
 
   // Purpose 2.
@@ -228,3 +265,73 @@ describe("page 71's states on the GM's Scene (ST3a, #1200)", () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /Catching up/ })).toBeNull());
   });
 });
+
+describe("the GM's encounter card reads from his Scene's slice (ST3b, #1202)", () => {
+  /** A creeping mode, a table whose row names the bog lurker, and one card waiting on the expedition under way. */
+  async function encounterWaiting() {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    world.addMember(campaign, sam, 'player', wren);
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+    const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    entry('rulesSet', 'fen-rules', 'Fen rules', {
+      exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, distanceRoll: '1d8 * 10', procedure: [], checks: [], movement: {} }] },
+    });
+    entry('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A grey shape under the duckweed.', shortName: 'Lurkers' });
+    entry('table', 'harbour', 'Encounters in the harbour', {
+      die: 'd20',
+      rows: [{ min: 1, max: 20, result: 'Bog lurkers rise from the weed', statBlockId: 'bog-lurker' }],
+    });
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
+    world.signInAs(gm);
+    await world.db.rpc('start_session', { campaign });
+    const started = await world.db.rpc('start_expedition', { campaign, mode_id: 'creep' });
+    const expedition = (started.data as { id: string }).id;
+    world.tables.check_results.push({
+      id: 'check-lurkers', campaign_id: campaign, expedition_id: expedition, check_key: 'place:harbour:lurkers', name: 'Encounter check', source: 'place', outcome: 'hit', at_seconds: 0, modifiers: [], note: null,
+      table_id: 'harbour', roll: '1–20', row_text: 'Encounters in the harbour: Bog lurkers rise from the weed', secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: '2026-12-05T10:00:00Z',
+    });
+    world.tables.waiting_encounters.push({ id: 'waiting-lurkers', campaign_id: campaign, expedition_id: expedition, check_result_id: 'check-lurkers', watch: null, state: 'waiting', started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-12-05T10:00:00Z' });
+    realChannels(campaign);
+    const me = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
+    render(
+      <ToastHost>
+        <CampaignLog db={world.db} user={me} campaignId={campaign}>
+          <SceneWaitingProvider>
+            <SceneTime db={world.db} user={me} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
+            <WaitingHost />
+          </SceneWaitingProvider>
+        </CampaignLog>
+      </ToastHost>,
+    );
+    return userEvent.setup();
+  }
+
+  // Purpose 6.
+  it('after an encounter tap, reads scene_for_gm once and none of the card’s own reads', async () => {
+    const user = await encounterWaiting();
+    await screen.findByRole('region', { name: 'Waiting for you' });
+    await waitFor(() => expect(waitingTitles()).toContain('Bog lurkers rise from the weed'), { timeout: 3000 });
+    await openWaiting(user, 'Bog lurkers rise from the weed');
+    await settle();
+    const card = within(document.querySelector<HTMLElement>('.waiting-encounter')!);
+    await user.click(await card.findByRole('button', { name: 'Start encounter' }));
+    const sheet = await screen.findByRole('dialog', { name: /1 of \d/ });
+    const reads = countReads();
+    await user.click(within(sheet).getByRole('button', { name: 'Lurkers' }));
+    await screen.findByRole('dialog', { name: /2 of \d/ });
+    await settle();
+    expect(world.tables.events.some((e) => e.type === 'encounter.surprise')).toBe(true);
+    expect(reads('rpc:scene_for_gm')).toBe(1);
+    expect(CARD_READS.map((read) => ({ read, reads: reads(read) }))).toEqual(CARD_READS.map((read) => ({ read, reads: 0 })));
+  });
+});
+
+/** "Waiting for you", hosted as on the place page. */
+function WaitingHost() {
+  const hosting = useWaitingPanel()?.hosting;
+  return <section aria-label="The page">{hosting && <WaitingPanel />}</section>;
+}

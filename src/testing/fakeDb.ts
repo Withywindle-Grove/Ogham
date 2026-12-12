@@ -5662,6 +5662,48 @@ export function createFakeDb(): FakeWorld {
   // rights, refused to anyone but the campaign's GM. The parts the client reads so far (the band and the clock): the
   // time part, as the players' read sends it, and the clock-moved facts (play.ts's CLOCK_MOVES). The tick is the count
   // of the campaign's log lines, as the players' read's.
+  // scene_for_gm's parts for the card, the checks and the encounter (ST3b, #1202; …_st3a_1200_scene_for_gm.sql): the
+  // newest expedition's visits and their places, the switches, the requests (newest 200), the pins now, the cards
+  // waiting on the open expedition with their hits and places, the reveals that stand, and the dismissals undone.
+  const gmCardParts = (campaign: unknown): Row => {
+    const mine = <T extends Row>(rows: T[]) => rows.filter((r) => r.campaign_id === campaign);
+    const newest = mine(tables.expeditions as Row[])
+      .filter((e) => !e.undone)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+    const open = mine(tables.expeditions as Row[]).find((e) => !e.undone && e.ended_at == null);
+    const visits = mine(tables.group_places as Row[])
+      .filter((g) => newest && g.expedition_id === newest.id && !g.undone && !g.moved_on)
+      .sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(b.created_at).localeCompare(String(a.created_at)));
+    const waiting = mine(tables.waiting_encounters as Row[])
+      .filter((w) => open && w.expedition_id === open.id && w.state === 'waiting' && !w.undone)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const placeIds = new Set(visits.map((g) => g.place_id));
+    const metIds = new Set(waiting.filter((w) => w.check_result_id == null).map((w) => w.place_id));
+    const hitIds = new Set(waiting.map((w) => w.check_result_id));
+    return structuredClone({
+      group_places: visits,
+      places_here: mine(tables.places as Row[]).filter((p) => placeIds.has(p.id)),
+      rule_switches: mine(tables.place_rule_switches as Row[])
+        .filter((w) => !w.undone)
+        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
+        .map((w) => ({ pack_id: w.pack_id, entry_id: w.entry_id, rule_id: w.rule_id, which: w.which, value: w.value })),
+      requests: mine(tables.requests as Row[])
+        .filter((r) => !r.undone)
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+        .slice(0, 200),
+      table_pins: pinsNow(campaign),
+      waiting_encounters: waiting,
+      encounter_hits: (tables.check_results as Row[]).filter((h) => !h.undone && hitIds.has(h.id)),
+      met_places: (tables.places as Row[]).filter((p) => metIds.has(p.id)).map((p) => ({ id: p.id, name: p.name, pack_key: p.pack_key })),
+      check_reveals: mine(tables.check_reveals as Row[])
+        .filter((r) => !r.taken_back)
+        .sort((a, b) => String(b.shown_at).localeCompare(String(a.shown_at))),
+      undone_dismissals: mine(tables.check_dismissals as Row[])
+        .filter((d) => d.undone)
+        .map((d) => d.id),
+    });
+  };
+
   const sceneForGm = async ({ campaign }: Row): Promise<Result> => {
     if (!tables.members.some((m) => m.campaign_id === campaign && m.user_id === me() && m.base_role === 'gm')) return { data: { refused: true }, error: null };
     const read = async (query: PromiseLike<unknown>) => {
@@ -5693,6 +5735,8 @@ export function createFakeDb(): FakeWorld {
               expedition: tables.expeditions.some((e) => e.campaign_id === campaign && !e.undone),
               move: tables.events.some((e) => e.campaign_id === campaign && moves.includes(String(e.type)) && !reverted.has(e.id)),
             },
+            // The card, the checks and the encounter (ST3b, #1202), as the SQL's parts send them.
+            ...gmCardParts(campaign),
           },
         },
         error: null,
