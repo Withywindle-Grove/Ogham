@@ -18,7 +18,9 @@
 //     starts with every part hidden.
 //   - A secret name with no name for players is refused, never shown as the truth.
 //   - A condition with no secret part is put on exactly as before.
-//   - Push on refuses a condition id the setting doesn't hold, and puts a known one on as putting it on does.
+//   - Push on puts a condition id the setting doesn't hold on by its name alone, with no condition id (Francis, 12 Dec:
+//     "add it by name"); a known one, or a secret one by an old id, goes on as putting it on does; an old id two
+//     conditions claim is refused (driver's rule, 12 Dec).
 //   - A patch naming a secret condition by an old id (its `replaces`) is the GM's; an id a plain condition still has,
 //     or an old id two conditions claim, leaves a patch the players'.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -445,15 +447,24 @@ describe('a condition named by an old id, or by one that matches nothing (review
   });
 });
 
-describe('Push on names a condition the setting knows (Francis, sitting C, 12 Dec)', () => {
+describe('Push on and a condition the setting may not know (Francis, 12 Dec: add it by name)', () => {
   const pushed = (status: NewStatus, who: CharacterRef = ash) => as(world.gm, pushOn, { target: { campaignId, characters: [who], secret: false }, status });
 
-  // Purpose: Push on with a condition id the campaign's setting rules don't hold is refused, and puts nothing on the
-  // character, as putting a status on from the conditions is.
-  it('a Push on whose condition matches nothing is refused, and nothing is put on', async () => {
-    const refused = await pushed({ name: 'Reed fever', condition: { ...asCondition(SOAKED), id: 'reed-fever', name: 'Reed fever' }, timer: null, secret: false });
-    expect(refused.ok).toBe(false);
-    expect(must(await world.admin.from('character_statuses').select('id').eq('campaign_id', campaignId).eq('name', 'Reed fever'))).toEqual([]);
+  // Purpose: Push on with a condition id the campaign's setting rules don't hold (not by its id, not through a
+  // `replaces`) is not refused: the status goes on by its name alone, with no condition id and nothing in the GM's table.
+  it('a Push on whose condition matches nothing puts the status on by its name, with no condition id', async () => {
+    const [made] = await ok(pushed({ name: 'Reed fever', condition: { ...asCondition(SOAKED), id: 'reed-fever', name: 'Reed fever' }, timer: null, secret: false }));
+    expect(made).toMatchObject({ name: 'Reed fever', conditionId: null, source: 'rest' });
+    expect(must(await world.admin.from('character_statuses').select('condition_id').eq('id', made!.id))).toEqual([{ condition_id: null }]);
+    expect(must(await world.admin.from('status_hidden_parts').select('id').eq('id', made!.id))).toEqual([]);
+  });
+
+  // Purpose: Push on naming a secret condition by an old id (one its `replaces` lists) still puts it on as the secret
+  // it now is: the name players see on the row, no id, the truth in the GM's table.
+  it('a Push on naming a secret condition by its old id is still put on as the secret it is', async () => {
+    const [made] = await ok(pushed({ name: 'Bog chill', condition: { ...asCondition(BOG_CHILL), id: 'bog-cold' }, timer: null, secret: false }, wren));
+    expect(made).toMatchObject({ name: 'Shivering', conditionId: null, source: 'rest' });
+    expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'bog-chill', name: 'Bog chill', players_name: 'Shivering' });
   });
 
   // Purpose: Push on of a condition the setting holds still works: a plain one with its id on the row, a secret one as
@@ -572,5 +583,34 @@ describe('a patch naming a secret condition by an old id is the GM’s (review o
   // and stays the players'.
   it('a patch naming an old id two secret conditions both claim finds neither, and stays the players’', async () => {
     for (const { who, person } of players()) expect((await playersPatches(person)).some((p) => p.includes('"marsh-ague"')), who).toBe(true);
+  });
+
+  const pushOnBy = (id: string, name: string) =>
+    as(world.gm, pushOn, { target: { campaignId, characters: [ash], secret: false }, status: { name, condition: { ...asCondition(SOAKED), id, name }, timer: null, secret: false } });
+  const named = async (name: string) => must(await world.admin.from('character_statuses').select('id').eq('campaign_id', campaignId).eq('name', name));
+
+  // Purpose (driver's rule, 12 Dec: a GM-only fact never reaches a player): Push on naming an old id two secret
+  // conditions both claim is refused, and nothing is put on; by name is only for an id nothing in the setting claims.
+  it('a Push on naming an old id two secret conditions both claim is refused, and nothing is put on', async () => {
+    expect((await pushOnBy('marsh-ague', 'Marsh ague')).ok).toBe(false);
+    expect(await named('Marsh ague')).toEqual([]);
+  });
+
+  // Purpose (as above): an old id one secret and one plain condition both claim is refused too, and nothing is put on.
+  it('a Push on naming an old id a secret and a plain condition both claim is refused, and nothing is put on', async () => {
+    // Reed wrack, a plain condition, now claims Bog chill's old id too.
+    const REED_WRACK = { id: 'reed-wrack', name: 'Reed wrack', replaces: ['bog-cold'] };
+    const conditions = [
+      { ...FEN_LURE, notes: 'Must follow the marsh lights until dawn' },
+      NAMELESS,
+      { ...SOAKED, notes: 'Wet to the bone' },
+      { ...BOG_CHILL, replaces: ['bog-cold', 'reed-itch', 'marsh-ague'] },
+      REED_ITCH,
+      FEN_SHADE,
+      REED_WRACK,
+    ];
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packFile('6', conditions, PATCHES) }));
+    expect((await pushOnBy('bog-cold', 'Bog cold')).ok).toBe(false);
+    expect(await named('Bog cold')).toEqual([]);
   });
 });
