@@ -6,7 +6,7 @@
 // its end keeps how long it took; a full rest gives back the ability uses that come back on a rest or a day.
 // Each command is an intent with a request id, and names the copy it was made from, so two devices can't
 // overwrite each other (supabase/migrations/…_m5_clock.sql). Every one undoes from the log.
-import { defineCommand, failed, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { DEFAULT_TIME } from '../../core/campaignSettings.ts';
 import { taggedDb } from '../../core/eventTags.ts';
@@ -543,7 +543,8 @@ export function shownAgainWords(count: number): string {
  */
 export const startExpedition = defineCommand({
   name: 'expedition.start',
-  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
+  // `who` (STL3, SM2): the characters taken; the others stay in their settlement. Absent: everyone in play goes.
+  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; who?: readonly string[] | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
@@ -554,7 +555,9 @@ export const startExpedition = defineCommand({
     const placeId = made ? made.value.id : input.placeId;
     // With a place id (M8b slice 0: a place picked from a pack, which may share its name with another), that place.
     const started = await rpcRow(
-      placeId
+      input.who
+        ? db.rpc('start_expedition_taking', { campaign: input.campaignId, mode_id: input.mode, who: [...input.who], ...(placeId ? { place: placeId } : place ? { place_name: place } : {}) })
+        : placeId
         ? db.rpc('start_expedition_at', { campaign: input.campaignId, mode_id: input.mode, place: placeId })
         : db.rpc('start_expedition', { campaign: input.campaignId, mode_id: input.mode, ...(place ? { place_name: place } : {}) }),
       toExpedition,
@@ -595,6 +598,63 @@ export const endExpedition = defineCommand({
   wrote: (_input, ended: Expedition) => expeditionRow(ended),
   run: (db, _user, input) => rpcRow(db.rpc('end_expedition', { expedition: input.expedition.id, seen_version: input.expedition.version }), toExpedition),
 });
+
+/**
+ * End expedition at a place (STL3, SM2; ts-5): the GM's. The place picked (`placeId`) or a typed name (`place`, made
+ * when new: "Other"), the transit time (0: the travel skipped) and Asynchronous (off unless set, ts-7). In one request
+ * the database moves the clock by the transit time, ends the expedition, puts each character who went into that
+ * settlement and sets Asynchronous: one line, one Undo.
+ */
+export const endExpeditionAt = defineCommand({
+  name: 'expedition.endAt',
+  target: (input: { campaignId: string; expedition: Expedition; placeId?: string | null; place?: string | null; transitSeconds: number; asynchronous?: boolean }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  wrote: (_input, ended: Expedition) => expeditionRow(ended),
+  run: (db, _user, input) => {
+    const place = input.place?.trim() ?? '';
+    return rpcRow(
+      db.rpc('end_expedition_at', {
+        expedition: input.expedition.id,
+        ...(input.placeId ? { place: input.placeId } : place ? { place_name: place } : {}),
+        transit_seconds: Math.max(0, Math.floor(input.transitSeconds)),
+        asynchronous_on: input.asynchronous === true,
+        seen_version: input.expedition.version,
+      }),
+      toExpedition,
+    );
+  },
+});
+
+/** Asynchronous (STL3, SM2; ts-7, ts-45): the GM's toggle, kept with the campaign. Its own Simple line, with Undo. */
+export const setAsynchronous = defineCommand({
+  name: 'settlement.asynchronous',
+  target: (input: { campaignId: string; on: boolean }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
+  run: async (db, _user, input) => fromWrite(await db.from('campaigns').update({ asynchronous: input.on }).eq('id', input.campaignId).select('id')),
+});
+
+/** Where each character of the campaign is (STL3, SM2; ts-14), as every member reads it (public.campaign_whereabouts). */
+export interface Whereabouts {
+  actorId: string;
+  placeId: string;
+  placeName: string;
+  spot: string | null;
+  arrivedSeconds: number;
+}
+
+/** Where each character is; null when it can't be read. */
+export async function loadWhereabouts(db: Db, campaignId: string): Promise<Whereabouts[] | null> {
+  const { data, error } = await db.rpc('campaign_whereabouts', { campaign: campaignId });
+  if (error) return null;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    actorId: String(r.actor_id),
+    placeId: String(r.place_id),
+    placeName: String(r.place_name ?? ''),
+    spot: typeof r.spot === 'string' ? r.spot : null,
+    arrivedSeconds: Number(r.arrived_seconds ?? 0),
+  }));
+}
 
 /** Full rest (D23), a one-tap line in the end summary: the named ability uses come back for each character who went. */
 export const fullRest = defineCommand({
@@ -867,7 +927,7 @@ export const setStartTime = defineCommand({
   },
 });
 
-export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
+export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, endExpeditionAt, setAsynchronous, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
 
 // Reading the time ---------------------------------------------------------------------------------------------------
 

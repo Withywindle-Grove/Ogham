@@ -742,6 +742,7 @@ export type Database = {
       campaigns: {
         Row: {
           active_night: boolean
+          asynchronous: boolean
           adventure_mode: string
           created_at: string
           created_by: string | null
@@ -757,6 +758,7 @@ export type Database = {
         }
         Insert: {
           active_night?: boolean
+          asynchronous?: boolean
           adventure_mode?: string
           created_at?: string
           created_by?: string | null
@@ -772,6 +774,7 @@ export type Database = {
         }
         Update: {
           active_night?: boolean
+          asynchronous?: boolean
           adventure_mode?: string
           created_at?: string
           created_by?: string | null
@@ -1219,6 +1222,90 @@ export type Database = {
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_settlements: {
+        Row: {
+          actor_id: string
+          arrived_seconds: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          expedition_id: string | null
+          id: string
+          left_by: string | null
+          place_id: string
+          spot: string | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_id: string
+          arrived_seconds: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          expedition_id?: string | null
+          id?: string
+          left_by?: string | null
+          place_id: string
+          spot?: string | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_id?: string
+          arrived_seconds?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          expedition_id?: string | null
+          id?: string
+          left_by?: string | null
+          place_id?: string
+          spot?: string | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_settlements_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_settlements_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_settlements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_settlements_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_settlements_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
             referencedColumns: ["id"]
           },
         ]
@@ -6107,6 +6194,16 @@ export type Database = {
               ways: Json
             }[]
           }
+      campaign_whereabouts: {
+        Args: { campaign: string }
+        Returns: {
+          actor_id: string
+          arrived_seconds: number
+          place_id: string
+          place_name: string
+          spot: string
+        }[]
+      }
       cancel_invitation: { Args: { invitation: string }; Returns: undefined }
       cast_spell: {
         Args: {
@@ -6505,6 +6602,40 @@ export type Database = {
       end_downtime: { Args: { campaign: string }; Returns: string }
       end_expedition: {
         Args: { expedition: string; seen_version?: number }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          ended_at: number | null
+          ended_safe: boolean | null
+          id: string
+          mode: string
+          safe_paths: boolean
+          session_id: string | null
+          started_at: number
+          started_by: string | null
+          steps_from: number | null
+          summary: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+          who_went: string[]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      end_expedition_at: {
+        Args: {
+          asynchronous_on?: boolean
+          expedition: string
+          place?: string
+          place_name?: string
+          seen_version?: number
+          transit_seconds?: number
+        }
         Returns: {
           campaign_id: string
           created_at: string
@@ -8723,6 +8854,39 @@ export type Database = {
       }
       start_expedition_at: {
         Args: { campaign: string; mode_id: string; place: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          ended_at: number | null
+          ended_safe: boolean | null
+          id: string
+          mode: string
+          safe_paths: boolean
+          session_id: string | null
+          started_at: number
+          started_by: string | null
+          steps_from: number | null
+          summary: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+          who_went: string[]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      start_expedition_taking: {
+        Args: {
+          campaign: string
+          mode_id: string
+          place?: string
+          place_name?: string
+          who: string[]
+        }
         Returns: {
           campaign_id: string
           created_at: string

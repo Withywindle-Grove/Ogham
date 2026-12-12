@@ -140,6 +140,13 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('expedition.start', 'expeditions', 'expedition-1', null, { who_went: ['actor-wren', 'actor-moss'] })),
   row('expedition.end', sam, 'Priya ended the expedition after 4 hours.',
     event('expedition.end', 'expeditions', 'expedition-1', { ended_at: null }, { ended_at: '2026-12-11T23:00:00Z', summary: { seconds: 14400 } })),
+  // STL3 (#1141): End expedition at a place; its arrivals are the characters' settlement rows.
+  row('expedition.endAt', sam, 'Priya ended the expedition at Fenwick after 4 hours (2 characters arrived).',
+    event('expedition.endAt', 'expeditions', 'expedition-1', { ended_at: null }, { ended_at: 14400, summary: { seconds: 14400 } }),
+    event('expedition.endAt', 'character_settlements', 'settled-wren', null, { actor_id: 'actor-wren', place_id: 'place-fenwick' }),
+    event('expedition.endAt', 'character_settlements', 'settled-moss', null, { actor_id: 'actor-moss', place_id: 'place-fenwick' })),
+  row('settlement.asynchronous', priya, 'You switched Asynchronous on.',
+    event('settlement.asynchronous', 'campaigns', 'campaign-1', { asynchronous: false }, { asynchronous: true })),
   row('downtime.start', priya, 'You started downtime with a full rest.',
     event('downtime.start', 'campaign_clocks', 'clock-1', { mode: 'adventure' }, { mode: 'downtime' })),
   row('downtime.end', sam, 'Priya ended downtime.',

@@ -1431,6 +1431,23 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       const safe = change?.targetId && !undone && names.safeEnds?.has(change.targetId) ? ' in a safe place' : '';
       return typeof summary.seconds === 'number' ? by(`ended the expedition${safe} after ${timeWords(summary.seconds)}`) : by(`ended the expedition${safe}`);
     }
+    // End expedition at a place (STL3, SM2; ts-5): "ended the expedition at Mossford after 3 days (2 characters
+    // arrived)". The place's name only where the reader may read the place; the clock's move is in the same line.
+    case 'expedition.endAt': {
+      const change = entry.events.find((e) => e.targetTable === 'expeditions');
+      const ended = change?.after ?? after;
+      const summary = ended.summary && typeof ended.summary === 'object' ? (ended.summary as Record<string, unknown>) : {};
+      const arrivals = entry.events.filter((e) => e.targetTable === 'character_settlements' && e.before === null && e.after);
+      const placeId = arrivals[0]?.after?.place_id;
+      const placeName = typeof placeId === 'string' ? names.placeNames?.get(placeId) : undefined;
+      const at = placeName ? ` at ${placeName}` : '';
+      const took = typeof summary.seconds === 'number' ? ` after ${timeWords(summary.seconds)}` : '';
+      const count = arrivals.length > 0 ? ` (${arrivals.length === 1 ? '1 character' : `${arrivals.length} characters`} arrived)` : '';
+      return by(`ended the expedition${at}${took}${count}`);
+    }
+    // Asynchronous (STL3; ts-7, ts-45): the GM's toggle.
+    case 'settlement.asynchronous':
+      return by(`switched Asynchronous ${after.asynchronous === true ? 'on' : 'off'}`);
     // Start and End downtime (M5b step 6a; ST10, ST11 as split by dt-2).
     case 'downtime.start': {
       // The town switches turn off with the move into Downtime (sw-3; the database does it in the same change).
