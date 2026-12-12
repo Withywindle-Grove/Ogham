@@ -24,7 +24,8 @@ const SIZES = [
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 
-const SAY = 'Showing the last values read. Fresh ones are on the way.';
+// dc-4 (page 80, A2t): the device copy can be from last week, so the words say "last time".
+const SAY = 'Showing what this device saw last time. Fresh values are on the way.';
 
 /** Opens Wren's Player screen as Sam; `reads` answers the store's reads from the first (`live`: as the database);
  *  `flags` adds the harness's other flags (`&coin=1`: Wren's purse and the setting's coins). */
