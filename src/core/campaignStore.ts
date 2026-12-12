@@ -22,18 +22,21 @@
 //     the same object while they wait; a read that follows at once (one more after ticks) carries the second on.
 //   - A tap shown at once (P7a, #730) holds predictions and waits for a read (src/core/storeHeld.ts, commandQueue.ts).
 //
-// No disk copy in this loop (pa-3): one can be added under `answer` later with no change to a screen. The React hook is
-// src/app/useCampaignStore.ts (core never imports React).
-import { readsChanged } from './readFetch.ts';
+//   - The device copy (DC2, #886; dc-1; storeCopy.ts): each slice starts from this device's stored answer, if any (status
+//     `read`, from the copy) and reads at once; the first answer replaces it. Only answers are written to the copy.
+//
+// The React hook is src/app/useCampaignStore.ts (core never imports React).
+import { CopyKeeper } from './storeCopy.ts';
+import { listenToCampaign } from './storeTicks.ts';
 import { NOT_HELD, Predictions, ReadWaits, type HeldPrediction, type ReadAnswer, type StorePrediction } from './storeHeld.ts';
 import type { Db } from './supabase.ts';
 import { forgetTapsOf } from './tapUndo.ts';
 
-/** A read function's answer: the screen's value and the tick it was read at; 'refused' (no right); null (no answer). */
-export type StoreAnswer<T> = { value: T; tick: number } | 'refused' | null;
+/** A read's answer: the value, its tick and what the device copy keeps when not the value; 'refused'; null (none). */
+export type StoreAnswer<T> = { value: T; tick: number; kept?: unknown } | 'refused' | null;
 
-/** A screen's read function. It runs under the reader's own rights. */
-export type StoreReader<T> = (db: Db, campaignId: string) => Promise<StoreAnswer<T>>;
+/** A screen's read function, under the reader's own rights; `fromKept` makes its value again from a copy's `kept`. */
+export type StoreReader<T> = ((db: Db, campaignId: string) => Promise<StoreAnswer<T>>) & { fromKept?: (kept: unknown, campaignId: string) => T | null };
 
 /** What a screen shows of its slice. The same object until the slice changes (useSyncExternalStore's snapshot). */
 export interface ScreenState<T> {
@@ -78,6 +81,8 @@ interface Slice {
   /** The number of the newest read that answered (0: none), and the waits for a read sent after a mark (afterRead). */
   answeredSeq: number;
   afters: ReadWaits;
+  /** The content is the device copy's, not yet replaced by an answer (dc-1). */
+  fromCopy: boolean;
 }
 
 export class CampaignStore {
@@ -94,12 +99,18 @@ export class CampaignStore {
   /** Ticks heard and settling: the highest tick wanted (Infinity: any), and the timer that reads for them. */
   private settling: { upTo: number; timer: ReturnType<typeof setTimeout> } | null = null;
   private reads = 0; // reads sent, over every screen (each read's number is the count when it was sent)
+  /** The device copy of this person and campaign (dc-1). */
+  private readonly copy: CopyKeeper;
 
   // Plain fields, not parameter properties: Node's type stripping runs this file for the pack checker (via commands.ts).
   private readonly db: Db;
   private readonly campaignId: string;
-  constructor(db: Db, campaignId: string) {
+  constructor(db: Db, campaignId: string, userId = '') {
     [this.db, this.campaignId] = [db, campaignId];
+    this.copy = new CopyKeeper(userId, campaignId);
+    this.copy.load(() => {
+      for (const slice of this.slices.values()) this.startFromCopy(slice);
+    });
   }
 
   /** Shows a screen: `listener` is told each time its slice changes. Gives back the function that stops showing it. */
@@ -108,7 +119,7 @@ export class CampaignStore {
     slice.listeners.add(listener);
     this.shown += 1;
     if (this.shown === 1) this.listen();
-    if (slice.listeners.size === 1 && ((slice.state.status === 'unread' && !slice.reading) || slice.stale)) this.request(slice, Infinity);
+    if (slice.listeners.size === 1 && (((slice.state.status === 'unread' || slice.fromCopy) && !slice.reading) || slice.stale)) this.request(slice, Infinity);
     return () => {
       if (!slice.listeners.delete(listener)) return;
       if (slice.listeners.size === 0) slice.stale = true;
@@ -120,7 +131,7 @@ export class CampaignStore {
   /** Sends a slice's first read before its screen shows (SB-4): only a slice never read, with no read out or screen. */
   readAhead<T>(screen: string, reader: StoreReader<T>): void {
     const slice = this.slice(screen, reader);
-    if (slice.state.status !== 'unread' || slice.state.failed || slice.reading || slice.listeners.size > 0) return;
+    if ((slice.state.status !== 'unread' && !slice.fromCopy) || slice.state.failed || slice.reading || slice.listeners.size > 0) return;
     this.read(slice, false);
   }
 
@@ -138,8 +149,8 @@ export class CampaignStore {
   readsSent = (): number => this.reads;
   answeredSeq = (screen: string): number => this.slices.get(screen)?.answeredSeq ?? 0;
   sentSeq = (screen: string): number => this.slices.get(screen)?.afters.lastSent ?? 0;
-  /** Whether the content was kept while nothing showed it, not read again since (an answer got while shown is current). */
-  fromBefore = (screen: string): boolean => (this.slices.get(screen)?.stale ?? false) && this.snapshot(screen).status === 'read';
+  /** Whether the content was kept while nothing showed it, not read again since (an answer got while shown, or the device copy, is current: dc-1). */
+  fromBefore = (screen: string): boolean => (this.slices.get(screen)?.stale ?? false) && this.snapshot(screen).status === 'read' && !this.showsCopy(screen);
 
   /**
    * The answer of the screen's first read sent after mark `after` (default: now); `ask`: send one (else none is added).
@@ -151,6 +162,11 @@ export class CampaignStore {
     const read = slice.afters.add(options.after ?? this.reads, options.signal);
     if (options.ask && !options.signal?.aborted) this.request(slice, Infinity);
     return read;
+  }
+
+  /** Whether the screen shows the device copy, not yet replaced by an answer (dc-1). */
+  showsCopy(screen: string): boolean {
+    return this.slices.get(screen)?.fromCopy ?? false;
   }
 
   /** Whether the screen's read has been out for a second while it shows its last content (pst-3). */
@@ -187,7 +203,9 @@ export class CampaignStore {
   clear(): void {
     this.generation += 1;
     this.unsettle();
+    this.copy.clear();
     for (const slice of this.slices.values()) {
+      slice.fromCopy = false;
       slice.reading = false;
       slice.again = null;
       slice.tick = -1;
@@ -201,11 +219,22 @@ export class CampaignStore {
   private slice(screen: string, reader: StoreReader<unknown>): Slice {
     let slice = this.slices.get(screen);
     if (!slice) {
-      const made: Slice = { screen, reader, state: UNREAD, listeners: new Set(), tick: -1, reading: false, wakeRead: false, again: null, stale: false, catchingUp: false, slowTimer: null, noAnswerAt: 0, held: new Predictions(() => this.set(made)), shown: UNREAD, answeredSeq: 0, afters: new ReadWaits() };
+      const made: Slice = { screen, reader, state: UNREAD, listeners: new Set(), tick: -1, reading: false, wakeRead: false, again: null, stale: false, catchingUp: false, slowTimer: null, noAnswerAt: 0, held: new Predictions(() => this.set(made)), shown: UNREAD, answeredSeq: 0, afters: new ReadWaits(), fromCopy: false };
       slice = made;
       this.slices.set(screen, slice);
+      this.startFromCopy(slice);
     }
     return slice;
+  }
+
+  /** A slice not yet answered (nor failed) starts from its copy, if any: shown as content (dc-1). */
+  private startFromCopy(slice: Slice) {
+    const copied = this.copy.stored(slice.screen, slice.reader.fromKept);
+    if (!copied || slice.state !== UNREAD || slice.answeredSeq > 0) return;
+    slice.fromCopy = true;
+    this.set(slice, { status: 'read', value: copied, failed: false });
+    // A read already out counts its second from now, as over any last content (pst-3).
+    if (slice.reading) this.waiting(slice);
   }
 
   /** The slice's last content (unchanged by default) and what it shows, the predictions made; its screens are told of a change. */
@@ -272,8 +301,10 @@ export class CampaignStore {
         slice.reading = false;
         slice.answeredSeq = Math.max(slice.answeredSeq, seq);
         if (answer !== null && slice.listeners.size > 0) slice.stale = false;
+        if (answer !== null) slice.fromCopy = false;
         if (answer === 'refused') {
           slice.tick = -1;
+          this.copy.refused();
           this.set(slice, { status: 'refused', value: null, failed: false });
         } else if (answer === null) {
           slice.noAnswerAt = Date.now();
@@ -283,6 +314,8 @@ export class CampaignStore {
           slice.tick = answer.tick;
           slice.held.answered(seq);
           this.set(slice, { status: 'read', value: answer.value, failed: false });
+          // Only an answer, if still the slice's own state when written (never `shown`, the taps' predictions).
+          this.copy.answered(slice.screen, answer, () => slice.state.value === answer.value && !slice.fromCopy);
         }
         slice.afters.answered(seq, answer);
         const again = slice.again;
@@ -323,25 +356,11 @@ export class CampaignStore {
   }
 
   private listen() {
-    const stopTicks = this.watchTicks();
-    let stopNow = stopTicks;
-    // Coming back (A12): a paused connection heard nothing meanwhile. Listen afresh and read at once.
-    const back = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      stopNow();
-      stopNow = this.watchTicks();
+    // Coming back (A12): the ticks are listened to afresh, and every shown screen reads at once (storeTicks.ts).
+    this.stopListening = listenToCampaign(this.db, this.campaignId, (upTo) => this.ticked(upTo), () => {
       this.unsettle();
       this.changed(Infinity, true);
-    };
-    window.addEventListener('focus', back);
-    window.addEventListener('online', back);
-    document.addEventListener('visibilitychange', back);
-    this.stopListening = () => {
-      stopNow();
-      window.removeEventListener('focus', back);
-      window.removeEventListener('online', back);
-      document.removeEventListener('visibilitychange', back);
-    };
+    });
   }
 
   private quiet() {
@@ -349,24 +368,6 @@ export class CampaignStore {
     this.unsettle();
     this.stopListening?.();
     this.stopListening = null;
-  }
-
-  /** Listens on the campaign's ticks (both its own row and the person's, which share its campaign id). */
-  private watchTicks(): () => void {
-    const channel = this.db
-      .channel(`ticks-${this.campaignId}-${crypto.randomUUID()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'campaign_ticks', filter: `campaign_id=eq.${this.campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
-        // Reads sent from now on join no read already out (readFetch.ts).
-        readsChanged();
-        const row = payload?.new;
-        const personal = typeof row?.user_id === 'string';
-        const tick = typeof row?.tick === 'number' ? row.tick : Number.NaN;
-        this.ticked(personal || !Number.isFinite(tick) ? Infinity : tick);
-      })
-      .subscribe();
-    return () => {
-      void this.db.removeChannel(channel);
-    };
   }
 }
 
@@ -379,7 +380,7 @@ export function campaignStore(db: Db, userId: string, campaignId: string): Campa
   const byKey = stores.get(db) ?? new Map<string, { userId: string; store: CampaignStore }>();
   stores.set(db, byKey);
   const key = `${userId}\n${campaignId}`;
-  const found = byKey.get(key) ?? { userId, store: new CampaignStore(db, campaignId) };
+  const found = byKey.get(key) ?? { userId, store: new CampaignStore(db, campaignId, userId) };
   byKey.set(key, found);
   return found.store;
 }

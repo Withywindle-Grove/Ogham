@@ -8,12 +8,17 @@ import { readPlayerTabForPlayers, type PlayerTab } from './playerTabForPlayers.t
 import { readSceneForPlayers, type PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import { readPackForPlayers, type PackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { readGmClock, type GmClock } from '../modules/expedition/play.ts';
+import { registerStoreCopy } from '../core/storeCopy.ts';
+import { deviceCopy } from './packCache.ts';
 import { registerStorePredictions } from './storePredictions.ts';
 import { GM_CLOCK_SLICE, PACK_SLICE, PLAYER_TAB_SLICE, SCENE_SLICE } from './storeSlices.ts';
 
 // Taps shown at once (perf P7b, #730): the three commands' changes show on the store's slices from the moment a screen
 // that reads the store is in the app. Registered here, beside the store's hook, once (P7a ⚑ 1's read is built first).
 registerStorePredictions();
+// The device copy (DC2, #886; dc-1): every store made from here on starts each slice from what this device saw last
+// time, under the pack cache's owner rule. Registered before any screen can make a store, so none misses it.
+registerStoreCopy(deviceCopy);
 
 /** Other slices read beside a screen's own, ahead of their screens (SB-4): each slice's name and its one read function. */
 type ReadAhead = readonly (readonly [string, StoreReader<unknown>])[];

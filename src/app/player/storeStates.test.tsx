@@ -241,9 +241,9 @@ describe('page 71’s states on the campaign store (P8)', () => {
     // The last content shows at full strength, still there.
     expect(screen.getByRole('region', { name: 'Vitals' })).toBeTruthy();
     await user.click(pill);
-    expect(await screen.findByText('Showing the last values read. Fresh ones are on the way.')).toBeTruthy();
+    expect(await screen.findByText('Showing what this device saw last time. Fresh values are on the way.')).toBeTruthy();
     await user.click(screen.getByRole('region', { name: 'Vitals' }));
-    await waitFor(() => expect(screen.queryByText('Showing the last values read. Fresh ones are on the way.')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Showing what this device saw last time. Fresh values are on the way.')).toBeNull());
     // The fresh data comes: the pill goes.
     reads = 'live';
     await release();
