@@ -8,6 +8,8 @@
 // Anything else to a test file, or anything it can't read for sure, is blocked with the message below.
 // Except (gd-1, 2026-11-14): a test that is in no commit on the branch yet may be edited, rewritten or deleted freely,
 // and a test file in no commit yet is wholly free; the two rules above hold from the first commit that contains it.
+// And (menu put-away retro, finding 7, 2026-12-12): any edit whose result is the file's text in HEAD goes through, as
+// it only undoes uncommitted work (a .fails removed in the working folder, put back); the committed test is what stays.
 // The branch is read from the folder of the file being edited, so a helper agent's worktree uses its own branch.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { execFileSync } from 'node:child_process';
@@ -536,9 +538,16 @@ function changesOf(input, readFile) {
  * The block message, or null to let the edit through. `branchOf(filePath)` gives the branch the file is on;
  * `readFile(filePath)` gives the file's text now, null if it doesn't exist, undefined if it exists but can't be read;
  * `committedOf(filePath)` gives every version of it the branch has committed (see onlyTouchesNewTests), undefined
- * when it can't tell.
+ * when it can't tell; `headOf(filePath)` gives its text in the last commit (see headOf below).
  */
-export function decide(input, branchOf, readFile = () => null, committedOf = () => undefined, canonical = (p) => p) {
+export function decide(
+  input,
+  branchOf,
+  readFile = () => null,
+  committedOf = () => undefined,
+  canonical = (p) => p,
+  headOf = () => undefined,
+) {
   const given = input?.tool_input?.file_path;
   if (typeof given !== 'string') return null;
   const filePath = canonical(given); // In the hook: long names and real case for the folders that exist.
@@ -552,6 +561,11 @@ export function decide(input, branchOf, readFile = () => null, committedOf = () 
   }
   const blocked = `Blocked: ${given.replace(/\\/g, '/')} is a test file and this is the fix branch ${branch}.\n${MESSAGE}`;
   if (readFile(filePath) === undefined) return blocked; // There but unreadable: nothing can be checked.
+  // Menu put-away retro, finding 7: an edit whose result is the file as the last commit holds it (line ends aside)
+  // only undoes uncommitted work, such as a .fails removed in the working folder; the committed test is what stays.
+  const whole = wholeChangeOf(input, readFile);
+  const head = headOf(filePath);
+  if (whole && typeof head === 'string' && whole[1] === head.replace(/\r\n/g, '\n')) return null;
   const changes = changesOf(input, readFile);
   if (changes && changes.every(([before, after]) => isAllowedTestChange(before, after))) return null;
   if (onlyTouchesNewTests(input, readFile, committedOf(filePath))) return null;
@@ -626,6 +640,31 @@ export function committedOf(filePath, git = runGit) {
   }
 }
 
+/**
+ * The file's text in HEAD, the last commit of the repo that holds it (the path matched in any case, as committedOf
+ * does); null when HEAD holds no such file; undefined when it can't tell (no repo, no commit, the path matching more
+ * than one file, or any git step failing). `git(args, cwd)` runs git (replaceable in tests).
+ */
+export function headOf(filePath, git = runGit) {
+  const full = resolve(filePath);
+  let dir = dirname(full);
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  try {
+    git(['rev-parse', '--verify', 'HEAD'], dir);
+    const top = git(['rev-parse', '--show-toplevel'], dir).trim();
+    const path = relative(resolve(top), full).replace(/\\/g, '/');
+    if (path === '' || path.startsWith('../')) return undefined;
+    const names = git(['ls-tree', '-r', '--name-only', '--full-tree', 'HEAD'], top)
+      .split('\n')
+      .filter((name) => name !== '' && name.toLowerCase() === path.toLowerCase());
+    if (names.length === 0) return null;
+    if (names.length > 1) return undefined;
+    return git(['show', `HEAD:${names[0]}`], top);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The file's text; null when it isn't there; undefined when it is there but can't be read. */
 function readFile(filePath) {
   try {
@@ -646,7 +685,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   } catch {
     process.exit(0); // Not a tool call we understand: let it through.
   }
-  const message = decide(input, branchOf, readFile, committedOf, canonicalPath);
+  const message = decide(input, branchOf, readFile, committedOf, canonicalPath, headOf);
   if (message) {
     console.error(message);
     process.exit(2);
