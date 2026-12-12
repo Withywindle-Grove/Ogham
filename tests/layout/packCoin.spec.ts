@@ -82,7 +82,8 @@ for (const size of SIZES) {
     test(`the coin line sits ${size.name === 'phone' ? 'under the load, above the lists' : 'in the right column, under the load'}`, async ({ page }) => {
       await openPack(page);
       const line = (await coinLine(page).boundingBox())!;
-      const load = (await page.locator('.pack__load').boundingBox())!;
+      // The shown tab's (the Player tab stays drawn, hidden, with At hand's own load: SB-5).
+      const load = (await page.locator('.pack__load:visible').boundingBox())!;
       const list = (await page.locator('.pack__list').boundingBox())!;
       expect(line.y).toBeGreaterThanOrEqual(load.y + load.height - 1);
       if (size.name === 'phone') expect(line.y + line.height).toBeLessThanOrEqual(list.y + 1);

@@ -181,6 +181,7 @@ import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap, type ToastRequest } from '../ui/ToastHost.tsx';
+import { useTabRef } from '../ui/tabShown.ts';
 import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -517,18 +518,19 @@ export function SceneTime({
   const startPlace = startPlaceOf && startPlaceOf.trip === expeditionId ? startPlaceOf.place : null;
   // On the store (perf P3a): its last answer's, during an expedition only, as the players' own read below.
   const playersChecks = storeTime ? (expeditionId ? storeTime.checks : []) : shownRead.trip === expeditionId ? shownRead.checks : [];
-  // Starts empty on each mount (no expedition shown yet), so one already in play when the strip is drawn again counts.
-  const shownExpedition = useRef<string | null>(null);
+  // Starts empty on each mount (no expedition shown yet) and as a kept tab shows (useTabRef), so one already in play when
+  // the strip is drawn or shown again counts.
+  const shownExpeditionRef = useTabRef<string | null>(null);
   useEffect(() => {
-    const before = shownExpedition.current;
-    shownExpedition.current = expeditionId;
+    const before = shownExpeditionRef.current;
+    shownExpeditionRef.current = expeditionId;
     // An expedition in play after none was shown, not merely still shown as End expedition is sent.
     if (!endedLines || before !== null || expeditionId === null) return;
     setLastFresh(endedLines.lines);
     lastFreshNow.current = endedLines.lines;
     setEndedQuiet(false);
     setEndedLines(null);
-  }, [expeditionId, endedLines, setLastFresh, setEndedQuiet, setEndedLines]);
+  }, [expeditionId, endedLines, setLastFresh, setEndedQuiet, setEndedLines, shownExpeditionRef]);
   // Set start time › (B13, ruled 2026-11-01): the GM's full strip asks the log whether the clock has moved.
   const sceneClock = scene && scene !== 'error' ? scene.clock : null;
   useEffect(() => {
