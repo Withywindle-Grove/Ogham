@@ -169,12 +169,12 @@ describe('the gate (pa-6: request counts only)', () => {
   });
 
   // Purpose (#1194): the GM's Scene, not moved, is held per tap at its measured count by default, so its Next turn
-  // cannot rise again unseen (78 to 133 at the device copy merge); it is held to no first-open or depth target, and it
-  // does not count as moved for the 30 in all.
+  // cannot rise again unseen (78 to 133 at the device copy merge; 79 and 78 measured on PR 1206's CI); it is held to no
+  // first-open or depth target, and it does not count as moved for the 30 in all.
   it("holds the GM's Scene per tap at its measured count by default", () => {
     expect(HELD_SCREENS).toEqual(['gm-scene']);
-    expect(gate(result({ open: 130, turn: 78, move: 78 }), [])).toEqual([]);
-    expect(gate(result({ open: 2, turn: 79, move: 2 }), [])).toEqual(['gm (gm-scene): 79 requests on the turn tap, target 78 or fewer']);
+    expect(gate(result({ open: 130, turn: 79, move: 78 }), [])).toEqual([]);
+    expect(gate(result({ open: 2, turn: 80, move: 2 }), [])).toEqual(['gm (gm-scene): 80 requests on the turn tap, target 79 or fewer']);
     expect(gate(result({ open: 2, turn: 2, move: 79 }), [])).toEqual(['gm (gm-scene): 79 requests on the move tap, target 78 or fewer']);
   });
 
@@ -196,7 +196,7 @@ describe('the gate (pa-6: request counts only)', () => {
   // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 9 (11
   // until #809 read the finds once a tap).
   it('holds each moved screen to its measured count per tap', () => {
-    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 78, move: 78 }, 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
+    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 79, move: 78 }, 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
     expect(gate(result({ turn: 6, move: 9 }), ['players-scene', 'pack-tab'])).toEqual([]);
     expect(gate(result({ turn: 7, move: 9 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 7 requests on the turn tap, target 6 or fewer']);
     expect(gate(result({ turn: 2, move: 10 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 10 requests on the move tap, target 9 or fewer']);

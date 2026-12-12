@@ -50,8 +50,9 @@ export function onOwnWrite(listener: (requestId?: string) => void): () => void {
  * Runs a command under a new request id and calls `answered` the moment that command's answer reloads the screens: in
  * the same draw as the campaign's own reload, so the reads behind run once (#1194). A draw can come between the answer
  * and the caller's next line (a tap shown at once wakes its slice's listeners), so a count raised after the await
- * would run them all a second time. Says whether it happened: a command refused before it was sent, or one that logs
- * nothing, never answers here, and its caller reloads as before.
+ * would run them all a second time. Says whether it happened: a command refused before it was sent, one that logs
+ * nothing, or a tap the queue gave up on at its limit (its late answer reloads only the screens) never answers here,
+ * and its caller reloads as before.
  */
 export async function runAnswered<T>(run: (requestId: string) => Promise<T>, answered: () => void): Promise<{ value: T; answered: boolean }> {
   const requestId = crypto.randomUUID();

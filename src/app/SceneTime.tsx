@@ -962,7 +962,7 @@ export function SceneTime({
     if (busy.current) return null;
     busy.current = true;
     // The answer reloads the screens and this Scene in one draw (#1194); only a command that never answered (refused
-    // before it was sent) raises the counts here.
+    // before it was sent, not logged, or a tap the queue gave up on at its limit) raises the counts here.
     const { value: result, answered } = await runAnswered((requestId) => runCommand(registry, db, user, command, input, { requestId }), () => setVersion((v) => v + 1));
     busy.current = false;
     if (!answered) {
@@ -1357,10 +1357,16 @@ export function SceneTime({
     // the card never sees its day behind the clock and starts it again.
     // Only the days the groups were moved on to; a first day (a new expedition, a group split off since) stays.
     const starts = expedition ? await dayStartsAfter(db, campaign.id, expedition.id, eventId) : [];
-    const undone = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id, ...(shown ? { shown } : {}) });
+    // Shown at once, the Undo is answered like `actOn`'s commands: the Scene reloads in the answer's draw (#1194).
+    const { value: undone, answered } = await runAnswered(
+      (requestId) => runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id, ...(shown ? { shown } : {}) }, { requestId }),
+      () => setVersion((v) => v + 1),
+    );
     dropUndo(shown, undone.ok ? null : undone.message);
     const whose = (group: number) => (groupsInPlay.length > 1 ? `Group ${group}'s` : "the party's");
     let travelRefused: string | null = starts === null ? "the day's travel stays: the travel days couldn't be read" : null;
+    // The travel days' Undos show nothing at once: no draw comes between their answers and the counts raised below.
+    const travelBack = undone.ok && (starts?.length ?? 0) > 0;
     if (undone.ok) {
       for (const start of starts ?? []) {
         const back = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId: start.eventId, authorUserId: null });
@@ -1370,8 +1376,10 @@ export function SceneTime({
         }
       }
     }
-    setVersion((v) => v + 1);
-    logChanged();
+    if (!answered || travelBack) {
+      setVersion((v) => v + 1);
+      logChanged();
+    }
     if (!undone.ok) {
       show({ text: undone.message, error: true });
       return false;

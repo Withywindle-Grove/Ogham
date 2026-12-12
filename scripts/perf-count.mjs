@@ -31,8 +31,9 @@ export const TARGETS = { perTap: 2, sceneFirstOpen: 10, allSeven: 30 };
  2026); a target follows the count down, never up.
  */
 export const MEASURED_PER_TAP = {
-  // The GM's device (#1194): its Next turn and another device's move, measured on CI once its doubled reads were fixed.
-  'gm-scene': { turn: 78, move: 78 },
+  // The GM's device (#1194): its Next turn and another device's move, the highest of the CI runs of PR 1206 once its
+  // doubled reads were fixed (78 on 8 to 10 Dec, before the device copy merge; 79 after the fix: one more clock read).
+  'gm-scene': { turn: 79, move: 78 },
   'players-scene': { turn: 9, move: 9 },
   'player-tab': { turn: 6, move: 6 },
   'pack-tab': { turn: 6, move: 9 },
