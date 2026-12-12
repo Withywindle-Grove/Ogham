@@ -75,6 +75,29 @@ describe("Next turn's line with the turn's lines closed in it (DT2)", () => {
     expect(say([close(1), close(2), clock(3)])).toBe(alone);
     expect(groupEntries([close(1), close(2), clock(3)])[0]!.main.targetTable).toBe('campaign_clocks');
   });
+
+  // Purpose (#948, DT2 "Next turn clears the lines and logs them"): with the closed lines read for the page, the one
+  // Next turn line also says what each character did this turn and where, with Something else's own words; a line the
+  // reader's device could not read is left out, and a line cleared or replaced (not closed by the turn) is not named.
+  it("names each character's action for the turn, where the lines were read", () => {
+    const request = { requestId: 'request-next', actorUserId: 'user-gm' };
+    const clock = event('time.advance', 'campaign_clocks', { seconds: 8400 }, { seconds: 9000 }, { ...request, seq: 13, id: 'event-clock' });
+    const close = (seq: number, id: string) => event('time.advance', 'turn_actions', { closed: null }, { closed: 'turn' }, { ...request, seq, id: `event-${id}`, targetId: id });
+    const read: LogNames = {
+      ...names,
+      characters: new Map([['actor-wenna', 'Wenna'], ['actor-orrin', 'Orrin'], ['actor-tamsin', 'Tamsin']]),
+      placeNames: new Map([['place-gate', '1. Gate hall']]),
+      turnLines: new Map([
+        ['line-wenna', { actorId: 'actor-wenna', actionName: 'Search', words: null, placeId: 'place-gate' }],
+        ['line-orrin', { actorId: 'actor-orrin', actionName: 'Talk and plan', words: null, placeId: null }],
+        ['line-tamsin', { actorId: 'actor-tamsin', actionName: 'Something else', words: 'Tap the walls with a pole', placeId: 'place-hidden' }],
+      ]),
+    };
+    const entry = groupEntries([close(10, 'line-wenna'), close(11, 'line-orrin'), close(12, 'line-tamsin'), close(9, 'line-unread'), clock])[0]!;
+    expect(describeEntry(entry, read)).toBe(
+      'You moved the clock on 10 minutes. This turn: Wenna (Search, 1. Gate hall); Orrin (Talk and plan); Tamsin (Something else: “Tap the walls with a pole”).',
+    );
+  });
 });
 
 describe("the GM's dungeon lines (DT1, DT3, DT4)", () => {

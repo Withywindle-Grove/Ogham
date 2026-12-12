@@ -6,7 +6,7 @@ import type { Db } from '../../core/supabase.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { OTHER_ACTION, TALK_ACTION } from './dungeonTurn.ts';
 import { readPlayerActions, type PlayerAction } from './playerActions.ts';
-import { lineFor, liveTurnLines, partyThisTurn, readTurnActions, turnButton, turnChoices, type TurnCharacter } from './turnActions.ts';
+import { choosingLine, gmTurnRows, lineFor, liveTurnLines, partyThisTurn, readTurnActions, readyTitle, turnButton, turnChoices, turnReadiness, type TurnCharacter } from './turnActions.ts';
 
 const rules = (actions: unknown[]) => ({ exploration: { playerActions: actions } });
 
@@ -175,6 +175,60 @@ describe('"The party this turn" (sb-2; 82-3)', () => {
   // Purpose: a place the player's device has no name for (hidden, or not read yet) leaves the action alone, never an id.
   it('shows the action alone where the place has no name', () => {
     expect(partyThisTurn(liveTurnLines([row('tamsin', { place_id: 'place-hidden' }), row('orrin', { place_id: null })]), [wenna, tamsin, orrin], 'wenna', placeName).map((r) => r.line)).toEqual(['Search', 'Search']);
+  });
+});
+
+describe("the GM's Player Actions (DT2; 82-1, 82-11; #948)", () => {
+  const choices = turnChoices(setting, [activity('ring-bell', 'Ring the drowned bell')]);
+  const lines = liveTurnLines([
+    row('wenna'),
+    row('tamsin', { action_id: 'hark', action_name: 'Hark at a door', place_id: 'place-hidden' }),
+    row('pell', { group_number: 2, place_id: 'place-stair' }),
+  ]);
+
+  // Purpose: each character of the group has a row: its action and the party's place, and the chance as the GM rolls it
+  // ("1 on d6"), or "no roll" where the pack gives none; one still choosing reads "Choosing…" and can be set for.
+  it("lists the group's characters, each with its chance, no roll, or Choosing…", () => {
+    expect(gmTurnRows(lines, [wenna, tamsin, orrin, pell], 1, choices, placeName)).toEqual([
+      { actorId: 'wenna', name: 'Wenna', ready: true, line: 'Search, 1. Gate hall', chance: '1 on d6' },
+      { actorId: 'tamsin', name: 'Tamsin', ready: true, line: 'Hark at a door', chance: '1–2 on d8' },
+      { actorId: 'orrin', name: 'Orrin', ready: false, line: 'Choosing…', chance: null },
+    ]);
+  });
+
+  // Purpose: Talk and plan, a place activity with no chance, and an action no longer in the pack read "no roll"; the
+  // player's own words of Something else show in the GM's line.
+  it('reads no roll where there is no chance, and shows Something else\'s words', () => {
+    const more = liveTurnLines([
+      row('wenna', { action_id: TALK_ACTION, action_name: 'Talk and plan' }),
+      row('tamsin', { action_id: 'ring-bell', action_name: 'Ring the drowned bell' }),
+      row('orrin', { action_id: OTHER_ACTION, action_name: 'Something else', words: 'Tap the walls with a pole' }),
+      row('pell', { group_number: 1, action_id: 'gone', action_name: 'Old way' }),
+    ]);
+    expect(gmTurnRows(more, [wenna, tamsin, orrin, { ...pell, group: 1 }], 1, choices, placeName).map((r) => [r.line, r.chance])).toEqual([
+      ['Talk and plan, 1. Gate hall', 'no roll'],
+      ['Ring the drowned bell, 1. Gate hall', 'no roll'],
+      ['Something else: “Tap the walls with a pole”, 1. Gate hall', 'no roll'],
+      ['Old way, 1. Gate hall', 'no roll'],
+    ]);
+  });
+
+  // Purpose: the tile counts who is ready in the group ("2 of 3 ready") and names who is still choosing; with everyone
+  // ready the sheet's title reads "Everyone is ready".
+  it('counts who is ready and names who is choosing', () => {
+    const count = turnReadiness(lines, [wenna, tamsin, orrin, pell], 1);
+    expect(count).toEqual({ ready: 2, total: 3, choosing: ['Orrin'] });
+    expect(readyTitle(count)).toBe('2 of 3 ready');
+    expect(choosingLine(count.choosing)).toBe('Orrin is choosing.');
+    expect(readyTitle({ ready: 3, total: 3, choosing: [] })).toBe('Everyone is ready');
+    expect(choosingLine([])).toBeNull();
+    expect(choosingLine(['Orrin', 'Pell'])).toBe('Orrin and Pell are choosing.');
+    expect(choosingLine(['Orrin', 'Pell', 'Ash', 'Bryn'])).toBe('Orrin, Pell and 2 more are choosing.');
+  });
+
+  // Purpose: a group with no character in play has nothing to be ready for, so it never reads as "Everyone is ready".
+  it('never reads an empty group as everyone ready', () => {
+    expect(readyTitle(turnReadiness([], [], 1))).toBe('0 of 0 ready');
   });
 });
 
