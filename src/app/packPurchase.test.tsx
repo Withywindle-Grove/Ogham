@@ -20,6 +20,7 @@
 //  11. Bought straight onto Equipped by a caster it stops (B25): the one toast still says casting stopped, with that
 //      Undo (take it off) and Spend beside it; the purchase toast does not replace the warning (review of #108, 1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openLog, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -126,7 +127,7 @@ async function openPack(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
   return user;
 }
@@ -222,7 +223,7 @@ describe('after a purchase (PK10b; tn-1)', () => {
     await pick(user, 'lantern', /Storm lantern/);
     await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
     await shownToast();
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Wren’s pack' })).toBeNull());
     await user.click(within(await shownToast()).getByRole('button', { name: 'Spend 4 herons' }));
     const sheet = await screen.findByRole('dialog');
@@ -291,7 +292,7 @@ describe('after a purchase (PK10b; tn-1)', () => {
     await pick(user, 'lantern', /Storm lantern/);
     await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
     await waitFor(() => expect(world.tables.inventory_lines).toHaveLength(1));
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     expect(await screen.findByText('You bought Storm lantern for Wren (4 herons).')).toBeTruthy();
     expect(screen.queryByText(/purses arrive later/)).toBeNull();
   });

@@ -11,6 +11,7 @@
 //   Until the season is known, players read "Waiting for the GM to set the season"; the GM's Which season? ends it.
 //   With "Weather rolled by: GM", players see who rolls it and get no prompt; the setting sits in Table and players.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -79,12 +80,13 @@ async function open(as: string, tab: 'Scene' | 'Player') {
   const user = userEvent.setup(vi.isFakeTimers() ? { advanceTimers: vi.advanceTimersByTime.bind(vi) } : {});
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  const nav = await screen.findByRole('navigation', { name: /Main|Campaign sections/ });
-  await user.click(within(nav).getByRole('button', { name: tab }));
+  await openTab(user, tab);
   return user;
 }
 
 const card = () => screen.findByRole('region', { name: /weather/i });
+/** The notices: the phone's box with its one notice, or the tablet's Notices in the Menu bar (mpd-3). */
+const NOTICES = /, open it$|^Notices, \d+ new$/;
 /** The GM's Weather fact (S4), which opens the Weather sheet (S10). */
 const weatherFact = async () => within(await screen.findByRole('group', { name: 'Scene facts' })).findByRole('button', { name: /^Weather/ });
 /** The GM's Scene with a session running (the facts row comes with the session), the Weather sheet opened from its fact. */
@@ -128,7 +130,7 @@ describe("the players' weather roll (M5b)", () => {
     world.signInAs(gm);
     await world.db.rpc('start_session', { campaign });
     const user = await open(sam, 'Player');
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
+    await user.click(await screen.findByRole('button', { name: NOTICES }));
     const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
     await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');
     await user.click(notices.getByRole('button', { name: 'Enter roll' }));
@@ -137,7 +139,7 @@ describe("the players' weather roll (M5b)", () => {
     // The Scene's store slice is open from the Player tab too (perf P3b): it reads the roll with the campaign's tick,
     // after the tick's settle, not on the Scene's opening. The roll is in before the Scene opens once that read is.
     await act(async () => new Promise((done) => setTimeout(done, 400)));
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     // It was in before this screen opened: folded, the Weather fact says it (S15; the icon by the date went with the
     // old head), and the fact opens it.
     const fact = await weatherFact();
@@ -231,7 +233,7 @@ describe("the players' weather roll (M5b)", () => {
   it("players wait while the season is unknown, in the card and the Player tab's notices box", async () => {
     const { sam } = await table({ start: false });
     const user = await open(sam, 'Player');
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
+    await user.click(await screen.findByRole('button', { name: NOTICES }));
     expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('Weather: no season set yet.')).toBeTruthy();
   });
 
@@ -267,7 +269,7 @@ describe("the weather prompt in the GM's view as the player (C15c)", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
+    await user.click(await screen.findByRole('button', { name: NOTICES }));
     const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
     const before = world.tables.events.length;
     await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');

@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'phone', width: 390, height: 844 },
@@ -25,17 +26,22 @@ type Scene = { name: string; open: (page: Page, wide: boolean) => Promise<void> 
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches/ });
 
-// The campaign's menu (final drafts A11, slice E; Design on #549): on a phone (under 600 px) ≡ opens the drawer, which
-// holds the campaign's items, and the ⋯ keeps only a screen's own options; wider, the ⋯ holds them.
+// The campaign's menu (final drafts A11, slice E; Design on #549): where the bar has ≡ (a phone; the player's screen
+// on a tablet too, the Menu bar, mpd-1) it opens the drawer, which holds the campaign's items; elsewhere the ⋯ holds them.
 async function campaignMenu(page: Page) {
-  if (page.viewportSize()!.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-  else await page.getByRole('button', { name: 'Character options' }).click();
+  const menu = page.locator('.top-row').getByRole('button', { name: 'Menu' });
+  const more = page.getByRole('button', { name: 'Character options' });
+  // Wait for the screen's top row first: counting before it draws would pick the ⋯ by mistake.
+  await expect(menu.or(more).first()).toBeVisible();
+  if (await menu.count()) await menu.click();
+  else await more.click();
 }
 
-// This device (theme, text size): on a phone in the drawer's foot, unfolded from the person's row; wider, in the ⋯.
+// This device (theme, text size): in the drawer's foot, unfolded from the person's row; without a drawer, in the ⋯.
 async function deviceMenu(page: Page) {
   await campaignMenu(page);
-  if (page.viewportSize()!.width < 600) await page.locator('.nav-drawer__person').click();
+  const person = page.locator('.nav-drawer__person');
+  if (await person.count()) await person.click();
 }
 
 // The GM's campaign opens on Scene (ruled 2026-10-29); Players is one tap away.
@@ -113,7 +119,7 @@ const foldRow = (page: Page, label: string) => page.locator('details.creation-fo
 async function openPack(page: Page, extra = '') {
   await page.goto(`/layout.html?as=player${extra}`);
   await campaignRow(page).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeVisible();
 }
 
@@ -124,7 +130,7 @@ const larger = (page: Page) => page.addInitScript(() => localStorage.setItem('gr
 async function openFenTrek(page: Page, as: 'gm' | 'player', name: RegExp) {
   await page.goto(`/layout.html?as=${as}`);
   await page.getByRole('button', { name }).click();
-  if (as === 'player') await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  if (as === 'player') await openTab(page, 'Scene');
   // A player's heading names the last place shown to them (S15, mc-50: Heron Rise), else the mode; the GM's names the mode.
   await expect(page.getByRole('heading', { name: as === 'player' ? /^(Heron Rise|Fen trek), day/ : /^Fen trek/ }).first()).toBeVisible();
 }
@@ -488,7 +494,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await page.getByRole('button', { name: 'Saved orders' }).click();
       await expect(page.getByRole('dialog', { name: 'Saved orders' }).getByRole('textbox', { name: 'Save as…' })).toBeVisible();
     },
@@ -520,7 +526,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await page.getByRole('button', { name: 'Split party' }).click();
       await expect(page.getByRole('dialog', { name: 'Split the party' }).getByRole('button', { name: 'New group' }).first()).toBeVisible();
     },
@@ -585,7 +591,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: /^Reeling/ }).click();
       await expect(page.getByRole('dialog', { name: 'Reeling' }).getByText('Reeling (now)')).toBeVisible();
@@ -612,7 +618,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Rest: (In \d+|Rest due)/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
       // SC-g6-2 (2026-11-03): the group has no light, so each circle (S12) reads "◑ No light" (symbol and words), inside its circle.
@@ -644,10 +650,17 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       // Nothing to light in Bram's pack: the box says the one notice's words, and a tap opens the sheet (fx2-9, B4); the
       // notice is in the box alone, nowhere else in the page.
-      const box = page.getByRole('button', { name: 'No light, open it' });
+      // On a tablet and a PC the box is gone: the bar's Notices counts it and opens the same sheet (mpd-3), and with
+      // nothing to light the notice has no one-tap action, so no strip in the head (mpd-8).
+      await expect(page.getByRole('navigation', { name: 'Main' }).or(page.locator('.top-row--menu-bar')).first()).toBeVisible();
+      const menuBar = (await page.locator('.top-row--menu-bar').count()) > 0;
+      const box = menuBar ? page.getByRole('button', { name: 'Notices, 1 new' }) : page.getByRole('button', { name: 'No light, open it' });
       await expect(box).toBeVisible();
-      await expect(box).toHaveClass(/notices-box--lit/);
-      await expect(page.getByText('No light', { exact: true })).toHaveCount(1);
+      if (menuBar) await expect(page.locator('.notice-strip')).toHaveCount(0);
+      else {
+        await expect(box).toHaveClass(/notices-box--lit/);
+        await expect(page.getByText('No light', { exact: true })).toHaveCount(1);
+      }
       await box.click();
       await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('Nothing to light in your pack.')).toBeVisible();
       await expect(page.locator('html')).not.toHaveAttribute('data-darkness', /.+/);
@@ -708,7 +721,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await expect(page.getByRole('heading', { name: 'No session yet' })).toBeVisible();
     },
   },
@@ -856,7 +869,8 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Log', exact: true }).click();
+      // The phone's tab bar; on a tablet the drawer's Sections (mpd-2).
+      await openTab(page, 'Log');
       await page.getByLabel('Verbose: every change, like each HP tick').check();
       await expect(page.getByText("You set Wren of the Lantern Wardens’ HP to 11 (was 14).")).toBeVisible();
     },
@@ -866,7 +880,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await expect(page.getByRole('heading', { name: 'Recently' })).toBeVisible();
     },
   },
@@ -1276,7 +1290,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await expect(page.getByLabel('Roll d6 for the weather')).toBeVisible();
     },
   },
@@ -1286,8 +1300,11 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
-      // One notice with no one-tap action: the box says its words, and a tap opens the sheet (fx2-9, B4).
-      await page.getByRole('button', { name: 'Weather due: roll d6, open it' }).click();
+      // One notice with no one-tap action: the box says its words, and a tap opens the sheet (fx2-9, B4). On a tablet
+      // and a PC the bar's Notices counts it and opens the same sheet (mpd-3, #1168).
+      await expect(page.getByRole('navigation', { name: 'Main' }).or(page.locator('.top-row--menu-bar')).first()).toBeVisible();
+      const menuBar = (await page.locator('.top-row--menu-bar').count()) > 0;
+      await page.getByRole('button', { name: menuBar ? 'Notices, 1 new' : 'Weather due: roll d6, open it' }).click();
       await expect(page.getByRole('dialog', { name: 'Notices' }).getByLabel('Weather due: roll d6')).toBeVisible();
     },
   },
@@ -1298,7 +1315,7 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Dry Ford/ }).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather/ }).click();
       await expect(page.getByRole('dialog', { name: /Weather$/ }).getByText('Mired.', { exact: true })).toBeVisible();
     },
@@ -1658,15 +1675,26 @@ for (const size of SIZES) {
       await placed(page, 'Campaign sections', names, 'Players and characters');
     });
 
-    // On a phone (under 600 px) the player's tab bar adds Log (final drafts A11, slice E; mockup creation/17).
-    const playerTabs = size.width < 600 ? ['Player', 'Scene', 'Pack', 'Log'] : ['Player', 'Scene', 'Pack'];
-    test(`the player's sections are ${where}: ${playerTabs.join(', ')}`, async ({ page }) => {
-      // The menu opened on this device before (mn-1: folded is the default for anyone who hasn't chosen).
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
-      await page.goto('/layout.html?as=player');
-      await campaignRow(page).click();
-      await placed(page, 'Main', playerTabs, /^Hit points$|Wren of the Lantern Wardens/);
-    });
+    // On a phone (under 600 px) the player's tab bar adds Log (final drafts A11, slice E; mockup creation/17). On a tablet
+    // and a PC there is no tab row or column: the Menu bar's ≡ opens the drawer, whose Sections hold the tabs, then Log
+    // (mpd-1, mpd-2; #1168).
+    if (size.width < 600) {
+      test(`the player's sections are ${where}: Player, Scene, Pack, Log`, async ({ page }) => {
+        await page.goto('/layout.html?as=player');
+        await campaignRow(page).click();
+        await placed(page, 'Main', ['Player', 'Scene', 'Pack', 'Log'], /^Hit points$|Wren of the Lantern Wardens/);
+      });
+    } else {
+      test("the player's sections are the drawer's: Player, Scene, Pack, then Log", async ({ page }) => {
+        await page.goto('/layout.html?as=player');
+        await campaignRow(page).click();
+        await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+        await page.locator('.top-row--menu-bar').getByRole('button', { name: 'Menu' }).click();
+        const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
+        await expect(drawer.getByRole('region', { name: 'Sections' }).getByRole('button')).toHaveText(['Player', 'Scene', 'Pack', 'Log']);
+        await expect(drawer.getByRole('button', { name: 'Player', exact: true })).toHaveAttribute('aria-current', 'page');
+      });
+    }
 
     // B15 (M5 gate), lr-4 (2026-11-02): on a landscape tablet the divider between the GM's column and the page is the
     // handle: a 44 px-wide zone on the column's edge with a quiet pill at mid-height. A tap folds the column to icons,
@@ -1709,22 +1737,11 @@ for (const size of SIZES) {
         await expect(page.getByRole('button', { name: 'Show the menu' })).toBeVisible();
       });
 
-      test("the divider folds the player's column too", async ({ page }) => {
-        // The menu opened on this device before (mn-1: folded is the default for anyone who hasn't chosen).
-        await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
-        await page.goto('/layout.html?as=player');
-        await campaignRow(page).click();
-        const nav = page.getByRole('navigation', { name: 'Main' });
-        const open = (await nav.boundingBox())!;
-        await page.getByRole('button', { name: 'Fold the menu' }).click();
-        await expect(page.getByRole('button', { name: 'Show the menu' })).toBeVisible();
-        expect((await nav.boundingBox())!.width).toBeLessThan(open.width);
-        expect(await layoutProblems(page)).toEqual([]);
-      });
+      // (The player's column and its fold are retired: the Menu bar's drawer holds the player's tabs, mpd-1, #1168.)
 
-      // mn-1 (Francis, 2026-11-14): someone who has never chosen sees the menu folded to its icons, the GM and a
-      // player alike, and the handle opens it.
-      for (const who of ['gm', 'player'] as const) {
+      // mn-1 (Francis, 2026-11-14): someone who has never chosen sees the GM's menu folded to its icons, and the handle
+      // opens it.
+      for (const who of ['gm'] as const) {
         test(`a new ${who === 'gm' ? 'GM' : 'player'} sees the menu folded to its icons, and the handle opens it`, async ({ page }) => {
           await page.goto(`/layout.html?as=${who}`);
           await campaignRow(page).click();
@@ -1742,11 +1759,12 @@ for (const size of SIZES) {
     test('the log opens full screen from the top row, and closing it keeps the place', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+      await openTab(page, 'Pack');
       // The page stays where it was behind the log. (An item no longer opens inline under its row: since plan
       // m5b-players-screens-standard C it opens as a Sheet over the page at every width, so the Pack is left as it is.)
       await page.evaluate(() => window.scrollTo(0, 200));
-      await page.getByRole('button', { name: 'Log', exact: true }).click();
+      // The phone's tab bar; on a tablet the drawer's Sections (mpd-2).
+      await openTab(page, 'Log');
       const scrolled = await page.evaluate(() => window.scrollY);
       const panel = (await page.getByRole('dialog', { name: 'Log' }).boundingBox())!;
       expect(Math.round(panel.x)).toBe(0);
@@ -1870,8 +1888,11 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
 
     // On a phone (slice E; Design on #549) the back link is ≡, Log is in the tab bar and the drawer holds the ⋯'s
     // items, so the row holds ≡ (and ✉).
+    // On a tablet and a PC the Menu bar (mpd-1, #1168): ≡ and Notices, the title, Messages; Log is in the drawer. A phone
+    // on its side keeps the back link, Log and ⋯.
     const phone = size.width < 600;
-    test(`the top row stays at the top of a long page, with ${phone ? '≡ (Log in the tab bar, no ⋯)' : 'the back link, Log and ⋯'}`, async ({ page }) => {
+    const menuBar = !phone && size.height > 500;
+    test(`the top row stays at the top of a long page, with ${phone ? '≡ (Log in the tab bar, no ⋯)' : menuBar ? '≡ and Notices (Log in the drawer, no ⋯)' : 'the back link, Log and ⋯'}`, async ({ page }) => {
       await larger(page);
       await openPack(page);
       // A long Pack: room below to scroll on a tall iPad.
@@ -1884,8 +1905,29 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       const bar = (await row.boundingBox())!;
       expect(Math.round(bar.y)).toBe(0);
       // The title is the standard bar's (plan A1; the Pack's own heading is for screen readers only since slice C).
-      const title = (await row.locator('.top-row__title', { hasText: 'Wren of the Lantern Wardens’ pack' }).boundingBox())!;
+      const title = (await row.locator('.top-row__title', { hasText: menuBar ? /^Wren of the Lantern Wardens/ : 'Wren of the Lantern Wardens’ pack' }).boundingBox())!;
       expect(title.y + title.height).toBeLessThanOrEqual(bar.y + bar.height);
+
+      if (menuBar) {
+        const menu = row.getByRole('button', { name: 'Menu' });
+        const notices = row.getByRole('button', { name: /^Notices/ });
+        await expect(row.getByRole('button', { name: 'Log', exact: true })).toHaveCount(0);
+        await expect(row.getByRole('button', { name: 'Character options' })).toHaveCount(0);
+        const boxes = await Promise.all([menu, notices].map(async (b) => (await b.boundingBox())!));
+        for (const box of boxes) {
+          expect(box.height).toBeGreaterThanOrEqual(43.5);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+        }
+        expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
+        // ≡, then the drawer's Log: the log opens over the page, which keeps its place.
+        await tap(page, menu);
+        await page.locator('.dialog--drawer:not(.dialog--preview)').getByRole('button', { name: 'Log', exact: true }).click();
+        await expect(page.getByRole('dialog', { name: 'Log' })).toBeVisible();
+        await page.getByRole('button', { name: 'Close' }).click();
+        await expect(page.getByRole('dialog', { name: 'Log' })).toHaveCount(0);
+        expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1);
+        return;
+      }
 
       const back = phone ? row.getByRole('button', { name: 'Menu' }) : row.getByRole('button', { name: /^‹/ });
       const log = phone ? page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Log' }) : row.getByRole('button', { name: 'Log', exact: true });
@@ -1971,12 +2013,9 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
     });
 
     if (size.width >= WIDE) {
-      test('the landscape tab column and the GM’s side column stay below the bar', async ({ page }) => {
+      test('the GM’s side column stays below the bar (the player has no tab column: the Menu bar, mpd-1)', async ({ page }) => {
         await openPack(page);
-        await longer(page, '.player');
-        await page.evaluate(() => window.scrollTo(0, 900));
-        const tabs = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
-        expect(tabs.y).toBeGreaterThanOrEqual((await barBottom(page)) - 1);
+        await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 
         await page.goto('/layout.html?as=gm');
         await campaignRow(page).click();
@@ -2019,14 +2058,14 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
   // Since the players' screens took the standard (plan m5b-players-screens-standard A4) an item opens as a Sheet: on a
   // tablet beside what was tapped, whole on screen.
   test("the player's Pack keeps the load on the right, and an item opens as a sheet, whole on screen", async ({ page }) => {
-    // The menu opened on this device before: the "right half" measure below is taken beside the open menu (folded, the
-    // default since mn-1, moves both columns left and the load's column then starts at 587 px, just short of half).
-    await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'no'));
     await page.goto('/layout.html?as=player');
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+    await openTab(page, 'Pack');
+    // The load is in the right column, past the items' list (no tab column takes room any more, mpd-1, #1168: the
+    // columns are 2 to 3 of the whole width, so the right one starts short of half).
     const summary = (await page.locator('.player__aside .pack__summary').boundingBox())!;
-    expect(summary.x).toBeGreaterThan(1180 / 2);
+    const coat = (await page.getByRole('button', { name: /Quilted coat/ }).boundingBox())!;
+    expect(summary.x).toBeGreaterThan(coat.x + coat.width);
     await page.getByRole('button', { name: /Quilted coat/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Quilted coat' });
     await expect(dialog).toHaveClass(/dialog--sheet/);
@@ -2040,11 +2079,11 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
   // (docs/06, the landscape rule), not the half-screen line: the load starts right of the list column, and the list
   // column is about a third (06, landscape rule): within 3 px of it, since the folded rail grew by 12 px (plan dec-14
   // row 1, frame 38-1: 44 px tabs and the handle 8 px clear) and the list gives up 2/5 of that.
-  test("the player's Pack with the menu folded keeps the list about a third (06, landscape rule) and the load to its right", async ({ page }) => {
+  test("the player's Pack with no menu column keeps the list about a third (06, landscape rule) and the load to its right", async ({ page }) => {
     await page.goto('/layout.html?as=player');
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveClass(/section-nav--collapsed/);
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+    await openTab(page, 'Pack');
     const summary = (await page.locator('.player__aside .pack__summary').boundingBox())!;
     const list = (await page.locator('.player__pane').boundingBox())!;
     expect(list.width).toBeGreaterThanOrEqual(1180 / 3 - 3);

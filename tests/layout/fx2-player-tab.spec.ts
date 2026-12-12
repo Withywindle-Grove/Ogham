@@ -7,6 +7,8 @@
 //   2. 72-A3, B14, B15: one tap lights it, with the toast and Undo as built, and no sheet; the box reads "No notices"
 //      in the same place and at the same height.
 //   3. 72-A3b, B15: two notices read "2 notices", at the box's same height, and a tap opens the sheet.
+//   From mpa2 (#1168; mpd-3, mpd-8) on tablet and PC: the one-tap notice is a strip in the head, gone once done, and
+//   two notices are the count on the bar's Notices button; the box stays on the phone.
 //   4. 72-A4: a save's pop-up lists the base and each modifier on its own line, with the number it gives.
 //   5. 72-E1: a bonus the clock ends says its time left under the bar, "Bark hide, 6 turns left", and from an hour up
 //      "2 hours left"; a +999 bonus with a 48-letter source stays inside the screen.
@@ -62,12 +64,19 @@ for (const size of SIZES) {
       const toast = page.getByRole('status').filter({ hasText: /^Lit / });
       await expect(toast).toBeVisible();
       await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
-      const quiet = page.getByRole('button', { name: 'No notices, nothing new' });
-      await expect(quiet).toBeVisible();
-      const after = (await quiet.boundingBox())!;
-      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(0.5);
+      if (phone) {
+        const quiet = page.getByRole('button', { name: 'No notices, nothing new' });
+        await expect(quiet).toBeVisible();
+        const after = (await quiet.boundingBox())!;
+        expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(0.5);
+      } else {
+        // Tablet and PC (mpd-3, mpd-8): the strip leaves the head once its action is done, and the bar's Notices
+        // button shows no count.
+        await expect(box).toHaveCount(0);
+        await expect(page.locator('.top-row--menu-bar').getByRole('button', { name: 'Notices', exact: true })).toBeVisible();
+      }
       await page.screenshot({ path: `test-results/layout-screens/72-A3-notice-tapped-${size.name}-${scheme}.png` });
       // The toast's Undo puts the light out again, and the box says "No light" once more.
       await toast.getByRole('button', { name: 'Undo' }).click();
@@ -76,12 +85,15 @@ for (const size of SIZES) {
 
     test(`72-A3b: two notices read as a count at the same height, and a tap opens the sheet (${size.name}, ${scheme})`, async ({ page }) => {
       await openPage(page, '/layout.html?as=player&p1=finish', /The Storm Lantern Road/, size, scheme);
-      const box = page.getByRole('button', { name: '2 notices, open them' });
-      await expect(box).toHaveText('2 notices');
+      // Phone: the box says "2 notices" at its own height (B15). Tablet and PC: the bar's Notices button with its count
+      // (mpd-3).
+      const box = phone ? page.getByRole('button', { name: '2 notices, open them' }) : page.getByRole('button', { name: 'Notices, 2 new' });
+      if (phone) await expect(box).toHaveText('2 notices');
       const height = (await box.boundingBox())!.height;
-      // The box's own height, whatever it says (B15): the same as a quiet box's on this size.
-      const want = await noticesBox(page).evaluate((el) => parseFloat(getComputedStyle(el).blockSize));
-      expect(Math.abs(height - want)).toBeLessThanOrEqual(0.5);
+      if (phone) {
+        const want = await noticesBox(page).evaluate((el) => parseFloat(getComputedStyle(el).blockSize));
+        expect(Math.abs(height - want)).toBeLessThanOrEqual(0.5);
+      }
       expect(height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `test-results/layout-screens/72-A3b-two-notices-${size.name}-${scheme}.png` });
       await box.click();

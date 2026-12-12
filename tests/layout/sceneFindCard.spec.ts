@@ -9,12 +9,13 @@
 // Each test saves its pictures for the pull request (the built screen beside FD1c C).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, query: string) {
   await page.goto(`/layout.html?as=player&${query}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await page.evaluate(() => document.fonts.ready);
 }
 

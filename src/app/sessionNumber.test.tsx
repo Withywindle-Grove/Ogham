@@ -9,6 +9,7 @@
 //   * Set changes the head ("Session 1."), the toast says "Session 2 is now Session 1." with Undo, and Undo puts 2 back;
 //   * a player's top has the same words with no button.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -125,7 +126,7 @@ describe('the session number (FX2-14; 72-G2, G3)', () => {
   it("is plain words on a player's top", async () => {
     const { sam } = table();
     const user = await openScene(sam);
-    await user.click(within(await screen.findByRole('navigation', { name: /Main|Campaign sections/ })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     await waitFor(() => expect(document.querySelector('.scene-band__over')?.textContent).toBe('Session 2.'));
     expect(screen.queryByRole('button', { name: /Change the number/ })).toBeNull();
   });

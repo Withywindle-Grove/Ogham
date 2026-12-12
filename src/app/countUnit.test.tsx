@@ -9,6 +9,7 @@
 //   The item's sheet labels the count "Portions" ("2 of 3 left") and its row reads "Use a portion".
 //   A line whose copy names no unit (handed out before the pack named one, dg-8) keeps "charges".
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -107,7 +108,7 @@ describe('a count names its unit (G-233, page 49)', () => {
   it('the item’s sheet: "Portions: 2 of 3 left" and "Use a portion"', async () => {
     const { line } = countedWorld('Rum bottle', RUM);
     const user = await openPlayer();
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await screen.findByRole('heading', { name: 'Wren’s pack' });
     const rows = await screen.findAllByRole('button', { name: /^Rum bottle/ });
     await user.click(rows[rows.length - 1]!);

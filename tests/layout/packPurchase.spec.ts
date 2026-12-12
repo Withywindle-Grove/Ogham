@@ -9,6 +9,7 @@
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, no serious accessibility problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -20,7 +21,7 @@ async function openAddItem(page: Page, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto('/layout.html?as=player&coin=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
   await page.getByRole('button', { name: 'Add item' }).first().click();
   await page.getByLabel('Search items').fill('storm');
@@ -109,7 +110,7 @@ for (const size of SIZES) {
         await page.emulateMedia({ colorScheme: scheme });
         await page.goto('/layout.html?as=player&coin=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+        await openTab(page, 'Pack');
         await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
         await page.getByRole('button', { name: 'Add item' }).first().click();
         await page.getByLabel('Search items').fill('reed arrows');

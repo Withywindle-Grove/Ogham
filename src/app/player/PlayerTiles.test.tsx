@@ -79,18 +79,16 @@ async function brannoch(width: number) {
 const order = (el: Element) => [...document.querySelectorAll('*')].indexOf(el);
 
 describe('the Player tab’s head band and tiles (la-5, la-12)', () => {
-  it('puts the head and the notices box in one band above both columns on a tablet, "No notices" when nothing waits', async () => {
+  it('puts the head in one band above both columns on a tablet; the notices are the Menu bar’s, with no box', async () => {
     await brannoch(1180);
     const band = document.querySelector<HTMLElement>('.player__band')!;
     expect(band).toBeTruthy();
-    const head = band.querySelector('.player-head')!;
-    const notices = band.querySelector('.player__notices')!;
-    expect(head).toBeTruthy();
-    expect(order(head)).toBeLessThan(order(notices));
-    expect(await within(notices as HTMLElement).findByText('No notices')).toBeTruthy();
-    // Neither is in a column any more.
+    expect(band.querySelector('.player-head')).toBeTruthy();
+    // mpd-3: no notices box anywhere; the bar's Notices counts nothing when nothing waits.
+    expect(document.querySelector('.player__notices, .notices-box')).toBeNull();
+    expect(within(document.querySelector('.top-row--menu-bar') as HTMLElement).getByRole('button', { name: 'Notices' })).toBeTruthy();
     for (const column of document.querySelectorAll('.player__pane--play, .player__right')) {
-      expect(column.querySelector('.player-head, .player__notices')).toBeNull();
+      expect(column.querySelector('.player-head')).toBeNull();
     }
   });
 

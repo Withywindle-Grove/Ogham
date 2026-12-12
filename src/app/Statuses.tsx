@@ -295,6 +295,7 @@ export function CharacterStatuses({
   onOpenLog,
   hp,
   crowded = 'bare',
+  named = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -319,6 +320,11 @@ export function CharacterStatuses({
    * held sideways, the 96 px head) they stay bare (Francis, 6 Dec, "C": the aligned top, ls-1, is kept).
    */
   crowded?: 'bare' | 'tile';
+  /**
+   * In the head on a tablet and a PC (mpd-4; frames 89-D1, 89-D3): every count drawn `named`, the ring over its name,
+   * never its time; the time stays in each ring's spoken name and on its tap. Over `crowded` and the one-or-two words.
+   */
+  named?: boolean;
   /** Rings drawn before the statuses in the row (the derived casting status); in the head, drawn in the given layout. */
   extra?: ReactNode | ((layout: RingLayout) => ReactNode);
   /** The sheet's log line opens the log (the Player screen's Log); without it the line has no chevron. */
@@ -351,7 +357,7 @@ export function CharacterStatuses({
   if ((book === null || book === 'error') && downNow) {
     return (
       <div className="char-statuses char-statuses--head">
-        <StatusRingRow>{downRing('beside')}</StatusRingRow>
+        <StatusRingRow>{downRing(named ? 'named' : 'beside')}</StatusRingRow>
       </div>
     );
   }
@@ -512,7 +518,8 @@ export function CharacterStatuses({
     const shown = count <= HEAD_RINGS ? count : Math.min(inView, count);
     // One or two: the name and time in words beside the ring (P2); three or more: the ring alone (P1), or on their own
     // row the tile, its name and time left under each ring (64-C1, approved 2026-12-05; story 85 of the loop).
-    const layout: RingLayout = count <= 2 ? 'beside' : crowded;
+    // On a tablet and a PC every count is `named` (mpd-4).
+    const layout: RingLayout = named ? 'named' : count <= 2 ? 'beside' : crowded;
     return (
       <div className="char-statuses char-statuses--head">
         {count > 0 && (

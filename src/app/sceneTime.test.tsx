@@ -14,6 +14,7 @@
 //   until the next session, and the weather then offers a table pick; players see the date; Calendar start sits in
 //   the Time and calendar group of Rules for this campaign.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -503,7 +504,7 @@ describe('the time strip (M5 step 5)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     // The players' top is the GM's band (S15): before the first session its heading says so (T3a).
     expect(await screen.findByRole('heading', { name: 'No session yet' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start session' })).toBeNull();
@@ -1269,7 +1270,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     // The players' band's date line (S15, frame TB): the date and its season; never the tap that sets it.
     expect(await strip().findByText('14 Reedmonth, spring')).toBeTruthy();
     expect(strip().queryByRole('button', { name: 'Set date ›' })).toBeNull();
@@ -1423,7 +1424,7 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     expect(await screen.findByRole('heading', { name: 'No session yet' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Set start time ›' })).toBeNull();
   });

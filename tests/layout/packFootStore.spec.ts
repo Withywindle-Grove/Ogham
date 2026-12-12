@@ -9,12 +9,13 @@
 //      no sideways scrolling, readable text and no serious accessibility problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openPack(page: Page) {
   await page.goto('/layout.html?as=player&coin=1&finds=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Pack\b/ }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
   await page.evaluate(() => document.fonts.ready);
 }

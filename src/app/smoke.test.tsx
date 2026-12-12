@@ -3,6 +3,7 @@
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { BRAND } from '../brand.ts';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { openLog, openMenuItem, openSections, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, FAKE_EMAIL_CODE, type FakeWorld } from '../testing/fakeDb.ts';
@@ -67,7 +68,10 @@ async function signIn(user: ReturnType<typeof userEvent.setup>, email: string) {
 
 /** Opens the ⋯ menu: the header's on Your campaigns, or the screen's top row (a Player screen's is "Character options"). */
 async function openMenu(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.queryByRole('button', { name: 'Character options' }) ?? screen.getByRole('button', { name: 'Account and device options' }));
+  await user.click(screen.queryByRole('button', { name: /^(Menu|Character options)$/ }) ?? screen.getByRole('button', { name: 'Account and device options' }));
+  // ≡'s drawer (a phone, and a tablet's Menu bar from mpd-1) keeps the account's items under the person at its foot.
+  const person = document.querySelector<HTMLElement>('.nav-drawer__person[aria-expanded="false"]');
+  if (person) await user.click(person);
 }
 
 /** Taps a log line (found by how it starts) to show its actions. */
@@ -99,7 +103,7 @@ async function gmPlayers(user: ReturnType<typeof userEvent.setup>) {
 }
 
 async function openYourCharacters(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: 'Character options' }));
+  await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
   await user.click(screen.getByRole('button', { name: 'Your characters' }));
 }
 
@@ -209,7 +213,7 @@ describe('your campaigns', () => {
     expect(await screen.findByRole('heading', { name: 'Wren of the Lantern Wardens' })).toBeTruthy();
     // The company is the level block's since dec-13 C2 (the head is the portrait and the statuses); the campaign is the bar's link.
     expect(await screen.findByText('The Sluice Gate Company')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: '‹ The Reedmouth Delve' }));
+    await openMenuItem(user, 'Your campaigns');
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
   });
 
@@ -1203,7 +1207,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await user.click(screen.getByRole('button', { name: 'Your characters' }));
     await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
     await user.click((await screen.findAllByRole('button', { name: 'Send to the GM' }))[0]!);
@@ -1224,7 +1228,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await user.click(screen.getByRole('button', { name: 'Your characters' }));
     await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
     await user.click((await screen.findAllByRole('button', { name: 'Add to the party' }))[0]!);
@@ -1380,7 +1384,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await user.click(screen.getByRole('button', { name: 'Your characters' }));
     const card = (await screen.findByRole('button', { name: 'Open Reed' })).closest('.character-card') as HTMLElement;
     await user.click(card);
@@ -1501,7 +1505,7 @@ describe('invites', () => {
     // phone too (tfr-5).
     expect(await screen.findByRole('region', { name: 'Abilities and traits' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Spells' })).toBeNull();
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     // Prepare is the first row, for the next rest (frame 04; dec-8 C brings its words back).
     expect(screen.getByRole('button', { name: 'Prepare, For your next rest' })).toBeTruthy();
 
@@ -1537,13 +1541,13 @@ describe('invites', () => {
     expect(spent.queryByRole('button', { name: 'Cast Glimmer' })).toBeNull();
     await user.click(spent.getByRole('button', { name: 'Got it' }));
     // The log names the spell (piece A's Departure 5, filled by B): "You cast Glimmer for Reed", not "a level 1 spell".
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     expect((await screen.findAllByText(/You cast Glimmer for Reed/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/a level 1 spell/)).toBeNull();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Log' })).toBeNull());
 
-    await user.click(screen.getByRole('button', { name: 'Player' }));
+    await openTab(user, 'Player');
     const abilities = within(screen.getByRole('region', { name: 'Abilities and traits' }));
     expect(abilities.queryByText('Lantern lore')).toBeNull();
     // The row's Use marks one (plan m5b-players-screens-standard B); the trait's sheet keeps the dots to give one back.
@@ -1590,7 +1594,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
@@ -1684,7 +1688,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
     const one = within(prepare.getByRole('region', { name: 'Level 1' }));
@@ -1741,7 +1745,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
     const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
@@ -1786,7 +1790,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     expect(await screen.findByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
 
@@ -1829,7 +1833,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     expect(await screen.findByText('Choose in Prepare. What you choose is ready at once.')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Prepare, Ready at once. 2 slots empty' }));
 
@@ -1870,7 +1874,7 @@ describe('invites', () => {
     expect(await screen.findByText('Mire lamp cast')).toBeTruthy();
     expect(screen.queryByText(closing)).toBeNull();
     // The log's line for a choice that became ready (fsr-10).
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     expect((await screen.findAllByText(/You chose 2 spells for Wren, ready at once/)).length).toBeGreaterThan(0);
     expect(world.tables.events.filter((e) => e.type === 'character.chooseSpells')).toHaveLength(2);
   });
@@ -1899,7 +1903,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     expect(await screen.findByText('Nothing ready')).toBeTruthy();
     expect(screen.queryByText("You haven't chosen since your last rest. Choose in Prepare; they're ready after you rest.")).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Prepare, For your next rest' }));
@@ -1940,7 +1944,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
 
     // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is Prepare's screen (piece C).
     expect((await screen.findByRole('region', { name: 'Spells' })).closest('.book-type')).not.toBeNull();
@@ -2010,7 +2014,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
 
     const zero = within(await screen.findByRole('region', { name: 'Level 0' }));
     await user.click(zero.getByRole('button', { name: 'Tinder spark, Touch' }));
@@ -2060,7 +2064,7 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
 
     const glimmers = within(await screen.findByRole('region', { name: 'Glimmers' }));
     expect(screen.queryByRole('region', { name: 'Level 0' })).toBeNull();
@@ -2083,8 +2087,8 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     expect(await screen.findByRole('region', { name: 'Level' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'From your setting' })).toBeNull();
     // No "How it's worked out" link (ct3-9). Plan m5b-sheet-revised A3: the Combat block and its figure tiles (hit dice,
@@ -2126,8 +2130,8 @@ describe('invites', () => {
     world.signInAs(me);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     // The identity line (plan m5b-players-screens-standard D); the kindred and the calling each open their entry (ct3-11).
     expect((await screen.findAllByRole('button', { name: 'Marsh folk: open its entry' }))[0]!.parentElement?.textContent).toBe('Lantern Warden 3, Marsh folk');
     // Plan m5b-sheet-revised A1/A2: the name heads the left column on its own, the Identity group's fields are rows of
@@ -2172,7 +2176,8 @@ describe('invites', () => {
     await second.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     // The Player screen's header shows the class's race too (ruled 2026-10-29).
     await screen.findByRole('heading', { name: 'Reed' });
-    expect(document.querySelector('.player-head__line')?.textContent).toBe('the Marsh folk');
+    // On a tablet's Menu bar it is the title's (mpd-1).
+    expect(document.querySelector('.top-row__title')?.textContent).toMatch(/^Reed, the Marsh folk(, |$)/);
     await openFullSheetFromMenu(second);
     identity = within(await screen.findByRole('region', { name: 'Details and backstory' }));
     expect(identity.getByText('Race').nextSibling?.textContent).toBe('Marsh folk');
@@ -2937,8 +2942,8 @@ describe('companies', () => {
     world.signInAs(player);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(screen.getByRole('button', { name: 'Company' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(screen.getByRole('button', { name: 'Party' }));
     const found = within(await screen.findByRole('form', { name: 'Found a company' }));
     await user.type(found.getByLabelText('Name'), 'The Reed Cutters');
     await user.click(found.getByRole('checkbox', { name: 'Ash' }));
@@ -2950,8 +2955,8 @@ describe('companies', () => {
     world.signInAs(jo);
     const joUser = openApp();
     await joUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await joUser.click(await screen.findByRole('button', { name: 'Character options' }));
-    await joUser.click(screen.getByRole('button', { name: 'Company' }));
+    await joUser.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await joUser.click(screen.getByRole('button', { name: 'Party' }));
     const invitation = within(await screen.findByRole('group', { name: 'Invitation from The Reed Cutters' }));
     expect(invitation.getByText(/as a co-founder/)).toBeTruthy();
     await joUser.click(invitation.getByRole('button', { name: 'Accept' }));
@@ -2966,14 +2971,14 @@ describe('companies', () => {
     world.signInAs(player);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    expect(screen.getByRole('button', { name: 'Company' })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    expect(screen.getByRole('button', { name: 'Party' })).toBeTruthy();
     await user.keyboard('{Escape}');
     // Switched off elsewhere while this device wasn't listening (no live message arrives).
     world.tables.campaigns.find((c) => c.id === campaign)!.settings = { companies: false };
     window.dispatchEvent(new Event('focus'));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Company' })).toBeNull());
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Party' })).toBeNull());
   });
 
   it('with companies switched off, players have no Company page and the GM no Companies section', async () => {
@@ -2982,8 +2987,8 @@ describe('companies', () => {
     world.signInAs(player);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    expect(screen.queryByRole('button', { name: 'Company' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    expect(screen.queryByRole('button', { name: 'Party' })).toBeNull();
     cleanup();
     world.signInAs(gm);
     const gmUser = openApp();
@@ -3127,7 +3132,7 @@ describe('the Player screen', () => {
     expect(await screen.findByText('Playing, level 3, 14 HP')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '‹ Back to Wren' }));
     expect(await screen.findByRole('heading', { name: 'Wren' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: '‹ The Ash Barrows' }));
+    await openMenuItem(user, 'Your campaigns');
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
   });
 
@@ -3141,20 +3146,16 @@ describe('the Player screen', () => {
     expect(screen.queryByText(BRAND.appName)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Account and device options' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Character options' }));
-    for (const name of ['Your characters', 'Full character sheet', 'Setting rules', 'Rules library', 'Sign out']) {
-      expect(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name })).toBeTruthy();
+    // A tablet's Menu bar (mpd-1): ≡'s drawer holds the campaign's items, and the way back, Your campaigns.
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const drawer = within(screen.getAllByRole('dialog').at(-1)!);
+    for (const name of ['Your characters', 'Full character sheet', 'Setting rules', 'Your campaigns']) {
+      expect(drawer.getByRole('button', { name })).toBeTruthy();
     }
     // Ruling 3 (2026-10-26): Arrange this screen is hidden until the Player screen redesign.
     expect(screen.queryByRole('button', { name: 'Arrange this screen' })).toBeNull();
-    expect(screen.getByText('This device')).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Text size' })).toBeTruthy();
-    // A switch keeps the menu open; an action closes it.
-    await user.click(within(screen.getByRole('group', { name: 'Text size' })).getAllByRole('button')[0]!);
-    expect(screen.getByText('This device')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Character options' }));
 
-    await user.click(screen.getByRole('button', { name: '‹ The Ash Barrows' }));
+    await user.click(drawer.getByRole('button', { name: 'Your campaigns' }));
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
     expect(within(screen.getByRole('banner')).getByText(BRAND.appName)).toBeTruthy();
   });
@@ -3164,8 +3165,8 @@ describe('the Player screen', () => {
     const menuItem = (name: string) => screen.getAllByRole('button', { name }).find((b) => b.classList.contains('more-menu__item'))!;
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     expect(await screen.findByRole('heading', { name: 'Wren', level: 1 })).toBeTruthy();
     // The sheet's ⋯: the campaign items, then This device and the account.
     await user.click(screen.getByRole('button', { name: 'Account and device options' }));
@@ -3200,7 +3201,7 @@ describe('the Player screen', () => {
     expect(screen.queryByRole('dialog', { name: 'Damage or heal' })).toBeNull();
 
     // Still there after leaving and coming back.
-    await user.click(screen.getByRole('button', { name: '‹ The Ash Barrows' }));
+    await openMenuItem(user, 'Your campaigns');
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     expect(await screen.findByRole('button', { name: 'Hit points 2 of 2. Type a value' })).toBeTruthy();
   });
@@ -3237,16 +3238,17 @@ describe('the Player screen', () => {
     playing();
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const tabs = within(await screen.findByRole('navigation', { name: 'Main' }));
-    expect(tabs.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack']);
+    // A tablet's tabs are the Sections rows of ≡'s drawer, then Log (mpd-1, mpd-2).
+    const sections = await openSections(user);
+    expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
 
-    await user.click(tabs.getByRole('button', { name: 'Scene' }));
+    await user.click(sections.getByRole('button', { name: 'Scene' }));
     expect(await screen.findByRole('heading', { name: 'Recently' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Full log/ })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /Verbose/ })).toBeNull();
-    await user.click(tabs.getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
-    await user.click(tabs.getByRole('button', { name: 'Player' }));
+    await openTab(user, 'Player');
     expect(screen.getByRole('heading', { name: 'Wren' })).toBeTruthy();
   });
 });
@@ -3309,8 +3311,8 @@ describe('the full character sheet', () => {
     world.signInAs(player);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
 
     expect(await screen.findByRole('region', { name: 'Level' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Hit points 9 of 14/ })).toBeTruthy();
@@ -3404,7 +3406,7 @@ describe('the log', () => {
     await changeHp(user, 1);
     await vi.waitFor(() => expect(world.tables.events.length).toBeGreaterThan(0));
 
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     expect(await screen.findByText('The log is blank. What happens at the table is kept here.')).toBeTruthy();
     await user.click(screen.getByLabelText('Verbose: every change, like each HP tick'));
     expect(await screen.findByText("You set Wren’s HP to 10 (was 11).")).toBeTruthy();
@@ -3419,7 +3421,7 @@ describe('the log', () => {
     await user.click(await screen.findByRole('button', { name: 'Invite a player' }));
     await user.click(screen.getByRole('button', { name: 'Make invite link' }));
     await screen.findByRole('button', { name: 'Copy link' });
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     expect(await screen.findByText('You made an invite.')).toBeTruthy();
 
     await openMenu(user);
@@ -3428,7 +3430,7 @@ describe('the log', () => {
     world.signInAs(sam);
     const player = openApp();
     await player.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await player.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(player);
     expect(await screen.findByText('The log is blank. What happens at the table is kept here.')).toBeTruthy();
     expect(screen.queryByText(/made an invite/)).toBeNull();
   });
@@ -3448,7 +3450,7 @@ describe('undo', () => {
   const hpOf = (id: string) => world.tables.actors.find((a) => a.id === id)?.hp_current;
   // The log opens from the top row; the other names are tabs.
   const tab = (user: ReturnType<typeof openApp>, name: string) =>
-    name === 'Log' ? user.click(screen.getByRole('button', { name: 'Log' })) : user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name }));
+    name === 'Log' ? openLog(user) : openTab(user, name);
 
   it('the M2 gate in miniature: change HP, undo it from the log, see both lines, and the Player screen shows the old HP', async () => {
     const { sam, wren } = playing();
@@ -3563,8 +3565,7 @@ describe('notes', () => {
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 11, hp_max: 14 });
     return { gm, sam };
   }
-  const events = (user: ReturnType<typeof openApp>) =>
-    user.click(screen.getByRole('button', { name: 'Log' }));
+  const events = (user: ReturnType<typeof openApp>) => openLog(user);
   async function signOutAndIn(user: ReturnType<typeof openApp>, who: string) {
     await openMenu(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -3678,7 +3679,7 @@ describe('fiat', () => {
     world.signInAs(sam);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     expect(await screen.findByText("Priya edited Wren’s backstory.")).toBeTruthy();
     expect(document.querySelector('.log__fiat')?.textContent).toBe(',  Fiat');
     expect(screen.getByText('Reason: Failed the marsh crossing')).toBeTruthy();
@@ -3687,9 +3688,9 @@ describe('fiat', () => {
     expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
 
     // The player's own edit is no ruling: no reason box.
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Player' }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     expect(screen.queryByLabelText('Reason (optional)')).toBeNull();
   });
@@ -4528,7 +4529,7 @@ describe('browsing setting rules', () => {
     world.signInAs(player);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await user.click(screen.getByRole('button', { name: 'Setting rules' }));
 
     expect(await screen.findByRole('heading', { name: 'Setting rules' })).toBeTruthy();
@@ -4787,7 +4788,7 @@ describe('formulas in the browser', () => {
     world.signInAs(player);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
     await user.click(screen.getByRole('button', { name: 'Setting rules' }));
     await user.click(await screen.findByText('Spells: 1'));
     await user.click(screen.getByRole('button', { name: 'Glimmer' }));
@@ -5207,7 +5208,7 @@ describe('the Pack tab (M4 step 4)', () => {
 
   async function openPack(user: ReturnType<typeof openApp>) {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
   }
 
@@ -5285,7 +5286,7 @@ describe('the Pack tab (M4 step 4)', () => {
     // The Pack row says so, muted (words batch 1).
     expect(await screen.findByText(/Stops divine casting/)).toBeTruthy();
     // The status, on the Player screen: its words with the symbol, and why on tap.
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Player' }));
+    await openTab(user, 'Player');
     await user.click(await screen.findByRole('button', { name: /Can't kindle/ }));
     expect(within(await screen.findByRole('dialog', { name: "Can't kindle" })).getByText('Plate stops divine casting.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Got it' }));
@@ -5426,7 +5427,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Drop Torch' })).getAllByRole('button', { name: 'Drop 6' })[0]!);
     await waitFor(() => expect(world.tables.inventory_lines).toEqual([]));
 
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     await openLine(user, "You dropped Torch ×6 from Wren’s pack.");
     await user.click(await screen.findByRole('button', { name: "Undo: You dropped Torch ×6 from Wren’s pack." }));
     expect(await screen.findByText('You undid a drop: Torch ×6 is back with Wren.')).toBeTruthy();
@@ -5853,7 +5854,7 @@ describe('the Pack tab (M4 step 4)', () => {
     // Two characters in the campaign: open Wren's.
     const rows = await screen.findAllByRole('button', { name: /The Ash Barrows/ });
     await user.click(rows.find((b) => b.textContent?.includes('Wren')) ?? rows[0]!);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     const stash = await openStash(user);
     const recent = within(await stash.findByRole('region', { name: 'Recently' }));
@@ -5902,15 +5903,16 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     const rows = await screen.findAllByRole('button', { name: /The Ash Barrows/ });
     await user.click(rows.find((b) => b.textContent?.includes('Wren')) ?? rows[0]!);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await openStash(user);
     expect(document.querySelector('.top-row__title')!.textContent).toBe('Party stash');
     await openYourCharacters(user);
     await user.click(await screen.findByRole('button', { name: 'Open Old Sedge' }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Old Sedge’s pack' })).toBeTruthy();
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Old Sedge’s pack');
+    // The Menu bar reads the character's name on every tab (mpd-1).
+    expect(document.querySelector('.top-row__title')!.textContent).toBe('Old Sedge');
     expect(screen.queryByRole('region', { name: 'Party stash' })).toBeNull();
   });
 
@@ -6143,8 +6145,9 @@ describe('the Pack tab (M4 step 4)', () => {
     world.signInAs(sam);
     user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const main = within(await screen.findByRole('navigation', { name: 'Main' }));
-    expect(main.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack']);
+    // The drawer's Sections rows say no count (mpd-2).
+    const sections = await openSections(user);
+    expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
   });
 
   it("a player's one-off waits for the GM; the GM approves it from Waiting for you, also adding it to the homebrew", async () => {
@@ -6465,19 +6468,19 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: /^Short sword/ }));
     await user.click(screen.getByRole('button', { name: 'Pin to top' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ pinned: true }));
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Player' }));
+    await openTab(user, 'Player');
     const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
     await user.click(atHand.getByRole('button', { name: /^Short sword/ }));
     expect(screen.getByRole('button', { name: 'Unpin' })).toBeTruthy();
 
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: /^Short sword/ }));
     await user.click(screen.getByRole('button', { name: 'Give to…' }));
     const giving = within(await screen.findByRole('dialog', { name: 'Give Short sword' }));
     await user.click(giving.getByRole('radio', { name: /^Ash/ }));
     await user.click(giving.getAllByRole('button', { name: 'Give to Ash' })[0]!);
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ pinned: false }));
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Player' }));
+    await openTab(user, 'Player');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull());
   });
 
@@ -6501,7 +6504,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Weapon in hand' })).toBeNull());
     expect(world.tables.events.filter((e) => e.type === 'inventory.atHand').map((e) => e.level)).toEqual(['verbose']);
 
-    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: /^Short sword/ }));
     await user.click(screen.getByRole('button', { name: 'Show in At hand' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ at_hand_hidden: false }));
@@ -6555,7 +6558,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     expect(await screen.findByRole('button', { name: /^Hit points/ })).toBeTruthy();
     expect(screen.queryByText(/to arrange/)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Character options' }));
+    await user.click(screen.getByRole('button', { name: /^(Menu|Character options)$/ }));
     expect(screen.queryByRole('button', { name: 'Arrange this screen' })).toBeNull();
   });
 });

@@ -18,6 +18,7 @@
 //      phone (sf-28); a long name wraps, 999 turns fits, "Got it" is plain; light and dark.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openPlayer(page: Page, width: number, height: number, p1 = '1') {
@@ -243,7 +244,7 @@ test('outside the tab (the Pack tab) a Sheet is centred and fitted too', async (
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/layout.html?as=player');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await page.getByRole('button', { name: /Quilted coat/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Quilted coat' });
   await expect(dialog).toHaveClass(/dialog--centred/);
@@ -280,7 +281,7 @@ async function openWays(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=messy');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

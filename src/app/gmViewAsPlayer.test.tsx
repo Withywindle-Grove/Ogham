@@ -271,7 +271,8 @@ describe('the player-only actions in the GM’s view (C15d; pg32-6)', () => {
   it('Take back opens “Only Sam can take back this change”, writes nothing, and goes to Waiting for approval, the place its words name', async () => {
     await setUp('finish');
     const user = await inGmView();
-    await user.click(await screen.findByRole('button', { name: /notice/ }));
+    // The notices box, or the Menu bar's Notices (a tablet, mpd-3; kept in the GM's view for this).
+    await user.click(await screen.findByRole('button', { name: /notice/i }));
     const before = world.tables.events.length;
     await user.click(await screen.findByRole('button', { name: /^Take back / }));
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can take back this change' });
@@ -331,7 +332,7 @@ describe('“Go to Waiting for you” lands once (the review of #36)', () => {
     try {
       await setUp('finish');
       const user = await inGmView();
-      await user.click(await screen.findByRole('button', { name: /notice/ }));
+      await user.click(await screen.findByRole('button', { name: /notice/i }));
       await user.click(await screen.findByRole('button', { name: /^Take back / }));
       await user.click(within(await screen.findByRole('dialog', { name: 'Only Sam can take back this change' })).getByRole('button', { name: 'Go to Waiting for approval' }));
       await screen.findByRole('button', { name: 'Invite a player' });

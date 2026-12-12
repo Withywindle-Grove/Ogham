@@ -16,6 +16,7 @@
 // text is checked too. One fact (&check=none) and three (outdoors, the weather due) are checked on the GM's Scene.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 /** The band's one height for its controls (p2p-16; page 23, frame LA1). */
@@ -154,7 +155,7 @@ for (const size of [
             else {
               await page.goto('/layout.html?as=player&placePage=spots&session=running');
               await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-              await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+              await openTab(page, 'Scene');
               await page.evaluate(() => document.fonts.ready);
             }
             // On the players' page the facts stand as the page's tiles instead (LA-T6, #902; 79-12): the band has no row

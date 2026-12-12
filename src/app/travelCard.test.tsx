@@ -6,6 +6,7 @@
 //   Move… previews the cost, writes the move with an Undo toast, and a short move leaves points owed tomorrow.
 //   A player sees the points left, the ground around them and Force march (counts once); Lost is secret unless Open.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openLog, openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,12 +74,12 @@ function carry(campaign: string, tiers: Record<string, string>) {
   for (const [actor, tier] of Object.entries(tiers)) world.tables.carrier_loads.push({ actor_id: actor, campaign_id: campaign, tier, load: 0, version: 1 });
 }
 
-async function openScene(who: string, gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
+async function openScene(who: string, _gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
   world.signInAs(who);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: heading });
   return user;
 }
@@ -191,7 +192,7 @@ describe('The travel card (M5b step 1)', () => {
     const asPlayer = userEvent.setup();
     render(<Root db={world.db} />);
     await asPlayer.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await asPlayer.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(asPlayer, 'Scene');
     const theirs = await card();
     expect(await theirs.findByText('Entering the next place, 4 more tomorrow')).toBeTruthy();
     expect(screen.queryByText(/Reed Hollow/)).toBeNull();
@@ -279,9 +280,9 @@ describe('The travel card (M5b step 1)', () => {
     cleanup();
 
     user = await openScene(sam, false, /^Trekking/);
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     const log = within(await screen.findByRole('dialog', { name: 'Log' }));
-    const line = 'You forced the march with the party: +4 points, rest due this evening.';
+    const line ='You forced the march with the party: +4 points, rest due this evening.';
     await user.click(await log.findByRole('button', { name: new RegExp(`^${line.replace(/[.+]/g, '\\$&')}`) }));
     await user.click(await log.findByRole('button', { name: `Undo: ${line}` }));
     expect(await screen.findByText("That's changed since. Undo the later change first.")).toBeTruthy();
@@ -442,7 +443,7 @@ describe('The travel card (M5b step 1)', () => {
     await startTrip(user);
     const firstDay = world.tables.events.find((e) => e.type === 'travel.dayStart' && e.target_table === 'travel_groups')!;
 
-    await user.click(screen.getByRole('button', { name: 'Log' }));
+    await openLog(user);
     const log = within(await screen.findByRole('dialog', { name: 'Log' }));
     // The strip has no Undo of its own now and the passing day's toast is long gone: the log line's Undo takes it back.
     const line = 'You let 1 day pass in downtime.';

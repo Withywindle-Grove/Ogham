@@ -10,6 +10,7 @@
 //   3. The GM's own screen never reads the Pack tab's store (⚑ 17).
 //   4. A refused Pack read is the Pack's error (⚑ 6), and the next answer opens it again.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -115,7 +116,6 @@ function reads() {
 }
 
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 400)));
-const tabButton = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
 
 /** Opens the campaign as Sam (on his Player tab), settled. */
 async function openAsSam() {
@@ -148,7 +148,7 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
     expect(sent.rpcs.filter((name) => name === 'pack_for_players')).toHaveLength(1);
     const openedWith = sent.rpcs.length;
     const openTables = sent.tables.length;
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     expect(await screen.findByRole('button', { name: /^Coil of reed rope/ })).toBeTruthy();
     expect(await screen.findByText('30 herons')).toBeTruthy();
@@ -165,7 +165,7 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
   // Purpose 2.
   it('brings coin the GM gives to the coin line with the tick', async () => {
     const user = await openAsSam();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     expect(await screen.findByText('30 herons')).toBeTruthy();
     const sent = reads();
     await gmGives({ crown: 2 });
@@ -194,7 +194,7 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
       name === 'pack_for_players' && refusing ? Promise.resolve({ data: { refused: true }, error: null }) : rpc(name, args)) as never);
     const user = await openAsSam();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     expect(await screen.findByText('You can no longer see this.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'See your campaigns' })).toBeTruthy();
     refusing = false;
@@ -251,7 +251,7 @@ describe("a player's open reads the three slices together (SB-4)", () => {
     expect(sent.rpcs.slice(before)).toContain('scene_for_players');
     expect(sent.rpcs.slice(before)).not.toContain('pack_for_players');
     const shownAt = sent.rpcs.length;
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     expect(await screen.findByText('2 crowns, 30 herons')).toBeTruthy();
     expect(sent.rpcs.slice(shownAt).filter((name) => name === 'pack_for_players')).toHaveLength(1);
   });
@@ -283,7 +283,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
   it('reads each of the store’s slices once after a move', async () => {
     numberedTicks(world, campaign);
     const user = await openAsSam();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     await settle();
     const sent = reads();
@@ -305,7 +305,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
   it('reads what is new once after a move, with the answer, not with the prediction', async () => {
     numberedTicks(world, campaign);
     const user = await openAsSam();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     await settle();
     const sent = reads();
@@ -325,7 +325,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
   // stash's count (none beside it before); saved, the tag goes.
   it('puts a thing in the stash at once, with the waiting tag on the stash’s count after a second', async () => {
     const user = await openAsSam();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     const held = holdMove();
     await user.click(await screen.findByRole('button', { name: 'Give to…' }));
@@ -345,7 +345,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
   // stash at once, and the Take's toast turns into the error toast "Someone changed this first.", with no Undo.
   it('turns a refused Take’s toast into the error toast and brings the thing back', async () => {
     const user = await openAsSam();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
     const stash = within(await screen.findByRole('region', { name: 'Party stash' }));
     // Changed elsewhere meanwhile: the screen's copy is older than the database's.

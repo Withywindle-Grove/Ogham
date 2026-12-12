@@ -11,12 +11,10 @@ import { SheetScope } from '../ui/Dialog.tsx';
 import { limitedAbilities, loadCharacterPlay, pinnedNames, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { useNavCollapsed } from '../ui/navCollapsed.ts';
-import { DividerHandle } from '../ui/DividerHandle.tsx';
 import { CompanyPage } from './CompanyPage.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { LogSheet, useLogVersion } from './campaignLog.tsx';
-import { usePhone } from './useWide.ts';
+import { useMedia, usePhone, useWide } from './useWide.ts';
 import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
@@ -36,6 +34,9 @@ import { possessive } from '../modules/inventory/packView.ts';
 import { SceneTime } from './SceneTime.tsx';
 import { RetiredBanner } from './Retired.tsx';
 import { TopRow } from './TopRow.tsx';
+import { NoticesButton } from './NoticesButton.tsx';
+import { DrawerSections } from './shellMenu.tsx';
+import type { NoticesInBar } from './player/PlayerNotices.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
 import { useCharacterLight, type StoredLight } from './LightSection.tsx';
@@ -65,6 +66,12 @@ import { findsCount } from '../modules/characters/findsSeen.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 type Tab = Exclude<PlayerTab, 'log'>;
+
+/**
+ * A window this short and under 1024 px wide (and not a phone) is a phone on its side (the tab row at the foot,
+ * PlayerScreen.css): no Menu bar there.
+ */
+const SHORT = '(max-height: 500px)';
 
 // How many log lines Scene shows; the whole log opens from the top row.
 const RECENT_LINES = 5;
@@ -104,6 +111,7 @@ export function PlayerScreen({
   sheetRefresh = 0,
   onSheetSaved,
   startTab,
+  onYourCampaigns,
 }: {
   db: Db;
   user: CurrentUser;
@@ -126,6 +134,11 @@ export function PlayerScreen({
   onSheetSaved?: () => void;
   /** The GM's view as the player (page 32): the tab its door opens (View sheet, Pack, Magic, Scene; tfg-1). */
   startTab?: Tab;
+  /**
+   * The drawer's Your campaigns in the GM's view as the player (the Menu bar, mpd-2): its host's own; without it the
+   * view's way back. A player's own screen goes back with `onBack`.
+   */
+  onYourCampaigns?: () => void;
 }) {
   // The GM's view as the player (page 32): whose view this is, or null on the player's own screen.
   const view = usePlayerView();
@@ -262,8 +275,22 @@ export function PlayerScreen({
   // While the log is open over the tab, the card is in the log only: one status region at a time. In the shown tab
   // only: a tab kept drawn while hidden (SB-5) holds no copy of it.
   const tabCard = logOpen ? null : <ShownOnly>{findCard}</ShownOnly>;
-  // B15 (M5 gate): on a landscape tablet the left column folds to icons, remembered on this device.
-  const [navCollapsed, setNavFolded] = useNavCollapsed();
+  // A tablet and a PC (mpd-1): the Menu bar, ≡ with the drawer's Sections, in place of the tab column and the tab row.
+  // A phone on its side keeps its tab row at the foot and its top row, as the phone does (PlayerScreen.css).
+  // Asked as two queries, height alone and width alone, so a test's pretend window that reads widths only never takes a
+  // tablet for a phone on its side.
+  const short = useMedia(SHORT);
+  const wideWindow = useWide();
+  const sideways = short && !wideWindow;
+  const bar = !phone && !sideways;
+  // The Notices sheet's open state (mpd-3), held here: the bar's Notices on Scene, Pack or Magic opens the Player tab
+  // with it open. The list is read on the Player tab only (its sheet's notices, the weather, No light), so there the
+  // bar's Notices is the list's own (`noticesLive`), with its count; elsewhere this one, with none.
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [noticesLive, setNoticesLive] = useState(false);
+  const [barNoticesPlace, setBarNoticesPlace] = useState<HTMLElement | null>(null);
+  const [stripPlace, setStripPlace] = useState<HTMLElement | null>(null);
+  const noticesInBar = useMemo((): NoticesInBar | undefined => (bar ? { button: barNoticesPlace, strip: stripPlace, onLive: setNoticesLive } : undefined), [bar, barNoticesPlace, stripPlace]);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
   // A field whose option is off, or not for this class or kindred (cs-3), is hidden here too; its value stays saved (of-9).
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOffFor(setting, character));
@@ -322,7 +349,8 @@ export function PlayerScreen({
   const [inHandPlace, setInHandPlace] = useState<HTMLElement | null>(null);
   const [lightPlace, setLightPlace] = useState<HTMLElement | null>(null);
   const toastMove = useToast();
-  // The notices box's place (row C1): the right column's top beside, under the head's line in one column.
+  // The notices box's place: on a phone its own row under the head (row C1; 72-P1); on a phone on its side under the
+  // head's line. A tablet and a PC have none (mpd-3).
   const [noticesSlot, setNoticesSlot] = useState<HTMLElement | null>(null);
   // The screen's one loading state (dec-13 C11): where each read the Player tab is drawn from stands. Until the first
   // open, the tab shows one "Opening…" and none of its parts, so nothing jumps under a finger as each arrives; after it,
@@ -503,8 +531,41 @@ export function PlayerScreen({
   // On a phone the campaign's name sits beside ≡, which opens the drawer, and Log is a tab (slice E).
   // Beside ≡ the character's name on Player, "<name>’s pack" on Pack, the campaign's on Scene (Design on #549, mockup 17).
   // On Player, in two columns, the bar reads the name, "the" kindred and the title (dec-13 C2, frame P1).
-  const topRow = (playerTitle: string) => {
+  const topRow = (playerTitle: string, sections?: ReactNode) => {
     const title = tab === 'scene' ? (phone ? undefined : '') : tab === 'pack' ? `${possessive(character.name)} pack` : playerTitle;
+    // A tablet and a PC at the campaign's top level (mpd-1, mpd-2; frames 89-D1, 89-D3): the Menu bar. ≡ opens the
+    // drawer, its Sections the tabs, then Log; Notices beside ≡; the name, the kindred and the title in the middle on
+    // every tab, so the bar never changes between them; Messages at the right. A sub-screen keeps its own (mpd-6).
+    if (bar && sections && !(tab === 'pack' && stashOpen)) {
+      // Notices beside ≡ (mpd-3). In the GM's view (page 32) its way back in words, "‹ Players", comes first (the
+      // driver's ruling on #1168, citing mpd-6); Notices stays, as the view's notices hold the player-only actions
+      // the GM is told about (pg32-6).
+      const notices = (
+        <span className="player__bar-notices" ref={setBarNoticesPlace}>
+          {!noticesLive && (
+            <NoticesButton
+              count={0}
+              onOpen={() => {
+                setLogOpen(false);
+                setTab('player');
+                setNoticesOpen(true);
+              }}
+            />
+          )}
+        </span>
+      );
+      const start = view ? (
+        <>
+          <button type="button" className="button-quiet top-row__back" onClick={onBack}>
+            ‹ Players
+          </button>
+          {notices}
+        </>
+      ) : (
+        notices
+      );
+      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start }} />;
+    }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
     // GM's own Log, ✉ and Reference; the band sits under the row (its host's BelowTopRowProvider).
     if (view) return <TopRow back="Players" named onBack={onBack} menuLabel="Character options" title={title ?? ''} logTab standard />;
@@ -581,12 +642,15 @@ export function PlayerScreen({
   const title = typeof figures.filled.title === 'string' ? figures.filled.title.trim() : '';
   const kindred = kindredAndTitle(figures.shownRace, title);
   const cardWords = figures.className ? '' : cardLine(fieldDefs, character.fields, character.level, traitLookup(traitListsOf(setting?.all ?? [])));
-  const headLine = wide ? cardWords : kindred || cardWords;
+  // The bar carries the name, the kindred and the title on a tablet and a PC (mpd-4): the head keeps only a card line.
+  const headLine = bar ? cardWords : kindred || cardWords;
   // The HP at which the rules set marks a character Down (07 `death.at`): the vitals' toast and the head's ring (pss-7).
   const downAt = downAtOf(setting?.rulesSets ?? []);
   // In the GM's view the Scene is its player's (C15f, pg32-5): whose group, requests and Rest it shows.
   const scenePlayer = view ? (character.ownerUserId ?? user.id) : undefined;
-  const top = topRow(wide && current === 'player' ? nameKindredTitle(character.name, figures.shownRace, title) : character.name);
+  // The drawer's Sections (mpd-2; frame 89-D2): the tabs, the open one marked, the Pack's count in its words.
+  const sections = <DrawerSections tabs={playerTabs(magic, packNew)} current={current} onSelect={select} />;
+  const top = topRow(bar || (wide && current === 'player') ? nameKindredTitle(character.name, figures.shownRace, title) : character.name, sections);
   // No answer (pst-4): the Error line tops a tab that shows its last content; a Scene or a Pack with nothing read yet
   // shows the line alone (D2), and the Player tab's own first-open error says the same words (C11, online).
   const noContent = (tab === 'scene' && !storeValue) || (tab === 'pack' && !(packTab && shared));
@@ -649,7 +713,7 @@ export function PlayerScreen({
         user={user}
         character={character}
         line={headLine}
-        fixed={wide && !headLine}
+        fixed={bar && !headLine}
         phone={phone}
         book={statuses.book}
         onStatusesChanged={statuses.reload}
@@ -658,7 +722,10 @@ export function PlayerScreen({
         onOpenLog={() => select('log')}
         // In one column the head keeps its layout (the rings on their own row); the box sits under its line on an
         // upright tablet, and on a phone under the hit points (72-P1, finding 17), so the head holds none there.
-        notices={wide ? undefined : phone ? null : <div className="player-head__notices" ref={setNoticesSlot} />}
+        // On a phone the box has its own row under the head (72-P1, finding 17). On a tablet and a PC no box: the bar's
+        // Notices, and the one-tap strip beside the rings (mpd-3, mpd-8).
+        notices={bar || wide ? undefined : phone ? null : <div className="player-head__notices" ref={setNoticesSlot} />}
+        strip={bar ? <div className="player-head__strip" ref={setStripPlace} /> : undefined}
         hp={hpShown[0]}
         downAt={downAt}
       />
@@ -681,15 +748,8 @@ export function PlayerScreen({
     <SpendSheetHost value={spendSheet.open}>
     <section className={wide ? (tab === 'scene' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : 'player player--wide') : 'player'}>
       {top}
-      {wide ? (
-        // On a landscape tablet the sections are a column whose right edge is the fold's handle (lr-4).
-        <div className="player__side">
-          <SectionNav label="Main" tabs={playerTabs(magic, packNew)} current={current} onSelect={select} collapsed={navCollapsed} />
-          <DividerHandle collapsed={navCollapsed} onToggle={setNavFolded} />
-        </div>
-      ) : (
-        <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />
-      )}
+      {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
+      {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
       {logOpen && (
         <LogSheet
           // The phone's Log is one of its tabs: the card heads it as it heads the others (K18c).
@@ -719,10 +779,7 @@ export function PlayerScreen({
         <KeptTab shown={current === 'player'} className="player__band">
           {view?.flag && <div className="player__flag">{view.flag}</div>}
           <div className="player__opened" hidden={!opened}>
-            <TabPopUps>
-              {head}
-              <div className="player__notices" ref={setNoticesSlot} />
-            </TabPopUps>
+            <TabPopUps>{head}</TabPopUps>
           </div>
         </KeptTab>
       )}
@@ -815,7 +872,8 @@ export function PlayerScreen({
               onSaved={storedSheet === undefined ? asideSaved : onSheetSaved}
               beside={wide}
               onPhase={setSheetPhase}
-              slots={{ saves: savesSlot, level: levelSlot, details: detailsSlot, top: topSlot, traits: traitsSlot, more: moreSlot, notices: noticesSlot }}
+              slots={{ saves: savesSlot, level: levelSlot, details: detailsSlot, top: topSlot, traits: traitsSlot, more: moreSlot, notices: noticesSlot, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) }}
+              noticesOpen={{ open: noticesOpen, setOpen: setNoticesOpen }}
               traits={traitsProps ? (pinnable) => <PlayerTraits {...traitsProps} pinnable={pinnable} /> : undefined}
               pins={sheetPins}
               stored={storedSheet}

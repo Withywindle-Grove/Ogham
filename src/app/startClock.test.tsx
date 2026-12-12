@@ -13,6 +13,7 @@
 //   with "Light a rushlight (N left)", and the page never darkens or greys (dark sight or not); a light ends it.
 //   It shows in the Player tab's notices box and on the Scene, and no longer on the Pack and Magic tabs (d5-20).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { pickListedPlace, typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -379,8 +380,10 @@ describe('darkness on the player\'s screen (DG7)', () => {
     await user.click(box);
     expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull();
     expect(await screen.findByText('Lit a rushlight.')).toBeTruthy();
-    // The box stays, quiet: "No notices" in the same place (72-A3, B15).
-    expect(await screen.findByRole('button', { name: 'No notices, nothing new' })).toBeTruthy();
+    // On a tablet the strip leaves the head once done, and the bar's Notices counts nothing (mpd-3, mpd-8); the phone's
+    // box stays, quiet, "No notices" in the same place (72-A3, B15).
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^No light\./ })).toBeNull());
+    expect(screen.getByRole('button', { name: 'Notices' })).toBeTruthy();
     expect(screen.queryByText('No light')).toBeNull();
     // The toast's Undo puts the light out again, and the box says "No light" once more.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -392,7 +395,7 @@ describe('darkness on the player\'s screen (DG7)', () => {
   it('a group with no light shows "◑ No light" on each marching-order tile; a lit group does not', async () => {
     const t = table();
     const user = await delving(t);
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     // The circles (S12) in place of the tiles: each circle reads "◑ No light" in a dark group.
     const tiles = () => within(screen.getByRole('list', { name: 'Marching order, front to back' })).getAllByRole('button');
     await waitFor(() => expect(tiles().length).toBeGreaterThan(0));
@@ -409,7 +412,7 @@ describe('darkness on the player\'s screen (DG7)', () => {
     const user = await delving(table());
     // The box says the notice itself (fx2-9).
     expect((await screen.findByRole('button', { name: /^No light\. Light a rushlight/ })).textContent).toContain('No light');
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await screen.findByText('Rushlights');
     expect(screen.queryByRole('status', { name: 'No light' })).toBeNull();
     // Not on the shown tab: the Player tab stays drawn, hidden (SB-5).
@@ -424,7 +427,7 @@ describe('darkness on the player\'s screen (DG7)', () => {
     const user = await delving(t);
     // The dark is read: the Player tab's box has the notice.
     await screen.findByRole('button', { name: /^No light\. Light a rushlight/ });
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
+    await openTab(user, 'Magic');
     await screen.findByRole('heading', { name: 'Spells' });
     expect(screen.queryByRole('status', { name: 'No light' })).toBeNull();
     // Not on the shown tab: the Player tab stays drawn, hidden (SB-5).

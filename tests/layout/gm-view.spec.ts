@@ -11,6 +11,7 @@
 //   4. The Scene tab: the same band and way back (what the Scene shows is row C15f's).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { expectTab, openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const LONG_C = 'Ashwin Thistlewood of the Long Stair, called the Lantern-Bearer';
@@ -51,8 +52,9 @@ for (const size of [
       expect(await accessibilityProblems(page)).toEqual([]);
 
       for (const tab of ['Pack', 'Magic']) {
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: tab }).click();
-        await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: tab })).toHaveAttribute('aria-current', 'page');
+        // On a tablet the view's tabs are in the Menu bar's drawer (mpd-1, mpd-2), its way back "‹ Players" beside ≡.
+        await openTab(page, tab);
+        await expectTab(page, tab);
         await expect(band(page)).toBeVisible();
         await expect(page.getByRole('button', { name: '‹ Players' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/gm-view-${tab.toLowerCase()}-${size.width}-${scheme}.png`, fullPage: true });
@@ -61,7 +63,7 @@ for (const size of [
       }
 
       // The Scene: the band and the way back (its content is C15f's).
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+      await openTab(page, 'Scene');
       await expect(band(page)).toBeVisible();
       await page.getByRole('button', { name: '‹ Players' }).click();
       await expect(page.getByRole('button', { name: 'Invite a player' })).toBeVisible();

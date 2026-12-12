@@ -11,6 +11,7 @@
 //   The player's sell request carries no suggested price: read with the player's copy of the setting (the face, no
 //     value) there is none; the GM's copy suggests one.
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -79,7 +80,7 @@ async function sheetAsSam(name: RegExp) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   await user.click(await screen.findByRole('button', { name: name }));
   return screen.getByRole('dialog');
 }

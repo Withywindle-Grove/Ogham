@@ -7,6 +7,7 @@
 //   On a phone the same worded link stands at the top left in ≡'s place, and a tap returns to the pack.
 //   The GM's Party stash (no character) keeps its way back, "‹ Players", in the same back-link part.
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -97,7 +98,7 @@ async function openStash() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack/ }));
+  await openTab(user, /^Pack/);
   await screen.findByRole('region', { name: PACK });
   await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
   await screen.findByRole('region', { name: 'Party stash' });

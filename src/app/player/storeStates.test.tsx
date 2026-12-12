@@ -14,6 +14,7 @@
 //   5. The 1 s threshold: a read out under a second shows nothing; over it, "Catching up…" stands in the header until
 //      the answer; tapped, its sentence; a tap elsewhere closes it.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
@@ -87,7 +88,6 @@ async function open() {
 /** Coming back to the app: the store reads every shown screen again at once. */
 const wake = () => act(async () => void window.dispatchEvent(new Event('focus')));
 const wait = (ms: number) => act(async () => new Promise((done) => setTimeout(done, ms)));
-const tab = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
 
 describe('page 71’s states on the campaign store (P8)', () => {
   // Purpose 1, from the Player tab.
@@ -120,7 +120,7 @@ describe('page 71’s states on the campaign store (P8)', () => {
   // Purpose 1, the same words from the Scene and the Pack.
   it.each([[/^Scene\b/], [/^Pack\b/]])('says the same on the %s tab', async (name) => {
     const user = await open();
-    await user.click(tab(name));
+    await openTab(user, name);
     await wait(300);
     reads = 'refuse';
     await wake();
@@ -153,7 +153,7 @@ describe('page 71’s states on the campaign store (P8)', () => {
     [/^Pack\b/, () => screen.getByRole('heading', { name: /Wren Sluicewright’s pack/ })],
   ])('keeps the %s tab’s content under the Error line', async (name, content) => {
     const user = await open();
-    await user.click(tab(name));
+    await openTab(user, name);
     await waitFor(() => expect(content()).toBeTruthy());
     reads = 'none';
     await wake();
@@ -168,7 +168,7 @@ describe('page 71’s states on the campaign store (P8)', () => {
     packNone = true;
     const user = await open();
     reads = 'none';
-    await user.click(tab(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     expect(await screen.findByText('The server didn’t answer.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.queryByText(/Couldn.t open the pack/)).toBeNull();
@@ -206,7 +206,7 @@ describe('page 71’s states on the campaign store (P8)', () => {
     await release();
     expect(screen.queryByText('The server didn’t answer.')).toBeNull();
     reads = 'none';
-    await user.click(tab(/^Scene\b/));
+    await openTab(user, /^Scene\b/);
     await wake();
     expect(await screen.findByText('The server didn’t answer.')).toBeTruthy();
   });
@@ -214,7 +214,7 @@ describe('page 71’s states on the campaign store (P8)', () => {
   // Purpose 1, the Pack's own read refused: the emptied screen's ⋯ holds the app's menu only, no campaign's items.
   it('keeps the campaign’s items and characters out of the emptied screen’s ⋯', async () => {
     const user = await open();
-    await user.click(tab(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await wait(300);
     const rpc = world.db.rpc as unknown as (name: string, args: unknown) => unknown;
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
@@ -237,7 +237,7 @@ describe('page 71’s states on the campaign store (P8)', () => {
     // In the header, before its icons (pst-3).
     const row = pill.closest('.top-row')!;
     expect(row).toBeTruthy();
-    expect(pill.compareDocumentPosition(within(row as HTMLElement).getByRole('button', { name: /More|Character options/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pill.compareDocumentPosition(within(row as HTMLElement).getAllByRole('button', { name: /^(Messages|More|Character options)/ }).at(-1)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The last content shows at full strength, still there.
     expect(screen.getByRole('region', { name: 'Vitals' })).toBeTruthy();
     await user.click(pill);

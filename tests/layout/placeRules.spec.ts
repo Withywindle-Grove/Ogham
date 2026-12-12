@@ -10,14 +10,14 @@
 //     and wrapped words keep the same air above and below.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches/ });
 
 async function placeLine(page: Page) {
   await page.goto('/layout.html?as=player&placeRules=1');
   await campaignRow(page).click();
-  const scene = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' });
-  if (await scene.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await scene.click();
+  await openTab(page, 'Scene');
   const first = page.getByRole('button', { name: 'Someone fell in: Falling into the harbour' });
   await first.waitFor();
   await first.scrollIntoViewIfNeeded();

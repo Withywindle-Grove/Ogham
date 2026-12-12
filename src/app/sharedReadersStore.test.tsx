@@ -211,7 +211,9 @@ describe('the shared readers on the campaign store (P3b)', () => {
       await world.db.rpc('send_messages', { campaign, to_characters: [wren], body: 'Renamed.', disappears: false, attachment: null });
     });
     world.signInAs(sam);
-    expect(await screen.findByText(/The Drowned Weirs/)).toBeTruthy();
+    // On a tablet's Menu bar the campaign's name heads ≡'s drawer (mpd-1); the drawer, open, follows the rename.
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Menu' }));
+    expect(await screen.findByRole('dialog', { name: 'The Drowned Weirs' })).toBeTruthy();
     expect(headings.read).toBe(0);
   });
 

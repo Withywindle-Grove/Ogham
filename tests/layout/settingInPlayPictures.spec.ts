@@ -55,8 +55,7 @@ for (const size of [
     test("a campaign's Setting rules: only what is in play", async ({ page }) => {
       await page.goto('/layout.html?as=player&supplement=1');
       await campaignRow(page).click();
-      if (size.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-      else await page.getByRole('button', { name: 'Character options' }).click();
+      await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
       await page.getByRole('button', { name: 'Setting rules' }).click();
       const browser = page.locator('.rules-browser');
       await expect(browser).toBeVisible();

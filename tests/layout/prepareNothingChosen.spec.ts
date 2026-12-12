@@ -9,6 +9,7 @@
 // The world is layout.html's ?magic=1&prepareList=none or =long. Named pictures go to test-results/layout-screens.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { wrapProblems } from './wrapChecks.ts';
 
@@ -25,7 +26,7 @@ async function openPrepare(page: Page, list: 'none' | 'long', size: (typeof SIZE
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.goto(`/layout.html?as=player&magic=1&prepareList=${list}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Magic', exact: true }).click();
+  await openTab(page, 'Magic');
   await page.getByRole('button', { name: /^Prepare, / }).click();
   const prepare = page.getByRole('dialog', { name: 'Prepare' });
   await expect(prepare.getByText(/^For Wren of the Lantern Wardens’ next rest\./)).toBeVisible();

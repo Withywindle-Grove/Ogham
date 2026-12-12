@@ -13,6 +13,7 @@
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -25,7 +26,7 @@ async function magicTab(page: Page, glimmers: string, scheme: 'light' | 'dark') 
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.goto(`/layout.html?as=player&magic=1&glimmers=${glimmers}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Magic', exact: true }).click();
+  await openTab(page, 'Magic');
   await expect(page.getByRole('heading', { name: 'Spells', exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

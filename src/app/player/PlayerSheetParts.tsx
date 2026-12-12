@@ -6,7 +6,7 @@ import { CharacterSheet, type PinnableRow, type SheetPins, type StoredSheet } fr
 import { BookPopUpScope } from '../../ui/Dialog.tsx';
 import { PlayerDetails } from './PlayerDetails.tsx';
 import { PlayerLevel } from './PlayerLevel.tsx';
-import { PlayerNotices, type NoticesHeld } from './PlayerNotices.tsx';
+import { PlayerNotices, type NoticesHeld, type NoticesInBar } from './PlayerNotices.tsx';
 import type { HeldRoll } from '../WeatherCard.tsx';
 import type { Notice } from './NoticesSheet.tsx';
 
@@ -25,6 +25,11 @@ export type PlayerSlots = {
    * the head's line (frames M1c, M1f). Without it (or a campaign) no box is drawn.
    */
   notices?: HTMLElement | null;
+  /**
+   * A tablet and a PC (the Menu bar, mpd-3, mpd-8): no box; Notices goes in the bar and the one-tap strip in the head
+   * (`NoticesInBar`). Over `notices`.
+   */
+  noticesBar?: NoticesInBar;
   /**
    * The right column's list, "Abilities and traits" (row P3), between Movement and Skills: drawn with the sheet's foot
    * rows (`traits`), so a pinned ability without uses can stand in it.
@@ -54,7 +59,13 @@ export function PlayerSheetParts({
   pins,
   traits,
   stored,
+  noticesOpen,
 }: {
+  /**
+   * The Notices sheet's open state, held by the screen (the bar's Notices on another tab opens the Player tab with it
+   * open, mpd-3); left out, held here.
+   */
+  noticesOpen?: { open: boolean; setOpen: (open: boolean) => void };
   /** The sheet's reads from the campaign store (a player's own Player tab, perf P4); left out, it reads its own. */
   stored?: StoredSheet | null | undefined;
   /** The pins (row P3): a pinned ability or trait leaves the foot's rows' lines, and its pop-up ends with Move up and Move down. */
@@ -79,9 +90,9 @@ export function PlayerSheetParts({
 }) {
   // Held here, above the box's portal: turning a tablet moves the box's place and draws the box afresh, and an open
   // Notices sheet or a half-typed weather roll must survive that.
-  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
   const [roll, setRoll] = useState<HeldRoll | null>(null);
-  const held: NoticesHeld = { open: noticesOpen, setOpen: setNoticesOpen, roll, setRoll };
+  const held: NoticesHeld = { open: noticesOpen ? noticesOpen.open : ownOpen, setOpen: noticesOpen ? noticesOpen.setOpen : setOwnOpen, roll, setRoll };
   return (
     <CharacterSheet
       db={db}
@@ -95,7 +106,12 @@ export function PlayerSheetParts({
         <>
           <Phase phase={phase} onPhase={onPhase} />
           {/* The notices box (row C1, tfn-2): the screen's notices, then the sheet's (its changes, "To finish"). */}
-          {slots.notices &&
+          {/* On a tablet and a PC, Notices in the bar and the one-tap strip in the head (mpd-3, mpd-8). */}
+          {slots.noticesBar && campaignId && (
+            <PlayerNotices db={db} user={user} notices={notices} sheetNotices={sheetNotices} characterId={characterId} campaignId={campaignId} held={held} bar={slots.noticesBar} />
+          )}
+          {!slots.noticesBar &&
+            slots.notices &&
             campaignId &&
             createPortal(<PlayerNotices db={db} user={user} notices={notices} sheetNotices={sheetNotices} characterId={characterId} campaignId={campaignId} low={!beside} held={held} />, slots.notices)}
           {/* In one column the sheet's "Opening…", or its error with Try again, stands where the saves will be: beside,

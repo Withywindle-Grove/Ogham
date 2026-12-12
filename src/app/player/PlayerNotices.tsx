@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { urgentItems, type UrgentItem } from '../../core/urgent.ts';
 import { Icon } from '../../ui/icons.tsx';
+import { WarningSign } from '../../ui/parts.tsx';
+import { NoticesButton } from '../NoticesButton.tsx';
 import type { NoLightView } from '../Darkness.tsx';
 import { useWeatherNotice, type HeldRoll } from '../WeatherCard.tsx';
 import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
@@ -112,6 +115,35 @@ export type NoticesHeld = {
 };
 
 /**
+ * Where the notices show on a tablet and a PC (the Menu bar, mpd-3, mpd-8): `button`, the place in the bar's left group
+ * for Notices, which counts them and opens the sheet; `strip`, the place in the head for each notice with a one-tap
+ * action. `onLive` is told while the list is drawn here, so the screen draws its own Notices only meanwhile.
+ */
+export type NoticesInBar = { button: HTMLElement | null; strip: HTMLElement | null; onLive: (live: boolean) => void };
+
+/**
+ * A notice with a one-tap action, in the head on a tablet and a PC (mpd-8): its sign and words in the warning colour,
+ * then its action in ink ("No light, Light a torch"); one tap runs it, with its toast and Undo as built. It wraps, never
+ * cut; its spoken name gives the count ("No light. Light a torch, 3 left").
+ */
+export function NoticeStrip({ notice }: { notice: Notice & { quick: NonNullable<Notice['quick']> } }) {
+  const words = typeof notice.title === 'string' ? notice.title : (notice.said ?? '');
+  return (
+    <button type="button" className="notice-strip" aria-label={`${words}. ${notice.quick.heard}`} onClick={notice.quick.run}>
+      <span className="notice-strip__sign" aria-hidden="true">
+        {notice.sign === 'warning' ? <WarningSign size={20} /> : <Icon name="info" size={20} />}
+      </span>
+      <span className="notice-strip__words" aria-hidden="true">
+        <span className="notice-strip__notice">{words}</span>, {notice.quick.words}
+      </span>
+    </button>
+  );
+}
+
+/** The notices with a one-tap action, for the head's strip (mpd-8). */
+export const quickNotices = (notices: readonly Notice[]) => notices.filter((n): n is Notice & { quick: NonNullable<Notice['quick']> } => n.quick !== undefined);
+
+/**
  * The Player tab's notices box (row C1, tfn-1, tfn-2; page M1, frames M1a to M1e, approved 2026-11-19): the herald's
  * trumpet and the count in words. With nothing it stays in place, quiet; with something the trumpet sits on a glowing
  * patch, the edge turns heavy and the words bold, so the glow is never the only sign; the glow is still. A tap opens
@@ -128,6 +160,7 @@ export function PlayerNotices({
   campaignId,
   low = false,
   held,
+  bar,
 }: {
   db: Db;
   user: CurrentUser;
@@ -139,6 +172,8 @@ export function PlayerNotices({
   campaignId: string;
   low?: boolean;
   held?: NoticesHeld;
+  /** A tablet and a PC (mpd-3, mpd-8): no box; Notices in the bar and the one-tap strip in the head instead. */
+  bar?: NoticesInBar;
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = held ? held.open : ownOpen;
@@ -149,6 +184,25 @@ export function PlayerNotices({
   const urgent = useUrgentNotices(characterId, campaignId);
   const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent]);
   const box = noticesBoxOf(all);
+  const onLive = bar?.onLive;
+  useEffect(() => {
+    if (!onLive) return;
+    onLive(true);
+    return () => onLive(false);
+  }, [onLive]);
+  if (bar) {
+    return (
+      <>
+        {bar.button && createPortal(<NoticesButton count={all.length} onOpen={() => setOpen(true)} />, bar.button)}
+        {bar.strip &&
+          createPortal(
+            quickNotices(all).map((n) => <NoticeStrip key={n.key} notice={n} />),
+            bar.strip,
+          )}
+        {open && <NoticesSheet notices={all} onClose={close} />}
+      </>
+    );
+  }
   // The box keeps its place and its height whatever it says (B15): nothing under it moves when a notice comes or goes.
   return (
     <>

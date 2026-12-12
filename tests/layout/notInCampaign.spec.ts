@@ -40,8 +40,7 @@ async function openGm(page: Page) {
 async function openPlayer(page: Page) {
   await page.goto('/layout.html?as=player&supplement=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  if (page.viewportSize()!.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-  else await page.getByRole('button', { name: 'Character options' }).click();
+  await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Setting rules' }).click();
   await page.getByText(/^Items: /).click();
 }

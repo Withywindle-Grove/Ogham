@@ -8,6 +8,7 @@
 //   3. On a tablet's Pack tab, the toast is as wide as its words, with no card, no count and no "New" tag (FD2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const PHONE = { width: 375, height: 812 };
@@ -71,7 +72,7 @@ test.describe('the party stash’s toast (K18e)', () => {
     test(`on a tablet's Pack tab the toast is as wide as its words, with no card, count or tag (${theme})`, async ({ page }) => {
       await page.setViewportSize(TABLET);
       await openPlayer(page, 'none', theme);
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+      await openTab(page, 'Pack');
       await expect(page.getByRole('heading', { name: /pack$/ })).toBeAttached();
       await arrives(page, 'Lamp oil', 8);
       await expect(toast(page)).toHaveText('Your GM put Lamp oil ×8 in the party stash.');
@@ -80,10 +81,12 @@ test.describe('the party stash’s toast (K18e)', () => {
       expect(box.width).toBeLessThan(TABLET.width / 2);
       await expect(page.locator('.find-card')).toHaveCount(0);
       await expect(page.locator('.pack__new')).toHaveCount(0);
-      await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' })).not.toHaveAttribute('aria-label', /new/);
+      // No count in the drawer's Pack row (mpd-2) or on the bar's Notices.
       await page.screenshot({ path: `test-results/layout-screens/k18e-tablet-pack-${theme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
+      await page.locator('.top-row--menu-bar').getByRole('button', { name: 'Menu' }).click();
+      await expect(page.locator('.dialog--drawer:not(.dialog--preview)').getByRole('button', { name: /^Pack/ })).toHaveText('Pack');
     });
   }
 });
