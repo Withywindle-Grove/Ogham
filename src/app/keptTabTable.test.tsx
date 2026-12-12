@@ -5,27 +5,32 @@
 // its own case only (src/ui/tabHide.test.tsx, src/app/keptTabMemory.test.tsx). This table tests them all one way.
 // Invented names only (hard rule 2).
 //
-// What it checks, in plain words, for each row: the player opens the Player tab, maybe opens something on it, goes to
-// the Pack, one thing changes there, and comes back to the Player tab. What the Player tab then shows (its words, its
-// toasts) must match what a fresh draw of the Player tab on the same final data shows.
+// What it checks, in plain words, for each row: the player opens a tab, maybe opens something on it, goes to another
+// tab, one thing changes there, and comes back. What the tab then shows (its words, its open pop-ups, its toasts) must
+// match what a fresh draw of the tab on the same final data shows. The Player tab's rows:
 //   1. A store slice moves while hidden: the GM changes the character's hit points.
 //   2. A sheet change is answered while hidden: the GM approves a Max HP change.
-//   3. A pop-up open before the hide: the hit points' entry (it closes as the tab hides).
+//   3. A pop-up open before the hide: the hit points' entry (it closes as the tab hides, as on main).
 //   4. A fold opened before the hide: Details (kept open on the device, so a fresh draw opens it too).
 //   5. A tablet turned from upright to landscape while on another tab: the notices box must still show. Fails today:
 //      the notices box and the whole right column are lost (the edge Francis took to sitting C on PR 906; #1187).
 //   6. The same turn while the Player tab shows, and 7. a turn from landscape to upright while hidden: both pass, so
 //      row 5's failure is the kept tab's, not the test's.
 //
-// A fresh draw is the app opened again on the same data and window, Player tab first. Where a kept tab may rightly
-// differ from that (main's own tab change did too), the row says what differs and why, and checks that instead.
+// A fresh draw is the app opened again, cold (no campaign store kept), on the same data and window, on the same tab.
+// Where a kept tab may rightly differ from that (main's own tab change did too), the row says what differs and why,
+// and checks that instead. A row that fails today checks that it fails the known way, so it goes red on any other.
 //
-// To add a row: name it, say what it opens before the hide (`before`) and what changes while hidden (`hidden`). The
-// Scene, Pack and Magic tabs follow in later tickets with their own `tab` (#1185).
+// Slow by design (about 2 s a row): each row opens the whole app twice on the fake database, as a person would.
+//
+// To add a row: name it, say what it opens before the hide (`before`), what changes while hidden (`hidden`) and the
+// words that show the change landed (`shows`). The Scene, Pack and Magic tabs follow in later tickets: each is one
+// more `keptTabTable(<tab>, <tab to go away to>, <rows>)` call at the end.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
+import { clearCampaignStores, TICK_SETTLE } from '../core/campaignStore.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN } from '../testing/layoutP1Character.ts';
@@ -68,11 +73,12 @@ function windowOf(width: number) {
     };
   }) as unknown as typeof window.matchMedia;
   return {
-    /** The tablet turned: every query whose answer changes tells its listeners, as a browser does. */
+    /** The tablet turned: every query whose answer changes tells its listeners, and the window says it resized. */
     turn: (to: number) => {
       const before = new Map([...listeners.keys()].map((q) => [q, matches(q)]));
       now = to;
       for (const [query, set] of listeners) if (before.get(query) !== matches(query)) for (const listener of set) listener();
+      window.dispatchEvent(new Event('resize'));
     },
   };
 }
@@ -103,11 +109,12 @@ afterEach(() => {
 });
 
 type User = ReturnType<typeof userEvent.setup>;
-const settle = () => act(async () => new Promise((done) => setTimeout(done, 300)));
+/** Long enough for the store's ticks to settle and read (TICK_SETTLE), twice over. */
+const settle = () => act(async () => new Promise((done) => setTimeout(done, TICK_SETTLE * 2)));
 const tabButton = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
 const actor = () => world.tables.actors.find((a) => a.id === brannoch)!;
 
-/** The words a person sees on the screen, in reading order: none from a hidden part, none from a toast. */
+/** The words a person sees under `root`, in reading order: none from a hidden part, none from a toast. */
 function seenWords(root: Element): string[] {
   const words: string[] = [];
   const walk = (node: Node) => {
@@ -125,18 +132,21 @@ function seenWords(root: Element): string[] {
   return words;
 }
 
-/** The toasts' words now showing. */
-const toasts = () => [...document.querySelectorAll('.toast-host > *')].map((toast) => toast.textContent?.trim() ?? '').filter(Boolean);
+type Seen = { words: string[]; popUps: string[][]; toasts: string[] };
 
-/** What the Player screen shows: its words, and its toasts. */
-function seen() {
+/** What the screen shows: its words, its open pop-ups' words (drawn outside it, on the page), and its toasts. */
+function seen(): Seen {
   const player = document.querySelector('section.player');
   if (!player) throw new Error('No Player screen');
-  return { words: seenWords(player), toasts: toasts() };
+  return {
+    words: seenWords(player),
+    popUps: [...document.querySelectorAll('[role="dialog"]')].map(seenWords),
+    toasts: [...document.querySelectorAll('.toast-host > *')].map((toast) => toast.textContent?.trim() ?? '').filter(Boolean),
+  };
 }
 
-/** Sam opens the campaign on the Player tab and waits for it to settle. */
-async function open(): Promise<User> {
+/** Sam opens the campaign and waits for it to settle; `tab` shows. */
+async function open(tab: RegExp): Promise<User> {
   world.signInAs(sam);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
@@ -144,10 +154,14 @@ async function open(): Promise<User> {
   await screen.findByRole('region', { name: 'Vitals' });
   await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
   await settle();
+  if (tabButton(tab).getAttribute('aria-current') !== 'page') {
+    await user.click(tabButton(tab));
+    await settle();
+  }
   return user;
 }
 
-/** The GM's waiting change of Max HP, asked by Sam. */
+/** The GM's waiting change of Max HP, asked by Sam; returns the answer toast's words. */
 function askMaxHp() {
   const row = actor();
   const hpMax = Number(row.hp_max);
@@ -158,41 +172,96 @@ function askMaxHp() {
   return `Your GM approved Max HP ${hpMax + 4}.`;
 }
 
-/** The GM acts, then Sam is signed in again. */
-async function asGm(run: () => Promise<unknown>) {
+/** The GM's call, then Sam is signed in again; the call must succeed. */
+async function asGm(run: () => PromiseLike<{ error: unknown }>) {
   world.signInAs(gm);
   await act(async () => {
-    await run();
+    const { error } = await run();
+    expect(error).toBeNull();
   });
   world.signInAs(sam);
 }
+
+/** The tablet turned to `width`. */
+const turnTo = (width: number) =>
+  act(async () => {
+    screenWindow.turn(width);
+  });
 
 type Row = {
   /** What happens, in plain words. */
   name: string;
   /** Set up before the app opens. */
   setUp?: () => void;
-  /** Done on the Player tab before it hides. */
+  /** Done on the tab before it hides. */
   before?: (user: User) => Promise<void>;
-  /** Done while the Pack shows and the Player tab is hidden. */
+  /** Done while the other tab shows and this one is hidden. */
   hidden: () => Promise<void>;
-  /** Where a kept tab rightly differs from a fresh draw: why, and the toasts the return shows instead. */
-  toastsOnReturn?: { why: string; toasts: (words: string[]) => boolean };
-  /** Words the Player tab must show on return, so the row is seen to have changed something. */
+  /** Words the tab must show on return, so the row is seen to have changed something. */
   shows?: string[];
-  /** A row that fails today: the follow-up issue, and the failure. */
-  fails?: string;
+  /** Where a kept tab rightly differs from a fresh draw: why, and the toast the return shows that a fresh draw does not. */
+  toastOnReturn?: { why: string; words: () => string };
+  /** A row that fails today: the follow-up issue, and the known way it fails (true when kept and fresh differ so). */
+  fails?: { issue: string; knownWay: (kept: Seen, fresh: Seen) => boolean };
 };
 
 let answerWords = '';
 
-const PLAYER_ROWS: Row[] = [
+/** Each row, for `tab` kept drawn while `away` shows. */
+function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
+  describe(`the ${tab.source.replace(/[^A-Za-z ]/g, '')} tab, kept drawn, shown again draws what a fresh draw draws`, () => {
+    for (const row of rows) {
+      (row.fails ? it.fails : it)(row.fails ? `${row.name} (fails today, ${row.fails.issue})` : row.name, async () => {
+        row.setUp?.();
+        const user = await open(tab);
+        await row.before?.(user);
+        await user.click(tabButton(away));
+        await settle();
+        await row.hidden();
+        await settle();
+        await user.click(tabButton(tab));
+        // Back on the tab, wait for the change to land, so a slow machine is not read too soon.
+        if (!row.fails) {
+          await waitFor(() => {
+            for (const word of row.shows ?? []) expect(seen().words).toContain(word);
+            if (row.toastOnReturn) expect(seen().toasts).toContain(row.toastOnReturn.words());
+          });
+        }
+        await settle();
+        const kept = seen();
+        cleanup();
+
+        // The fresh draw, cold: no store kept from the run above.
+        clearCampaignStores(world.db, null);
+        forgetCampaignSetting();
+        await open(tab);
+        const fresh = seen();
+
+        // A row that fails today must fail the known way; any other way, it returns and `it.fails` goes red.
+        if (row.fails && !row.fails.knownWay(kept, fresh)) return;
+        for (const word of row.shows ?? []) expect(kept.words).toContain(word);
+        expect(kept.words).toEqual(fresh.words);
+        expect(kept.popUps).toEqual(fresh.popUps);
+        if (row.toastOnReturn) {
+          expect(kept.toasts).toContain(row.toastOnReturn.words());
+          expect(fresh.toasts).not.toContain(row.toastOnReturn.words());
+        } else expect(kept.toasts).toEqual(fresh.toasts);
+      });
+    }
+  });
+}
+
+/** True when `part` is `all` with some words left out, in order. */
+const leftOut = (part: string[], all: string[]) => {
+  let at = 0;
+  for (const word of all) if (word === part[at]) at += 1;
+  return at === part.length && part.length < all.length;
+};
+
+keptTabTable(/^Player\b/, /^Pack\b/, [
   {
     name: 'a store slice moves: the GM changes the hit points',
-    hidden: () =>
-      asGm(async () => {
-        await world.db.from('actors').update({ hp_current: 7 }).eq('id', brannoch);
-      }),
+    hidden: () => asGm(() => world.db.from('actors').update({ hp_current: 7 }).eq('id', brannoch)),
     shows: ['7'],
   },
   {
@@ -200,16 +269,11 @@ const PLAYER_ROWS: Row[] = [
     setUp: () => {
       answerWords = askMaxHp();
     },
-    hidden: () =>
-      asGm(async () => {
-        await world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 });
-      }),
+    hidden: () => asGm(() => world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 })),
+    shows: ['20'],
     // Main's Player tab, drawn again by a tab change, opened on the store's last answer and then read the new one, so
-    // it said so; an app opened afresh has no last answer and says nothing (src/app/keptTabMemory.test.tsx, purpose 3).
-    toastsOnReturn: {
-      why: 'a tab change on main told the answer; a fresh app does not',
-      toasts: (words) => words.includes(answerWords),
-    },
+    // it said so; an app opened cold has no last answer and says nothing (src/app/keptTabMemory.test.tsx, purpose 3).
+    toastOnReturn: { why: 'a tab change on main told the answer; a cold app does not', words: () => answerWords },
   },
   {
     name: 'a pop-up open before the hide: the hit points entry',
@@ -232,60 +296,28 @@ const PLAYER_ROWS: Row[] = [
   },
   {
     name: 'the tablet turns from upright to landscape',
-    hidden: async () => {
-      await act(async () => {
-        screenWindow.turn(LANDSCAPE);
-      });
-    },
+    hidden: () => turnTo(LANDSCAPE),
+    shows: ['No notices'],
     // Fails today (#1187): back on the Player tab, "No notices" and the whole right column (Scores to Languages) are
     // missing; the head, hit points, At hand and Details show. Remove `fails` when #1187 is fixed.
-    fails: '#1187: the notices box and the right column are lost after the turn',
+    fails: {
+      issue: '#1187',
+      knownWay: (kept, fresh) => fresh.words.includes('No notices') && !kept.words.includes('No notices') && fresh.words.includes('Scores') && !kept.words.includes('Scores') && leftOut(kept.words, fresh.words),
+    },
   },
   {
     name: 'the tablet turns from upright to landscape while the Player tab shows',
     before: async () => {
-      await act(async () => {
-        screenWindow.turn(LANDSCAPE);
-      });
+      await turnTo(LANDSCAPE);
       await settle();
     },
     hidden: async () => undefined,
+    shows: ['No notices'],
   },
   {
     name: 'the tablet turns from landscape to upright',
     setUp: () => screenWindow.turn(LANDSCAPE),
-    hidden: async () => {
-      await act(async () => {
-        screenWindow.turn(UPRIGHT);
-      });
-    },
+    hidden: () => turnTo(UPRIGHT),
+    shows: ['No notices'],
   },
-];
-
-describe('the Player tab, kept drawn, shown again draws what a fresh draw draws', () => {
-  for (const row of PLAYER_ROWS) {
-    (row.fails ? it.fails : it)(row.fails ? `${row.name} (fails today, ${row.fails})` : row.name, async () => {
-      row.setUp?.();
-      const user = await open();
-      await row.before?.(user);
-      await user.click(tabButton(/^Pack\b/));
-      await settle();
-      await row.hidden();
-      await settle();
-      await user.click(tabButton(/^Player\b/));
-      await settle();
-      await settle();
-      const kept = seen();
-      for (const word of row.shows ?? []) expect(kept.words).toContain(word);
-      cleanup();
-
-      forgetCampaignSetting();
-      await open();
-      const fresh = seen();
-
-      expect(kept.words).toEqual(fresh.words);
-      if (row.toastsOnReturn) expect(row.toastsOnReturn.toasts(kept.toasts)).toBe(true);
-      else expect(kept.toasts).toEqual(fresh.toasts);
-    });
-  }
-});
+]);
