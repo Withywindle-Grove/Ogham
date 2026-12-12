@@ -8,22 +8,29 @@ export const EXCLUDED = 'studio,imgproxy,edge-runtime,logflare,vector,supavisor,
 
 export const MAX_SLOT = 9;
 
+/** The range the stack's own ports sit in (config.toml uses 54320 to 54329); slot 9 moves them up to 55229. */
+const STACK_PORTS = [54000, 54999];
+
 /** The folder that holds slot N's copy of supabase/ (git-ignored). */
 export function slotDir(slot) {
   return `.local-db/slot-${slot}`;
 }
 
-/** The slot from the command line (`--slot N`), else DB_LOCAL_SLOT, else 1. Throws on anything but 0 to 9. */
+/** The slot from the command line (`--slot N` or `--slot=N`), else DB_LOCAL_SLOT, else 1. Throws on anything but 0 to 9. */
 export function readSlot(argv, env = {}) {
+  const joined = argv.find((arg) => arg.startsWith('--slot='));
   const at = argv.indexOf('--slot');
-  const raw = at >= 0 ? argv[at + 1] : env.DB_LOCAL_SLOT;
+  let raw = env.DB_LOCAL_SLOT;
+  if (joined !== undefined) raw = joined.slice('--slot='.length) || '--slot= with no number';
+  else if (at >= 0) raw = argv[at + 1] ?? '--slot with no number';
   if (raw === undefined || raw === '') return 1;
   if (!/^\d$/.test(String(raw)) || Number(raw) > MAX_SLOT) throw new Error(`The slot must be a number from 0 to ${MAX_SLOT}, not "${raw}".`);
   return Number(raw);
 }
 
 /**
- * supabase/config.toml for slot N: every `…port = <number>` line moved up by N × 100, and project_id given the slot.
+ * supabase/config.toml for slot N: every `…port = <number>` line of the stack's own range (54000 to 54999) moved up by
+ * N × 100, and project_id given the slot. Other ports (an outside mail server's, say) are left as they are.
  * Comments and every other line are kept as they are. Throws when the file has no project_id or no [db] port, so a
  * changed file stops the start instead of starting a stack on another slot's ports.
  */
@@ -36,7 +43,7 @@ export function slotConfig(toml, slot) {
       return slot === 0 ? line : `${id[1]}${id[2]}-slot${slot}${id[3]}`;
     }
     const port = /^(\s*[a-z_]*port\s*=\s*)(\d+)(.*)$/.exec(line);
-    if (port) return `${port[1]}${Number(port[2]) + slot * 100}${port[3]}`;
+    if (port && Number(port[2]) >= STACK_PORTS[0] && Number(port[2]) <= STACK_PORTS[1]) return `${port[1]}${Number(port[2]) + slot * 100}${port[3]}`;
     return line;
   });
   if (!sawId) throw new Error('supabase/config.toml has no project_id line.');
@@ -58,6 +65,12 @@ export function dbPort(toml) {
     if (table === 'db' && port) return Number(port[1]);
   }
   return undefined;
+}
+
+/** The database port a .env.test.local names in SUPABASE_TEST_DB_URL, or undefined. */
+export function envPort(envText) {
+  const match = /^SUPABASE_TEST_DB_URL=postgres(?:ql)?:\/\/[^@/]+@[^:/]+:(\d+)\//m.exec(envText);
+  return match ? Number(match[1]) : undefined;
 }
 
 /** The value of one NAME="value" line of `supabase status -o env`, or ''. */

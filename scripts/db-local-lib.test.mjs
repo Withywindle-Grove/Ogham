@@ -11,8 +11,10 @@
 //      address off this computer stops it.
 //   7. The start leaves out the same containers as CI, and every action names the slot's own folder.
 //   8. The tests and the CLI's own state are not copied into a slot's folder; the config and migrations are.
+//   9. Stop removes .env.test.local only when it names this slot's database, and status says which one it names.
+//  10. Only the stack's own ports move; a port outside its range (an outside mail server's) stays.
 import { describe, expect, it } from 'vitest';
-import { EXCLUDED, cliArgs, copied, dbPort, envLocal, readSlot, slotConfig, slotDir } from './db-local-lib.mjs';
+import { EXCLUDED, cliArgs, copied, dbPort, envLocal, envPort, readSlot, slotConfig, slotDir } from './db-local-lib.mjs';
 
 const CONFIG = [
   'project_id = "grove"',
@@ -45,13 +47,15 @@ describe('slotConfig', () => {
     expect(out).toContain('port = 54522');
     expect(out).toContain('shadow_port = 54520');
     expect(out).toContain('port = 54529');
-    expect(out).toContain('inspector_port = 8283');
+    expect(out).toContain('inspector_port = 8083');
+    expect(slotConfig(`${CONFIG}\n[auth.email.smtp]\nport = 587`, 2)).toContain('port = 587');
     expect(out).toContain('# smtp_port = 54325');
     expect(out).toContain('# Port to use for the local database URL.');
   });
 
   it('gives two slots no port in common (purpose 2)', () => {
-    const ports = (toml) => [...toml.matchAll(/^\s*[a-z_]*port\s*=\s*(\d+)/gm)].map((m) => m[1]);
+    // The stack's own ports (54xxx); the edge runtime's inspector port is not the stack's and stays (purpose 10).
+    const ports = (toml) => [...toml.matchAll(/^\s*[a-z_]*port\s*=\s*(54\d\d\d)/gm)].map((m) => m[1]);
     const one = new Set(ports(slotConfig(CONFIG, 1)));
     expect(ports(slotConfig(CONFIG, 3)).filter((p) => one.has(p))).toEqual([]);
   });
@@ -79,12 +83,14 @@ describe('readSlot', () => {
     expect(readSlot([], { DB_LOCAL_SLOT: '2' })).toBe(2);
     expect(readSlot([], {})).toBe(1);
     expect(readSlot(['--slot', '0'], {})).toBe(0);
+    expect(readSlot(['--slot=2'], { DB_LOCAL_SLOT: '3' })).toBe(2);
   });
 
-  it('stops on anything but 0 to 9 (purpose 5)', () => {
+  it('stops on anything but 0 to 9, and on --slot with no number (purpose 5)', () => {
     expect(() => readSlot(['--slot', '10'], {})).toThrow(/0 to 9/);
     expect(() => readSlot(['--slot', 'x'], {})).toThrow(/0 to 9/);
-    expect(() => readSlot(['--slot'], {})).not.toThrow();
+    expect(() => readSlot(['--slot'], { DB_LOCAL_SLOT: '2' })).toThrow(/no number/);
+    expect(() => readSlot(['--slot='], {})).toThrow(/0 to 9/);
   });
 });
 
@@ -99,6 +105,11 @@ describe('envLocal', () => {
     // sslmode=disable: without it the CLI prints a no-TLS line on stdout and the SQL checks' JSON breaks.
     expect(out).toContain('SUPABASE_TEST_DB_URL=postgresql://postgres:postgres@127.0.0.1:54422/postgres?sslmode=disable\n');
     expect(out).not.toMatch(/supabase\.co/);
+  });
+
+  it('names the slot database port, which stop and status read back (purpose 9)', () => {
+    expect(envPort(envLocal(STATUS, 54422))).toBe(54422);
+    expect(envPort('VITE_SUPABASE_URL=https://invented.supabase.co\n')).toBeUndefined();
   });
 
   it('falls back to the older key names (purpose 6)', () => {

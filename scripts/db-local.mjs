@@ -10,7 +10,7 @@
 // computer. One slot per worktree; two worktrees on the same slot would share one database.
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { cliArgs, copied, dbPort, envLocal, readSlot, slotConfig, slotDir } from './db-local-lib.mjs';
+import { cliArgs, copied, dbPort, envLocal, envPort, readSlot, slotConfig, slotDir } from './db-local-lib.mjs';
 import { runCli } from './db-push-test-lib.mjs';
 
 const ENV_FILE = '.env.test.local';
@@ -69,11 +69,15 @@ if (action === 'start') {
   console.log(`Slot ${slot} rebuilt from the migrations.`);
 } else if (action === 'stop') {
   const done = run(cliArgs('stop', slot));
-  rmSync(ENV_FILE, { force: true });
-  console.log(`Slot ${slot} stopped and its data thrown away; ${ENV_FILE} removed, so npm run test:db uses .env.test again.`);
-  if (done.status !== 0) process.exit(done.status ?? 1);
+  // Only this slot's file goes: one pointing at another slot's database belongs to that slot's run.
+  const port = existsSync(join(slotDir(slot), 'supabase', 'config.toml')) ? dbPort(readFileSync(join(slotDir(slot), 'supabase', 'config.toml'), 'utf8')) : undefined;
+  if (existsSync(ENV_FILE) && (port === undefined || envPort(readFileSync(ENV_FILE, 'utf8')) === port)) rmSync(ENV_FILE);
+  if (done.status !== 0) fail(`the Supabase CLI could not stop slot ${slot} (the lines above say why).`);
+  console.log(`Slot ${slot} stopped and its data thrown away.`);
+  console.log(existsSync(ENV_FILE) ? `${ENV_FILE} still points at another slot's database.` : `${ENV_FILE} removed: npm run test:db uses .env.test again.`);
 } else {
   const done = run(cliArgs('status', slot), { encoding: 'utf8' });
   console.log(done.status === 0 ? `Slot ${slot} is running.` : `Slot ${slot} is not running.`);
-  console.log(existsSync(ENV_FILE) ? `${ENV_FILE} is there: npm run test:db uses a local Supabase.` : `No ${ENV_FILE}: npm run test:db uses .env.test.`);
+  const port = existsSync(ENV_FILE) ? envPort(readFileSync(ENV_FILE, 'utf8')) : undefined;
+  console.log(port === undefined ? `No ${ENV_FILE}: npm run test:db uses .env.test.` : `${ENV_FILE} is there: npm run test:db uses the local database on port ${port}.`);
 }
