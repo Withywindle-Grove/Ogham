@@ -2,7 +2,30 @@
 // request, the tally per device and in all, the answer sizes, the 1 s thresholds and the gate. No browser and no
 // database: the records are written here as the runner (scripts/perf-run.mjs) records them. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { chainDepth, countedRead, DEPTH_JITTER, formatReport, gate, MEASURED_DEPTH, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
+import {
+  allFails,
+  BUDGET_MS,
+  chainDepth,
+  countedRead,
+  DEPTH_JITTER,
+  formatReport,
+  gate,
+  HELD_SCREENS,
+  MEASURED_DEPTH,
+  MEASURED_PER_TAP,
+  MOVED_SCREENS,
+  OWED_STEPS,
+  readTimeLines,
+  REQUEST_DELAY_MS,
+  shownLines,
+  sizes,
+  tally,
+  tapMs,
+  thresholds,
+  timeGate,
+  TIMED_STEPS,
+} from './perf-count.mjs';
+import { delayed, measure } from './perf-shown.mjs';
 
 const BASE = 'http://127.0.0.1:54321';
 const rec = (device, path, start, end, extra = {}) => ({ device, url: `${BASE}${path}`, method: 'GET', start, end, bytes: 100, ...extra });
@@ -163,9 +186,19 @@ const result = ({ open = 5, turn = 3, move = 1, quiet = 100 } = {}) => ({
 });
 
 describe('the gate (pa-6: request counts only)', () => {
-  // Purpose: with no screen moved, the gate holds no target, whatever the counts.
-  it('passes any count while no screen is moved', () => {
-    expect(gate(result({ open: 130, turn: 134, move: 44 }), [])).toEqual([]);
+  // Purpose: with no screen moved or held, the gate holds no target, whatever the counts.
+  it('passes any count while no screen is moved or held', () => {
+    expect(gate(result({ open: 130, turn: 134, move: 44 }), [], MEASURED_DEPTH, [])).toEqual([]);
+  });
+
+  // Purpose (#1194): the GM's Scene, not moved, is held per tap at its measured count by default, so its Next turn
+  // cannot rise again unseen (78 to 133 at the device copy merge; 79 and 78 measured on PR 1206's CI); it is held to no
+  // first-open or depth target, and it does not count as moved for the 30 in all.
+  it("holds the GM's Scene per tap at its measured count by default", () => {
+    expect(HELD_SCREENS).toEqual(['gm-scene']);
+    expect(gate(result({ open: 130, turn: 79, move: 78 }), [])).toEqual([]);
+    expect(gate(result({ open: 2, turn: 80, move: 2 }), [])).toEqual(['gm (gm-scene): 80 requests on the turn tap, target 79 or fewer']);
+    expect(gate(result({ open: 2, turn: 2, move: 79 }), [])).toEqual(['gm (gm-scene): 79 requests on the move tap, target 78 or fewer']);
   });
 
   // Purpose (story 40; review of #736, finding 3): the gate's own default holds the three screens this loop moved, and
@@ -178,14 +211,15 @@ describe('the gate (pa-6: request counts only)', () => {
   // Purpose: a moved screen with no measured target is held to pa-6's 2 per tap, and over it fails the gate, naming the
   // device, the tap and the count.
   it('holds a moved screen with no measured target to 2 requests on a tap', () => {
-    expect(gate(result({ turn: 3, move: 1 }), ['gm-scene'])).toEqual(['gm (gm-scene): 3 requests on the turn tap, target 2 or fewer']);
+    const unnamed = { ...result({ turn: 3, move: 1 }), devices: [{ id: 'gm', screen: 'a-new-screen' }] };
+    expect(gate(unnamed, ['a-new-screen'], MEASURED_DEPTH, [])).toEqual(['gm (a-new-screen): 3 requests on the turn tap, target 2 or fewer']);
   });
 
   // Purpose (#736, ruling C on the stop rule): each screen this loop moved is held to its count measured after main was
   // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 9 (11
   // until #809 read the finds once a tap).
   it('holds each moved screen to its measured count per tap', () => {
-    expect(MEASURED_PER_TAP).toEqual({ 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
+    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 79, move: 78 }, 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
     expect(gate(result({ turn: 6, move: 9 }), ['players-scene', 'pack-tab'])).toEqual([]);
     expect(gate(result({ turn: 7, move: 9 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 7 requests on the turn tap, target 6 or fewer']);
     expect(gate(result({ turn: 2, move: 10 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 10 requests on the move tap, target 9 or fewer']);
@@ -237,7 +271,8 @@ describe('the gate (pa-6: request counts only)', () => {
     expect(gate(r, ['players-scene'])).toEqual(['scene-1 (players-scene): chain depth 6 on the move tap, target 4 or less (5 passes as jitter)']);
   });
 
-  // Purpose: time is reported, never gated (pa-6, ruling B7): a slow quiet alone passes.
+  // Purpose: the request counts' gate reads no time (pa-6, ruling B7): a slow quiet alone passes it. The speed budgets
+  // have their own gate (spd-2; "the speed budgets", below).
   it('never fails on time', () => {
     expect(gate(result({ open: 2, turn: 2, move: 2, quiet: 9000 }), ['players-scene'])).toEqual([]);
   });
@@ -344,5 +379,108 @@ describe("the read function's time (the stop rule, pa-5; #727)", () => {
   // Purpose: with only one round there is no warm round, and the line says so rather than a made-up time.
   it('says when there was no warm round', () => {
     expect(readTimeLines({ name: 'scene_for_players', rounds: [ms(100)] })[0]).toBe('scene_for_players, seven callers at once: no round after the first; the first round, cold, 100 ms.');
+  });
+});
+
+/** One timed step's measure, as the runner gives it (scripts/perf-shown.mjs). */
+const timed = (step, kind, device, screen, ms, extra = {}) => ({ step, words: step, kind, device, screen, ms, ...extra });
+
+describe('the speed budgets (spd-2, ST1 #1198)', () => {
+  // Purpose: each request to the database in the counter's run waits one fixed 150 ms, named once, so a chain of
+  // round trips shows as time; a request that is not to the database (the app's files, auth, storage) waits nothing.
+  it('waits a fixed 150 ms before each request to the database, and only those', async () => {
+    expect(REQUEST_DELAY_MS).toBe(150);
+    const waited = [];
+    const route = (url, method = 'GET') => ({ request: () => ({ url: () => url, method: () => method }), continue: async () => 'sent' });
+    const wait = async (ms) => void waited.push(ms);
+    expect(await delayed(route(`${BASE}/rest/v1/actors?select=*`), REQUEST_DELAY_MS, wait)).toBe('sent');
+    expect(await delayed(route(`${BASE}/rest/v1/rpc/next_turn`, 'POST'), REQUEST_DELAY_MS, wait)).toBe('sent');
+    await delayed(route(`${BASE}/rest/v1/actors`, 'OPTIONS'), REQUEST_DELAY_MS, wait);
+    await delayed(route(`${BASE}/auth/v1/user`), REQUEST_DELAY_MS, wait);
+    await delayed(route('http://localhost:5191/assets/index.js'), REQUEST_DELAY_MS, wait);
+    expect(waited).toEqual([150, 150]);
+  });
+
+  // Purpose: the budgets are spd-2's: a tap 0.1 s, another person's change 0.5 s, an open after the first 0.3 s.
+  it("holds spd-2's budgets", () => {
+    expect(BUDGET_MS).toEqual({ tap: 100, change: 500, reopen: 300 });
+  });
+
+  // Purpose: a step's time is from the tap to the result on screen, in whole ms; a result never shown is null, not a
+  // made-up time.
+  it('measures a step from the tap to the result on screen', () => {
+    const step = { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' };
+    expect(measure(step, 1000, 1080.6)).toEqual({ ...step, ms: 81 });
+    expect(measure(step, 1000, null).ms).toBeNull();
+  });
+
+  // Purpose: the report gives each step's time to shown per device against its budget, with the added wait, so the CI
+  // log carries every number.
+  it('reports each step per device against its budget', () => {
+    const r = { ...result(), shown: [timed('next-turn', 'tap', 'gm', 'gm-scene', 40), timed('next-turn', 'change', 'scene-1', 'players-scene', 812), timed('reopen', 'reopen', 'pack-1', 'pack-tab', null)], timeGated: true };
+    const text = formatReport(r, []);
+    expect(text).toContain('Time to shown (spd-2; each request waits 150 ms; budgets: tap 100 ms, another person’s change 500 ms, an open after the first 300 ms):');
+    expect(text).toContain('- gm (gm-scene): next-turn, the tap, shown in 40 ms, budget 100 ms: within');
+    expect(text).toContain('- scene-1 (players-scene): next-turn, another person’s change, shown in 812 ms, budget 500 ms: over, owed (#1196)');
+    expect(text).toContain('- pack-1 (pack-tab): reopen, an open after the first, not shown, budget 300 ms: over');
+    expect(text).toContain('Gate: fails (screens moved: none).');
+  });
+
+  // Purpose: a step over its budget, or never shown, fails the gate, naming the step, the device and the time; one
+  // within its budget passes.
+  it('fails a step over its budget, naming the step, the device and the time', () => {
+    expect(timeGate([timed('give', 'tap', 'pack-1', 'pack-tab', 100)])).toEqual([]);
+    expect(timeGate([timed('give', 'tap', 'pack-1', 'pack-tab', 101)])).toEqual(['pack-1 (pack-tab): give, the tap, shown in 101 ms, budget 100 ms']);
+    expect(timeGate([timed('reopen', 'reopen', 'player-1', 'player-tab', 301)])).toEqual(['player-1 (player-tab): reopen, an open after the first, shown in 301 ms, budget 300 ms']);
+    expect(timeGate([timed('reopen', 'reopen', 'player-1', 'player-tab', null)])).toEqual(['player-1 (player-tab): reopen, an open after the first, not shown, budget 300 ms']);
+  });
+
+  // Purpose: a step not yet built to meet its budget passes only when it is listed as owed with its ticket; the same
+  // step not listed fails.
+  it('passes an owed step and fails it once it is not listed', () => {
+    const late = [timed('next-turn', 'change', 'scene-1', 'players-scene', 900)];
+    expect(timeGate(late)).toEqual([]);
+    expect(timeGate(late, {})).toEqual(['scene-1 (players-scene): next-turn, another person’s change, shown in 900 ms, budget 500 ms']);
+  });
+
+  // Purpose: the owed list cannot grow silently: it is written out here in full, so a new entry changes this test in
+  // the same pull request; each entry names a step the run times and a ticket.
+  it('names every owed step and its ticket', () => {
+    expect(OWED_STEPS).toEqual({
+      'next-turn.change.players-scene': '#1196',
+      'reopen.reopen.gm-scene': '#1200',
+    });
+    for (const [id, ticket] of Object.entries(OWED_STEPS)) {
+      expect(TIMED_STEPS).toContain(id);
+      expect(ticket).toMatch(/^#\d+$/);
+    }
+  });
+
+  // Purpose: an owed step that the run no longer times fails the gate, so the list cannot keep a stale name.
+  it('fails an owed step that names no timed step', () => {
+    expect(timeGate([], { 'give.change.pack-tab': '#1' })).toEqual(['owed step give.change.pack-tab is not a timed step: take it off the owed list']);
+  });
+
+  // Purpose: an owed step that now meets its budget is said in the report, so its line can come off the list.
+  it('says when an owed step now meets its budget', () => {
+    expect(shownLines([timed('reopen', 'reopen', 'gm', 'gm-scene', 120)])[1]).toBe('- gm (gm-scene): reopen, an open after the first, shown in 120 ms, budget 300 ms: within; owed to #1200, so take it off the owed list');
+  });
+
+  // Purpose: a step the run could not time (its mark showed before the tap) is said in the report and does not fail
+  // the gate on the run's own fault.
+  it('says an untimed step and does not fail on it', () => {
+    const m = timed('reopen', 'reopen', 'scene-1', 'players-scene', null, { untimed: true });
+    expect(timeGate([m])).toEqual([]);
+    expect(shownLines([m])[1]).toContain('not timed (the run could not see it change)');
+  });
+
+  // Purpose: the budgets fail the run only where its times are gated (a local database); on the test project they
+  // are reported only (ruling B8). The request counts' gate, the GM's device in it, holds either way.
+  it('gates times on a local database only, and counts always', () => {
+    const slow = [timed('give', 'tap', 'pack-1', 'pack-tab', 400)];
+    expect(allFails({ ...result({ turn: 2, move: 2 }), shown: slow, timeGated: true }, [])).toEqual(['pack-1 (pack-tab): give, the tap, shown in 400 ms, budget 100 ms']);
+    expect(allFails({ ...result({ turn: 2, move: 2 }), shown: slow, timeGated: false }, [])).toEqual([]);
+    expect(allFails({ ...result({ turn: 80, move: 2 }), shown: slow, timeGated: false }, [])).toEqual(['gm (gm-scene): 80 requests on the turn tap, target 79 or fewer']);
+    expect(formatReport({ ...result({ turn: 2, move: 2 }), shown: slow, timeGated: false }, [])).toContain('Times reported, not gated: the budgets hold on a local database only (ruling B8).');
   });
 });

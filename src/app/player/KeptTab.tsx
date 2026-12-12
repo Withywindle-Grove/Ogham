@@ -4,17 +4,38 @@
 //   * Hidden, it keeps what it drew last: its parts get no new props, so nothing in it draws or reads again. Its
 //     parts' own reads wait too (ui/tabShown.ts): the store's slices, the log's version, the Scene's log lines.
 //   * A pop-up open in it closes as it hides (Dialog), as it closed when the tab was unmounted.
+//   * Hidden, it lets its kept draw go when its layout changes (`drawAgainOn`, #1187): the tablet turned while it
+//     hid. It draws afresh when it shows.
 import { useState, type ReactNode } from 'react';
 import { TabShown, useTabShown } from '../../ui/tabShown.ts';
 
-export function KeptTab({ shown, className = 'player__tab', children }: { shown: boolean; className?: string; children: ReactNode }) {
-  // The children of the last draw while shown (React's way to keep state in step with props while rendering).
-  const [kept, setKept] = useState<ReactNode>(children);
-  if (shown && kept !== children) setKept(children);
+export function KeptTab({
+  shown,
+  className = 'player__tab',
+  drawAgainOn,
+  children,
+}: {
+  shown: boolean;
+  className?: string;
+  /**
+   * The layout the children were drawn for (the Player tab: wide or not, #1187). When it changes while the tab is
+   * hidden, the tab lets its kept draw go (draws nothing) and draws afresh when it shows. Its parts hold other parts'
+   * slots (refs): let go in the turn's own draw, they go before the new layout's slots are handed out; kept, they
+   * would let go on the tab's return and take the new slots with them. Nothing in it draws or reads while hidden.
+   */
+  drawAgainOn?: string | number | boolean;
+  children: ReactNode;
+}) {
+  // The children of the last draw while shown (React's way to keep state in step with props while rendering), and
+  // the layout they were drawn for.
+  const [kept, setKept] = useState<{ children: ReactNode; layout: typeof drawAgainOn }>({ children, layout: drawAgainOn });
+  const layoutChanged = !Object.is(kept.layout, drawAgainOn);
+  if (shown && (kept.children !== children || layoutChanged)) setKept({ children, layout: drawAgainOn });
+  else if (!shown && layoutChanged) setKept({ children: null, layout: drawAgainOn });
   return (
     <TabShown.Provider value={shown}>
       <div className={className} hidden={!shown}>
-        {shown ? children : kept}
+        {shown ? children : kept.children}
       </div>
     </TabShown.Provider>
   );

@@ -19,11 +19,11 @@ Intent: [`docs/intents/speed-table-2026-12-12.md`](../../intents/speed-table-202
 | spd-3 | **Which taps show at once first.** The encounter card's taps and the reveals (Show players, an item told, a place shown) first. The other taps of the GM's Scene follow in the next stage; the rest of the app after that | Card: "Encounters and reveals first" |
 | spd-4 | **A reveal arrives in place, with a soft glow.** It shows where it belongs, with the Selected fill and ring fading over 450 ms, once, when it first reaches the device. No toast. Reduced motion: the fill and ring for 1 s, then gone at once. The GM's own screen does not glow (page 90) | Card: "In place, brief glow" |
 | spd-5 | **Order: the GM's Scene from one read first, then the trial of a pushed change.** The trial (one reveal pushed with its words to seven devices, timed) starts once the GM's Scene from one read is merged | Card: "GM's Scene first, trial next" |
+| spd-6 | **ST2 fixes the real cost of a found item.** A change to known items no longer makes every device download every pack again; the rules read sends the newly known item entries the person may read, and players' item lists show a found item at once. One database function changed, on the PC. (The first cause, players forgetting their rules on an item told, was wrong: #1199's stop report.) | Card: "Yes: fix the re-download (PC)", 05:05 UTC |
 
 ## Technical (Claude's, logged for the spec)
 
 - Stage 0a, the GM's doubled reads after the device copy merge: built in its own thread (no visible change).
-- Stage 0d: an item told keeps each player's kept setting rules; only what changed is read.
 - Stage 1: the GM's Scene from one read is data and logic only; nothing a person sees changes.
 - #886 (open from the device copy) is built from its own spec (`docs/specs/device-copy.md`), page 80.
 
