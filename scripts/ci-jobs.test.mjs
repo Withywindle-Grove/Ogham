@@ -692,11 +692,27 @@ describe('the automatic review says when it did not run', () => {
 
   // The comment job runs when there is a review or a reason, even though the review job failed, and says which.
   it("comments that the review didn't run, and why", () => {
-    expect(review).toContain("if: ${{ !cancelled() && (needs.review.outputs.result != '' || needs.review.outputs.problem != '') }}");
+    expect(review).toContain("if: ${{ !cancelled() && (needs.review.outputs.result != '' || needs.review.outputs.problem != '' || needs.review.outputs.skipped != '') }}");
     expect(review).toContain('PROBLEM: ${{ needs.review.outputs.problem }}');
     expect(review).toContain(`echo "**Automatic review didn't run.** $PROBLEM"`);
     // A real review is still posted as before, under the same marker, so one comment is updated either way.
     expect(review).toContain('{ echo "**$HEADER**"; echo; echo "$RESULT"; } > review.md');
     expect(review).toContain('grimoire-review review.md');
+  });
+
+  // Francis's spend ruling (12 Dec 2026, #1183): on "ready", a Spec pull request whose local review covers its head
+  // skips the paid review, and the comment and status say "skipped", never "didn't run" (that would turn local-review red).
+  it('skips the paid review at ready on a Spec pull request the local review covers', () => {
+    expect(review).toContain(
+      "if: github.event.action == 'labeled' && github.event.label.name == 'ready' && startsWith(github.event.pull_request.title, 'Spec:')",
+    );
+    expect(review).toContain('node scripts/review-covers.mjs --skip-paid "$PR_NUMBER"');
+    expect(review).toContain('if [ "${PIPESTATUS[0]}" = 0 ]; then echo "skipped=${SHA:0:8}" >> "$GITHUB_OUTPUT"; fi');
+    // The model pick, the paid step and the reading of its result all stand down when it was skipped.
+    expect(review.match(/if: (always\(\) && )?steps\.skip\.outputs\.skipped == ''/g)).toHaveLength(3);
+    expect(review).toContain('why="Skipped: the local review covers $SKIPPED."');
+    expect(review).toContain('{ echo "**Automatic review skipped.** The local review covers $SKIPPED');
+    // The turn limit is not raised to buy a review: the skip is the ruling.
+    expect(review).toContain('--max-turns 40');
   });
 });
