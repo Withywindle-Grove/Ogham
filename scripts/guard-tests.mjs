@@ -10,6 +10,7 @@
 // and a test file in no commit yet is wholly free; the two rules above hold from the first commit that contains it.
 // And (menu put-away retro, finding 7, 2026-12-12): any edit whose result is the file's text in HEAD goes through, as
 // it only undoes uncommitted work (a .fails removed in the working folder, put back); the committed test is what stays.
+// Not while HEAD was moved back or a merge is under way (see headOf).
 // The branch is read from the folder of the file being edited, so a helper agent's worktree uses its own branch.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { execFileSync } from 'node:child_process';
@@ -30,7 +31,8 @@ export const MESSAGE =
   '`it.fails` / `test.fails` (the check passes because it fails); then the fix removes `.fails` and changes ' +
   'nothing else in that test, which must now pass. A test not in a commit yet may be changed freely (gd-1); a ' +
   'committed test allows only two edits: add new tests that are all marked `.fails` (any `import` lines they need ' +
-  'as their own edit), or remove `.fails` alone. ' +
+  'as their own edit), or remove `.fails` alone; and any edit that puts the file back exactly as the last commit ' +
+  'holds it passes. ' +
   'Keep helpers inside the new test. Commit only on the branch your brief names. To change a test any other way, ' +
   'do not pick a branch yourself. Stop and report to the driver, who names the branch.';
 
@@ -641,25 +643,33 @@ export function committedOf(filePath, git = runGit) {
 }
 
 /**
- * The file's text in HEAD, the last commit of the repo that holds it (the path matched in any case, as committedOf
- * does); null when HEAD holds no such file; undefined when it can't tell (no repo, no commit, the path matching more
- * than one file, or any git step failing). `git(args, cwd)` runs git (replaceable in tests).
+ * The file's text in HEAD, the last commit of the repo that holds it, when HEAD is the branch's newest commit; null
+ * when HEAD holds no file of that exact name (another case is another file here: a Write must not make a second
+ * copy); undefined when it can't tell: no repo, no commit, a detached HEAD, a merge, cherry-pick or revert under
+ * way (HEAD's text would drop the other side), an earlier tip of the branch that HEAD does not reach (a reset or an
+ * amend moved it back, and HEAD's text could undo a later commit), or any git step failing (review of #1240).
+ * `git(args, cwd, input)` runs git (replaceable in tests).
  */
 export function headOf(filePath, git = runGit) {
   const full = resolve(filePath);
   let dir = dirname(full);
   while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
   try {
-    git(['rev-parse', '--verify', 'HEAD'], dir);
+    const sha = git(['rev-parse', '--verify', 'HEAD'], dir).trim();
     const top = git(['rev-parse', '--show-toplevel'], dir).trim();
     const path = relative(resolve(top), full).replace(/\\/g, '/');
     if (path === '' || path.startsWith('../')) return undefined;
-    const names = git(['ls-tree', '-r', '--name-only', '--full-tree', 'HEAD'], top)
-      .split('\n')
-      .filter((name) => name !== '' && name.toLowerCase() === path.toLowerCase());
-    if (names.length === 0) return null;
-    if (names.length > 1) return undefined;
-    return git(['show', `HEAD:${names[0]}`], top);
+    const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'], top).trim();
+    if (branch === 'HEAD' || branch === '') return undefined;
+    for (const state of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+      if (existsSync(resolve(top, git(['rev-parse', '--git-path', state], top).trim()))) return undefined;
+    }
+    const tips = git(['reflog', 'show', '--format=%H', `refs/heads/${branch}`, '--'], top).split('\n').filter(Boolean);
+    const revs = [...new Set(tips), `^${sha}`].join('\n') + '\n';
+    if (git(['rev-list', '--stdin'], top, revs).trim() !== '') return undefined;
+    const names = git(['ls-tree', '-r', '-z', '--name-only', '--full-tree', sha], top).split('\0');
+    if (!names.includes(path)) return null;
+    return git(['show', `${sha}:${path}`], top);
   } catch {
     return undefined;
   }

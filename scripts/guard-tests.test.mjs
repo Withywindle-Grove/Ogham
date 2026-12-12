@@ -4,7 +4,7 @@ import { decide, isTestFile, onlyAddsFailsTests, onlyRemovesFails } from './guar
 import { branchOf, canonicalPath, committedOf, headOf, runGit } from './guard-tests.mjs';
 import { execFileSync } from 'node:child_process';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -602,6 +602,7 @@ describe('the fix-branch test guard: reading what the branch has committed (gd-1
   it('lets an Edit put back the text the last commit holds, read from the real repo', () => {
     try {
       setUp();
+      git('checkout', '-q', '-f', '-b', 'fix-clean', 'refs/remotes/origin/main'); // A branch never moved back.
       const file = join(repo, 'src', 'ruleText.test.ts');
       const marked = OLD + "\nit.fails('split stack', () => {\n  expect(3).toBe(2);\n});\n";
       writeFileSync(file, marked);
@@ -616,6 +617,8 @@ describe('the fix-branch test guard: reading what the branch has committed (gd-1
       const other = edit("it('split stack', () => {", "it.fails('split stack', () => {\n  expect(4).toBe(4);", file);
       expect(decide(other, fix, fileHolds(unmarked), committedHere, undefined, headHere)).toMatch(/Blocked/);
       expect(headHere(join(repo, 'src', 'brandNew.test.ts'))).toBeNull();
+      // Another case is another file on a case-sensitive disk: a Write there must not make a second copy.
+      expect(headHere(join(repo, 'src', 'RuleText.test.ts'))).toBeNull();
     } finally {
       cleanUp();
     }
@@ -624,6 +627,38 @@ describe('the fix-branch test guard: reading what the branch has committed (gd-1
       expect(headOf(join(outside, 'a.test.ts'), isolatedGit)).toBeUndefined();
     } finally {
       rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  // Review of #1240, nit 1: after a reset the last commit's text could delete a test the branch committed later.
+  it('cannot tell the last commit\'s text once a reset moved the branch back, so the edit is judged as before', () => {
+    try {
+      setUp(); // The fix branch committed BRANCH, then reset it away: HEAD holds OLD.
+      const file = join(repo, 'src', 'ruleText.test.ts');
+      const headHere = (path) => headOf(path, isolatedGit);
+      expect(headHere(file)).toBeUndefined();
+      expect(decide(write(OLD, file), fix, fileHolds(BRANCH), committedHere, undefined, headHere)).toMatch(/Blocked/);
+    } finally {
+      cleanUp();
+    }
+  });
+
+  it('cannot tell the last commit\'s text during a merge, a cherry-pick or a revert', () => {
+    try {
+      setUp();
+      const file = join(repo, 'src', 'ruleText.test.ts');
+      git('checkout', '-q', '-f', '-b', 'fix-clean', 'refs/remotes/origin/main'); // A branch never moved back.
+      expect(texts([headOf(file, isolatedGit)])).toEqual([OLD]);
+      for (const state of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+        const at = join(repo, '.git', state);
+        writeFileSync(at, git('rev-parse', 'HEAD'));
+        expect(headOf(file, isolatedGit)).toBeUndefined();
+        rmSync(at);
+      }
+      git('checkout', '-q', '--detach');
+      expect(headOf(file, isolatedGit)).toBeUndefined();
+    } finally {
+      cleanUp();
     }
   });
 
@@ -653,6 +688,35 @@ describe('the fix-branch test guard: an edit back to the last commit (menu put-a
     expect(decide(putBack, fix, fileHolds(UNMARKED), inHead(MARKED))).toMatch(/Blocked/); // Without the rule.
     expect(decide(putBack, fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
     expect(decide(write(MARKED), fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
+  });
+
+  it('lets a MultiEdit put back the committed text too', () => {
+    const edits = [{ old_string: "it('undoes a partial give", new_string: "it.fails('undoes a partial give" }];
+    expect(decide(multi(edits), fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
+  });
+
+  it('reads the last commit through the hook\'s own headOf when it runs as a script', () => {
+    const putBack = edit("it('undoes a partial give", "it.fails('undoes a partial give");
+    const source = readFileSync(new URL('./guard-tests.mjs', import.meta.url), 'utf8');
+    expect(source).toMatch(/decide\(input, branchOf, readFile, committedOf, canonicalPath, headOf\)/);
+    expect(decide(putBack, fix, fileHolds(UNMARKED), inHead(MARKED), undefined, atHead(MARKED))).toBeNull();
+  });
+
+  it('refuses when a git step fails, instead of taking any text as the last commit\'s', () => {
+    const failing = (failOn) => (args) => {
+      if (args[0] === failOn) throw new Error('git failed');
+      if (args.includes('--show-toplevel')) return '/repo\n';
+      if (args.includes('--abbrev-ref')) return 'fix-demo\n';
+      if (args.includes('--git-path')) return '/repo/.git/NONE_SUCH_STATE\n';
+      if (args[0] === 'ls-tree') return 'src/a.test.ts\0';
+      if (args[0] === 'reflog' || args[0] === 'rev-list') return '';
+      if (args[0] === 'show') return EXISTING;
+      return 'abc123\n';
+    };
+    expect(headOf('/repo/src/a.test.ts', failing('none'))).toBe(EXISTING);
+    for (const step of ['rev-parse', 'reflog', 'rev-list', 'ls-tree', 'show']) {
+      expect(headOf('/repo/src/a.test.ts', failing(step))).toBeUndefined();
+    }
   });
 
   it('compares the text with line ends aside, as the rest of the guard does', () => {
