@@ -1,0 +1,46 @@
+// Keep pack gaps (#1062; Francis, 12 Dec 2026: "add it by name"): the stand-in's add_status, like the database
+// (…_kpg_rest_by_name.sql). A rest (Push on, the Next turn's rest) naming a condition id the campaign's packs don't
+// hold goes on by its name with no condition id; a status from the conditions with such an id is still refused.
+// Invented: "Footsore", "Weary".
+import { describe, expect, it } from 'vitest';
+import { createFakeDb } from './fakeDb.ts';
+
+function table() {
+  const world = createFakeDb();
+  const gm = world.addPerson('priya@lantern.example', 'Priya');
+  const sam = world.addPerson('sam@lantern.example', 'Sam');
+  const campaign = world.addCampaign('The Ash Barrows', gm);
+  const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+  world.addMember(campaign, sam, 'player', wren);
+  world.tables.library_entries.push({ id: 'entry-weary', pack_id: 'pack-fen', kind: 'condition', pack_entry_id: 'weary', name: 'Weary', data: { id: 'weary', name: 'Weary' } });
+  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen afflictions', option_choices: {}, overrides: {}, priority: 1 });
+  world.signInAs(gm);
+  const add = (source: string, conditionId: string, name: string) =>
+    world.db.rpc('add_status', { campaign, actors: [wren], status_name: name, condition_id: conditionId, source } as never) as unknown as Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>;
+  return { add };
+}
+
+describe('a rest naming a condition the setting lacks, in the stand-in', () => {
+  // Purpose: a rest naming an unknown condition id puts the status on by its name, with no condition id.
+  it.fails('a rest with an unknown id goes on by its name, with no condition id', async () => {
+    const { add } = table();
+    const { data, error } = await add('rest', 'footsore', 'Footsore');
+    expect(error).toBeNull();
+    expect(data).toMatchObject([{ name: 'Footsore', condition_id: null, source: 'rest' }]);
+  });
+
+  // Purpose: a rest naming a known condition keeps its id on the row, as before.
+  it('a rest with a known id keeps it', async () => {
+    const { add } = table();
+    const { data } = await add('rest', 'weary', 'Weary');
+    expect(data).toMatchObject([{ name: 'Weary', condition_id: 'weary' }]);
+  });
+
+  // Purpose: the GM's + Status from the conditions with an unknown id is still refused.
+  it('a status from the conditions with an unknown id is still refused', async () => {
+    const { add } = table();
+    const { data, error } = await add('condition', 'footsore', 'Footsore');
+    expect(data).toBeNull();
+    expect(error?.message).toMatch(/setting rules/);
+  });
+});
