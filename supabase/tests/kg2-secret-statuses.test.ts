@@ -27,6 +27,8 @@
 //   - A secret condition's old ids are read from the whole entry (a `replaces` its gmOnly list keeps apart too), each
 //     trimmed: a patch naming one is the GM's, and a status put on by one is put on as the secret it is (local review 3
 //     of PR 1062, Important 1). Invented: "Bog mist" (players see "Damp"), "Reed haunt" (players see "Wary").
+//   - An old id two secret conditions claim in a `replaces` kept apart, or with spaces round it, is still a claim: a
+//     Push on naming it is refused, never put on by its name (driver's ruling, round 4 of PR 1062's local review).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -694,6 +696,13 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
     { id: 'mist-mark', match: { kind: 'condition', ids: ['grey-mist'] }, change: { icon: '☁' } },
     { id: 'ghost-mark', match: { kind: 'condition', ids: ['reed-ghost'] }, change: { icon: '☼' } },
   ];
+  /** Old ids two secret conditions claim: "grey-haze" in a `replaces` kept apart, "reed-wraith" with spaces round it. */
+  const AMBIGUOUS = [
+    { id: 'grey-veil', name: 'Grey veil', appearsAs: 'Hazy', replaces: ['grey-haze'], gmOnly: ['name', 'replaces'] },
+    { id: 'grey-shroud', name: 'Grey shroud', appearsAs: 'Hazy', replaces: ['grey-haze'], gmOnly: ['name', 'replaces'] },
+    { id: 'reed-moan', name: 'Reed moan', appearsAs: 'Restive', replaces: [' reed-wraith '], gmOnly: ['name'] },
+    { id: 'reed-sigh', name: 'Reed sigh', appearsAs: 'Restive', replaces: [' reed-wraith'], gmOnly: ['name'] },
+  ];
   let murkPack = '';
   let mereId = '';
   let moss: CharacterRef;
@@ -702,7 +711,7 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
     as(world.gm, addStatus, { target: { campaignId: mereId, characters: [moss], secret: false }, status: { name: String(condition.name), condition: { ...asCondition(condition), id: oldId }, timer: null, secret: false } });
 
   beforeAll(async () => {
-    const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Saltmarsh Murk', version: '1' }, conditions: [BOG_MIST, REED_HAUNT], patches: PATCHES }));
+    const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Saltmarsh Murk', version: '1' }, conditions: [BOG_MIST, REED_HAUNT, ...AMBIGUOUS], patches: PATCHES }));
     if (!read.ok) throw new Error(read.message);
     murkPack = await ok(as(world.gm, importPack, { pack: read.pack }));
     mereId = must(await world.admin.from('campaigns').insert({ name: 'The Saltmarsh Mere', created_by: world.gm.id }).select().single()).id as string;
@@ -764,5 +773,24 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
     const [made] = await ok(putOnBy('reed-ghost', REED_HAUNT));
     expect(made).toMatchObject({ name: 'Wary', conditionId: null });
     expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'reed-haunt', name: 'Reed haunt', players_name: 'Wary' });
+  });
+
+  const pushOnBy = (id: string, name: string) =>
+    as(world.gm, pushOn, { target: { campaignId: mereId, characters: [moss], secret: false }, status: { name, condition: { ...asCondition(SOAKED), id, name }, timer: null, secret: false } });
+  const namedHere = async (name: string) => must(await world.admin.from('character_statuses').select('id').eq('campaign_id', mereId).eq('name', name));
+
+  // Purpose (driver's ruling, round 4: a GM-only fact never reaches a player): an old id two secret conditions claim
+  // only in the `replaces` their gmOnly lists keep apart is still a claim, so a Push on naming it is refused, and
+  // nothing is put on (never put on by its name).
+  it.fails('a Push on naming an old id two secret conditions claim in a replaces kept apart is refused, and nothing is put on', async () => {
+    expect((await pushOnBy('grey-haze', 'Grey haze')).ok).toBe(false);
+    expect(await namedHere('Grey haze')).toEqual([]);
+  });
+
+  // Purpose (as above): an old id two secret conditions list with spaces round it is still a claim, so a Push on naming
+  // it is refused, and nothing is put on.
+  it.fails('a Push on naming an old id two secret conditions list with spaces round it is refused, and nothing is put on', async () => {
+    expect((await pushOnBy('reed-wraith', 'Reed wraith')).ok).toBe(false);
+    expect(await namedHere('Reed wraith')).toEqual([]);
   });
 });
