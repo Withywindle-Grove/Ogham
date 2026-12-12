@@ -169,6 +169,10 @@
   --toast-time: 5s;
   /* A value a refused or unanswered tap sent back fades from the press flash's tint to none, once (pst-8, perf P7b). */
   --value-return: 600ms;
+  /* A reveal arriving on a player's device (spd-4, page 90): the Selected fill and ring fade to the part's own look,
+     once; under reduced motion they hold, then go at once. Keep REVEAL_GLOW_MS (src/app/revealGlow.ts) at the longer. */
+  --reveal-glow: 450ms;
+  --reveal-glow-still: 1s;
 
   /* Shadows: buttons a soft one; pop-ups the only deeper one */
   --shadow-button: 0 1px 2px rgb(0 0 0 / 18%);

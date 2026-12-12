@@ -1266,11 +1266,11 @@ export function ChoiceCard({ title, summary, onChoose }: { title: string; summar
  * and a quiet summary under it, the whole card one tap target. On a phone the › sits at the card's right edge, centred
  * (long names wrap in the text column); from 600 px it follows the summary. `label` is what a screen reader hears.
  */
-export function OpenCard({ title, summary, label, onOpen, icon }: { title: string; summary: string; label: string; onOpen: () => void; icon?: IconName }) {
+export function OpenCard({ title, summary, label, onOpen, icon, className }: { title: string; summary: string; label: string; onOpen: () => void; icon?: IconName; /** A class added to the card (the reveal glow, spd-4). */ className?: string }) {
   // The **icon** variant (the players' place card's rows, P4; frames PR4 and PL1b): the icon at the left, the title in the
   // heading type, the chevron at the right edge at every width.
   return (
-    <button type="button" className={icon ? 'open-card open-card--icon' : 'open-card'} onClick={onOpen} aria-label={label}>
+    <button type="button" className={[icon ? 'open-card open-card--icon' : 'open-card', className].filter(Boolean).join(' ')} onClick={onOpen} aria-label={label}>
       {icon && (
         <span className="open-card__icon" aria-hidden="true">
           <Icon name={icon} size={20} />

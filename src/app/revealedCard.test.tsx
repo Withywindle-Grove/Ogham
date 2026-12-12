@@ -169,6 +169,21 @@ describe("the revealed result on the players' Scene (sf-7b, EN5)", () => {
     expect(readRevealsGotIt()).toEqual([]);
   });
 
+  // Purpose (ST5, spd-4; page 90): a reveal that lands while the player's Scene shows arrives with the reveal glow; a
+  // card already there when the Scene opened does not glow.
+  it('a reveal that arrives glows; one there at open does not', async () => {
+    const t = table();
+    await reveal(t, 'Two grey shapes rise from the weed.');
+    scene(t, 'sam');
+    expect(await screen.findByRole('heading', { name: 'An encounter' })).toBeTruthy();
+    expect(card().classList.contains('reveal-glow')).toBe(false);
+    await reveal(t, 'Gulls, mobbing the boat.');
+    world.signInAs(t.sam);
+    const gulls = await screen.findByText('Gulls, mobbing the boat.', {}, { timeout: 3000 });
+    expect(gulls.closest('.call-card')!.classList.contains('reveal-glow')).toBe(true);
+    expect(screen.getByText('Two grey shapes rise from the weed.').closest('.call-card')!.classList.contains('reveal-glow')).toBe(false);
+  });
+
   // Purpose (EN5: "the card also shows if the top is folded, since the slot is not part of the fold"): whatever this
   // device remembers of the top's fold, the card stands in the slot.
   it('shows with the top folded', async () => {

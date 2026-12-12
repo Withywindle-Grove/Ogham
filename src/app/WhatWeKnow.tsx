@@ -12,6 +12,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { OpenCard } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
+import { REVEAL_GLOW, useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import './WhatWeKnow.css';
 
 /** The card's line: "2 places · 1 map or handout · 3 earlier", or "Nothing shared yet". Pure. */
@@ -27,14 +28,21 @@ export function knownSummary(places: number, images: number, earlier = 0): strin
 /** The fold's line: "Earlier expeditions · 3 places". Pure. */
 export const earlierSummary = (n: number) => `Earlier expeditions: ${n} ${n === 1 ? 'place' : 'places'}`;
 
-function PlaceList({ places }: { places: readonly ShownPlace[] }) {
+/** The ids the reveal glow (ST5) follows in What we know: each place, each piece shown, each map or handout. Pure. */
+export function knownIds(known: { places: ShownPlaces; images: readonly RevealedImage[] }): string[] {
+  const places = [...known.places.current, ...known.places.earlier];
+  return [...places.flatMap((p) => [`place:${p.placeId}`, ...p.pieces.map((piece) => `piece:${piece.id}`)]), ...known.images.map((i) => `image:${i.id}`)];
+}
+
+function PlaceList({ places, glowing }: { places: readonly ShownPlace[]; glowing: ReadonlySet<string> }) {
   return (
     <>
       {places.map((place) => (
-        <article key={place.placeId} className="known__place">
+        <article key={place.placeId} className={withRevealGlow('known__place', glowing.has(`place:${place.placeId}`))}>
           <h4 className="known__place-name">{place.name}</h4>
           {place.pieces.map((piece) => (
-            <p key={piece.id} className="known__text">
+            // A new place glows whole; a piece newly shown at a place already known glows alone (ST5).
+            <p key={piece.id} className={withRevealGlow('known__text', glowing.has(`piece:${piece.id}`) && !glowing.has(`place:${place.placeId}`))}>
               {/* An aspect's lead-in (pf-3), bold before the text, as on the Scene. */}
               {piece.lead && <strong>{`${leadWords(piece.lead)} `}</strong>}
               {piece.text}
@@ -68,25 +76,28 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
     };
   }, [db, campaignId, readKey, asPlayer, onStore, stored]);
 
+  // ST5 (spd-4): a place, piece, map or handout shown after the first read glows where it lands: the card, and in the
+  // panel if it is open. Never in the GM's view as a player (the hook answers nothing inside his view).
+  const glowing = useRevealGlow(known ? knownIds(known) : null, `${campaignId}:${asPlayer ?? ''}`);
   const summary = known ? knownSummary(known.places.current.length, known.images.length, known.places.earlier.length) : 'Opening…';
   const nothing = known !== null && known.places.current.length === 0 && known.places.earlier.length === 0 && known.images.length === 0;
   return (
     <>
-      <OpenCard title="What we know" summary={summary} label={`What we know: ${summary}`} onOpen={() => setOpen(true)} />
+      <OpenCard title="What we know" summary={summary} label={`What we know: ${summary}`} onOpen={() => setOpen(true)} className={glowing.size > 0 ? REVEAL_GLOW : undefined} />
       {open && (
         <Dialog label="What we know" onClose={() => setOpen(false)}>
           {nothing && <p className="auth__meta">Nothing shared yet. Places and maps the GM shows you gather here.</p>}
           {known && known.places.current.length > 0 && (
             <section className="known__section" aria-label="Places">
               <h3 className="known__heading">Places</h3>
-              <PlaceList places={known.places.current} />
+              <PlaceList places={known.places.current} glowing={glowing} />
             </section>
           )}
           {known && known.places.earlier.length > 0 && (
             <details className="known__fold">
               <summary className="known__fold-summary">{earlierSummary(known.places.earlier.length)}</summary>
               <section className="known__section" aria-label="Earlier expeditions">
-                <PlaceList places={known.places.earlier} />
+                <PlaceList places={known.places.earlier} glowing={glowing} />
               </section>
             </details>
           )}
@@ -94,7 +105,7 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
             <section className="known__section" aria-label="Maps and handouts">
               <h3 className="known__heading">Maps and handouts</h3>
               {known.images.map((image) => (
-                <figure key={image.id} className="known__image">
+                <figure key={image.id} className={withRevealGlow('known__image', glowing.has(`image:${image.id}`))}>
                   {image.url ? <img src={image.url} alt={image.name} /> : <p className="auth__meta">The picture couldn't be opened.</p>}
                   <figcaption className="known__text">{image.name}</figcaption>
                 </figure>
