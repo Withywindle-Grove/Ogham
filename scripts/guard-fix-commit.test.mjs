@@ -102,6 +102,17 @@ describe('the fix-branch commit check', () => {
     expect(message).toContain('bq-6');
   });
 
+  // PR 973's fix worker read "A test-only correction goes on a branch not named fix-" as a way out, and put code on
+  // review-973-tests (dungeon turn retro, finding 5): both refusals now send the worker to the driver, and to no branch.
+  it('sends a blocked worker to the driver, never to another branch', () => {
+    const plain = decide({ branch: 'fix-1', merging: false, staged: ['src/a.ts', 'src/a.test.ts'], textsOf: texts({ 'src/a.test.ts': { before: OTHER, after: OTHER + PASSING } }) });
+    const rewritten = decide({ branch: 'fix-1', merging: false, staged: ['src/a.test.ts'], textsOf: texts({ 'src/a.test.ts': { before: OTHER + FAILING, after: OTHER + "it('counts the lantern', () => { expect(3).toBe(3); });\n" } }) });
+    for (const message of [plain, rewritten]) {
+      expect(message.trimEnd().endsWith('Stop and report to the driver, who names the branch.')).toBe(true);
+      expect(message).not.toMatch(/branch not named fix-/);
+    }
+  });
+
   // The ruled second step, tests alone, a test-only correction on another branch, and a merge all go through.
   it('lets through the ruled steps, tests alone, other branches and merges', () => {
     const fix = { 'src/a.test.ts': { before: OTHER + FAILING, after: OTHER + FAILING.replace('it.fails', 'it') } };

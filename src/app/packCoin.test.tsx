@@ -695,13 +695,14 @@ describe('the Pack tab’s dress on a landscape tablet (K29’s review, finding 
     world.tables.inventory_lines.push({ ...coil, id: 'line-reeds', actor_id: null, location_id: stashId, name: 'Bundle of reeds', weight_coin: 1, qty: 5, stack: 10 });
     const user = await openPack();
     const pack = screen.getByRole('region', { name: 'Wren’s pack' });
-    // The summary is beside the pack, not in it.
-    const load = document.querySelector('.pack__load');
+    // The summary is beside the pack, not in it. (The shown one: the Player tab stays drawn, hidden, SB-5.)
+    const shownLoad = () => [...document.querySelectorAll('.pack__load')].find((el) => !el.closest('[hidden]')) ?? null;
+    const load = shownLoad();
     expect(pack.contains(load)).toBe(false);
     dressed(load);
     // Add item opens in the side column.
     await user.click(within(pack).getByRole('button', { name: /^Add item/ }));
-    await waitFor(() => expect(document.querySelector('.pack__load')).toBeNull());
+    await waitFor(() => expect(shownLoad()).toBeNull());
     dressed(screen.getByRole('searchbox'));
     // The stash's screen: the taker's room in the side column, and a stack's Take sheet.
     cleanup();

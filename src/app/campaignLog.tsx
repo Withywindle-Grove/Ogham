@@ -14,6 +14,7 @@ import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
+import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
 import './campaignLog.css';
@@ -93,9 +94,12 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-/** Goes up by one after something changed (a new log entry from any device, or an undo), so a screen can reload its data. */
+/**
+ * Goes up by one after something changed (a new log entry from any device, or an undo), so a screen can reload its data.
+ * In a tab kept drawn while another shows (SB-5) it holds, so the hidden parts read nothing; they read once when shown.
+ */
 export function useLogVersion(): number {
-  return useContext(Context)?.version ?? 0;
+  return useHeldWhileHidden(useContext(Context)?.version ?? 0);
 }
 
 /** Who is signed in, inside a campaign's screens (null outside them): what the kept setting rules are keyed by. */

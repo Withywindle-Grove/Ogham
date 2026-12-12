@@ -538,3 +538,123 @@ describe('taps shown at once on the store (perf P7a, seam 2)', () => {
     stop();
   });
 });
+
+// SB-4 (#882; docs/specs/speed-batch.md, SB-4 and Seam 2): a player's open reads the Scene's, the Player tab's and the
+// Pack tab's slices together; after it, ticks read the shown slices only, and a slice not shown reads when it is.
+describe('slices read ahead at the open (SB-4)', () => {
+  it('starts the three reads before any of them answers', async () => {
+    // Purpose: no slice's read waits for another's answer at the open.
+    const { db } = tickingDb();
+    const [scene, tab, pack] = [handRead<string>(), handRead<string>(), handRead<string>()];
+    const store = storeOn(db);
+    const stop = store.subscribe('scene', scene.reader, () => undefined);
+    store.readAhead('tab', tab.reader);
+    store.readAhead('pack', pack.reader);
+    expect([scene.calls.length, tab.calls.length, pack.calls.length]).toEqual([1, 1, 1]);
+    await scene.answer(0, { value: 'the jetty', tick: 1 });
+    stop();
+  });
+
+  it('shows a slice read ahead at once when its screen is shown, and reads nothing more for it', async () => {
+    // Purpose: a tab's first visit after the open has its content and sends no read of its own.
+    const { db } = tickingDb();
+    const [scene, tab] = [handRead<string>(), handRead<string>()];
+    const store = storeOn(db);
+    const stopScene = store.subscribe('scene', scene.reader, () => undefined);
+    store.readAhead('tab', tab.reader);
+    await tab.answer(0, { value: 'rope and lamp', tick: 1 });
+    const stopTab = store.subscribe('tab', tab.reader, () => undefined);
+    expect(store.snapshot('tab')).toMatchObject({ status: 'read', value: 'rope and lamp' });
+    expect(store.fromBefore('tab')).toBe(false);
+    expect(tab.calls).toHaveLength(1);
+    stopTab();
+    stopScene();
+  });
+
+  it('waits for a read ahead still out when its screen is shown, rather than sending a second', async () => {
+    // Purpose: a tab tapped before its read ahead answers takes that answer; the open sends each read once.
+    const { db } = tickingDb();
+    const [scene, tab] = [handRead<string>(), handRead<string>()];
+    const store = storeOn(db);
+    const stopScene = store.subscribe('scene', scene.reader, () => undefined);
+    store.readAhead('tab', tab.reader);
+    const stopTab = store.subscribe('tab', tab.reader, () => undefined);
+    expect(tab.calls).toHaveLength(1);
+    await tab.answer(0, { value: 'rope', tick: 1 });
+    expect(store.snapshot('tab').value).toBe('rope');
+    expect(tab.calls).toHaveLength(1);
+    stopTab();
+    stopScene();
+  });
+
+  it('reads only the shown slice on a tick, and a slice not shown when it is, with its last content at once', async () => {
+    // Purpose: reading ahead adds no read a tap; a hidden slice catches up when shown (the per-tap counts do not rise).
+    const ticks = tickingDb();
+    const [scene, pack] = [handRead<string>(), handRead<string>()];
+    const store = storeOn(ticks.db);
+    const stopScene = store.subscribe('scene', scene.reader, () => undefined);
+    store.readAhead('pack', pack.reader);
+    await scene.answer(0, { value: 'the jetty', tick: 1 });
+    await pack.answer(0, { value: 'rope', tick: 1 });
+    ticks.tick(2);
+    expect(scene.calls).toHaveLength(2);
+    expect(pack.calls).toHaveLength(1);
+    await scene.answer(1, { value: 'the mill', tick: 2 });
+    const stopPack = store.subscribe('pack', pack.reader, () => undefined);
+    expect(store.snapshot('pack')).toMatchObject({ status: 'read', value: 'rope' });
+    expect(pack.calls).toHaveLength(2);
+    await pack.answer(1, { value: 'rope and lamp', tick: 2 });
+    expect(store.snapshot('pack').value).toBe('rope and lamp');
+    stopPack();
+    stopScene();
+  });
+
+  it('reads a slice read ahead again when shown after every screen closed, as the ticks went unheard', async () => {
+    // Purpose: content read ahead is never shown as current after a while nobody listened (back to the campaigns list).
+    const { db } = tickingDb();
+    const [scene, tab] = [handRead<string>(), handRead<string>()];
+    const store = storeOn(db);
+    const stopScene = store.subscribe('scene', scene.reader, () => undefined);
+    store.readAhead('tab', tab.reader);
+    await tab.answer(0, { value: 'rope', tick: 1 });
+    stopScene();
+    const stopTab = store.subscribe('tab', tab.reader, () => undefined);
+    expect(store.snapshot('tab').value).toBe('rope');
+    expect(tab.calls).toHaveLength(2);
+    stopTab();
+  });
+
+  it('reads ahead only a slice never read, and once', async () => {
+    // Purpose: every part of a screen that shows the Scene asks to read ahead; only the first ask sends a read.
+    const { db } = tickingDb();
+    const [scene, tab] = [handRead<string>(), handRead<string>()];
+    const store = storeOn(db);
+    const stopScene = store.subscribe('scene', scene.reader, () => undefined);
+    store.readAhead('tab', tab.reader);
+    store.readAhead('tab', tab.reader);
+    expect(tab.calls).toHaveLength(1);
+    await tab.answer(0, { value: 'rope', tick: 1 });
+    store.readAhead('tab', tab.reader);
+    expect(tab.calls).toHaveLength(1);
+    // A screen already shown is never read ahead: its own read covers it.
+    store.readAhead('scene', scene.reader);
+    expect(scene.calls).toHaveLength(1);
+    stopScene();
+  });
+
+  it('reads a slice whose read ahead got no answer when it is shown', async () => {
+    // Purpose: a read ahead that failed costs nothing more until the tab is shown, which reads it as before.
+    const { db } = tickingDb();
+    const [scene, tab] = [handRead<string>(), handRead<string>()];
+    const store = storeOn(db);
+    const stopScene = store.subscribe('scene', scene.reader, () => undefined);
+    store.readAhead('tab', tab.reader);
+    await tab.answer(0, null);
+    store.readAhead('tab', tab.reader);
+    expect(tab.calls).toHaveLength(1);
+    const stopTab = store.subscribe('tab', tab.reader, () => undefined);
+    expect(tab.calls).toHaveLength(2);
+    stopTab();
+    stopScene();
+  });
+});

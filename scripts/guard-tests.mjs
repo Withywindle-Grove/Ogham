@@ -29,7 +29,8 @@ export const MESSAGE =
   'nothing else in that test, which must now pass. A test not in a commit yet may be changed freely (gd-1); a ' +
   'committed test allows only two edits: add new tests that are all marked `.fails` (any `import` lines they need ' +
   'as their own edit), or remove `.fails` alone. ' +
-  'Keep helpers inside the new test. To change a test any other way, say so to Francis or use a non-fix branch.';
+  'Keep helpers inside the new test. Commit only on the branch your brief names. To change a test any other way, ' +
+  'do not pick a branch yourself. Stop and report to the driver, who names the branch.';
 
 /**
  * The path as Windows reads it: forward slashes, and each name without the trailing dots or spaces Windows drops, and
