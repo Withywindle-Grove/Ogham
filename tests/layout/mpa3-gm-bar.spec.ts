@@ -91,7 +91,7 @@ for (const size of SIZES) {
         await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
       });
 
-      test.fails('7. the section starts the player’s gap under the bar (89-D5)', async ({ page }) => {
+      test('7. the section starts the player’s gap under the bar (89-D5)', async ({ page }) => {
         await open(page);
         const under = (await bar(page).boundingBox())!;
         const main = (await page.locator('.gm__main').boundingBox())!;

@@ -6,6 +6,11 @@
   gap: var(--pad);
 }
 
+/* A tablet and a PC: the section starts the player's gap under the Menu bar (frame 89-D5; PR 1182 review, finding 5). */
+.gm--bar {
+  gap: var(--space-5);
+}
+
 /* The campaign's sigil, name and section list above the section, on a phone and a phone on its side (a tablet and a
    PC have the Menu bar instead, mpd-1). */
 .gm__side,

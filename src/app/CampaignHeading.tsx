@@ -12,11 +12,15 @@ import { useLogVersion } from './campaignLog.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 
-/** A campaign's sigil and name as last read, read again after a save (`version`) and after an undo from the log. */
-export function useCampaignHeading(db: Db, campaign: OpenCampaign, version = 0): CampaignName {
+/**
+ * A campaign's sigil and name as last read, read again after a save (`version`) and after an undo from the log. With
+ * `read` false it reads nothing and answers the campaign's name as opened (a screen whose heading reads its own).
+ */
+export function useCampaignHeading(db: Db, campaign: OpenCampaign, version = 0, read = true): CampaignName {
   const [heading, setHeading] = useState<CampaignName>({ name: campaign.name, sigilAssetId: null });
   const logVersion = useLogVersion();
   useEffect(() => {
+    if (!read) return;
     let current = true;
     loadCampaignHeading(db, campaign.id).then(
       (found) => current && found && setHeading(found),
@@ -25,7 +29,7 @@ export function useCampaignHeading(db: Db, campaign: OpenCampaign, version = 0):
     return () => {
       current = false;
     };
-  }, [db, campaign.id, version, logVersion]);
+  }, [db, campaign.id, version, logVersion, read]);
   return heading;
 }
 

@@ -69,7 +69,7 @@ describe("the GM's Menu bar, review nits", () => {
     expect(dialog.queryByRole('form')).toBeNull();
   });
 
-  it.fails("2. the view's sheet that can't be read keeps the Menu bar on a tablet", async () => {
+  it("2. the view's sheet that can't be read keeps the Menu bar on a tablet", async () => {
     const { wren } = table();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -91,7 +91,7 @@ describe("the GM's Menu bar, review nits", () => {
     await screen.findByRole('button', { name: 'Invite a player' });
   });
 
-  it.fails("3. a phone reads the campaign's heading once", async () => {
+  it("3. a phone reads the campaign's heading once", async () => {
     windowOf(375);
     table();
     // Counts the reads of the campaign's name and sigil (loadCampaignHeading's select).
