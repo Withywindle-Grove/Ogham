@@ -1,0 +1,1 @@
+- 2026-12-11 — [core] About 1 s is accepted for a player's rules read (SB-3, ⚑ 2 of #881): 0.88 to 1.05 s in the database with seven players at once, against the spec's 0.8 s target; no bigger database is needed — Francis, ruling on PR 906 at 10:27 UTC
