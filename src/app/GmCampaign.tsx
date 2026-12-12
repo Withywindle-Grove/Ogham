@@ -47,7 +47,8 @@ import './GmCampaign.css';
 import { LogSheet, useLogVersion } from './campaignLog.tsx';
 import { usePhone, useWide } from './useWide.ts';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
-import { gmPhoneTabs, gmTabs, type GmWaiting } from './navTabs.ts';
+import { gmPhoneTabs, gmTabs, type GmWaiting, type PlayTab } from './navTabs.ts';
+import { gmPlayTab, partySettlement, PlayTabMenuItems, SettlementTab, usePartyPlace } from './SettlementTab.tsx';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useNavCollapsed } from '../ui/navCollapsed.ts';
@@ -150,6 +151,24 @@ export function GmCampaign({
   );
   useEffect(() => tabRestored(campaign.id), [campaign.id]);
   useEffect(() => noteTab(campaign.id, section), [campaign.id, section]);
+  // The play tab follows the party (STL5, SM3; ts-3): Scene while an expedition is open, Settlement while the party is
+  // in a settlement. The ⋯ opens the other one (87-B2) until the party's tab changes. `section` 'scene' is that slot.
+  const party = usePartyPlace(db, campaign.id);
+  const partyTab = gmPlayTab(party);
+  const settlement = partySettlement(party?.whereabouts ?? null);
+  const [otherFrom, setOtherFrom] = useState<PlayTab | null>(null);
+  // Start expedition on the Settlement tab (ts-34): the Scene, with its Depart sheet asked for once more. Any other way
+  // of leaving or opening the tab puts the ask back to 0, so a Scene drawn again later doesn't open Depart by itself.
+  const [departAsked, setDepartAsked] = useState(0);
+  // A change of the party's tab (an expedition starts or ends) puts the other tab away: the GM follows the party again.
+  const [partySeen, setPartySeen] = useState(partyTab);
+  if (partySeen !== partyTab) {
+    setPartySeen(partyTab);
+    setOtherFrom(null);
+    setDepartAsked(0);
+  }
+  const viewed: PlayTab = otherFrom === partyTab ? (partyTab === 'scene' ? 'settlement' : 'scene') : partyTab;
+  const playShown: PlayTab = viewed === 'settlement' && !settlement ? 'scene' : viewed;
   // B15 (M5 gate): the landscape left column folds to icons, remembered on this device.
   const [navCollapsed, setNavFolded] = useNavCollapsed();
   // The phone's tab bar (Design on #549): Scene, Players, Rules and Log, the waiting count a badge on Players; Log opens
@@ -372,7 +391,7 @@ export function GmCampaign({
 
   // The Compact time strip (DG2): under the top row on every GM screen but Scene (which has the whole strip), shown
   // only while an expedition is under way. Its "Scene ›" comes back to Scene.
-  const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
+  const onScene = section === 'scene' && playShown === 'scene' && !stashOpen && !sheetFor && !editFor;
   const compactStrip = onScene ? null : (
     <SceneTime
       db={db}
@@ -476,7 +495,16 @@ export function GmCampaign({
       <BelowTopRowProvider below={compactStrip}>
     <section className={navCollapsed ? 'gm gm--nav-collapsed' : 'gm'}>
       {/* The big heading below carries the campaign's name and the way into editing it (2026-10-23). */}
-      <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} actions={section === 'scene' ? sceneActions : undefined} drawer={campaign.name} logTab />
+      <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} actions={section === 'scene' && playShown === 'scene' ? sceneActions : undefined} drawer={campaign.name} logTab>
+        {/* The play tab's own ⋯ items (87-B2): the other tab, while there is a settlement to view; Asynchronous. */}
+        {section === 'scene' && settlement && (
+          <PlayTabMenuItems db={db} user={user} campaign={campaign} showing={playShown} onView={() => {
+              setOtherFrom(playShown === partyTab ? partyTab : null);
+              setDepartAsked(0);
+            }}
+          />
+        )}
+      </TopRow>
       <div className="gm__side">
         <CampaignHeading
           db={db}
@@ -495,8 +523,8 @@ export function GmCampaign({
         <SectionNav
           collapsed={navCollapsed}
           label="Campaign sections"
-          tabs={phone ? gmPhoneTabs(gmWaiting) : gmTabs(gmWaiting)}
-          current={section}
+          tabs={phone ? gmPhoneTabs(gmWaiting, playShown) : gmTabs(gmWaiting, playShown)}
+          current={section === 'scene' ? playShown : section}
           onSelect={(next) => {
             if (next === 'log') {
               logOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -509,7 +537,8 @@ export function GmCampaign({
               setInviting(false);
               setWaitingAt(null);
             }
-            setSection(next);
+            setDepartAsked(0);
+            setSection(next === 'settlement' ? 'scene' : next);
           }}
         />
         {logOpen && (
@@ -524,7 +553,17 @@ export function GmCampaign({
         <DividerHandle collapsed={navCollapsed} onToggle={setNavFolded} />
       </div>
       <div className="gm__main">
-        {section === 'scene' ? (
+        {section === 'scene' && playShown === 'settlement' && settlement ? (
+          <SettlementTab
+            db={db}
+            gm
+            settlement={settlement}
+            onStartExpedition={() => {
+              setOtherFrom('settlement');
+              setDepartAsked((n) => n + 1);
+            }}
+          />
+        ) : section === 'scene' ? (
           <>
             {/* The GM console's Explore, as far as M5 step 8 goes: the time strip with the reminder card, the
                 encounter table and the reminders, the party's groups and marching order, then a few recent log
@@ -541,7 +580,7 @@ export function GmCampaign({
                   db={db}
                   user={user}
                   campaign={campaign}
-                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} />}
+                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} askDepart={departAsked} />}
                 />
                 </SceneWaitingProvider>
               </SceneMoveProvider>

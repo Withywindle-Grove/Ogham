@@ -3,12 +3,14 @@
 // tablet in landscape as the left column (the screen's grid places it there). Only the look changes with the
 // width, so the CSS does it all. A tab can carry a quiet count (the GM's "Waiting for you").
 import { Icon, type IconName } from './icons.tsx';
+import type { SetIconName } from './iconSet.ts';
 import './SectionNav.css';
 
 export type NavTab<T extends string> = {
   id: T;
   name: string;
-  icon: IconName;
+  /** The app's own line icon, or one of the set's (the Settlement tab's banner, STL5). */
+  icon: IconName | SetIconName;
   count?: number;
   /** The count's words for screen readers ("waiting for you"). */
   countLabel?: string;

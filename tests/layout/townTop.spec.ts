@@ -3,7 +3,7 @@
 //   * in town the band's step reads "Advance time" and is plain, "Depart" is the page's one accent, the date line names
 //     the part of the day, and the facts row holds "Part of the day" with no Light fact;
 //   * Depart opens the Depart sheet: Where?, "Exploration method" as the switch (B7), and Start as the sheet's accent;
-//   * in downtime "Next day" and "Depart" stand plain, nothing is the accent, and no fact shows (no weather yet);
+//   * a campaign stored in Downtime reads as in town (STL5, ts-2): no "Next day", "Depart" the accent, the facts row holds "Part of the day";
 //   * Depart only while a session runs (p2p-4; page 24, DP2, approved 2026-11-18; B6): with no session yet (the layout
 //     page's new campaign, `?date=1`) the band shows Start alone, the accent; with the session paused (End session in
 //     ⋯), Resume alone, the accent;
@@ -122,14 +122,17 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: in downtime, Next day and Depart are plain, nothing is the accent, and no fact shows.
-      test('in downtime', async ({ page }) => {
+      // Purpose: a campaign stored in Downtime reads as in town (STL5, ts-2): no Next day, Advance time plain and
+      // Depart the accent, and the facts row holds "Part of the day" with no Light fact.
+      test('stored in Downtime, as in town', async ({ page }) => {
         await openQuay(page, 'downtime');
         const band = page.getByRole('region', { name: 'Time' });
-        await expect(band.getByRole('button', { name: 'Next day' })).toHaveClass(/button-secondary/);
-        await expect(band.getByRole('button', { name: 'Depart' })).toHaveClass(/button-secondary/);
-        await expect(accents(page)).toHaveCount(0);
-        await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
+        await expect(band.getByRole('button', { name: 'Next day' })).toHaveCount(0);
+        await expect(band.getByRole('button', { name: 'Advance time' })).toHaveClass(/button-secondary/);
+        await expect(band.getByRole('button', { name: 'Depart' })).toHaveClass(/button-primary/);
+        const facts = page.getByRole('group', { name: 'Scene facts' });
+        await expect(facts.getByRole('button', { name: /^Part of the day: / })).toBeVisible();
+        await expect(facts.locator('.scene-fact--light')).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/downtime-top-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

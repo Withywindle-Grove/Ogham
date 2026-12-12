@@ -87,11 +87,6 @@ export interface SceneState {
   played?: boolean;
   /** The newest session's number (running or not, never undone): the paused band's "Session N." (S9). */
   lastSession?: number | null;
-  /**
-   * Adventure or Downtime (dt-2, M5b step 6a): End expedition leaves the campaign in Adventure, with no expedition
-   * running ("in town"); Start downtime and End downtime are their own taps. Missing: read as Downtime (as before).
-   */
-  campaignMode?: 'adventure' | 'downtime';
   /** The newest expedition's mode (ended or under way, not undone): the current mode between expeditions; null if none. */
   lastMode?: string | null;
 }
@@ -152,7 +147,7 @@ export async function loadScene(db: Db, campaignId: string): Promise<SceneState 
     db.from('campaign_clocks').select('*').eq('campaign_id', campaignId).maybeSingle(),
     db.from('sessions').select('*').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
     db.from('expeditions').select('*').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
-    db.from('campaigns').select('season_not_now_at, mode').eq('id', campaignId).maybeSingle(),
+    db.from('campaigns').select('season_not_now_at').eq('id', campaignId).maybeSingle(),
     db.from('sessions').select('started_at, number').eq('campaign_id', campaignId).eq('undone', false).order('started_at', { ascending: false }).limit(1),
     db.from('expeditions').select('mode').eq('campaign_id', campaignId).eq('undone', false).order('created_at', { ascending: false }).limit(1),
   ]);
@@ -178,13 +173,12 @@ export async function readGmClock(db: Db, campaignId: string): Promise<{ value: 
 
 /**
  * The scene from its rows (each null when there is none): the clock, the running session and the expedition under way,
- * the campaign's mode and "Not now", the newest session and the newest expedition. Pure: `loadScene` and the players'
+ * "Not now", the newest session and the newest expedition. Pure: `loadScene` and the players'
  * Scene on the campaign store (perf P3a, public.scene_for_players) read the same rows through it.
  */
 export function readScene(rows: { clock: unknown; session: unknown; expedition: unknown; campaign: unknown; latest: unknown; lastTrip: unknown }): SceneState {
   const record = (value: unknown) => (isRecord(value) ? value : null);
   const [clock, session, expedition, campaign, latest, lastTrip] = [rows.clock, rows.session, rows.expedition, rows.campaign, rows.latest, rows.lastTrip].map(record);
-  const campaignMode = campaign?.mode === 'adventure' ? 'adventure' : 'downtime';
   const lastMode = typeof lastTrip?.mode === 'string' ? lastTrip.mode : null;
   const saidAt = typeof campaign?.season_not_now_at === 'string' ? campaign.season_not_now_at : null;
   const latestStart = typeof latest?.started_at === 'string' ? latest.started_at : null;
@@ -195,7 +189,6 @@ export function readScene(rows: { clock: unknown; session: unknown; expedition: 
     seasonNotNow: seasonNotNowHolds(saidAt, latestStart),
     played: latestStart !== null,
     lastSession: typeof latest?.number === 'number' ? latest.number : null,
-    campaignMode,
     lastMode,
   };
 }
@@ -654,6 +647,45 @@ export async function loadWhereabouts(db: Db, campaignId: string): Promise<Where
     spot: typeof r.spot === 'string' ? r.spot : null,
     arrivedSeconds: Number(r.arrived_seconds ?? 0),
   }));
+}
+
+/**
+ * Whether the GM's Asynchronous toggle is on (STL5, SM3; ts-45): the campaign's own field, which every member reads.
+ * Null when it can't be read.
+ */
+export async function loadAsynchronous(db: Db, campaignId: string): Promise<boolean | null> {
+  const { data, error } = await db.from('campaigns').select('asynchronous').eq('id', campaignId).maybeSingle();
+  if (error) return null;
+  return isRecord(data) && data.asynchronous === true;
+}
+
+/**
+ * Where the party plays (STL5, SM3; ts-3): whether an expedition is under way, and where each character is. The GM's
+ * tab follows it; null when either can't be read.
+ */
+export interface PartyPlace {
+  expedition: boolean;
+  whereabouts: Whereabouts[];
+}
+
+/**
+ * A settlement's size in the pack's words ("Small town": `places.settlement.size`; STL5, SM3, the tab's head). The GM
+ * reads it; a player reads no place row before it is shown (hard rule 5), so null for them, as for a place with none.
+ */
+export async function loadSettlementSize(db: Db, placeId: string): Promise<string | null> {
+  const { data, error } = await db.from('places').select('settlement').eq('id', placeId).maybeSingle();
+  if (error || !isRecord(data) || !isRecord(data.settlement)) return null;
+  const size = data.settlement.size;
+  return typeof size === 'string' && size.trim() ? size.trim() : null;
+}
+
+export async function loadPartyPlace(db: Db, campaignId: string): Promise<PartyPlace | null> {
+  const [expedition, whereabouts] = await Promise.all([
+    db.from('expeditions').select('id').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
+    loadWhereabouts(db, campaignId),
+  ]);
+  if (expedition.error || whereabouts === null) return null;
+  return { expedition: isRecord(expedition.data), whereabouts };
 }
 
 /** Full rest (D23), a one-tap line in the end summary: the named ability uses come back for each character who went. */

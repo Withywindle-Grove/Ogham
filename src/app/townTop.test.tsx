@@ -212,8 +212,9 @@ describe("the band by the session's state (p2p-4; page 24, DP2)", () => {
     expect(band().getByRole('button', { name: 'Depart' }).className).toContain('button-primary');
   });
 
-  // Purpose: in downtime too, Depart waits for a session: with none, Start alone; once it runs, Next day and Depart.
-  it('downtime: Start alone with no session, then Next day and Depart', async () => {
+  // Purpose: a campaign stored in Downtime reads as in town (STL5, ts-2): with no session, Start alone; once it runs,
+  // the town's Advance time and Depart, never Next day.
+  it('stored in Downtime: Start alone with no session, then the town’s Advance time and Depart', async () => {
     const { gm } = table({ mode: 'downtime' });
     const user = await openScene(gm);
     await band().findByRole('button', { name: 'Start session' });
@@ -221,7 +222,7 @@ describe("the band by the session's state (p2p-4; page 24, DP2)", () => {
     expect(screen.queryByRole('button', { name: 'Depart' })).toBeNull();
     await user.click(band().getByRole('button', { name: 'Start session' }));
     await screen.findByText('Session 1.');
-    await waitFor(() => expect(bandButtons()).toEqual(['Next day', 'Depart', 'Time options']));
+    await waitFor(() => expect(bandButtons()).toEqual(['Advance time', 'Depart', 'Time options']));
   });
 });
 
@@ -505,20 +506,16 @@ describe('the Depart sheet starts on the right way (fno-1)', () => {
   });
 });
 
-describe("downtime's top (S5, T5; a placeholder, dw-1)", () => {
-  // Purpose: in downtime "Next day" has no accent, Depart stands beside it plain (the lead: downtime keeps a way to
-  // start an expedition), nothing is the accent, and no fact but Weather shows (none today: no weather outside an expedition).
-  it('Next day and Depart, neither the accent; no fact but Weather', async () => {
+describe("downtime's top is gone (STL5, ts-2)", () => {
+  // Purpose: a campaign stored in Downtime shows the town's top, as one in adventure time: no Next day, Depart the
+  // accent, and Depart starts an expedition from it.
+  it('a campaign stored in Downtime shows the town’s top, with Depart the accent', async () => {
     const { gm } = table({ mode: 'downtime' });
     const user = await openGm(gm);
-    const next = await band().findByRole('button', { name: 'Next day' });
-    expect(next.className).not.toContain('button-primary');
-    const depart = band().getByRole('button', { name: 'Depart' });
-    expect(depart.className).not.toContain('button-primary');
-    expect(accents()).toEqual([]);
-    expect(factLabels().filter((l) => l !== 'Weather')).toEqual([]);
-    expect(screen.queryByText(/light left|^Night\.$|Dusk|^Morning\.$/)).toBeNull();
-    // Depart opens the same sheet, and starts from downtime.
+    const depart = await band().findByRole('button', { name: 'Depart' });
+    expect(depart.className).toContain('button-primary');
+    expect(band().queryByRole('button', { name: 'Next day' })).toBeNull();
+    expect(band().getByRole('button', { name: 'Advance time' })).toBeTruthy();
     await startExpedition(user);
     expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
   });

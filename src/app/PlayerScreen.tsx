@@ -19,6 +19,7 @@ import { LogSheet, useLogVersion } from './campaignLog.tsx';
 import { usePhone } from './useWide.ts';
 import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
+import { settlementOf, SettlementTab, useWhereabouts } from './SettlementTab.tsx';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
@@ -238,6 +239,8 @@ export function PlayerScreen({
   const spendSheet = useSpendSheetState(db, user);
   const messaging = useMessaging();
   const waiting = messaging && messaging.user.roles[campaign.id] !== 'gm' ? messaging.unread : 0;
+  // Where the character is (STL5, SM3): in a settlement, its tab is Settlement in the Scene's place.
+  const settlement = settlementOf(useWhereabouts(db, campaign.id), character.id);
   // Log in a phone's tab bar (slice E) opens the whole log full screen, as the top row's Log does elsewhere (06: full
   // screen on every device); closing it comes back to the tab you were on, focus on Log.
   const [logOpen, setLogOpen] = useState(false);
@@ -245,6 +248,8 @@ export function PlayerScreen({
   const select = (next: PlayerTab) => {
     // The Pack tab, tapped on the stash's screen, returns to the pack (K11).
     if (next === 'pack') setStashOpen(false);
+    // Scene and Settlement are one slot (STL5): which shows follows the character, never a tap.
+    if (next === 'settlement') return setTab('scene');
     if (next !== 'log') return setTab(next);
     logOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setLogOpen(true);
@@ -538,7 +543,8 @@ export function PlayerScreen({
   const figures = characterFigures(setting, character, fieldDefs);
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
   const magic = !!setting && !!play && hasSpells(figures, play);
-  const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
+  // In a settlement the character's player sees Settlement in the Scene's place, never both (STL5, SM3; ts-3).
+  const current: Tab = tab === 'magic' && !magic ? 'player' : tab === 'scene' && settlement ? 'settlement' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`), so the rows the foot leaves out are always here.
   const traitPowers: LimitedAbility[] = setting
@@ -684,11 +690,11 @@ export function PlayerScreen({
       {wide ? (
         // On a landscape tablet the sections are a column whose right edge is the fold's handle (lr-4).
         <div className="player__side">
-          <SectionNav label="Main" tabs={playerTabs(magic, packNew)} current={current} onSelect={select} collapsed={navCollapsed} />
+          <SectionNav label="Main" tabs={playerTabs(magic, packNew, !!settlement)} current={current} onSelect={select} collapsed={navCollapsed} />
           <DividerHandle collapsed={navCollapsed} onToggle={setNavFolded} />
         </div>
       ) : (
-        <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />
+        <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew, !!settlement) : playerTabs(magic, packNew, !!settlement)} current={current} onSelect={select} />
       )}
       {logOpen && (
         <LogSheet
@@ -858,6 +864,8 @@ export function PlayerScreen({
             {!view?.player && <LogView db={db} user={user} campaignId={character.campaignId} recent={RECENT_LINES} />}
           </KeptTab>
         )}
+        {/* The Settlement tab (STL5, SM3; 87-A1, 87-P1): drawn while the character is in a settlement. */}
+        {settlement && current === 'settlement' && <SettlementTab db={db} gm={false} settlement={settlement} />}
         {drawn.has('pack') && (
           <KeptTab shown={current === 'pack' && !lineAlone}>
           <PackScreen

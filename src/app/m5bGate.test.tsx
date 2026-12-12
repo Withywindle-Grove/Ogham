@@ -448,12 +448,10 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // 45 (M5b step 6a, dt-2): the campaign stays in Adventure, no expedition running.
   expect(world.tables.campaigns[0]!.mode).toBe('adventure');
 
-  // 51. Start downtime: a full rest, then Downtime; End downtime: back to Adventure.
-  await user.click((await timeMenu()).getByRole('button', { name: /Start downtime/ }));
-  expect(await screen.findByText('Downtime began')).toBeTruthy();
-  await waitFor(() => expect(world.tables.campaigns[0]!.mode).toBe('downtime'));
-  await user.click((await timeMenu()).getByRole('button', { name: /End downtime/ }));
-  expect(await screen.findByText('Downtime ended, back to adventure time')).toBeTruthy();
+  // 51. Start downtime and End downtime left the screens (STL5, ts-2): neither is offered, and the mode stays.
+  const menu = await timeMenu();
+  expect(menu.queryByRole('button', { name: /Start downtime/ })).toBeNull();
+  expect(menu.queryByRole('button', { name: /End downtime/ })).toBeNull();
   expect(world.tables.campaigns[0]!.mode).toBe('adventure');
 }, 120000);
 

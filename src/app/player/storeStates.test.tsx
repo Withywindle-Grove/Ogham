@@ -216,7 +216,8 @@ describe('page 71’s states on the campaign store (P8)', () => {
     const user = await open();
     await user.click(tab(/^Pack\b/));
     await wait(300);
-    const rpc = world.db.rpc as unknown as (name: string, args: unknown) => unknown;
+    // The set-up's spy already wraps rpc: keep its body, not the spy, or another call (the settlement read) recurses.
+    const rpc = vi.mocked(world.db.rpc).getMockImplementation() as unknown as (name: string, args: unknown) => unknown;
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
       name === 'pack_for_players' ? Promise.resolve({ data: { refused: true }, error: null }) : rpc(name, args)) as never);
     await wake();

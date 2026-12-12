@@ -23,7 +23,6 @@ import {
   placeMethodOf,
   partOfDayFact,
   partOfDayWords,
-  showsDowntimeTop,
   showsTownTop,
   TOWN_STEP_LABEL,
   lightFact,
@@ -185,15 +184,11 @@ describe('the facts (S4)', () => {
   });
 });
 
-describe("the town's and downtime's top (S5)", () => {
-  // Purpose: the town's top shows only with no expedition open in adventure time; downtime's only in downtime.
-  it('decides the town top and the downtime top in one place each', () => {
-    expect(showsTownTop({ expedition: null, campaignMode: 'adventure' })).toBe(true);
-    expect(showsTownTop({ expedition: { id: 'x' }, campaignMode: 'adventure' })).toBe(false);
-    expect(showsTownTop({ expedition: null, campaignMode: 'downtime' })).toBe(false);
-    expect(showsDowntimeTop({ expedition: null, campaignMode: 'downtime' })).toBe(true);
-    expect(showsDowntimeTop({ expedition: { id: 'x' }, campaignMode: 'downtime' })).toBe(false);
-    expect(showsDowntimeTop({ expedition: null, campaignMode: 'adventure' })).toBe(false);
+describe("the town's top (S5)", () => {
+  // Purpose: the town's top shows whenever no expedition is open; no campaign's mode is read (STL5: Downtime left the screens).
+  it('decides the town top in one place, from the expedition alone', () => {
+    expect(showsTownTop({ expedition: null })).toBe(true);
+    expect(showsTownTop({ expedition: { id: 'x' } })).toBe(false);
   });
 
   // Purpose: the town's step has its own words, whatever the step's length (ic-5).

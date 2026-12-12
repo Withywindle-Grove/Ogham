@@ -1231,6 +1231,22 @@ campEntry(1, 'fuel', reedCamp.reed, { qty: 2, seconds: 4 * HOUR, line_id: 'line-
 campEntry(2, 'meal', reedCamp.reed, { line_id: 'line-camp-rations', food_name: 'Dry rations', food_kind: 'preserved' });
 campEntry(3, 'watches', reedCamp.reed, { detail: [[reedCamp.reed], [reedCamp.moss]] });
 
+// The Settlement tab (STL5, #1143; page 87, 87-A1, 87-B1, 87-P1), only with ?settled=1|long: a campaign whose party is
+// in a settlement, no expedition open, the GM's tab and the player's following it; `long` gives the settlement a name
+// long enough to wrap. Names are invented.
+const settledFlag = new URLSearchParams(window.location.search).get('settled');
+if (settledFlag === '1' || settledFlag === 'long') {
+  const stay = world.addCampaign('The Mossford Stay', gm);
+  const wenna = world.addCharacter(stay, 'Wenna Rook', { ownerId: sam });
+  world.addMember(stay, sam, 'player', wenna);
+  const name = settledFlag === 'long' ? 'Mossford-under-the-Drowned-Bell, on the Old Causeway of Saltwick Stair' : 'Mossford';
+  world.tables.places.push({ id: 'place-mossford', campaign_id: stay, name, players_name: name, settlement: { size: 'Small town' }, undone: false, version: 1 });
+  world.tables.character_settlements.push({
+    id: 'settled-wenna', campaign_id: stay, actor_id: wenna, place_id: 'place-mossford', spot: null, arrived_seconds: 0, expedition_id: null,
+    left_by: null, undone: false, version: 1, created_by: gm, created_at: '2026-12-12T10:00:00Z', updated_at: '2026-12-12T10:00:00Z',
+  });
+}
+
 // The town's and downtime's top (the whole Scene's S5; page 16, T4 and T5), only with ?town=town|downtime: a campaign
 // between expeditions, a session running, its rules a market town by parts of the day and the cellars by the turn; in
 // town (adventure time) its afternoon after the clock has moved, or in downtime. Names and rules are invented.

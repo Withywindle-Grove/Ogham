@@ -4400,6 +4400,17 @@ export function createFakeDb(): FakeWorld {
       if (campaignRow && (campaignRow.asynchronous === true) !== on) changeRow('campaigns', campaignRow, { asynchronous: on }, tag);
       return copy(row);
     },
+    // Like the database (STL3, …_stl3_1141_settlement_record.sql): where each active character of the campaign is, for
+    // every member; an outsider reads nothing.
+    campaign_whereabouts: ({ campaign }) => {
+      if (!isMemberOf(campaign) && !isGmOf(campaign)) return { data: [], error: null };
+      const actors = tables.actors.filter((a) => a.campaign_id === campaign && (a.status ?? 'active') === 'active');
+      const rows = tables.character_settlements
+        .filter((r) => r.campaign_id === campaign && r.left_by === null && !r.undone && actors.some((a) => a.id === r.actor_id))
+        .map((r) => ({ actor_id: r.actor_id, place_id: r.place_id, place_name: tables.places.find((p) => p.id === r.place_id)?.name ?? '', spot: r.spot ?? null, arrived_seconds: r.arrived_seconds }));
+      rows.sort((x, y) => actors.findIndex((a) => a.id === x.actor_id) - actors.findIndex((a) => a.id === y.actor_id));
+      return { data: rows, error: null };
+    },
     // Like the database (…_m5b_6a_time_in_town.sql): a full rest for every character in play, then Downtime.
     start_downtime:({ campaign, refills }, tag) => {
       const found = tables.campaigns.find((c) => c.id === campaign);

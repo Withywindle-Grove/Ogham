@@ -1,0 +1,36 @@
+/* The Settlement tab (STL5, SM3; page 87, 87-A1, 87-B1, 87-P1): its head, then the tile grid. */
+.settlement-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+/* The head: the settlement's name, and its size (with "GM" on the GM's tab) muted under it. */
+.settlement-tab__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.settlement-tab__name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-30);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+}
+
+.settlement-tab__line {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* The GM's Start expedition fills its tile's width. */
+.settlement-tab__start .scene-band__depart {
+  inline-size: 100%;
+  min-block-size: var(--tap);
+}

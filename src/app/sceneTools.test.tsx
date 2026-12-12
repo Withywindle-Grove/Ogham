@@ -237,13 +237,13 @@ describe("the band's icon buttons (S2)", () => {
     await waitFor(() => expect(toolNames()).toEqual(['Make camp', 'Encounter check']));
   });
 
-  // Purpose: none show in downtime, nor while the session is paused.
-  it('shows none in downtime or while paused', async () => {
+  // Purpose: none show between expeditions (a campaign stored in Downtime reads as in town, STL5), nor while the session is paused.
+  it('shows none between expeditions or while paused', async () => {
     const t = table();
     world.signInAs(t.gm);
     await world.db.rpc('start_session', { campaign: t.campaign });
     await openGm(t.gm);
-    await band().findByRole('button', { name: 'Next day' });
+    await band().findByRole('button', { name: 'Advance time' });
     expect(tools()).toBeNull();
     cleanup();
     await world.db.rpc('start_expedition', { campaign: t.campaign, mode_id: 'creep' });
@@ -458,9 +458,8 @@ describe('Leave the dungeon, three cases (st-4, st-9)', () => {
     await waitFor(() => expect(world.tables.expeditions[0]!.ended_at).toBeNull());
   });
 
-  // Purpose (S19 follow-up): after leaving, Start downtime on the end card takes down "The party left …" with its Undo,
-  // so that Undo can't un-end the expedition during downtime.
-  it('Start downtime after leaving takes down the leave toast and its Undo', async () => {
+  // Purpose: after leaving, a Yes to In a safe place? offers no Start downtime (STL5, ts-2), and the expedition stays ended.
+  it('offers no Start downtime on the end card after leaving', async () => {
     wayOutNow = { kind: 'at', leadsTo: ['moor-road'] };
     const t = table();
     await underWay(t.gm, t.campaign);
@@ -469,10 +468,8 @@ describe('Leave the dungeon, three cases (st-4, st-9)', () => {
     await screen.findByText('The party left the dungeon.');
     const card = within(await screen.findByRole('region', { name: 'Expedition ended' }));
     await user.click(within(card.getByRole('group', { name: 'In a safe place?' })).getByRole('button', { name: 'Yes' }));
-    await user.click(await card.findByRole('button', { name: 'Start downtime' }));
-    expect(await screen.findByText('Downtime began')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('The party left the dungeon.')).toBeNull());
-    expect(document.querySelector('.toast')).toBeNull();
+    await waitFor(() => expect(world.tables.expeditions[0]!.ended_safe).toBe(true));
+    expect(card.queryByRole('button', { name: 'Start downtime' })).toBeNull();
     expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
   });
 
@@ -564,15 +561,16 @@ describe("the band's menu (S3)", () => {
     expect(await screen.findByText('Travelling in darkness: players without a light see the dark')).toBeTruthy();
   });
 
-  // Purpose: in downtime the menu has Advance by…, +1 week, To day…, Reminders, End downtime and End session.
-  it('in downtime lists +1 week, To day… and End downtime', async () => {
+  // Purpose: between expeditions, in a campaign stored in Downtime, the menu has Advance by…, Reminders and End session:
+  // no +1 week, To day…, Start downtime or End downtime (STL5, ts-2).
+  it('between expeditions lists no downtime item', async () => {
     const t = table();
     world.signInAs(t.gm);
     await world.db.rpc('start_session', { campaign: t.campaign });
     const user = await openGm(t.gm);
-    await band().findByRole('button', { name: 'Next day' });
+    await band().findByRole('button', { name: 'Advance time' });
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['Advance by…', '+1 week', 'To day…', 'Reminders', 'End downtime', 'End session']);
+    expect(menuWords(panel)).toEqual(['Advance by…', 'Reminders', 'End session']);
   });
 
   // Purpose: Reminders opens the Reminders sheet (+ Reminder; S10); nothing of the reminders or the

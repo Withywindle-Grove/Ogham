@@ -68,7 +68,8 @@ for (const size of SIZES) {
         const sheet = page.getByRole('dialog', { name: 'Session number' });
         await expect(sheet.getByRole('textbox', { name: 'Session number' })).toHaveValue('4');
         await expect(sheet.getByText('The next session will be 5.')).toBeVisible();
-        await expect(page.locator('.button-primary:visible')).toHaveCount(1);
+        // The pop-up's one accent; Depart behind it is the page's (a campaign stored in Downtime reads as in town, STL5).
+        await expect(sheet.locator('.button-primary:visible')).toHaveCount(1);
         await expect(sheet.locator('.button-primary')).toHaveText('Set');
         const field = sheet.getByRole('textbox', { name: 'Session number' });
         await field.fill('2');

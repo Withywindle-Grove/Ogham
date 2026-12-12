@@ -106,6 +106,22 @@ async function openScene(who: string, gm: boolean) {
 const card = () => screen.queryByRole('region', { name: 'Due' });
 
 /**
+ * Days pass, as the GM moves them now that Downtime's Next day and +1 week left the screens (STL5, ts-2): an expedition
+ * under way, then Advance by… → Forward by… that many days.
+ */
+async function daysPass(user: ReturnType<typeof userEvent.setup>, days: number) {
+  await startExpedition(user);
+  await user.click(await screen.findByRole('button', { name: 'Time options' }));
+  await user.click(screen.getByRole('button', { name: 'Advance by…' }));
+  const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
+  await user.click(by.getByRole('button', { name: 'Forward by…' }));
+  await user.clear(by.getByLabelText('How much'));
+  await user.type(by.getByLabelText('How much'), String(days));
+  await user.click(by.getByRole('button', { name: 'days' }));
+  await user.click(by.getByRole('button', { name: `Advance ${days} day${days === 1 ? '' : 's'}` }));
+}
+
+/**
  * Taps Next turn and waits until the strip reads the new turn. Scene runs one change at a time (a second tap while
  * one is saving does nothing), so a test that taps again before the first move has landed loses that tap.
  */
@@ -156,9 +172,8 @@ describe('the reminder card (M5 step 6)', () => {
     // S10 (T6): one row per reminder in the Reminders sheet, saying when it next falls due; it opens the reminder's sheet.
     expect(screen.getByRole('button', { name: /^Eat a ration: Every day\. Next in \d+ days?\. GM only\.$/ })).toBeTruthy();
 
-    // "+1 week" is an item in the ⋯ menu now (st-1).
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: '+1 week' }));
+    // A week passes (Downtime's +1 week left the screens with STL5: forward by 7 days on an expedition).
+    await daysPass(user, 7);
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     expect(due.getByText('Eat a ration ×7')).toBeTruthy();
     await user.click(due.getByRole('button', { name: 'Done, Eat a ration' }));
@@ -332,7 +347,7 @@ describe('the reminder card (M5 step 6)', () => {
     expect(await screen.findByRole('dialog', { name: 'Dungeon: the procedure' })).toBeTruthy();
   });
 
-  it('a timed recharge comes due in Downtime, and Recharge gives the charges back in one tap', async () => {
+  it('a timed recharge comes due when a day passes, and Recharge gives the charges back in one tap', async () => {
     const { gm, campaign, wren } = table();
     world.tables.inventory_lines.push({
       id: 'line-wand',
@@ -350,8 +365,8 @@ describe('the reminder card (M5 step 6)', () => {
       approval: 'approved',
     });
     const user = await openScene(gm, true);
-    // Downtime's band button is Next day now (st-1), which does what "+1 day" did.
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    // A day passes (Downtime's Next day left the screens with STL5).
+    await daysPass(user, 1);
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     await user.click(due.getByRole('button', { name: 'Recharge, Wand of Reeds recharges today' }));
     expect(await screen.findByText('Recharged Wand of Reeds by 2')).toBeTruthy();
@@ -380,7 +395,7 @@ describe('the reminder card (M5 step 6)', () => {
     });
     world.tables.inventory_line_secrets.push({ id: 'line-wand', campaign_id: campaign, charges_total: 3, spent: false } as never);
     const user = await openScene(gm, true);
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await daysPass(user, 1);
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     await user.click(due.getByRole('button', { name: 'Recharge, Wand of Reeds recharges today' }));
     expect(await screen.findByText('Recharged Wand of Reeds by 2')).toBeTruthy();
