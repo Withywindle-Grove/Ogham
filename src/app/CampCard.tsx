@@ -24,6 +24,7 @@ import { cookPortions, foodChoices, type FoodLine } from '../modules/expedition/
 import { leftWords } from '../modules/expedition/lightPlay.ts';
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
 import { loadInventory, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, Note, SkeletonRows, Stepper, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -211,13 +212,16 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
         return talk ? (
           <p className="camp__state">{`${nameOf(talk.actorId)} led it, ${talk.outcome === 'worked' ? 'it worked' : 'it didn’t work'}`}</p>
         ) : (
-          <div className="camp__buttons">
-            <button type="button" className="button-secondary" onClick={() => void talkNow('worked')}>
-              It worked
-            </button>
-            <button type="button" className="button-secondary" onClick={() => void talkNow('failed')}>
-              It didn’t work
-            </button>
+          <div className="camp__buttons camp__talk">
+            {/* A button group (la-4; 79-4 G2; #1121): one height, equal widths, filling the step's row. */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary" onClick={() => void talkNow('worked')}>
+                It worked
+              </button>
+              <button type="button" className="button-secondary" onClick={() => void talkNow('failed')}>
+                It didn’t work
+              </button>
+            </ButtonGroup>
           </div>
         );
       case 'eat': {

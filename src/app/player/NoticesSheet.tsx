@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ButtonGroup } from '../../ui/ButtonGroup.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
 import { WarningSign } from '../../ui/parts.tsx';
@@ -62,16 +63,22 @@ export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[];
           </div>
           {count > 1 && (
             <div className="dialog__actions notices__foot">
-              {shown > 0 && (
-                <button type="button" className="button-secondary" onClick={() => setAt(shown - 1)}>
-                  Back
-                </button>
-              )}
-              {shown < count - 1 && (
-                <button type="button" className="button-secondary" onClick={() => setAt(shown + 1)}>
-                  Next
-                </button>
-              )}
+              {/* A button group in the foot's own box (la-4; 79-4 G2; #1121). One of them alone stays at the foot's right
+                  (ft-1; `.notices__foot`); the group stays mounted, so a tap on Next keeps its focus. Back carries the
+                  app's back arrow. */}
+              <ButtonGroup>
+                {shown > 0 && (
+                  <button type="button" className="button-secondary" onClick={() => setAt(shown - 1)}>
+                    <Icon name="back" size={20} />
+                    Back
+                  </button>
+                )}
+                {shown < count - 1 && (
+                  <button type="button" className="button-secondary" onClick={() => setAt(shown + 1)}>
+                    Next
+                  </button>
+                )}
+              </ButtonGroup>
             </div>
           )}
         </>

@@ -158,6 +158,9 @@ describe('no Something else… and no Describe (A5)', () => {
     expect(waiting.getByText('Wren asks')).toBeTruthy();
     expect(waiting.queryByText('Cost in turns')).toBeNull();
     const before = Number(t.clock().seconds);
+    // la-4 (79-4 G2; #1121): Yes and No are one button group.
+    const group = waiting.getByRole('button', { name: 'Yes' }).closest('.button-group');
+    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Yes', 'No']);
     await user.click(waiting.getByRole('button', { name: 'Yes' }));
     await user.click(await toastUndo('Yes to Wren'));
     expect(t.clock().seconds).toBe(before);
