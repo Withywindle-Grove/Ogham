@@ -7,7 +7,7 @@
 //   5. "Up to date" is reported only when the CLI says so; output with neither files nor that line stops the script.
 //   6. When the CLI fails, its whole stderr and stdout are shown, so the real error is never cut off.
 import { describe, expect, it } from 'vitest';
-import { DRY_RUN_COMMAND, failureMessage, isDryRunOutput, migrationsListed, readDryRun, refuseArguments } from './db-dry-run-lib.mjs';
+import { DRY_RUN_COMMAND, dryRunCommand, failureMessage, isDryRunOutput, migrationsListed, readDryRun, refuseArguments } from './db-dry-run-lib.mjs';
 
 // The shape `supabase db push --dry-run` prints (CLI 2.x), with invented file names.
 const OUTPUT = [
@@ -28,7 +28,12 @@ describe('db:dry-run', () => {
   it('refuses any argument, and accepts none', () => {
     expect(refuseArguments([])).toBeNull();
     expect(refuseArguments(['--dry-run=false'])).toMatch(/takes no arguments/);
-    expect(refuseArguments(['--include-all'])).toMatch(/takes no arguments/);
+    // Exactly --include-all is let through (review of #1220: CLI 3.4.0 refuses a plain dry run on an out-of-order
+    // file), and adds only that word to the fixed command.
+    expect(refuseArguments(['--include-all'])).toBeNull();
+    expect(refuseArguments(['--include-all', '--dry-run=false'])).toMatch(/takes no arguments but --include-all/);
+    expect(dryRunCommand(['--include-all'])).toBe('npx supabase db push --linked --dry-run --include-all');
+    expect(dryRunCommand([])).toBe(DRY_RUN_COMMAND);
   });
 
   it('trusts only output that says DRY RUN', () => {
