@@ -1,0 +1,239 @@
+// The step plan (spec clock-step-plan CS1, ap5-1): one step of time worked out from an in-memory scene, with no
+// database and no screen. Table tests, one per case of the spec's Testing Decisions, "The step plan". Invented names only.
+import { describe, expect, it } from 'vitest';
+import type { CardLine } from './card.ts';
+import type { CampRow } from './campPlay.ts';
+import { timeUnits } from './clock.ts';
+import { FALLBACK_MODES, readExploration } from './modes.ts';
+import type { CheckResult } from './reminderPlay.ts';
+import type { RestFlow } from './restFlow.ts';
+import type { CharacterRest, Condition } from './statusPlay.ts';
+import { readsNightResults, stepPlan, type AdvanceOutcome, type AdvanceStep, type StepScene } from './stepPlan.ts';
+
+const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+const dungeon = FALLBACK_MODES.find((m) => m.id === 'dungeon')!;
+const wilderness = FALLBACK_MODES.find((m) => m.id === 'wilderness')!;
+const town = readExploration([{ id: 'r', name: 'R', exploration: { modes: [{ id: 'quay', name: 'Market town', step: { value: 1, unit: 'partOfDay' }, procedure: [], checks: [] }] } }]).modes[0]!;
+const trip = { id: 'trip', startedAt: 0 };
+const NAMES: Record<string, string> = { ash: 'Ash', bram: 'Bram', cole: 'Cole' };
+
+const weary: Condition = { id: 'weary', name: 'Weary', icon: null, stacks: true, levels: null, defaultRounds: null, note: null };
+
+const flow = (group: number, members: string[], open: boolean): RestFlow => ({ group, members, from: 0, due: open, called: null, forced: false, open, stepsLeft: open ? 0 : 3, answered: 0 });
+
+const restRow = (actorId: string, chosenAt: number | null): CharacterRest => ({
+  id: `rest-${actorId}`,
+  actorId,
+  campaignId: 'c',
+  chosenAt,
+  restedAt: null,
+  pushingAt: null,
+  pushedOnAt: null,
+  periodFrom: null,
+  calledAt: null,
+  calledBy: null,
+  version: 1,
+});
+
+const camp = (id: string, group: number, day: number): { camp: CampRow; entries: [] } => ({
+  camp: { id, campaignId: 'c', expeditionId: 'trip', group, day, quick: false, fireTypeId: null, fireName: null, fuelItem: null, appliedAt: null, createdBy: null, createdAt: '2026-12-11T10:00:00Z' },
+  entries: [],
+});
+
+const line = (checkId: string, name: string): CardLine => ({
+  key: `check:mode:${checkId}`,
+  group: 'procedure',
+  decision: 'check',
+  name,
+  icon: 'monster',
+  count: 1,
+  stepId: null,
+  note: null,
+  check: { checkId, source: 'mode', chance: null, always: false, ruledOut: false, modifiers: [], hit: { tables: [], tableFrom: null, pick: false, column: null, columns: [], regionTable: null, regionTables: false, swap: null, noteOnly: true, candidates: [], note: null }, encounter: true, secret: true, again: false },
+  tableId: null,
+  recharge: null,
+  nextAt: null,
+});
+
+const scene = (over: Partial<StepScene> = {}): StepScene => ({
+  units,
+  mode: dungeon,
+  morningMode: dungeon,
+  rest: null,
+  restCondition: null,
+  flows: [],
+  rests: [],
+  names: (id) => NAMES[id] ?? 'someone',
+  groups: [{ number: 1, ids: ['ash', 'bram'] }],
+  openCamps: [],
+  travelRows: [],
+  camp: { eating: false, sleeping: false },
+  nightChecks: new Set(),
+  nightAsked: null,
+  nightResults: [],
+  switches: null,
+  ...over,
+});
+
+const advance = (over: Partial<AdvanceStep> = {}): AdvanceStep => ({ kind: 'advance', expedition: trip, from: 0, to: 600, command: 'advance', title: 'Next turn', lines: [], method: null, ...over });
+
+const planOf = (outcome: AdvanceOutcome) => {
+  if (!('plan' in outcome)) throw new Error('expected a plan, got the night check first');
+  return outcome.plan;
+};
+
+describe('the step plan: an advance', () => {
+  // Purpose: a step that brings nothing moves the clock and nothing else: no rest, no camps, no travel days, no reset.
+  it('a step that brings nothing moves only the clock', () => {
+    const plan = planOf(stepPlan(scene(), advance()));
+    expect(plan).toMatchObject({ from: 0, to: 600, seconds: 600, rest: null, camps: [], readsTravelDays: false, town: null, rested: [], pushedOn: [] });
+    expect(plan.lines).toEqual({ due: [], rest: [], camps: [] });
+  });
+
+  // Purpose: a rest falling due is applied with the move, names who rested and who pushed on, and says when the next falls due.
+  it('a rest falling due is applied, with the rested and pushed-on names and the next rest due', () => {
+    const plan = planOf(
+      stepPlan(scene({ rest: { every: HOUR }, restCondition: weary, flows: [flow(1, ['ash', 'bram'], true)], rests: [restRow('ash', 3000)] }), advance({ from: 3000, to: 3600 })),
+    );
+    expect(plan.rest?.actors).toEqual(['ash', 'bram']);
+    expect(plan.rest?.condition?.name).toBe('Weary');
+    // SC-g6-3: the countdown restarts where the move starts, a rest period on (3000 + 3600), counted in turns.
+    expect(plan.rest?.nextDue).toEqual({ at: 6600, unit: 'turn', number: 12 });
+    expect(plan.rested).toEqual(['Ash']);
+    expect(plan.pushedOn).toEqual(['Bram']);
+    expect(plan.lines.rest.map((l) => l.name)).toEqual(['Rest, rested: Ash, pushed on: Bram']);
+    expect(plan.lines.rest[0]?.key).toBe('rested:3000');
+  });
+
+  // Purpose: a group that forced the march today and has no camp tonight has its rest applied by Next day, unanswered.
+  it('a forced march with no camp applies that group rest at the new day, as pushed on', () => {
+    const plan = planOf(
+      stepPlan(
+        scene({ mode: wilderness, morningMode: wilderness, rest: { every: DAY }, restCondition: weary, flows: [flow(1, ['ash'], false)], groups: [{ number: 1, ids: ['ash'] }], travelRows: [{ group: 1, day: 0, forced: 1 }] }),
+        advance({ from: 0, to: DAY, title: 'Next day' }),
+      ),
+    );
+    expect(plan.rest?.actors).toEqual(['ash']);
+    expect(plan.pushedOn).toEqual(['Ash']);
+    expect(plan.readsTravelDays).toBe(true);
+  });
+
+  // Purpose: a move into a new day closes the evening's camps (D20) and puts the morning's camp line on the card.
+  it('a camp closes at a new day, with its morning line', () => {
+    const one = planOf(stepPlan(scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0)] }), advance({ from: 0, to: DAY, title: 'Next day' })));
+    expect(one.camps).toEqual(['camp-1']);
+    expect(one.lines.camps.map((l) => [l.key, l.name, l.note])).toEqual([['camp:camp-1', 'Camp, the night passed', null]]);
+    // Split into groups, each camp names its group.
+    const two = planOf(
+      stepPlan(
+        scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0), camp('camp-2', 2, 0)], groups: [{ number: 1, ids: ['ash'] }, { number: 2, ids: ['bram'] }] }),
+        advance({ from: 0, to: DAY, title: 'Next day' }),
+      ),
+    );
+    expect(two.lines.camps.map((l) => l.name)).toEqual(['Camp, Group 1, the night passed', 'Camp, Group 2, the night passed']);
+    // A step that stays in the same day closes none.
+    expect(planOf(stepPlan(scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0)] }), advance({ from: 0, to: HOUR }))).camps).toEqual([]);
+  });
+
+  // Purpose: the night check stops a move that would close a camp (SC-5-1); the step after it goes ahead without it.
+  it('the night check stops the move first, and the next step goes ahead without it', () => {
+    const lines = [line('bog-prowl', 'Prowlers'), line('bog-astray', 'Going astray')];
+    const night = scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0)], nightChecks: new Set(['bog-prowl']) });
+    const step = advance({ from: 0, to: DAY, title: 'Next day', lines });
+    expect(readsNightResults(night, step)).toBe(true);
+    const first = stepPlan(night, step);
+    expect('stop' in first && first.stop.map((l) => l.name)).toEqual(['Prowlers']);
+    expect('stop' in first && first.asked).toEqual({ from: 0, camps: ['camp-1'] });
+    expect('stop' in first && first.toast).toBe('The night check first, then Next day again');
+    // Advance by… names itself, not its title.
+    const by = stepPlan(night, { ...step, command: 'advanceBy', title: 'Advance by 2 days' });
+    expect('stop' in by && by.toast).toBe('The night check first, then Advance by… again');
+    // The step after: asked on this device.
+    const after = planOf(stepPlan({ ...night, nightAsked: { from: 0, camps: ['camp-1'] } }, step));
+    expect(after.camps).toEqual(['camp-1']);
+    expect(after.lines.due.map((l) => l.name)).toEqual(['Going astray']);
+    // Or answered on another device: recorded at this time on this expedition.
+    const recorded = { expeditionId: 'trip', atSeconds: 0, checkKey: 'check:mode:bog-prowl' } as CheckResult;
+    expect('plan' in stepPlan({ ...night, nightResults: [recorded] }, step)).toBe(true);
+    // One from another expedition does not answer it.
+    expect('stop' in stepPlan({ ...night, nightResults: [{ ...recorded, expeditionId: 'other' }] }, step)).toBe(true);
+    // Without a camp closing, no results are read.
+    expect(readsNightResults(night, advance({ from: 0, to: HOUR, lines }))).toBe(false);
+  });
+
+  // Purpose: a crossing (EB7) counts the next rest in the new method's step, from where the party arrives.
+  it('a crossing counts the next rest due in its own step', () => {
+    const base = scene({ rest: { every: HOUR }, restCondition: weary, flows: [flow(1, ['ash'], true)] });
+    const plain = planOf(stepPlan(base, advance({ from: 3000, to: 3600, command: 'moveOn', title: 'Moved to 7' })));
+    expect(plain.rest?.nextDue).toEqual({ at: 6600, unit: 'turn', number: 12 });
+    const crossed = planOf(stepPlan(base, advance({ from: 3000, to: 3600, command: 'moveOn', title: 'Moved to 7', method: wilderness })));
+    expect(crossed.rest?.nextDue).toEqual({ at: 6600, unit: 'day', number: 2 });
+  });
+
+  // Purpose: Move on applies no camps and starts no travel days (dec-4), even across a new day.
+  it('Move on closes no camps and reads no travel days', () => {
+    const plan = planOf(stepPlan(scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0)] }), advance({ from: 0, to: DAY, command: 'moveOn', title: 'Moved to 7' })));
+    expect(plan.camps).toEqual([]);
+    expect(plan.readsTravelDays).toBe(false);
+  });
+
+  // Purpose: in a mode whose step is a part of the day (6a), the switches turn off at the morning part, not at midnight,
+  // and Next part of day starts no travel days.
+  it('a part-of-day mode resets the town switches at the morning, not at midnight', () => {
+    const on = scene({ mode: town, morningMode: town, switches: { outDay: true, activeNight: false } });
+    const pastMidnight = planOf(stepPlan(on, advance({ from: 20 * HOUR, to: 28 * HOUR, command: 'partOfDay', title: 'Next part of day' })));
+    expect(pastMidnight.town).toBeNull();
+    const morning = planOf(stepPlan(on, advance({ from: 22 * HOUR, to: 30 * HOUR, command: 'partOfDay', title: 'Next part of day' })));
+    expect(morning.town?.name).toBe('Out and about ended, morning');
+    expect(morning.readsTravelDays).toBe(false);
+  });
+});
+
+describe('the step plan: the town step', () => {
+  // Purpose: the town's step into the morning with a switch on turns it off, with the card's line; with both off, nothing.
+  it('steps into the morning and resets a switch that is on', () => {
+    const on = stepPlan(scene({ mode: null, morningMode: town, switches: { outDay: true, activeNight: false } }), { kind: 'town', from: 22 * HOUR, mode: town });
+    expect(on).toMatchObject({ command: 'partOfDay', from: 22 * HOUR, to: 30 * HOUR, seconds: 8 * HOUR, words: 'Morning' });
+    expect(on?.town).toMatchObject({ key: `town:${30 * HOUR}`, group: 'gm', decision: 'info', name: 'Out and about ended, morning' });
+    const off = stepPlan(scene({ mode: null, morningMode: town, switches: { outDay: false, activeNight: false } }), { kind: 'town', from: 22 * HOUR, mode: town });
+    expect(off?.town).toBeNull();
+    expect(off?.words).toBe('Morning');
+  });
+
+  // Purpose: a town mode whose step is not a part of the day moves by its step and names the time reached.
+  it('a town mode stepping by turns says the time reached', () => {
+    const plan = stepPlan(scene({ mode: null, morningMode: dungeon }), { kind: 'town', from: 0, mode: dungeon });
+    expect(plan?.command).toBe('advance');
+    expect(plan?.seconds).toBe(600);
+  });
+});
+
+describe('the step plan: a downtime jump', () => {
+  // Purpose: a jump past one morning, or past three, turns the switches off once (ap5-6, sw-3).
+  it('a downtime jump past one or three mornings resets the switches once', () => {
+    const on = scene({ mode: null, morningMode: null, switches: { outDay: true, activeNight: false } });
+    const one = stepPlan(on, { kind: 'downtime', from: 12 * HOUR, seconds: DAY, words: '1 day', schedules: [], info: new Map() });
+    expect(one?.town?.name).toBe('Out and about ended, morning');
+    expect(one?.to).toBe(36 * HOUR);
+    const three = stepPlan(on, { kind: 'downtime', from: 12 * HOUR, seconds: 3 * DAY, words: '3 days', schedules: [], info: new Map() });
+    expect(three?.town?.key).toBe(`town:${84 * HOUR}`);
+    // Within the same day, nothing resets.
+    expect(stepPlan(on, { kind: 'downtime', from: 12 * HOUR, seconds: HOUR, words: '1 hour', schedules: [], info: new Map() })?.town).toBeNull();
+  });
+
+  // Purpose: the jump's toast and card title read as today, and the reminders that fell due in the gap go on the card.
+  it('names the jump and puts the reminders that fell due on the card', () => {
+    const jump = stepPlan(scene(), { kind: 'downtime', from: 0, seconds: 3 * DAY, words: '3 days', schedules: [{ id: 'tithe', name: 'Lantern tithe', kind: 'reminder', anchor: 0, interval: DAY }], info: new Map() });
+    expect(jump?.toast).toBe('3 days passed');
+    expect(jump?.title).toBe('3 days');
+    expect(jump?.lines.map((l) => [l.name, l.count])).toEqual([['Lantern tithe', 3]]);
+    const to = stepPlan(scene(), { kind: 'downtime', from: 0, seconds: DAY, words: 'to the first of Thaw', schedules: [], info: new Map() });
+    expect(to?.toast).toBe('Moved on to the first of Thaw');
+    expect(to?.title).toBe('To the first of Thaw');
+    expect(to?.lines).toEqual([]);
+    // A jump of nothing is no step.
+    expect(stepPlan(scene(), { kind: 'downtime', from: 0, seconds: 0, words: '0 days', schedules: [], info: new Map() })).toBeNull();
+  });
+});

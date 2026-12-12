@@ -19,11 +19,10 @@
   }
 }
 
+/* Each column is a tile grid (la-7; LA6; 79-12): four columns, 12 px apart, two on a phone (TileGrid.css). Its tiles
+   start at the column's top; a row that is not a tile (Split party) spans the column. */
 .players-page__column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
+  align-content: start;
 }
 
 /* The column sets the space between its parts: today's parts bring no outer space of their own into it. */
@@ -31,15 +30,29 @@
   margin-block: 0;
 }
 
+.players-page__across {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* The tile grid on a tinted ground (06, Tile grid, "on a tinted ground"): the Scene stands in the band's tinted panel
+   (`.time-strip`), the static tile's own tint, so a static tile here takes the sheet and a hairline edge, a step
+   apart from the panel in light and in dark (where the tint and the sheet are a step apart only by the edge). The
+   outlined tile keeps its own look. */
+.players-page__column > .tile:not(.tile--outlined),
+.players-facts > .tile:not(.tile--outlined) {
+  border: var(--line-hair) solid var(--rule);
+  background: var(--sheet);
+}
+
+/* A card in its tile (la-7): the tile gives the tint and the corner; the card its padding and the space between its
+   parts. */
 .players-page__card {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-4);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
 }
 
 /* On a phone the cards keep a narrower edge (PL5). */
@@ -159,4 +172,47 @@
   padding: var(--space-3);
   border: var(--line-control) dashed var(--control);
   text-align: center;
+}
+
+/* The facts' group stands across the column as a grid of its own, on the same four columns. */
+.players-facts {
+  grid-column: 1 / -1;
+}
+
+/* The band's facts as tiles (la-7; 79-12): the weather and the light are the band's own fact buttons, each filling its
+   tile (the button is the tile's edge and ground, so the tile adds none). */
+.players-facts > .tile.players-facts__fact {
+  border: 0;
+  background: none;
+}
+
+.players-facts__fact > .scene-fact {
+  flex: 1;
+  border-radius: var(--radius-card);
+}
+
+/* The time's other facts (Rest, the Encounter check) as its muted lines, each a tap of 44 px that opens its pop-up. */
+.players-facts__line {
+  display: block;
+  min-block-size: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-block-start: var(--line-hair) solid var(--rule);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+  text-align: start;
+  cursor: pointer;
+}
+
+.players-facts__line:focus-visible {
+  outline: var(--line-selected) solid var(--outline);
+  outline-offset: var(--line-selected);
+}
+
+.players-facts__line-label {
+  color: var(--ink);
+  font-weight: var(--weight-bold);
 }

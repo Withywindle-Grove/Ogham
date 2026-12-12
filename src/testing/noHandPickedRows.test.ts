@@ -10,6 +10,9 @@ const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { read
 
 const LOOKUPS = ['undoLatest', 'findLatestChange', 'latestChange'];
 
+/** Where each look-up takes its row (`on`): `undoLatest`'s 6th argument, the others' 5th (#1064: not the last one). */
+const ROW_AT: Record<string, number> = { undoLatest: 5, findLatestChange: 4, latestChange: 4 };
+
 /** The Undo module itself, which defines the look-ups. */
 const MODULE = ['/src/core/undo.ts'];
 
@@ -29,7 +32,7 @@ export function handPicked(path: string, text: string): string[] {
   const found: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && LOOKUPS.includes(node.expression.text)) {
-      const on = node.arguments[node.arguments.length - 1];
+      const on = node.arguments[ROW_AT[node.expression.text]!];
       if (on && (ts.isObjectLiteralExpression(on) || on.kind === ts.SyntaxKind.NullKeyword)) found.push(`${path}:${file.getLineAndCharacterOfPosition(on.getStart(file)).line + 1}`);
     }
     ts.forEachChild(node, visit);
@@ -61,5 +64,16 @@ describe('no screen picks its Undo row by hand (FX3-15, #849)', () => {
       "undoLatest(registry, db, user, id, 'inventory.tell', on);",
     ].join('\n');
     expect(handPicked('/src/app/Example.tsx', text)).toEqual(['/src/app/Example.tsx:1', '/src/app/Example.tsx:2']);
+  });
+
+  // Purpose (#1064): the row is read where the look-up takes it, so arguments after it (`which`, the Undo shown at once)
+  // never hide a row picked by hand, nor make an answered row look picked.
+  it('reads the row argument, not the last one', () => {
+    const text = [
+      "undoLatest(registry, db, user, id, 'camp.add', { table: 'camp_entries', id: entry.id }, undefined, shown);",
+      "undoLatest(registry, db, user, id, 'camp.add', on, undefined, null);",
+      "findLatestChange(db, id, 'weather.enter', user.id, null, which);",
+    ].join('\n');
+    expect(handPicked('/src/app/Example.tsx', text)).toEqual(['/src/app/Example.tsx:1', '/src/app/Example.tsx:3']);
   });
 });

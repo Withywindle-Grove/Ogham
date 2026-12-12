@@ -9,6 +9,7 @@ import { Portrait, PortraitPicker, type PortraitChoice } from './Portrait.tsx';
 import { registry } from './services.ts';
 import './CampaignHeading.css';
 import { useLogVersion } from './campaignLog.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 // The top of a campaign's screens: its sigil and name. The GM taps either to rename the campaign or change its sigil.
 export function CampaignHeading({
@@ -196,12 +197,14 @@ function EditCampaign({
         </p>
       )}
       <div className="campaign-heading__actions">
-        <button type="submit" className="button-secondary" aria-busy={busy}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-          Cancel
-        </button>
+        <ButtonGroup>
+          <button type="submit" className="button-secondary" aria-busy={busy}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            Cancel
+          </button>
+        </ButtonGroup>
       </div>
     </form>
   );

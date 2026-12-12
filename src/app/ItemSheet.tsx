@@ -54,7 +54,7 @@ import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
-import { chargeFact, homebrewItem, type Run } from './packHelpers.ts';
+import { chargeFact, homebrewItem, runAtOnce, type Run } from './packHelpers.ts';
 import './PackScreen.css';
 import './RulesBrowser.css';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -261,6 +261,9 @@ export function ItemSheet(props: ItemSheetProps) {
   // The player's own Pack on the campaign store: Give to… shows at once (perf P7b).
   const atOnce = useContext(AtOnce);
   const tapToast = useTapToast();
+  // On the store a count, or At hand's hide, is sent while another tap waits (review S3): `held` only off the store.
+  const held = busy && !atOnce;
+  const tapRun: Run = (write, close) => runAtOnce(atOnce !== null, run, write, close);
   const hasCount = line.chargesLeft !== null || secret?.total != null;
   const amount = amountText(line, mode, rules, lines);
   // The version this copy shows: a change made from it is refused if someone changed the item since.
@@ -470,7 +473,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   icon={<Icon name="cancel" size={24} />}
                   title="Hide from At hand"
                   chevron={false}
-                  onOpen={() => (busy ? undefined : void run(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: true }), true))}
+                  onOpen={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: true }), true))}
                 />
               )}
               <ListRow
@@ -695,11 +698,11 @@ export function ItemSheet(props: ItemSheetProps) {
                       type="button"
                       className="button-quiet"
                       aria-label={`One fewer ${line.name}`}
-                      onClick={() => (busy ? undefined : line.qty <= 1 ? toast({ text: `One is the fewest. To be rid of it, Drop it.` }) : void run(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty - 1 })))}
+                      onClick={() => (held ? undefined : line.qty <= 1 ? toast({ text: `One is the fewest. To be rid of it, Drop it.` }) : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty - 1 })))}
                     >
                       −
                     </button>
-                    <button type="button" className="button-quiet" aria-label={`One more ${line.name}`} onClick={() => (busy ? undefined : void run(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty + 1 })))}>
+                    <button type="button" className="button-quiet" aria-label={`One more ${line.name}`} onClick={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty: line.qty + 1 })))}>
                       +
                     </button>
                   </span>
@@ -718,7 +721,7 @@ export function ItemSheet(props: ItemSheetProps) {
               {carrier.actorId && !pinnable && (
                 <ListRow
                   title={line.atHandHidden ? 'Show in At hand' : 'Hide from At hand'}
-                  onOpen={() => (busy ? undefined : void run(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: !line.atHandHidden }), true))}
+                  onOpen={() => (held ? undefined : void tapRun(() => runCommand(registry, db, user, hideFromAtHand, { line: ref, hidden: !line.atHandHidden }), true))}
                   chevron={false}
                 />
               )}

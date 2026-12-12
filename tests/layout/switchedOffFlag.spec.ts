@@ -10,6 +10,8 @@
 //   scrolls sideways and axe finds no serious problem, in light and dark at 1180 × 820 and 375 px. Each run saves named
 //   pictures into layout-screens, for the built screen beside the approved one (56-4): switched-off-flag-<width>-
 //   <scheme>.png (the list), -pop- (the pop-up open over it) and -sheet- (the top of the GM's view of the sheet).
+//   With no piece switched off, the GM's view of the sheet on a landscape tablet keeps no empty flag row in its band:
+//   the flag's place is not drawn (review of the look of the app, A1).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -18,8 +20,8 @@ const KIN = 'Ash-born warden of the burnt marches and the cinder roads beyond th
 const LINE = `Uses ${KIN}, off in this campaign`;
 const WREN = 'Wren of the Lantern Wardens';
 
-async function openPlayers(page: Page) {
-  await page.goto('/layout.html?as=gm&supplement=1&flag=1');
+async function openPlayers(page: Page, flag = true) {
+  await page.goto(`/layout.html?as=gm&supplement=1${flag ? '&flag=1' : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
   await page.evaluate(() => document.fonts.ready);
@@ -103,3 +105,17 @@ for (const size of [
     });
   }
 }
+
+test.describe('the GM’s view with no piece switched off (1180 px, light)', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, colorScheme: 'light' });
+
+  test('the band keeps no empty flag row', async ({ page }) => {
+    await openPlayers(page, false);
+    await rowOf(page, WREN).getByRole('button', { name: `View ${WREN}’ sheet` }).click();
+    await expect(page.getByRole('heading', { name: WREN }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: LINE })).toHaveCount(0);
+    const flag = page.locator('.player__band > .player__flag');
+    await expect(flag).toHaveCount(1);
+    expect(await flag.evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  });
+});

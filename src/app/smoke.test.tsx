@@ -478,7 +478,7 @@ describe('invites', () => {
     await user.click(screen.getByRole('button', { name: 'Join' }));
     expect(await screen.findByRole('heading', { name: 'Who are they?' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Give your character a name.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Problem: Give your character a name.');
 
     await user.type(screen.getByLabelText('Name'), 'Hollis');
     await stepLevelTo(user, 2);
@@ -2646,7 +2646,7 @@ describe('character fields', () => {
     await user.selectOptions(await screen.findByLabelText('Path'), 'Reedblade');
     await user.type(screen.getByLabelText('Might'), 'lots');
     await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Might must be a whole number (it can be negative).');
+    expect((await screen.findByRole('alert')).textContent).toBe('Problem: Might must be a whole number (it can be negative).');
     await user.clear(screen.getByLabelText('Might'));
     await user.type(screen.getByLabelText('Might'), '-1');
     await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
@@ -2723,7 +2723,7 @@ describe('portraits', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
     await user.upload(await screen.findByLabelText('Add a portrait (optional)'), photo());
-    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't read that picture. Try a JPEG or PNG.");
+    expect((await screen.findByRole('alert')).textContent).toBe("Problem: Couldn't read that picture. Try a JPEG or PNG.");
   });
 
   it("the GM sees the waiting character's portrait, and a player's picker row shows their active character's portrait", async () => {
@@ -3510,7 +3510,7 @@ describe('undo', () => {
     await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
-    expect((await screen.findByRole('alert')).textContent).toBe("That's changed since. Undo the later change first.");
+    expect((await screen.findByRole('alert')).textContent).toBe("Problem: That's changed since. Undo the later change first.");
     expect(hpOf(wren)).toBe(9);
   });
 
@@ -3600,7 +3600,7 @@ describe('notes', () => {
     await events(user);
     await user.click(await screen.findByRole('button', { name: 'Write a note' }));
     await user.click(screen.getByRole('button', { name: 'Save note' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Write something first.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Problem: Write something first.');
     await user.type(screen.getByLabelText('Note'), 'The ferryman wants paying before dawn.');
     await user.click(screen.getByRole('button', { name: 'About…' }));
     await user.click(within(screen.getByRole('group', { name: 'About' })).getByRole('button', { name: 'Wren' }));
@@ -3797,7 +3797,7 @@ describe('the rules library', () => {
     const user = openApp();
     await openLibrary(user);
     await user.upload(screen.getByLabelText('Import a file'), new File(['{"hello": 1}'], 'notes.json', { type: 'application/json' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('That file isn\'t a setting-rules pack (its "format" should be "tabletop-pack").');
+    expect((await screen.findByRole('alert')).textContent).toBe('Problem: That file isn\'t a setting-rules pack (its "format" should be "tabletop-pack").');
     expect(world.tables.packs).toEqual([]);
   });
 
@@ -5363,7 +5363,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     expect(screen.getByRole('button', { name: /^Encumbrance: Unhurried,/ })).toBeTruthy();
-    expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
+    expect(screen.getByText('0 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     expect(screen.getByText('Nothing carried yet. Add what you take on the road.')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Add item' }));
@@ -5378,7 +5378,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(screen.queryByText(/purses arrive later/)).toBeNull();
     const carried = within(await screen.findByRole('region', { name: 'Carried' }));
     expect(carried.getByRole('button', { name: /Coil of rope.*50 coins/ })).toBeTruthy();
-    expect(screen.getByText('50 of 1,000 coins')).toBeTruthy();
+    expect(screen.getByText('50 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     expect(world.tables.inventory_lines).toMatchObject([{ name: 'Coil of rope', weight_coin: 50, how_got: 'bought', cost: '1 gp', library_entry_id: 'entry-rope', source_entry_id: 'rope' }]);
     expect(world.tables.events.filter((e) => e.type === 'inventory.add')).toHaveLength(1);
   });
@@ -5579,7 +5579,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     expect(screen.getByRole('heading', { name: /Other/ })).toBeTruthy();
-    expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
+    expect(screen.getByText('0 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
   });
 
   it('giving part of a stack to someone in the party: the toast has Undo, which merges the part back (ruled 2026-10-26)', async () => {
@@ -5641,7 +5641,7 @@ describe('the Pack tab (M4 step 4)', () => {
     // Another device changes the stack after this one showed it.
     Object.assign(world.tables.inventory_lines.find((l) => l.name === 'Torch')!, { qty: 9, version: 2 });
     await user.click(screen.getByRole('button', { name: 'One fewer Torch' }));
-    expect((await screen.findByRole('alert')).textContent).toBe("That's changed since. Here's the latest.");
+    expect((await screen.findByRole('alert')).textContent).toBe("Problem: That's changed since. Here's the latest.");
     expect(world.tables.inventory_lines.find((l) => l.name === 'Torch')).toMatchObject({ qty: 9, version: 2 });
     // The pack now shows 9, so the next tap counts down from there.
     if (!screen.queryByRole('button', { name: 'One fewer Torch' })) await user.click(await screen.findByRole('button', { name: /^Torch/ }));
@@ -5710,7 +5710,7 @@ describe('the Pack tab (M4 step 4)', () => {
     line(wren, 'Candles', { slots: 1, stack: 10, qty: 10 });
     const user = openApp();
     await openPack(user);
-    expect(screen.getByText('8 of 14 slots')).toBeTruthy();
+    expect(screen.getByText('8 of 14 slots', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /^Encumbrance: Laden,/ }));
     const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getByRole('row', { name: /^Straining/ }).textContent).toBe('Straining14 slots');
@@ -6022,8 +6022,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: wren }));
     const toast = await waitFor(() => document.querySelector<HTMLElement>('.toast')!);
     const toastUndo = within(toast).getByRole('button', { name: 'Undo' });
-    expect(toastUndo.className).toContain('stacked-button');
-    expect(toastUndo.querySelector('svg')).toBeTruthy();
+    // la-6: the toast's Undo is the one small Undo button on every toast (one shape for Undo, la-4), not the stacked one.
+    expect(toastUndo.className).toContain('button-secondary--small');
     const recent = within(await stash.findByRole('region', { name: 'Recently' }));
     await recent.findByText('Wren took Silver ewer.');
     expect(recent.getByText('Wren put in Reed basket.')).toBeTruthy();
@@ -6161,7 +6161,7 @@ describe('the Pack tab (M4 step 4)', () => {
     // It isn't in the pack and counts for nothing until approved; the player is told, and sees it waiting.
     expect(await screen.findByText('Sent to the GM for approval.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Carried' })).toBeNull();
-    expect(screen.getByText('0 of 1,000 coins')).toBeTruthy();
+    expect(screen.getByText('0 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /1 item waiting for the GM/ })).toBeTruthy();
 
     cleanup();
@@ -6222,7 +6222,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'No cost' }));
     await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'approved' }]));
-    expect(await screen.findByText('15 of 1,000 coins')).toBeTruthy();
+    expect(await screen.findByText('15 of 1,000 coins', { ignore: 'script, style, [hidden] *' })).toBeTruthy();
   });
 
   it('players see only items for sale, grouped by category; the GM sees everything and gives, with a note', async () => {

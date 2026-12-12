@@ -91,7 +91,7 @@ describe('A run asked for over a new card', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(page([SEDGE]));
-    expect(await screen.findByRole('dialog', { name: /^An encounter, 1 of \d+: Surprise$/ })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: /^Encounter, stage 1 of \d+: Surprise$/ })).toBeTruthy();
   });
 });
 
@@ -127,7 +127,7 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
   it('reads feet in a dungeon Area', async () => {
     where.chain = inArea('dungeon');
     open();
-    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
     expect((within(sheet).getByRole('textbox', { name: 'Distance in feet' }) as HTMLInputElement).value).toBe('45');
     expect(within(sheet).queryByRole('radio')).toBeNull();
     expect(within(sheet).queryByRole('switch')).toBeNull();
@@ -137,7 +137,7 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
   it('reads yards in any other Area', async () => {
     where.chain = inArea('pointToPoint');
     open();
-    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
     expect((within(sheet).getByRole('textbox', { name: 'Distance in yards' }) as HTMLInputElement).value).toBe('70');
   });
 
@@ -145,7 +145,7 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
   it("keeps a setting's own mode as built", async () => {
     where.chain = inArea('pointToPoint');
     open(modes[0]);
-    const sheet = await screen.findByRole('dialog', { name: 'An encounter, 1 of 1: How far' });
+    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
     expect(within(sheet).getByRole('textbox', { name: 'Distance in feet' })).toBeTruthy();
   });
 });

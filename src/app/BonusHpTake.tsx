@@ -13,7 +13,8 @@ import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { KeptBonusHp } from '../core/myCharacters.ts';
 import { possessive } from '../core/nameWords.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange } from '../core/undo.ts';
+import { showUndo } from '../core/commandQueue.ts';
+import { findLatestChange, undoEvent } from '../core/undo.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import { durationWords, tempHpAtLevel, type TempHpAtLevel } from '../modules/characters/countsLine.ts';
 import { bonusTakeOf, bonusWords, grantBonusHp, tookBonusWords, type BonusHpEnd, type BonusTake } from '../modules/characters/hp.ts';
@@ -125,8 +126,9 @@ export function BonusHpTake({
       text: tookBonusWords(amount, sourceName),
       ...(eventId
         ? {
+            // On the store, the bonus before shows back at once (DC5, #889; DC1's `showUndo`), before the database answers.
             onUndo: () =>
-              void runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id }).then((undone) =>
+              void undoEvent(registry, db, user, character.campaignId, eventId, showUndo(db, user.id, character.campaignId, grantBonusHp.name, { row: { table: 'actors', id: character.id } })).then((undone) =>
                 undone.ok ? onTaken() : toast({ text: undone.message, error: true }),
               ),
           }

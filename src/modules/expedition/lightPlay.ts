@@ -5,7 +5,7 @@
 // stack loses one, the line goes with the last) and, with Keep lit on, lights another from the carrier's own pack.
 // "Light another" (the burnout toast's action) and Refill (a lantern: one flask, the timer starts again) are Light
 // and Refill again. light.ts beside this is the engine (burning down, warnings); this file is what's stored.
-import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { InventoryLine } from '../inventory/inventory.ts';
 import { unitName, type TimeUnits } from './clock.ts';
@@ -392,10 +392,56 @@ async function lightRow(call: PromiseLike<{ data: unknown; error: { code?: strin
 }
 
 /** The character's light row, which holds the event of every light command (FX3-15, #941). */
-const onLight = (light: CharacterLight): ChangeTarget => ({ table: 'character_lights', id: light.id });
+export const onLight = (light: Pick<CharacterLight, 'id'>): ChangeTarget => ({ table: 'character_lights', id: light.id });
 
-/** The version the person's copy showed (nothing when it doesn't depend on the copy: an Undo toast's reversal). */
-const seenOf = (light: { version: number } | null | undefined) => light?.version;
+/**
+ * The version sent: the person's copy's (nothing when it doesn't depend on the copy: an Undo toast's reversal), or for
+ * a tap queued behind another (DC7, #892) the newer of it and the one taken at send time (a version only grows).
+ */
+const seenOf = (light: { version: number } | null | undefined, meta?: RunMeta) =>
+  meta?.seenVersion === undefined ? light?.version : Math.max(meta.seenVersion, light?.version ?? meta.seenVersion);
+
+/** The key a character's light is known by while a tap on it waits or goes back (DC7, #892). */
+export const lightKey = (actorId: string): string => `light:${actorId}`;
+
+/**
+ * A light tap shown at once (DC7, #892): the light row's columns the tap sets, and whether it lights the light at the
+ * clock's time now (`lit`) or puts it out with its time left at the clock now (`out`). What the database works out
+ * beside it (Keep lit turned off for a new kind of light, a holder's fuel kept on its line, the fuel a refill uses)
+ * shows with the read that follows.
+ */
+export interface LightChange {
+  actorId: string;
+  set: Partial<Pick<CharacterLight, 'lineId' | 'typeId' | 'name' | 'burnSeconds' | 'fullSeconds' | 'warnSeconds' | 'consumed' | 'fuelItem' | 'keepLit' | 'spellId'>>;
+  at: 'lit' | 'out' | null;
+}
+
+/** A light tap's change on the character's light row; null without a row (a first light shows with the read). */
+function lightChange(kind: string, input: { character: Target; light: CharacterLight | null }, set: LightChange['set'], at: LightChange['at']) {
+  const { light, character } = input;
+  if (!light || light.actorId !== character.id) return null;
+  const payload: LightChange = { actorId: character.id, set, at };
+  return { campaignId: character.campaignId, kind, values: [lightKey(character.id)], versioned: light.id, payload };
+}
+
+/** What a light lit from this line takes (light_light): its kept time (a light put out, a holder's fuel) or its type's. */
+function lit(light: CharacterLight, option: LightOption): LightChange['set'] {
+  const kept = light.lineId === option.line.id && light.typeId === option.type.id && light.leftSeconds !== null ? light.leftSeconds : (option.line.fuelLeftSeconds ?? null);
+  return {
+    lineId: option.line.id,
+    typeId: option.type.id,
+    name: (option.type.name || option.line.name).trim(),
+    burnSeconds: kept ?? option.type.seconds,
+    fullSeconds: option.type.seconds,
+    warnSeconds: option.type.warnSeconds,
+    consumed: option.type.consumed,
+    fuelItem: option.type.fuel?.trim() || null,
+    spellId: null,
+  };
+}
+
+/** The row and version a light command's answer carries, for a light tap queued behind it. */
+const answeredLight = (light: CharacterLight) => ({ key: light.id, version: light.version });
 
 /**
  * Light (journey 5) and "Light another": the character's light is now this line, lit at the clock's time. Logged in
@@ -406,8 +452,11 @@ export const lightLight = defineCommand({
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null; option: LightOption }) => input.character,
   allowed: mayLight,
+  // Shown at once (DC7, #892): the light lit from this line.
+  change: (input) => (input.light ? lightChange('light.light', input, lit(input.light, input.option), 'lit') : null),
+  answered: answeredLight,
   wrote: (_input, light: CharacterLight) => onLight(light),
-  run: (db, _user, input) =>
+  run: (db, _user, input, meta) =>
     lightRow(
       db.rpc('light_light', {
         actor: input.character.id,
@@ -418,7 +467,7 @@ export const lightLight = defineCommand({
         warn_seconds: input.option.type.warnSeconds,
         consumed: input.option.type.consumed,
         fuel_item: input.option.type.fuel,
-        seen_version: seenOf(input.light),
+        seen_version: seenOf(input.light, meta),
       }),
     ),
 });
@@ -429,8 +478,11 @@ export const douseLight = defineCommand({
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null }) => input.character,
   allowed: mayLight,
+  // Shown at once (DC7, #892): the light out, keeping its time left.
+  change: (input) => lightChange('light.douse', input, {}, 'out'),
+  answered: answeredLight,
   wrote: (_input, light: CharacterLight) => onLight(light),
-  run: (db, _user, input) => lightRow(db.rpc('douse_light', { actor: input.character.id, seen_version: seenOf(input.light) })),
+  run: (db, _user, input, meta) => lightRow(db.rpc('douse_light', { actor: input.character.id, seen_version: seenOf(input.light, meta) })),
 });
 
 /** Keep lit (per light, off by default): at burnout it's lit again from the carrier's own pack, and logged. */
@@ -439,9 +491,12 @@ export const keepLightLit = defineCommand({
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null; keep: boolean }) => input.character,
   allowed: mayLight,
+  // Shown at once (DC7, #892): the switch.
+  change: (input) => lightChange('light.keepLit', input, { keepLit: input.keep }, null),
+  answered: answeredLight,
   // Asked for what it already was, nothing changes and nothing is logged: no row.
   wrote: (input, light: CharacterLight) => (input.light?.keepLit === input.keep ? null : onLight(light)),
-  run: (db, _user, input) => lightRow(db.rpc('keep_light_lit', { actor: input.character.id, keep: input.keep, seen_version: seenOf(input.light) })),
+  run: (db, _user, input, meta) => lightRow(db.rpc('keep_light_lit', { actor: input.character.id, keep: input.keep, seen_version: seenOf(input.light, meta) })),
 });
 
 /**
@@ -454,8 +509,22 @@ export const refillLight = defineCommand({
   log: 'simple',
   target: (input: { character: Target; light: CharacterLight | null; option?: LightOption }) => input.character,
   allowed: mayLight,
+  // Shown at once (DC7, #892): the light lit again for its whole length (a holder refilled and lit: as it lights).
+  change: (input) => {
+    const { light, option } = input;
+    if (!light) return null;
+    if (option && option.line.id !== light.lineId) {
+      const seconds = option.type.seconds ?? 0;
+      // As refill_and_light sets it: the holder's whole length, from its line (a cast's spell is not cleared there).
+      const set = { ...lit(light, option), burnSeconds: seconds, fullSeconds: seconds, consumed: false };
+      delete set.spellId;
+      return lightChange('light.refill', input, set, 'lit');
+    }
+    return light.fullSeconds === null ? null : lightChange('light.refill', input, { burnSeconds: light.fullSeconds }, 'lit');
+  },
+  answered: answeredLight,
   wrote: (_input, light: CharacterLight) => onLight(light),
-  run: (db, _user, input) =>
+  run: (db, _user, input, meta) =>
     lightRow(
       input.option && input.option.line.id !== input.light?.lineId
         ? db.rpc('refill_and_light', {
@@ -466,9 +535,9 @@ export const refillLight = defineCommand({
             burn_seconds: input.option.type.seconds ?? 0,
             warn_seconds: input.option.type.warnSeconds,
             fuel_item: input.option.type.fuel ?? '',
-            seen_version: seenOf(input.light),
+            seen_version: seenOf(input.light, meta),
           })
-        : db.rpc('refill_light', { actor: input.character.id, seen_version: seenOf(input.light) }),
+        : db.rpc('refill_light', { actor: input.character.id, seen_version: seenOf(input.light, meta) }),
     ),
 });
 

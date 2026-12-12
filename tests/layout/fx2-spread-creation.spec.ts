@@ -57,6 +57,15 @@ const box44 = async (target: Locator) => {
   return box;
 };
 
+/** A round 44 px chevron (es-5): 44 by 44, its corners the pill's, so it reads as a circle. */
+const round44 = async (target: Locator) => {
+  const box = (await target.boundingBox())!;
+  expect(Math.round(box.width)).toBe(44);
+  expect(Math.round(box.height)).toBe(44);
+  expect(await target.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(22);
+  return box;
+};
+
 /** The Player tab's class entry (#752's spread), at a tablet in landscape. */
 async function openPlayerClass(page: Page) {
   await page.setViewportSize({ width: 1180, height: 820 });
@@ -150,6 +159,23 @@ test.describe('the size change (a tablet turned)', () => {
   });
 });
 
+// Purpose (cef-7; 78-3): with one page (a window tall enough for the whole kindred), the foot has no count and no
+// chevrons, and Pick stands alone at the foot's right.
+test('cef-7: one page in creation, Pick alone at the foot’s right', async ({ page }) => {
+  await toKindred(page, '1', { width: 1440, height: 1600 });
+  await page.getByRole('button', { name: /^Bog folk/ }).first().click();
+  const frame = entryFrame(page, 'Bog folk', false);
+  await expect(shown(frame)).not.toBeEmpty();
+  expect((await pageCount(frame)).of).toBe(1);
+  await expect(frame.locator('.spread-pages__count')).toHaveCount(0);
+  const foot = (await frame.locator('.spread-pages__foot').boundingBox())!;
+  const pick = (await frame.getByRole('button', { name: 'Pick Bog folk' }).boundingBox())!;
+  const padEnd = await frame.locator('.spread-pages__foot').evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
+  expect(Math.abs(pick.x + pick.width - (foot.x + foot.width - padEnd))).toBeLessThanOrEqual(1);
+  expect(pick.x).toBeGreaterThan(foot.x + foot.width / 2);
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
 for (const size of SIZES) {
   const phone = size.name === 'phone';
   for (const scheme of SCHEMES) {
@@ -177,7 +203,7 @@ for (const size of SIZES) {
         const countBox = (await frame.locator('.spread-pages__count').boundingBox())!;
         expect(Math.abs(pickBox.y + pickBox.height / 2 - (countBox.y + countBox.height / 2))).toBeLessThanOrEqual(4);
         await expect(frame.getByRole('button', { name: phone ? 'Previous page' : 'Page 0' })).toHaveCount(0);
-        await box44(nextButton(frame, phone, 1));
+        await round44(nextButton(frame, phone, 1));
       }
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, phone ? '[role="dialog"]' : 'main')).toEqual([]);
@@ -211,11 +237,18 @@ for (const size of SIZES) {
       const frame = entryFrame(page, 'Lantern Warden', phone);
       await expect(shown(frame)).not.toBeEmpty();
       const { of } = await pageCount(frame);
-      // The class's pages turn at every size, the chevrons 44 px.
+      // The class's pages turn at every size, the chevrons round 44 px buttons (es-5).
       expect(of).toBeGreaterThanOrEqual(2);
-      await box44(nextButton(frame, phone, 1));
+      await round44(nextButton(frame, phone, 1));
       expect(await accessibilityProblems(page, phone ? '[role="dialog"]' : 'main')).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/72-B7-class-creation-page-1-${size.name}-${scheme}.png` });
+      // Page 2: the previous chevron round too, where its empty place was on page 1 (es-5, 78-3).
+      const empty = (await frame.locator('.spread-pages__side--none').first().boundingBox())!;
+      await nextButton(frame, phone, 1).click();
+      const prev = await round44(frame.getByRole('button', { name: phone ? 'Previous page' : 'Page 1' }));
+      expect(Math.abs(prev.x - empty.x)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: `test-results/layout-screens/78-3-round-chevrons-creation-page-2-${size.name}-${scheme}.png` });
+      await frame.getByRole('button', { name: phone ? 'Previous page' : 'Page 1' }).click();
       let tables = 0;
       for (let n = 1; n <= of; n += 1) {
         tables += await shown(frame).locator('table').count();

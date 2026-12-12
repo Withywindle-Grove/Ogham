@@ -14,6 +14,7 @@ import { oneUpVerb, usedWords } from './useWords.ts';
 import { aUnit, chargeUnitOf, countOf } from './chargeUnit.ts';
 import { ENCUMBRANCE_WORDS, isEncumbranceMode } from './campaignSettings.ts';
 import { possessive, withThe } from './nameWords.ts';
+import { APP_HELD_ID, APP_HELD_NAME, APP_THROWN_ID, APP_THROWN_NAME } from './appGrip.ts';
 
 export interface LogEvent {
   id: string;
@@ -122,6 +123,32 @@ export interface LogNames {
    * names the method ("Now exploring by Wilderness."); without one it says the method changed.
    */
   modeNames?: Map<string, string>;
+  /**
+   * Player Actions closed by a Next turn (#948, DT2), by the line's id, read for the page (`loadTurnLineNames`): a
+   * close logs only `closed`, so the Next turn line names each character's action from these.
+   */
+  turnLines?: Map<string, TurnLineName>;
+}
+
+/** A Player Actions line as the log names it: whose, what (Something else's own words) and where. */
+export interface TurnLineName {
+  actorId: string;
+  actionName: string;
+  words: string | null;
+  placeId: string | null;
+}
+
+/** The Player Actions lines among `ids` the reader may read (every member reads every line, sb-2); empty on a failed read. */
+export async function loadTurnLineNames(db: Db, ids: readonly string[]): Promise<Map<string, TurnLineName>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from('turn_actions').select('id, actor_id, action_name, words, place_id').in('id', [...ids]);
+  if (error || !data) return new Map();
+  return new Map(data.map((r) => [r.id, { actorId: r.actor_id, actionName: r.action_name, words: r.words ?? null, placeId: r.place_id ?? null }]));
+}
+
+/** The ids of the Player Actions lines a page's clock moves closed ("turn"), for `loadTurnLineNames`. */
+export function turnLineIds(events: readonly LogEvent[]): string[] {
+  return events.flatMap((e) => (e.targetTable === 'turn_actions' && e.targetId && e.after?.closed === 'turn' ? [e.targetId] : []));
 }
 
 const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
@@ -424,11 +451,33 @@ function joinOf(e: LogEvent): { howGot: string; cost: string; note: string } | n
   }
 }
 
+/**
+ * Event types that stand as a line of their own inside another command's request: one log line each, though their
+ * Undo, like any, puts back the whole request (the step's one Undo, ap5-2), sent through the request's lead
+ * (`undoTarget`).
+ */
+export const OWN_LINE_TYPES: ReadonlySet<string> = new Set(['town.reset']);
+
+/**
+ * The event a line's Undo sends. An own line inside another command's request (a step's morning reset) sends the
+ * request's lead, the clock's move where there is one, else its first other event: the database decides what a request
+ * may put back (a visit made, a line used up) from the type of the event picked, and a reset alone may put back
+ * neither (review of #1101, finding 1). Any other line, or a request that can't be read: its own main event.
+ */
+export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): Promise<string> {
+  const { main } = entry;
+  if (!main.requestId || !OWN_LINE_TYPES.has(main.type)) return main.id;
+  const found = await db.from('events').select('id, type, target_table, seq').eq('campaign_id', campaignId).eq('request_id', main.requestId).order('seq', { ascending: true });
+  const others = ((found.data ?? []) as { id: string; type: string; target_table: string }[]).filter((e) => !OWN_LINE_TYPES.has(e.type));
+  return (others.find((e) => e.target_table === 'campaign_clocks') ?? others[0])?.id ?? main.id;
+}
+
 /** Groups events into lines (one per action), newest first. */
 export function groupEntries(events: LogEvent[]): LogEntry[] {
   const groups = new Map<string, LogEvent[]>();
   for (const event of events) {
-    const key = event.requestId ?? event.id;
+    // The morning's reset is written inside a step of time's request (CS2, #1097) but keeps its own line (sw-3).
+    const key = event.requestId && OWN_LINE_TYPES.has(event.type) ? `${event.requestId}:${event.type}` : (event.requestId ?? event.id);
     const group = groups.get(key);
     if (group) group.push(event);
     else groups.set(key, [event]);
@@ -616,7 +665,9 @@ function modeNameOf(details: Record<string, unknown>, id: string): string | null
   const weapon = details.weapon && typeof details.weapon === 'object' ? (details.weapon as Record<string, unknown>) : {};
   const modes = weapon.modes && typeof weapon.modes === 'object' ? (weapon.modes as Record<string, unknown>) : {};
   const found = (Array.isArray(modes.list) ? modes.list : []).find((m): m is Record<string, unknown> => !!m && typeof m === 'object' && (m as Record<string, unknown>).id === id);
-  return typeof found?.name === 'string' && found.name.trim() ? found.name.trim() : null;
+  if (typeof found?.name === 'string' && found.name.trim()) return found.name.trim();
+  // The grips the app adds (#1174) are in no pack's list.
+  return id === APP_THROWN_ID ? APP_THROWN_NAME : id === APP_HELD_ID ? APP_HELD_NAME : null;
 }
 
 /**
@@ -646,8 +697,36 @@ export function encounterAnswerLine(type: string, after: Record<string, unknown>
   }
 }
 
-/** One log line in plain words, e.g. "Sam set Wren's HP to 9 (was 11)." */
-export function describeEntry(entry: LogEntry, names: LogNames): string {
+/**
+ * Core's helpers a command's log sentence words its line with (LW2, arch1-5), made once per entry by describeEntry so a
+ * module reads in the app's voice without a copy. Only what a moved sentence uses is here; more come as modules need them.
+ */
+export interface LogWords {
+  /** The names the reader may read. */
+  names: LogNames;
+  /** Who did it: "You" for the reader, a name, "Someone" for a name not loaded, or null when no one did (the app). */
+  who: string | null;
+  /** "Priya sent ….": the sentence after who did it, with a full stop. */
+  by(sentence: string): string;
+  /** The GM as the line names them: "You" on the GM's own line, else "Your GM" (dg-16). */
+  gm: 'You' | 'Your GM';
+  /** A name from one of the names' maps by id, or the fallback when it is not there. */
+  named(map: Map<string, string>, id: unknown, fallback: string): string;
+}
+
+/** A command's own log sentence (LW2): the line in words, or null for "not mine, ask core" (an Undo's line, say). */
+export type LogSentence = (entry: LogEntry, words: LogWords) => string | null;
+
+/** Where describeEntry finds a kind's sentence: the registry, passed in by the caller (core imports no module). */
+export interface LogSentences {
+  sentenceOf(kind: string): LogSentence | undefined;
+}
+
+/**
+ * One log line in plain words, e.g. "Sam set Wren's HP to 9 (was 11)." With `sentences` (the registry), a kind's own
+ * sentence is asked first; none, or null from it, reads through the cases below, as before.
+ */
+export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogSentences): string {
   const { main } = entry;
   const before = main.before ?? {};
   const after = main.after ?? {};
@@ -655,6 +734,11 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     main.actorUserId === null ? null : main.actorUserId === names.me ? 'You' : (names.people.get(main.actorUserId) ?? 'Someone');
   const named = (map: Map<string, string>, id: unknown, fallback: string) =>
     (typeof id === 'string' ? map.get(id) : undefined) ?? fallback;
+  const by = (sentence: string) => `${who ?? 'Someone'} ${sentence}.`;
+  // The GM's own lines on her own screen say "You" (dg-16; dgc-8 and sb4-14, #229); everyone else reads "Your GM".
+  const gm = who === 'You' ? 'You' : 'Your GM';
+  const own = sentences?.sentenceOf(main.type)?.(entry, { names, who, by, gm, named });
+  if (typeof own === 'string') return own;
   const thing = (map: Map<string, string>, fallback: string) =>
     String(after.name ?? before.name ?? '') || named(map, main.targetId, fallback);
   const character = () => named(names.characters, main.targetId, '') || String(after.name ?? before.name ?? 'a character');
@@ -670,7 +754,6 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     const fallback = main.targetTable === 'library_entry_secrets' ? 'the hidden details of an entry' : 'an entry';
     return String(after.name ?? inData(after) ?? before.name ?? inData(before) ?? fallback);
   };
-  const by = (sentence: string) => `${who ?? 'Someone'} ${sentence}.`;
   // Travel (M5b step 1): the group a travel row is for, and the pack's unit word ("points" unless the row says). A
   // change's values don't repeat the group, so the line's own group (fm-1) says which it was.
   const travelGroup = (row: Record<string, unknown>, event?: LogEvent) => {
@@ -782,6 +865,17 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     return `${out.length > 0 ? ` Ran out with the clock: ${out.join(', ')}.` : ''}${rested.length > 0 ? ` Rested: ${rested.join(', ')}.` : ''}${record ? ` ${record}.` : ''}`;
   };
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+  // Next turn's Player Actions (#948, DT2): each line the clock closed, as the page read it; one the reader can't read is left out.
+  const turnWords = () => {
+    const done = entry.events.flatMap((e) => {
+      const line = e.targetTable === 'turn_actions' && e.after?.closed === 'turn' && e.targetId ? names.turnLines?.get(e.targetId) : undefined;
+      if (!line) return [];
+      const what = line.words ? `${line.actionName}: “${line.words}”` : line.actionName;
+      const place = line.placeId ? names.placeNames?.get(line.placeId) : undefined;
+      return [`${named(names.characters, line.actorId, 'Someone')} (${place ? `${what}, ${place}` : what})`];
+    });
+    return done.length > 0 ? ` This turn: ${done.join('; ')}.` : '';
+  };
   // Purses (December step 6b): whose purse each line touched, how much moved, and which way. The coin in the setting's
   // words when the screen passes them in (names.coinAmount, from the coin-words helpers), else by its key.
   const purseLines = entry.events.filter((e) => e.targetTable === 'purses');
@@ -814,8 +908,6 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
 
   // The purse lines in the approved words (Francis, 2026-11-13; plan dec-6-purse, "Piece c's pictures and words";
   // pu-7): characters' names, never players'; no closing full stop, as written there.
-  // The GM's own lines on her own screen say "You" (dg-16; dgc-8 and sb4-14, #229); everyone else reads "Your GM".
-  const gm = who === 'You' ? 'You' : 'Your GM';
   switch (main.type) {
     // A find (K28; its command is K16b's; "You" on the GM's own log, dgc-8): "Your GM gave <Name> <thing>, from <hoard> at <place>." or "Your GM put
     // <thing> in the party stash, …"; "…, at <place>." where the piece names no hoard. Coin names its amount only for a
@@ -954,6 +1046,14 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
               ? 'an encounter’s answer'
             : main.targetTable === 'check_dismissals'
               ? 'a dismissed check'
+            : main.targetTable === 'turn_actions'
+              ? 'a choice for the turn'
+            : main.targetTable === 'turn_states'
+              ? 'the turn’s familiar ground mark'
+            : main.targetTable === 'way_reveals'
+              ? 'a hidden way'
+            : main.targetTable === 'door_states'
+              ? 'a door'
             : main.targetTable === 'companies'
               ? `the company ${named(names.companies, main.targetId, '')}`.trim()
               : main.targetTable === 'field_definitions'
@@ -1193,7 +1293,7 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // (M5 step 7) what ran out with it: lights the database burnt out in the same move (05, Set time…).
     case 'time.advance':
     case 'time.advanceBy':
-      return `${by(`moved the clock on ${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))}`)}${ranOutWords()}`;
+      return `${by(`moved the clock on ${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))}`)}${ranOutWords()}${turnWords()}`;
     // Next part of day (M5b step 6a, ST1): Simple, a third of the day.
     case 'time.partOfDay':
       return `${by(`moved on to the next part of the day (${timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0))})`)}${ranOutWords()}`;
@@ -1385,10 +1485,6 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       if (after.active === false) return by(`stopped ${which}`);
       if (after.active === true) return by(`started ${which} again`);
       return by(`changed ${which}`);
-    }
-    case 'check.record': {
-      const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? after;
-      return by(`recorded ${String(made.name ?? 'a check')}: ${made.outcome === 'hit' ? 'a hit' : 'a miss'}`);
     }
     case 'check.again': {
       const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? after;
@@ -1653,32 +1749,6 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
       return by(`entered the recovery roll for ${travelGroup(after)}: ${String(after.roll ?? '')}`);
     case 'travel.lost.resolve':
       return by(after.found_day !== null && after.found_day !== undefined ? `said ${travelGroup(after)} found the way` : `said ${travelGroup(after)} is still lost`);
-    // Messaging (M5b g4, B3): one line per send, naming the characters written to (the GM) or "the GM" (a player);
-    // the text stays in the line (a disappearing one's line is the GM's alone). Old Send lines (M5 step 11, D26)
-    // read as before.
-    case 'message.send': {
-      const written = entry.events.filter((e) => e.targetTable === 'messages' && e.before === null).map((e) => e.after ?? {});
-      if (written.length > 0) {
-        const first = written[0]!;
-        const to = first.from_gm === true ? written.map((m) => named(names.characters, m.actor_id, 'a character')).join(', ') : 'the GM';
-        const how = first.disappears === true ? ' (disappears once read)' : '';
-        const what = [String(first.body ?? '').trim() ? `“${String(first.body)}”` : '', first.attachment_name ? `a picture (${String(first.attachment_name)})` : ''].filter(Boolean).join(' and ');
-        return by(`wrote to ${to}${how}: ${what}`);
-      }
-      const sent = entry.events.find((e) => e.targetTable === 'gm_messages' && e.before === null)?.after;
-      if (sent) {
-        const count = entry.events.filter((e) => e.targetTable === 'message_recipients' && e.before === null).length;
-        const to = sent.everyone === true ? 'everyone' : count === 1 ? '1 character' : `${count} characters`;
-        const how = sent.burn === true ? ' (burn after reading)' : sent.keep === true ? ' (kept in Handouts)' : '';
-        return by(`sent ${to}${how}: “${String(sent.body ?? '')}”`);
-      }
-      const body = named(names.messages ?? new Map(), after.message_id, '');
-      return `The GM sent you a message${body ? `: “${body}”` : ''}.`;
-    }
-    case 'message.close':
-      return by('read a message from the GM');
-    case 'message.read':
-      return by('read a message');
     // Got it (K20, pk-13): a verbose line, read by the character's player and the GM alone, in the Pack's voice (the
     // character's name, never the player's). Words not given in the brief: the status file's question.
     // Got it on a call (P7, p7-1): a verbose line, its player's and the GM's alone. Words of the builder's, for Francis.
@@ -1795,6 +1865,28 @@ export function describeEntry(entry: LogEntry, names: LogNames): string {
     // Open the way (EB8, elb-7 A; 69-12 C): the GM's line alone, by where the way leads.
     case 'way.open':
       return by(WAY_LOG_WORDS.gmOpened(typeof after.label === 'string' ? after.label : null));
+    // The dungeon turn (DT-A, #944): a Player Action chosen or cleared (every member's line, sb-2), and the GM's
+    // familiar mark, hidden way and door (the GM's lines alone). The words of the screens' own tickets may refine these.
+    case 'turnAction.set': {
+      const made = entry.events.find((e) => e.targetTable === 'turn_actions' && e.before === null)?.after ?? after;
+      const said = typeof made.words === 'string' && made.words ? `: “${made.words}”` : '';
+      return by(`chose ${String(made.action_name ?? 'an action')} for ${named(names.characters, made.actor_id, 'a character')} this turn${said}`);
+    }
+    case 'turnAction.clear':
+      // A change logs only what changed (`closed`), so the line can't name the character.
+      return by('cleared a choice for the turn');
+    case 'turn.setFamiliar':
+      return by(after.familiar === false ? 'took off the familiar ground mark for this turn' : 'marked this turn as familiar ground');
+    case 'way.reveal': {
+      const label = typeof after.label === 'string' && after.label ? after.label : typeof before.label === 'string' && before.label ? before.label : null;
+      const way = label ? `the way to ${label}` : 'a hidden way';
+      return by(after.shown === false ? `hid ${way} from players again` : `showed players ${way}`);
+    }
+    case 'door.setState': {
+      // A later change logs only what changed: the door's name is on its first line, else "a door".
+      const label = typeof after.label === 'string' && after.label ? after.label : 'a door';
+      return by(`set ${label} to ${String(after.state ?? 'a new state')}`);
+    }
     // A due encounter check dismissed (G-225, enc-10; 65-9): the GM's line alone, by the check's shown name.
     case 'check.dismiss':
       return by(`dismissed an encounter check (${String(after.name ?? 'Encounter check')})`);

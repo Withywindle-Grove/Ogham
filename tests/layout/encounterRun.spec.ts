@@ -1,14 +1,19 @@
 // The encounter run's sheets (the encounter loop, EN3a; docs/specs/encounter-loop.md, "EN3. The run of sheets", Seam 4;
 // page 65, frames 65-3 to 65-6, 65-10, 65-12 A to D, 65-13 A, approved 2026-12-05; EN3a and EN3b), in a real browser
-// on the layout page's run (`?encounterRun=1|long|yards|b|wordy`, src/gallery/EncounterRunSpecimens.tsx; invented
+// on the layout page's run (`?encounterRun=1|long|yards|surprised|b|wordy`, src/gallery/EncounterRunSpecimens.tsx; invented
 // words and names). What it checks, in plain words:
 //   * Distance as drawn: the average in the field with its quiet line, the minus and the plus either side, the unit,
-//     Next the sheet's one accent; in yards (65-4 B);
+//     Next the sheet's one accent; in yards (65-4 B); after "Party surprised", the surprised roll's average and its
+//     own quiet line (encounter steps, ET4; es-1; 78-2, 78-P2, approved 2026-12-09);
 //   * Actions as drawn: the Modifier lines, the reaction rows 52 px each, no accent (65-6 A and B);
 //   * on a phone the answers are pinned at the sheet's foot while the words scroll; on a 667 px phone the Modifier lines
 //     scroll with the words and only the rows stay pinned (65-12);
 //   * Surprise and Initiative as drawn: the counter over the heading, the pack's words and source line, the question,
-//     the answers on one row of equal buttons; with a 44-letter name, one under another (the vertical list);
+//     the answers on one row of equal buttons; with a 45-letter name, one under another (the vertical list);
+//   * the head and the foot (encounter steps, ET3; page 78, 78-1, 78-3, 78-5 A, 78-P1, 78-P3, approved 2026-12-09): the
+//     counter "Encounter, stage 1 of 4" alone at the head's left, "Encounter" a 44 px tall link; ‹ Back at the foot's
+//     left from the second sheet; the rules over the sheet in the Spread pages (on a phone the sheet from the foot, the
+//     chevrons beside the count, 78-P3), and Escape back to the same sheet with focus on the link; with no rules, "Encounter" plain words;
 //   * the sheet is the Wide pop-up's width, centred, on a tablet and the PC; a sheet from the foot the full width on a phone;
 //   * every target (Back, the X, each answer) is at least 44 px and 8 px from the next; no answer has the accent;
 //   * nothing scrolls sideways, and axe finds no serious problem, at 1180 × 820, 1440 and 375, light and dark.
@@ -18,29 +23,29 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const sheet = (page: Page) => page.getByRole('dialog');
 
-async function open(page: Page, state: '1' | 'long' | 'yards' | 'b' | 'wordy') {
+async function open(page: Page, state: '1' | 'long' | 'yards' | 'surprised' | 'b' | 'wordy') {
   await page.goto(`/layout.html?encounterRun=${state}`);
-  await expect(page.getByRole('dialog', { name: 'An encounter, 1 of 4: Surprise' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Encounter, stage 1 of 4: Surprise' })).toBeVisible();
 }
 
 /** From Surprise to Distance: an answer on Surprise. */
 async function toDistance(page: Page) {
   await sheet(page).getByRole('group', { name: 'Who is surprised?' }).getByRole('button', { name: 'Party' }).click();
-  await expect(page.getByRole('dialog', { name: 'An encounter, 2 of 4: Encounter distance' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Encounter, stage 2 of 4: Encounter distance' })).toBeVisible();
 }
 
 /** From Surprise to Initiative: an answer on Surprise, then Next on Distance (the average logged). */
 async function toInitiative(page: Page) {
   await toDistance(page);
   await sheet(page).getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('dialog', { name: 'An encounter, 3 of 4: Initiative' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Encounter, stage 3 of 4: Initiative' })).toBeVisible();
 }
 
 /** From Surprise to Actions. */
 async function toActions(page: Page) {
   await toInitiative(page);
   await sheet(page).getByRole('group', { name: 'Who won?' }).getByRole('button', { name: 'Party' }).click();
-  await expect(page.getByRole('dialog', { name: 'An encounter, 4 of 4: Actions' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Encounter, stage 4 of 4: Actions' })).toBeVisible();
 }
 
 /** The sheet at rest: its slide up from the foot on a phone has run. */
@@ -105,7 +110,35 @@ for (const size of [
       // buttons, no accent, every target 44 px and 8 px apart; the Wide pop-up centred (a sheet from the foot on a phone).
       test('Surprise', async ({ page }) => {
         await open(page, '1');
-        await expect(sheet(page).getByText('From your setting: Fen Rules, p. 41')).toBeVisible();
+        // The counter (78-1): alone at the head's left, over the heading; "Encounter" a link 44 px tall at least.
+        await expect(sheet(page).locator('.dialog__over')).toHaveText('Encounter, stage 1 of 4');
+        const link = sheet(page).getByRole('link', { name: 'Encounter: read the encounter rules' });
+        const linkBox = (await link.boundingBox())!;
+        expect(linkBox.height).toBeGreaterThanOrEqual(43.5);
+        expect(linkBox.width).toBeGreaterThanOrEqual(43.5);
+        const titleBox = (await sheet(page).locator('.dialog__title').boundingBox())!;
+        expect(linkBox.y + linkBox.height).toBeLessThanOrEqual(titleBox.y + 0.5);
+        // The heading is the book's red name (cef-2; 78-1, sitting C fix 1): Bitter 700 in `--book-label`, at the
+        // pop-up's 24 px heading size, inside the head.
+        const look = await sheet(page)
+          .locator('.dialog__title')
+          .evaluate((h) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--book-label)';
+            probe.style.fontSize = 'var(--text-24)';
+            h.parentElement!.append(probe);
+            const want = { color: getComputedStyle(probe).color, size: getComputedStyle(probe).fontSize };
+            probe.remove();
+            const s = getComputedStyle(h);
+            return { color: s.color, weight: s.fontWeight, size: s.fontSize, family: s.fontFamily, want };
+          });
+        expect(look.color).toBe(look.want.color);
+        expect(look.size).toBe(look.want.size);
+        expect(look.weight).toBe('700');
+        expect(look.family).toMatch(/Bitter/);
+        const headBox = (await sheet(page).locator('.dialog__head').boundingBox())!;
+        expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(headBox.y + headBox.height + 0.5);
+        await expect(sheet(page).getByText('From your setting’s rules: Fen Rules, p. 41.')).toBeVisible();
         await expect(sheet(page).getByText('Who is surprised?')).toBeVisible();
         // The layout check waits for the sheet to come to rest (on a phone it slides up from the foot).
         expect(await layoutProblems(page)).toEqual([]);
@@ -129,8 +162,8 @@ for (const size of [
         await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-surprise-${size.width}-${scheme}.png` });
       });
 
-      // Purpose (65-5 A, 65-12 C): Initiative: "‹ Back" at the head's left, spoken "Back to Encounter distance", three
-      // answers on one row; every target 44 px and 8 px apart.
+      // Purpose (65-5 A, 65-12 C; es-4): Initiative: "‹ Back" at the foot's left, under the answers, spoken "Back to
+      // Encounter distance", three answers on one row; every target 44 px and 8 px apart.
       test('Initiative, with Back', async ({ page }) => {
         await open(page, '1');
         await toInitiative(page);
@@ -146,12 +179,14 @@ for (const size of [
         const backBox = m.targets.find((t) => t.name === 'Back to Encounter distance')!;
         expect(backBox.width).toBeGreaterThanOrEqual(43.5);
         expect(backBox.left - m.card.left).toBeLessThan(40);
+        expect(backBox.top).toBeGreaterThan(Math.max(...m.answers.map((a) => a.bottom)));
+        await expect(sheet(page).locator('.dialog__head').getByRole('button', { name: /^Back/ })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-initiative-${size.width}-${scheme}.png` });
       });
 
-      // Purpose (65-5 B, 65-13 A): a 44-letter name with no short name stands the answers one under another, the
+      // Purpose (65-5 B, 65-13 A): a 45-letter name with no short name stands the answers one under another, the
       // row's whole width, the name wrapping inside its button; nothing scrolls sideways.
       test('a long name: the answers one under another', async ({ page }) => {
         await open(page, 'long');
@@ -162,6 +197,9 @@ for (const size of [
         expect(new Set(m.answers.map((a) => Math.round(a.width))).size).toBe(1);
         expect(tooClose(m.targets)).toEqual([]);
         expect(await layoutProblems(page)).toEqual([]);
+        // No encounter rules in the setting (78-5 A): "Encounter" is plain words.
+        await expect(sheet(page).locator('.dialog__over')).toHaveText('Encounter, stage 1 of 4');
+        await expect(sheet(page).getByRole('link')).toHaveCount(0);
         await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-long-${size.width}-${scheme}.png` });
         await toInitiative(page);
         const init = await measure(page);
@@ -181,6 +219,12 @@ for (const size of [
         await expect(sheet(page).getByText('The average of the roll. Set it to what was rolled.')).toBeVisible();
         const m = await measure(page);
         expect(m.accents).toBe(1);
+        // es-4 (78-2): Back at the foot's left, Next at its right, on one line.
+        const back = m.targets.find((t) => t.name === 'Back to Surprise')!;
+        const next = m.targets.find((t) => t.name === 'Next')!;
+        expect(Math.abs(back.top - next.top)).toBeLessThan(1);
+        expect(back.left - m.card.left).toBeLessThan(40);
+        expect(m.card.right - next.right).toBeLessThan(40);
         for (const t of m.targets) expect(t.height, t.name).toBeGreaterThanOrEqual(43.5);
         expect(tooClose(m.targets)).toEqual([]);
         expect(await layoutProblems(page)).toEqual([]);
@@ -206,6 +250,25 @@ for (const size of [
         await expect(sheet(page).getByRole('textbox', { name: 'Distance in yards' })).toHaveValue('125');
         expect(await layoutProblems(page)).toEqual([]);
         await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-distance-yards-${size.width}-${scheme}.png` });
+      });
+
+      // Purpose (es-1; 78-2, 78-P2): after "Party surprised", Distance opens at the surprised roll's average, 30 yards,
+      // with its own quiet line; Back and Next share the foot; every target 44 px and 8 px apart; nothing overflows.
+      test('Distance after a surprise', async ({ page }) => {
+        await open(page, 'surprised');
+        await toDistance(page);
+        await settled(page);
+        await expect(sheet(page).getByRole('textbox', { name: 'Distance in yards' })).toHaveValue('30');
+        await expect(sheet(page).getByText('The average of the roll when someone is surprised. Set it to what was rolled.')).toBeVisible();
+        const m = await measure(page);
+        expect(m.accents).toBe(1);
+        for (const t of m.targets) expect(t.height, t.name).toBeGreaterThanOrEqual(43.5);
+        expect(tooClose(m.targets)).toEqual([]);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-distance-surprised-${size.width}-${scheme}.png` });
+        await sheet(page).getByRole('button', { name: 'Raise Distance in yards' }).click();
+        await expect(sheet(page).getByRole('textbox', { name: 'Distance in yards' })).toHaveValue('40');
       });
 
       // Purpose (65-6 A, 65-12 D): Actions: the two Modifier lines, five reaction rows each 52 px or more, one under
@@ -275,6 +338,64 @@ for (const size of [
           await sheet(page).screenshot({ path: `test-results/layout-screens/encounter-run-actions-667-${scheme}.png` });
         });
       }
+
+      // Purpose (es-3; 78-3, 78-P3): "Encounter" opens the rules over the sheet, in pages, titled "Encounters", with the
+      // source line and Got it; on a phone it is the sheet from the foot, the full width, the chevrons beside the page
+      // count (78-P3, the driver's ruling on #856's ⚑ 1), and the centred card from 700 px; every target 44 px; Escape
+      // brings back the same sheet, focus on the link, the run still open.
+      test('the encounter rules over the sheet', async ({ page }) => {
+        await open(page, '1');
+        await settled(page);
+        const link = sheet(page).getByRole('link', { name: 'Encounter: read the encounter rules' });
+        await link.click();
+        const rules = page.getByRole('dialog', { name: 'Encounters' });
+        await expect(rules).toBeVisible();
+        await rules.evaluate((card) => Promise.all(card.getAnimations().map((a) => a.finished)));
+        await expect(rules.getByText('From your setting’s rules: Fen Almanac, pp. 40 to 41.')).toBeVisible();
+        await expect(rules.getByRole('button', { name: 'Got it' })).toBeVisible();
+        const form = await rules.evaluate((card) => {
+          const r = card.getBoundingClientRect();
+          const foot = card.querySelector('.spread-pages__foot');
+          const turn = foot?.querySelector('.spread-pages__turn');
+          const count = turn?.querySelector('.spread-pages__count')?.getBoundingClientRect();
+          const next = turn?.querySelector('.spread-pages__next')?.getBoundingClientRect();
+          return {
+            sheet: card.classList.contains('dialog--sheet'),
+            left: r.left,
+            right: r.right,
+            bottom: r.bottom,
+            count: count ? { right: count.right, top: count.top, bottom: count.bottom } : null,
+            next: next ? { left: next.left, top: next.top, bottom: next.bottom } : null,
+          };
+        });
+        expect(form.sheet).toBe(true);
+        if (size.width < 700) {
+          expect(Math.round(form.bottom)).toBe(size.height);
+          expect(Math.round(form.left)).toBe(0);
+          expect(Math.round(form.right)).toBe(size.width);
+          // The chevrons beside the count, in the foot (78-P3): page 1 of 2, so the next one beside "1 of 2".
+          expect(form.count).not.toBeNull();
+          expect(form.next).not.toBeNull();
+          expect(form.next!.left).toBeGreaterThanOrEqual(form.count!.right);
+          expect(form.next!.left - form.count!.right).toBeLessThanOrEqual(16.5);
+          expect(form.next!.top).toBeLessThan(form.count!.bottom);
+          expect(form.next!.bottom).toBeGreaterThan(form.count!.top);
+          await expect(rules.getByText('1 of 2')).toBeVisible();
+        } else {
+          // From 700 px the sheet is the centred card (Dialog's SHEET_PHONE).
+          expect(Math.abs(form.left - (size.width - form.right))).toBeLessThanOrEqual(1);
+          expect(form.bottom).toBeLessThan(size.height);
+        }
+        const targets = await rules.evaluate((card) => [...card.querySelectorAll('button')].map((b) => ({ name: b.getAttribute('aria-label') ?? b.textContent ?? '', height: b.getBoundingClientRect().height })));
+        for (const t of targets) expect(t.height, t.name).toBeGreaterThanOrEqual(43.5);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"][aria-label="Encounters"]')).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/encounter-run-rules-${size.width}-${scheme}.png` });
+        await page.keyboard.press('Escape');
+        await expect(rules).toHaveCount(0);
+        await expect(page.getByRole('dialog', { name: 'Encounter, stage 1 of 4: Surprise' })).toBeVisible();
+        await expect(link).toBeFocused();
+      });
 
       // Purpose (enc-22 finding 5): a tap outside the sheet ends the whole run, in a real browser.
       test('a tap outside ends the run', async ({ page }) => {

@@ -93,7 +93,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   await typePlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
   await startExpedition(user);
   // The band's heading names the place and the count (st-1); the separate "Started at …" line is gone.
-  await screen.findByRole('heading', { name: 'The Drowned Stair, turn 1' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   expect(screen.queryByText('Started at The Drowned Stair')).toBeNull();
 
   // Step 2. The GM adds a piece to the place and shows it to players (M5b g2, B1: piece by piece).
@@ -113,10 +113,10 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
 
   // Step 4. The GM turns: the wandering check falls due after turn 2 and is recorded (Miss); rest falls due on turn 3.
   user = await open(gm, true, 'Scene');
-  await screen.findByRole('heading', { name: 'The Drowned Stair, turn 1' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   const nextTurn = async (to: number) => {
     await user.click(await screen.findByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: `The Drowned Stair, turn ${to}` });
+    await screen.findByRole('heading', { name: `Creeping, turn ${to}` });
   };
   await nextTurn(2);
   await nextTurn(3);
@@ -146,7 +146,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
 
   // Step 7. Four more turns bring the delve to ten turns' worth of clock; the rushlight (6 turns) has burned down.
   user = await open(gm, true, 'Scene');
-  await screen.findByRole('heading', { name: 'The Drowned Stair, turn 6' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 6' });
   await nextTurn(7);
   await nextTurn(8);
   await nextTurn(9);
@@ -156,7 +156,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   user = await open(sam, false, 'Scene');
   expect(await screen.findByRole('status', { name: 'No light' })).toBeTruthy();
   user = await open(gm, true, 'Scene');
-  await screen.findByRole('heading', { name: 'The Drowned Stair, turn 10' });
+  await screen.findByRole('heading', { name: 'Creeping, turn 10' });
 
   // Step 8. Leave the dungeon: the GM asks for the rolls; Sam enters 14 with the map; the GM sends Out safely.
   await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));

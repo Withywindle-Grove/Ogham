@@ -30,7 +30,13 @@ export function PlayerAtHand({
   spells = null,
   onRead,
   stored,
+  apart = null,
 }: {
+  /**
+   * The Player tab's tiles (la-5; page 79, 79-11): the places for the weapon in hand's block and the light, drawn there
+   * above At hand rather than in it (`PackScreen`'s `apart`). Null: both where they were.
+   */
+  apart?: { inHand: HTMLElement | null; light: HTMLElement | null } | null;
   /** The pack's reads from the campaign store (a player's own Player tab, perf P4); left out, it reads its own. */
   stored?: StoredPack | null | undefined;
   /** Rows that join At hand after its items: the pinned traits (dec-13 C8). */
@@ -72,6 +78,7 @@ export function PlayerAtHand({
         extra={extra}
         first={spells && spellBlocks.length > 0 ? <PinnedSpells db={db} user={user} {...spells} blocks={spellBlocks} /> : null}
         onRead={onRead}
+        apart={apart}
         {...(stored !== undefined ? { stored } : {})}
         />
       {spellOpen && spells && <LightSpellSheet db={db} user={user} input={spells} spell={spellOpen} onClose={() => setSpellOpen(null)} />}

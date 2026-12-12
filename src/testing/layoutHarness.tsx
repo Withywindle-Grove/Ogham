@@ -28,6 +28,11 @@
 //               gallery's pictures of Wren stay as they are
 //   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
 //               than the screen (FX2-7, #748; frame 72-B3); tests/layout/popupsFit.spec.ts
+//   ?door=force|closed|messy  a door's pop-up alone (DT4, #950; frame 82-8), wired to no screen (src/gallery/DoorSpecimens.tsx)
+//   ?gmTurn=tile|sheet|ready|setfor|messy  the GM's Player Actions tile and sheet (DT2, #948; frames 82-1, 82-11), placed by #952 (src/gallery/GmTurnSpecimens.tsx)
+//   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
+//   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
+//   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list, `way` one way chosen,
@@ -2525,6 +2530,56 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       }
     }
   }
+  // &dungeon=1|long with spot (DT6, #952; frame 82-1): the expedition's mode is a dungeon's (`forArea`, a turn's distance,
+  // an encounter check every 2 turns on d8), the setting has the four common player actions, and the jetty is a
+  // numbered room with read-aloud words and one creature, three bog lurkers ("Start encounter: Bog lurker ×3"). `long`:
+  // the room named in 45 letters. Use with &session=running for the band's Next turn, and &check=none so the setting's
+  // check is the one on the tile (else the harbour's own, on every move, stands in).
+  const dungeonFlag = placePageFlag === 'spot' ? new URLSearchParams(window.location.search).get('dungeon') : null;
+  if (dungeonFlag === '1' || dungeonFlag === 'long') {
+    // No load tracked here, so every character moves at the setting's speed (120) and the turn tile shows its distance,
+    // "120 ft a turn" (review of #973, Important 2).
+    const own = world.tables.campaigns.find((c) => c.id === campaign)!;
+    own.settings = { ...(own.settings as Record<string, unknown>), encumbrance: { mode: 'none' } };
+    world.tables.library_entries.push({
+      id: 'entry-fen-delve',
+      pack_id: 'pack-fen',
+      kind: 'rulesSet',
+      pack_entry_id: 'fen-delve',
+      name: 'Fen delving',
+      data: {
+        id: 'fen-delve',
+        name: 'Fen delving',
+        defaultSpeed: 120,
+        exploration: {
+          modes: [
+            {
+              id: 'dungeon',
+              name: 'Dungeon',
+              forArea: 'dungeon',
+              step: { value: 1, unit: 'turn' },
+              procedure: [],
+              movement: { kind: 'perStep', formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' },
+              checks: [{ id: 'wandering', name: 'Wandering things', every: { value: 2, unit: 'turn' }, chance: { die: 'd8', on: [1] }, onHit: { tableId: 'on-the-water' } }],
+            },
+          ],
+          playerActions: [
+            { id: 'search', name: 'Search', group: 'Searching', chance: { die: 'd8', on: [1, 2] } },
+            { id: 'listen', name: 'Listen', group: 'Doors', chance: { die: 'd6', on: [1] } },
+            { id: 'find-traps', name: 'Find traps', group: 'Searching', chance: { die: 'd6', on: [1] } },
+            { id: 'force', name: 'Force a door', group: 'Doors', chance: { die: 'd6', on: [1, 2] } },
+          ],
+        },
+      },
+    });
+    world.tables.library_entries.push({ id: 'entry-reed-bog-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-bog-lurker', name: 'Bog lurker', data: { id: 'reed-bog-lurker', name: 'Bog lurker' } });
+    Object.assign(spots[0]!, {
+      ...(dungeonFlag === 'long' ? { name: 'The Flooded Gatehouses of the Drowned Wardens' } : {}), // words: names
+      playerView: { text: 'The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.' },
+      contents: [{ statBlockId: 'reed-bog-lurker', count: 3, appearance: 'Three grey humps in the water, breathing.' }],
+      treasure: [],
+    });
+  }
   for (const data of [island, harbour, ...spots]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   for (const t of [
     { id: 'tide-left', name: 'What the tide left', die: 'd6', rows: [{ min: 1, max: 6, result: 'A drowned lantern' }] },
@@ -2632,6 +2687,29 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 9, hp_max: 14 });
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 6, hp_max: 8 });
     world.tables.marching_orders.push({ id: 'marching-eight', campaign_id: campaign, group_number: 1, rows: [[ash, wren], [ids[0]!, ids[1]!], [ids[2]!, ids[3]!], [ids[4]!, ids[5]!]], presets: [], last_preset: null, locked: false, version: 1 });
+  }
+  // &party=six (LA-T7 #899; la-13, frame 79-12): the usual table of six in three ranks, Wren and Tam at the front, Ash
+  // alone, then Pell, Orrin and Briar; Wren's rushlight lit. &ranks=single puts each of the six in a rank of their own
+  // (the phone's wrap, a departure the frame did not draw).
+  if (new URLSearchParams(window.location.search).get('party') === 'six') {
+    const more = [
+      ['Tam', 9, 9],
+      ['Orrin', 6, 11],
+      ['Pell', 3, 9],
+      ['Briar', 7, 10],
+    ] as const;
+    const ids = more.map(([name, now, most]) => {
+      const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+      Object.assign(world.tables.actors.find((a) => a.id === id)!, { hp_current: now, hp_max: most });
+      return id;
+    });
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 18 });
+    Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 12, hp_max: 12 });
+    const [tam, orrin, pell, briar] = ids as [string, string, string, string];
+    const rows = new URLSearchParams(window.location.search).get('ranks') === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
+    world.tables.marching_orders.push({ id: 'marching-six', campaign_id: campaign, group_number: 1, rows, presets: [], last_preset: null, locked: false, version: 1 });
+    world.tables.inventory_lines.push({ id: 'line-six-rush', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
+    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-six-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
   // &party=names (FX2-16, item 21; page 72, D1 and P4): page 72's marching order. Rank one: Ash and a 45-letter name,
   // carrying the lit rushlight; rank two: Tam (Exhausted ×2), Old Mother Heronfoot at 0 of 999, and Pell.
@@ -2848,10 +2926,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // 65-14): an "An encounter" card whose row names the bog lurker ("Lurkers", its short name; with invented figures, so
   // its creature row shows a stat line, as 65-1 draws it; sitting C, C1), so it has Start
   // encounter; with `after`, a whole run logged through the real commands (Lurkers surprised, 40 feet, the party first,
-  // Neutral), so the card has its results line and Again and the log its four lines; with `skipped`, only Surprise
-  // (Both) and Initiative (Tie). A reaction table rides along for the run's last sheet. Invented names.
+  // Neutral), so the card has its results and Again and the log its four lines; with `skipped`, only Surprise
+  // (Both) and Initiative (Tie); with `long` (encounter steps, ES3; 78-5 C), the whole run with a 45-letter other side
+  // who won the initiative, 0 feet and a long reaction. A reaction table rides along for the run's last sheet. Invented names.
   const encounterFlag = new URLSearchParams(window.location.search).get('encounter');
-  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped')) {
+  if (started.data && (encounterFlag === 'before' || encounterFlag === 'after' || encounterFlag === 'skipped' || encounterFlag === 'long')) {
     world.tables.library_entries.push(
       { id: 'entry-reed-loop-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-loop-lurker', name: 'Bog lurker', data: { id: 'reed-loop-lurker', name: 'Bog lurker', shortName: 'Lurkers', description: 'A grey shape under the duckweed.', hp: '2d8', hpAverage: 9, fields: { AC: '7', Move: '30 ft', Attacks: '1 grab (1d4)' } } },
       {
@@ -2871,7 +2950,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (encounterFlag !== 'before') {
       const { answerSurprise, answerDistance, answerInitiative, answerReaction } = await import('../modules/expedition/encounterSteps.ts');
       const step = { campaignId: campaign, encounterId: 'waiting-reed-loop', run: 1, otherName: 'Lurkers' };
-      if (encounterFlag === 'after') {
+      if (encounterFlag === 'long') {
+        const long = { ...step, otherName: 'Bartholomew Reedwater-Finch of the Lower Fens' };
+        await runCommand(registry, world.db, asGm, answerSurprise, { ...long, answer: 'neither' });
+        await runCommand(registry, world.db, asGm, answerDistance, { ...long, distance: 0, unit: 'feet' });
+        await runCommand(registry, world.db, asGm, answerInitiative, { ...long, answer: 'others' });
+        await runCommand(registry, world.db, asGm, answerReaction, { ...long, result: 'Friendly, offers help or company and a seat by the fire' });
+      } else if (encounterFlag === 'after') {
         await runCommand(registry, world.db, asGm, answerSurprise, { ...step, answer: 'others' });
         await runCommand(registry, world.db, asGm, answerDistance, { ...step, distance: 40, unit: 'feet' });
         await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'party' });
@@ -3249,14 +3334,17 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
 //                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
-//   &taps=…        the three taps shown at once (page 71, perf P7b): their writes (hit points' update of `actors`, the
-//                  rpcs `move_into_stack` and `purse_spend`) `hold` (never answer: waiting, then no answer at 10 s),
+//   &taps=…        the taps shown at once (page 71, perf P7b; DC4, DC7): their writes (hit points' update of `actors`,
+//                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
-const TAP_RPCS = new Set(['move_into_stack', 'purse_spend']);
-/** `&taps=…` (above): the three taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
+// `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
+// `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
+// #892; review S5; page 71's states on these values).
+const TAP_RPCS = new Set(['move_line', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light']);
+/** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
 function tapsAnswered(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessTaps?: string };
   w.harnessTaps = first === 'live' ? undefined : first;
@@ -3413,7 +3501,67 @@ const placeCard = new URLSearchParams(window.location.search).get('placeCard');
 const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps');
 const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
 const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
-if (popupsFit) {
+const door = new URLSearchParams(window.location.search).get('door');
+const turnTile = new URLSearchParams(window.location.search).get('turnTile');
+const playerTurn = new URLSearchParams(window.location.search).get('playerTurn');
+const gmTurn = new URLSearchParams(window.location.search).get('gmTurn');
+const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
+const trap = new URLSearchParams(window.location.search).get('trap');
+if (trap) {
+  // The trap card (DT5, #951): the GM's place page asks it on entering a place with a trap the pack gives a chance.
+  const { TrapLayoutPage } = await import('../gallery/TrapSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <TrapLayoutPage state={trap} />
+    </StrictMode>,
+  );
+} else if (hiddenHere) {
+  // The GM's Hidden here (DT3, #949): its pop-up and the button; the GM's place page in a dungeon (#952) places them.
+  const { HiddenHereLayoutPage } = await import('../gallery/HiddenHereSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <HiddenHereLayoutPage state={hiddenHere} />
+    </StrictMode>,
+  );
+} else if (gmTurn) {
+  // The GM's Player Actions (DT2, #948): the tile and its sheet; the GM's place page in a dungeon (#952) places them.
+  const { GmTurnLayoutPage } = await import('../gallery/GmTurnSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <GmTurnLayoutPage state={gmTurn} />
+    </StrictMode>,
+  );
+} else if (playerTurn) {
+  // The players' Player Actions as parts (DT2, #947): the turn tile's button, its sheet and the weather icons.
+  const { PlayerTurnLayoutPage } = await import('../gallery/PlayerTurnSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <PlayerTurnLayoutPage state={playerTurn} />
+    </StrictMode>,
+  );
+} else if (turnTile) {
+  // The GM's turn tile alone (DT1, #946): the GM's place page in a dungeon (#952) places it.
+  const { TurnTileLayoutPage } = await import('../gallery/TurnTileSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <TurnTileLayoutPage state={turnTile} />
+    </StrictMode>,
+  );
+} else if (door) {
+  // A door's pop-up alone (DT4, #950): no screen opens it until "Door…" in Player Actions or the door on the map.
+  const { DoorLayoutPage } = await import('../gallery/DoorSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <DoorLayoutPage state={door} />
+    </StrictMode>,
+  );
+} else if (popupsFit) {
   // Pop-ups fit the screen (FX2-7, #748; frame 72-B3): every form of the pop-up opened on a scrolled page.
   const { PopupsFitLayoutPage } = await import('../gallery/PopupsFitSpecimens.tsx');
   await import('../gallery/Gallery.css');

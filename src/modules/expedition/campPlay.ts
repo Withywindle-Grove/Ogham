@@ -199,12 +199,41 @@ export const openCamp = defineCommand({
   wrote: (_input, camp) => onCamp(camp),
 });
 
+/**
+ * A camp entry shown at once (DC8, #894; docs/specs/device-copy.md, The taps): the entry the tap makes, as far as the
+ * tap itself says it. The database gives its id and its time (the clock's now); what it works out from the line (the
+ * food's name and kind, the firewood's name) shows with the read that follows.
+ */
+export interface CampEntryChange {
+  campId: string;
+  kind: CampEntryKind;
+  actorId: string;
+  qty: number;
+  seconds: number;
+  lineId: string | null;
+  fromPot: boolean;
+  outcome: CampEntry['outcome'];
+  detail: CampEntry['detail'];
+  watches?: string[][];
+}
+
+/** The key a tap's camp entry is known by while it waits or goes back, and by which its toast's Undo finds it. */
+export const campEntryKey = (campId: string, kind: CampEntryKind, actorId: string | null): string => `camp:${campId}:${kind}${actorId === null ? '' : `:${actorId}`}`;
+
+/** The store change of a tap that makes one camp entry (watches are the camp's, so their key names no one). */
+function campEntryChange(actor: CampActor, entry: Omit<CampEntryChange, 'actorId'>) {
+  const payload: CampEntryChange = { ...entry, actorId: actor.id };
+  return { campaignId: actor.campaignId, kind: `camp.${entry.kind === 'meal' ? 'eat' : entry.kind}`, values: [campEntryKey(entry.campId, entry.kind, entry.kind === 'watches' ? null : actor.id)], payload };
+}
+
 /** Add firewood from packs (D16): bundles from one line of a character's pack, each burning the light type's length. */
 export const addCampFuel = defineCommand({
   name: 'camp.fuel',
   log: 'simple',
   target: (input: { campId: string; actor: CampActor; lineId: string; qty: number; secondsEach: number }) => input.actor,
   allowed: mayActInCamp,
+  change: (input) =>
+    campEntryChange(input.actor, { campId: input.campId, kind: 'fuel', qty: input.qty, seconds: input.qty * input.secondsEach, lineId: input.lineId, fromPot: false, outcome: null, detail: [] }),
   run: (db, _user, input) => rpcRow(db.rpc('add_camp_fuel', { camp: input.campId, actor: input.actor.id, line: input.lineId, qty: input.qty, seconds_each: input.secondsEach }), toCampEntry),
   wrote: (_input, entry) => onEntry(entry),
 });
@@ -244,6 +273,8 @@ export const eatAtCamp = defineCommand({
   log: 'verbose',
   target: (input: { campId: string; actor: CampActor; fromPot: boolean; lineId?: string | null }) => input.actor,
   allowed: mayActInCamp,
+  change: (input) =>
+    campEntryChange(input.actor, { campId: input.campId, kind: 'meal', qty: 1, seconds: 0, lineId: input.fromPot ? null : (input.lineId ?? null), fromPot: input.fromPot, outcome: null, detail: [] }),
   run: (db, _user, input) => rpcRow(db.rpc('eat_at_camp', { camp: input.campId, actor: input.actor.id, from_pot: input.fromPot, line: input.lineId ?? undefined }), toCampEntry),
   wrote: (_input, entry) => onEntry(entry),
 });
@@ -254,6 +285,7 @@ export const setCampWatches = defineCommand({
   log: 'simple',
   target: (input: { campId: string; actor: CampActor; watches: string[][] }) => input.actor,
   allowed: mayActInCamp,
+  change: (input) => campEntryChange(input.actor, { campId: input.campId, kind: 'watches', qty: 0, seconds: 0, lineId: null, fromPot: false, outcome: null, detail: [], watches: input.watches }),
   run: (db, _user, input) => rpcRow(db.rpc('set_camp_watches', { camp: input.campId, actor: input.actor.id, watches: input.watches as unknown as Json }), toCampEntry),
   wrote: (_input, entry) => onEntry(entry),
 });
@@ -264,6 +296,17 @@ export const campSleep = defineCommand({
   log: 'verbose',
   target: (input: { campId: string; actor: CampActor; difficulty?: string | null; roll?: string | null; outcome?: 'good' | 'bad' | null }) => ({ ...input.actor, setsDifficulty: !!input.difficulty }),
   allowed: (user, target: CampActor & { setsDifficulty: boolean }) => mayActInCamp(user, target) && (!target.setsDifficulty || isGm(user, target.campaignId)),
+  change: (input) =>
+    campEntryChange(input.actor, {
+      campId: input.campId,
+      kind: 'sleep',
+      qty: 0,
+      seconds: 0,
+      lineId: null,
+      fromPot: false,
+      outcome: input.outcome ?? null,
+      detail: [{ name: '', qty: 0, difficulty: input.difficulty?.trim() || null, roll: input.roll?.trim() || null }],
+    }),
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('camp_sleep', { camp: input.campId, actor: input.actor.id, difficulty: input.difficulty ?? undefined, roll: input.roll ?? undefined, outcome: input.outcome ?? undefined }),

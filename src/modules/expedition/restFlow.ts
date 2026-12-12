@@ -8,7 +8,7 @@
 // commands (answer, call) live here.
 import { defineCommand, fromError, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { mayChangeStatus, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
+import { mayChangeStatus, restStoreChange, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
 import { dueStep } from './clock.ts';
 
 /** What a character answered for the rest under way. */
@@ -184,6 +184,8 @@ export const answerRest = defineCommand({
   target: (input: { target: RestAnswerTarget; answer: 'rest' | 'push' | 'wait' }) => input.target,
   allowed: (user: CurrentUser, target: RestAnswerTarget) =>
     target.characters.length > 0 && target.characters.every((c) => c.campaignId === target.campaignId && mayChangeStatus(user, c)),
+  // The rest's target by name, not as `input.target`: a call beside `.target` reads as an answered row's (undoNamesItsRow.test.ts).
+  change: ({ target, answer }) => restStoreChange('rest.answer', target, { actorIds: target.characters.map((c) => c.id), answer }),
   run: (db, _user, input) => restRows(db.rpc('answer_rest', { actors: input.target.characters.map((c) => c.id), answer: input.answer })),
 });
 

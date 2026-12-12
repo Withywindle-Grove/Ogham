@@ -695,13 +695,14 @@ describe('the Pack tab’s dress on a landscape tablet (K29’s review, finding 
     world.tables.inventory_lines.push({ ...coil, id: 'line-reeds', actor_id: null, location_id: stashId, name: 'Bundle of reeds', weight_coin: 1, qty: 5, stack: 10 });
     const user = await openPack();
     const pack = screen.getByRole('region', { name: 'Wren’s pack' });
-    // The summary is beside the pack, not in it.
-    const load = document.querySelector('.pack__load');
+    // The summary is beside the pack, not in it. (The shown one: the Player tab stays drawn, hidden, SB-5.)
+    const shownLoad = () => [...document.querySelectorAll('.pack__load')].find((el) => !el.closest('[hidden]')) ?? null;
+    const load = shownLoad();
     expect(pack.contains(load)).toBe(false);
     dressed(load);
     // Add item opens in the side column.
     await user.click(within(pack).getByRole('button', { name: /^Add item/ }));
-    await waitFor(() => expect(document.querySelector('.pack__load')).toBeNull());
+    await waitFor(() => expect(shownLoad()).toBeNull());
     dressed(screen.getByRole('searchbox'));
     // The stash's screen: the taker's room in the side column, and a stack's Take sheet.
     cleanup();
@@ -838,7 +839,7 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     purseOf(wren).heron = 8;
     await user.click(within(sheet()).getByRole('button', { name: 'Spend 12 herons' }));
     const refusal = await screen.findByRole('alert');
-    expect(refusal.textContent).toBe("Someone changed this first. It's 8 herons now.");
+    expect(refusal.textContent).toBe("Problem: Someone changed this first. It's 8 herons now.");
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     const line = await coinRow();
@@ -850,5 +851,70 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     await screen.findByRole('region', { name: 'Party stash' });
     await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
     expect((await coinRow()).querySelector('.value-return')).toBeNull();
+  });
+});
+
+describe('a give shown at once on the store (DC7, #892)', () => {
+  /** Holds the database's answer to the next give until the test lets it go. */
+  function holdGive() {
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => (release = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      if (name !== 'purse_give') return rpc(name, args);
+      const real = rpc(name, args) as PromiseLike<unknown> & { setHeader: (k: string, v: string) => unknown; abortSignal?: (s: AbortSignal) => unknown };
+      const builder = {
+        setHeader: (key: string, value: string) => (real.setHeader(key, value), builder),
+        abortSignal: (signal: AbortSignal) => (real.abortSignal?.(signal), builder),
+        then: (done: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => gate.then(() => real).then(done, fail),
+      };
+      return builder;
+    }) as never);
+    return { release };
+  }
+
+  // Purpose: Put in shows before the database answers: the sheet shuts, the coin line drops and the toast with Undo
+  // shows at once, with the waiting tag after a second; saved, the purse holds it; Undo then puts it back.
+  it('shuts the sheet, drops the coin line and shows the toast before the answer; Undo puts the coin back', async () => {
+    await coinWorld({ wren: { heron: 30 } });
+    const user = await openPack();
+    const held = holdGive();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
+    await user.click(within(sheet()).getByRole('radio', { name: 'Party stash' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Put in 10 herons' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Wren put 10 herons in the stash')).toBeTruthy();
+    await waitFor(async () => expect((await coinRow()).querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('20 herons'));
+    expect(purseOf(wren)).toEqual({ heron: 30 });
+    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag--waiting')).toBeTruthy(), { timeout: 2000 });
+    held.release();
+    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 20 }));
+    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await coinRow()).querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons'));
+    await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
+    expect(world.tables.purses.find((p) => p.location_id !== null)!.coins).toEqual({});
+  });
+
+  // Purpose (pst-1, pst-8): a give refused because the purse holds less by then brings the coin back with the fade, and
+  // the toast turns into the error toast with what it holds now, with no Undo.
+  it('turns the toast into "Someone changed this first. It’s 8 herons now." and brings the coin back with the fade', async () => {
+    await coinWorld({ wren: { heron: 30 } });
+    const user = await openPack();
+    await user.click(await coinRow());
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '12');
+    await user.click(within(sheet()).getByRole('radio', { name: 'Moss' }));
+    purseOf(wren).heron = 8;
+    await user.click(within(sheet()).getByRole('button', { name: 'Give Moss 12 herons' }));
+    const refusal = await screen.findByRole('alert');
+    expect(refusal.textContent).toBe("Problem: Someone changed this first. It's 8 herons now.");
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    const line = await coinRow();
+    expect(line.querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons');
+    expect(line.querySelector('.value-return')).toBeTruthy();
+    expect(purseOf(moss)).toEqual({});
   });
 });

@@ -107,16 +107,10 @@
   color: var(--accent);
 }
 
-/* Who hears it? Two equal answers side by side, each its icon over its word; 88 px tall. */
-.calls__answers {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-
+/* Who hears it? Two equal answers side by side, one button group (la-4; page 79, 79-4 G2): each its icon beside its
+   word; 88 px tall. */
 .calls__answer {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-1);

@@ -92,8 +92,8 @@ async function openAsSam() {
 describe("the Pack tab's open (#815)", () => {
   // Purpose 1.
   it("asks for the campaign's settings at the tap, while its own store read is still out", async () => {
-    const user = await openAsSam();
-    // The Pack tab's own store read gets no answer yet.
+    // The Pack tab's own store read gets no answer. Since the speed batch (SB-4, #882) that read is sent at the
+    // campaign's open, beside the Scene's, so it is already out when the tab is tapped.
     const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
     const sent = reads();
     const spied = world.db.rpc as unknown as { mockImplementation: (f: unknown) => void };
@@ -101,11 +101,13 @@ describe("the Pack tab's open (#815)", () => {
       sent.push(name);
       return name === 'pack_for_players' ? new Promise(() => undefined) : rpc(name, args);
     }) as never);
+    const user = await openAsSam();
+    expect(sent).toContain('pack_for_players');
+    sent.length = 0;
     await user.click(tabButton(/^Pack\b/));
     await settle();
     expect(screen.getByText('Opening…')).toBeTruthy();
-    expect(sent).toContain('pack_for_players');
-    // The campaign's settings (its encumbrance mode) are asked for already.
+    // The campaign's settings (its encumbrance mode) are asked for at the tap, not after the store's answer.
     expect(sent).toContain('campaigns');
   });
 
@@ -118,6 +120,8 @@ describe("the Pack tab's open (#815)", () => {
     await user.click(tabButton(/^Pack\b/));
     expect(await screen.findByRole('button', { name: /^Reed bundle 1\b/ })).toBeTruthy();
     await settle();
+    // The setting rules are one read since SB-2 (#880): it is not sent again.
+    expect(sent).not.toContain('campaign_rules');
     expect(sent).not.toContain('campaign_library');
     expect(sent).not.toContain('campaign_calendars');
   });
@@ -130,6 +134,6 @@ describe("the Pack tab's open (#815)", () => {
     Object.assign(row, { settings: { ...(row.settings as Record<string, unknown>), startingLevel: 2 } });
     await act(async () => void window.dispatchEvent(new Event('focus')));
     await settle();
-    await waitFor(() => expect(sent).toContain('campaign_library'));
+    await waitFor(() => expect(sent).toContain('campaign_rules'));
   });
 });

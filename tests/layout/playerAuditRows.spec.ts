@@ -91,7 +91,8 @@ for (const scheme of SCHEMES) {
       await page.setViewportSize(PHONE);
       await openModes(page);
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
-      const pack = page.locator('.pack');
+      // The shown tab's (the Player tab stays drawn, hidden, with At hand's own rows: SB-5).
+      const pack = page.locator('.player__tab:not([hidden]) .pack');
       await expect(pack.getByRole('button', { name: 'Quiver of Heron bow' })).toBeVisible();
       await expectButtonsUnder(rowOf(pack, 'Heron bow'));
       await expectButtonsUnder(rowOf(pack, 'Hand axe of the Seven Cairns'));

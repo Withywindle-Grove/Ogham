@@ -1,0 +1,83 @@
+/* The button group (la-4; page 79, 79-4 G2; `ButtonGroup` in ButtonGroup.tsx): one equal column per button, 8 px
+   apart, every button the row's height (the tallest) with its icon beside its word. A word that doesn't fit its share
+   turns the row into the list (B19), measured in ButtonGroup.tsx. The joined bar with no gap stays the segmented
+   choice's look (`ButtonRow`), never a group's. */
+.button-group {
+  display: grid;
+  /* One equal column per button, the count not read from a custom property (WebKit on a phone, review of #647). */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--space-2);
+  /* The group fills its row (79-4 G2), whatever the host's alignment. */
+  inline-size: 100%;
+  min-width: 0;
+}
+
+.button-group > * {
+  /* The secondary button's own flex-start would keep its own height; the group's buttons share the tallest. */
+  align-self: stretch;
+  min-width: 0;
+  flex-direction: row;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* An icon keeps its drawn size: the words overflow instead, so the measure sees the cut and the list comes. */
+.button-group > * > svg {
+  flex: none;
+}
+
+.button-group--list {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.button-group--list > * {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A row with a count or a note: the group takes the room, the note stands after it, outside the group; on a narrow
+   row the note goes to its own line rather than squeeze the group. */
+.button-group-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-width: 0;
+}
+
+.button-group-line > .button-group {
+  flex: 1 1 16rem;
+  inline-size: auto;
+}
+
+.button-group-line__note {
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A stacked button (`StackedButton`, its icon over its word) takes the group's one shape too (la-4: the icon beside the
+   word, never over it). Two classes, so it wins whichever stylesheet loads last. */
+.button-group > .stacked-button {
+  flex-direction: row;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* One button left standing (the others not shown in this state) is no group (la-4: a row of two or more): it keeps its
+   own width at the row's start. */
+.button-group:has(> :only-child) {
+  display: flex;
+}
+
+/* Its words wrap rather than run past the row's edge on a narrow tile. */
+.button-group:has(> :only-child) > * {
+  flex: 0 1 auto;
+  max-inline-size: 100%;
+  white-space: normal;
+}

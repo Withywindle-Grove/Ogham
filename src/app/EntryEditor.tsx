@@ -19,6 +19,7 @@ import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
 import { fieldWords } from '../modules/library/situational.ts';
 import { KIND_WORDS } from './PackPreview.tsx';
 import './EntryEditor.css';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 /** What a number box holds: a whole number, nothing, or the text as typed (so checking can say what's wrong). */
@@ -253,12 +254,14 @@ export function EntryEditor({
         </div>
       )}
       <div className="entry-editor__actions">
-        <button type="submit" className="button-secondary" aria-busy={busy}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-          Cancel
-        </button>
+        <ButtonGroup>
+          <button type="submit" className="button-secondary" aria-busy={busy}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            Cancel
+          </button>
+        </ButtonGroup>
       </div>
     </form>
   );

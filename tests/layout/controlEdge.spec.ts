@@ -2,10 +2,12 @@
 // phone (375 px) and a tablet held sideways (1180 px), on the shared P1-like character (layout.html?as=player&p1=1).
 // Purposes, in plain words:
 //   1. In dark mode, a secondary button's edge in a pop-up ("Got it" on a save's pop-up) stands out at 3 to 1 or more
-//      from the pop-up behind it and from the button's own fill, so the GM sees what they can tap.
-//   2. In dark mode, a secondary button on a sheet (one outside any pop-up) does the same against the ground it sits
-//      on and its own fill.
+//      from the pop-up behind it, so the GM sees what they can tap.
+//   2. In dark mode, a secondary button on a sheet (one outside any pop-up) does the same against the ground it sits on.
 //   3. In light mode nothing moved: the same buttons measure at 3 to 1 or more too (the token changed in dark only).
+//   4. The button's own fill is the button fill (la-1, la-2; page 79, approved 2026-12-09), Linen or Vellum, not the
+//      ground's colour. The edge is measured against the ground only: page 79's table keeps the edge at 3 to 1 on every
+//      ground, and against Vellum it is 2.7 to 1 (the fill and the edge both mark the button there).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -40,7 +42,16 @@ async function edge(button: Locator) {
     const line = rgba(getComputedStyle(el).borderTopColor);
     return {
       onGround: ratio(line, rgba(groundColour)),
-      onFill: ratio(line, rgba(getComputedStyle(el).backgroundColor)),
+      fill: getComputedStyle(el).backgroundColor,
+      buttonFill: (() => {
+        // The token resolved to a colour the way the browser writes one, for comparing with the computed fill.
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--button-fill)';
+        el.appendChild(probe);
+        const colour = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+      })(),
       width: parseFloat(getComputedStyle(el).borderTopWidth),
     };
   });
@@ -60,7 +71,7 @@ for (const size of [
       const sheet = await edge(onSheet);
       expect(sheet.width).toBeGreaterThan(0);
       expect(sheet.onGround).toBeGreaterThanOrEqual(3);
-      expect(sheet.onFill).toBeGreaterThanOrEqual(3);
+      expect(sheet.fill).toBe(sheet.buttonFill);
 
       // In a pop-up: a save's "Got it".
       const tile = page.getByRole('button', { name: /: where it comes from$/ }).filter({ hasText: 'Mire' }).first();
@@ -72,7 +83,7 @@ for (const size of [
       const popup = await edge(gotIt);
       expect(popup.width).toBeGreaterThan(0);
       expect(popup.onGround).toBeGreaterThanOrEqual(3);
-      expect(popup.onFill).toBeGreaterThanOrEqual(3);
+      expect(popup.fill).toBe(popup.buttonFill);
       await dialog.screenshot({ path: `test-results/layout-screens/control-edge-popup-${size.width}-${scheme}.png` });
     });
   }

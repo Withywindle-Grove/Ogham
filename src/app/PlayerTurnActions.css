@@ -1,0 +1,118 @@
+/* The players' Player Actions (DT2, #947; frames 82-3 and 82-13 C). */
+
+.turn-actions__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+/* "What do you do?" across the turn tile, the bolt before its words (82-13 C); a long name wraps inside it. */
+.turn-actions__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  text-align: center;
+}
+
+.turn-actions__button > .icon {
+  flex: none;
+}
+
+.turn-actions__button-words {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Until the player is ready this turn (sb-1; 82-13 C): the lit-light ring and its halo, breathing slowly; under reduced
+   motion a still halo. The words say what to do, so the ring is never colour alone. */
+.turn-actions__button--glow {
+  box-shadow:
+    0 0 0 var(--line-selected) var(--light-glow),
+    0 0 var(--glow-peak) var(--glow-rest) color-mix(in srgb, var(--light-glow) 55%, transparent);
+  animation: turn-actions-breathe var(--glow-breathe) ease-in-out infinite;
+}
+
+@keyframes turn-actions-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 var(--line-selected) var(--light-glow),
+      0 0 var(--glow-rest) var(--glow-rest) color-mix(in srgb, var(--light-glow) 55%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 var(--line-selected) var(--light-glow),
+      0 0 var(--glow-peak) var(--glow-rest) color-mix(in srgb, var(--light-glow) 55%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-actions__button--glow {
+    animation: none;
+    box-shadow:
+      0 0 0 var(--line-selected) var(--light-glow),
+      0 0 var(--glow-still) var(--glow-rest) color-mix(in srgb, var(--light-glow) 55%, transparent);
+  }
+}
+
+/* The sheet (82-3): the actions wrapping as buttons, the line, Ready across, then the party's lines. */
+.turn-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.turn-actions__hint {
+  margin: 0;
+}
+
+.turn-actions__ready {
+  inline-size: 100%;
+}
+
+.turn-actions__party {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.turn-actions__party-head {
+  margin: 0;
+  color: var(--muted);
+}
+
+.turn-actions__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.turn-actions__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-2);
+  border-block-start: var(--row-rule);
+}
+
+.turn-actions__name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.turn-actions__line {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.turn-actions__line--choosing {
+  color: var(--muted);
+}

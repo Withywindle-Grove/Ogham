@@ -174,3 +174,12 @@
 .camp__split .camp__note {
   flex: 1 1 12rem;
 }
+
+/* A step's body as one block, for the fade of a camp tap that went back (review S1 of the device copy loop; pst-8). */
+.camp__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}

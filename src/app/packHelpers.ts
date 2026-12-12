@@ -31,6 +31,18 @@ export function foldSummary(lines: readonly InventoryLine[]): string {
 export type Run = <T>(write: () => Promise<{ ok: true; value: T } | { ok: false; message: string; reason?: string }>, close?: boolean) => Promise<boolean>;
 
 /**
+ * A tap on the player's own Pack on the campaign store (`atOnce`; review S3 of the device copy loop, story 30): sent at
+ * once, never held by a tap still waiting (as Give to… is); once it has answered, `run` takes its result, so the pack is
+ * read again or the refusal's line shows, as before. Off the store, `run` as before (it holds while busy).
+ */
+export async function runAtOnce<T>(atOnce: boolean, run: Run, write: () => Promise<{ ok: true; value: T } | { ok: false; message: string; reason?: string }>, close = false): Promise<boolean> {
+  if (!atOnce) return run(write, close);
+  const done = await write();
+  void run(async () => done, close);
+  return done.ok;
+}
+
+/**
  * The tier label, or the over-max words, of a load ("" when there's nothing to say). Armour mode says its move; where a
  * speed tile says the speed (`speedOnce`, pss-12), it says whether treasure is carried instead, so the speed is said once.
  */
