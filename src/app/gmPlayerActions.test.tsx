@@ -180,6 +180,22 @@ describe('opening by itself (story 23)', () => {
   });
 });
 
+describe('opening by itself: a first read (story 23)', () => {
+  // Purpose: a GM who opens the page with everyone ready already gets no pop-up; the sheet opens only when the last
+  // Ready arrives while she watches (review of #973, nit 4).
+  it('opens nothing on a first read with everyone ready', async () => {
+    lineOf(wenna, 'search', 'Search');
+    lineOf(tamsin, 'search', 'Search');
+    lineOf(orrin, 'hark', 'Hark at a door');
+    draw();
+    await screen.findByRole('button', { name: 'Everyone is ready' });
+    // Read again (coming back to the screen): still nothing new, so still no pop-up.
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await screen.findByRole('button', { name: 'Everyone is ready' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('Next turn logs the turn (story 28)', () => {
   // Purpose: Next turn closes the turn's lines, and its one log line names each character's action and place.
   it("closes the lines and writes one log line naming each character's action", async () => {

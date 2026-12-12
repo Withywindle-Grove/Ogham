@@ -2509,6 +2509,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // check is the one on the tile (else the harbour's own, on every move, stands in).
   const dungeonFlag = placePageFlag === 'spot' ? new URLSearchParams(window.location.search).get('dungeon') : null;
   if (dungeonFlag === '1' || dungeonFlag === 'long') {
+    // No load tracked here, so every character moves at the setting's speed (120) and the turn tile shows its distance,
+    // "120 ft a turn" (review of #973, Important 2).
+    const own = world.tables.campaigns.find((c) => c.id === campaign)!;
+    own.settings = { ...(own.settings as Record<string, unknown>), encumbrance: { mode: 'none' } };
     world.tables.library_entries.push({
       id: 'entry-fen-delve',
       pack_id: 'pack-fen',

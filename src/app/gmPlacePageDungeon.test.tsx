@@ -150,7 +150,8 @@ describe('the GM’s place page in a dungeon', () => {
     for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The room's words first among its words: before the pieces' list (which holds them again as its description).
     const pieces = card().querySelector('.place-page__pieces');
-    if (pieces) expect(book.compareDocumentPosition(pieces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pieces).not.toBeNull();
+    expect(book.compareDocumentPosition(pieces!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // Purpose (DT6): "From the book" only where the place has read-aloud words.
