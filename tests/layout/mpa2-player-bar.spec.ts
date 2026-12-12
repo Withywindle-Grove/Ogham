@@ -77,7 +77,7 @@ for (const size of SIZES) {
         await expect(bar(page)).toBeVisible();
       });
 
-      test.fails('2b. the drawer\'s open Sections row is bold, and only that row (89-D2)', async ({ page }) => {
+      test('2b. the drawer\'s open Sections row is bold, and only that row (89-D2)', async ({ page }) => {
         // Review of PR 1182, finding 4 (mpd-2): the open tab's row in Sections reads bold, the other rows not; the
         // other groups' current rows keep their weight (89-D2 draws "Brannoch Fenward" plain).
         await open(page, '/layout.html?as=player&p1=1', /The Storm Lantern Road/);
@@ -110,7 +110,7 @@ for (const size of SIZES) {
         await expect(bar(page).getByRole('button', { name: 'Notices', exact: true })).toBeVisible();
       });
 
-      test.fails('4b. a long-worded strip beside rings: at least one ring, and none under the strip', async ({ page }) => {
+      test('4b. a long-worded strip beside rings: at least one ring, and none under the strip', async ({ page }) => {
         // Review of PR 1182, finding 2 (mpd-8): with rings and a long-worded strip, at least one ring shows, and no
         // ring sits under the strip.
         await open(page, '/layout.html?as=player&torch=long&crowd=1', /The Weary Causeway/);

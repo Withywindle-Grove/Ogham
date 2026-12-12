@@ -71,7 +71,7 @@ export function ShellMenuItems() {
 function DrawerGroup({ title, children }: { title: string; children: ReactNode }) {
   if (!children) return null;
   return (
-    <section className="nav-drawer__group" aria-label={title}>
+    <section className={title === 'Sections' ? 'nav-drawer__group nav-drawer__group--sections' : 'nav-drawer__group'} aria-label={title}>
       <p className="nav-drawer__heading">{title}</p>
       <MenuItems>{children}</MenuItems>
     </section>
