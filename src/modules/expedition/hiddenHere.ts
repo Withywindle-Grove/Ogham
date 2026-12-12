@@ -139,15 +139,18 @@ export function searchedLines(searches: readonly Searched[], nameOf: (actorId: s
  */
 export async function loadHiddenHere(db: Db, campaignId: string, place: { id: string; packId: string; entryId: string }): Promise<(HiddenHereRead & { appearances: Map<string, string | null> }) | null> {
   const reads: PackLocationReads = new Map();
-  const [chain, routeRead, renames, reveals, lines] = await Promise.all([
+  const [chain, routeRead, renames, reveals, lines, trip] = await Promise.all([
     loadPlaceChain(db, place.packId, place.entryId, reads),
     readEntries(db, { packIds: [place.packId], kinds: ['route'] }),
     loadRenames(db, place.packId, reads),
     loadWayReveals(db, campaignId, place.packId),
     db.from('turn_actions').select('actor_id, clock_seconds, action_id, closed').eq('campaign_id', campaignId).eq('place_id', place.id).eq('undone', false),
+    // The expedition under way: its turns count from its start, so only its own searches are said (review of #973, nit 3).
+    db.from('expeditions').select('started_at').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
   ]);
   const whole = rowsOf(routeRead);
-  if (!chain || !whole || !renames || !reveals || lines.error) return null;
+  if (!chain || !whole || !renames || !reveals || lines.error || trip.error) return null;
+  const startedAt = trip.data ? Number(trip.data.started_at) : 0;
   const here = chain[0];
   const hereEntry = here?.entryId ?? place.entryId;
   const dataOf = new Map(whole.map((r) => [r.packEntryId, r.data]));
@@ -200,6 +203,7 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
   const searches = (lines.data ?? []).flatMap((r): Searched[] => {
     if (!isRecord(r) || r.action_id !== SEARCH_ACTION || (r.closed != null && r.closed !== 'turn')) return [];
     const seconds = Number(r.clock_seconds);
+    if (seconds < startedAt) return [];
     return [
       {
         actorId: String(r.actor_id),

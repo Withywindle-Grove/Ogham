@@ -226,7 +226,7 @@ describe('a hireling in the marching order (review of #973, Important 1)', () =>
   // Purpose: a hireling never chooses an action (the database keeps a line for a character only), so a player who
   // employs one gets a button for each of their characters and none for the hireling, and nobody sees the hireling
   // listed as "Choosing…".
-  it.fails('gets no button and is not listed in the party this turn', async () => {
+  it('gets no button and is not listed in the party this turn', async () => {
     const order = [
       { id: wenna, name: 'Wenna', kind: 'pc', ownerUserId: samId },
       { id: 'brannoc', name: 'Brannoc the porter', kind: 'hireling', ownerUserId: samId },

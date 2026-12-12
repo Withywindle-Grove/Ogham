@@ -184,7 +184,7 @@ describe('opening by itself (story 23)', () => {
 describe('a hireling in the marching order (review of #973, Important 1)', () => {
   // Purpose: a hireling never chooses an action (the database keeps a line for a character only), so the GM's count
   // leaves it out, no "Set for" is offered for it, and the sheet opens by itself once the last character is ready.
-  it.fails('counts only the characters, and the last Ready opens the sheet', async () => {
+  it('counts only the characters, and the last Ready opens the sheet', async () => {
     const order = [
       { id: wenna, name: 'Wenna', kind: 'pc', ownerUserId: samId },
       { id: 'brannoc', name: 'Brannoc the porter', kind: 'hireling', ownerUserId: samId },

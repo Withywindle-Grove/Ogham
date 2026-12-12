@@ -167,7 +167,7 @@ describe('what is hidden here (82-3)', () => {
 
   // Purpose (review of #973, nit 3): only this expedition's searches are listed, since its turns are counted from its
   // own start; a search made here on an earlier expedition would read with a wrong turn.
-  it.fails('lists only the searches made on this expedition', async () => {
+  it('lists only the searches made on this expedition', async () => {
     // Pell's search (6600) was on an earlier expedition, which ended before this one started at 7000.
     world.tables.expeditions.find((e) => e.id === 'trip')!.started_at = 7000;
     world.tables.expeditions.push({ id: 'old-trip', campaign_id: campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: 6900, who_went: [], summary: null, started_by: gmId, undone: false, version: 1 });
