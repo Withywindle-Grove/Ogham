@@ -12,13 +12,16 @@
 //      target 44 px, each saved as a picture for the status text.
 //   5. At 1180 px landscape, for a two-figure character ("11 of 16"), the − and + stand on the figure's row, at its
 //      right and inside the tile, each 44 px or more (Francis, sitting C, 11 Dec 2026; #900's flag, 79-11).
-//   6. At 1024 px landscape, where the vitals are too narrow for that, the − and + go under the figure and still keep
-//      inside the tile, each 44 px or more; saved as a picture for the status text.
+//   6. At 1024 px landscape the hit points tile takes three fifths of the row (Armour class and Attack the rest), so the
+//      − and + stand on the figure's row, at its right and inside the tile, each 44 px or more (mpa-6, #1170, frame
+//      89-R3); saved as a picture for the status text.
 //   7. The weapon in hand's Attack and the lit light's Refill carry their icon at the left of their word, on one line,
 //      still 44 px high and 88 px wide, on a tablet and a phone (the stacked button's Beside variant; sitting C).
 //   8. On an upright 820 px tablet, where the halves already hold "11 of 16" and both buttons, the hit points tile stays
 //      half the vitals' width, as 79-11 draws it, and the − and + stand on the figure's row, at its right, inside the
 //      tile (the share applies only where the halves do not hold the row; review of round 3, B1); saved as a picture.
+//   9. At 1024 px, 999 of 999 (`packless`) is too wide for the share: the − and + go under the figure, inside the tile,
+//      each 44 px or more, the figure not cut (mpa-6, #1170); saved as a picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -129,17 +132,48 @@ for (const theme of ['light', 'dark'] as const) {
     });
 
     // Purpose 6.
-    test('at 1024 px the − and + keep inside the hit points tile, each a 44 px target', async ({ page }) => {
+    test("at 1024 px the hit points tile takes three fifths of the row, the − and + on the figure's row", async ({ page }) => {
       await page.setViewportSize(TABLET_SMALL);
       await openPlayer(page, '1', theme);
+      const vitals = await boxOf(page, '.vitals__tiles');
       const tile = await boxOf(page, '.vitals__hp');
-      for (const step of await page.locator('.vitals__hp .hp-box__step').all()) {
+      const ac = (await page.locator('.vitals__tiles > .tile').nth(1).boundingBox())!;
+      // Hit points' two columns take three fifths of the four columns' width (the 36 px of gaps aside), AC the rest.
+      expect(Math.abs(tile.width - ((vitals.width - 36) * 3) / 5 - 12)).toBeLessThanOrEqual(1);
+      expect(tile.width).toBeGreaterThan(ac.width * 1.4);
+      const figure = await boxOf(page, '.vitals__hp .hp-box__figure');
+      const steps = page.locator('.vitals__hp .hp-box__step');
+      await expect(steps).toHaveCount(2);
+      for (const step of await steps.all()) {
         const box = (await step.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(figure.y - 0.5);
+        expect(box.y).toBeLessThan(figure.y + figure.height);
+        expect(box.x).toBeGreaterThanOrEqual(figure.x + figure.width - 0.5);
+        expect(box.x + box.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+      await page.screenshot({ path: `test-results/layout-screens/la5-player-tablet-1024-${theme}.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+
+    // Purpose 9.
+    test("at 1024 px 999 of 999 puts the − and + under the figure, inside the tile, nothing cut", async ({ page }) => {
+      await page.setViewportSize(TABLET_SMALL);
+      await openPlayer(page, 'packless', theme);
+      const tile = await boxOf(page, '.vitals__hp');
+      const figure = await boxOf(page, '.vitals__hp .hp-box__figure');
+      await expect(page.locator('.vitals__hp .hp-box__figure')).toContainText('999');
+      expect(figure.x + figure.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
+      const steps = page.locator('.vitals__hp .hp-box__step');
+      await expect(steps).toHaveCount(2);
+      for (const step of await steps.all()) {
+        const box = (await step.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(figure.y + figure.height - 0.5);
         expect(box.x + box.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
         expect(box.y + box.height).toBeLessThanOrEqual(tile.y + tile.height + 0.5);
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
       }
-      await page.screenshot({ path: `test-results/layout-screens/la5-player-tablet-1024-${theme}.png` });
+      await page.screenshot({ path: `test-results/layout-screens/mpa4-999-tablet-1024-${theme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
     });
 

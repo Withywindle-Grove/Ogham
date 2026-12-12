@@ -67,17 +67,17 @@
 }
 
 /* "11 of 16" and its − and + on one row (79-11; Francis, sitting C, 11 Dec 2026). The equal quarters hold them from
-   about 484 px of vitals (an upright 820 px tablet: 696 px), which stay as 79-11 draws them. Only between 26rem and
-   30.5rem (a 1180 px tablet beside the column of tab icons, 435 px; a 1440 px PC, 461 px) do hit points' two columns
-   take three fifths of the row, Armour class and Attack the rest, so the row fits (the builder's means, a departure
-   from 79-11's halves); still four columns 12 px apart, so every other tile spans as before. Narrower (1024 px, 365 px;
-   a phone) the quarters stay and the steps go under. */
+   about 484 px of vitals (an upright 820 px tablet: 696 px; a 1440 px PC: 508 px), which stay as 79-11 draws them.
+   Only between 25rem and 30.5rem (a 1024 px tablet, 412 px, mpa-6; a 1180 px tablet, 482 px) do hit points' two
+   columns take three fifths of the row, Armour class and Attack the rest, so the row fits (round 3's share, a
+   departure from 79-11's halves; mpa-6 at 1024, frame 89-R3); still four columns 12 px apart, so every other tile
+   spans as before. A phone keeps its two across; a figure too wide for the share (999 of 999) puts the steps under. */
 .vitals {
   container: vitals / inline-size;
 }
 
 @media (min-width: 600px) {
-  @container vitals (min-width: 26rem) and (max-width: 30.5rem) {
+  @container vitals (min-width: 25rem) and (max-width: 30.5rem) {
     .tile-grid.vitals__tiles {
       grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr);
     }
