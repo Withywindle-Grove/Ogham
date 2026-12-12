@@ -195,7 +195,8 @@ function EditCampaign({
   }
 
   return (
-    <form className={inDialog ? 'campaign-heading__form' : 'gm__panel'} aria-label="Edit the campaign" onSubmit={(event) => void save(event)} noValidate>
+    // In the pop-up the dialog carries the name, so the form takes none (PR 1182 review, finding 8's nit).
+    <form className={inDialog ? 'campaign-heading__form' : 'gm__panel'} aria-label={inDialog ? undefined : 'Edit the campaign'} onSubmit={(event) => void save(event)} noValidate>
       <div className="field">
         <label className="label" htmlFor="campaign-rename">
           Campaign name

@@ -86,10 +86,10 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
     <div className="companies">
       {blocked.sheet}
       <div className="gm__section-head">
-        <h2 className="gm__section-title">Companies</h2>
+        <h2 className="gm__section-title">Parties</h2>
         {editing === null && (
           // Players found their own companies (ruled 2026-10-24); the GM's New company is fiat, behind ⋯.
-          <MoreMenu label="Companies options">
+          <MoreMenu label="Parties options">
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setEditing('new')}>
               New company (GM)
             </button>

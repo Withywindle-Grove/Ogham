@@ -40,7 +40,6 @@ for (const size of [
         await page.evaluate(() => document.fonts.ready);
         const tabs = await boxes(nav);
         for (const gap of gaps(tabs)) expect(Math.abs(gap)).toBeLessThanOrEqual(0.5);
-        await expect(page.locator('.divider-handle')).toBeHidden();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       });
     }

@@ -58,7 +58,7 @@ function windowOf(width: number) {
 }
 
 describe("the GM's Menu bar, review nits", () => {
-  it.fails('1. the pop-up names its form once', async () => {
+  it('1. the pop-up names its form once', async () => {
     table();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
