@@ -308,6 +308,20 @@ describe('the Menu bar’s Notices on a tablet (mpd-3)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull());
     expect(await bar.findByRole('button', { name: 'Notices' })).toBeTruthy();
   });
+
+  // Purpose: when the kept Player tab lets its notices go (a tablet turned while Pack shows), the bar keeps the last
+  // count it was told, so the badge does not vanish until Player opens again (PR 1182 delta review, nit).
+  it('keeps the last count when the Player tab’s notices go away', () => {
+    const onCount = vi.fn();
+    const user: CurrentUser = { id: 'person-1', roles: {} };
+    const { unmount } = render(
+      <PlayerNotices db={world.db} user={user} notices={[note('a')]} sheetNotices={[note('b')]} characterId="actor-1" campaignId="campaign-1" bar={{ strip: null, onCount }} />,
+    );
+    expect(onCount).toHaveBeenLastCalledWith(2);
+    unmount();
+    expect(onCount).toHaveBeenLastCalledWith(2);
+    expect(onCount).not.toHaveBeenCalledWith(0);
+  });
 });
 
 // The box is the phone's from mpa2 (#1168, mpd-3).

@@ -88,10 +88,10 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
       <div className="gm__section-head">
         <h2 className="gm__section-title">Parties</h2>
         {editing === null && (
-          // Players found their own companies (ruled 2026-10-24); the GM's New company is fiat, behind ⋯.
+          // Players found their own parties (ruled 2026-10-24); the GM's New party is fiat, behind ⋯.
           <MoreMenu label="Parties options">
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setEditing('new')}>
-              New company (GM)
+              New party (GM)
             </button>
           </MoreMenu>
         )}
@@ -126,7 +126,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
 
       {Array.isArray(companies) && (
         <>
-          {companies.length === 0 && editing !== 'new' && <p className="gm__meta">No companies yet.</p>}
+          {companies.length === 0 && editing !== 'new' && <p className="gm__meta">No parties yet.</p>}
           <ul className="gm__list">
             {companies.map((company) =>
               editing !== 'new' && editing?.id === company.id ? (

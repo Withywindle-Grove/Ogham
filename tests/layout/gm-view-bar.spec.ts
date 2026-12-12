@@ -5,6 +5,9 @@
 //      ✉ alone at the right; "‹ Players" goes back to the Players list. Nothing runs off the page. The 820 pictures go to
 //      test-results/layout-screens (gm-view-bar-820-<scheme>.png) for sitting C; gm-view-popups.spec.ts draws the
 //      1180 ones (gm-view-bar-1180-<scheme>.png).
+//   2. While the sheet can't be read (PR 1182 delta review, Important 3; the harness's `&actors=live`), the view keeps
+//      the same bar: ≡, then "‹ Players", then the name, every target at least 44 px, nothing cut, and "Try again"
+//      below. Pictures: gm-view-bar-error-<width>-<scheme>.png.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -44,6 +47,36 @@ for (const size of [
       if (size.width === 820) await page.screenshot({ path: `test-results/layout-screens/gm-view-bar-820-${scheme}.png`, fullPage: false });
       await bar.getByRole('button', { name: '‹ Players' }).click();
       await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
+    });
+
+    test(`2. the view's Menu bar while the sheet can't be read: ≡, ‹ Players, the name; Try again (${size.width}, ${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize(size);
+      await page.goto('/layout.html?as=gm&p1=finish&actors=live');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await openTab(page, 'Players');
+      const view = page.getByRole('button', { name: "View Brannoch Fenward’s sheet" });
+      await expect(view).toBeVisible();
+      await page.evaluate(() => {
+        (window as unknown as { harnessActors?: string }).harnessActors = 'fail';
+      });
+      await view.click();
+      await expect(page.getByRole('alert')).toContainText('Couldn’t load');
+      await page.evaluate(() => document.fonts.ready);
+      const bar = page.locator('.top-row--menu-bar');
+      const menu = (await bar.getByRole('button', { name: 'Menu' }).boundingBox())!;
+      const back = (await bar.getByRole('button', { name: '‹ Players' }).boundingBox())!;
+      const title = (await bar.locator('.top-row__title').boundingBox())!;
+      const again = (await page.getByRole('button', { name: 'Try again' }).boundingBox())!;
+      expect(menu.x).toBeLessThan(back.x);
+      expect(back.x + back.width).toBeLessThanOrEqual(title.x + 0.5);
+      await expect(bar.locator('.top-row__title')).toContainText('Brannoch');
+      for (const target of [menu, back, again]) {
+        expect(target.width).toBeGreaterThanOrEqual(43.5);
+        expect(target.height).toBeGreaterThanOrEqual(43.5);
+      }
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/gm-view-bar-error-${size.width}-${scheme}.png`, fullPage: false });
     });
   }
 }

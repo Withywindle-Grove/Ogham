@@ -3002,7 +3002,7 @@ describe('companies', () => {
     const user = openApp();
     await openCompanies(user);
     await user.click(await screen.findByRole('button', { name: 'Parties options' }));
-    await user.click(screen.getByRole('button', { name: 'New company (GM)' }));
+    await user.click(screen.getByRole('button', { name: 'New party (GM)' }));
     await user.type(screen.getByLabelText('Company name'), 'The Sluice Gate Company');
     await user.click(screen.getByRole('button', { name: 'Create company' }));
     expect(await screen.findByText('The Sluice Gate Company was created.')).toBeTruthy();
@@ -3021,10 +3021,10 @@ describe('companies', () => {
     world.signInAs(gm);
     const user = openApp();
     await openCompanies(user);
-    expect(await screen.findByText('No companies yet.')).toBeTruthy();
+    expect(await screen.findByText('No parties yet.')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Parties options' }));
-    await user.click(screen.getByRole('button', { name: 'New company (GM)' }));
+    await user.click(screen.getByRole('button', { name: 'New party (GM)' }));
     await user.click(screen.getByRole('button', { name: 'Create company' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Give the company a name.');
     await user.type(screen.getByLabelText('Company name'), 'The Sluice Gate Company');
@@ -3075,7 +3075,7 @@ describe('companies', () => {
     await user.click(await screen.findByRole('button', { name: 'Delete The Reed Cutters' }));
     expect(await screen.findByText('The Reed Cutters was deleted.')).toBeTruthy();
     expect(world.tables.companies.some((c) => c.id === 'company-reed')).toBe(false);
-    expect(await screen.findByText('No companies yet.')).toBeTruthy();
+    expect(await screen.findByText('No parties yet.')).toBeTruthy();
   });
 });
 
@@ -3525,7 +3525,7 @@ describe('undo', () => {
     // Saved from the form, it comes back to Players (pg32-1: Edit in the row's ⋯, as the player's Edit).
     await screen.findByRole('heading', { name: 'Parties' });
     await gmUser.click(await screen.findByRole('button', { name: 'Parties options' }));
-    await gmUser.click(screen.getByRole('button', { name: 'New company (GM)' }));
+    await gmUser.click(screen.getByRole('button', { name: 'New party (GM)' }));
     await gmUser.type(screen.getByLabelText('Company name'), 'The Reed Cutters');
     await gmUser.click(screen.getByRole('button', { name: 'Create company' }));
     await screen.findByText('The Reed Cutters was created.');

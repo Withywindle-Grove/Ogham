@@ -67,11 +67,14 @@ export function ShellMenuItems() {
   );
 }
 
-/** One of the drawer's groups: a small heading over its rows. Left out when it has nothing in it. */
-function DrawerGroup({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * One of the drawer's groups: a small heading over its rows. Left out when it has nothing in it. `sections` marks the
+ * screen's own tabs, whose open row is bold (PR 1182 review, finding 4), whatever the heading's words.
+ */
+function DrawerGroup({ title, sections = false, children }: { title: string; sections?: boolean; children: ReactNode }) {
   if (!children) return null;
   return (
-    <section className={title === 'Sections' ? 'nav-drawer__group nav-drawer__group--sections' : 'nav-drawer__group'} aria-label={title}>
+    <section className={sections ? 'nav-drawer__group nav-drawer__group--sections' : 'nav-drawer__group'} aria-label={title}>
       <p className="nav-drawer__heading">{title}</p>
       <MenuItems>{children}</MenuItems>
     </section>
@@ -184,7 +187,9 @@ export function ShellDrawer({
           if (chosen && !chosen.hasAttribute('aria-pressed') && !chosen.hasAttribute('aria-expanded')) onClose();
         }}
       >
-        <DrawerGroup title="Sections">{sectionRows}</DrawerGroup>
+        <DrawerGroup title="Sections" sections>
+          {sectionRows}
+        </DrawerGroup>
         <DrawerGroup title="This campaign">{campaign?.items}</DrawerGroup>
         <DrawerGroup title="Your characters">{characters}</DrawerGroup>
         <DrawerGroup title="As the GM">{gm}</DrawerGroup>

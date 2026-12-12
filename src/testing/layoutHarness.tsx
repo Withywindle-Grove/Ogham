@@ -3318,6 +3318,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
+//   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
+//                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
@@ -3359,6 +3361,21 @@ function tapsAnswered(db: typeof world.db, first: string) {
   };
 }
 
+/** `&actors=live` (above): reads of `actors` fail while `window.harnessActors` is `fail`, from the moment it is set. */
+function actorsFail(db: typeof world.db) {
+  const w = window as unknown as { harnessActors?: string };
+  type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
+  const from = db.from.bind(db) as unknown as (table: string) => Query;
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    if (table !== 'actors') return query;
+    // The builder returns itself from each step (`eq`, `maybeSingle`), so its `then` is the one awaited.
+    const answer = query.then.bind(query);
+    query.then = (done, fail) => (w.harnessActors === 'fail' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }).then(done, fail) : answer(done, fail));
+    return query;
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
@@ -3378,6 +3395,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
     };
   }
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
+  if (params.get('actors') === 'live') actorsFail(db);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);
