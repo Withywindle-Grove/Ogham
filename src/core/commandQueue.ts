@@ -23,7 +23,7 @@
 //     its version from that answer (storeCopy.ts, freshBeforeTap); no answer to that read: it goes back unanswered.
 import { campaignStore } from './campaignStore.ts';
 import type { HeldPrediction, StorePrediction } from './storeHeld.ts';
-import { changedUnder, freshBeforeTap } from './storeCopy.ts';
+import { freshBeforeTap, movedUnder } from './storeCopy.ts';
 import { versionAtSend, versionsAtSend, type LastAnswer } from './tapVersions.ts';
 import { keepTap, showUndoOn, takeShownUndo } from './tapUndo.ts';
 import { stale, type CommandResult } from './commands.ts';
@@ -237,12 +237,18 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
   let held: { screen: string; held: HeldPrediction }[];
   let stopWaiting: () => void;
   let wentBack: () => void;
-  // The slices' values before the tap (none for an Undo shown at once): a tap made on the copy is checked against them.
-  let was: ReadonlyMap<string, unknown> | null = null;
+  // An unversioned tap made on the copy (none for an Undo shown at once): its changes, each slice's copy at the tap, and
+  // the wait for their first answers, started at the tap, so a tap queued or sent late is still checked (review of 12 Dec).
+  let mine: ReturnType<StoreMapping['slices']> = [];
+  const copy = new Map<string, unknown>();
+  const early = new AbortController();
+  let onCopy: ReturnType<typeof freshBeforeTap> = null;
   if (undo) ({ held, stopWaiting, wentBack } = undo);
   else {
     const slices = slicesOf(map, change);
-    was = new Map(slices.flatMap(({ screen }) => (store.snapshot(screen).status === 'read' ? [[screen, store.snapshot(screen).value] as const] : [])));
+    if (change.versioned === undefined) for (const { screen } of slices) if (store.showsCopy(screen)) copy.set(screen, store.copyShown(screen));
+    if (copy.size > 0) [mine, onCopy] = [slices, freshBeforeTap(store, [...copy.keys()], early.signal)];
+    const was = new Map(slices.flatMap(({ screen }) => (store.snapshot(screen).status === 'read' ? [[screen, store.snapshot(screen).value] as const] : [])));
     held = slices.map(({ screen, apply }) => ({ screen, held: store.predict(screen, apply) }));
     stopWaiting = queue.wait(change.values);
     wentBack = keepTap(queue, store, change, was);
@@ -260,11 +266,11 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
     try {
       // A slice still showing the device copy is read first (dc-1); with none, nothing waits.
       const where = change.versioned === undefined ? null : map.version(change);
-      const waits = freshBeforeTap(store, [...held.map(({ screen }) => screen), ...(where ? [where.screen] : [])], controller.signal);
+      const waits = onCopy ?? freshBeforeTap(store, [...held.map(({ screen }) => screen), ...(where ? [where.screen] : [])], controller.signal);
       const fresh = waits ? await Promise.race([waits, deadline]) : null;
       const freshValue = fresh instanceof Map && where && fresh.has(where.screen) ? { value: fresh.get(where.screen) } : null;
       // An unversioned tap made on the copy whose values changed since is not sent: it goes back (⚑ 1 of #886, pst-1).
-      if (fresh instanceof Map && !where && was && changedUnder(map, change, was, fresh)) {
+      if (fresh instanceof Map && !where && movedUnder(mine, copy, fresh)) {
         for (const { held: h } of held) h.drop();
         wentBack();
         const result = stale<O>();
@@ -321,6 +327,7 @@ function predicted<O>(queue: CommandQueue, job: QueuedCommand<O>, change: StoreC
       return result;
     } finally {
       clearTimeout(timer);
+      early.abort();
     }
   });
 }

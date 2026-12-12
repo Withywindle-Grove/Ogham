@@ -110,7 +110,9 @@ for (const size of SIZES) {
         // Purpose 3: as this device saw it.
         await expect(chalk).toBeVisible();
         await expect(page.getByText('Opening…')).toHaveCount(0);
-        if (tablet) await checked(page, `80-A3a-hidden-since-copy-tablet-${scheme}`);
+        // The picture first, inside the second before the pill, as page 80's A3a draws it (review of 12 Dec, finding 4).
+        if (tablet) await page.screenshot({ path: `test-results/layout-screens/80-A3a-hidden-since-copy-tablet-${scheme}.png` });
+        if (tablet) await checked(page, `80-A3a-hidden-since-copy-tablet-checked-${scheme}`);
         await readsAnswer(page);
         await expect(chalk).toHaveCount(0);
         // Silently: no toast, no word about it.

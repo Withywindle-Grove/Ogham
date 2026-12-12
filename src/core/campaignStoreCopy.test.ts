@@ -437,9 +437,8 @@ describe('an unversioned tap before the first refresh (⚑ 1 of #886, Francis: "
   beforeEach(() => {
     unmap = registerStoreMapping({
       slices: (change) => [{ screen: 'pack', apply: (value) => ({ ...(value as Pack), coin: change.payload as number }) }],
+      // No Undo: the check needs none (review of 12 Dec, finding 3).
       version: () => null,
-      // Its Undo puts back the coin as the slice held it before the tap.
-      undo: (_change, was) => (was.has('pack') ? [{ screen: 'pack', apply: (value) => ({ ...(value as Pack), coin: (was.get('pack') as Pack).coin }) }] : null),
     });
   });
   afterEach(() => unmap());
@@ -474,5 +473,18 @@ describe('an unversioned tap before the first refresh (⚑ 1 of #886, Francis: "
     expect(d.calls).toHaveLength(0);
     expect(d.store.snapshot<Pack>('pack').value).toEqual({ coin: 7, note: 'reeds' });
     expect(lastWentBack(d.db, CAMPAIGN, 'coin:kit')).toMatchObject({ reason: 'refused', silent: false, message: "That's changed since. Here's the latest." });
+  });
+
+  it('checks a second tap made on the copy too, though its turn comes after the first answer', async () => {
+    // Purpose: review of 12 Dec, finding 1: a tap queued behind another is checked against the copy it was made on,
+    // not skipped because the slice is fresh by its turn.
+    const d = await onCopy();
+    const first = runCommand(registry, d.db, kit, setCoin, { campaignId: CAMPAIGN, coin: 10 });
+    const second = runCommand(registry, d.db, kit, setCoin, { campaignId: CAMPAIGN, coin: 9 });
+    await flush();
+    await d.read.answer(0, { value: { coin: 7, note: 'reeds' }, tick: 8 });
+    await expect(first).resolves.toMatchObject({ ok: false, reason: 'stale' });
+    await expect(second).resolves.toMatchObject({ ok: false, reason: 'stale' });
+    expect(d.calls).toHaveLength(0);
   });
 });

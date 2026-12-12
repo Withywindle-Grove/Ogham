@@ -15,7 +15,6 @@
 // Below the port: what one campaign store keeps of its copy (CopyKeeper), and a tap's wait for the fresh value
 // (freshBeforeTap, for commandQueue.ts).
 import type { CampaignStore } from './campaignStore.ts';
-import type { StoreChange, StoreMapping } from './commandQueue.ts';
 
 /** One slice's last answer as this device was sent it. */
 export interface CopiedSlice {
@@ -183,18 +182,38 @@ export function freshBeforeTap(store: CampaignStore, screens: string[], signal: 
 }
 
 /**
- * Whether the values an unversioned tap set changed between the copy it was made on (`was`) and the fresh answers
- * (⚑ 1 of #886, Francis: "Send it back if it changed"). The tap's own Undo puts its values back as the copy held them:
- * made over a fresh answer, it changes nothing exactly when those values are as the copy held them. A tap with no Undo
- * shown at once, or an Undo that fails, counts as unchanged (it is sent, as before).
+ * Whether an unversioned tap made on the copy touches a value that moved since (⚑ 1 of #886, Francis: "Send it back if
+ * it changed"; review of 12 Dec, findings 2 and 3). The places the tap's own change sets, made over the copy (`copy`:
+ * each slice's copy at the tap, with no tap made), and the places that moved between that copy and the fresh answer,
+ * share one: one is the other or holds it. No Undo is needed, and a relative tap (a spend) goes back only when what it
+ * changes moved. A list whose length changed counts as moved as a whole. A change that fails counts as unchanged.
  */
-export function changedUnder(map: StoreMapping, change: StoreChange, was: ReadonlyMap<string, unknown>, fresh: ReadonlyMap<string, unknown>): boolean {
+export function movedUnder(changes: readonly { screen: string; apply: (value: unknown) => unknown }[], copy: ReadonlyMap<string, unknown>, fresh: ReadonlyMap<string, unknown>): boolean {
   try {
-    const back = map.undo?.(change, was) ?? null;
-    return (back ?? []).some(({ screen, apply }) => fresh.has(screen) && !sameValue(apply(fresh.get(screen)), fresh.get(screen)));
+    return changes.some(({ screen, apply }) => {
+      if (!copy.has(screen) || !fresh.has(screen)) return false;
+      const before = copy.get(screen);
+      const mine = placesMoved(before, apply(before));
+      const theirs = placesMoved(before, fresh.get(screen));
+      return mine.some((m) => theirs.some((t) => holds(m, t) || holds(t, m)));
+    });
   } catch {
     return false;
   }
+}
+
+const holds = (outer: readonly unknown[], inner: readonly unknown[]) => outer.length <= inner.length && outer.every((key, i) => Object.is(key, inner[i]));
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !(v instanceof Map) && !(v instanceof Set);
+
+/** The places (key paths) where `a` and `b` differ: into Maps, plain objects and lists of the same length. */
+function placesMoved(a: unknown, b: unknown, at: readonly unknown[] = [], out: unknown[][] = []): unknown[][] {
+  if (sameValue(a, b)) return out;
+  if (a instanceof Map && b instanceof Map) {
+    for (const key of new Set([...a.keys(), ...b.keys()])) placesMoved(a.get(key), b.get(key), [...at, key], out);
+  } else if (isRecord(a) && isRecord(b) && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === (b as unknown as unknown[]).length)) {
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) placesMoved(a[key], b[key], [...at, key], out);
+  } else out.push([...at]);
+  return out;
 }
 
 /** Two slice values hold the same: plain data, arrays, Maps and Sets by content; functions and anything else by identity. */
