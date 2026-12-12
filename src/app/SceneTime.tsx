@@ -26,6 +26,7 @@ import { STORED_SEPARATOR } from '../core/storedWords.ts';
 import { possessive } from '../core/nameWords.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
+import { runAnswered } from '../core/ownWrites.ts';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
@@ -960,10 +961,14 @@ export function SceneTime({
   async function actOn<I, T, O>(command: Command<I, T, O>, input: I, failed?: (message: string) => string): Promise<{ value: O; on: ChangeTarget | null } | null> {
     if (busy.current) return null;
     busy.current = true;
-    const result = await runCommand(registry, db, user, command, input);
+    // The answer reloads the screens and this Scene in one draw (#1194); only a command that never answered (refused
+    // before it was sent) raises the counts here.
+    const { value: result, answered } = await runAnswered((requestId) => runCommand(registry, db, user, command, input, { requestId }), () => setVersion((v) => v + 1));
     busy.current = false;
-    setVersion((v) => v + 1);
-    logChanged();
+    if (!answered) {
+      setVersion((v) => v + 1);
+      logChanged();
+    }
     if (!result.ok) {
       show({ text: failed ? failed(result.message) : result.message, error: true });
       return null;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRegistry, defineCommand, ok, runCommand, type CurrentUser } from './commands.ts';
-import { isOwnRequest, noteOwnRequest, onOwnWrite } from './ownWrites.ts';
+import { isOwnRequest, noteOwnRequest, onOwnWrite, runAnswered } from './ownWrites.ts';
 import type { Db } from './supabase.ts';
 
 // A stand-in database: these commands never read or write through it.
@@ -111,6 +111,34 @@ describe('this device’s own writes', () => {
     for (let n = 0; n < 500; n += 1) noteOwnRequest(`later-${n}`);
     expect(isOwnRequest('oldest')).toBe(false);
     expect(isOwnRequest('later-499')).toBe(true);
+  });
+
+  // #1194: the caller of a command raises its own reload count in the same moment as the screens' reload (one draw, so
+  // one round of reads), and only for its own command; a command that never answered (refused before it was sent, or
+  // not logged) says so, and its caller reloads as before.
+  it('runAnswered calls back at its own command’s answer only, and says whether it answered', async () => {
+    const light = defineCommand({ name: 'test.lightAnswered', target: () => ({}), allowed: () => true, run: async () => ok('lit') });
+    const quiet = defineCommand({ name: 'test.quietAnswered', log: 'none', target: () => ({}), allowed: () => true, run: async () => ok('done') });
+    const refused = defineCommand({ name: 'test.refusedAnswered', target: () => ({}), allowed: () => false, run: async () => ok('done') });
+    const registry = registryWith(light, quiet, refused);
+    const order: string[] = [];
+    const stop = onOwnWrite(() => order.push('screens'));
+    const lit = await runAnswered((requestId) => runCommand(registry, db, player, light, {}, { requestId }), () => order.push('caller'));
+    expect(lit.answered).toBe(true);
+    expect(lit.value.ok).toBe(true);
+    expect(order).toEqual(['screens', 'caller']);
+    // Another command's answer while it waits is not its own.
+    const other = vi.fn();
+    const both = await runAnswered(async (requestId) => {
+      await runCommand(registry, db, player, light, {});
+      return runCommand(registry, db, player, quiet, {}, { requestId });
+    }, other);
+    expect(both.answered).toBe(false);
+    expect(other).not.toHaveBeenCalled();
+    const no = vi.fn();
+    expect((await runAnswered((requestId) => runCommand(registry, db, player, refused, {}, { requestId }), no)).answered).toBe(false);
+    expect(no).not.toHaveBeenCalled();
+    stop();
   });
 
   // A listener that was stopped hears nothing more.

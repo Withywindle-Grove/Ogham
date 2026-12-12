@@ -2,7 +2,7 @@
 // request, the tally per device and in all, the answer sizes, the 1 s thresholds and the gate. No browser and no
 // database: the records are written here as the runner (scripts/perf-run.mjs) records them. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { chainDepth, countedRead, DEPTH_JITTER, formatReport, gate, MEASURED_DEPTH, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
+import { chainDepth, countedRead, DEPTH_JITTER, formatReport, gate, HELD_SCREENS, MEASURED_DEPTH, MEASURED_PER_TAP, MOVED_SCREENS, readTimeLines, sizes, tally, tapMs, thresholds } from './perf-count.mjs';
 
 const BASE = 'http://127.0.0.1:54321';
 const rec = (device, path, start, end, extra = {}) => ({ device, url: `${BASE}${path}`, method: 'GET', start, end, bytes: 100, ...extra });
@@ -163,9 +163,19 @@ const result = ({ open = 5, turn = 3, move = 1, quiet = 100 } = {}) => ({
 });
 
 describe('the gate (pa-6: request counts only)', () => {
-  // Purpose: with no screen moved, the gate holds no target, whatever the counts.
-  it('passes any count while no screen is moved', () => {
-    expect(gate(result({ open: 130, turn: 134, move: 44 }), [])).toEqual([]);
+  // Purpose: with no screen moved or held, the gate holds no target, whatever the counts.
+  it('passes any count while no screen is moved or held', () => {
+    expect(gate(result({ open: 130, turn: 134, move: 44 }), [], MEASURED_DEPTH, [])).toEqual([]);
+  });
+
+  // Purpose (#1194): the GM's Scene, not moved, is held per tap at its measured count by default, so its Next turn
+  // cannot rise again unseen (78 to 133 at the device copy merge); it is held to no first-open or depth target, and it
+  // does not count as moved for the 30 in all.
+  it("holds the GM's Scene per tap at its measured count by default", () => {
+    expect(HELD_SCREENS).toEqual(['gm-scene']);
+    expect(gate(result({ open: 130, turn: 78, move: 78 }), [])).toEqual([]);
+    expect(gate(result({ open: 2, turn: 79, move: 2 }), [])).toEqual(['gm (gm-scene): 79 requests on the turn tap, target 78 or fewer']);
+    expect(gate(result({ open: 2, turn: 2, move: 79 }), [])).toEqual(['gm (gm-scene): 79 requests on the move tap, target 78 or fewer']);
   });
 
   // Purpose (story 40; review of #736, finding 3): the gate's own default holds the three screens this loop moved, and
@@ -178,14 +188,15 @@ describe('the gate (pa-6: request counts only)', () => {
   // Purpose: a moved screen with no measured target is held to pa-6's 2 per tap, and over it fails the gate, naming the
   // device, the tap and the count.
   it('holds a moved screen with no measured target to 2 requests on a tap', () => {
-    expect(gate(result({ turn: 3, move: 1 }), ['gm-scene'])).toEqual(['gm (gm-scene): 3 requests on the turn tap, target 2 or fewer']);
+    const unnamed = { ...result({ turn: 3, move: 1 }), devices: [{ id: 'gm', screen: 'a-new-screen' }] };
+    expect(gate(unnamed, ['a-new-screen'], MEASURED_DEPTH, [])).toEqual(['gm (a-new-screen): 3 requests on the turn tap, target 2 or fewer']);
   });
 
   // Purpose (#736, ruling C on the stop rule): each screen this loop moved is held to its count measured after main was
   // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 9 (11
   // until #809 read the finds once a tap).
   it('holds each moved screen to its measured count per tap', () => {
-    expect(MEASURED_PER_TAP).toEqual({ 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
+    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 78, move: 78 }, 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
     expect(gate(result({ turn: 6, move: 9 }), ['players-scene', 'pack-tab'])).toEqual([]);
     expect(gate(result({ turn: 7, move: 9 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 7 requests on the turn tap, target 6 or fewer']);
     expect(gate(result({ turn: 2, move: 10 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 10 requests on the move tap, target 9 or fewer']);
