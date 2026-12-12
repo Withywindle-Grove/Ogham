@@ -29,4 +29,4 @@ Intent: [`docs/intents/speed-table-2026-12-12.md`](../../intents/speed-table-202
 
 ## Approvals
 
-- Page 90: awaiting Francis's approval (tablet and PC). The phone frame (90-P) is Claude's to approve (Francis, 2026-12-03), after the audit at 375 on the page.
+- Page 90: approved by Francis on 2026-12-12 at 04:51 UTC ("Approved"), tablet and PC. The phone frame (90-P) is Claude's to approve (Francis, 2026-12-03), after the audit at 375 on the page.
