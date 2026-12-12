@@ -2179,8 +2179,9 @@ if (p1Page && p1Head) {
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
-//   &unread=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
+//   &dropped=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
 //              fail, as on a dropped link, so the page says "Couldn’t load …" with Try again where each would show.
+//              (Not `&unread=1`: that is #844's, the hidden part never kept; gmHiddenFacts.spec.ts uses it on this page.)
 //   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
 //               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
@@ -3032,9 +3033,9 @@ if (new URLSearchParams(window.location.search).get('importFails') === '1') {
     name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
-// &unread=1 with ?placePage=spots|spot (#969): the place page's reads of the pack's lines (their `identity`), tables and
+// &dropped=1 with ?placePage=spots|spot (#969): the place page's reads of the pack's lines (their `identity`), tables and
 // stat blocks fail as a dropped link does; every other read of the entries answers.
-if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchParams(window.location.search).get('unread') === '1') {
+if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchParams(window.location.search).get('dropped') === '1') {
   type Chain = { select: (columns?: string) => Chain; in: (column: string, values: unknown[]) => Chain; failing: (error: { message: string }) => Chain };
   const realFrom = world.db.from.bind(world.db) as unknown as (table: string) => Chain;
   const failed = { message: 'Failed to fetch' };

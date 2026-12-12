@@ -1,6 +1,6 @@
 // The GM's place page says "could not read" when its reads of the pack fail (#969, #905's left-over lines; spec
 // keep-pack-gaps, user story 29: a slow link is not mistaken for an empty place), in a real browser on the layout page's
-// invented harbour (`?placePage=spots&session=running&unread=1`: the reads of the places' lines and the pack's tables
+// invented harbour (`?placePage=spots&session=running&dropped=1`: the reads of the places' lines and the pack's tables
 // fail as a dropped link does). The line is the built warning line (`PictureFailed`, page 52's line, with Try again).
 // Pictures under test-results/layout-screens/969-place-unread-*.png. What it checks, in plain words:
 //   * the Locations card keeps its rows by name and says "Couldn’t load the places’ lines." with Try again;
@@ -14,7 +14,7 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 async function openPlace(page: Page, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
-  await page.goto('/layout.html?as=gm&placePage=spots&session=running&unread=1');
+  await page.goto('/layout.html?as=gm&placePage=spots&session=running&dropped=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
