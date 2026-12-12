@@ -53,6 +53,9 @@ for (const size of SIZES) {
         await expect(check.locator('.die-glyph--d8')).toHaveCount(1);
         const turn = card.locator('.gm-turn');
         await expect(turn).toContainText('Dungeon, turn 1');
+        // The turn's distance from the setting's speed, and the Familiar ground switch (82-1; review of #973, Important 2).
+        await expect(turn).toContainText('120 ft a turn');
+        await expect(turn.getByRole('switch', { name: 'Familiar ground' })).toBeVisible();
         const book = card.locator('.dungeon-book');
         await expect(book).toContainText('Read aloud.');
         await expect(book).toContainText('The corridor runs east from the gate hall.');

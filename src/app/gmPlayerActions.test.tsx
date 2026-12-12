@@ -22,6 +22,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { GM_TURN_WORDS, GmPlayerActions } from './GmPlayerActions.tsx';
 import { turnActorOf } from './PlayerTurnActions.tsx';
+import { turnPartyOf } from './PlayerTurnActions.tsx';
 import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
@@ -177,6 +178,49 @@ describe('opening by itself (story 23)', () => {
     for (const who of [wenna, tamsin, orrin]) world.tables.turn_actions.push({ id: `next-${who}`, campaign_id: campaign, actor_id: who, group_number: 1, clock_seconds: 600, place_id: 'gate-hall', action_id: 'search', action_name: 'Search', words: null, closed: null, undone: false, version: 1, created_by: samId, created_at: '2026-12-11T12:10:00Z' });
     await act(async () => window.dispatchEvent(new Event('focus')));
     expect(await screen.findByRole('dialog', { name: /Everyone is ready/ })).toBeTruthy();
+  });
+});
+
+describe('opening by itself: a first read (story 23)', () => {
+  // Purpose: a GM who opens the page with everyone ready already gets no pop-up; the sheet opens only when the last
+  // Ready arrives while she watches (review of #973, nit 4).
+  it('opens nothing on a first read with everyone ready', async () => {
+    lineOf(wenna, 'search', 'Search');
+    lineOf(tamsin, 'search', 'Search');
+    lineOf(orrin, 'hark', 'Hark at a door');
+    draw();
+    await screen.findByRole('button', { name: 'Everyone is ready' });
+    // Read again (coming back to the screen): still nothing new, so still no pop-up.
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await screen.findByRole('button', { name: 'Everyone is ready' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('a hireling in the marching order (review of #973, Important 1)', () => {
+  // Purpose: a hireling never chooses an action (the database keeps a line for a character only), so the GM's count
+  // leaves it out, no "Set for" is offered for it, and the sheet opens by itself once the last character is ready.
+  it('counts only the characters, and the last Ready opens the sheet', async () => {
+    const order = [
+      { id: wenna, name: 'Wenna', kind: 'pc', ownerUserId: samId },
+      { id: 'brannoc', name: 'Brannoc the porter', kind: 'hireling', ownerUserId: samId },
+      { id: tamsin, name: 'Tamsin', kind: 'pc', ownerUserId: samId },
+    ];
+    const { party: withHireling } = turnPartyOf(order, new Map(), samId, campaign);
+    lineOf(wenna, 'search', 'Search');
+    render(
+      <CampaignLog db={db()} user={gm()} campaignId={campaign}>
+        <ToastHost>
+          <GmPlayerActions db={db()} user={gm()} campaignId={campaign} storeUser={null} group={1} step="turn 14" turnAt={0} party={withHireling} setting={SETTING} placeActivities={[]} placeName={(id: string) => PLACES[id] ?? null} onNextTurn={vi.fn()} />
+        </ToastHost>
+      </CampaignLog>,
+    );
+    await screen.findByRole('button', { name: '1 of 2 ready' });
+    expect(screen.queryByText(/Brannoc/)).toBeNull();
+    lineOf(tamsin, 'hark', 'Hark at a door');
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    const sheet = await screen.findByRole('dialog', { name: /Everyone is ready/ });
+    expect(within(sheet).queryByRole('button', { name: /Set for/ })).toBeNull();
   });
 });
 

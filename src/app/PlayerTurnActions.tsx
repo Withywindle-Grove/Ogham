@@ -123,11 +123,10 @@ export function TurnActionsSheet({
   const blocked = useBlockedSheet();
   const choice = choices.find((c) => c.id === chosen) ?? null;
   const said = words.trim();
-  const blockedWhy = !choice ? 'pick' : choice.needsWords && !said ? 'words' : null;
   const ready = () => {
-    if (blockedWhy === 'pick') return blocked.explain(TURN_SHEET_WORDS.pickFirst, TURN_SHEET_WORDS.pickWhy);
-    if (blockedWhy === 'words') return blocked.explain(TURN_SHEET_WORDS.wordsFirst, TURN_SHEET_WORDS.wordsWhy);
-    onReady(choice!, choice!.needsWords || said ? said || null : null);
+    if (!choice) return blocked.explain(TURN_SHEET_WORDS.pickFirst, TURN_SHEET_WORDS.pickWhy);
+    if (choice.needsWords && !said) return blocked.explain(TURN_SHEET_WORDS.wordsFirst, TURN_SHEET_WORDS.wordsWhy);
+    onReady(choice, choice.needsWords || said ? said || null : null);
   };
   return (
     <SheetScope.Provider value={sheet}>
@@ -160,13 +159,19 @@ export interface TurnActor extends TurnCharacter {
   ref: CharacterRef;
 }
 
+/** One of the marching order as the turn reads it (a character or a hireling); `kind` missing reads as a character. */
+export type TurnMarcher = Pick<Marcher, 'id' | 'name' | 'ownerUserId'> & { kind?: string };
+
 /**
- * Who acts this turn, from the marching order's characters (in its order) and their groups: `party` every one with its
- * group, `actors` the ones `me` plays. A character in another group acts for its own group (story 19).
+ * Who acts this turn, from the marching order's characters (in its order, no hirelings) and their groups: `party`
+ * every one with its group (the GM's tile and the players' "The party this turn"), `actors` the ones `me` plays. A
+ * character in another group acts for its own group (story 19).
  */
-export function turnPartyOf(marchers: readonly Pick<Marcher, 'id' | 'name' | 'ownerUserId'>[], members: GroupOf, me: string, campaignId: string): { party: TurnCharacter[]; actors: TurnActor[] } {
-  const party = marchers.map((m) => ({ id: m.id, name: m.name, group: groupOf(members, m.id) }));
-  const actors = marchers.filter((m) => m.ownerUserId === me).map((m) => turnActorOf(m, members, campaignId));
+export function turnPartyOf(marchers: readonly TurnMarcher[], members: GroupOf, me: string, campaignId: string): { party: TurnActor[]; actors: TurnActor[] } {
+  // Characters only (as the caller, mc-76): a hireling never chooses an action, and the database keeps a line for a
+  // character only (review of #973, Important 1).
+  const party = marchers.filter((m) => (m.kind ?? 'pc') === 'pc').map((m) => turnActorOf(m, members, campaignId));
+  const actors = party.filter((a) => a.ref.ownerUserId === me);
   return { party, actors };
 }
 

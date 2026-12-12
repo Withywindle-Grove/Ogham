@@ -6,7 +6,11 @@
 //   * the card's words: "<name> in <key>", "Springs on 1–3 on d8", and on whom, the front of the marching order;
 //   * the front row is read from the group's marching order as it shows (who has left is dropped, newcomers at the back).
 import { describe, expect, it } from 'vitest';
+import { createRegistry } from '../../core/commands.ts';
+import { describeEntry, groupEntries } from '../../core/events.ts';
+import { event, gmReads } from '../../testing/logRecordParts.ts';
 import type { PackHazard } from './hazards.ts';
+import { registerExpedition } from './index.ts';
 import { frontOf, TRAP_WORDS, trapKey, trapsToAsk } from './traps.ts';
 
 const hazard = (over: Partial<PackHazard> = {}): PackHazard => ({
@@ -90,5 +94,22 @@ describe('the card’s words', () => {
     expect(TRAP_WORDS.on(['Wenna', 'Orrin'])).toBe('On whoever walks first: Wenna and Orrin (front).');
     expect(TRAP_WORDS.on([])).toBe('On whoever walks first.');
     expect(TRAP_WORDS.words('The pit')).toBe('The pit’s words');
+  });
+});
+
+// Moved from src/core/events.dungeonTurn.test.ts with the sentence (cs-42; review of #973, nit 1): check.record's log
+// line now comes from the expedition module's describe, read through the registry.
+describe('a trap on entering in the log (DT5, #951)', () => {
+  const registry = createRegistry();
+  registerExpedition(registry);
+  const say = (after: Record<string, unknown>) => describeEntry(groupEntries([event('check.record', 'check_results', 'result-1', null, after)])[0]!, gmReads, registry);
+
+  // Purpose (story 45): the GM's answer on the trap card reads Sprung or Not sprung with the trap's name and key, while
+  // any other recorded check keeps "a hit" or "a miss".
+  it('says sprung or not sprung for a trap, a hit or a miss for any other check', () => {
+    const trap = (outcome: string) => ({ check_key: trapKey('visit-1', 'hazard-0'), name: 'The sinking flagstone in 3', source: 'location', outcome });
+    expect(say(trap('hit'))).toBe('You recorded The sinking flagstone in 3: sprung.');
+    expect(say(trap('miss'))).toBe('You recorded The sinking flagstone in 3: not sprung.');
+    expect(say({ check_key: 'gm:hark', name: 'Hark for bog lurkers', outcome: 'hit' })).toBe('You recorded Hark for bog lurkers: a hit.');
   });
 });

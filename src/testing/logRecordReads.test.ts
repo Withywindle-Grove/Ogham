@@ -67,7 +67,7 @@ describe('the log’s record', () => {
     expect(gaps).toEqual({
       missing: [],
       unknown: [],
-      givenByModule: ['message.send', 'message.close', 'message.read'],
+      givenByModule: ['check.record', 'message.send', 'message.close', 'message.read'],
       inBoth: [],
       fallbacks: 1,
     });

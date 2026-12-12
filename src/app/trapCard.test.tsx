@@ -9,12 +9,13 @@
 //     card asks no more on this visit; Undo asks again;
 //   * ✕ closes it for this visit; a new visit asks again;
 //   * a trap found and shown to the players asks nothing, nor does a hazard with no chance.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadGroupPlaces, type GroupPlace } from '../modules/expedition/placePlay.ts';
+import { loadTrapsHere } from '../modules/expedition/traps.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -24,6 +25,22 @@ vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
   return { db: null, missingSettings: [], registry: createAppRegistry() };
 });
+
+// The card's read, watched so a test that expects no card waits for the read to settle instead of a fixed sleep
+// (review of #973, nit 4).
+vi.mock('../modules/expedition/traps.ts', async (original) => {
+  const real = await original<typeof import('../modules/expedition/traps.ts')>();
+  return { ...real, loadTrapsHere: vi.fn(real.loadTrapsHere) };
+});
+const reads = () => vi.mocked(loadTrapsHere).mock;
+
+/** Waits until the card has read `count` times in all and its last read has answered and been drawn. */
+async function readSettled(count: number) {
+  await waitFor(() => expect(reads().calls.length).toBeGreaterThanOrEqual(count));
+  await act(async () => {
+    await reads().results.at(-1)!.value;
+  });
+}
 
 let world: FakeWorld;
 let campaign: string;
@@ -123,8 +140,9 @@ describe('the trap card (82-8)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // The same visit read again: answered, so no card.
     cleanup();
+    const before = reads().calls.length;
     render(page(row));
-    await new Promise((r) => setTimeout(r, 50));
+    await readSettled(before + 1);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(results()).toHaveLength(1);
   });
@@ -147,9 +165,11 @@ describe('the trap card (82-8)', () => {
     const card = await screen.findByRole('dialog', { name: /The sinking flagstone in 3/ });
     await userEvent.click(within(card).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Closed for this visit: drawn again, it doesn't even read.
+    const before = reads().calls.length;
     rerender(page({ ...row }));
-    await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(reads().calls.length).toBe(before);
     rerender(page({ ...row, id: 'visit-2' }));
     expect(await screen.findByRole('dialog', { name: /The sinking flagstone in 3/ })).toBeTruthy();
     expect(results()).toEqual([]);
@@ -158,16 +178,18 @@ describe('the trap card (82-8)', () => {
   // Purpose (story 47): a trap found and shown to the players (its eye open) asks no more.
   it('asks nothing for a trap already shown', async () => {
     tower({ shown: true });
+    const before = reads().calls.length;
     render(page(await visit()));
-    await new Promise((r) => setTimeout(r, 50));
+    await readSettled(before + 1);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   // Purpose (story 54): a hazard the pack gives no chance never asks.
   it('asks nothing for a hazard with no chance', async () => {
     tower({ chance: false });
+    const before = reads().calls.length;
     render(page(await visit()));
-    await new Promise((r) => setTimeout(r, 50));
+    await readSettled(before + 1);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
