@@ -7,7 +7,7 @@
 // shows as ("Wet · lighting a campfire is hard", "Mired · −2 travel points").
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import type { WeatherTag } from './modes.ts';
+import type { WeatherIcon, WeatherTag } from './modes.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -101,6 +101,18 @@ export function weatherTagParts(tags: readonly string[], known: Readonly<Record<
     if (tag?.budget) words.push(`${tag.budget > 0 ? '+' : '−'}${Math.abs(tag.budget)} ${budgetName ?? 'to the travel budget'}`);
     return { label: tag?.name ?? tidy(id), words };
   });
+}
+
+/**
+ * The icon for today's weather (DT2: the weather tile shows it before the state's name): the first of today's tags, in
+ * the row's order, whose pack entry names one; null when none does (the tile shows the built cloud).
+ */
+export function weatherIconOf(tags: readonly string[], known: Readonly<Record<string, WeatherTag>>): WeatherIcon | null {
+  for (const id of tags) {
+    const icon = known[id]?.icon;
+    if (icon) return icon;
+  }
+  return null;
 }
 
 function tidy(id: string): string {
