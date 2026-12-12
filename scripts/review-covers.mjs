@@ -20,8 +20,8 @@
 // stayed in the build thread's container). It passes when one comment holds the four lines the driver's review
 // comment carries: `<!-- local-review -->`, `Reviewed: <sha>`, `Notes: grimoire-notes <branch> scratch/<loop>/
 // review….md` and `Pictures: <n> pairs opened` or `Pictures: none, no frame named` (dungeon turn retro, finding 2:
-// PR 973's review read the frames in words only). It also fails when the newest automatic review comment (`<!-- grimoire-review -->`) says the review
-// didn't run, unless the pull request's text holds the line `Automatic review: not run, Francis said go (<date>)`
+// PR 973's review read the frames in words only). It also fails when the newest automatic review comment
+// (`<!-- grimoire-review -->`) says the review didn't run, unless the pull request's text holds the line `Automatic review: not run, Francis said go (<date>)`
 // (retro of the speed batch, finding 2: PR 906's review stopped at its turn limit, every later head read green, and
 // it merged with no automatic review). Exit 0: both hold. Exit 1: one does not; it says which. Exit 3: GitHub not read.
 // check.yml runs it on a "Spec:" pull request that carries the `ready` label.
@@ -56,7 +56,7 @@ export function localReview(bodies, { pictures = false } = {}) {
     ['the marker `<!-- local-review -->`', (b) => b.includes(LOCAL_REVIEW_MARK)],
     ['a `Reviewed: <sha>` line', (b) => /^Reviewed: [0-9a-f]{7,40}\b/m.test(b)],
     ['a `Notes: grimoire-notes <branch> scratch/<loop>/review.md` line', (b) => /^Notes: grimoire-notes \S+ scratch\/\S+\/review[\w.-]*\.md\s*$/m.test(b)],
-    ...(pictures ? [[`a Pictures line, ${PICTURES_FORMS}`, (b) => /^Pictures: ([1-9]\d* pairs opened|none, no frame named)\s*$/m.test(b)]] : []),
+    ...(pictures ? [[`a Pictures line, ${PICTURES_FORMS}`, (b) => /^Pictures: (1 pairs? opened|([2-9]|[1-9]\d+) pairs opened|none, no frame named)\s*$/m.test(b)]] : []),
   ];
   let best;
   for (const body of bodies) {
@@ -249,7 +249,8 @@ function runLocalReview(n, { cwd, env, log }) {
     log(`review:covers: #${n}: no local review comment. A spec's pull request needs one before \`ready\` counts.`);
     log(`The nearest comment lacks: ${found.missing.join('; ')}.`);
     log('The driver posts the local review as one comment with those four lines (.claude/agents/driver.md, Review and');
-    log('merge), with its review file pushed to grimoire-notes; then re-run this job.');
+    log('merge), with its review file pushed to grimoire-notes; then re-run this job. The Pictures line is the');
+    log("reviewer's own: frames named and no pair opened means the reviewer gets the pairs and reviews again.");
   }
   if (auto === 'not run') {
     log(`review:covers: #${n}: the automatic review didn't run (its newest comment says so). Tell Francis why; then ask`);

@@ -157,7 +157,7 @@ describe('run', () => {
     expect(out).toContain('not checked');
   });
 
-  // --local-review passes when one comment holds the marker, the Reviewed line and the Notes line.
+  // --local-review passes when one comment holds the marker, the Pictures line, the Reviewed line and the Notes line.
   it('finds the local review comment with --local-review', () => {
     const file = join(dir, '..', 'local.json');
     const comment = '<!-- local-review -->\nFindings…\nPictures: 1 pairs opened\nReviewed: abcdef1234\nNotes: grimoire-notes claude/project-thread-x scratch/scene/review.md\n';
@@ -177,6 +177,9 @@ describe('run', () => {
   // Each of the two good forms passes: n pairs opened (n of 1 or more), or none because no ticket names a frame.
   it('passes --local-review with either Pictures form', () => {
     expect(local({ comments: [localAt('abcdef1234', 'Pictures: 3 pairs opened')] }).code).toBe(0);
+    expect(local({ comments: [localAt('abcdef1234', 'Pictures: 1 pair opened')] }).code).toBe(0);
+    expect(local({ comments: [localAt('abcdef1234', 'Pictures: 12 pairs opened')] }).code).toBe(0);
+    expect(local({ comments: [localAt('abcdef1234', 'Pictures: 3 pair opened')] }).code).toBe(1);
     expect(local({ comments: [localAt('abcdef1234', 'Pictures: none, no frame named')] }).code).toBe(0);
   });
 
