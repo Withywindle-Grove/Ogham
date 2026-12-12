@@ -5,7 +5,8 @@
 // as "Restless", its name, effect and length secret. Purposes, each a test below, at 1180 × 820 and 375, light and dark:
 //   1. 83-2 / 83-P1: the ring in the head keeps the condition's colour and the letter of the name players see, with no
 //      arc and no time words; its sheet shows "Restless" and whose it is, no effect line and no time line, and nothing
-//      that says something is hidden; the true name and effect are nowhere on the page.
+//      that says something is hidden; the true name and effect are nowhere on the page. Its Source reads "The GM",
+//      with no Set by row (Francis, sitting C, 2026-12-12).
 //   2. Messy data (`secretmessy`): a long name players see and 99 stacks (the most the database stacks): the sheet
 //      keeps to the screen.
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
@@ -52,6 +53,12 @@ for (const size of SIZES) {
         await expect(sheet.locator('.status-sheet__head .auth__meta')).toHaveCount(0);
         await expect(sheet.locator('.status-sheet__count')).toHaveCount(0);
         await expect(sheet.locator('.status-ring__mark').first()).toHaveAttribute('data-tone', 'harm');
+        // Frame 83-2 (Francis, sitting C, 2026-12-12): Source reads "The GM"; no Set by row (the planted status has no
+        // log events, so no Log row here either).
+        // The player screen's sheet is the book's pop-up (tfb-1): Source is a labelled line, "Source The GM".
+        await expect(sheet.getByText(/^Source\s*The GM$/)).toBeVisible();
+        await expect(sheet.getByText('Set by')).toHaveCount(0);
+        await expect(sheet.getByText("From the setting's conditions")).toHaveCount(0);
         expect(await page.locator('body').innerText()).not.toMatch(SECRET_WORDS);
         await waitForSettled(page, '83-2 picture');
         await page.screenshot({ path: shot(`${size.name === 'phone' ? '83-P1' : '83-2'}-player-secret-sheet-${size.width}-${scheme}`) });

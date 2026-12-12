@@ -49,6 +49,7 @@ import {
   removeStatus,
   setStatusTime,
   showStatusPart,
+  fromSecretCondition,
   shownName,
   statusEffect,
   statusesEndedWords,
@@ -668,7 +669,7 @@ function useStatusLog(db: Db, user: CurrentUser, campaignId: string, status: Cha
 
 /**
  * A status tapped (plan m5b-creation-retest-3 F, R3-6; mockup players/02): the big ring, "<n> of <m> <units> left",
- * how it ends, what it does, Source, Set by, its log line (a chevron to the log where the screen has one), then the
+ * how it ends, what it does, Source, Set by (none on a player's sheet of a secret condition's status, frame 83-2), its log line (a chevron to the log where the screen has one), then the
  * one action: Step up / Step down for one with levels; Remove for the character's player; End it now for the GM. A
  * GM-only change is named in a line, not offered. The GM's sheet adds the time-left stepper for a timed status
  * (`TimeLeftStepper`, status.setTime; follow-up to the rings).
@@ -721,7 +722,11 @@ function StatusSheet({
   const lengthLine = lengthWords(status, book.secrets, book.units, viewer, book.conditions) ?? (timed ? null : conditionLengthWords(status, book.conditions, book.units)) ?? time.ends;
   const bookLines = useContext(BookPopUpScope);
   const cap = capLine(status, book.statuses, book.casters, book.names, character.id);
-  const source = capSource(status, book.casters) ?? sourceWords(status);
+  // Frame 83-2 (Francis, sitting C, 2026-12-12): a player's sheet of a secret condition's status gives its Source as
+  // "The GM", then the log line, with no Set by row; read from the row alone, so the player's device learns nothing new.
+  const secretToPlayer = viewer === 'player' && fromSecretCondition(status);
+  const source = secretToPlayer ? 'The GM' : (capSource(status, book.casters) ?? sourceWords(status));
+  const setBy = secretToPlayer ? null : (log?.setBy ?? null);
   return (
     // The status's word as the title; whose it is on the first line (Design on #553, 2026-11-07).
     <Dialog label={shownName(status)} onClose={onClose}>
@@ -767,9 +772,9 @@ function StatusSheet({
             <p className="book-line">
               <span className="book-label">Source</span> {source}
             </p>
-            {log?.setBy && (
+            {setBy && (
               <p className="book-line">
-                <span className="book-label">Set by</span> {log.setBy}
+                <span className="book-label">Set by</span> {setBy}
               </p>
             )}
             {log?.line && <RowList label="About this status">{onOpenLog ? <ListRow title={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow title={log.line} />}</RowList>}
@@ -778,7 +783,7 @@ function StatusSheet({
           <>
             <RowList label="About this status">
               <ListRow label title="Source" sub={source} />
-              {log?.setBy && <ListRow label title="Set by" sub={log.setBy} />}
+              {setBy && <ListRow label title="Set by" sub={setBy} />}
               {log?.line && (onOpenLog ? <ListRow label title="Log" sub={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow label title="Log" sub={log.line} />)}
             </RowList>
             {viewer === 'player' && timed && <p className="auth__meta">Only the GM changes the time left.</p>}

@@ -404,6 +404,43 @@ describe("a secret condition's status, as players see it (KG-4)", () => {
     expect(document.body.textContent).not.toMatch(/Fen lure|Uneasy|Drawn to the water|marsh lights/);
   });
 
+  // Purpose: the player's sheet of a secret condition's status reads as frame 83-2 draws it (Francis, sitting C,
+  // 2026-12-12): Source "The GM", then the Log line, and no "Set by" row; nothing says "From the setting's conditions".
+  it("the player's sheet: Source reads \"The GM\", then the log line, with no Set by", async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    await user.click(await within(card).findByRole('button', { name: 'Restless, active. Details' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Restless' });
+    expect(await within(sheet).findByText('Log')).toBeTruthy();
+    const about = within(sheet).getByRole('group', { name: 'About this status' });
+    const labels = [...about.querySelectorAll('.list-row--label .list-row__title')].map((n) => n.textContent);
+    expect(labels).toEqual(['Source', 'Log']);
+    expect(within(sheet).getByText('The GM')).toBeTruthy();
+    expect(within(sheet).queryByText('Set by')).toBeNull();
+    expect(within(sheet).queryByText("From the setting's conditions")).toBeNull();
+  });
+
+  // Purpose: the GM's own sheet of the same status keeps today's rows (Source from the setting's conditions, Set by,
+  // Log); only the player's sheet changes.
+  it("the GM's sheet of a secret condition's status keeps Source, Set by and Log", async () => {
+    const t = table();
+    await putOnFenLure(t);
+    marching(t, 'gm');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Wren, .*Details$/ }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    // The GM reads the truth: its first level's name, as any status with levels.
+    await user.click(await within(card).findByRole('button', { name: /^Uneasy, 3 turns left/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Uneasy' });
+    expect(await within(sheet).findByText('Set by')).toBeTruthy();
+    expect(within(sheet).getByText("From the setting's conditions")).toBeTruthy();
+    expect(within(sheet).queryByText('The GM')).toBeNull();
+  });
+
   // Purpose: the ring keeps the condition's own look (kpg-5): its tone's colour, and with no symbol the first letter
   // of the name players see; with a symbol, that symbol.
   it("the ring: the condition's colour, and the letter of the name players see", async () => {
