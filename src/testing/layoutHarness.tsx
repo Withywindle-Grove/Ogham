@@ -2918,6 +2918,21 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     });
     world.tables.check_reveals.push({ id: 'reveal-reed', campaign_id: campaign, check_result_id: 'check-reed-revealed', words, shown_at: '2026-11-14T11:01:00Z', taken_back: false, created_at: '2026-11-14T11:01:00Z', updated_at: '2026-11-14T11:01:00Z' });
   }
+  // &revealed=arrive (ST5, spd-4; page 90): the same hit, not yet shown; `window.__revealArrives()` is the GM's "Show
+  // players" while the player's Scene is open, so the card lands with the reveal glow.
+  if (started.data && revealedFlag === 'arrive') {
+    world.tables.check_results.push({
+      id: 'check-reed-revealed', campaign_id: campaign, expedition_id: started.data.id, check_key: 'place:drowned-harbour:revealed', name: 'Encounter check', source: 'place', outcome: 'hit', at_seconds: 0, modifiers: [], note: null,
+      table_id: 'on-the-water', roll: '1–8', row_text: 'Bog lurkers', secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: '2026-11-14T11:00:00Z',
+    });
+    const { showCheckWords } = await import('../modules/expedition/reminderPlay.ts');
+    (window as unknown as { __revealArrives: () => Promise<boolean> }).__revealArrives = async () => {
+      world.signInAs(gm);
+      const shown = await runCommand(registry, world.db, asGm, showCheckWords, { campaignId: campaign, resultId: 'check-reed-revealed', words: 'Two grey shapes rise from the weed and reach for the oars.' });
+      world.signInAs(sam);
+      return shown.ok;
+    };
+  }
 }
 
 // &endbonus=1 (FX2-13, #716; page 72, 72-E2): the end card's rows with bonus hit points that outlast a full rest (a
