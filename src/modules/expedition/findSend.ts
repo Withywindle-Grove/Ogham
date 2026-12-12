@@ -91,12 +91,24 @@ export interface GiveFindResult {
 /** The words for a send whose magic item arrived plain: no database message, only what to do (docs/06 words guide). */
 export const NOT_NAMED_WORDS = "The magic item arrived under its plain name. Tap its eye again.";
 
+/**
+ * The most single pieces of one thing a send carries: public.give_find refuses a thing of more
+ * (supabase/migrations/20261128160000_dec5_e_held_send.sql, `amount::integer > 100000`). A bundle counted out in pieces
+ * (KG-6, `thingPieces`) can pass it, so the app says so before the request (Francis, sitting C, 12 Dec 2026, #966).
+ */
+export const MAX_SEND_PIECES = 100_000;
+
+/** The words for a send with a thing over the cap: that it is too many, and how many one send carries (docs/06 words). */
+export const TOO_MANY_WORDS = `Too many to send: one send carries at most ${MAX_SEND_PIECES.toLocaleString('en-GB')} of each thing.`;
+
 /** find.give: the GM sends things and coin, in one request. Answers the send's first log line (for its Undo). */
 export const giveFind = defineCommand({
   name: 'find.give',
   target: (input: GiveFindInput) => ({ campaignId: input.campaignId }),
   allowed: (user, target: { campaignId: string }) => isMember(user, target.campaignId) && isGm(user, target.campaignId),
   run: async (db, _user, input, meta): Promise<CommandResult<GiveFindResult>> => {
+    // Over the database's cap, said plainly and never asked for; any other refusal keeps the database's own words.
+    if (input.things.some((thing) => thing.qty > MAX_SEND_PIECES)) return failed(TOO_MANY_WORDS);
     const { data, error } = await db.rpc('give_find', {
       campaign: input.campaignId,
       to_actor: input.to as string,
