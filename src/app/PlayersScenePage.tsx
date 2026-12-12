@@ -17,24 +17,32 @@
 // place's card at the left): a player's aid, not something the app does. The pack's common player actions whose rule
 // it carries, in its order and words, each a button with the book mark; a tap opens the rule in the rule's sheet, and
 // nothing is proposed, rolled or sent. No such rules, no block (01-08e).
-import { useState, type ReactNode } from 'react';
+import { createContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
+import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
+import { Tile } from '../ui/TileGrid.tsx';
+import '../ui/TileGrid.css';
 import { RuleSheet } from './PlaceRules.tsx';
+import { FactTile, factName } from './SceneBand.tsx';
 import './PlayersScenePage.css';
 
-/** The two columns, in the book's faces as the top above them (st-8). One column under 768 px, the left one first. */
+/**
+ * The two columns, in the book's faces as the top above them (st-8). One column under 768 px, the left one first.
+ * Each column is a tile grid (la-7; LA6; 79-12): what stands in it is a `Tile` (`PlayersTile` for a card across), or
+ * a row that spans the column (`players-page__across`).
+ */
 export function PlayersScenePage({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
     <BookFaces>
       <div className="players-page">
-        <div className="players-page__column" data-column="left">
+        <div className="players-page__column tile-grid" data-column="left">
           {left}
         </div>
-        <div className="players-page__column" data-column="right">
+        <div className="players-page__column tile-grid" data-column="right">
           {right}
         </div>
       </div>
@@ -43,24 +51,38 @@ export function PlayersScenePage({ left, right }: { left: ReactNode; right: Reac
 }
 
 /**
- * A card of the page (PL1): the place the party is at, at the left. With a `label` it is a named section; without one
- * it is a plain box around a part that names itself (today's place line). `group` ("Group 2") stands over what it
- * holds, where a player's characters are in more than one group and the page has a card for each.
+ * A card of the page as a tile across its column (la-7; 79-12): the tile's tint and corner, the card's own words and
+ * name inside. `rows` 2 for the map, the column's big tile. `className` names the tile, for a later loop to extend.
  */
-export function PlayersSceneCard({ label, group = null, children }: { label?: string; group?: string | null; children: ReactNode }) {
-  const over = group && <p className="players-page__over">{group}</p>;
-  if (!label)
-    return (
-      <div className="players-page__card">
-        {over}
-        {children}
-      </div>
-    );
+export function PlayersTile({ rows = 1, className, children }: { rows?: 1 | 2; className?: string; children: ReactNode }) {
   return (
-    <section className="players-page__card" aria-label={label}>
-      {over}
+    <Tile cols={4} rows={rows} phone="full" flush className={className ? `players-page__tile ${className}` : 'players-page__tile'}>
       {children}
-    </section>
+    </Tile>
+  );
+}
+
+/**
+ * A card of the page (PL1), in its tile across the column: the place the party is at, at the left. With a `label` it
+ * is a named section; without one it is a plain box around a part that names itself. `group` ("Group 2") stands over
+ * what it holds, where a player's characters are in more than one group and the page has a card for each.
+ */
+export function PlayersSceneCard({ label, group = null, rows, className, children }: { label?: string; group?: string | null; rows?: 1 | 2; className?: string; children: ReactNode }) {
+  const over = group && <p className="players-page__over">{group}</p>;
+  return (
+    <PlayersTile rows={rows} className={className}>
+      {!label ? (
+        <div className="players-page__card">
+          {over}
+          {children}
+        </div>
+      ) : (
+        <section className="players-page__card" aria-label={label}>
+          {over}
+          {children}
+        </section>
+      )}
+    </PlayersTile>
   );
 }
 
@@ -72,6 +94,69 @@ export function PlayersSceneCard({ label, group = null, children }: { label?: st
  */
 export function showsPlayersPage({ gm, expedition, day }: { gm: boolean; expedition: boolean; day: boolean }): boolean {
   return !gm && expedition && !day;
+}
+
+/**
+ * The band's facts as the page's tiles (la-7; LA6; 79-12; the driver's ruling on #902, 2026-12-11): the time (the
+ * mode's name over its count, with the other facts the frame draws no tile for, Rest and the Encounter check, as its
+ * lines) and the weather side by side, then the player's own light across. The same facts the band's row shows
+ * elsewhere, from the same reads, and the same taps (each opens its pop-up); on this page the band shows no row of
+ * them, so nothing shows twice. The Scene's time part (`SceneTime`) provides them around the page.
+ */
+export interface PlayersSceneFactsView {
+  /** The mode's name and its count ("Dungeon", "Turn 14"); null before a session runs. */
+  time: { label: string; figure: string } | null;
+  facts: readonly Fact[];
+  onOpen: (id: Fact['id']) => void;
+  /** Said by the page while it shows the tiles, so the band leaves its own row of facts out. */
+  claim: (on: boolean) => void;
+}
+
+/** "Turn 14" from the mode's count ("turn 14"); the mode's name where it has none. */
+export function stepFigure(step: string | null, modeName: string): string {
+  return step ? `${step.charAt(0).toUpperCase()}${step.slice(1)}` : modeName;
+}
+
+/** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
+export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
+
+export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null }) {
+  const claim = view?.claim;
+  useLayoutEffect(() => {
+    if (!claim) return;
+    claim(true);
+    return () => claim(false);
+  }, [claim]);
+  if (!view) return null;
+  const { time, facts, onOpen } = view;
+  const weather = facts.find((f) => f.id === 'weather');
+  const light = facts.find((f) => f.id === 'light');
+  const lines = facts.filter((f) => f !== weather && f !== light);
+  const factTile = (f: Fact, cols: 2 | 4, className: string) => (
+    <Tile key={f.id} cols={cols} phone={cols === 4 ? 'full' : 'half'} flush className={`players-facts__fact ${className}`}>
+      <FactTile fact={f} onOpen={() => onOpen(f.id)} />
+    </Tile>
+  );
+  // One group named as the band's own facts row is (SceneBand's FactsRow), so a screen reader finds the same facts in
+  // the same place; a grid across the column, on the column's own four columns.
+  return (
+    <div role="group" aria-label="Scene facts" className="players-facts tile-grid">
+      {time ? (
+        <Tile cols={weather ? 2 : 4} phone={weather ? 'half' : 'full'} label={time.label} figure={time.figure} className="players-facts__time">
+          {lines.map((f) => (
+            <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
+              <span className="players-facts__line-label">{f.label}:</span> {f.value}
+              {f.sub ? `, ${f.sub.charAt(0).toLowerCase()}${f.sub.slice(1)}` : ''}
+            </button>
+          ))}
+        </Tile>
+      ) : (
+        lines.map((f) => factTile(f, 2, 'players-facts__other'))
+      )}
+      {weather && factTile(weather, time ? 2 : 4, 'players-facts__weather')}
+      {light && factTile(light, 4, 'players-facts__light')}
+    </div>
+  );
 }
 
 /** "Group 2: where you are", or the words alone with no group to name. */
@@ -104,16 +189,16 @@ export function NothingSharedYet({ group = null, map }: { group?: string | null;
   return (
     <>
       {map ?? (
-        <section className="players-page__card" aria-label={named(group, 'The map')}>
+        <PlayersSceneCard label={named(group, 'The map')} rows={2} className="players-page__map">
           <div className="players-page__no-map">
             <p className="players-page__hint">No map shared yet.</p>
           </div>
-        </section>
+        </PlayersSceneCard>
       )}
-      <section className="players-page__card" aria-label={named(group, 'This place')}>
+      <PlayersSceneCard label={named(group, 'This place')}>
         <h3 className="players-page__heading">{named(group, 'This place')}</h3>
         <p className="players-page__hint">Nothing shared yet.</p>
-      </section>
+      </PlayersSceneCard>
     </>
   );
 }
@@ -156,14 +241,14 @@ export function PlayersSceneLoading() {
   return (
     <PlayersScenePage
       left={
-        <div className="players-page__card">
+        <PlayersSceneCard>
           <SkeletonRows rows={3} label="Loading where you are" />
-        </div>
+        </PlayersSceneCard>
       }
       right={
-        <div className="players-page__card">
+        <PlayersSceneCard>
           <SkeletonRows rows={3} label="Loading the marching order" />
-        </div>
+        </PlayersSceneCard>
       }
     />
   );

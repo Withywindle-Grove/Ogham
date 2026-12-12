@@ -31,6 +31,7 @@ import { KeepLit, useCharacterLight } from './LightSection.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { CharacterStatuses, useStatusBook } from './Statuses.tsx';
 import './CharacterOverview.css';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** Who the overview is about, as the marching order (or another list) has them. */
 export interface OverviewCharacter {
@@ -175,11 +176,13 @@ export function CharacterOverview({
           <div className="overview__part">
             <h3 className="label">Marching order</h3>
             <div className="overview__actions">
-              {moves.map((m) => (
-                <button key={m.label} type="button" className="button-secondary" onClick={m.run}>
-                  {m.label}
-                </button>
-              ))}
+              <ButtonGroup>
+                {moves.map((m) => (
+                  <button key={m.label} type="button" className="button-secondary" onClick={m.run}>
+                    {m.label}
+                  </button>
+                ))}
+              </ButtonGroup>
             </div>
           </div>
         )}

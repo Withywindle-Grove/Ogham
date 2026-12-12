@@ -40,8 +40,8 @@ Some steps qualify for Fable: migrations touching RLS or data, the command/event
 2. **Migrations** (names; applied to test? main?)
 3. **Tests** (added, and the check result)
 4. **Not done, fragile or a workaround**: one bullet each. Each bullet starts with its tag (retro of the player-pack loop, finding 9; `npm run pr-text:scan` refuses a bullet without one):
-   - `[note]`: nothing to do; the reader should know it. Never a difference from the ticket's or the spec's words: that is a departure, in point 7 (retro of the kindred abilities line, finding 2).
-   - `[ticket]`: work for another ticket; the driver files it.
+   - `[note]`: nothing to do; the reader should know it. Never a difference from the ticket's or the spec's words: that is a departure, in point 7 (retro of the kindred abilities line, finding 2). A note that says something works names the test that shows it, or says it is untested (retro of the clock-step loop, finding 3: "Undo from the reset's own line puts back the whole step" had no test, and the database refused it).
+   - `[ticket]`: work for another ticket; the driver files it and writes its number first, `[ticket] #<n>: …`, before it appends the text to the spec's pull request (`npm run pr-text:post -- <pr> <file> --append` refuses it otherwise; retro of the clock-step loop, finding 5).
    - `[⚑]`: Francis decides; also a ⚑ in section 5.
    - `[fix]`: a fix line for the fix round.
 5. **⚑ for Francis**

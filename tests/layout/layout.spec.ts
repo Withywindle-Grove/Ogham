@@ -236,7 +236,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
     },
   },
   {
@@ -250,7 +250,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       await page.getByRole('button', { name: 'Next turn' }).click();
       await page.getByRole('region', { name: 'Due' }).getByRole('button', { name: '+1 face, Wandering check' }).click();
       await expect(page.getByText('Roll 1d6, on 1–2')).toBeVisible();
@@ -291,7 +291,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await page.getByRole('button', { name: 'Next turn' }).click();
-      await expect(page.getByRole('heading', { name: 'The Mustering Field, turn 2' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       await page.getByRole('button', { name: 'Next turn' }).click();
       const due = page.getByRole('region', { name: 'Due' });
       await due.getByRole('button', { name: '+ Modifier, Wandering check' }).click();

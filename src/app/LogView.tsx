@@ -6,6 +6,7 @@ import {
   loadLog,
   loadLogNames,
   packUpdateLists,
+  undoTarget,
   watchLog,
   type LogEntry,
   type LogEvent,
@@ -24,6 +25,7 @@ import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { registry } from './services.ts';
 import { GmMark } from '../ui/GmLine.tsx';
+import { useTabShown } from '../ui/tabShown.ts';
 import './LogView.css';
 
 // The lines only the GM reads that carry the "Only you" mark (the GM's line part's Mark variant; page 65, 65-9: a
@@ -71,7 +73,11 @@ export function LogView({
   const [writing, setWriting] = useState(() => drafts.has(campaignId));
   const [open, setOpen] = useState<string | null>(null);
 
+  // The Scene's lines in a tab kept drawn while another shows (SB-5): no reads while hidden; read once when shown.
+  const shown = useTabShown();
+
   useEffect(() => {
+    if (!shown) return;
     let current = true;
     // The newest page, the notes, and fresh names (a new entry may mention a new character or company).
     const load = () =>
@@ -112,7 +118,7 @@ export function LogView({
       stop();
       if (pending.current) clearTimeout(pending.current);
     };
-  }, [db, campaignId, user.id, verbose, version, recent]);
+  }, [db, campaignId, user.id, verbose, version, recent, shown]);
 
   async function older() {
     if (!Array.isArray(events) || events.length === 0) return;
@@ -282,7 +288,8 @@ export function LogView({
                         outcome?.error ? { ok: false as const, message: outcome.text, changed: true } : { ok: true as const, value: null },
                       );
                     }
-                    return runCommand(registry, db, user, undoChange, { campaignId, eventId: entry.main.id, authorUserId: entry.main.actorUserId });
+                    // A step's morning reset (its own line, #1097) is undone through the step's own lead: one Undo for the step.
+                    return undoTarget(db, campaignId, entry).then((eventId) => runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: entry.main.actorUserId }));
                   },
                   // A give some of which was used: what's left came back, and how much was used (5b).
                   (back: CameBack | null | undefined) => cameBackText(back ?? null) ?? 'Undone.',

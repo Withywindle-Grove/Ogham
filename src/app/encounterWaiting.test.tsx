@@ -448,14 +448,14 @@ describe('Encounter waiting (M5b step 2)', () => {
     const user = await openScene(gm, true);
     await startSession(user);
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 1' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Miss, Wandering things' }));
     await screen.findByText(/Wandering things: a miss/);
     expect(world.tables.waiting_encounters).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, turn 3' });
+    await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
     await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: 'Close' }));

@@ -99,11 +99,11 @@ describe('time in town (M5b step 6a)', () => {
     const user = await openGm(gm);
     await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
     await startExpedition(user);
-    expect(await screen.findByRole('heading', { name: 'The Mustering Field, morning' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
     expect(world.tables.expeditions.at(-1)!.mode).toBe('quay');
     for (const part of ['afternoon', 'night', 'morning']) {
       await user.click(screen.getByRole('button', { name: 'Next part of day' }));
-      expect(await screen.findByRole('heading', { name: `The Mustering Field, ${part}` })).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: `Market town, ${part}` })).toBeTruthy();
     }
     // A day on: the next morning.
     expect(clock().seconds).toBe(MORNING + 24 * 3600);
@@ -117,7 +117,7 @@ describe('time in town (M5b step 6a)', () => {
     const user = await openGm(gm);
     await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, morning' });
+    await screen.findByRole('heading', { name: 'Market town, morning' });
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     const end = screen.getByRole('button', { name: 'End expedition' });
@@ -150,7 +150,7 @@ describe('time in town (M5b step 6a)', () => {
     const user = await openGm(gm);
     await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, morning' });
+    await screen.findByRole('heading', { name: 'Market town, morning' });
     // Start downtime isn't offered while an expedition is under way.
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('button', { name: /Start downtime/ })).toBeNull();
@@ -206,16 +206,16 @@ describe('time in town (M5b step 6a)', () => {
     const user = await openGm(gm);
     await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
     await startExpedition(user);
-    await screen.findByRole('heading', { name: 'The Mustering Field, morning' });
+    await screen.findByRole('heading', { name: 'Market town, morning' });
     await user.click(screen.getByRole('button', { name: 'Next part of day' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, afternoon' });
+    await screen.findByRole('heading', { name: 'Market town, afternoon' });
     Object.assign(row(), { active_night: true });
     // Afternoon → night crosses no morning; night → morning crosses midnight and then the morning.
     await user.click(screen.getByRole('button', { name: 'Next part of day' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, night' });
+    await screen.findByRole('heading', { name: 'Market town, night' });
     expect(row().active_night).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Next part of day' }));
-    await screen.findByRole('heading', { name: 'The Mustering Field, morning' });
+    await screen.findByRole('heading', { name: 'Market town, morning' });
     await waitFor(() => expect(row().active_night).toBe(false));
     expect(clock().seconds).toBe(MORNING + 24 * 3600);
     expect(world.tables.events.filter((e) => e.type === 'town.reset')).toHaveLength(1);

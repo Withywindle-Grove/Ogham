@@ -56,7 +56,8 @@ for (const width of [375, 680, 834, 1024] as const) {
       test('at the harbour', async ({ page }) => {
         await openHarbour(page, 'running');
         const time = page.getByRole('region', { name: 'Time' });
-        await expect(time.getByRole('heading', { name: 'The Drowned Harbour, turn 1' })).toBeVisible();
+        // The mode's name and count, never the place (la-14).
+        await expect(time.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
         for (const name of ['Next turn', 'Time options', 'Resume session', 'Encounter check']) await expect(time.getByRole('button', { name, exact: true })).toHaveCount(0);
         await expect(time.locator('.scene-band .button-primary')).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: 'Encounter check: On every move. 1 in 6' })).toBeVisible();
@@ -111,7 +112,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await openHarbour(page, 'paused');
         const words = page.getByText('Session paused, waiting for the GM');
         await expect(words).toBeVisible();
-        await expect(page.locator('.scene-band__heading')).toHaveText('The Drowned Harbour');
+        await expect(page.locator('.scene-band__heading')).toHaveText('Dungeon');
         await expect(page.getByRole('button', { name: /Show details/ })).toHaveCount(0);
         const [line, date] = await Promise.all([words.boundingBox(), page.locator('.scene-band__date-line').boundingBox()]);
         if (width < 600) expect(line!.y).toBeGreaterThanOrEqual(date!.y + date!.height - 1);

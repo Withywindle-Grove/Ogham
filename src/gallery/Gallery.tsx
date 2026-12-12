@@ -23,6 +23,8 @@ import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
+import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
+import { TileGridSpecimens } from './TileGridSpecimens.tsx';
 import { FindCardSpecimens } from './FindCardSpecimens.tsx';
 import { TraitListSpecimens } from './TraitListSpecimens.tsx';
 import { GmAttentionSpecimens } from './GmAttentionSpecimens.tsx';
@@ -462,7 +464,7 @@ export function Gallery() {
             <StatusSymbol name="Charmed" />
           </div>
         </Specimen>
-        <Specimen name="Toast with Undo (8 seconds; the bar holds still under reduced motion)">
+        <Specimen name="Toast with Undo (5 seconds, held under a pointer, a finger or focus; under reduced motion the bar holds still and fades)">
           {toast ? (
             <Toast text={toast} onUndo={() => setToast(null)} onDone={() => setToast(null)} seconds={600} />
           ) : (
@@ -473,6 +475,23 @@ export function Gallery() {
         </Specimen>
         <Specimen name="Toast, action variant: a new version held back (F55, au-2); Reload switches only when nothing would be lost">
           <Toast text={READY_WORDS} action={{ label: 'Reload', run: () => undefined }} onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, second line: where or to whom, muted under the bold words (la-6, 79-8 T1)">
+          <Toast text="Gave the eel knife" detail="Tamsin has it now" onUndo={() => undefined} onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, words only: never narrower than five taps (tr-17)">
+          <Toast text="Saved" onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, error: the ✕ on a danger disc, Problem read first (tr-9, tr-13)">
+          <Toast text="Couldn't mark it seen. Check your connection and try again." error onDone={() => undefined} seconds={600} />
+        </Specimen>
+        <Specimen name="Toast, a long error: over two lines on a phone, one second more, never more (tr-15)">
+          <Toast
+            text="Couldn't swap the Lantern Warden's garb for the Reed Mother's. Check your connection and try again."
+            error
+            onDone={() => undefined}
+            seconds={600}
+          />
         </Specimen>
         <Specimen name="Dialog (only for irreversible or high-cost actions), shown open; the button opens the real one">
           <Dialog preview label="End the expedition?" onClose={() => undefined}>
@@ -971,6 +990,16 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (spec adventure-format, #374 T-1, for sitting C): new pictures. */}
       <Section id="source-list" title="A creature printed twice: its list of pages as one source line">
         <SourceListSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (la-4, 79-4 G2); new pictures. */}
+      <Section id="button-group" title="The button group: one height, equal widths, the icon beside the word">
+        <ButtonGroupSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (la-5, 79-7 B1, 79-11); new pictures. */}
+      <Section id="tile-grid" title="The tile grid: four columns, static and outlined tiles">
+        <TileGridSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

@@ -166,3 +166,142 @@
 .marching__rows {
   display: block;
 }
+
+/* As ranks left to right (LA-T7 #899; la-13, 79-12): the players' card. "Front → Rear" on the title line; one column
+   per rank, front first, wrapping where they don't fit (six ranks of one on a phone); the characters of a rank stacked
+   in its column, each circle with the name and figures beside it (under it below 600 px). The GM's card is above. */
+.marching__direction {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-body);
+  white-space: nowrap;
+}
+
+.marching--across .marching__head .button-secondary {
+  margin-inline-start: 0;
+}
+
+.marching--across .sortable {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.marching--across .sortable__row {
+  flex: 1 1 8rem;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
+.marching--across .marching__rank {
+  display: block;
+  border: 0;
+  background: none;
+}
+
+.marching--across .marching__abreast {
+  flex-direction: column;
+  align-items: stretch;
+  /* 8 px between the stacked circles: each is a tap (06, 8 px between targets). */
+  gap: var(--space-2);
+}
+
+.marching--across .party-circle {
+  /* 56 px, as 79-12 draws it, so the name and figures beside it have room in a third of the card. */
+  --circle: calc(var(--space-7) + var(--space-2));
+  padding-inline: 0;
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--circle) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: var(--space-2);
+  row-gap: 0;
+  align-items: start;
+  text-align: start;
+}
+
+.marching--across .party-circle__mark {
+  grid-row: 1 / span 2;
+}
+
+.marching--across .party-circle__name,
+.marching--across .party-circle__foot {
+  grid-column: 2;
+}
+
+.marching--across .party-circle__name {
+  align-self: end;
+}
+
+/* Beside the circle the name reads at 16 px, as 79-12 draws it (the step-down's own size). */
+.marching--across .party-circle__name,
+.marching--across .party-circle__name--long {
+  font-size: var(--text-16);
+}
+
+.marching--across .party-circle__statuses {
+  justify-content: flex-start;
+}
+
+/* Beside the circle a status reads from the start, under the name. */
+.marching--across .party-circle__status {
+  text-align: start;
+}
+
+.marching--across .party-circle__foot,
+.marching--across .party-circle__hp {
+  align-items: flex-start;
+  margin-block-start: 0;
+}
+
+@media (max-width: 599px) {
+  .marching--across .sortable__row {
+    flex-basis: 5rem;
+  }
+
+  /* A rank is one column on a phone too: no wrap of its own (the row look's two a line is the GM's). */
+  .marching--across .marching__abreast {
+    flex-wrap: nowrap;
+  }
+
+  .marching--across .party-circle__name {
+    align-self: center;
+  }
+
+  .marching--across .marching__abreast > .party-circle {
+    /* A phone's column is narrower than the circle's own step-down (PartyCircle.css, 111 px), which takes a
+       --space-5 off: the mark draws 56 px (79-12 phone). */
+    --circle: calc(var(--space-8) + var(--space-4));
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .marching--across .party-circle__foot,
+  .marching--across .party-circle__hp {
+    align-items: center;
+  }
+
+  /* Under the centred name the statuses stand centred too. */
+  .marching--across .party-circle__statuses {
+    justify-content: center;
+  }
+
+  .marching--across .party-circle__status {
+    text-align: center;
+  }
+}
+
+/* In tiles (la-7; LA-T6 #902; 79-12): on the players' Scene the order's own box is its tile, so the card drops its
+   edge and ground and keeps its padding. "Marching" holds Rest and Saved orders as one group, at the tile's foot. */
+.players-marching__order > .marching {
+  border: 0;
+  background: none;
+}
+
+.players-marching__buttons {
+  justify-content: space-between;
+}

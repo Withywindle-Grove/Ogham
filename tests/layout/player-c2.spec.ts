@@ -3,18 +3,17 @@
 // src/testing/layoutP1Character.ts), its messy form (`p1=messy`: a long name, no portrait, nine statuses)
 // and two statuses (`p1=two`). Purposes, each a test below:
 //   1. On a tablet the bar reads the name, "the" kindred and the title; the head is the 96 px portrait (page M1, row
-//      C1) with the four rings at its right, 8 px apart, alone (no words), one row 96 px tall; and the first row of
-//      score boxes starts level with the top of the hit points box (the aligned top, moved to C2 by the plan's C15
-//      note; ls-1).
+//      C1) with the four rings at its right, 8 px apart, alone (no words), one row 96 px tall; and the two columns start
+//      level under the band of the head and the notices box (79-11, la-5).
 //   2. On a phone the bar keeps the name and the head's first line gives "the" kindred and the title, beside the 96 px
-//      portrait, with the notices box under the line and the rings on their own row under the portrait (frames M1c,
-//      M1f); the rings fit in 375 px.
+//      portrait, with the notices box on its own row under the head (79-11) and the rings on their own row under the
+//      portrait; the rings fit in 375 px.
 //   3. Nine statuses: four in view on a tablet and three on a phone, then "+5" or "+6", which opens every status;
 //      a long name never pushes the page sideways; no portrait shows the initial.
 //   4. One or two statuses: each ring's name and time sit in words beside it.
 //   5. A tap on a ring opens that status's sheet.
-//   6. In a setting with no roll for scores (`p1=noline`) the Scores heading stands alone, under the notices box, and its
-//      word still sits at the foot of the 96 px beside the head, so the aligned top holds.
+//   6. In a setting with no roll for scores (`p1=noline`) the Scores heading stands alone under the band, and the two
+//      columns start level.
 //   7. A character with no class (`p1=classless`) on a tablet: the GM's card line sits in the head, which grows to hold
 //      it; nothing spills out of the head.
 //   Each in light and dark, with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe).
@@ -71,10 +70,11 @@ for (const scheme of SCHEMES) {
       // The ring alone: no words drawn.
       await expect(page.locator('.player-head .status-ring__name')).toHaveCount(0);
 
-      // The aligned top (ls-1): the first row of score boxes starts level with the top of the hit points box.
-      const hp = await boxOf(page, '.player__pane--play .hp-box');
-      const score = await boxOf(page, '.player__right .score-row .stat-tile');
-      expect(Math.abs(score.y - hp.y)).toBeLessThanOrEqual(1);
+      // The columns start level under the band (79-11, la-5): the hit points tile and the right column's first tile,
+      // Scores (la-11).
+      const hp = await boxOf(page, '.vitals__hp');
+      const first = await boxOf(page, '.player__right .sheet__section');
+      expect(Math.abs(first.y - hp.y)).toBeLessThanOrEqual(1);
 
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '.player-head')).toEqual([]);
@@ -90,9 +90,9 @@ for (const scheme of SCHEMES) {
       expect(Math.round(portrait.width)).toBe(96);
       const lineBox = (await line.boundingBox())!;
       expect(lineBox.x).toBeGreaterThanOrEqual(portrait.x + portrait.width);
-      // On a phone the notices box sits under the hit points, not in the head (72-P1, finding 17; it replaces M1c here).
+      // On a phone the notices box stands on its own row under the head (79-11, la-5), not in the head.
       await expect(page.locator('.player-head .notices-box')).toHaveCount(0);
-      const box = await boxOf(page, '.player__notices--under-hp .notices-box');
+      const box = await boxOf(page, '.player__notices--phone .notices-box');
       expect(box.x + box.width).toBeLessThanOrEqual(375);
       // The rings on their own row, under the portrait.
       const rings = page.locator('.player-head .status-ring');
@@ -105,28 +105,18 @@ for (const scheme of SCHEMES) {
       expect(await accessibilityProblems(page, '.player-head')).toEqual([]);
     });
 
-    test(`no roll for scores: the bare Scores heading sits under the box at the foot of the 96 px and the aligned top holds (${scheme})`, async ({ page }) => {
+    test(`no roll for scores: the bare Scores heading stands alone under the band and the columns start level (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
       await openPlayer(page, 'noline');
       const section = page.locator(".player__right .sheet__section[aria-label='Scores']");
       await expect(section.locator('.rule-heading')).toHaveCount(0);
       const heading = section.locator('h2.sheet__label').first();
       const box = (await heading.boundingBox())!;
-      // The box over it, the two as tall as the head (64 and 32).
-      const notices = await boxOf(page, '.player__right .notices-box');
-      expect(box.y).toBeGreaterThanOrEqual(notices.y + notices.height - 0.5);
-      const head = await boxOf(page, '.player-head');
-      expect(Math.abs(box.y + box.height - (head.y + head.height))).toBeLessThanOrEqual(1);
-      // The word's own box, not the heading's: at the foot, not the top.
-      const word = await heading.evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getBoundingClientRect().toJSON() as DOMRect;
-      });
-      expect(box.y + box.height - word.bottom).toBeLessThanOrEqual(2);
-      const hp = await boxOf(page, '.player__pane--play .hp-box');
-      const score = await boxOf(page, '.player__right .score-row .stat-tile');
-      expect(Math.abs(score.y - hp.y)).toBeLessThanOrEqual(1);
+      // Under the band that holds the head and the box (79-11, la-5), and the two columns start level.
+      const band = await boxOf(page, '.player__band');
+      expect(box.y).toBeGreaterThanOrEqual(band.y + band.height - 0.5);
+      const hp = await boxOf(page, '.vitals__hp');
+      expect(Math.abs((await section.boundingBox())!.y - hp.y)).toBeLessThanOrEqual(1);
       expect(await layoutProblems(page)).toEqual([]);
     });
 

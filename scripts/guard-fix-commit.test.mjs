@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addsPlainTest, decide, isSourceFile } from './guard-fix-commit.mjs';
+import { addsPlainTest, changedPromotedTest, decide, isSourceFile } from './guard-fix-commit.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 const script = fileURLToPath(new URL('./guard-fix-commit.mjs', import.meta.url));
@@ -34,8 +34,61 @@ describe('does a test file gain a plain test?', () => {
   });
 });
 
+describe('does the fix change a committed .fails test beyond its mark?', () => {
+  const REWRITTEN = "it('counts the lantern', () => { expect(2).toBe(2); });\n";
+
+  // The ruled second step: only .fails goes.
+  it('says no when only .fails is removed', () => {
+    expect(changedPromotedTest(OTHER + FAILING, OTHER + "it('counts the lantern', () => { expect(1).toBe(2); });\n")).toBe(null);
+  });
+
+  // The fault of PR 1101's fix round: .fails removed and the expectation rewritten in the same commit.
+  it('names the test when .fails is removed and its text changes', () => {
+    expect(changedPromotedTest(OTHER + FAILING, OTHER + REWRITTEN)).toBe('counts the lantern');
+  });
+
+  // Nested in a describe, over several lines, test.fails, Windows line ends, a shared title: each read as it is.
+  it('reads nested, multi-line, test.fails, CRLF and same-title tests', () => {
+    const nested = "describe('rope', () => {\n  test.fails('ties', () => {\n    expect(1).toBe(2);\n  });\n});\n";
+    const promoted = nested.replace('test.fails', 'test');
+    expect(changedPromotedTest(nested, promoted)).toBe(null);
+    expect(changedPromotedTest(nested, promoted.replace('toBe(2)', 'toBe(1)'))).toBe('ties');
+    expect(changedPromotedTest(nested, promoted.replace(/\n/g, '\r\n'))).toBe(null);
+    const twice = "describe('a', () => { it('ties', () => {}); });\ndescribe('b', () => { it.fails('ties', () => { expect(1).toBe(2); }); });\n";
+    const twiceOk = twice.replace('it.fails', 'it');
+    expect(changedPromotedTest(twice, twiceOk)).toBe(null);
+    expect(changedPromotedTest(twice, twiceOk.replace('toBe(2)', 'toBe(1)'))).toBe('ties');
+  });
+
+  // A test still marked .fails, or one the commit removes, is not the second step.
+  it('says no when the test keeps .fails or is gone', () => {
+    expect(changedPromotedTest(FAILING, FAILING.replace('toBe(2)', 'toBe(3)'))).toBe(null);
+    expect(changedPromotedTest(OTHER + FAILING, OTHER)).toBe(null);
+  });
+});
+
 describe('the fix-branch commit check', () => {
   const texts = (map) => (path) => map[path] ?? { before: '', after: '' };
+
+  // The clock-step retro, finding 1: the fix commit removes .fails and also rewrites the test.
+  it('refuses a fix commit that rewrites the committed failing test', () => {
+    const message = decide({
+      branch: 'fix-1101-review',
+      merging: false,
+      staged: ['src/a.ts', 'src/a.test.ts'],
+      textsOf: texts({ 'src/a.test.ts': { before: OTHER + FAILING, after: OTHER + "it('counts the lantern', () => { expect(3).toBe(3); });\n" } }),
+    });
+    expect(message).toContain('"counts the lantern"');
+    expect(message).toContain('changes nothing else');
+  });
+
+  // Review of #1125, finding 2: the fix committed alone first, then a commit of tests alone rewrites the failing test.
+  it('refuses the rewrite in a commit of tests alone, and in a fix outside src/', () => {
+    const rewritten = { before: OTHER + FAILING, after: OTHER + "it('counts the lantern', () => { expect(3).toBe(3); });\n" };
+    expect(decide({ branch: 'fix-1', merging: false, staged: ['src/a.test.ts'], textsOf: texts({ 'src/a.test.ts': rewritten }) })).toContain('changes the test');
+    expect(decide({ branch: 'fix-1', merging: false, staged: ['scripts/a.mjs', 'scripts/a.test.mjs'], textsOf: texts({ 'scripts/a.test.mjs': rewritten }) })).toContain('changes the test');
+    expect(decide({ branch: 'fix-1', merging: true, staged: ['src/a.test.ts'], textsOf: texts({ 'src/a.test.ts': rewritten }) })).toBeNull();
+  });
 
   // The fault the retro found: the new test and the fix in one commit on a fix- branch.
   it('refuses a plain new test with a change under src/ on a fix- branch', () => {
@@ -51,7 +104,7 @@ describe('the fix-branch commit check', () => {
 
   // The ruled second step, tests alone, a test-only correction on another branch, and a merge all go through.
   it('lets through the ruled steps, tests alone, other branches and merges', () => {
-    const fix = { 'src/a.test.ts': { before: OTHER + FAILING, after: OTHER + PASSING } };
+    const fix = { 'src/a.test.ts': { before: OTHER + FAILING, after: OTHER + FAILING.replace('it.fails', 'it') } };
     const plain = { 'src/a.test.ts': { before: OTHER, after: OTHER + PASSING } };
     const both = ['src/a.ts', 'src/a.test.ts'];
     expect(decide({ branch: 'fix-1', merging: false, staged: both, textsOf: texts(fix) })).toBeNull();

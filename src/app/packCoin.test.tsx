@@ -695,13 +695,14 @@ describe('the Pack tab’s dress on a landscape tablet (K29’s review, finding 
     world.tables.inventory_lines.push({ ...coil, id: 'line-reeds', actor_id: null, location_id: stashId, name: 'Bundle of reeds', weight_coin: 1, qty: 5, stack: 10 });
     const user = await openPack();
     const pack = screen.getByRole('region', { name: 'Wren’s pack' });
-    // The summary is beside the pack, not in it.
-    const load = document.querySelector('.pack__load');
+    // The summary is beside the pack, not in it. (The shown one: the Player tab stays drawn, hidden, SB-5.)
+    const shownLoad = () => [...document.querySelectorAll('.pack__load')].find((el) => !el.closest('[hidden]')) ?? null;
+    const load = shownLoad();
     expect(pack.contains(load)).toBe(false);
     dressed(load);
     // Add item opens in the side column.
     await user.click(within(pack).getByRole('button', { name: /^Add item/ }));
-    await waitFor(() => expect(document.querySelector('.pack__load')).toBeNull());
+    await waitFor(() => expect(shownLoad()).toBeNull());
     dressed(screen.getByRole('searchbox'));
     // The stash's screen: the taker's room in the side column, and a stack's Take sheet.
     cleanup();
@@ -838,7 +839,7 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     purseOf(wren).heron = 8;
     await user.click(within(sheet()).getByRole('button', { name: 'Spend 12 herons' }));
     const refusal = await screen.findByRole('alert');
-    expect(refusal.textContent).toBe("Someone changed this first. It's 8 herons now.");
+    expect(refusal.textContent).toBe("Problem: Someone changed this first. It's 8 herons now.");
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     const line = await coinRow();
@@ -909,7 +910,7 @@ describe('a give shown at once on the store (DC7, #892)', () => {
     purseOf(wren).heron = 8;
     await user.click(within(sheet()).getByRole('button', { name: 'Give Moss 12 herons' }));
     const refusal = await screen.findByRole('alert');
-    expect(refusal.textContent).toBe("Someone changed this first. It's 8 herons now.");
+    expect(refusal.textContent).toBe("Problem: Someone changed this first. It's 8 herons now.");
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     const line = await coinRow();
     expect(line.querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons');

@@ -222,7 +222,7 @@ export function PurseSheet({
     if (page === 'give' && !chosen) return show({ text: 'Choose who gets it.' });
     if (page === 'spend' && atOnce && carrier.actorId !== null) return spendAtOnce(carrier.actorId, wanted);
     if (page === 'give' && atOnce && carrier.actorId !== null && chosen) return moveAtOnce(runCommand(registry, db, user, giveCoin, { from: carrier, to: chosen, coins: wanted, names: namesOf(rows) }), gaveWords(name, chosen, amount), giveCoin.name, [purseKey(carrier), purseKey(chosen)]);
-    if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)], true);
+    if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)]);
     setBusy(true);
     const names = namesOf(rows);
     const done =
@@ -243,7 +243,7 @@ export function PurseSheet({
     onClose();
     onChanged();
     // The stash's Take: Undo with the turned-back arrow above the word, as a thing's take (⚑ 6, ruled 24 Nov).
-    show({ text: words, onUndo: () => void undo(type, done.target), ...(page === 'take' ? { undoIcon: true } : {}) });
+    show({ text: words, onUndo: () => void undo(type, done.target) });
   }
 
   /**
@@ -270,13 +270,13 @@ export function PurseSheet({
    * refused or unanswered, the toast turns into the error toast and the coin comes back (pst-1, pst-9). A purse short
    * of coin by then is "someone changed this first", with what it holds now.
    */
-  function moveAtOnce(tap: ReturnType<typeof runCommand<unknown, unknown, unknown>>, text: string, type: string, keys: string[], undoIcon = false) {
+  function moveAtOnce(tap: ReturnType<typeof runCommand<unknown, unknown, unknown>>, text: string, type: string, keys: string[]) {
     onClose();
     const short = (result: { reason: string; message: string }) => {
       const now = heldNow(result.message, name);
       return now ? { reason: 'stale', now } : { reason: result.reason, now: null };
     };
-    void tapToast(tap, { text, onUndo: () => void undo(type, answeredOf(tap)), ...(undoIcon ? { undoIcon: true } : {}) }, { db, campaignId: carrier.campaignId, keys, undoAtOnce: true }, short).then((result) => {
+    void tapToast(tap, { text, onUndo: () => void undo(type, answeredOf(tap)) }, { db, campaignId: carrier.campaignId, keys, undoAtOnce: true }, short).then((result) => {
       if (result.ok) onChanged();
     });
   }

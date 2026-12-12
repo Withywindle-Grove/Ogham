@@ -19,6 +19,7 @@ import { countsLine, KIND_WORDS } from './PackPreview.tsx';
 import { registry } from './services.ts';
 import { MoreMenu } from '../ui/MoreMenu.tsx';
 import { CloseButton, WarningLine } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** Runs a command, then shows its message (true) or its problem (false). */
 export type Run = (action: () => Promise<{ ok: boolean; message?: string }>, message: string) => Promise<boolean>;
@@ -129,11 +130,13 @@ export function SettingRulesPack({
           {needs.attach.length > 0 && (
             // The page's action row: the token gap between buttons, wrapping on a phone.
             <div className="setting-rules__actions">
-              {needs.attach.map((pack) => (
-                <button key={pack.packId} type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => needs.onAttach(pack)}>
-                  Attach {pack.name}
-                </button>
-              ))}
+              <ButtonGroup>
+                {needs.attach.map((pack) => (
+                  <button key={pack.packId} type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => needs.onAttach(pack)}>
+                    Attach {pack.name}
+                  </button>
+                ))}
+              </ButtonGroup>
             </div>
           )}
         </>
@@ -181,22 +184,24 @@ export function SettingRulesPack({
             </p>
           )}
           <div className="setting-rules__actions">
-            <button
-              type="button"
-              className="button-secondary"
-              aria-busy={busy}
-              onClick={() =>
-                void run(
-                  () => runCommand(registry, db, user, detachPack, { campaignId: campaign.id, campaignPackId: link.id }),
-                  `${link.name} was removed from this campaign.`,
-                )
-              }
-            >
-              Remove
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setRemoving(false)}>
-              Cancel
-            </button>
+            <ButtonGroup>
+              <button
+                type="button"
+                className="button-secondary"
+                aria-busy={busy}
+                onClick={() =>
+                  void run(
+                    () => runCommand(registry, db, user, detachPack, { campaignId: campaign.id, campaignPackId: link.id }),
+                    `${link.name} was removed from this campaign.`,
+                  )
+                }
+              >
+                Remove
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setRemoving(false)}>
+                Cancel
+              </button>
+            </ButtonGroup>
           </div>
         </div>
       ) : (
@@ -363,22 +368,24 @@ function HomebrewContents({
         ))}
       {offer?.inHomebrew && <SheetLayoutOffer offer={offer} busy={busy} onUse={layouts.onUse} onCancel={layouts.onCancel} />}
       <div className="setting-rules__actions">
-        <button type="button" className="button-secondary" onClick={editFields}>
-          Edit character fields
-        </button>
-        {!offer?.inHomebrew &&
-          withLayouts.map((pack) => (
-            <button
-              key={pack.id}
-              type="button"
-              className="button-secondary"
-              aria-label={withLayouts.length > 1 ? `Use this sheet layout: ${pack.name}` : undefined}
-              aria-busy={busy}
-              onClick={() => layouts.onOffer(pack.packId, pack.name, entries.filter((e) => e.packId === pack.packId), true)}
-            >
-              Use this sheet layout
-            </button>
-          ))}
+        <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={editFields}>
+            Edit character fields
+          </button>
+          {!offer?.inHomebrew &&
+            withLayouts.map((pack) => (
+              <button
+                key={pack.id}
+                type="button"
+                className="button-secondary"
+                aria-label={withLayouts.length > 1 ? `Use this sheet layout: ${pack.name}` : undefined}
+                aria-busy={busy}
+                onClick={() => layouts.onOffer(pack.packId, pack.name, entries.filter((e) => e.packId === pack.packId), true)}
+              >
+                Use this sheet layout
+              </button>
+            ))}
+        </ButtonGroup>
       </div>
     </div>
   );
@@ -437,12 +444,14 @@ function SheetLayoutOffer({ offer, busy, onUse, onCancel }: { offer: LayoutOffer
         })}
       </ul>
       <div className="setting-rules__actions">
-        <button type="button" className="button-secondary" aria-busy={busy} onClick={onUse}>
-          Use this sheet layout
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-          Not now
-        </button>
+        <ButtonGroup>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={onUse}>
+            Use this sheet layout
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            Not now
+          </button>
+        </ButtonGroup>
       </div>
     </div>
   );

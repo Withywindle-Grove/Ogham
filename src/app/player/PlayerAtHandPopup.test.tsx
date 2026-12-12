@@ -175,8 +175,9 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
 
   it('opens a lit lantern’s pop-up with its light left, the star, and no pack facts', async () => {
     const { user } = await brannoch();
-    const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
-    await user.click(atHand.getByRole('button', { name: 'Storm lantern' }));
+    // The light's name, in its tile beside the level (la-5, 79-11).
+    const light = await waitFor(() => within(document.querySelector<HTMLElement>('.player-tiles__light')!).getByRole('button', { name: 'Storm lantern' }));
+    await user.click(light);
     const dialog = await screen.findByRole('dialog', { name: 'Storm lantern' });
     expect(dialog.textContent).toMatch(/Light Lit, \d+ turns? left/);
     expect(within(dialog).getByRole('button', { name: 'Pin to top' })).toBeTruthy();

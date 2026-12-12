@@ -198,7 +198,7 @@
 .gm__last-door .more-menu__button {
   border: var(--line-control) solid var(--control);
   border-radius: var(--radius);
-  background: var(--sheet);
+  background: var(--button-fill);
   box-shadow: var(--shadow-button);
   color: var(--ink);
 }

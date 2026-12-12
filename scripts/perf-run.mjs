@@ -277,7 +277,8 @@ async function drive({ devices, quiet }, home) {
 
   const turnAt = Date.now();
   await gm.getByRole('button', { name: 'Next turn' }).click();
-  await gm.getByRole('heading', { name: `${PLACE}, turn 2` }).waitFor({ timeout: 30_000 });
+  // The band's heading no longer names the place (la-15): "Dungeon, turn 2".
+  await gm.getByRole('heading', { name: /, turn 2$/ }).waitFor({ timeout: 30_000 });
   await quiet('Next turn');
 
   const moveAt = Date.now();

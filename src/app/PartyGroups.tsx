@@ -8,7 +8,8 @@
 //   Join up merges two groups (one tap with two groups, a pick with more): the GM, or a player while the groups are in
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
@@ -59,7 +60,7 @@ import { registry } from './services.ts';
 import { usePhone } from './useWide.ts';
 import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { useLastGoodRules } from './PlaceRules.tsx';
-import { NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
+import { NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
 import { activitiesWithRules } from '../modules/expedition/playerActions.ts';
 import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
@@ -255,6 +256,8 @@ export function PartyGroups({
   errorLine?: boolean;
 }) {
   const show = useToast();
+  // The band's facts as the players' page's tiles (la-7; 79-12), from the Scene's time part around it.
+  const pageFacts = useContext(PlayersSceneFactsContext);
   const logVersion = useLogVersion();
   // A player's own Scene reads its player parts from the campaign store (perf P2); the GM's Scene and his view as a
   // player do not, in this loop (⚑ 17).
@@ -268,8 +271,8 @@ export function PartyGroups({
   // A refresh that failed after a good read (piece E, TC1): the GM's page keeps what it had, with Try again.
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [version, setVersion] = useState(0);
-  // The GM's group in focus (this device's).
-  const [focus, setFocus] = useState(1);
+  // The GM's group in focus (this device's); back to the first when the tab hides (useTabState; the review of PR 906).
+  const [focus, setFocus] = useTabState(1);
   const [splitting, setSplitting] = useState(false);
   const [joining, setJoining] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -541,7 +544,8 @@ export function PartyGroups({
     </>
   );
   // `ownGroup`: a player's own group alone on their page (PL6), its line naming who is elsewhere.
-  const marchingOf = (n: number, ownGroup = false) => (
+  // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12).
+  const marchingOf = (n: number, ownGroup = false, tiles = false) => (
     <MarchingOrder
       db={db}
       user={user}
@@ -552,6 +556,7 @@ export function PartyGroups({
       footer={!gm && expedition ? restButton?.(n) : undefined}
       dark={!gm && expedition ? (dark?.(n) ?? false) : false}
       player={player}
+      tiles={tiles}
     />
   );
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
@@ -684,6 +689,8 @@ export function PartyGroups({
               </Fragment>
             );
           })}
+          {/* The time and the weather side by side, then the player's own light (la-7; 79-12): the band's facts, as tiles. */}
+          <PlayersSceneFacts view={pageFacts} />
           {/* "In town" (K2, l5b-4; 54-1, 54-7): a card under the town's card, its three tiles the town's actions. */}
           {shown.map((n) =>
             actor && adventure && townsHere.has(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
@@ -725,11 +732,11 @@ export function PartyGroups({
             // view as another player): false, so neither a map nor the dashed frame.
             // Under the host's Error line a failed read shows no card of its own (P8 #731 ⚑2).
             const card = mapsUnread ? false : map ? (
-              <PlayersSceneCard key={`map-${n}`}>
+              <PlayersSceneCard key={`map-${n}`} rows={2} className="players-page__map">
                 <PlayersMapCard db={db} campaignId={campaign.id} map={map} label={label} />
               </PlayersSceneCard>
             ) : playersMaps.maps || (playersMaps.failed && errorLine) ? null : (
-              <PlayersSceneCard key={`map-${n}`} label={label}>
+              <PlayersSceneCard key={`map-${n}`} label={label} rows={2} className="players-page__map">
                 {playersMaps.failed ? <RefreshFailedRow words={MAP_UNREAD_WORDS} onRetry={playersMaps.retry} /> : <SkeletonRows rows={3} label="Loading the map" />}
               </PlayersSceneCard>
             );
@@ -748,9 +755,9 @@ export function PartyGroups({
               for each of their groups each order keeps its group's name and no such line (no frame draws that). A
               player with no character marching is shown the first group, which is not theirs: no such line either. */}
           {shown.map((n) => (
-            <Fragment key={n}>{marchingOf(n, mine.length === 1)}</Fragment>
+            <Fragment key={n}>{marchingOf(n, mine.length === 1, true)}</Fragment>
           ))}
-          {groupActions}
+          {marchers.length > 0 && <div className="players-page__across">{groupActions}</div>}
         </>
       }
     />

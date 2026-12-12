@@ -377,3 +377,50 @@ describe('marching order', () => {
     expect(await within(saved).findByRole('button', { name: 'Ford' })).toBeTruthy();
   });
 });
+
+// The players' marching order as ranks left to right (LA-T7 #899; la-13, frame 79-12): one column per rank, front
+// first, a rank's characters stacked in order; "Front → Rear" on the title line. The GM's card is unchanged.
+describe('the marching order as ranks left to right', () => {
+  /** Six characters in three ranks: Wren and Tam at the front, Ash alone, then Pell, Orrin and Briar. */
+  async function sixInThree(t: ReturnType<typeof table>) {
+    const tam = world.addCharacter(t.campaign, 'Tam', { ownerId: t.jo });
+    const pell = world.addCharacter(t.campaign, 'Pell', { ownerId: t.jo });
+    const orrin = world.addCharacter(t.campaign, 'Orrin', { ownerId: t.sam });
+    const briar = world.addCharacter(t.campaign, 'Briar', { ownerId: t.sam });
+    world.signInAs(t.jo);
+    await world.db.rpc('set_marching_order', { campaign: t.campaign, new_rows: [[t.wren, tam], [t.ash], [pell, orrin, briar]] });
+  }
+
+  // Purpose: a player sees the ranks front first as columns, each rank's characters in their order, and "Front → Rear" on the title line, with no "↑ Front" or "Rear" lines.
+  it('a player: ranks as columns, front first, a rank in order, and Front → Rear on the title line', async () => {
+    const t = table();
+    await sixInThree(t);
+    show(t, 'sam');
+    await waitFor(() => expect(rowsShown()).toEqual([['Wren', 'Tam'], ['Ash'], ['Pell', 'Orrin', 'Briar']]));
+    const card = screen.getByRole('region', { name: 'Marching order' });
+    expect(card.className).toContain('marching--across');
+    expect(within(card).getByText((_, el) => el?.className === 'marching__direction' && /^Front\s*→\s*to\s*Rear$/.test(el.textContent ?? ''))).toBeTruthy();
+    expect(within(card).queryByText('Rear', { selector: 'p' })).toBeNull();
+    expect(within(card).queryByText(/Front/, { selector: 'p' })).toBeNull();
+    // Hold-to-move goes sideways now; the arrow keys still move a rank.
+    const slider = screen.getByRole('slider', { name: 'Move Ash' });
+    expect(slider.getAttribute('aria-orientation')).toBe('horizontal');
+    const user = userEvent.setup();
+    slider.focus();
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Wren', 'Tam'], ['Pell', 'Orrin', 'Briar']]));
+  });
+
+  // Purpose: the GM's own card is unchanged: ranks top to bottom, "↑ Front" and "Rear" around them, and a vertical slider.
+  it("the GM's card keeps its ranks top to bottom", async () => {
+    const t = table();
+    await sixInThree(t);
+    show(t, 'gm');
+    await waitFor(() => expect(rowsShown()).toEqual([['Wren', 'Tam'], ['Ash'], ['Pell', 'Orrin', 'Briar']]));
+    const card = screen.getByRole('region', { name: 'Marching order' });
+    expect(card.className).not.toContain('marching--across');
+    expect(within(card).getByText('Rear', { selector: 'p' })).toBeTruthy();
+    expect(within(card).getByText(/Front/, { selector: 'p' })).toBeTruthy();
+    expect(screen.getByRole('slider', { name: 'Move Ash' }).getAttribute('aria-orientation')).toBe('vertical');
+  });
+});

@@ -28,6 +28,19 @@ const check = (data) => {
   rmSync(file);
   return { code, out: lines.join('\n') };
 };
+const runWith = (mode, data) => {
+  const file = join(dir, '..', `${Math.random().toString(36).slice(2)}.json`);
+  writeFileSync(file, JSON.stringify({ base: 'main', statuses: [], comments: [], ...data }));
+  const lines = [];
+  const code = run([mode, '925'], { cwd: dir, env: { OGHAM_REVIEW_COVERS_DATA: file }, log: (l) => lines.push(l) });
+  rmSync(file);
+  return { code, out: lines.join('\n') };
+};
+const local = (data) => runWith('--local-review', data);
+const skip = (data) => runWith('--skip-paid', data);
+const AUTO = '<!-- grimoire-review -->';
+const localAt = (sha) => `<!-- local-review -->\nFindings…\nReviewed: ${sha}\nNotes: grimoire-notes claude/project-thread-x scratch/scene/review.md\n`;
+const LOCAL = localAt('abcdef1234');
 
 beforeEach(() => {
   dir = join(mkdtempSync(join(tmpdir(), 'review-covers-')), 'repo');
@@ -161,6 +174,97 @@ describe('run', () => {
     expect(run(['--local-review', '925'], { cwd: dir, env: { OGHAM_REVIEW_COVERS_DATA: file }, log: (l) => lines.push(l) })).toBe(1);
     expect(lines.join('\n')).toContain('Notes: grimoire-notes');
     expect(lines.join('\n')).not.toContain('the marker');
+  });
+
+  // PR 906 merged after its automatic review stopped at the turn limit: a "didn't run" comment turns the job red.
+  it('fails --local-review when the newest automatic review did not run', () => {
+    const { code, out } = local({ comments: [LOCAL, `${AUTO}\n**Automatic review didn't run.** Claude stopped with an error before reviewing: max turns`] });
+    expect(code).toBe(1);
+    expect(out).toContain("the automatic review didn't run");
+    expect(out).not.toContain('no local review comment');
+  });
+
+  // Only the newest automatic review comment counts: a later run that reviewed clears an older "didn't run".
+  it('passes --local-review when a newer automatic review ran', () => {
+    const { code, out } = local({ comments: [`${AUTO}\n**Automatic review didn't run.** credit`, LOCAL, `${AUTO}\n**Automatic review (Claude, against REVIEW.md).**\nImportant: 0 · nits: 1`] });
+    expect(code).toBe(0);
+    expect(out).toContain('the automatic review ran.');
+  });
+
+  // Francis may let a pull request go on without the automatic review: the waiver line in its text says so.
+  it('passes --local-review on a review that did not run when the text says Francis said go', () => {
+    const comments = [LOCAL, `${AUTO}\n**Automatic review didn't run.** max turns`];
+    const { code, out } = local({ comments, body: 'Spec: x\n\nAutomatic review: not run, Francis said go (2026-12-12)\n' });
+    expect(code).toBe(0);
+    expect(out).toContain('Francis said go');
+    // The waiver must be its own line, with a date: a mention inside a sentence does not count.
+    expect(local({ comments, body: 'We wrote Automatic review: not run, Francis said go (2026-12-12) here' }).code).toBe(1);
+    expect(local({ comments, body: 'Automatic review: not run, Francis said go' }).code).toBe(1);
+    // The template quoted in a pull request's text is no waiver: it needs a real date.
+    expect(local({ comments, body: 'Automatic review: not run, Francis said go (<date>)' }).code).toBe(1);
+    expect(local({ comments, body: 'Automatic review: not run, Francis said go (12 Dec 2026)' }).code).toBe(0);
+  });
+
+  // A real review that quotes the "didn't run" words (a review of review.yml itself) is still a review.
+  it('passes --local-review when a real review quotes the words', () => {
+    const { code } = local({ comments: [LOCAL, `${AUTO}\n**Automatic review (Claude, against REVIEW.md).**\nThe comment says "Automatic review didn't run." when…`] });
+    expect(code).toBe(0);
+  });
+
+  // The comment review.yml posts on a skip reads as skipped, never as a review that didn't run.
+  it('passes --local-review when the paid review was skipped', () => {
+    const skipped = `${AUTO}\n**Automatic review skipped.** The local review covers abcdef12, so the paid review was skipped (Francis's spend ruling, 12 Dec 2026).`;
+    const { code, out } = local({ comments: [LOCAL, skipped] });
+    expect(code).toBe(0);
+    expect(out).toContain('the automatic review was skipped');
+  });
+
+  // Both faults at once: the job names both, so one re-run is enough.
+  it('names both faults when the local comment is missing and the review did not run', () => {
+    const { code, out } = local({ comments: [`${AUTO}\n**Automatic review didn't run.** credit`] });
+    expect(code).toBe(1);
+    expect(out).toContain('no local review comment');
+    expect(out).toContain("the automatic review didn't run");
+  });
+
+  // The local review's Reviewed: line at the head lets a Spec pull request skip the paid review at ready.
+  it('says --skip-paid when the local review covers the head', () => {
+    const head = commit('src/b.ts', 'b\n');
+    const { code, out } = skip({ head, comments: [localAt(head)] });
+    expect(code).toBe(0);
+    expect(out).toContain('The paid review is skipped');
+  });
+
+  // A fix round after the local review changed src/: the paid review runs, so the fixes are read.
+  it('runs the paid review when src/ changed after the local review', () => {
+    const reviewed = commit('src/b.ts', 'b\n');
+    const head = commit('src/c.ts', 'c\n');
+    const { code, out } = skip({ head, comments: [localAt(reviewed)] });
+    expect(code).toBe(1);
+    expect(out).toContain('src/c.ts');
+    expect(out).toContain('the paid review runs');
+  });
+
+  // Only the local review's own comment counts: an automatic review status or a stray Reviewed: line does not.
+  it('runs the paid review when there is no local review comment', () => {
+    const head = commit('src/b.ts', 'b\n');
+    const { code, out } = skip({ head, statuses: [head], comments: [`Reviewed: ${head}`] });
+    expect(code).toBe(1);
+    expect(out).toContain('no local review comment');
+  });
+
+  // GitHub unread: the paid review runs, since a skip on a guess would leave the pull request unreviewed.
+  it('runs the paid review when GitHub cannot be read', () => {
+    const { code, out } = skip({ error: 'HTTP 401' });
+    expect(code).toBe(3);
+    expect(out).toContain('The paid review runs');
+  });
+
+  // An unknown mode is a usage fault, not a check.
+  it('refuses an unknown option', () => {
+    const lines = [];
+    expect(run(['--other', '925'], { cwd: dir, env: {}, log: (l) => lines.push(l) })).toBe(3);
+    expect(lines[0]).toContain('Usage');
   });
 
   // No number, no check.

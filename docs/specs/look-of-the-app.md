@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 79's approval at 17:56 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Sitting B, 2026-12-09: ⚑ 1 ruled la-15, the GM's band drops the place's name too (Francis, "Yes, both drop it"). Tickets #896 to #903 made 2026-12-09 (Francis, "File them"). Sitting B approved, 2026-12-09 18:14 UTC ("Approve and merge PR 871").
+status: built, merged to `main` 2026-12-11 as 4e75ba8d (PR #1051; tickets #896 to #902 and #1068; #903 left for its own follow-up). Departures: see "As built" at the foot. Written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 79's approval at 17:56 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the three seams"; Further Notes, "Seams"). Sitting B, 2026-12-09: ⚑ 1 ruled la-15, the GM's band drops the place's name too (Francis, "Yes, both drop it"). Tickets #896 to #903 made 2026-12-09 (Francis, "File them"). Sitting B approved, 2026-12-09 18:14 UTC ("Approve and merge PR 871").
 loop: the look of the app (the button-look design sitting of Francis's order, 8 Dec: after fixes loop 3, before the encounter steps loop; one spec)
 parent: #878
 rulings: docs/design/rulings/look-of-the-app-a-2026-12-09.md (la-1 to la-15); 09 lines in docs/09-new/claude-project-thread-6og24c.md. Earlier rulings read with them: tr-2 to tr-23 (the toast, `design/rulings/toast-restyle-2026-11-25.md`; tr-1 superseded by la-6), tf-4 (the Selected wash), p2p-16 (one height in a row), B19 (Button row), fx3-4 and fx3-5 (fixes loop 3), es-5 (round page chevrons), ps-2a (the Player tab on a phone), M5-6 (the marching order)
@@ -235,3 +235,66 @@ At the table (feedback of 8 Dec, F-008), an ordinary button was white on a white
 | LA-T8 #903 | LA7 the GM's place page | #900 | 79-9 B, 79-10 C |
 
 Frames not built here: 79-1 Today, A, C and 79-6 L1, L3 to L5, 79-4 G1, 79-7 B2, 79-8 T0 and T2 (options not chosen); 79-7 Today (as built); 79-9 C and D (the Pack and Magic tab loops); 79-10 A, B and their phones (replaced by 79-11 and 79-12). The full list: grimoire-notes `scratch/look-of-the-app/tickets-draft.md`.
+
+## As built
+
+PR #1051 (tickets #896, #897 parts A and B, #898, #899, #900, #901, #902 and #1068; two rounds of review fixes: `la-review-round-1`, `la-review-round-2`). No migration. Closes #878. **Not built here:** LA7, the GM's place page (#903), a follow-up of its own; today's layout stays, with the new fill and toast.
+
+### Departures, by ticket
+
+| Spec line | Built as | Where |
+|---|---|---|
+| LA1: buttons take the fill | Also the stepper's and the damage pad's steps, the HP box's − and +, the GM row's ⋯ and a table's pin; the pressed fill for all of them is one rule | `src/ui/buttons.css:72` |
+| LA1: Move on's ways | `.way-button` is not yet on the fill (#1118) | `src/ui/MoveOnParts.css:19` |
+| LA1: the sp-22 edge check | Measures a button's edge against its ground only: against Vellum the dark edge is 2.7:1, which page 79's table accepts | `tests/layout/controlEdge.spec.ts` |
+| LA1: the encounter card's styles | #1068: the card's rules moved to their own file, imported by every part that names them | `src/app/EncounterCard.css` |
+| LA2: "every row of two or more action buttons" | 33 rows in 20 files; rows in files other loops held are owed (#1121); a row with words before it (Allow all, Presets) and rows at a list row's end are not groups | `src/ui/ButtonGroup.tsx:72` |
+| LA2: icon beside the word | An icon keeps its drawn size; when words and icon do not fit their share the group is the list | `src/ui/ButtonGroup.css:27` |
+| LA2: a group is two or more | One button left standing keeps its own width and may wrap | `src/ui/ButtonGroup.css:74` |
+| LA2: the stacked button | Inside a group it takes the beside shape and the 8 px gap | `src/ui/ButtonGroup.css:66` |
+| LA2: the list fallback "at the Standard size" | Measured at the text size in use | `src/ui/ButtonGroup.tsx:14` |
+| LA2: the note | Stands after the group, never before it | `src/ui/ButtonGroup.tsx:75` |
+| LA2: the scene card's −1, +1 and + Modifier | Stays outside the group (three equal shares do not fit the card); raised again with #1130 | `src/app/ReminderCard.tsx:208` |
+| LA2: the players' place card's pair | At 1024 px and on a phone the pair is the list (one under the other); 79-4 G2 and 79-12 draw a row | `src/app/PlayersPlaceCard.tsx:162` |
+| LA3: the toast's mark by kind | One ink tick for every ordinary toast (callers pass no kind); the error's ✕ disc and the warning's sign as drawn | `src/ui/parts.css:895` |
+| LA3: Undo's label | The app's small secondary button (heading face), not the body face 79-8 draws; `undoIcon` is gone | `src/ui/parts.tsx:1193` |
+| LA3: the phone's band under the toast | Drawn by the tab bar, rising behind the toast (the bar is taller than its room) | `src/ui/parts.css:869` |
+| LA3: the mark's disc | 24 px (la-6's frame), not the 20 px tr-9 says | `src/ui/parts.css:895` |
+| LA3: the hold's tests | W4: a release is awaited, since React draws `pointerout` a task later than `pointerup` | `tests/layout/toastDress.spec.ts` |
+| LA4: the Player tab's tiles | The light tile is static though it holds buttons; only the weapon is outlined; the head keeps today's content | `src/app/player/PlayerTiles.tsx:11` |
+| LA4: At hand | Leaves out the lit light and the weapon; with nothing else, no At hand; the Pack tab's view takes an optional `apart` | `src/app/PackScreen.tsx:181` |
+| LA4: hit points − and + | Stand under the figure when the tile is narrow (1180 px, rail open); ruled at sitting C to stand beside it (below) | `src/ui/HpBox.css:54` |
+| LA5: "the weapon tile says so" | `main` has no such words: with no weapon in hand there is no weapon tile and no words | `src/app/player/PlayerTiles.tsx:14` |
+| LA5: the right column | The sheet's own sections take the tile look by CSS (the hosted sheet draws them); the load's tile is headed by the pack's burden word, else "Encumbrance"; the die glyph stands before the roll's words | `src/app/player/PlayerTiles.tsx:28` |
+| LA5: the GM's flag (review round 2) | On a landscape tablet the flag is the band's first row, across both columns | `src/app/player/PlayerTiles.css:14` |
+| LA6: the facts as tiles | The page claims the band's facts: time (with Rest and the Encounter check as its lines) and weather side by side, then the light; on that page the band shows no Facts row | `src/app/PlayersScenePage.tsx:121` |
+| LA6: static tiles | On the Scene's tinted panel a static tile takes the sheet's ground and a hairline edge | `src/app/PlayersScenePage.css:42` |
+| LA6: the caller and Marching tiles | Outlined (each holds only buttons); the place card keeps its words after its buttons | `src/app/PlayersScenePage.tsx:57` |
+| LA6: the band's heading | Never names the place, on the players' band and the GM's; toasts and the sheets' over-lines keep it | `src/app/SceneTime.tsx:2098` |
+| LA6: the marching order | `SortableList` has an opt-in `across` variant; the ranks wrap on a phone; each name reads at 16 px beside the circle; the ⓘ line reads "Front to rear, from left to right." | `src/ui/SortableList.tsx:37`, `src/app/MarchingOrder.tsx:486` |
+| LA6: the across look (review round 1) | Stacked circles 8 px apart; a status reads from the start beside the circle, centred under it below 600 px | `src/app/MarchingOrder.css:248` |
+| Review round 2: the no-encounters test | Reads the built line (`.players-facts__line`); the app holds every point | `src/app/PlayersScenePage.tsx:147` |
+
+### Sitting C (11 Dec 2026)
+
+Francis saw the built screens beside the approved frames, from Chromium.
+
+| Answer | Where it stands |
+|---|---|
+| Approved: the button group (79-4 G2), the notices (79-8 T1), the encounter pop-up (79-1 B) | Built as above |
+| The find card stays first in the right column, under the band (#900 ⚑ 1; 10:27 UTC, "Approved" 10:54) | Built |
+| Hit points − and + on the figure's row; the icon at the left of the word on Attack and Refill | Ruled; built in a later pull request of its own, by his choice |
+| The column of tab icons collapses fully | Ticket #1127 (drawing first) |
+| The marching order is circles only, a tap opens the character's details | Ticket #1128 |
+| The weather as a large icon, in a dungeon too | Ticket #1129 |
+| The icon at the left of the word across the app (the scene card's −1, +1, + Modifier row rides with it) | Ticket #1130 |
+| Keep lit goes for everyone | Ticket #1132 (a migration) |
+| The place card's pair: "Knowledge" always shown and so named, "Area Rules"; Saved orders gone from the players' Scene; the Activities tile | The scene loop (sl-11) |
+| The Load tile's new bar | The Pack tab loop (pt-51) |
+| #1133 | Not described in the pull request text: not recorded here |
+
+His word for the merge: "Merge when green, changes follow" (decision card, 20:15 UTC).
+
+**Owed.** #1118 (Move on's ways take the fill), #1119 (code and CSS nothing reads), #1121 (button groups for the rows other loops held), #1122 (the Scene's loading jump; a landing mark for a lifted rank), #1123 (the second review's four nits), #903 (the GM's place page, first, high priority).
+
+Decisions: `docs/09-decisions-log.md`, 2026-12-11, tags `[ui]`, `[testing]` (la-1 to la-15's builds, LA-T1 to LA-T7).

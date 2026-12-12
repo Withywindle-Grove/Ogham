@@ -120,7 +120,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await open(page, size, scheme);
         await tapsFromNow(page, 'refuse');
         await minus(page);
-        await expect(page.getByRole('alert')).toHaveText("You can't change this now.", { timeout: 6000 });
+        await expect(page.getByRole('alert')).toHaveText("Problem: You can't change this now.", { timeout: 6000 });
         await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
         await expect(page.locator('.hp-box .value-return')).toBeAttached();
@@ -135,7 +135,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const stash = page.getByRole('region', { name: 'Party stash' });
       await tapsFromNow(page, 'stale');
       await stash.getByRole('button', { name: 'Take Silver ewer' }).click();
-      await expect(page.getByRole('alert')).toHaveText('Someone changed this first.');
+      await expect(page.getByRole('alert')).toHaveText('Problem: Someone changed this first.');
       await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
       await expect(stash.getByRole('button', { name: 'Take Silver ewer' })).toBeVisible();
       await checked(page, `71-A3-take-refused-tablet-${scheme}`);
@@ -146,7 +146,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await toPack(page);
       await tapsFromNow(page, 'short');
       await spend(page, 'Herons', 12);
-      await expect(page.getByRole('alert')).toHaveText("Someone changed this first. It's 8 herons now.");
+      await expect(page.getByRole('alert')).toHaveText("Problem: Someone changed this first. It's 8 herons now.");
       await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ })).toBeVisible();
       await expect(page.locator('.pack__coin .value-return')).toBeAttached();
       // The Pack's foot is on screen here, under where the toast stands by itself: the toast rises clear of Add item.
@@ -200,7 +200,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await open(page, size, scheme, '&coin=1');
         await toPack(page);
         await giveAsh(page, 'refuse');
-        await expect(page.getByRole('alert')).toHaveText("You can't change this now.");
+        await expect(page.getByRole('alert')).toHaveText("Problem: You can't change this now.");
         await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ })).toBeVisible();
         await expect(page.locator('.pack__coin .value-return')).toBeAttached();
@@ -229,7 +229,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await tapsFromNow(page, 'hold');
       await minus(page);
       // The burst goes after two seconds; ten seconds later the tap is given up.
-      await expect(page.getByRole('alert')).toHaveText("Not saved: the server didn't answer.", { timeout: 16_000 });
+      await expect(page.getByRole('alert')).toHaveText("Problem: Not saved: the server didn't answer.", { timeout: 16_000 });
       await expect(page.locator('.hp-box .value-return')).toBeAttached();
       await fadeShots(page, `71-D4-tap-no-answer-tablet-${scheme}`);
     });

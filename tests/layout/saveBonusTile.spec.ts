@@ -3,7 +3,7 @@
 // Chromium runs (ruling 5; playwright.config.ts). On the shared P1-like character with the widest figures
 // (layout.html?as=player&p1=saves20: Barrow 15 with "20 vs venom", Mire 11 with "1 vs venom"). Purposes, in plain words:
 //   1. "20 vs venom" is one line, or breaks "20 vs" / "venom", and nothing else, the number never alone on a line: at
-//      1,024 px (the narrowest tablet tile, 78 px here; 80 px on page 42), 1,180 px (96 px) and on a phone (59 px, five
+//      1,024 px (the narrowest tablet tile, 74 px inside the Saves tile; 80 px on page 42), 1,180 px (91 px) and on a phone (59 px, five
 //      across: the labels fit, "Drown" for Drowning, so the line is seen not to drop the row).
 //   2. The at-times line is 12 px, and with Larger text it grows with everything else (15 px), inside its tile.
 //   3. Nothing on the page is under 14 px but the at-times line, which is never under 12 (layoutProblems lets that one
@@ -14,8 +14,10 @@ import { layoutProblems } from './checks.ts';
 import { drawnLines, openP1 } from './atTimesLines.ts';
 
 const SIZES = [
-  { width: 1024, height: 768, tile: [76, 82] },
-  { width: 1180, height: 820, tile: [94, 99] },
+  // On a tablet the save boxes sit inside the Saves tile (la-11, 79-11; #901), 12 px in from each side: about 4 px
+  // narrower each than in the bare section.
+  { width: 1024, height: 768, tile: [72, 78] },
+  { width: 1180, height: 820, tile: [89, 95] },
   { width: 375, height: 812, tile: [55, 63] },
 ] as const;
 
