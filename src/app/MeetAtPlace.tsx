@@ -35,6 +35,7 @@ export function useMeetAtPlace({
   group,
   placeName,
   meetables,
+  label = 'Start encounter',
 }: {
   db: Db;
   user: CurrentUser;
@@ -43,6 +44,8 @@ export function useMeetAtPlace({
   group: number | null;
   placeName: string;
   meetables: readonly Meetable[];
+  /** The button's words: in a dungeon a room's one creature by name, "Start encounter: Bog lurker" (DT6, #952). */
+  label?: string;
 }): { button: ReactNode; sheet: ReactNode } {
   const show = useToast();
   const ask = useAskRun();
@@ -66,7 +69,7 @@ export function useMeetAtPlace({
     meetables.length > 0 && placeId ? (
       <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={() => (meetables.length === 1 ? void meet(meetables) : setPicking(true))}>
         <Icon name="hunting-horn" size={20} />
-        Start encounter
+        {label}
       </button>
     ) : null;
   const sheet = picking ? (

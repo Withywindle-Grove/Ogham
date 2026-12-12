@@ -42,7 +42,10 @@ import { isPartOfDay, type TimeUnits } from '../modules/expedition/clock.ts';
 import { TravelCard } from './TravelCard.tsx';
 import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButtons.tsx';
 import type { ActorFacts } from '../modules/expedition/activities.ts';
-import { loadTravelView, terrainOf, type TravelView } from './travelView.ts';
+import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
+import type { Traveller } from '../modules/expedition/travel.ts';
+import { nextCheckStep } from '../modules/expedition/dungeonPage.ts';
+import type { DungeonTurnParts } from './GmPlacePage.tsx';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
 import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
@@ -62,7 +65,7 @@ import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeR
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { NothingSharedYet, PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, showsPlayersPage, SomewhereNew } from './PlayersScenePage.tsx';
 import { activitiesWithRules, readPlayerActions } from '../modules/expedition/playerActions.ts';
-import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
+import { PlayerTurnActions, turnActorOf, turnPartyOf } from './PlayerTurnActions.tsx';
 import { PlayersWhereTo, usePlayersWaysOn, WhereToNoneYet } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
@@ -125,6 +128,11 @@ interface Loaded {
    * which keeps pictures outside (pa-9); empty otherwise.
    */
   pictures: Map<number, string>;
+  /**
+   * The GM's turn tile in a dungeon mode (DT1, DT6; #946, #952): each group's characters in play with their speeds;
+   * empty elsewhere.
+   */
+  turnTravellers: Map<number, Traveller[]>;
 }
 
 /**
@@ -193,6 +201,10 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
   ]);
   if (onStore && !aside) onAside?.({ setting, settings, pictures: pictures ?? new Map<number, string>() });
   const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm }, stored ?? undefined) : null;
+  // The GM's turn tile (DT1, DT6): read only in a mode whose turn has a distance.
+  const turnMode = expedition && setting ? modeById(readExploration(setting.rulesSets).modes, expedition.mode) : null;
+  const turnTravellers =
+    gm && turnMode?.forArea === 'dungeon' && turnMode.perStep && setting && settings && members && marchers ? await loadTurnTravellers(db, campaignId, setting, settings, members, marchers, { userId: me, gm }) : new Map<number, Traveller[]>();
   const camps = !travel ? new Map<number, { camp: CampRow; entries: CampEntry[] }>() : stored ? campsOn(stored.camps, travel.day) : await loadCamps(db, campaignId, travel.expeditionId, travel.day);
   return scene && places && meeting && shown && camps && lastPlaces
     ? {
@@ -214,6 +226,7 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         units: setting ? campaignUnits(settings ?? null, setting.rulesSets) : null,
         placeRules,
         pictures,
+        turnTravellers,
       }
     : null;
 }
@@ -386,7 +399,7 @@ export function PartyGroups({
     );
   }
 
-  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units } = loaded;
+  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, turnTravellers } = loaded;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -546,7 +559,7 @@ export function PartyGroups({
   );
   // `ownGroup`: a player's own group alone on their page (PL6), its line naming who is elsewhere.
   // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12).
-  const marchingOf = (n: number, ownGroup = false, tiles = false) => (
+  const marchingOf = (n: number, ownGroup = false, tiles = false, across = false) => (
     <MarchingOrder
       db={db}
       user={user}
@@ -558,6 +571,7 @@ export function PartyGroups({
       dark={!gm && expedition ? (dark?.(n) ?? false) : false}
       player={player}
       tiles={tiles}
+      across={across}
     />
   );
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
@@ -568,6 +582,23 @@ export function PartyGroups({
     const last = lastPlaces.get(n) ?? null;
     if (!expedition && !isSettlement(last?.place)) return null;
     const row = expedition ? (places.get(n) ?? null) : last;
+    // In a dungeon mode (DT6, #952; 82-1): the turn's tiles' reads, and the marching order across (la-13).
+    const dungeon: DungeonTurnParts | null =
+      expedition && tripMode?.forArea === 'dungeon' && units
+        ? {
+            modeName: tripMode.name,
+            step: stepNowOf(tripMode, expedition, now, units),
+            turnAt: now,
+            perStep: tripMode.perStep,
+            members: turnTravellers.get(n) ?? [],
+            party: marchers.map((m) => turnActorOf(m, members, campaign.id)),
+            actions: readPlayerActions(setting?.rulesSets ?? []),
+            nextCheck: (check) => nextCheckStep(check, tripMode, expedition, now, units),
+            stepAt: (seconds) => stepNowOf(tripMode, expedition, seconds, units),
+            nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
+            placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
+          }
+        : null;
     return (
       <GmPlacePage
         db={db}
@@ -583,10 +614,11 @@ export function PartyGroups({
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
         phone={phone}
         oneColumn={day}
-        marching={marchingOf(n)}
+        marching={marchingOf(n, false, false, dungeon !== null)}
         turns={turns}
         townRules={townRules}
         town={townOf(row)}
+        dungeon={dungeon}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );

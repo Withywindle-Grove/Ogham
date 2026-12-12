@@ -2502,6 +2502,52 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       }
     }
   }
+  // &dungeon=1|long with spot (DT6, #952; frame 82-1): the expedition's mode is a dungeon's (`forArea`, a turn's distance,
+  // an encounter check every 2 turns on d8), the setting has the four common player actions, and the jetty is a
+  // numbered room with read-aloud words and one creature, three bog lurkers ("Start encounter: Bog lurker ×3"). `long`:
+  // the room named in 45 letters. Use with &session=running for the band's Next turn, and &check=none so the setting's
+  // check is the one on the tile (else the harbour's own, on every move, stands in).
+  const dungeonFlag = placePageFlag === 'spot' ? new URLSearchParams(window.location.search).get('dungeon') : null;
+  if (dungeonFlag === '1' || dungeonFlag === 'long') {
+    world.tables.library_entries.push({
+      id: 'entry-fen-delve',
+      pack_id: 'pack-fen',
+      kind: 'rulesSet',
+      pack_entry_id: 'fen-delve',
+      name: 'Fen delving',
+      data: {
+        id: 'fen-delve',
+        name: 'Fen delving',
+        defaultSpeed: 120,
+        exploration: {
+          modes: [
+            {
+              id: 'dungeon',
+              name: 'Dungeon',
+              forArea: 'dungeon',
+              step: { value: 1, unit: 'turn' },
+              procedure: [],
+              movement: { kind: 'perStep', formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' },
+              checks: [{ id: 'wandering', name: 'Wandering things', every: { value: 2, unit: 'turn' }, chance: { die: 'd8', on: [1] }, onHit: { tableId: 'on-the-water' } }],
+            },
+          ],
+          playerActions: [
+            { id: 'search', name: 'Search', group: 'Searching', chance: { die: 'd8', on: [1, 2] } },
+            { id: 'listen', name: 'Listen', group: 'Doors', chance: { die: 'd6', on: [1] } },
+            { id: 'find-traps', name: 'Find traps', group: 'Searching', chance: { die: 'd6', on: [1] } },
+            { id: 'force', name: 'Force a door', group: 'Doors', chance: { die: 'd6', on: [1, 2] } },
+          ],
+        },
+      },
+    });
+    world.tables.library_entries.push({ id: 'entry-reed-bog-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-bog-lurker', name: 'Bog lurker', data: { id: 'reed-bog-lurker', name: 'Bog lurker' } });
+    Object.assign(spots[0]!, {
+      ...(dungeonFlag === 'long' ? { name: 'The Flooded Gatehouses of the Drowned Wardens' } : {}), // words: names
+      playerView: { text: 'The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.' },
+      contents: [{ statBlockId: 'reed-bog-lurker', count: 3, appearance: 'Three grey humps in the water, breathing.' }],
+      treasure: [],
+    });
+  }
   for (const data of [island, harbour, ...spots]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   for (const t of [
     { id: 'tide-left', name: 'What the tide left', die: 'd6', rows: [{ min: 1, max: 6, result: 'A drowned lantern' }] },

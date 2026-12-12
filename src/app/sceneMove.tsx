@@ -39,6 +39,9 @@ export interface MoveRequest {
   opens?: { route: string; label: string | null; words: string } | null;
 }
 
+/** Said where Next turn can't run from outside the band: no session runs, or no expedition is under way. */
+export const NEXT_TURN_HELD = 'Next turn runs during a session on an expedition. Start or resume the session first.';
+
 /** What the strip offers Move on. */
 export interface SceneMover {
   /** Runs the move through the strip's advance; false when it was refused before it was sent (the strip says why). */
@@ -48,6 +51,11 @@ export interface SceneMover {
    * ends as the menu's End expedition ends it, its own command, its toast with Undo. False when it didn't end.
    */
   leave: () => Promise<boolean>;
+  /**
+   * The band's own Next turn (the mode's main advance, with its procedure): the GM's Player Actions sheet on the place
+   * page in a dungeon (DT2, DT6; #952) runs it. False when it didn't run (the strip says why).
+   */
+  next: () => boolean;
 }
 
 // Two contexts, as sceneCard.tsx keeps one: the mover's ref (read at the moment of use) and the check (state, so the
