@@ -74,6 +74,22 @@ describe('a rest naming a condition the setting lacks, in the stand-in', () => {
     expect(world.tables.character_statuses.filter((st) => st.name === 'Reed wraith')).toEqual([]);
   });
 
+  // Purpose (local review 4 of PR 1062; the database's case set): an old id two conditions list with a tab, or with a
+  // no-break space, is still a claim, so a rest naming it is refused.
+  it('a rest naming an old id two conditions list with a tab or a no-break space is refused', async () => {
+    const { add, world } = table();
+    const nbsp = String.fromCodePoint(0xa0);
+    const claims: [string, string][] = [['dune-moan', '\tdune-wraith'], ['dune-sigh', 'dune-wraith\t'], ['marsh-wail', `${nbsp}marsh-keen`], ['marsh-howl', `marsh-keen${nbsp}`]];
+    for (const [id, old] of claims)
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'condition', pack_entry_id: id, name: id, data: { id, name: id, replaces: [old] } });
+    for (const [old, name] of [['dune-wraith', 'Dune wraith'], ['marsh-keen', 'Marsh keen']]) {
+      const { data, error } = await add('rest', old!, name!);
+      expect(data).toBeNull();
+      expect(error?.message).toMatch(/^More than one condition/);
+    }
+    expect(world.tables.character_statuses).toEqual([]);
+  });
+
   // Purpose: the GM's + Status from the conditions with an unknown id is still refused.
   it('a status from the conditions with an unknown id is still refused', async () => {
     const { add } = table();

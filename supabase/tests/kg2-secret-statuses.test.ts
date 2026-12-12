@@ -29,6 +29,8 @@
 //     of PR 1062, Important 1). Invented: "Bog mist" (players see "Damp"), "Reed haunt" (players see "Wary").
 //   - An old id two secret conditions claim in a `replaces` kept apart, or with spaces round it, is still a claim: a
 //     Push on naming it is refused, never put on by its name (driver's ruling, round 4 of PR 1062's local review).
+//   - Every blank the app's .trim() takes counts, a tab and a no-break space included, in an old id and in a patch's
+//     own ids; a `replaces` that is no list, or lists a number and blanks, claims nothing (local review 4 of PR 1062).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -703,6 +705,31 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
     { id: 'reed-moan', name: 'Reed moan', appearsAs: 'Restive', replaces: [' reed-wraith '], gmOnly: ['name'] },
     { id: 'reed-sigh', name: 'Reed sigh', appearsAs: 'Restive', replaces: [' reed-wraith'], gmOnly: ['name'] },
   ];
+  /**
+   * Old ids padded with blanks other than a space, which the app's .trim() takes (local review 4 of PR 1062): one
+   * claimant each with a tab and a no-break space, and two claimants each, for the rest's check.
+   */
+  const TIDE_MIST = { id: 'tide-mist', name: 'Tide mist', appearsAs: 'Clammy', replaces: ['\tsea-mist\t'], gmOnly: ['name'] };
+  const SALT_HAUNT = { id: 'salt-haunt', name: 'Salt haunt', appearsAs: 'Chilled', replaces: ['\u00a0salt-ghost\u00a0'], gmOnly: ['name'] };
+  const BLANK_PADDED = [
+    TIDE_MIST,
+    SALT_HAUNT,
+    { id: 'dune-moan', name: 'Dune moan', appearsAs: 'Gritty', replaces: ['\tdune-wraith'], gmOnly: ['name'] },
+    { id: 'dune-sigh', name: 'Dune sigh', appearsAs: 'Gritty', replaces: ['dune-wraith\t'], gmOnly: ['name'] },
+    { id: 'marsh-wail', name: 'Marsh wail', appearsAs: 'Shaken', replaces: ['\u00a0marsh-keen'], gmOnly: ['name'] },
+    { id: 'marsh-howl', name: 'Marsh howl', appearsAs: 'Shaken', replaces: ['marsh-keen\u00a0'], gmOnly: ['name'] },
+    // A `replaces` that is no list, and one listing a number and blanks: neither claims anything.
+    { id: 'odd-fog', name: 'Odd fog', appearsAs: 'Foggy', replaces: 'fog-old', gmOnly: ['name'] },
+    { id: 'count-fog', name: 'Count fog', appearsAs: 'Foggy', replaces: [7, '  ', ''], gmOnly: ['name'] },
+  ];
+  const BLANK_PATCHES = [
+    { id: 'sea-mark', match: { kind: 'condition', ids: ['sea-mist'] }, change: { icon: '≈' } },
+    { id: 'salt-mark', match: { kind: 'condition', ids: ['salt-ghost'] }, change: { icon: '◇' } },
+    // The patch's own id padded with a no-break space, naming Bog mist by its current id.
+    { id: 'bog-mark', match: { kind: 'condition', ids: ['\u00a0bog-mist'] }, change: { icon: '◆' } },
+    { id: 'fog-mark', match: { kind: 'condition', ids: ['fog-old'] }, change: { icon: '○' } },
+    { id: 'seven-mark', match: { kind: 'condition', ids: ['7'] }, change: { icon: '●' } },
+  ];
   let murkPack = '';
   let mereId = '';
   let moss: CharacterRef;
@@ -711,7 +738,7 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
     as(world.gm, addStatus, { target: { campaignId: mereId, characters: [moss], secret: false }, status: { name: String(condition.name), condition: { ...asCondition(condition), id: oldId }, timer: null, secret: false } });
 
   beforeAll(async () => {
-    const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Saltmarsh Murk', version: '1' }, conditions: [BOG_MIST, REED_HAUNT, ...AMBIGUOUS], patches: PATCHES }));
+    const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Saltmarsh Murk', version: '1' }, conditions: [BOG_MIST, REED_HAUNT, ...AMBIGUOUS, ...BLANK_PADDED], patches: [...PATCHES, ...BLANK_PATCHES] }));
     if (!read.ok) throw new Error(read.message);
     murkPack = await ok(as(world.gm, importPack, { pack: read.pack }));
     mereId = must(await world.admin.from('campaigns').insert({ name: 'The Saltmarsh Mere', created_by: world.gm.id }).select().single()).id as string;
@@ -777,20 +804,80 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
 
   const pushOnBy = (id: string, name: string) =>
     as(world.gm, pushOn, { target: { campaignId: mereId, characters: [moss], secret: false }, status: { name, condition: { ...asCondition(SOAKED), id, name }, timer: null, secret: false } });
+  /** The rest's refusal of an old id more than one condition claims (…_kpg_rest_by_name.sql). */
+  const MORE_THAN_ONE = /^More than one condition in this campaign's setting rules answers to that one\./;
   const namedHere = async (name: string) => must(await world.admin.from('character_statuses').select('id').eq('campaign_id', mereId).eq('name', name));
 
   // Purpose (driver's ruling, round 4: a GM-only fact never reaches a player): an old id two secret conditions claim
   // only in the `replaces` their gmOnly lists keep apart is still a claim, so a Push on naming it is refused, and
   // nothing is put on (never put on by its name).
   it('a Push on naming an old id two secret conditions claim in a replaces kept apart is refused, and nothing is put on', async () => {
-    expect((await pushOnBy('grey-haze', 'Grey haze')).ok).toBe(false);
+    expect(await pushOnBy('grey-haze', 'Grey haze')).toMatchObject({ ok: false, message: expect.stringMatching(MORE_THAN_ONE) });
     expect(await namedHere('Grey haze')).toEqual([]);
   });
 
   // Purpose (as above): an old id two secret conditions list with spaces round it is still a claim, so a Push on naming
   // it is refused, and nothing is put on.
   it('a Push on naming an old id two secret conditions list with spaces round it is refused, and nothing is put on', async () => {
-    expect((await pushOnBy('reed-wraith', 'Reed wraith')).ok).toBe(false);
+    expect(await pushOnBy('reed-wraith', 'Reed wraith')).toMatchObject({ ok: false, message: expect.stringMatching(MORE_THAN_ONE) });
     expect(await namedHere('Reed wraith')).toEqual([]);
+  });
+
+  // Purpose (local review 4 of PR 1062, Important 1): an old id padded with a tab is the same old id, as the app's .trim()
+  // reads it, so no player reads a patch naming it.
+  it.fails('no player reads a patch naming an old id the secret condition lists with tabs round it', async () => {
+    expect(await patchesOf(world.playerA)).not.toContain('sea-mist');
+  });
+
+  // Purpose (as above): an old id padded with a no-break space is the same old id, so no player reads a patch naming it.
+  it.fails('no player reads a patch naming an old id the secret condition lists with no-break spaces round it', async () => {
+    expect(await patchesOf(world.playerA)).not.toContain('salt-ghost');
+  });
+
+  // Purpose (private.patch_ids, as the app's .trim()): a patch whose own id is padded with a no-break space still names
+  // the secret condition by its current id, so no player reads it.
+  it.fails('no player reads a patch naming a secret condition by its current id padded with a no-break space', async () => {
+    expect(await patchesOf(world.playerA)).not.toContain('bog-mist');
+  });
+
+  // Purpose: the reads above are no empty reads: the GM reads the three patches.
+  it('the GM reads the patches naming the blank-padded ids', async () => {
+    const patches = await patchesOf(world.gm);
+    for (const id of ['sea-mist', 'salt-ghost', 'bog-mist']) expect(patches).toContain(id);
+  });
+
+  // Purpose: a `replaces` that is no list, or lists only a number and blanks, claims nothing, so a patch naming such an
+  // id stays the players'.
+  it('a replaces that is no list, or lists a number and blanks, claims nothing: the patches naming them stay the players’', async () => {
+    const patches = await patchesOf(world.playerA);
+    expect(patches).toContain('fog-old');
+    expect(patches).toContain('"7"');
+  });
+
+  // Purpose (private.condition_whole_in): a status put on by an old id padded with a tab is put on as the secret it is.
+  it.fails('a status by an old id listed with tabs round it is put on as the secret it is', async () => {
+    const [made] = await ok(putOnBy('sea-mist', TIDE_MIST));
+    expect(made).toMatchObject({ name: 'Clammy', conditionId: null });
+    expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'tide-mist', name: 'Tide mist', players_name: 'Clammy' });
+  });
+
+  // Purpose (as above): a status put on by an old id padded with a no-break space is put on as the secret it is.
+  it.fails('a status by an old id listed with no-break spaces round it is put on as the secret it is', async () => {
+    const [made] = await ok(putOnBy('salt-ghost', SALT_HAUNT));
+    expect(made).toMatchObject({ name: 'Chilled', conditionId: null });
+    expect(await truthOf(made!.id)).toMatchObject({ condition_id: 'salt-haunt', name: 'Salt haunt', players_name: 'Chilled' });
+  });
+
+  // Purpose (the rest's check): an old id two conditions list with a tab is still a claim, so a Push on naming it is
+  // refused, and nothing is put on.
+  it.fails('a Push on naming an old id two conditions list with a tab is refused, and nothing is put on', async () => {
+    expect(await pushOnBy('dune-wraith', 'Dune wraith')).toMatchObject({ ok: false, message: expect.stringMatching(MORE_THAN_ONE) });
+    expect(await namedHere('Dune wraith')).toEqual([]);
+  });
+
+  // Purpose (as above): an old id two conditions list with a no-break space is still a claim: refused, nothing put on.
+  it.fails('a Push on naming an old id two conditions list with a no-break space is refused, and nothing is put on', async () => {
+    expect(await pushOnBy('marsh-keen', 'Marsh keen')).toMatchObject({ ok: false, message: expect.stringMatching(MORE_THAN_ONE) });
+    expect(await namedHere('Marsh keen')).toEqual([]);
   });
 });
