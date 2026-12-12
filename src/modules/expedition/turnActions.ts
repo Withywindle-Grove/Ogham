@@ -11,6 +11,7 @@
 //     each turn_actions change ticks the campaign, perf_723).
 // The commands that write the lines are DT-A's (dungeonTurn.ts: turnAction.set, turnAction.clear).
 import type { Db } from '../../core/supabase.ts';
+import { chanceText } from './checks.ts';
 import { OTHER_ACTION, TALK_ACTION } from './dungeonTurn.ts';
 import type { Chance } from './modes.ts';
 import type { PlayerAction } from './playerActions.ts';
@@ -142,6 +143,65 @@ export function partyThisTurn(lines: readonly TurnLine[], characters: readonly T
       const place = line.placeId ? placeName(line.placeId) : null;
       return { actorId: c.id, name: c.name, ready: true, line: place ? `${line.actionName}, ${place}` : line.actionName };
     });
+}
+
+/** A row of the GM's sheet (82-11): the line and the chance as the GM rolls it; null while the character is choosing. */
+export interface GmTurnRow {
+  actorId: string;
+  name: string;
+  ready: boolean;
+  /** "Search, 1. Gate hall", "Something else: “…”, 1. Gate hall", or "Choosing…". */
+  line: string;
+  /** "1–2 on d8" (die glyphs drawn by DiceWords), "no roll", or null while choosing. */
+  chance: string | null;
+}
+
+/** The words of the GM's tile and sheet that are not a line's own. */
+export const NO_ROLL = 'no roll';
+export const EVERYONE_READY = 'Everyone is ready';
+
+/**
+ * The GM's sheet (82-11): each character of `group`, in the order given, its action (Something else with the player's
+ * words), the party's place (left out where the GM's device has no name for it, never an id) and its chance from
+ * `choices` ("no roll" where the pack gives none, or the action is no longer among them); "Choosing…" without a line.
+ */
+export function gmTurnRows(lines: readonly TurnLine[], characters: readonly TurnCharacter[], group: number, choices: readonly TurnChoice[], placeName: (placeId: string) => string | null): GmTurnRow[] {
+  return characters
+    .filter((c) => c.group === group)
+    .map((c) => {
+      const line = lineFor(lines, c);
+      if (!line) return { actorId: c.id, name: c.name, ready: false, line: CHOOSING, chance: null };
+      const what = line.words ? `${line.actionName}: “${line.words}”` : line.actionName;
+      const place = line.placeId ? placeName(line.placeId) : null;
+      const chance = choices.find((ch) => ch.id === line.actionId)?.chance ?? null;
+      return { actorId: c.id, name: c.name, ready: true, line: place ? `${what}, ${place}` : what, chance: chance && chance.on.length > 0 ? chanceText(chance) : NO_ROLL };
+    });
+}
+
+/** How many of the group's characters are ready, of how many, and who is still choosing (in the order given). */
+export interface TurnReadiness {
+  ready: number;
+  total: number;
+  choosing: string[];
+}
+
+export function turnReadiness(lines: readonly TurnLine[], characters: readonly TurnCharacter[], group: number): TurnReadiness {
+  const mine = characters.filter((c) => c.group === group);
+  const choosing = mine.filter((c) => !lineFor(lines, c)).map((c) => c.name);
+  return { ready: mine.length - choosing.length, total: mine.length, choosing };
+}
+
+/** The sheet's title and the tile's button (82-1, 82-11): "3 of 4 ready", or "Everyone is ready" once all are. */
+export function readyTitle(count: TurnReadiness): string {
+  return count.total > 0 && count.ready === count.total ? EVERYONE_READY : `${count.ready} of ${count.total} ready`;
+}
+
+/** Under the tile's button (82-1): "Orrin is choosing.", two by name, more as "<a>, <b> and 2 more"; null when none. */
+export function choosingLine(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  if (names.length === 1) return `${names[0]} is choosing.`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} are choosing.`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more are choosing.`;
 }
 
 /**

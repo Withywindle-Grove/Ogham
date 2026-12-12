@@ -96,6 +96,10 @@ export function TurnActionsSheet({
   onReady,
   onClose,
   preview = false,
+  label = TURN_SHEET_WORDS.title,
+  hint = TURN_SHEET_WORDS.line,
+  readyLabel = TURN_SHEET_WORDS.ready,
+  sheet = true,
 }: {
   counter: string;
   choices: readonly TurnChoice[];
@@ -107,6 +111,12 @@ export function TurnActionsSheet({
   onClose: () => void;
   /** In place, for the gallery (Dialog's preview). */
   preview?: boolean;
+  /** The GM's Set for (#948, 82-11): its own title ("Set for Orrin"), no line to the player, "Set" for Ready. */
+  label?: string;
+  hint?: string | null;
+  readyLabel?: string;
+  /** False: a card even on a phone, as a pop-up opened from inside the GM's sheet keeps its own form. */
+  sheet?: boolean;
 }) {
   const [chosen, setChosen] = useState<string | null>(first && choices.some((c) => c.id === first) ? first : null);
   const [words, setWords] = useState(firstWords);
@@ -120,8 +130,8 @@ export function TurnActionsSheet({
     onReady(choice!, choice!.needsWords || said ? said || null : null);
   };
   return (
-    <SheetScope.Provider value>
-      <Dialog label={TURN_SHEET_WORDS.title} over={counter} onClose={onClose} preview={preview}>
+    <SheetScope.Provider value={sheet}>
+      <Dialog label={label} over={counter} onClose={onClose} preview={preview}>
         <div className="turn-actions">
           <ButtonRow label={TURN_SHEET_WORDS.actions} options={choices.map((c) => ({ value: c.id, label: c.label }))} value={chosen} onChange={setChosen} small />
           {choice?.needsWords && (
@@ -132,9 +142,9 @@ export function TurnActionsSheet({
               <input id="turn-actions-words" className="field__input" maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />
             </div>
           )}
-          <p className="turn-actions__hint">{TURN_SHEET_WORDS.line}</p>
+          {hint && <p className="turn-actions__hint">{hint}</p>}
           <button type="button" className="button-primary turn-actions__ready" onClick={ready}>
-            {TURN_SHEET_WORDS.ready}
+            {readyLabel}
           </button>
           <PartyThisTurn rows={party} />
         </div>
@@ -156,10 +166,13 @@ export interface TurnActor extends TurnCharacter {
  */
 export function turnPartyOf(marchers: readonly Pick<Marcher, 'id' | 'name' | 'ownerUserId'>[], members: GroupOf, me: string, campaignId: string): { party: TurnCharacter[]; actors: TurnActor[] } {
   const party = marchers.map((m) => ({ id: m.id, name: m.name, group: groupOf(members, m.id) }));
-  const actors = marchers
-    .filter((m) => m.ownerUserId === me)
-    .map((m) => ({ id: m.id, name: m.name, group: groupOf(members, m.id), ref: { id: m.id, campaignId, ownerType: 'user' as const, ownerUserId: m.ownerUserId, approval: 'approved' as const, archived: false } }));
+  const actors = marchers.filter((m) => m.ownerUserId === me).map((m) => turnActorOf(m, members, campaignId));
   return { party, actors };
+}
+
+/** One character in play as the turn's commands need it: its group, and the reference `turnAction.set` takes. */
+export function turnActorOf(m: Pick<Marcher, 'id' | 'name' | 'ownerUserId'>, members: GroupOf, campaignId: string): TurnActor {
+  return { id: m.id, name: m.name, group: groupOf(members, m.id), ref: { id: m.id, campaignId, ownerType: 'user' as const, ownerUserId: m.ownerUserId, approval: 'approved' as const, archived: false } };
 }
 
 /**
