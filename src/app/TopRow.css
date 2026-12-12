@@ -215,9 +215,10 @@ body:has(.creation-step__bar--app) .top-row__back {
   padding-top: var(--space-2);
 }
 
-/* A slot whose part draws nothing (the Compact time strip with no expedition under way) takes no space: Players and
-   Rules start as far under the bar as Scene does (review of PR 1182, delta review 3). */
-.top-row__below:empty {
+/* Under the Menu bar, a slot whose part draws nothing (the Compact time strip with no expedition under way) takes no
+   space: Players and Rules start as far under the bar as Scene does (review of PR 1182, delta review 3). Only the Menu
+   bar: the phone's and the sub screens' rows keep their empty slot as on main (delta review 4, Important 1). */
+.top-row--menu-bar > .top-row__below:empty {
   display: none;
 }
 

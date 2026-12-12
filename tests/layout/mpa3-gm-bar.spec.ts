@@ -11,6 +11,9 @@
 //   5. A retired campaign shows its Retired mark after Notices; its pop-up holds the banner's words and Bring back, and
 //      its name is not a tap.
 //   6. A phone keeps its heading row and its tab bar, with no Menu bar.
+//   7. A section starts the Player screen's gap under the bar, and Players and Rules start where Scene does.
+//   8. With no expedition, the GM's Players on a phone keeps the 8 px empty slot under its top row, as on main.
+//   9. With no expedition, the GM's stash (a sub screen) keeps the 8 px empty slot under its top row, as on main.
 //   Each with the shared checks. Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -103,10 +106,15 @@ for (const size of SIZES) {
         // Measured from the bar's top: the slot sits inside the bar, so an empty slot would grow the bar itself.
         await expect(page.locator('.top-row__below')).toHaveCount(0);
         const onScene = main.y - under.y;
-        for (const section of [/^Players/, /^Rules$/]) {
+        for (const [section, heading] of [
+          [/^Players/, 'Players and characters'],
+          [/^Rules$/, 'Setting rules'],
+        ] as const) {
           await bar(page).getByRole('button', { name: 'Menu' }).click();
           await drawerOf(page).getByRole('region', { name: 'Sections' }).getByRole('button', { name: section }).click();
           await expect(drawerOf(page)).toBeHidden();
+          // The section is open before it is measured, as check 2 waits for it (PR 1182 delta review 4, nit 3).
+          await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible();
           await expect(page.locator('.top-row__below .time-strip')).toHaveCount(0);
           const there = (await bar(page).boundingBox())!;
           const content = (await page.locator('.gm__main').boundingBox())!;
@@ -194,5 +202,38 @@ test.describe('a phone (375×812)', () => {
     await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toBeVisible();
     await expect(bar(page)).toHaveCount(0);
     expect(await layoutProblems(page)).toEqual([]);
+  });
+
+  test('8. with no expedition, the GM’s Players keeps its top row as on main: the empty slot under it pads 8 px', async ({ page }) => {
+    // Only the Menu bar drops an empty slot (PR 1182 delta review 4, Important 1); the phone's row keeps --space-2.
+    await page.goto('/layout.html?as=gm');
+    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+    await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+    await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
+    expect(await emptySlot(page)).toEqual({ shown: true, height: 8 });
+  });
+});
+
+// The empty slot under a top row that is not the Menu bar: whether it is laid out, and its height in whole px.
+const emptySlot = (page: Page) =>
+  page.locator('.top-row:not(.top-row--menu-bar) > .top-row__below').evaluate((el) => ({
+    shown: getComputedStyle(el).display !== 'none',
+    height: Math.round(el.getBoundingClientRect().height),
+  }));
+
+test.describe('a sub screen at a tablet (1180×820)', () => {
+  test.use({ viewport: { width: 1180, height: 820 } });
+
+  test('9. with no expedition, the GM’s stash keeps its top row as on main: the empty slot under it pads 8 px', async ({ page }) => {
+    // The stash's own top row (‹ Players) is not the Menu bar, so it stays as on main (PR 1182 delta review 4).
+    await page.goto('/layout.html?as=gm');
+    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+    await bar(page).getByRole('button', { name: 'Menu' }).click();
+    await drawerOf(page).getByRole('region', { name: 'Sections' }).getByRole('button', { name: /^Players/ }).click();
+    await expect(drawerOf(page)).toBeHidden();
+    await page.getByRole('button', { name: 'Inventory' }).click();
+    await expect(page.getByRole('button', { name: /Silver ewer/ })).toBeVisible();
+    await expect(page.locator('.top-row__below .time-strip')).toHaveCount(0);
+    expect(await emptySlot(page)).toEqual({ shown: true, height: 8 });
   });
 });
