@@ -22,10 +22,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openPlace(page: Page, name: '' | 'long' | 'word', menu: 'folded' | 'open' = 'folded') {
-  // mn-1: the campaign menu folded to its rail or open, as the stored choice says ('yes' folded, 'no' open; nothing
-  // stored is folded since mn-1).
-  await page.addInitScript((kept) => localStorage.setItem('grimoire.navCollapsed', kept), menu === 'folded' ? 'yes' : 'no');
+async function openPlace(page: Page, name: '' | 'long' | 'word') {
   await page.goto(`/layout.html?as=gm&placePage=spots&session=running${name ? `&name=${name}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
@@ -121,7 +118,7 @@ for (const size of [
 test.describe('the longest name (1024 px)', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
   test('the buttons and the name, words unbroken', async ({ page }) => {
-    await openPlace(page, 'long', 'open');
+    await openPlace(page, 'long');
     await expect(page.getByRole('button', { name: 'Someone fell in' }).first()).toBeVisible();
     expect(await wordSplit(page)).toBeNull();
     await page.screenshot({ path: 'test-results/layout-screens/place-head-long-1024-menu-open.png', fullPage: true });
@@ -170,7 +167,6 @@ for (const size of [
     test('the book’s format, the count at the foot, Notes folded whole', async ({ page }) => {
       // Two shows and a wait for their toast to go before the picture: more than the default 30 s under load.
       test.setTimeout(60_000);
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
       await page.goto('/layout.html?as=gm&placePage=spot&session=running');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();
@@ -271,7 +267,6 @@ for (const size of [
     test.use({ viewport: { width: size.width, height: size.height } });
     test('the Locations panel, then a Location read ahead', async ({ page }) => {
       test.setTimeout(60_000);
-      await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
       await page.goto('/layout.html?as=gm&placePage=spot&session=running&kinds=p2p');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();

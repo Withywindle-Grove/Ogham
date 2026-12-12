@@ -29,7 +29,6 @@ type Size = (typeof SIZES)[number];
 async function openCampaign(page: Page, size: Size, scheme: 'light' | 'dark', query: string) {
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.emulateMedia({ colorScheme: scheme });
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?${query}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
