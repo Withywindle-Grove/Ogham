@@ -2,6 +2,7 @@
 // group's heading carries its count ("Worn and in hand", "4 items"); the groups that fold (Gear, Tiny things) are fold
 // rows with a one-line summary (plan m5b-players-screens-standard C), N19's rule saying how they start.
 import { useEffect, useState, type ReactNode } from 'react';
+import { useTabState } from '../ui/tabShown.ts';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -9,7 +10,7 @@ import type { CharacterPlay } from '../modules/characters/playState.ts';
 import type { ChargeRules } from '../modules/inventory/charges.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
-import { groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
+import { atHandAction, groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { categoryWord } from '../modules/library/categoryWord.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
@@ -28,7 +29,7 @@ import { tinyCountsNothing } from '../modules/inventory/packView.ts';
 import { FoldedGroup } from '../ui/creation.tsx';
 import { lightState } from '../modules/expedition/lightPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
-import { attackRange, attackRules, inflictedBy, modeState, weaponModesOf, withMode, type ModeState } from '../modules/inventory/weaponModes.ts';
+import { attackRange, attackRules, hasModeButton, inflictedBy, modeState, weaponModesOf, withMode, type ModeState } from '../modules/inventory/weaponModes.ts';
 import { conditionsOf } from '../modules/expedition/statusPlay.ts';
 import { HIDDEN_FROM_PLAYER, magicNoteLines, ruleDamage, weaponMagic, type AttackPart, type AttackRoll, type WeaponMagic } from '../modules/characters/play.ts';
 import './PackScreen.css';
@@ -127,7 +128,8 @@ export function modeFigureParts(state: ModeState | null): ModeFigureParts | unde
 
 /** A group's explanation, one tap away behind an ⓘ (ruled 2026-10-24: no explanations on screen). */
 function GroupNote({ title, note }: { title: string; note: string }) {
-  const [shown, setShown] = useState(false);
+  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
+  const [shown, setShown] = useTabState(false);
   return (
     <>
       {' '}
@@ -394,7 +396,11 @@ export function CarrierItems({
                   // Found as the equip check finds it (asItem's lookup): through a rename, else none.
                   const base = entryByRef(setting?.all, 'item', baseId)?.data ?? null;
                   const item = { ...(entry?.data ?? {}), ...line.details, category: line.category, ...(base ? { base } : {}) };
-                  const modes = atHand ? weaponModesOf(item) : null;
+                  const found = atHand ? weaponModesOf(item) : null;
+                  // A grip splits the lines by kind (#1174) only on a row that carries its button (two grips, Attack or
+                  // Wield, as ItemRow draws it): a stack of darts (Use) or a lone grip keeps every line, as before.
+                  const action = atHand ? atHandAction(line, charges, rechargeDefault) : null;
+                  const modes = found?.button === 'grip' && !(hasModeButton(found) && (action === 'Attack' || action === 'Wield')) ? null : found;
                   // The chosen mode is the line's own (Design on #569: shared and logged).
                   const state = modes ? modeState(modes, line.modeId ?? null, allLines, carrier.actorId) : null;
                   const inMode = withMode(item, state?.engaged ? state.mode : null);

@@ -140,6 +140,13 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('expedition.start', 'expeditions', 'expedition-1', null, { who_went: ['actor-wren', 'actor-moss'] })),
   row('expedition.end', sam, 'Priya ended the expedition after 4 hours.',
     event('expedition.end', 'expeditions', 'expedition-1', { ended_at: null }, { ended_at: '2026-12-11T23:00:00Z', summary: { seconds: 14400 } })),
+  // STL3 (#1141): End expedition at a place; its arrivals are the characters' settlement rows.
+  row('expedition.endAt', sam, 'Priya ended the expedition at Fenwick after 4 hours (2 characters arrived).',
+    event('expedition.endAt', 'expeditions', 'expedition-1', { ended_at: null }, { ended_at: 14400, summary: { seconds: 14400 } }),
+    event('expedition.endAt', 'character_settlements', 'settled-wren', null, { actor_id: 'actor-wren', place_id: 'place-fenwick' }),
+    event('expedition.endAt', 'character_settlements', 'settled-moss', null, { actor_id: 'actor-moss', place_id: 'place-fenwick' })),
+  row('settlement.asynchronous', priya, 'You switched Asynchronous on.',
+    event('settlement.asynchronous', 'campaigns', 'campaign-1', { asynchronous: false }, { asynchronous: true })),
   row('downtime.start', priya, 'You started downtime with a full rest.',
     event('downtime.start', 'campaign_clocks', 'clock-1', { mode: 'adventure' }, { mode: 'downtime' })),
   row('downtime.end', sam, 'Priya ended downtime.',
@@ -274,6 +281,19 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('rules.homebrew', 'campaign_packs', 'link-homebrew', null, { pack_name: 'Homebrew' })),
   row('library.delete', priya, 'You deleted the setting rules Fenland Ways from your library, so they’re no longer in this campaign.',
     event('library.delete', 'campaign_packs', 'link-fen', { pack_name: 'Fenland Ways' }, null)),
+
+  // The dungeon turn (DT-A, #944): Player Actions, the familiar mark, a hidden way, a door's state. Added when main
+  // (the log's record) met dungeon-turn; the sentences are describeEntry's at that merge.
+  row('turnAction.set', priya, 'Sam chose Search for Wren this turn.',
+    event('turnAction.set', 'turn_actions', 'turn-line-1', null, { actor_id: 'actor-wren', group_number: 1, clock_seconds: 8400, action_id: 'search', action_name: 'Search', words: null, closed: null }, bySam)),
+  row('turnAction.clear', priya, 'Sam cleared a choice for the turn.',
+    event('turnAction.clear', 'turn_actions', 'turn-line-1', { closed: null }, { closed: 'cleared' }, bySam)),
+  row('turn.setFamiliar', priya, 'You marked this turn as familiar ground.',
+    event('turn.setFamiliar', 'turn_states', 'turn-state-1', null, { group_number: 1, familiar: true, closed: false })),
+  row('way.reveal', priya, 'You showed players the way to 11. The Bolt Hole.',
+    event('way.reveal', 'way_reveals', 'reveal-1', null, { route_entry_id: 'bolt-way', label: '11. The Bolt Hole', shown: true })),
+  row('door.setState', priya, 'You set The strongroom door to open.',
+    event('door.setState', 'door_states', 'door-state-1', null, { route_entry_id: 'strongroom-door', label: 'The strongroom door', state: 'open' })),
 
   // The fallback after the switch: a change no case words, made outside the app's commands.
   { ...row('scribble.update', sam, 'Priya changed something.', event('scribble.update', 'scribbles', 'scribble-1', { text: 'a' }, { text: 'b' })), fallback: true },

@@ -68,6 +68,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `company.rename` | simple | GM: the GM can rename a company | Player A: a player can't rename a company |
 | `creation.redo` | simple | Player A: a player redoes the scores, race or class of their draft<br>Player A: a player redoes their waiting character<br>Player A: a player redoes their sent-back character<br>GM: the GM redoes a waiting character | Player A: a player can't redo their approved character<br>Player B: another player can't redo someone else's draft<br>Outsider: an outsider can't redo a draft |
 | `creation.spellBook.set` | simple | Player A: a player writes the spell book of their waiting character<br>Player A: a player writes the spell book of their draft<br>GM: the GM writes any spell book | Player A: a player can't write the spell book of their approved character (no First spells left to finish)<br>Player B: another player can't write someone else's spell book<br>Outsider: an outsider can't write a spell book |
+| `door.setState` | simple | GM: the GM can set a door's state | Player B: a player can't set a door's state |
 | `downtime.end` | simple | GM: the GM can end downtime | Player B: a player can't end downtime |
 | `downtime.start` | simple | GM: the GM can start downtime | Player A: a player can't start downtime |
 | `encounter.dismiss` | simple | GM: the GM can dismiss a waiting encounter | Player A: a player can't dismiss a waiting encounter |
@@ -81,11 +82,12 @@ Every change goes through one of these commands, which checks `can(user, command
 | `encounter.watch` | verbose | GM: the GM can say which watch was awake | Player A: a player can't say which watch was awake |
 | `event.undo` | simple | Player A: a player can undo their own change<br>GM: the GM can undo a player's change<br>Player A: a player can undo their own forced march<br>GM: the GM can undo a player's forced march | Player B: a player can't undo another player's change<br>Outsider: an outsider can't undo anything<br>Player B: a player can't undo another player's forced march |
 | `expedition.end` | simple | GM: the GM can end the expedition | Player B: a player can't end the expedition |
+| `expedition.endAt` | simple | GM: the GM can end the expedition at a place | Player A: a player can't end the expedition at a place<br>Outsider: an outsider can't end the expedition at a place |
 | `expedition.fullRest` | simple | GM: the GM can give the party a full rest | Player A: a player can't give the party a full rest |
 | `expedition.method` | simple | GM: the GM can change the exploration method | Player A: a player can't change the exploration method<br>Outsider: an outsider can't change the exploration method |
 | `expedition.safePaths` | simple | GM: the GM can lead the party out by safe paths | Player A: a player can't lead the party out by safe paths |
 | `expedition.safePlace` | verbose | GM: the GM can say whether the party ended somewhere safe | Player A: a player can't say whether the party ended somewhere safe |
-| `expedition.start` | simple | GM: the GM can start an expedition<br>GM: the GM can start an expedition at a place<br>GM: the GM can start an expedition at a place picked by id | Player A: a player can't start an expedition |
+| `expedition.start` | simple | GM: the GM can start an expedition<br>GM: the GM can start an expedition at a place<br>GM: the GM can start an expedition at a place picked by id | Player A: a player can't start an expedition<br>Player A: a player can't start an expedition taking only some characters |
 | `field.create` | simple | GM: the GM can add a character field | Player A: a player can't add a character field |
 | `field.delete` | simple | GM: the GM can delete a field nobody has filled in | Player A: a player can't delete a field |
 | `field.reorder` | verbose | GM: the GM can reorder the fields | Player A: a player can't reorder the fields |
@@ -198,6 +200,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `session.end` | simple | GM: the GM can end the session | Player A: a player can't end the session |
 | `session.setNumber` | simple | GM: the GM can set the session number | Player A: a player can't set the session number |
 | `session.start` | simple | GM: the GM can start a session | Player A: a player can't start a session |
+| `settlement.asynchronous` | simple | GM: the GM can switch Asynchronous on | Player A: a player can't switch Asynchronous on<br>Outsider: an outsider can't switch Asynchronous on |
 | `sheet.approveChange` | simple | GM: the GM approves a sheet change | Player A: a player can't approve their own sheet change |
 | `sheet.refuseChange` | simple | GM: the GM refuses a sheet change with a reason | Player B: a player can't refuse a sheet change |
 | `sheet.requestChange` | simple | Player A: a player asks the GM to change their own character's Max HP | Player B: a player can't ask for a change to someone else's character<br>GM: the GM doesn't ask: their own edit applies at once<br>Outsider: an outsider can't ask for a sheet change |
@@ -234,6 +237,10 @@ Every change goes through one of these commands, which checks `can(user, command
 | `travel.move` | simple | GM: the GM can move the party (Move…) | Player B: a player can't move the party |
 | `travel.setBudget` | verbose | GM: the GM can set the budget by hand | Player A: a player can't set the budget |
 | `travel.spendDay` | simple | GM: the GM can spend the day looking | Player A: a player can't spend the day looking |
+| `turn.setFamiliar` | simple | GM: the GM can mark the turn as familiar ground | Player A: a player can't mark the turn as familiar ground |
+| `turnAction.clear` | simple | Player A: a player can clear their own character’s action<br>GM: the GM can clear any character’s action | Player B: a player can't clear another player's character's action |
+| `turnAction.set` | simple | Player A: a player can choose their own character’s action for the turn<br>GM: the GM can set any character’s action for the turn | Player B: a player can't choose another player's character's action<br>Outsider: an outsider can't choose a character's action |
 | `way.open` | simple | GM: the GM can open a way that waits for an event | Player A: a player can't open a way<br>Outsider: an outsider can't open a way |
+| `way.reveal` | simple | GM: the GM can show players a hidden way | Player A: a player can't show a hidden way<br>Outsider: an outsider can't show a hidden way |
 | `weather.correct` | simple | GM: the GM can change today's weather | Player A: a player can't change today's weather |
 | `weather.enter` | simple | Player A: a player can enter the weather roll while players roll it<br>GM: the GM can enter the weather roll instead | Player A: a player can't enter the weather roll when the GM rolls it<br>Outsider: an outsider can't enter the weather roll |

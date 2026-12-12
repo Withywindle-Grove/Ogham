@@ -1,6 +1,7 @@
 // Database access-rule tests (`npm run test:db`): locally against the shared TEST project, with settings from
 // .env.test; on GitHub against a throwaway local Supabase, with settings from environment variables (which
-// win over .env.test). Never the main project. See docs/testing.md.
+// win over .env.test). On the PC, `npm run db:local` writes .env.test.local, which wins over .env.test, to use a
+// local Supabase instead (docs/testing.md, "A local test database"). Never the main project. See docs/testing.md.
 /// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from 'vite';
 

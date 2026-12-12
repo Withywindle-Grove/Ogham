@@ -30,7 +30,7 @@ import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { PinnedMark, PinnedName, WarningLine } from '../ui/parts.tsx';
+import { PinnedMark, PinnedName, StackedGroup, WarningLine } from '../ui/parts.tsx';
 import { ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemAction } from './ItemAction.tsx';
 import { usePlayerView } from './playerView.ts';
@@ -517,8 +517,9 @@ export function ItemRow({
     light && <ItemAction key="light" word={light.label} hidden={line.name} stacked={stack} onClick={() => (busy ? undefined : light.run())} />,
     verb && <ItemAction key="verb" word={verb} hidden={line.name} stacked={stack} onClick={() => void spendOne(verb)} />,
     modes && (attack || wield) && (
-      // The mode button (ah-3, ah-4; md-1): the pack's word, beside the action; it opens the mode sheet.
-      <ItemAction key="mode" word={MODE_BUTTON_WORDS[modes.modes.button]} hidden={`of ${line.name}`} stacked={stack} opensSheet onClick={() => setSheet('modes')} />
+      // The mode button (ah-3, ah-4; md-1): the pack's word, beside the action; it opens the mode sheet. On the weapon in
+      // hand's tile it takes Attack's shape, its icon at the left of its word (one shape on the tile; sitting C).
+      <ItemAction key="mode" word={MODE_BUTTON_WORDS[modes.modes.button]} hidden={`of ${line.name}`} stacked={stack} opensSheet beside={inHand} onClick={() => setSheet('modes')} />
     ),
     wield && (
       // Wield (ah-2): a pinned weapon not in hand; once in hand the row shows Attack.
@@ -526,7 +527,8 @@ export function ItemRow({
     ),
     attack && (
       // Attack (ah-1): until M6 wires the attack, it opens the Attack sheet; never disabled (a spent mode explains).
-      <ItemAction key="attack" word="Attack" hidden={`with ${line.name}`} stacked={stack} opensSheet onClick={onAttack} />
+      // On the weapon in hand's tile its icon stands at the left of its word (Francis, sitting C, 11 Dec 2026).
+      <ItemAction key="attack" word="Attack" hidden={`with ${line.name}`} stacked={stack} opensSheet beside={inHand} onClick={onAttack} />
     ),
   ].filter(Boolean);
 
@@ -536,8 +538,9 @@ export function ItemRow({
         <>
           <div className="weapon-in-hand__top">
             {main}
-            {/* The row's buttons at the right of the name: the place C6's stacked buttons go (frame P1). */}
-            <div className="weapon-in-hand__actions">{buttons}</div>
+            {/* The row's buttons at the right of the name: the place C6's stacked buttons go (frame P1). Two or more
+                share the widest one's width and height (the stacked button's Group variant; sb-2, "every one one size"). */}
+            <div className="weapon-in-hand__actions">{stack && buttons.length >= 2 ? <StackedGroup>{buttons}</StackedGroup> : buttons}</div>
           </div>
           <RollLines rolls={weaponRolls} />
         </>

@@ -1,1 +1,0 @@
-- 2026-12-11 — [ui] Player tab: the find card stays first in the right column, under the head band, as built — Francis, on a card, 11 Dec 2026 10:27 UTC, "Approved" 10:54 UTC (#900 ⚑ 1; LA-T4)

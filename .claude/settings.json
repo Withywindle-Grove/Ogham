@@ -34,7 +34,11 @@
       "PowerShell(npm run db:push *)",
       "PowerShell(npm run db:push)",
       "PowerShell(npm.cmd run db:push *)",
-      "PowerShell(npm.cmd run db:push)"
+      "PowerShell(npm.cmd run db:push)",
+      "Bash(npm run db:push:main *)",
+      "Bash(npm.cmd run db:push:main *)",
+      "PowerShell(npm run db:push:main *)",
+      "PowerShell(npm.cmd run db:push:main *)"
     ],
     "deny": [
       "Bash(npx supabase* db push*)",

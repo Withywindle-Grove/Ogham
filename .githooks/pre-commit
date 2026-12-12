@@ -14,6 +14,8 @@ node scripts/guard-fix-commit.mjs || { echo "Nothing was committed: see the fix-
 # Before the GIT_* variables are unset below: with `git commit -a` or `git commit <paths>`, GIT_INDEX_FILE names the
 # index being committed.
 CHECKED_TREE=$(node scripts/checked-tree.mjs start)
+# Set below only when this merge's tree already passed the full check; never taken from the environment.
+KNOWN_TREE=
 # The commit being merged, if this is a merge of one: MERGE_HEAD after a conflict; for a merge with no conflict git
 # has written no MERGE_HEAD yet, so it is read from GIT_REFLOG_ACTION (scripts/checked-tree.mjs).
 MERGED=$(node scripts/checked-tree.mjs merging)
@@ -22,6 +24,7 @@ if [ "$(node scripts/docs-only.mjs --staged)" = "docs" ]; then
   echo "Docs-only commit: running the docs check only (scripts/docs-only.mjs)."
   npm run docs:check || { echo "Nothing was committed: npm run docs:check failed. Fix what it names above, then commit again."; exit 1; }
 elif node scripts/checked-tree.mjs known; then
+  KNOWN_TREE=1
   echo "Full check skipped: this merge's tree is the merged tip's own, and that tip passed the full check on it (its Checked-tree trailer)."
   # These two read the remote branches as last fetched, not only the tree, so they run again (seconds; review of #1114).
   node scripts/migration-stamp-order.mjs && node scripts/migration-realtime-writes.mjs ||
@@ -38,10 +41,15 @@ fi
 #    5 of 15 runs). Fetch main before merging it in, or its newer commits count as a ticket's. It runs whether the full
 #    check ran or was skipped. Until 11 Dec 2026 it read MERGE_HEAD, which a merge with no conflict does not have yet,
 #    so it ran only after a conflict (found building the log words retro's change 1).
+#    A merge whose tree already passed the full check (the known tree above) repeats only the test files it changes,
+#    5 times, or none: the related run took 28 minutes on a one-word merge (dungeon turn retro, finding 3). Any merge
+#    that brings a new tree still repeats its related tests (the race guard).
 if [ -n "$MERGED" ] && [ "$(git symbolic-ref -q --short HEAD)" != "main" ] &&
   ! git merge-base --is-ancestor "$MERGED" origin/main 2>/dev/null; then
-  node scripts/test-repeat.mjs --related --staged ||
-    { echo "Nothing was committed: a related test failed in a repeated run (a race). Fix it, then merge again."; exit 1; }
+  if [ -n "$KNOWN_TREE" ]; then REPEAT="--staged"; else REPEAT="--related --staged"; fi
+  # shellcheck disable=SC2086 # two words on purpose
+  node scripts/test-repeat.mjs $REPEAT ||
+    { echo "Nothing was committed: a test failed in a repeated run (a race). Fix it, then merge again."; exit 1; }
 fi
 # 4. The checked tree, for commit-msg to write as a trailer (scripts/checked-tree.mjs).
 [ -n "$CHECKED_TREE" ] && node scripts/checked-tree.mjs record "$CHECKED_TREE"

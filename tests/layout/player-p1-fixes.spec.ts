@@ -105,7 +105,8 @@ test('the Pack tab’s row names are in the book’s bold, as page 08 draws them
   await page.getByRole('button', { name: /^Back to / }).first().click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
-  const knife = page.locator('.pack__item').filter({ hasText: /^Eel knife/ }).first();
+  // The shown tab's row (the Player tab stays drawn, hidden, with At hand's own: SB-5).
+  const knife = page.locator('.pack__item:visible').filter({ hasText: /^Eel knife/ }).first();
   const onPack = await nameWeight(knife);
   expect(onPack.bold).toBe('700');
   expect(onPack.weight).toBe(onPack.bold);

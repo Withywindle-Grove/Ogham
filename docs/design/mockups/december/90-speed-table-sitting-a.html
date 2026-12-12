@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 90, a reveal arrives on the players' screens (speed loop, sitting A, spd-4). Drawn 2026-12-12 on the real screen; approved 2026-12-12 by Francis.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on page 89. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-20:20px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .t1180 img { width:var(--device-tablet-w); }
+  .t1024 img { width:1024px; }
+  .p375 img { width:375px; }
+  .half img { width:580px; }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 90: a reveal arrives on the players' screens</h1>
+<div class="note">
+  <p><b>Ruling spd-4</b> (Francis, 2026-12-12, on a card): a reveal shows <b>in place</b>, where it belongs, with a <b>soft glow under half a second</b>. No toast.</p>
+  <p><b>Drawn on the real screen.</b> Each frame is the built players' Scene from the layout page (<code>?revealed=1</code>, the revealed card of page 44's EN5), with the glow added by a style override. Nothing else on the screen changes. Every name and word is invented (hard rule 2).</p>
+  <p><b>The glow.</b> The card arrives with the Selected fill and a Selected-edge ring and soft halo. Both fade to the card's own look over <b>450 ms</b>, easing out. It runs once, when the reveal first reaches this device. A card that was already there when the screen opened does not glow.</p>
+  <p><b>Reduced motion.</b> No fade: the card shows with the Selected fill and ring for 1 s, then they go at once.</p>
+  <p><b>Where it applies.</b> Every reveal that reaches a player: an encounter's words (this card), a place or a piece of a place shown, a map or handout, an item told. Each glows where it lands, in the same way. The GM's own screen does not glow: the GM made the change.</p>
+  <p><b>Speed.</b> The glow starts in the frame the change lands on the device (spd-2: another person's change in 0.5 s or less). It never delays the content: the words are readable from the first frame.</p>
+</div>
+
+<h2>90-1: the moment it lands, and 450 ms later (tablet held sideways, 1180, light)</h2>
+<div class="frame half" data-frame="90-1"><p class="cap">90-1 · light · 1180 · at 0 ms: the glow at its strongest</p><img src="png/90-1-reveal-glow-1180-light.png" alt="The players' Scene with the revealed encounter card glowing"></div>
+<div class="frame half" data-frame="90-1-after"><p class="cap">90-1-after · light · 1180 · at 450 ms: the card as built</p><img src="png/90-1-reveal-after-1180-light.png" alt="The same Scene after the glow has faded"></div>
+
+<h2>90-2: dark</h2>
+<div class="frame t1180" data-frame="90-2"><p class="cap">90-2 · dark · 1180 · at 0 ms</p><img src="png/90-2-reveal-glow-1180-dark.png" alt="The revealed card glowing, dark"></div>
+
+<h2>90-3: tablet upright and small tablets (1024, light)</h2>
+<div class="frame t1024" data-frame="90-3"><p class="cap">90-3 · light · 1024 · at 0 ms</p><img src="png/90-3-reveal-glow-1024-light.png" alt="The revealed card glowing at 1024"></div>
+
+<h2>90-P: phone (375, light)</h2>
+<div class="frame p375" data-frame="90-P"><p class="cap">90-P · light · 375 · at 0 ms</p><img src="png/90-P-reveal-glow-375-light.png" alt="The revealed card glowing on a phone"></div>
+
+<h2>Critique (impeccable critique, run before this page went to Francis)</h2>
+<table>
+  <tr><th>#</th><th>Finding</th><th>Proposed</th></tr>
+  <tr><td>1</td><td>The glow uses Selected and Selected-edge, the colours of "chosen". A reveal is "new", not "chosen", so the meaning is shared.</td><td>Keep Selected: it is warm, calm and already in the tokens. The fade makes it read as an arrival, not a choice. The other choice is Info (blue), which reads cold beside the app.</td></tr>
+  <tr><td>2</td><td>A picture cannot show motion; the frames show only the ends.</td><td>The 450 ms ease-out is written above; the build's layout check asserts the look at 0 ms and at 500 ms.</td></tr>
+  <tr><td>3</td><td>Two reveals in one second could glow at once and pull the eye twice.</td><td>Each glows once, where it lands. No queue and no sound. Accepted as calm enough.</td></tr>
+  <tr><td>4</td><td>Contrast at the strongest moment: Ink on Selected is 14.8 to 1 light and 11.5 to 1 dark. The ring, Selected-edge on Page, is 10.0 to 1 light and 6.4 to 1 dark.</td><td>No change.</td></tr>
+  <tr><td>5</td><td>The phone frame: the ring sits on the card's edge, inside the 16 px gutter; nothing overflows at 375.</td><td>No change (phone layouts are Claude's to approve; audited at 375).</td></tr>
+</table>
+</body>
+</html>
