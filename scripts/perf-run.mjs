@@ -1,19 +1,21 @@
 // The seven-device request counter (ticket #722; spec performance-store, Seam 3; pa-6). Run with `npm run perf:count`
 // against a local Supabase (the numbers pa-6 gates) or the test project (times reported only, pa-7, ruling B8); never
 // the main project. It builds an invented campaign (a GM and six players, hard rule 2), builds this copy of the app for
-// production pointed at that project and serves it (#739: what a player's device gets), opens seven browsers (the GM and three players on the Scene, two on the Player tab, one on
-// the Pack tab), then counts every request each sends: on the first open, on the GM's Next turn and on one player's
-// "move an item" (giving it). Then it times public.scene_for_players with the seven people calling at once (the stop
-// rule's measure, pa-5, #727, scripts/perf-read-time.mjs; reported, never gated). It prints the report
-// (scripts/perf-count.mjs), writes it and the raw records to --out, removes the campaign and its people, and fails
-// (exit 1) when the gate fails. Options: `--local` (read the
-// running local Supabase's address and keys from `npx supabase status`; otherwise the environment, or `.env.test`),
-// `--browser webkit` (Chromium by default), `--out <folder>` (test-results/perf/<time> by default).
+// production pointed at that project and serves it (#739: what a player's device gets), opens seven browsers (the GM
+// and three players on the Scene, two on the Player tab, one on the Pack tab), then counts every request each sends: on
+// the first open, on the GM's Next turn and on one player's "move an item" (giving it), each request waiting
+// REQUEST_DELAY_MS, and times each step to shown (spd-2, scripts/perf-shown.mjs). Then it times
+// public.scene_for_players with the seven people calling at once (the stop rule's measure, pa-5, #727,
+// scripts/perf-read-time.mjs; reported, never gated). It prints the report (scripts/perf-count.mjs), writes it and the
+// raw records to --out, removes the campaign and its people, and fails (exit 1) when the gate fails. Options: `--local`
+// (read the running local Supabase's address and keys from `npx supabase status`; otherwise the environment, or
+// `.env.test`), `--browser webkit` (Chromium by default), `--out <folder>` (test-results/perf/<time> by default).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { formatReport, gate, MOVED_SCREENS, sizes, tally, tapMs } from './perf-count.mjs';
+import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
+import { delayed, nav, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, startApp as serveApp } from './perf-app.mjs';
 import { timeRead } from './perf-read-time.mjs';
 
@@ -174,9 +176,10 @@ async function tearDown(world) {
 
 /**
  * One browser and seven separate contexts (each its own storage, as seven devices), each signed in as its person and
- * recording every request it sends: { device, url, method, start, end, bytes }.
+ * recording every request it sends: { device, url, method, start, end, bytes }. With `delayMs`, each counted request
+ * (a database REST call or rpc) waits that long before it is sent, so a chain of round trips shows as time (spd-2).
  */
-async function openDevices(kind, project, world) {
+async function openDevices(kind, project, world, { delayMs = 0 } = {}) {
   const playwright = await import('@playwright/test');
   const browser = await playwright[kind].launch();
   const records = [];
@@ -187,6 +190,7 @@ async function openDevices(kind, project, world) {
     const person = device.player === null ? world.people[0] : world.people[device.player + 1];
     // No service worker: its precaching would hold the quiet open, and a player's first visit has none yet either.
     const context = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block' });
+    if (delayMs > 0) await context.route('**/rest/v1/**', (route) => delayed(route, delayMs));
     await context.addInitScript(
       ([key, value]) => {
         if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, value);
@@ -231,9 +235,7 @@ async function openDevices(kind, project, world) {
   return { devices, records, quiet, snapshot, close: () => browser.close() };
 }
 
-const nav = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
-
-/** The run in the browsers: the first open, the GM's Next turn and the Pack player's give. Returns the phases' times. */
+/** The run in the browsers: the first open, the GM's Next turn, the Pack player's give, each screen opened again. */
 async function drive({ devices, quiet }, home) {
   const gm = devices.find((d) => d.id === 'gm').page;
   const packer = devices.find((d) => d.id === 'pack-1').page;
@@ -275,37 +277,47 @@ async function drive({ devices, quiet }, home) {
   await gm.getByRole('button', { name: 'Next turn' }).waitFor({ timeout: 30_000 });
   await quiet('the expedition starting');
 
+  // Next turn, timed (spd-2): on the GM's Scene from his tap, and on each players' Scene, which shows the turn.
   const turnAt = Date.now();
-  await gm.getByRole('button', { name: 'Next turn' }).click();
-  // The band's heading no longer names the place (la-15): "Dungeon, turn 2".
-  await gm.getByRole('heading', { name: /, turn 2$/ }).waitFor({ timeout: 30_000 });
+  const turnWatched = devices
+    .filter(({ screen }) => screen === 'gm-scene' || screen === 'players-scene')
+    .map(({ id, screen, page }) => ({ mark: turnTwo(page), step: { step: 'next-turn', words: 'Next turn', kind: id === 'gm' ? 'tap' : 'change', device: id, screen } }));
+  const shown = await timeTap(gm, () => gm.getByRole('button', { name: 'Next turn' }).click(), turnWatched);
+  await turnTwo(gm).waitFor({ timeout: 30_000 });
   await quiet('Next turn');
 
   const moveAt = Date.now();
   await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
   await packer.getByRole('button', { name: 'Give to…' }).click();
-  await packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` }).getByRole('button', { name: /^Give to / }).first().click();
-  await packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`)).waitFor({ timeout: 30_000 });
+  const gave = packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`));
+  const give = () => packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` }).getByRole('button', { name: /^Give to / }).first().click();
+  shown.push(...(await timeTap(packer, give, [{ mark: gave, step: { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' } }])));
+  await gave.first().waitFor({ timeout: 30_000 });
   await quiet('the move');
-  return { openAt, setupAt, turnAt, moveAt };
+  // Each screen opened again (spd-2), timed only: its requests are counted in no phase.
+  const reopenAt = Date.now();
+  shown.push(...(await timeReopens(devices, quiet)));
+  return { openAt, setupAt, turnAt, moveAt, reopenAt, shown };
 }
 
 /**
  * The result scripts/perf-count.mjs reads, from the records and the phases' times: the first open runs from each
- * device's own tap to the GM's set-up (not counted), Next turn from its tap to the move's, the move from its tap on.
+ * device's own tap to the GM's set-up (not counted), Next turn from its tap to the move's, the move from its tap to the
+ * screens opened again (not counted: they are timed only). `shown` carries the timed steps' measures (spd-2).
  */
-export function resultOf(records, { openAt, setupAt, turnAt, moveAt }) {
+export function resultOf(records, { openAt, setupAt, turnAt, moveAt, reopenAt = Infinity, shown = null }) {
   const ids = DEVICES.map((d) => d.id);
   const before = (end) => records.filter((r) => r.start < end);
   return {
+    shown,
     devices: DEVICES.map(({ id, screen }) => ({ id, screen })),
     phases: {
       open: tally(before(setupAt), { at: openAt, devices: ids }),
       turn: tally(before(moveAt), { at: turnAt, devices: ids }),
-      move: tally(records, { at: moveAt, devices: ids }),
+      move: tally(before(reopenAt), { at: moveAt, devices: ids }),
     },
     sizes: sizes(records),
-    tapMs: { turn: tapMs(before(moveAt), 'gm', turnAt), move: tapMs(records, 'pack-1', moveAt) },
+    tapMs: { turn: tapMs(before(moveAt), 'gm', turnAt), move: tapMs(before(reopenAt), 'pack-1', moveAt) },
   };
 }
 
@@ -334,7 +346,7 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
   try {
     const app = await steps.startApp(project);
     try {
-      const browsers = await steps.openDevices(args.browser, project, world);
+      const browsers = await steps.openDevices(args.browser, project, world, { delayMs: REQUEST_DELAY_MS });
       try {
         let times;
         try {
@@ -345,14 +357,15 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
         }
         // All quiet: the read function timed, seven callers at once (#727); never gated, so a failure is only said.
         const read = await steps.timeRead(project, world).catch((error) => ({ name: 'scene_for_players', rounds: [], error: error?.message ?? String(error) }));
-        const result = { ...resultOf(browsers.records, times), read };
+        // The speed budgets hold on a local database only: on the test project times are reported only (ruling B8).
+        const result = { ...resultOf(browsers.records, times), read, timeGated: project.local };
         const where = project.local ? 'a local Supabase' : 'the test project (times reported only, ruling B8)';
         const report = `Seven devices on ${where}, ${args.browser}.\n\n${formatReport(result, MOVED_SCREENS)}`;
         writeFileSync(join(out, 'report.md'), `${report}\n`);
         writeFileSync(join(out, 'records.json'), `${JSON.stringify({ times, records: browsers.records }, null, 1)}\n`);
         log(report);
         log(`\nWritten to ${out}`);
-        return { result, fails: gate(result, MOVED_SCREENS), out };
+        return { result, fails: allFails(result, MOVED_SCREENS), out };
       } finally {
         await browsers.close();
       }
