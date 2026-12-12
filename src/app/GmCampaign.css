@@ -6,9 +6,16 @@
   gap: var(--pad);
 }
 
-/* A tablet and a PC: the section starts the player's gap under the Menu bar (frame 89-D5; PR 1182 review, finding 5). */
+/* A tablet and a PC: the section starts the player's gap under the Menu bar (frame 89-D5; PR 1182 review, finding 5):
+   --space-5 upright, --space-6 from a landscape tablet up, as `.player--wide` (delta review, Important 1). */
 .gm--bar {
   gap: var(--space-5);
+}
+
+@media (min-width: 1024px) {
+  .gm--bar {
+    gap: var(--space-6);
+  }
 }
 
 /* The campaign's sigil, name and section list above the section, on a phone and a phone on its side (a tablet and a

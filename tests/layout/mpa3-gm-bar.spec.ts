@@ -91,14 +91,16 @@ for (const size of SIZES) {
         await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
       });
 
-      test('7. the section starts the player’s gap under the bar (89-D5)', async ({ page }) => {
+      test('7. the section starts the player’s gap under the bar (frame 89-D5, about 33 px at 1180)', async ({ page }) => {
         await open(page);
         const under = (await bar(page).boundingBox())!;
         const main = (await page.locator('.gm__main').boundingBox())!;
         const gap = main.y - (under.y + under.height);
-        // --space-5 (24 px), the Player screen's gap under its bar; never the phone's tighter --pad (12 px).
-        expect(gap).toBeGreaterThanOrEqual(23.5);
-        expect(gap).toBeLessThanOrEqual(24.5);
+        // The Player screen's gap under its bar: --space-5 (24 px) upright, --space-6 (32 px) from a landscape tablet
+        // up (`.player--wide`); never the phone's tighter --pad (12 px). PR 1182 delta review, Important 1.
+        const want = size.width >= 1024 ? 32 : 24;
+        expect(gap).toBeGreaterThanOrEqual(want - 0.5);
+        expect(gap).toBeLessThanOrEqual(want + 0.5);
       });
 
       test('3. Notices names what waits and opens Players', async ({ page }) => {

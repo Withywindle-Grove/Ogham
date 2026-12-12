@@ -39,6 +39,9 @@ async function openDepart(page: Page, methods: number) {
 async function boxes(page: Page, methods: number) {
   const how = page.getByRole('dialog', { name: /Depart$/ }).getByRole('group', { name: 'Exploration method' });
   await expect(how).toHaveClass(/button-row--grid/);
+  // The plain fallbacks also draw 3 (Dungeon, Wilderness, Point to point), so the count alone does not say the rules set
+  // has come: wait for "Market town", a way only the quay's rules set gives (`readExploration`; PR 1182 delta review).
+  await expect(how.getByRole('button', { name: 'Market town' })).toBeVisible();
   const buttons = how.getByRole('button');
   await expect(buttons).toHaveCount(methods);
   return Promise.all((await buttons.all()).map(async (b) => (await b.boundingBox())!));

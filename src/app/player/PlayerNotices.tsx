@@ -188,7 +188,8 @@ export function PlayerNotices({
   useEffect(() => {
     onCount?.(all.length);
   }, [onCount, all.length]);
-  useEffect(() => (onCount ? () => onCount(0) : undefined), [onCount]);
+  // No reset when this goes away: the kept Player tab lets it go on a turned tablet, and the bar keeps the last count
+  // until Player opens again (PR 1182 delta review, nit).
   if (bar) {
     return (
       <>
