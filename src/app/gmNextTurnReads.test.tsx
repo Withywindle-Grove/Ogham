@@ -92,8 +92,9 @@ function countReads() {
   return (name: string) => names.filter((n) => n === name).length;
 }
 
-// Reads of the Scene's own effects, each sent once per reload of the Scene (SceneTime.tsx).
-const SCENE_READS = ['reminders', 'character_lights', 'character_rests', 'camps', 'travel_groups', 'check_reveals'];
+// Reads of the Scene's own effects, each sent once per reload of the Scene (SceneTime.tsx). The reveals left this list
+// for the GM's Scene's one read (ST3b, #1202; gmSceneReads.test.tsx counts that read).
+const SCENE_READS = ['reminders', 'character_lights', 'character_rests', 'camps', 'travel_groups'];
 
 /** The GM's Scene open on an expedition, its first reads done, with its channels as the real database's. */
 async function gmScene() {

@@ -39,7 +39,7 @@ import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
 import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
-import { askRequests, escapePromptOf, loadRequests } from '../modules/requests/requests.ts';
+import { askRequests, escapePromptOf } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
 import { METHOD_WORDS } from '../core/moveWords.ts';
@@ -74,8 +74,8 @@ import {
 } from '../modules/expedition/reminderPlay.ts';
 import { campaignDay, expeditionDay, minuteOfDay, sceneReading } from '../modules/expedition/sceneReading.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
-import { loadTablePins, pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
-import { hitQueuesEncounter, setEncounterWatch, loadMetEncounters, loadWaitingEncounters, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
+import { hitQueuesEncounter, setEncounterWatch, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import { dismissCheck as dismissEncounterCheck, loadUndoneDismissals } from '../modules/expedition/encounterSteps.ts';
 import { sceneCandidatesOf, whichTables } from '../modules/expedition/tableList.ts';
 import { recharge } from '../modules/inventory/charges.ts';
@@ -148,7 +148,7 @@ import { ACTIVE_NIGHT, afterFlip, flipToastWords, OUT_DAY, runsNow, switchesLine
 import { statusWordsOf } from './Statuses.tsx';
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
-import { clockMovedOf } from '../modules/expedition/sceneForGm.ts';
+import { clockMovedOf, type GmCard } from '../modules/expedition/sceneForGm.ts';
 import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, ranOutLine, setTime as correctTime, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -173,7 +173,7 @@ import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { loadLastShownPlaces, loadPackPlaceEntry, loadPackPlaces, loadRecentPlaceRows, loadRegionNow, type Place } from '../modules/expedition/placePlay.ts';
 import { loadLastPlaces } from '../modules/expedition/townPlaces.ts';
-import { blocksOfRead, chainAfterRead, loadPlayersCheck, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
+import { blocksOfRead, chainAfterRead, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
 import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
@@ -279,6 +279,8 @@ export function SceneTime({
   // A command of this Scene's own that answered (each raise of `version`, below) reads the slice at once, as the
   // Scene's own reads did; the tick that follows reads nothing more once this read holds it (campaignStore.ts, request).
   const retryGmScene = fromGm.retry;
+  // The card, the checks and the encounter read from the same slice (ST3b, #1202); null until its first answer.
+  const gmCard = gmValue?.card ?? null;
   // The GM's place page holds the screen's accent (Move on): the main advance is then plain (5b).
   const accentHeld = useAccentHeld();
   const waitingAccent = useWaitingAccentItem();
@@ -424,11 +426,13 @@ export function SceneTime({
   // (SB-2).
   const [dismissedHere, setDismissedHere] = useSticky<Record<string, CardLine>>(sticky('dismissed'), {});
   // A dismissal undone (the toast's Undo or the log's, SB-2): its line comes back on this device's card, once.
+  // On the GM's Scene's slice (ST3b, #1202), its undone dismissals; else their own read.
+  const undoneOnSlice = gmOnStore ? (gmCard?.undoneDismissals ?? null) : undefined;
   useEffect(() => {
     const ids = Object.keys(dismissedHere);
-    if (ids.length === 0) return;
+    if (ids.length === 0 || undoneOnSlice === null) return;
     let live = true;
-    void loadUndoneDismissals(db, ids).then((undone) => {
+    void (undoneOnSlice ? Promise.resolve(undoneOnSlice.filter((id) => ids.includes(id))) : loadUndoneDismissals(db, ids)).then((undone) => {
       if (!live || !undone || undone.length === 0) return;
       const back = undone.map((id) => dismissedHere[id]).filter((l): l is CardLine => !!l);
       setDismissedHere((was) => Object.fromEntries(Object.entries(was).filter(([id]) => !undone.includes(id))));
@@ -437,7 +441,7 @@ export function SceneTime({
     return () => {
       live = false;
     };
-  }, [db, dismissedHere, setDismissedHere, setCard, version, logVersion]);
+  }, [db, dismissedHere, setDismissedHere, setCard, undoneOnSlice, version, logVersion]);
 
   const [cardTitle, setCardTitle] = useSticky<string | null>(sticky('cardTitle'), null);
   const [lastFresh, setLastFresh] = useSticky<CardLine[]>(sticky('lastFresh'), []);
@@ -561,23 +565,53 @@ export function SceneTime({
   const clockMoved = gm && !compact && sceneClock && settings && gmValue ? clockMovedOf(sceneClock.seconds, campaignUnits(settings, setting?.rulesSets ?? []), gmValue.clockMoves) : null;
   // The place's own check standing in (dec-7 piece 3), the GM's: on the Scene and in the compact strip alike, so an
   // advance from either sets the mode's encounter checks aside there (review of a5e54923).
+  const placeReadAnswered = useCallback((read: { chain: ChainEntry[]; switches: RuleSwitch[] } | null | 'unread', trip: string | null) => {
+    // A failed read keeps the strip's last good chain (S7), so a blip doesn't swap the place's steps for the mode's.
+    setPlaceChain((last) => chainAfterRead(last, read));
+    setPlaceRead(trip ? { expedition: trip, ok: read !== 'unread' } : null);
+    const found = read === 'unread' ? null : read;
+    setPlaceCheckRead(found ? { chain: found.chain, switches: found.switches } : null);
+    // The band's session line names the region the party is in, where the pack's places say it (S1).
+    setRegionName(regionOfChain(found?.chain ?? null));
+  }, []);
+  // The compact strip keeps its own read.
   useEffect(() => {
-    if (!gm) return;
+    if (!gm || gmOnStore) return;
     let current = true;
-    void (expeditionId ? readPlaceRulesNow(db, campaign.id, expeditionId) : Promise.resolve(null)).then((read) => {
-      if (!current) return;
-      // A failed read keeps the strip's last good chain (S7), so a blip doesn't swap the place's steps for the mode's.
-      setPlaceChain((last) => chainAfterRead(last, read));
-      setPlaceRead(expeditionId ? { expedition: expeditionId, ok: read !== 'unread' } : null);
-      const found = read === 'unread' ? null : read;
-      setPlaceCheckRead(found ? { chain: found.chain, switches: found.switches } : null);
-      // The band's session line names the region the party is in, where the pack's places say it (S1).
-      setRegionName(regionOfChain(found?.chain ?? null));
-    });
+    void (expeditionId ? readPlaceRulesNow(db, campaign.id, expeditionId) : Promise.resolve(null)).then((read) => current && placeReadAnswered(read, expeditionId));
     return () => {
       current = false;
     };
-  }, [db, gm, campaign.id, expeditionId, logVersion, version]);
+  }, [db, gm, gmOnStore, campaign.id, expeditionId, placeReadAnswered, logVersion, version]);
+  // On the GM's Scene's slice (ST3b, #1202): where the first group stands and the switches come from the slice; the
+  // place's chain stays a read of the setting rules (pa-9), made again only when the place changes or the setting rules
+  // are read afresh (a pack's change), not on every change.
+  const placeHere = gmCard?.placeHere ?? null;
+  const placeEntry = expeditionId && placeHere?.expeditionId === expeditionId ? placeHere.entry : null;
+  const placePack = placeEntry?.packId ?? null;
+  const placePackEntry = placeEntry?.entryId ?? null;
+  const placeKey = placePack && placePackEntry ? `${placePack}/${placePackEntry}` : null;
+  const [gmChain, setGmChain] = useState<{ key: string; chain: ChainEntry[] | null } | null>(null);
+  // A chain that could not be read is read again on this Scene's next command or tap that asks (Make camp's, B18).
+  const chainRetry = gmChain?.key === placeKey && gmChain.chain === null ? version : 0;
+  useEffect(() => {
+    if (!gmOnStore || !placePack || !placePackEntry) return;
+    let current = true;
+    void loadPlaceChain(db, placePack, placePackEntry).then((chain) => current && setGmChain({ key: `${placePack}/${placePackEntry}`, chain }));
+    return () => {
+      current = false;
+    };
+  }, [db, gmOnStore, placePack, placePackEntry, setting, chainRetry]);
+  const gmChainNow = gmChain && gmChain.key === placeKey ? gmChain.chain : undefined;
+  // Set while rendering, as React's docs adjust state when other state changes (no effect): each new answer, expedition
+  // or chain is applied once. The chain of this place not read yet: the last answer stands until it is.
+  const ruleSwitchesNow = gmCard?.ruleSwitches ?? null;
+  const [placeSeen, setPlaceSeen] = useState<{ switches: RuleSwitch[]; trip: string | null; key: string | null; chain: ChainEntry[] | null | undefined } | null>(null);
+  if (gmOnStore && ruleSwitchesNow && (placeSeen?.switches !== ruleSwitchesNow || placeSeen.trip !== expeditionId || placeSeen.key !== placeKey || placeSeen.chain !== gmChainNow)) {
+    setPlaceSeen({ switches: ruleSwitchesNow, trip: expeditionId, key: placeKey, chain: gmChainNow });
+    if (!expeditionId || !placeKey) placeReadAnswered(null, expeditionId);
+    else if (gmChainNow !== undefined) placeReadAnswered(gmChainNow ? { chain: gmChainNow, switches: ruleSwitchesNow } : 'unread', expeditionId);
+  }
   useEffect(() => {
     if (gm || compact || !expeditionId || onStore) return;
     let current = true;
@@ -639,14 +673,7 @@ export function SceneTime({
     };
   }, [db, gm, compact, campaign.id, expeditionId, pointToPointNow, logVersion, version]);
   const unitHeld = gm && !compact && pointToPointNow && !(unitRead?.expeditionId === expeditionId && unitRead.logVersion === logVersion && unitRead.version === version);
-  useEffect(() => {
-    if (!gm || compact || !expeditionId) return;
-    let current = true;
-    void loadRequests(db, campaign.id).then((found) => current && setAskedRolls((found ?? []).some((r) => r.kind === 'escapeRoll' && r.expeditionId === expeditionId)));
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, expeditionId, logVersion, version]);
+  // Whether an escape roll is asked: from the GM's Scene's slice (ST3b, #1202), below.
   // C5's "N waiting, Players ›" line went with the band (st-1, plan dec-9-the-whole-scene S1): the Players tab says it.
   // The top-row Procedure button went at the M5 gate (B5, B14): the procedure opens from the strip's mode and turn.
   useEffect(() => () => onTopActions?.(null), [onTopActions]);
@@ -700,43 +727,32 @@ export function SceneTime({
       current = false;
     };
   }, [db, gm, idle, campaign.id, logVersion, version]);
-  useEffect(() => {
-    if (!gm || compact) return;
-    let current = true;
-    void loadTablePins(db, campaign.id).then((found) => current && setPins(found));
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, logVersion, version]);
+  // The pins: from the GM's Scene's slice (ST3b, #1202), below.
   // Encounter waiting (M5b step 2, D11): the cards queued by hits on this expedition, newest first (the GM's alone).
   const [waiting, setWaiting] = useState<EncounterCard[] | null>([]);
   // The cards made at a place (EN5, encounter.meet), drawn after the hits' cards.
   const [metCards, setMetCards] = useState<MetCard[] | null>([]);
-  useEffect(() => {
-    if (!gm || compact || !expeditionId) return;
-    let current = true;
-    void Promise.all([loadWaitingEncounters(db, campaign.id, expeditionId), loadMetEncounters(db, campaign.id, expeditionId)]).then(([found, atPlaces]) => {
-      if (!current) return;
-      setWaiting(found);
-      setMetCards(atPlaces);
-      setWaitingRead({ expedition: expeditionId, ok: found !== null });
-    });
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, expeditionId, logVersion, version]);
+  // The cards: from the GM's Scene's slice (ST3b, #1202), below.
   // The reveals that stand (sf-4, A1's check_reveals, the GM's alone): which encounter card's "Reveal…" is the pressed
   // "Revealed", and the words its line quotes. Matched to a card by its hit, so a reveal from another expedition is
   // never one of this expedition's cards.
   const [reveals, setReveals] = useState<CheckReveal[]>([]);
-  useEffect(() => {
-    if (!gm || compact || !expeditionId) return;
-    let current = true;
-    void loadCheckReveals(db, campaign.id).then((found) => current && found && setReveals(found));
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, expeditionId, logVersion, version]);
+  // The card's parts from the GM's Scene's slice (ST3b, #1202): the pins, and during an expedition whether an escape roll
+  // is asked, the cards waiting on it (the expedition under way, the one the band shows) and the reveals that stand. Set
+  // while rendering, as React's docs adjust state when other state changes (no effect): each answer, and each change of
+  // expedition, is applied once; a tap here sets them at once meanwhile, as before.
+  const [cardSeen, setCardSeen] = useState<{ card: GmCard; trip: string | null } | null>(null);
+  if (gm && !compact && gmCard && (cardSeen?.card !== gmCard || cardSeen.trip !== expeditionId)) {
+    setCardSeen({ card: gmCard, trip: expeditionId });
+    setPins(gmCard.tablePins);
+    if (expeditionId) {
+      setAskedRolls(gmCard.requests.some((r) => r.kind === 'escapeRoll' && r.expeditionId === expeditionId));
+      setWaiting(gmCard.waiting.filter((c) => c.encounter.expeditionId === expeditionId));
+      setMetCards(gmCard.met.filter((c) => c.encounter.expeditionId === expeditionId));
+      setWaitingRead({ expedition: expeditionId, ok: true });
+      setReveals(gmCard.checkReveals);
+    }
+  }
   const revealOf = (card: EncounterCard): CheckReveal | null => reveals.find((r) => r.checkResultId === card.hit.id && !r.takenBack) ?? null;
   // Camp (M5b step 4, D20): the camps Next day hasn't applied yet; it applies them with the move (the GM's). With the
   // travel rows they also say which groups forced the march today and are in camp tonight: their rest is due in camp's

@@ -2,12 +2,18 @@
 // under the GM's own rights, with the campaign's tick. Its rows are turned by the same pure readers the Scene's own
 // reads use (one copy of each), once per answer. The screen reads it through `useGmScene` (src/app/useCampaignStore.ts).
 //
-// This ticket moves the band and the clock: the scene (loadScene), the town switches (loadTownSwitches) and the
-// clock-moved facts (clockHasMoved). The answer's other parts are kept as sent (`parts`), for #1202 and #1203 to turn.
+// #1200 moved the band and the clock: the scene (loadScene), the town switches (loadTownSwitches) and the clock-moved
+// facts (clockHasMoved). #1202 moves the card, the checks and the encounter (`card`). The answer's other parts are kept
+// as sent (`parts`), for #1203 to turn.
 // Outside the store, each on its own path (pa-9): the campaign's settings and the setting rules.
 import type { Db } from '../../core/supabase.ts';
+import { toRequest, type Request } from '../requests/requests.ts';
 import type { TimeUnits } from './clock.ts';
+import { encounterCardsOf, metCardsOf, type EncounterCard, type MetCard } from './encounterPlay.ts';
+import { toRuleSwitch, type RuleSwitch } from './placeRules.ts';
 import { readScene, type SceneState } from './play.ts';
+import { toCheckReveal, type CheckReveal } from './reminderPlay.ts';
+import { toTablePin, type TablePin } from './tablePins.ts';
 import type { TownSwitches } from './townSwitches.ts';
 
 /** clockHasMoved's two database facts: an expedition started and not undone; a move of the clock not undone. */
@@ -24,11 +30,65 @@ export interface GmScene {
   switches: TownSwitches;
   /** clockHasMoved's database facts. */
   clockMoves: ClockMoves;
-  /** Every part as sent, for the effects that move later (#1202, #1203). */
+  /** The card, the checks and the encounter (ST3b, #1202). */
+  card: GmCard;
+  /** Every part as sent, for the effects that move later (#1203). */
   parts: Record<string, unknown>;
 }
 
+/** Where the first group stands in an expedition: its place's pack entry (readPlaceRulesNow's first two reads). */
+export interface PlaceHere {
+  expeditionId: string;
+  /** Null when the group stands at no place, or at one that is not a pack's. */
+  entry: { packId: string; entryId: string } | null;
+}
+
+/** The parts of the card, the checks and the encounter, each turned as its own loader turns its rows (ST3b, #1202). */
+export interface GmCard {
+  /** loadUndoneDismissals: every dismissal undone (the device keeps those it made). */
+  undoneDismissals: string[];
+  /** readPlaceRulesNow: where the first group of the newest expedition stands; null when there is none. */
+  placeHere: PlaceHere | null;
+  /** readPlaceRulesNow's loadRuleSwitches: the GM's switches, newest first. */
+  ruleSwitches: RuleSwitch[];
+  /** loadRequests: the requests, newest first. */
+  requests: Request[];
+  /** loadTablePins: the tables pinned now. */
+  tablePins: TablePin[];
+  /** loadWaitingEncounters: the hits' cards waiting on the expedition under way, newest first. */
+  waiting: EncounterCard[];
+  /** loadMetEncounters: the cards made at a place waiting on it, newest first. */
+  met: MetCard[];
+  /** loadCheckReveals: the reveals that stand, newest first. */
+  checkReveals: CheckReveal[];
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const rowsOf = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isObject) : []);
+
+/** The first group's place, as readPlaceRulesNow picks it: the visits ordered by group, each group's newest first. */
+function placeHereOf(visits: readonly Record<string, unknown>[], places: readonly Record<string, unknown>[]): PlaceHere | null {
+  const first = [...visits].sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(b.created_at).localeCompare(String(a.created_at)))[0];
+  if (!first || typeof first.expedition_id !== 'string') return null;
+  const place = typeof first.place_id === 'string' ? places.find((p) => p.id === first.place_id) : undefined;
+  const entry = place && place.pack_id && place.pack_entry_id ? { packId: String(place.pack_id), entryId: String(place.pack_entry_id) } : null;
+  return { expeditionId: first.expedition_id, entry };
+}
+
+/** The card's parts of the answer, turned once per answer. Pure. */
+export function gmCardOf(parts: Record<string, unknown>): GmCard {
+  const waitingRows = rowsOf(parts.waiting_encounters);
+  return {
+    undoneDismissals: Array.isArray(parts.undone_dismissals) ? parts.undone_dismissals.map(String) : [],
+    placeHere: placeHereOf(rowsOf(parts.group_places), rowsOf(parts.places_here)),
+    ruleSwitches: rowsOf(parts.rule_switches).map(toRuleSwitch),
+    requests: rowsOf(parts.requests).map(toRequest),
+    tablePins: rowsOf(parts.table_pins).map(toTablePin),
+    waiting: encounterCardsOf(waitingRows, rowsOf(parts.encounter_hits)),
+    met: metCardsOf(waitingRows, rowsOf(parts.met_places)),
+    checkReveals: rowsOf(parts.check_reveals).map(toCheckReveal),
+  };
+}
 
 /** The answer of public.scene_for_gm turned into the GM's Scene. Pure. */
 export function gmSceneOf(answer: { parts?: unknown; campaign?: unknown }): GmScene {
@@ -40,6 +100,7 @@ export function gmSceneOf(answer: { parts?: unknown; campaign?: unknown }): GmSc
     scene: readScene({ clock: time.clock, session: time.session, expedition: time.expedition, campaign, latest: time.latest_session, lastTrip: time.last_expedition }),
     switches: { outDay: campaign.out_day === true, activeNight: campaign.active_night === true },
     clockMoves: { expedition: moves.expedition === true, move: moves.move === true },
+    card: gmCardOf(parts),
     parts,
   };
 }

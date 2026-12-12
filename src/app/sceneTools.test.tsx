@@ -37,44 +37,31 @@ vi.mock('../modules/expedition/dungeonWayOut.ts', async (importOriginal) => {
   };
 });
 
-// The Scene's two reads behind Make camp (B18's review): where the party is, and what waits. Each answers as the
-// stand-in database does ('real'), never answers ('pending': still reading), or fails ('fails'). `landed` counts the
-// real answers, so a test can tap once, after both have come.
+// The Scene's two reads behind Make camp (B18's review): where the party is, and what waits. Since ST3b (#1202) what
+// waits, and which place the party is at, come in the GM's Scene's one read, with the band itself; the place's chain
+// is still its own read of the pack (pa-9). That read answers as the stand-in database does ('real'), never answers
+// ('pending': still reading), or fails ('fails'). `landed` counts its real answers, and `asked` whether the test put
+// the party at a place (only then is the chain read), so a test can tap once, after it has come.
 type ReadNow = 'real' | 'pending' | 'fails';
-const placeRead = { now: 'real' as ReadNow, landed: 0 };
-const waitingRead = { now: 'real' as ReadNow, landed: 0 };
+const placeRead = { now: 'real' as ReadNow, landed: 0, asked: false };
 vi.mock('../modules/expedition/placeRules.ts', async (importOriginal) => {
   const real = await importOriginal<typeof import('../modules/expedition/placeRules.ts')>();
   return {
     ...real,
-    readPlaceRulesNow: (...args: Parameters<typeof real.readPlaceRulesNow>) => {
+    loadPlaceChain: (...args: Parameters<typeof real.loadPlaceChain>) => {
       if (placeRead.now === 'pending') return new Promise<never>(() => undefined);
-      if (placeRead.now === 'fails') return Promise.resolve('unread' as const);
-      return real.readPlaceRulesNow(...args).then((read) => {
+      if (placeRead.now === 'fails') return Promise.resolve(null);
+      return real.loadPlaceChain(...args).then((read) => {
         placeRead.landed += 1;
         return read;
       });
     },
   };
 });
-vi.mock('../modules/expedition/encounterPlay.ts', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../modules/expedition/encounterPlay.ts')>();
-  return {
-    ...real,
-    loadWaitingEncounters: (...args: Parameters<typeof real.loadWaitingEncounters>) => {
-      if (waitingRead.now === 'pending') return new Promise<never>(() => undefined);
-      if (waitingRead.now === 'fails') return Promise.resolve(null);
-      return real.loadWaitingEncounters(...args).then((found) => {
-        waitingRead.landed += 1;
-        return found;
-      });
-    },
-  };
-});
 
-/** Both reads behind Make camp have landed, and the Scene has taken them in: one tap is then a fair tap. */
+/** The reads behind Make camp have landed, and the Scene has taken them in: one tap is then a fair tap. */
 async function campReadsLanded() {
-  await waitFor(() => expect(placeRead.landed > 0 && waitingRead.landed > 0).toBe(true));
+  await waitFor(() => expect(!placeRead.asked || placeRead.landed > 0).toBe(true));
   await act(async () => {
     await Promise.resolve();
   });
@@ -85,8 +72,7 @@ let world: FakeWorld;
 beforeEach(() => {
   placeRead.now = 'real';
   placeRead.landed = 0;
-  waitingRead.now = 'real';
-  waitingRead.landed = 0;
+  placeRead.asked = false;
   world = createFakeDb();
   forgetFileLinks();
   forgetCampaignSetting();
@@ -167,6 +153,7 @@ function partyAt(gm: string, campaign: string, entryId: 'the-jetty' | 'the-wreck
     players_name: '', region_id: null, terrain_id: null, safety: null, town: {}, created_at: '2026-11-18T00:00:00Z', updated_at: '2026-11-18T00:00:00Z',
   });
   world.tables.group_places.push({ id: 'visit-here', campaign_id: campaign, expedition_id: expedition, group_number: 1, place_id: 'place-here', shown: true, created_at: '2026-11-18T00:00:00Z', undone: false, moved_on: false });
+  placeRead.asked = true;
 }
 
 async function openGm(gm: string) {
@@ -348,15 +335,15 @@ describe("the band's icon buttons (S2)", () => {
     expect(world.tables.camps).toHaveLength(0);
   });
 
-  // Purpose (B18's review): the same while what waits is still being read: an encounter may be waiting unseen.
-  it('while what waits is still being read, the tent says so and makes no camp', async () => {
+  // Purpose (B18's review; ST3b, #1202): what waits comes in the same read as the band, so it is never still being read
+  // once the tent shows: the first tap knows an encounter waits, and makes no camp.
+  it('knows what waits from the first tap, and makes no camp while an encounter waits', async () => {
     const t = table();
     await underWay(t.gm, t.campaign);
     encounterWaits(t.gm, t.campaign);
-    waitingRead.now = 'pending';
     const user = await openGm(t.gm);
     await user.click(await screen.findByRole('button', { name: 'Make camp' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Make camp' })).getByText('Still reading what is waiting here. Try again in a moment.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Make camp' })).getByText('An encounter is waiting. Start it or dismiss it under Waiting for you, then make camp.')).toBeTruthy();
     expect(world.tables.camps).toHaveLength(0);
   });
 
@@ -382,20 +369,6 @@ describe("the band's icon buttons (S2)", () => {
     await campReadsLanded();
     await user.click(tent);
     expect(within(await screen.findByRole('dialog', { name: 'Make camp' })).getByText('The adventure pack says there is no camp at The Wreck. Move on, then make camp.')).toBeTruthy();
-    expect(world.tables.camps).toHaveLength(0);
-  });
-
-  // Purpose (B18's review): when what waits could not be read, the tent says so and makes no camp: a failed read
-  // never counts as "no encounter waits".
-  it('when what waits could not be read, the tent says so and makes no camp', async () => {
-    const t = table();
-    await underWay(t.gm, t.campaign);
-    encounterWaits(t.gm, t.campaign);
-    waitingRead.now = 'fails';
-    const user = await openGm(t.gm);
-    await user.click(await screen.findByRole('button', { name: 'Make camp' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Make camp' })).getByText("Couldn't read what is waiting here. Check your connection and try again.")).toBeTruthy();
-    expect(screen.queryByText('Camp made')).toBeNull();
     expect(world.tables.camps).toHaveLength(0);
   });
 
