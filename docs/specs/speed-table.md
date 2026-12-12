@@ -6,8 +6,8 @@ rulings: docs/design/rulings/speed-table-a-2026-12-12.md (spd-0 to spd-5). Earli
 intents: docs/intents/speed-table-2026-12-12.md; findings and measures in grimoire-notes scratch/speed-next/plan-2026-12-12.md and scratch/speed-check/report-2026-12-12.md
 mockups: december/90-speed-table-sitting-a.html, approved 2026-12-12 (Francis the tablet and PC, "Approved"; Claude the phone); december/71-perf-states-sitting-a.html, approved 2026-12-06 (every slow, refused, waiting and emptied state)
 depends on: the GM's doubled reads fix (stage 0a, its own thread and ticket, outside this spec) before ST3's counts are set; #886 (device copy DC2) stands alone
-order: ST1 #1198 after #1194 (the doubled reads fix); ST2 #1199 now; ST3a #1200 now (migration, Home One); ST3b #1202 after #1200; ST3c #1203 after #1202 (same file); ST4 #1204 after #1202; ST5 #1201 now; ST6 #1205 after #1203 (spd-5; migration, Home One)
-migrations: ST3a #1200 (the GM's Scene read function) and ST6 #1205 (the push trigger and the channel policies); ST2 only if its ticket finds one is needed. Each runs on Home One, never in a cloud thread
+order: ST1 #1198 after #1194 (the doubled reads fix); ST2 #1199 now (migration, Home One); ST3a #1200 now (migration, Home One); ST3b #1202 after #1200; ST3c #1203 after #1202 (same file); ST4 #1204 after #1202; ST5 #1201 now; ST6 #1205 after #1203 (spd-5; migration, Home One)
+migrations: ST2 #1199 (the rules read and the seen stamp), ST3a #1200 (the GM's Scene read function) and ST6 #1205 (the push trigger and the channel policies). Each runs on Home One, never in a cloud thread
 ---
 
 # Spec: fast at the table
@@ -23,7 +23,7 @@ The device holds the campaign (spd-0), built in stages that each merge alone:
 - **The GM's Scene opens from one read** (ST3) and reads one snapshot after a change, not about 25 parts. The burst that slows the players goes.
 - **Encounter taps and reveals show at once** on the GM's screen (ST4, spd-3), as HP, items, coin and Next turn already do. A refused tap goes back with page 71's states.
 - **A reveal arrives in place with a soft glow** on the players' screens (ST5, spd-4, page 90): the Selected fill and ring fade over 450 ms, once. No toast.
-- **An item told keeps the players' kept setting rules** (ST2): the device reads only what changed.
+- **A found item no longer makes every device download every pack** (ST2, spd-6), and it shows in players' item lists at once.
 - **A change is pushed with its content** (ST6, spd-1, spd-5): first as a trial on one reveal. The database sends each person's device, on its own private channel, the changed rows that person may see. No device reads its screen again for it.
 - **Speed budgets fail a build** (ST1, spd-2): a tap in 0.1 s, another person's change in 0.5 s, an open after the first in 0.3 s.
 
@@ -43,7 +43,7 @@ The bigger database is held until the other changes are made. The game of Sunday
 9. As a player, I want no toast for a reveal, so that my eyes go back to the table.
 10. As a player with reduced motion set, I want the reveal marked without motion, so that it does not bother me.
 11. As a player, I want a card that was there when I opened the screen not to glow, so that only news draws my eye.
-12. As a player, I want an item the GM tells me about to show without my rules being read again, so that my screen does not stall.
+12. As a player, I want an item the party finds to show in my item lists at once, without every pack being downloaded again, so that my screen does not stall.
 13. As a GM, I want my own screen not to glow for my own reveal, so that my screen stays calm.
 14. As anyone at the table, I want every device to stay fast when all seven are in play, so that more players do not mean a slower game.
 
@@ -100,11 +100,12 @@ The bigger database is held until the other changes are made. The game of Sunday
 - The GM's device joins the request count gate at its measured figure (after stage 0a).
 - Technical; no visible change; no migration.
 
-### ST2: an item told keeps the kept setting rules
-- A change to `known_items` no longer forgets each player's kept setting rules. The device reads only the known items that changed and applies them to its kept copy.
-- Every reader of known items is listed in the ticket by searching the callers of the setting rules' item lists (the Pack tab's lists, the find card, the item sheet), and each gets a test.
-- Hidden means hidden: the read is the person's own, under the database's rights.
-- If the ticket finds the change needs a migration, it stops and reports (Home One).
+### ST2: a found item no longer makes every device download every pack (spd-6)
+- Each change to `known_items` (an item the party first holds) bumps the campaign's seen stamp today (`private.bump_seen_rev`, migration `20261107120000_perf_pack_stamps.sql`), so every device's next rules read downloads every pack again. It stops bumping the seen stamp.
+- The campaign's rules read sends, beside the packs, the item entries the person may read that became known since the device's held known-items stamp, with the player's face (an item that starts unidentified stays hidden). One read, one database function changed (migration, Home One).
+- The device patches its kept copy and its stored pack copies with them, so a found item is in each player's item lists at once, without a reload.
+- Not the cause first named (corrected 2026-12-12 by #1199's stop report): no player's device forgets its kept rules on an item told or found; `known_items` has no log line a player receives.
+- Readers of the setting rules' item lists: 29 lines in 18 files, found by `grep -rnE "setting\??\.items\b|\.setting\??\.items\b|\{ *items *\} *= *setting|setting\.items\." src --include=*.ts --include=*.tsx | grep -v "\.test\."` on 505eafb1. Each list that offers found items gets a test that it shows one after a find.
 
 ### ST3: the GM's Scene from one read
 - A read function for the GM's Scene returns, in one request, everything its effects read today, under the GM's own rights, with the campaign's tick (as the players' read functions do).
@@ -143,7 +144,7 @@ The bigger database is held until the other changes are made. The game of Sunday
 
 - A good test checks what a person or another device sees, or what the database sends, never how the code is built. Each test's purpose is written first as a plain sentence.
 - **Seam 1, the request counter and timer in CI** (`scripts/perf-count.mjs`, its test `scripts/perf-count.test.mjs`): ST1's budgets and the GM's device count; ST3's per-change count; ST4's timed taps; ST6's saved requests.
-- **Seam 2, app tests on the stand-in database** (jsdom, `src/testing/fakeDb.ts`; prior art `src/app/sceneReadsPerTap.test.tsx`, `src/app/itemTapsAtOnce.test.tsx`, `src/app/campTapsAtOnce.test.tsx`): ST3 one read per change on the GM's Scene; ST4 each tap at once and its refusal; ST5 the glow once, not for a part present at open, not on the GM's screen, reduced motion; ST2 no forgotten rules on an item told; ST6 a pushed reveal shown with no read, and the fallback.
+- **Seam 2, app tests on the stand-in database** (jsdom, `src/testing/fakeDb.ts`; prior art `src/app/sceneReadsPerTap.test.tsx`, `src/app/itemTapsAtOnce.test.tsx`, `src/app/campTapsAtOnce.test.tsx`): ST3 one read per change on the GM's Scene; ST4 each tap at once and its refusal; ST5 the glow once, not for a part present at open, not on the GM's screen, reduced motion; ST2 a found item in the lists with no full download; ST6 a pushed reveal shown with no read, and the fallback.
 - **Seam 3, database tests** (`supabase/tests`; CI only from a cloud thread): ST3's read function returns the GM's Scene and nothing to a player; ST6's channel policies refuse another person's channel and a row the person may not read.
 - **Layout checks** (`tests/layout`): ST5's glow at 0 ms and after 500 ms, at 1180, 1024 and 375, light and dark (page 90's frames).
 - **The timing kit** (PC): before runs of a reveal and an encounter tap before the game of 20 December; after runs per ticket that changes a timed step.
