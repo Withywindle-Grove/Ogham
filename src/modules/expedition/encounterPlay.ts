@@ -12,6 +12,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { CheckLine } from './card.ts';
 import { ENCOUNTER_STEP_COMMANDS } from './encounterSteps.ts';
 import { toCheckResult, type CheckResult } from './reminderPlay.ts';
+import { encounterKey, type EncounterChange } from './encounterTaps.ts';
 import { keyedName } from './placeTree.ts';
 import { rowLabel, type ReadTable, type TableRow } from './tables.ts';
 
@@ -207,6 +208,12 @@ async function rpcRow(call: PromiseLike<{ data: unknown; error: { code?: string;
   return isRecord(row) ? ok(toWaitingEncounter(row)) : fromError({ code: '42501', message: '' });
 }
 
+/** The change of a tap on one waiting card (ST4, #1204), shown at once on the GM's Scene. */
+const cardChange = (kind: string, input: { campaignId: string; encounter: WaitingEncounter }, watch?: string) => {
+  const payload: EncounterChange = watch === undefined ? { encounterId: input.encounter.id } : { encounterId: input.encounter.id, watch };
+  return { campaignId: input.campaignId, kind, values: [encounterKey(input.encounter.id)], payload };
+};
+
 /** A hit of an encounter check queues its card (one per hit). Logged Verbose (the hit is the Simple line); Undo takes the card away. */
 export const queueEncounter = defineCommand({
   name: 'encounter.queue',
@@ -222,6 +229,7 @@ export const startEncounter = defineCommand({
   wrote: (input) => ({ table: 'waiting_encounters', id: input.encounter.id }),
   target: (input: { campaignId: string; encounter: WaitingEncounter }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => cardChange('encounter.start', input),
   run: (db, _user, input) => rpcRow(db.rpc('start_encounter', { encounter: input.encounter.id, seen_version: input.encounter.version })),
 });
 
@@ -230,6 +238,7 @@ export const dismissEncounter = defineCommand({
   name: 'encounter.dismiss',
   target: (input: { campaignId: string; encounter: WaitingEncounter }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => cardChange('encounter.dismiss', input),
   run: (db, _user, input) => rpcRow(db.rpc('dismiss_encounter', { encounter: input.encounter.id, seen_version: input.encounter.version })),
 });
 
@@ -240,6 +249,7 @@ export const setEncounterWatch = defineCommand({
   log: 'verbose',
   target: (input: { campaignId: string; encounter: WaitingEncounter; watch: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => cardChange('encounter.watch', input, input.watch),
   run: (db, _user, input) => rpcRow(db.rpc('set_encounter_watch', { encounter: input.encounter.id, watch: input.watch, seen_version: input.encounter.version })),
 });
 

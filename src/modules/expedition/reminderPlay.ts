@@ -14,6 +14,7 @@ import type { Amount } from './clock.ts';
 import type { Chance } from './modes.ts';
 import { storedChance, type ReminderSpec } from './reminders.ts';
 import { TRAP_KEY } from './traps.ts';
+import { hitKey, revealKey, shownWordsKey, type HitRevealChange, type HitRollChange, type ShowWordsChange, type TakeBackChange } from './encounterTaps.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -326,6 +327,10 @@ export const setCheckRoll = defineCommand({
   wrote: (input) => onResult(input.result.id),
   target: (input: { campaignId: string; result: CheckResult; tableId: string; roll: string; rowText: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => {
+    const payload: HitRollChange = { resultId: input.result.id, tableId: input.tableId, roll: input.roll, rowText: input.rowText };
+    return { campaignId: input.campaignId, kind: 'check.setRoll', values: [hitKey(input.result.id)], payload };
+  },
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('set_check_roll', { result: input.result.id, table_id: input.tableId, roll: input.roll, row_text: input.rowText, seen_version: input.result.version }),
@@ -339,6 +344,7 @@ export const revealCheck = defineCommand({
   wrote: (input) => onResult(input.result.id),
   target: (input: { campaignId: string; result: CheckResult }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => ({ campaignId: input.campaignId, kind: 'check.reveal', values: [hitKey(input.result.id)], payload: { resultId: input.result.id } satisfies HitRevealChange }),
   run: (db, _user, input) => rpcRow(db.rpc('reveal_check', { result: input.result.id, seen_version: input.result.version }), toCheckResult),
 });
 
@@ -350,6 +356,10 @@ export const showCheckWords = defineCommand({
   name: 'check.showWords',
   target: (input: { campaignId: string; resultId: string; words: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => {
+    const payload: ShowWordsChange = { resultId: input.resultId, words: input.words };
+    return { campaignId: input.campaignId, kind: 'check.showWords', values: [shownWordsKey(input.resultId)], payload };
+  },
   run: (db, _user, input) => rpcRow(db.rpc('show_check_words', { result: input.resultId, words: input.words }), toCheckReveal),
 });
 
@@ -358,6 +368,10 @@ export const takeBackCheckWords = defineCommand({
   name: 'check.takeBackWords',
   target: (input: { campaignId: string; revealId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  change: (input) => {
+    const payload: TakeBackChange = { revealId: input.revealId };
+    return { campaignId: input.campaignId, kind: 'check.takeBackWords', values: [revealKey(input.revealId)], payload };
+  },
   run: (db, _user, input) => rpcRow(db.rpc('take_back_check_words', { reveal: input.revealId }), toCheckReveal),
 });
 

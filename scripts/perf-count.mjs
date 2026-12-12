@@ -230,10 +230,10 @@ export const TIMED_STEPS = [
   'next-turn.tap.gm-scene',
   'next-turn.change.players-scene',
   'give.tap.pack-tab',
-  'reopen.reopen.gm-scene',
-  'reopen.reopen.players-scene',
-  'reopen.reopen.player-tab',
-  'reopen.reopen.pack-tab',
+  ...['gm-scene', 'players-scene', 'player-tab', 'pack-tab'].map((screen) => `reopen.reopen.${screen}`),
+  // The GM's encounter taps (ST4, #1204; scripts/perf-encounter.mjs): "Show players" and a reveal taken back.
+  'reveal.tap.gm-scene',
+  'take-back.tap.gm-scene',
 ];
 
 /**
