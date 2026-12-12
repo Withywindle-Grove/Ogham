@@ -1415,6 +1415,108 @@ export type Database = {
           },
         ]
       }
+      character_time: {
+        Row: {
+          actor_id: string
+          block_seconds: number
+          block_start: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          part_id: string
+          part_name: string
+          place_id: string
+          request_id: string | null
+          spot: string | null
+          spot_name: string | null
+          stay_id: string
+          undone: boolean
+          updated_at: string
+          version: number
+          words: string | null
+        }
+        Insert: {
+          actor_id: string
+          block_seconds: number
+          block_start: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          part_id: string
+          part_name: string
+          place_id: string
+          request_id?: string | null
+          spot?: string | null
+          spot_name?: string | null
+          stay_id: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          words?: string | null
+        }
+        Update: {
+          actor_id?: string
+          block_seconds?: number
+          block_start?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          part_id?: string
+          part_name?: string
+          place_id?: string
+          request_id?: string | null
+          spot?: string | null
+          spot_name?: string | null
+          stay_id?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+          words?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_time_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_time_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_time_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_time_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_time_stay_id_fkey"
+            columns: ["stay_id"]
+            isOneToOne: false
+            referencedRelation: "character_settlements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       check_dismissals: {
         Row: {
           campaign_id: string
@@ -5840,6 +5942,41 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      answer_settlement_visit: {
+        Args: { request: string; seen_version?: number; yes: boolean }
+        Returns: {
+          actor_id: string | null
+          answer: Json | null
+          answer_kind: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          cost_text: string
+          created_at: string
+          created_by: string | null
+          direction: string
+          entry: Json | null
+          expedition_id: string | null
+          group_number: number | null
+          id: string
+          kind: string
+          prompt: Json
+          replied_at: string | null
+          reply: string | null
+          requester_id: string | null
+          status: string
+          text: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       answer_sheet_change: {
         Args: {
           approve: boolean
@@ -8756,6 +8893,21 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      spend_time: {
+        Args: {
+          actor: string
+          block_seconds: number
+          block_start: number
+          kind: string
+          part_id: string
+          part_name: string
+          spot?: string
+          spot_name?: string
+          visits?: number
+          words?: string
+        }
+        Returns: Json
       }
       spend_travel_day: {
         Args: { campaign: string; group_no: number; seen_version?: number }

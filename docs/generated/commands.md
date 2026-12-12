@@ -200,6 +200,8 @@ Every change goes through one of these commands, which checks `can(user, command
 | `session.end` | simple | GM: the GM can end the session | Player A: a player can't end the session |
 | `session.setNumber` | simple | GM: the GM can set the session number | Player A: a player can't set the session number |
 | `session.start` | simple | GM: the GM can start a session | Player A: a player can't start a session |
+| `settlement.act` | simple | Player A: a player can spend their own character’s time on a visit<br>GM: the GM can spend any character’s time | Player B: a player can't spend another player's character's time<br>Outsider: an outsider can't spend a character's time |
+| `settlement.answerVisit` | simple | GM: the GM can answer a second visit | Player A: a player can't answer their own second visit<br>Outsider: an outsider can't answer a second visit |
 | `settlement.asynchronous` | simple | GM: the GM can switch Asynchronous on | Player A: a player can't switch Asynchronous on<br>Outsider: an outsider can't switch Asynchronous on |
 | `sheet.approveChange` | simple | GM: the GM approves a sheet change | Player A: a player can't approve their own sheet change |
 | `sheet.refuseChange` | simple | GM: the GM refuses a sheet change with a reason | Player B: a player can't refuse a sheet change |

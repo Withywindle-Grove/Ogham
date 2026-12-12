@@ -90,6 +90,7 @@ export interface FakeWorld {
     | 'check_dismissals'
     | 'way_states'
     | 'character_settlements'
+    | 'character_time'
     | 'turn_actions'
     | 'turn_states'
     | 'way_reveals'
@@ -219,6 +220,8 @@ export function createFakeDb(): FakeWorld {
     way_states: [],
     // Where each character is (STL3, …_stl3_1141_settlement_record.sql): the GM reads the rows, every member the view.
     character_settlements: [],
+    // A character's time in a settlement (STL9, …_stl9_1146_character_time.sql): the GM and the character's player read.
+    character_time: [],
     // The dungeon turn (DT-A, …_dt_a_944_dungeon_turn.sql): Player Actions (every member's), the turn's familiar mark,
     // a hidden way's reveal and a door's state (the GM's alone).
     turn_actions: [],
@@ -330,6 +333,8 @@ export function createFakeDb(): FakeWorld {
     const actor = tables.actors.find((a) => a.id === row.actor_id);
     return actor && actor.owner_type === 'user' && typeof actor.owner_user_id === 'string' ? actor.owner_user_id : null;
   };
+  /** Like private.log_audience_character_time (STL9): the character's player; null for a character with none. */
+  const timeOwner = markOwner;
   /** Like private.log_audience_purses: the player whose character's purse it is (a hireling's employer); null otherwise. */
   const purseOwner = (row: Row): string | null => {
     const actor = row.actor_id ? tables.actors.find((a) => a.id === row.actor_id) : undefined;
@@ -392,6 +397,11 @@ export function createFakeDb(): FakeWorld {
         : // Like the database (m5b sheet changes): a change's lines are its player's (the GM reads every line).
           table === 'sheet_changes'
           ? row.requester_id
+            ? 'owner'
+            : 'gm'
+        : // Like the database (STL9, ts-57): a character's time is its player's line (the GM reads every line).
+          table === 'character_time'
+          ? timeOwner(row)
             ? 'owner'
             : 'gm'
         : // Like the database (dec-12 B): a send to the party is everyone's; to a character, its player's.
@@ -492,7 +502,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' ? markOwner(row) : table === 'character_time' ? timeOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: groupLine ? Number(row.group_number) : null,
@@ -790,7 +800,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'character_settlements', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'character_settlements', 'character_time', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1143,6 +1153,7 @@ export function createFakeDb(): FakeWorld {
       | 'check_dismissals'
     | 'way_states'
       | 'character_settlements'
+      | 'character_time'
       | 'turn_actions'
       | 'turn_states'
       | 'way_reveals'
@@ -1790,6 +1801,8 @@ export function createFakeDb(): FakeWorld {
   // EB8 (…_eb8_805_way_states.sql): a route's whole entry, its GM-only part included (private.route_whole), and a way's
   // state row made as the database's functions make it.
   const isPlainObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
+  /** The second visit answer_settlement_visit is answering (STL9): the one request answer_request lets through. */
+  let answeringVisit: string | null = null;
   const routeWholeOf = (pack: string, route: string): Row | null => {
     const entry = tables.library_entries.find((e) => e.pack_id === pack && e.kind === 'route' && e.pack_entry_id === route);
     return entry ? { ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === entry.id)?.data ?? {}) as Row) } : null;
@@ -2877,6 +2890,8 @@ export function createFakeDb(): FakeWorld {
       if (row.status === 'answered' && repeated(tag, row.id)) return copy(row);
       if (row.status !== 'waiting') return plain(`That request was already ${String(row.status)}.`);
       if (!answer) return plain('Give an answer.');
+      // Like the database (STL9): a second visit is answered only through answer_settlement_visit.
+      if (answeringVisit !== row.id && row.kind === 'askGm' && isPlainObject((row.prompt as Row | null)?.settlementVisit)) return raised('Answer a second visit with its own Yes or No.');
       if (isStale(row, seen_version)) return staleResult;
       changeRow('requests', row, { status: 'answered', answer, cost_text: typeof cost_text === 'string' ? cost_text.trim() : row.cost_text, answered_by: me(), answered_at: new Date().toISOString() }, tag);
       const by = Number(cost_seconds);
@@ -4301,6 +4316,17 @@ export function createFakeDb(): FakeWorld {
       return beginExpedition(campaign, mode_id, place ? null : place_name, place ?? null, tag, who as string[]);
     },
   };
+  /** A character's time row (STL9; private.record_character_time), logged. */
+  function recordTime(who: Row, stay: Row, kind: string, start: number, length: number, partId: string, partName: string, spot: string | null, spotName: string | null, words: string | null, requestId: string | null, tag: Tag): Row {
+    const at = new Date().toISOString();
+    const row: Row = {
+      id: newId('time'), campaign_id: who.campaign_id, actor_id: who.id, stay_id: stay.id, place_id: stay.place_id, kind, block_start: start, block_seconds: length, part_id: partId, part_name: partName,
+      spot, spot_name: spotName, words, request_id: requestId, undone: false, version: 1, created_by: me(), created_at: at, updated_at: at,
+    };
+    tables.character_time.push(row);
+    log('character_time', null, structuredClone(row), tag);
+    return row;
+  }
   /** The newest session by its start (the last made, on a tie), as the database orders them. */
   function latestSession(rows: Row[]): Row | undefined {
     return rows.reduce<Row | undefined>((best, r) => (!best || String(r.started_at) >= String(best.started_at) ? r : best), undefined);
@@ -4398,6 +4424,72 @@ export function createFakeDb(): FakeWorld {
       const campaignRow = tables.campaigns.find((c) => c.id === row.campaign_id);
       const on = asynchronous_on === true;
       if (campaignRow && (campaignRow.asynchronous === true) !== on) changeRow('campaigns', campaignRow, { asynchronous: on }, tag);
+      return copy(row);
+    },
+    // Like public.spend_time (STL9, …_stl9_1146_character_time.sql): a character's block, by its player or the GM, while
+    // it is in a settlement; never after the clock's block, and the clock's own unless Asynchronous is on or the party is
+    // away; a player's visit past the block's visits becomes a request marked "Second visit at <part>".
+    spend_time: ({ actor, kind, block_start, block_seconds, part_id, part_name, visits, spot, spot_name, words }, tag) => {
+      const made = madeBy('character_time', tag);
+      if (made) return { data: { action: structuredClone(tables.character_time.find((t) => t.id === made.target_id)) }, error: null };
+      const asked = madeBy('requests', tag);
+      if (asked) return { data: { request: structuredClone(tables.requests.find((r) => r.id === asked.target_id)) }, error: null };
+      const who = tables.actors.find((a) => a.id === actor);
+      if (!who || !(isGmOf(who.campaign_id) || (isMemberOf(who.campaign_id) && who.owner_type === 'user' && who.owner_user_id === me()))) return refused("You don't have permission to do that.");
+      if (who.kind !== 'pc' || (who.approval ?? 'approved') !== 'approved' || (who.status ?? 'active') !== 'active') return raised('Only a character in play spends time here.');
+      const said = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+      const what = said(kind);
+      if (!what || !['visit', 'custom', 'pass', 'rest'].includes(what)) return raised('Pick what they do first.');
+      const partId = said(part_id);
+      const partName = said(part_name);
+      const start = Number(block_start);
+      const length = Number(block_seconds);
+      if (!partId || !partName || !Number.isFinite(start) || !(length > 0)) return raised('Pick a time first.');
+      const key = said(spot);
+      const keyName = said(spot_name);
+      if ((what === 'visit' && (!key || !keyName)) || !key !== !keyName) return raised('Pick a place first.');
+      const told = said(words);
+      if (what === 'custom' && !told) return raised('Say what they do first.');
+      const here = tables.character_settlements.find((s) => s.actor_id === who.id && s.left_by === null && !s.undone);
+      if (!here) return raised("That character isn't in a settlement.");
+      const now = Number(tables.campaign_clocks.find((c) => c.campaign_id === who.campaign_id)?.seconds ?? 0);
+      if (start > now) return raised("That time hasn't come yet.");
+      if (start + length <= Number(here.arrived_seconds)) return raised('That was before they arrived.');
+      const trip = tables.expeditions.find((x) => x.campaign_id === who.campaign_id && x.ended_at === null && !x.undone);
+      const anyBlock = tables.campaigns.find((c) => c.id === who.campaign_id)?.asynchronous === true || !!trip;
+      if (!anyBlock && start + length <= now) return raised('That time has passed.');
+      const mine = tables.character_time.filter((t) => t.stay_id === here.id && Number(t.block_start) === start && !t.undone);
+      const passed = what === 'pass' ? mine.find((t) => t.kind === 'pass') : undefined;
+      if (passed) return { data: { action: structuredClone(passed) }, error: null };
+      if (what === 'visit' && !isGmOf(who.campaign_id) && mine.filter((t) => t.kind === 'visit').length >= Math.max(1, Number(visits ?? 1))) {
+        const request: Row = {
+          id: newId('request'), campaign_id: who.campaign_id, expedition_id: trip?.id ?? null, group_number: trip ? groupNumberOf(who.id) : null,
+          requester_id: me(), actor_id: who.id, kind: 'askGm', direction: 'playerAsks', text: `Second visit at ${partName}: ${keyName}`, cost_text: '',
+          prompt: { settlementVisit: { stayId: here.id, placeId: here.place_id, spot: key, spotName: keyName, partId, partName, blockStart: start, blockSeconds: length } },
+          entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(),
+        };
+        tables.requests.push(request);
+        log('requests', null, structuredClone(request), tag);
+        return { data: { request: structuredClone(request) }, error: null };
+      }
+      return { data: { action: structuredClone(recordTime(who, here, what, start, length, partId, partName, key, keyName, told, null, tag)) }, error: null };
+    },
+    // Like public.answer_settlement_visit (STL9): the GM's Yes records the second visit in its block; No records nothing.
+    answer_settlement_visit: ({ request, yes, seen_version }, tag) => {
+      const row = tables.requests.find((r) => r.id === request);
+      if (!row || !isGmOf(row.campaign_id)) return refused("You don't have permission to do that.");
+      const visit = (row.prompt as Row | null)?.settlementVisit;
+      if (row.kind !== 'askGm' || !isPlainObject(visit)) return raised("That isn't a second visit.");
+      if (madeBy('character_time', tag) || (row.status === 'answered' && repeated(tag, row.id))) return copy(row);
+      if (typeof yes !== 'boolean') return raised('Give an answer.');
+      const who = tables.actors.find((a) => a.id === row.actor_id);
+      const here = tables.character_settlements.find((s) => s.id === visit.stayId && s.actor_id === row.actor_id && s.left_by === null && !s.undone);
+      if (yes && (!who || !here)) return raised('That character has left that settlement since.');
+      answeringVisit = String(row.id);
+      const answered = groupRpcs.answer_request!({ request: row.id, answer: { kind: 'yesNo', yes, note: '' }, seen_version }, tag);
+      answeringVisit = null;
+      if (answered.error) return answered;
+      if (yes && who && here) recordTime(who, here, 'visit', Number(visit.blockStart), Number(visit.blockSeconds), String(visit.partId), String(visit.partName), String(visit.spot), String(visit.spotName), null, String(row.id), tag);
       return copy(row);
     },
     // Like the database (…_m5b_6a_time_in_town.sql): a full rest for every character in play, then Downtime.
@@ -7333,7 +7425,7 @@ const LOGGED = [
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
-  'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'character_settlements',
+  'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'character_settlements', 'character_time',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock',
 ] as const;

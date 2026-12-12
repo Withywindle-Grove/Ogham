@@ -726,6 +726,32 @@ export interface LogSentences {
  * One log line in plain words, e.g. "Sam set Wren's HP to 9 (was 11)." With `sentences` (the registry), a kind's own
  * sentence is asked first; none, or null from it, reads through the cases below, as before.
  */
+/**
+ * A character's time in story words (STL9; ts-26), as src/modules/expedition/settlementTime.ts `timeWords` says it on
+ * the screen (core can't import a module): "Wenna spends dusk at the Reed Market."
+ */
+function timeSentence(row: Record<string, unknown>, name: string): string {
+  const part = String(row.part_name ?? 'that time');
+  const spot = typeof row.spot_name === 'string' && row.spot_name ? row.spot_name : null;
+  switch (row.kind) {
+    case 'visit':
+      return `${name} spends ${part} at ${spot ?? 'a place in town'}.`;
+    case 'custom':
+      return `${name} spends ${part}: “${String(row.words ?? '')}”.`;
+    case 'pass':
+      return `${name} lets ${part} pass.`;
+    default:
+      return spot ? `${name} rests through ${part} at ${spot}.` : `${name} rests through ${part}.`;
+  }
+}
+
+/** A second visit's place and part, from its request's prompt (STL9; ts-12); null when the row holds none. */
+function secondVisitWords(row: Record<string, unknown>): { spotName: string; partName: string } | null {
+  const prompt = row.prompt && typeof row.prompt === 'object' ? (row.prompt as Record<string, unknown>) : {};
+  const visit = prompt.settlementVisit && typeof prompt.settlementVisit === 'object' ? (prompt.settlementVisit as Record<string, unknown>) : null;
+  return visit && typeof visit.spotName === 'string' && typeof visit.partName === 'string' ? { spotName: visit.spotName, partName: visit.partName } : null;
+}
+
 export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogSentences): string {
   const { main } = entry;
   const before = main.before ?? {};
@@ -1448,6 +1474,23 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     // Asynchronous (STL3; ts-7, ts-45): the GM's toggle.
     case 'settlement.asynchronous':
       return by(`switched Asynchronous ${after.asynchronous === true ? 'on' : 'off'}`);
+    // A character's time (STL9, SM4; ts-26): story words, the character the subject ("Wenna spends dusk at the Reed
+    // Market"); a second visit asked of the GM (ts-12). Only the character's player and the GM read these lines (ts-57).
+    case 'settlement.act': {
+      const made = entry.events.find((e) => e.targetTable === 'character_time' && e.before === null)?.after;
+      if (made) return timeSentence(made, named(names.characters, made.actor_id, 'A character'));
+      const asked = entry.events.find((e) => e.targetTable === 'requests' && e.before === null)?.after ?? after;
+      const visit = secondVisitWords(asked);
+      const whose = named(names.characters, asked.actor_id, 'a character');
+      return by(visit ? `asked for a second visit for ${whose} at ${visit.partName}: ${visit.spotName}` : `asked for a second visit for ${whose}`);
+    }
+    // The GM's answer: a Yes makes the visit's row, which names the character, the place and the part; a No changes
+    // the request alone, and a change logs only what changed, so its line names no one.
+    case 'settlement.answerVisit': {
+      const made = entry.events.find((e) => e.targetTable === 'character_time' && e.before === null)?.after;
+      if (!made) return by('said no to a second visit');
+      return by(`let ${named(names.characters, made.actor_id, 'a character')} visit ${String(made.spot_name ?? 'a place')} at ${String(made.part_name ?? 'that time')}`);
+    }
     // Start and End downtime (M5b step 6a; ST10, ST11 as split by dt-2).
     case 'downtime.start': {
       // The town switches turn off with the move into Downtime (sw-3; the database does it in the same change).

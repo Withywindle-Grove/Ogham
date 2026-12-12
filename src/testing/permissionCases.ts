@@ -131,6 +131,7 @@ import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
+import { answerSecondVisit, spendTime } from '../modules/expedition/settlementTime.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
@@ -330,6 +331,13 @@ export interface CaseWorld {
    * GM set for the character. Gives back the character.
    */
   freshTurnAction(on: 'wren' | 'ash'): Promise<CharacterRef>;
+  /**
+   * Wren and Ash just arrived in a fresh settlement of the shared campaign, no expedition under way (STL9, SM4): gives
+   * back the clock, whose block a character's time then takes.
+   */
+  freshSettlement(): Promise<{ clockSeconds: number }>;
+  /** Player A's visit past the block's one visit (as freshSettlement, then two visits): the request it became (ts-12). */
+  freshSecondVisit(): Promise<Request>;
   /** A fresh campaign with no expedition under way and one typed place in it (to start an expedition at by id). */
   freshIdlePlace(): Promise<{ campaignId: string; placeId: string }>;
   /**
@@ -1376,6 +1384,23 @@ export const permissionCases: PermissionCase[] = [
   rule('a player can clear their own character’s action', 'playerA', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('wren') }), true),
   rule('the GM can clear any character’s action', 'gm', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('ash') }), true),
   rule("a player can't clear another player's character's action", 'playerB', clearTurnAction, async (w) => ({ character: await w.freshTurnAction('wren') }), false),
+  // A character's time in a settlement (STL9, SM4; ts-11, ts-12): its player, or the GM for any character; never another
+  // player, never an outsider. The GM alone answers a second visit, even the player who asked.
+  rule('a player can spend their own character’s time on a visit', 'playerA', spendTime, async (w) => ({
+    character: w.wren, kind: 'visit' as const, block: { start: (await w.freshSettlement()).clockSeconds, seconds: 14_400, partId: 'dusk', partName: 'dusk' }, spot: { key: 'reed-market', name: 'the Reed Market' },
+  }), true),
+  rule('the GM can spend any character’s time', 'gm', spendTime, async (w) => ({
+    character: w.ash, kind: 'custom' as const, block: { start: (await w.freshSettlement()).clockSeconds, seconds: 14_400, partId: 'dusk', partName: 'dusk' }, words: 'Mends the eel nets',
+  }), true),
+  rule("a player can't spend another player's character's time", 'playerB', spendTime, async (w) => ({
+    character: w.wren, kind: 'pass' as const, block: { start: (await w.freshSettlement()).clockSeconds, seconds: 14_400, partId: 'dusk', partName: 'dusk' },
+  }), false),
+  rule("an outsider can't spend a character's time", 'outsider', spendTime, async (w) => ({
+    character: w.wren, kind: 'rest' as const, block: { start: (await w.freshSettlement()).clockSeconds, seconds: 14_400, partId: 'night', partName: 'night' },
+  }), false),
+  rule('the GM can answer a second visit', 'gm', answerSecondVisit, async (w) => ({ request: await w.freshSecondVisit(), yes: true }), true),
+  rule("a player can't answer their own second visit", 'playerA', answerSecondVisit, async (w) => ({ request: await w.freshSecondVisit(), yes: true }), false),
+  rule("an outsider can't answer a second visit", 'outsider', answerSecondVisit, async (w) => ({ request: await w.freshSecondVisit(), yes: false }), false),
   // The turn's familiar mark (DT1), a hidden way's reveal (DT3) and a door's state (DT4): the GM's alone.
   rule('the GM can mark the turn as familiar ground', 'gm', setTurnFamiliar, async (w) => ({ campaignId: (await w.freshMovePlace()).campaignId, group: 1, familiar: true }), true),
   rule("a player can't mark the turn as familiar ground", 'playerA', setTurnFamiliar, async (w) => ({ campaignId: w.campaignId, group: 1, familiar: true }), false),

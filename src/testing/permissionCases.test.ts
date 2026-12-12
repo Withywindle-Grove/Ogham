@@ -117,6 +117,12 @@ const world: CaseWorld = {
   freshHiddenWay: async () => ({ packId: 'pack-fresh', route: 'bolt-hole-way' }),
   freshDoor: async () => ({ packId: 'pack-fresh', route: 'strongroom-door' }),
   freshTurnAction: async (on) => character(`actor-${on}`, on === 'wren' ? 'playerA' : 'playerB', 'approved'),
+  freshSettlement: async () => ({ clockSeconds: 0 }),
+  freshSecondVisit: async () => ({
+    ...request('request-visit', users.playerA.id, 'actor-wren', 'askGm', 'playerAsks'),
+    text: 'Second visit at dusk: the Reed Market',
+    prompt: { settlementVisit: { stayId: 'settled-wren', placeId: 'place-fresh', spot: 'reed-market', spotName: 'the Reed Market', partId: 'dusk', partName: 'dusk', blockStart: 0, blockSeconds: 14_400 } },
+  }),
   freshIdlePlace: async () => ({ campaignId: 'campaign-fresh', placeId: 'place-fresh' }),
   freshMovePlace: async () => ({ campaignId: 'campaign-fresh', placeId: 'place-fresh' }),
   freshAdventureHook: async () => ({ packId: 'pack-adventure', hookId: 'ew-bog-bounty' }),

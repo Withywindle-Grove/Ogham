@@ -113,6 +113,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // STL3 (#1141): End expedition at a place makes each character's settlement row, and for "Other" the place (Undo
   // marks them undone).
   'expedition.endAt',
+  // STL9 (#1146): a character's time makes a row (or a second visit's request), and the GM's Yes to a second visit
+  // makes the visit's row (Undo marks them undone).
+  'settlement.act', 'settlement.answerVisit',
 ];
 
 /**

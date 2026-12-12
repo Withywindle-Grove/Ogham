@@ -147,6 +147,12 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('expedition.endAt', 'character_settlements', 'settled-moss', null, { actor_id: 'actor-moss', place_id: 'place-fenwick' })),
   row('settlement.asynchronous', priya, 'You switched Asynchronous on.',
     event('settlement.asynchronous', 'campaigns', 'campaign-1', { asynchronous: false }, { asynchronous: true })),
+  // STL9 (#1146): a character's time, in story words (ts-26); the GM's Yes to a second visit (ts-12).
+  row('settlement.act', sam, 'Wren spends dusk at the Reed Market.',
+    event('settlement.act', 'character_time', 'time-1', null, { actor_id: 'actor-wren', kind: 'visit', part_name: 'dusk', spot: 'reed-market', spot_name: 'the Reed Market' }, bySam)),
+  row('settlement.answerVisit', sam, 'Priya let Wren visit the Eel and Lantern at dusk.',
+    event('settlement.answerVisit', 'requests', 'request-visit', { status: 'waiting' }, { status: 'answered', answer: { kind: 'yesNo', yes: true, note: '' } }),
+    event('settlement.answerVisit', 'character_time', 'time-2', null, { actor_id: 'actor-wren', kind: 'visit', part_name: 'dusk', spot: 'eel-and-lantern', spot_name: 'the Eel and Lantern' })),
   row('downtime.start', priya, 'You started downtime with a full rest.',
     event('downtime.start', 'campaign_clocks', 'clock-1', { mode: 'adventure' }, { mode: 'downtime' })),
   row('downtime.end', sam, 'Priya ended downtime.',

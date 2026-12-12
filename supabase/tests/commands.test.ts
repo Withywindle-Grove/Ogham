@@ -314,6 +314,28 @@ beforeAll(async () => {
       if (set.error) throw set.error;
       return character;
     },
+    async freshSettlement() {
+      // STL9: no expedition under way, Asynchronous off, and Wren and Ash just arrived in a fresh settlement (each live
+      // row elsewhere closed first, as an arrival closes it).
+      must(await world.admin.from('expeditions').update({ ended_at: 0, summary: { seconds: 0 } }).eq('campaign_id', world.campaignId).is('ended_at', null).eq('undone', false).select());
+      must(await world.admin.from('campaigns').update({ asynchronous: false }).eq('id', world.campaignId).select('id'));
+      const clockSeconds = Number(must(await world.admin.from('campaign_clocks').select('seconds').eq('campaign_id', world.campaignId).single()).seconds);
+      const place = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: `Mossford ${crypto.randomUUID().slice(0, 8)}` }).select('id').single());
+      for (const actor of [world.wrenId, world.ashId]) {
+        must(await world.admin.from('character_settlements').update({ left_by: 'moved' }).eq('actor_id', actor).is('left_by', null).eq('undone', false).select('id'));
+        must(await world.admin.from('character_settlements').insert({ campaign_id: world.campaignId, actor_id: actor, place_id: place.id, arrived_seconds: clockSeconds }).select('id'));
+      }
+      return { clockSeconds };
+    },
+    async freshSecondVisit() {
+      // STL9 (ts-12): Player A's two visits to the Reed Market in the clock's block; the second becomes the request.
+      const { clockSeconds } = await this.freshSettlement();
+      const visit = { actor: world.wrenId, kind: 'visit', block_start: clockSeconds, block_seconds: 14_400, part_id: 'dusk', part_name: 'dusk', spot: 'reed-market', spot_name: 'the Reed Market' };
+      must(await world.playerA.db.rpc('spend_time', visit));
+      const second = must(await world.playerA.db.rpc('spend_time', visit)) as { request?: Record<string, unknown> };
+      if (!second.request) throw new Error('The second visit was not a request.');
+      return toRequest(second.request);
+    },
     async freshIdlePlace() {
       const campaignId = await this.freshCampaign(false);
       const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Drowned Stair' }).select().single());

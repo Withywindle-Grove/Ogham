@@ -48,6 +48,8 @@ export const COPY_TABLES = [
   'group_places',
   // Where each character is (STL3, #1141): after the places, the characters and the expeditions it points at.
   'character_settlements',
+  // A character's time there (STL9, #1146): after the settlement rows it points at.
+  'character_time',
   'piece_shows',
   'town_piece_shows',
   'travel_groups',
