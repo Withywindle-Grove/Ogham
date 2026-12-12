@@ -57,7 +57,6 @@ import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/
 import {
   addReminder,
   editReminder,
-  loadRecharging,
   loadCheckResults,
   loadCheckReveals,
   loadReminders,
@@ -176,6 +175,7 @@ import { procedureInForce, type StripStep } from '../modules/expedition/stripSte
 import { RuleSheet } from './PlaceRules.tsx';
 import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
+import { loadRecharging } from '../modules/expedition/recharging.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
 import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';

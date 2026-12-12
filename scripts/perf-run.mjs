@@ -15,8 +15,11 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
+import { timeGmEncounter } from './perf-encounter.mjs';
 import { delayed, nav, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
-import { activity, startApp as serveApp } from './perf-app.mjs';
+import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
+
+export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
@@ -86,16 +89,6 @@ export function readArgs(argv) {
   const browser = value('--browser') ?? 'chromium';
   if (!['chromium', 'webkit'].includes(browser)) stop('--browser is chromium or webkit.');
   return { browser, out: value('--out'), local: argv.includes('--local') };
-}
-
-/** The app's settings from `npx supabase status -o env`, under the CLI's new names or its old ones (as CI reads them). */
-export function envFromStatus(text) {
-  const value = (name) => new RegExp(`^${name}="?([^"\\n]*)"?$`, 'm').exec(text)?.[1] ?? '';
-  return {
-    VITE_SUPABASE_URL: value('API_URL'),
-    VITE_SUPABASE_PUBLISHABLE_KEY: value('PUBLISHABLE_KEY') || value('ANON_KEY'),
-    SUPABASE_SECRET_KEY: value('SECRET_KEY') || value('SERVICE_ROLE_KEY'),
-  };
 }
 
 const must = (result, what) => {
@@ -236,7 +229,7 @@ async function openDevices(kind, project, world, { delayMs = 0 } = {}) {
 }
 
 /** The run in the browsers: the first open, the GM's Next turn, the Pack player's give, each screen opened again. */
-async function drive({ devices, quiet }, home) {
+async function drive({ devices, quiet }, home, world) {
   const gm = devices.find((d) => d.id === 'gm').page;
   const packer = devices.find((d) => d.id === 'pack-1').page;
   await Promise.all(devices.map(({ page }) => page.goto(home)));
@@ -297,6 +290,9 @@ async function drive({ devices, quiet }, home) {
   // Each screen opened again (spd-2), timed only: its requests are counted in no phase.
   const reopenAt = Date.now();
   shown.push(...(await timeReopens(devices, quiet)));
+
+  // The GM's encounter taps (ST4, #1204), timed only (scripts/perf-encounter.mjs).
+  if (world) shown.push(...(await timeGmEncounter(gm, world, quiet)));
   return { openAt, setupAt, turnAt, moveAt, reopenAt, shown };
 }
 
@@ -350,7 +346,7 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
       try {
         let times;
         try {
-          times = await steps.drive(browsers, app.url);
+          times = await steps.drive(browsers, app.url, world);
         } catch (error) {
           await describeStop(browsers, log);
           throw error;
