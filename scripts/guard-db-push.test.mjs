@@ -115,6 +115,82 @@ describe('the push to main in manual mode', () => {
   });
 });
 
+describe('the one-command push (npm run db:push:main)', () => {
+  // Purpose: db:push:main runs the push from node, where this hook can't see it, so the hook judges the typed command:
+  // it goes through only in manual mode, after a fresh backup, naming migration files (dungeon turn retro, finding 4).
+  it.each([
+    'npm run db:push:main -- 20261212100000_bog_lurker.sql',
+    'npm run db:push:main -- 20261212100000_bog_lurker.sql 20261212110000_lantern_warden.sql --include-all',
+    'npm.cmd run db:push:main -- supabase/migrations/20261212100000_bog_lurker.sql',
+  ])('lets %s through in default mode after a fresh backup', (command) => {
+    expect(run(command, 'default')).toBeNull();
+  });
+
+  // Purpose: in any other mode, or with no mode, it is blocked like the push itself.
+  it.each(['auto', 'acceptEdits', 'bypassPermissions'])('blocks it in %s mode', (mode) => {
+    expect(run('npm run db:push:main -- 20261212100000_bog_lurker.sql', mode)).toBe(wrongMode(mode));
+  });
+  // Purpose: the script run straight with node is a push too (review of #1220): blocked in every mode, and in manual
+  // mode it must be typed as the npm script.
+  it.each(['auto', 'acceptEdits', 'bypassPermissions'])('blocks node scripts/db-push-main.mjs in %s mode', (mode) => {
+    expect(run('node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql', mode)).toBe(wrongMode(mode));
+  });
+  it('blocks node scripts/db-push-main.mjs with no mode and in manual mode', () => {
+    expect(typed('node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql')).toBe(MESSAGE);
+    expect(run('node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql', 'default')).toBe(NOT_ALONE);
+    expect(run('node ./scripts/db-push-main.mjs', 'default')).toBe(NOT_ALONE);
+  });
+
+  // Purpose: a setting or a wrapper in front of node does not hide the run (second review of #1220).
+  it.each([
+    'SUPABASE_ACCESS_TOKEN=x node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'env node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'time node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'nohup node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'timeout 60 node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'npx tsx scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'node --check scripts/db-push-main.mjs',
+    'sudo -E node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'command node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'exec node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'env -i node scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+    'npx --yes tsx scripts/db-push-main.mjs 20261212100000_bog_lurker.sql',
+  ])('blocks %s in auto mode', (command) => {
+    expect(run(command, 'auto')).toBe(wrongMode('auto'));
+  });
+
+  // Purpose: a command that only reads, tests or lints the script is no push, in any mode.
+  it.each([
+    'npx eslint scripts/db-push-main.mjs',
+    'cat scripts/db-push-main.mjs',
+    'npx vitest run scripts/db-push-main.test.mjs',
+    'git add scripts/db-push-main.mjs',
+    'grep -n node scripts/db-push-main.mjs',
+    'timeout 60 npx vitest run scripts/db-push-main.test.mjs',
+  ])(
+    'lets %s through in auto mode',
+    (command) => {
+      expect(run(command, 'auto')).toBeNull();
+    },
+  );
+
+  it('blocks it with no mode, and with no fresh backup', () => {
+    expect(typed('npm run db:push:main -- 20261212100000_bog_lurker.sql')).toBe(MESSAGE);
+    expect(run('npm run db:push:main -- 20261212100000_bog_lurker.sql', 'default', [])).toBe(NO_BACKUP);
+  });
+
+  // Purpose: in manual mode it is typed on its own, with migration files and --include-all only.
+  it.each([
+    'npm run db:push:main',
+    'npm run db:push:main -- --include-all',
+    'npm run db:push:main -- 20261212100000_bog_lurker.sql --db-url postgres://x',
+    'npm run db:push:main -- notes.txt',
+    'cd x && npm run db:push:main -- 20261212100000_bog_lurker.sql',
+  ])('blocks %s', (command) => {
+    expect(run(command, 'default')).toBe(NOT_ALONE);
+  });
+});
+
 describe('the backup freshness check', () => {
   // Purpose: a backup counts only when both its files are there and it started at most 30 minutes ago.
   it('finds the newest full backup in the last 30 minutes', () => {

@@ -1,0 +1,244 @@
+// Hidden here (DT3 of docs/specs/dungeon-turn.md; #949; frame 82-3 of
+// design/mockups/december/82-dungeon-exploration-sitting-a.html, approved 2026-12-10 with dxa-22 and dxa-23; stories 30
+// to 37). The GM's pop-up for the party's place: the pack's hidden routes from here and the place's hazards, each with
+// its chance and die where the pack gives one and the app's bare eye (ds-2: closed, hidden from the players; open,
+// shown), then who searched here on which turn. No Found or Nothing buttons: the GM tells the find in the story.
+//   * A route's eye runs DT-A's `way.reveal` (the GM's, logged); its toast's Undo hides it again. Shown, the players'
+//     Move on gains the way (campaign_ways_on) and the GM's own Move on stops marking it hidden (moveOnWays.ts).
+//   * A hazard's eye is the built piece eye (place.showPiece / place.hidePiece) on its look's piece for this visit; a
+//     hazard with no look has nothing to show, and its eye says so.
+// Opened by a small button (`HiddenHereButton`); the GM's place page in a dungeon places it (#952).
+import { useEffect, useState } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { undoLatest } from '../core/undo.ts';
+import { revealWay } from '../modules/expedition/dungeonTurn.ts';
+import { HIDDEN_HERE_WORDS, loadHiddenHere, searchChance, searchedLines, withPieces, type HiddenHazard, type HiddenRoute } from '../modules/expedition/hiddenHere.ts';
+import type { PlayerAction } from '../modules/expedition/playerActions.ts';
+import { hidePiece, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
+import { DiceWords } from '../ui/dice.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { EyeToggle, WarningLine } from '../ui/parts.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { useLogChanged } from './campaignLog.tsx';
+import { registry } from './services.ts';
+import { whyNotUndone } from './undoWords.ts';
+import './HiddenHere.css';
+
+/** What the pop-up shows while it reads, when it can't, and when it has read. */
+export type HiddenHereState =
+  | { kind: 'reading' }
+  | { kind: 'failed' }
+  | {
+      kind: 'read';
+      routes: readonly HiddenRoute[];
+      routeChance: string | null;
+      hazards: readonly HiddenHazard[];
+      searched: readonly string[];
+    };
+
+/**
+ * The pop-up as drawn (82-3): words in, taps out. `counter` the party's place ("1. Gate hall"); `onRoute` and
+ * `onHazard` a tap on an eye (shown or hidden as it is now); `blockedHazard` the hazard whose eye was just tapped with
+ * nothing to show, whose why stands under it (the line in a pop-up, 06 rule 4).
+ */
+export function HiddenHereSheet({
+  counter,
+  state,
+  blockedHazard = null,
+  onRoute,
+  onHazard,
+  onClose,
+  preview = false,
+}: {
+  counter: string;
+  state: HiddenHereState;
+  blockedHazard?: string | null;
+  onRoute: (route: HiddenRoute) => void;
+  onHazard: (hazard: HiddenHazard) => void;
+  onClose: () => void;
+  preview?: boolean;
+}) {
+  // A sheet from the foot on a phone, a card from 700 px (the 375 px rules: a pop-up becomes a sheet).
+  return (
+    <SheetScope.Provider value>
+      <Dialog label={HIDDEN_HERE_WORDS.title} over={counter} onClose={onClose} preview={preview}>
+        {state.kind === 'reading' && <p role="status">{HIDDEN_HERE_WORDS.reading}</p>}
+        {state.kind === 'failed' && <p role="alert">{HIDDEN_HERE_WORDS.notRead}</p>}
+        {state.kind === 'read' && (
+          <>
+            {state.routes.length + state.hazards.length === 0 ? (
+              <p className="hidden-here__none">{HIDDEN_HERE_WORDS.nothing}</p>
+            ) : (
+              <ul className="hidden-here__rows">
+                {state.routes.map((route) => (
+                  <li key={route.routeId} className="hidden-here__row">
+                    <span className="hidden-here__text">
+                      <b>{route.title}</b>, {route.detail}
+                      {state.routeChance && (
+                        <>
+                          {', '}
+                          <DiceWords>{state.routeChance}</DiceWords>
+                        </>
+                      )}
+                    </span>
+                    <EyeToggle label={HIDDEN_HERE_WORDS.show(route.title)} shown={route.shown} onChange={() => onRoute(route)} />
+                  </li>
+                ))}
+                {state.hazards.map((hazard) => (
+                  <li key={hazard.key} className="hidden-here__row">
+                    <span className="hidden-here__text">
+                      <b>{hazard.name}</b>
+                      {hazard.trigger && `, ${hazard.trigger}`}
+                      {hazard.chance && (
+                        <>
+                          {`, ${HIDDEN_HERE_WORDS.springs} `}
+                          <DiceWords>{hazard.chance}</DiceWords>
+                        </>
+                      )}
+                    </span>
+                    <EyeToggle label={HIDDEN_HERE_WORDS.show(hazard.name)} shown={hazard.piece?.shown ?? false} onChange={() => onHazard(hazard)} />
+                    {blockedHazard === hazard.key && (
+                      <div className="hidden-here__why">
+                        <WarningLine>{HIDDEN_HERE_WORDS.noLook}</WarningLine>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ul className="hidden-here__searched">{state.searched.length === 0 ? <li>{HIDDEN_HERE_WORDS.noOneSearched}</li> : state.searched.map((line) => <li key={line}>{line}</li>)}</ul>
+          </>
+        )}
+      </Dialog>
+    </SheetScope.Provider>
+  );
+}
+
+/** The small button that opens it (a secondary button, 44 px). */
+export function HiddenHereButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" className="button-secondary button-secondary--small hidden-here__open" onClick={onOpen}>
+      {HIDDEN_HERE_WORDS.open}
+    </button>
+  );
+}
+
+/**
+ * The GM's Hidden here for a group's visit (`row`, the place page's GroupPlace: its place from a pack, its pieces with
+ * whether this group sees each). `setting` the setting's common player actions (Search's chance for a route);
+ * `nameOf` a character's name by id; `stepAt` the mode's count at a clock ("turn 12"), null where it counts none.
+ * The button and, once tapped, the pop-up; `onChanged` after a change, so the page reads its pieces again.
+ */
+export function GmHiddenHere({
+  db,
+  user,
+  campaignId,
+  row,
+  setting,
+  nameOf,
+  stepAt,
+  onChanged,
+}: {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  row: GroupPlace;
+  setting: readonly PlayerAction[];
+  nameOf: (actorId: string) => string | null;
+  stepAt: (clockSeconds: number) => string | null;
+  onChanged: () => void;
+}) {
+  const show = useToast();
+  const logChanged = useLogChanged();
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<HiddenHereState>({ kind: 'reading' });
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const place = row.place;
+  const pack = place?.pack ?? null;
+
+  // Read on opening, and again after each change here (`tick`).
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!open || !place || !pack) return;
+    let current = true;
+    void loadHiddenHere(db, campaignId, { id: place.id, packId: pack.packId, entryId: pack.entryId }).then((found) => {
+      if (!current) return;
+      setState(
+        found
+          ? { kind: 'read', routes: found.routes, routeChance: searchChance(setting), hazards: withPieces(found.hazards, found.appearances, row.pieces), searched: searchedLines(found.searches, nameOf, stepAt) }
+          : { kind: 'failed' },
+      );
+    });
+    return () => {
+      current = false;
+    };
+  }, [open, tick, db, campaignId, place, pack, setting, row.pieces, nameOf, stepAt]);
+
+  const changed = () => {
+    onChanged();
+    logChanged();
+    setTick((n) => n + 1);
+  };
+  const undo = async (type: string, on: Parameters<typeof undoLatest>[5]) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, type, on) : { kind: 'nothing' });
+    changed();
+    if (notUndone) show({ text: notUndone, error: true });
+  };
+
+  async function toggleRoute(route: HiddenRoute) {
+    if (!pack || busy) return;
+    setBusy(true);
+    const result = await runCommand(registry, db, user, revealWay, {
+      campaignId,
+      packId: pack.packId,
+      route: route.routeId,
+      label: route.label,
+      shown: !route.shown,
+    });
+    setBusy(false);
+    changed();
+    if (!result.ok) return show({ text: result.message, error: true });
+    show({
+      text: route.shown ? HIDDEN_HERE_WORDS.hidden(route.label) : HIDDEN_HERE_WORDS.shown(route.label),
+      onUndo: () => void undo(revealWay.name, result.target ?? null),
+    });
+  }
+
+  async function toggleHazard(hazard: HiddenHazard) {
+    if (!hazard.piece) return setBlocked(hazard.key);
+    if (busy) return;
+    setBlocked(null);
+    setBusy(true);
+    const command = hazard.piece.shown ? hidePiece : showPiece;
+    const result = await runCommand(registry, db, user, command, {
+      campaignId,
+      row,
+      piece: { id: hazard.piece.id },
+    });
+    setBusy(false);
+    changed();
+    if (!result.ok) return show({ text: result.message, error: true });
+    show({
+      text: hazard.piece.shown ? HIDDEN_HERE_WORDS.hidden(hazard.name) : HIDDEN_HERE_WORDS.shown(hazard.name),
+      onUndo: () => void undo(command.name, result.target ?? null),
+    });
+  }
+
+  return (
+    <>
+      <HiddenHereButton
+        onOpen={() => {
+          if (!pack) return show({ text: HIDDEN_HERE_WORDS.handMade });
+          setState({ kind: 'reading' });
+          setBlocked(null);
+          setOpen(true);
+        }}
+      />
+      {open && place && (
+        <HiddenHereSheet counter={place.name} state={state} blockedHazard={blocked} onRoute={(route) => void toggleRoute(route)} onHazard={(hazard) => void toggleHazard(hazard)} onClose={() => setOpen(false)} />
+      )}
+    </>
+  );
+}

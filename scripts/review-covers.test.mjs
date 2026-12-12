@@ -39,7 +39,7 @@ const runWith = (mode, data) => {
 const local = (data) => runWith('--local-review', data);
 const skip = (data) => runWith('--skip-paid', data);
 const AUTO = '<!-- grimoire-review -->';
-const localAt = (sha) => `<!-- local-review -->\nFindings…\nReviewed: ${sha}\nNotes: grimoire-notes claude/project-thread-x scratch/scene/review.md\n`;
+const localAt = (sha, pictures = 'Pictures: 2 pairs opened') => `<!-- local-review -->\nFindings…\n${pictures}\nReviewed: ${sha}\nNotes: grimoire-notes claude/project-thread-x scratch/scene/review.md\n`;
 const LOCAL = localAt('abcdef1234');
 
 beforeEach(() => {
@@ -157,13 +157,43 @@ describe('run', () => {
     expect(out).toContain('not checked');
   });
 
-  // --local-review passes when one comment holds the marker, the Reviewed line and the Notes line.
+  // --local-review passes when one comment holds the marker, the Pictures line, the Reviewed line and the Notes line.
   it('finds the local review comment with --local-review', () => {
     const file = join(dir, '..', 'local.json');
-    const comment = '<!-- local-review -->\nFindings…\nReviewed: abcdef1234\nNotes: grimoire-notes claude/project-thread-x scratch/scene/review.md\n';
+    const comment = '<!-- local-review -->\nFindings…\nPictures: 1 pairs opened\nReviewed: abcdef1234\nNotes: grimoire-notes claude/project-thread-x scratch/scene/review.md\n';
     writeFileSync(file, JSON.stringify({ comments: ['Important: 0 · nits: 2', comment] }));
     const lines = [];
     expect(run(['--local-review', '925'], { cwd: dir, env: { OGHAM_REVIEW_COVERS_DATA: file }, log: (l) => lines.push(l) })).toBe(0);
+  });
+
+  // PR 973's review read the frames in words only (dungeon turn retro, finding 2): the comment states the pairs it opened.
+  it('fails --local-review when the comment has no Pictures line, and names the two forms', () => {
+    const { code, out } = local({ comments: [localAt('abcdef1234', 'No pictures here.')] });
+    expect(code).toBe(1);
+    expect(out).toContain('Pictures: <n> pairs opened');
+    expect(out).toContain('Pictures: none, no frame named');
+  });
+
+  // Each of the two good forms passes: n pairs opened (n of 1 or more), or none because no ticket names a frame.
+  it('passes --local-review with either Pictures form', () => {
+    expect(local({ comments: [localAt('abcdef1234', 'Pictures: 3 pairs opened')] }).code).toBe(0);
+    expect(local({ comments: [localAt('abcdef1234', 'Pictures: 1 pair opened')] }).code).toBe(0);
+    expect(local({ comments: [localAt('abcdef1234', 'Pictures: 12 pairs opened')] }).code).toBe(0);
+    expect(local({ comments: [localAt('abcdef1234', 'Pictures: 3 pair opened')] }).code).toBe(1);
+    expect(local({ comments: [localAt('abcdef1234', 'Pictures: none, no frame named')] }).code).toBe(0);
+  });
+
+  // Zero pairs is not a count of pictures opened: a review with frames to read and none opened fails.
+  it('fails --local-review on Pictures: 0 pairs opened', () => {
+    const { code, out } = local({ comments: [localAt('abcdef1234', 'Pictures: 0 pairs opened')] });
+    expect(code).toBe(1);
+    expect(out).toContain('Pictures: <n> pairs opened');
+  });
+
+  // The paid-review skip asks only whether the local review covers the head: the Pictures line is --local-review's.
+  it('lets --skip-paid read a local comment without a Pictures line', () => {
+    const head = commit('src/a.ts', 'one\nTWO\nthree\n');
+    expect(skip({ head, comments: [localAt(head, '')] }).code).toBe(0);
   });
 
   // With only the automatic review's comment, --local-review fails and names the lines that are missing.

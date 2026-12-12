@@ -34,7 +34,8 @@ function repo() {
   // The two migration checks run on a skipped merge too: they note that they ran.
   for (const name of ['migration-stamp-order.mjs', 'migration-realtime-writes.mjs'])
     writeFileSync(join(dir, 'scripts', name), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, 'migrations\\n');\n");
-  writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, 'repeat\\n');\n");
+  // The repeat's stand-in notes its arguments, so a test can tell the changed-tests run from the related run.
+  writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, `repeat ${process.argv.slice(2).join(' ')}\\n`);\n");
   writeFileSync(join(dir, 'scripts', 'docs-only.mjs'), "console.log(process.env.DOCS_ONLY ? 'docs' : 'code');\n");
   const note = (what) => `node -e "require('fs').appendFileSync(process.env.CHECK_LOG, '${what}\\n')"`;
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'docs:check': note('docs') } }));
@@ -45,7 +46,10 @@ function repo() {
   git('config', 'core.hooksPath', '.githooks');
   const count = (what) => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter((l) => l === what).length : 0);
   const checks = () => count('check');
-  const repeats = () => count('repeat');
+  const repeatLines = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter((l) => l.startsWith('repeat')) : []);
+  const repeats = () => repeatLines().length;
+  /** The arguments of the last repeat run. */
+  const repeatArgs = () => repeatLines().at(-1)?.slice('repeat '.length);
   const migrationChecks = () => count('migrations');
   const write = (name, text) => writeFileSync(join(dir, name), text);
   // Runs git and returns what it and its hooks printed, both streams.
@@ -57,7 +61,7 @@ function repo() {
   const trailer = (ref) => git('log', '-1', '--format=%(trailers:key=Checked-tree,valueonly)', ref).trim();
   // Runs git and returns its exit code, for a step expected to fail.
   const status = (...args) => spawnSync('git', args, { cwd: dir, env, encoding: 'utf8' }).status;
-  return { git, run, status, write, checks, repeats, migrationChecks, trailer };
+  return { git, run, status, write, checks, repeats, repeatArgs, migrationChecks, trailer };
 }
 
 // The hooks are shell scripts with a POSIX shell's paths, as in scripts/check-slot.test.mjs; each test runs a dozen
@@ -74,9 +78,9 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
   });
 
   // A merge whose tree equals a checked tip's tree skips the full check, and its own commit carries the trailer.
-  // The related tests' repeat still runs on it.
+  // The repeat still runs on it, on the changed test files only (dungeon turn retro, finding 3).
   it('skips the full check on a merge whose tree is the checked tip of the merged branch', () => {
-    const { git, run, write, checks, repeats, migrationChecks, trailer } = repo();
+    const { git, run, write, checks, repeats, repeatArgs, migrationChecks, trailer } = repo();
     git('checkout', '-qb', 'ticket');
     write('a.txt', 'a');
     git('add', 'a.txt');
@@ -86,6 +90,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(out).toMatch(/Full check skipped/);
     expect(checks()).toBe(1);
     expect(repeats()).toBe(1);
+    expect(repeatArgs()).toBe('--staged');
     expect(migrationChecks()).toBe(2);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
@@ -137,8 +142,9 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
   });
 
   // A merge that makes a new tree (the target branch moved on) runs the full check, and the related tests' repeat.
+  // The race guard: a new tree keeps the related run.
   it('runs the full check on a merge that makes a new tree', () => {
-    const { git, run, write, checks, repeats } = repo();
+    const { git, run, write, checks, repeats, repeatArgs } = repo();
     git('checkout', '-qb', 'ticket');
     write('a.txt', 'a');
     git('add', 'a.txt');
@@ -151,6 +157,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'ticket')).not.toMatch(/Full check skipped/);
     expect(checks()).toBe(3);
     expect(repeats()).toBe(1);
+    expect(repeatArgs()).toBe('--related --staged');
   });
 
   // A tip with no trailer (committed with the hooks off) runs the full check on its merge.
