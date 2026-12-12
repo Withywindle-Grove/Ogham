@@ -209,6 +209,12 @@ body:has(.creation-step__bar--app) .top-row__back {
   padding-inline: var(--space-2);
 }
 
+/* What sits under the Menu bar (the GM's view's band, the Compact time strip) keeps a gap from the bar's groups: it never
+   touches them (review of PR 1182, round 3). */
+.top-row--menu-bar > .top-row__below {
+  padding-top: var(--space-2);
+}
+
 /* Outside a campaign's messaging (the gallery) Messages draws nothing: no empty ring. */
 .top-row__group:empty {
   display: none;

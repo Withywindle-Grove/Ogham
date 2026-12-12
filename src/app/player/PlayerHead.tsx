@@ -40,7 +40,8 @@ function nameSeparator(words: string): string {
  * bar keeps a name that fits (a cut one leads the head's line instead); beside the portrait the head's first line, `line`, gives the rest ("the Hornkin,
  * Shieldbearer") with the notices box under it, and the rings take their own row under the portrait (frame M1c).
  * On a tablet and a PC (the Menu bar, mpd-4; `strip` given) the head is the portrait and the rings, each over its
- * name, then the one-tap notice's strip (mpd-8); the name, the kindred and the title are the bar's at every width.
+ * name, then the one-tap notice's strip (mpd-8); the name, the kindred and the title are the bar's at every width, and
+ * the head draws no line, a character with no class too (its level stays in the level block).
  */
 export function PlayerHead({
   db,
@@ -64,7 +65,7 @@ export function PlayerHead({
   character: MyCharacter;
   /** The head's first line beside the portrait: "the Hornkin, Shieldbearer", or the card line the GM's fields make. */
   line: string;
-  /** Two columns (a landscape tablet) and no line: one row of a fixed height. With a line (no class) the head grows. */
+  /** Under the Menu bar (a tablet and a PC): no line, one row of a fixed height (mpd-4). */
   fixed: boolean;
   /** A phone: three rings in view before "+N", so the row fits 375 px. */
   phone: boolean;

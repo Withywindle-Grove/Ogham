@@ -638,8 +638,9 @@ export function PlayerScreen({
   const title = typeof figures.filled.title === 'string' ? figures.filled.title.trim() : '';
   const kindred = kindredAndTitle(figures.shownRace, title);
   const cardWords = figures.className ? '' : cardLine(fieldDefs, character.fields, character.level, traitLookup(traitListsOf(setting?.all ?? [])));
-  // The bar carries the name, the kindred and the title on a tablet and a PC (mpd-4): the head keeps only a card line.
-  const headLine = bar ? cardWords : kindred || cardWords;
+  // The bar carries the name, the kindred and the title on a tablet and a PC (mpd-4): there the head holds the portrait
+  // and the statuses only, so no line at all, not even a card line. The phone keeps its line.
+  const headLine = bar ? '' : kindred || cardWords;
   // The HP at which the rules set marks a character Down (07 `death.at`): the vitals' toast and the head's ring (pss-7).
   const downAt = downAtOf(setting?.rulesSets ?? []);
   // In the GM's view the Scene is its player's (C15f, pg32-5): whose group, requests and Rest it shows.
@@ -709,7 +710,7 @@ export function PlayerScreen({
         user={user}
         character={character}
         line={headLine}
-        fixed={bar && !headLine}
+        fixed={bar}
         phone={phone}
         book={statuses.book}
         onStatusesChanged={statuses.reload}

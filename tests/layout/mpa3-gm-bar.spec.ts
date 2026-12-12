@@ -25,12 +25,8 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 const CAMPAIGN = 'The Drowned Marches of the Lantern Coast';
 
-// The stand-in files' address serves an invented sigil picture, so the sigil shows as a picture, not a letter.
-const SIGIL = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#5b3a29"/><path d="M12 8h16v22l-8-5-8 5z" fill="#e8d9b5"/></svg>';
-
-async function open(page: Page, { retired = false, sigil = false } = {}) {
-  if (sigil) await page.route('https://files.example/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: SIGIL }));
-  await page.goto(`/layout.html?as=gm${sigil ? '&railSigil=1' : ''}`);
+async function open(page: Page, { retired = false } = {}) {
+  await page.goto('/layout.html?as=gm');
   if (retired) {
     await page.getByText('Retired: 1').click();
     await page.getByRole('button', { name: /The Old Fen Road/ }).click();
@@ -48,7 +44,9 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       test('1. the bar: ≡ and Notices, the campaign, Messages; no column, no tab row, no heading row (89-D5)', async ({ page }) => {
-        await open(page, { sigil: true });
+        // Drawn as frame 89-D5 draws it: a campaign with no sigil (review of PR 1182 round 3, nit 7). The sigil before
+        // the name (mpd-7) is layout.spec.ts's check and picture, mn2-bar-sigil-1024.png.
+        await open(page);
         await expect(page.locator('.gm__side')).toHaveCount(0);
         await expect(page.locator('.campaign-heading')).toHaveCount(0);
         await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toHaveCount(0);
@@ -56,8 +54,7 @@ for (const size of SIZES) {
         const notices = (await bar(page).getByRole('button', { name: /^Notices/ }).boundingBox())!;
         const name = bar(page).getByRole('button', { name: `Rename ${CAMPAIGN} and change its sigil` });
         await expect(name).toHaveText(CAMPAIGN);
-        // The sigil before the name (mpd-7).
-        await expect(name.locator('.top-row__title-sigil img')).toBeVisible();
+        await expect(name.locator('.top-row__title-sigil')).toHaveCount(0);
         const title = (await name.boundingBox())!;
         const messages = (await bar(page).getByRole('button', { name: /^Messages/ }).boundingBox())!;
         expect(menu.x).toBeLessThan(notices.x);

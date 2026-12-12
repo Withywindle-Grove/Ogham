@@ -15,8 +15,8 @@
 //   5. A tap on a ring opens that status's sheet.
 //   6. In a setting with no roll for scores (`p1=noline`) the Scores heading stands alone under the band, and the two
 //      columns start level.
-//   7. A character with no class (`p1=classless`) on a tablet: the GM's card line sits in the head, which grows to hold
-//      it; nothing spills out of the head.
+//   7. A character with no class (`p1=classless`) on a tablet: the head holds no card line (mpd-4), only the portrait
+//      and the rings, 96 px tall; the level stays on the screen; nothing spills out of the head.
 //   Each in light and dark, with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -123,13 +123,15 @@ for (const scheme of SCHEMES) {
       expect(await layoutProblems(page)).toEqual([]);
     });
 
-    test(`no class on a tablet: the card line sits inside the head, which grows to hold it (${scheme})`, async ({ page }) => {
+    test(`no class on a tablet: the head holds no card line, only the portrait and the rings; the level stays on the screen (${scheme})`, async ({ page }) => {
+      // mpd-4 (review of PR 1182 round 3, Important 1): under the Menu bar the head holds the portrait and the statuses
+      // only, a character with no class too; the level stays in its own block.
       await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
       await openPlayer(page, 'classless');
-      const line = page.locator('.player-head__line');
-      await expect(line).toHaveText(/Level 3$/);
+      await expect(page.locator('.player-head__line')).toHaveCount(0);
+      await expect(page.locator('.player').getByText(/Level 3/).first()).toBeVisible();
       const head = await boxOf(page, '.player-head');
-      expect(Math.round(head.height)).toBeGreaterThanOrEqual(96);
+      expect(Math.round(head.height)).toBe(96);
       // Every drawn part (the screen readers' copy of the name is not drawn).
       // (A part with no box, such as the empty strip, mpd-8, is not drawn either.)
       const drawn = await page.locator('.player-head *:not(.visually-hidden)').evaluateAll((els) =>

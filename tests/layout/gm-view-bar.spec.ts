@@ -8,6 +8,7 @@
 //   2. While the sheet can't be read (PR 1182 delta review, Important 3; the harness's `&actors=live`), the view keeps
 //      the same bar: ≡, then "‹ Players", then the name, every target at least 44 px, nothing cut, and "Try again"
 //      below. Pictures: gm-view-bar-error-<width>-<scheme>.png.
+//   Both: the "Sam's view of …" band sits 8 px (--space-2) under the bar's groups, never touching them (round 3).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -22,6 +23,19 @@ async function openView(page: Page, width: number, height: number, scheme: 'ligh
   await page.getByRole('button', { name: "View Brannoch Fenward’s sheet" }).click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+}
+
+// Review of PR 1182 round 3, Important 3: the "Sam's view of …" band never touches the Menu bar; a --space-2 (8 px)
+// gap stands between the bar's groups and the band, loaded and can't-read alike.
+async function bandGap(page: Page) {
+  const groups = await page.locator('.top-row--menu-bar .top-row__group').all();
+  let bottom = 0;
+  for (const g of groups) {
+    const b = await g.boundingBox();
+    if (b) bottom = Math.max(bottom, b.y + b.height);
+  }
+  const band = (await page.locator('.top-row--menu-bar .view-band').boundingBox())!;
+  return band.y - bottom;
 }
 
 for (const size of [
@@ -42,6 +56,8 @@ for (const size of [
       expect(notices.x + notices.width).toBeLessThanOrEqual(title.x + 0.5);
       expect(title.x + title.width).toBeLessThanOrEqual(messages.x + 0.5);
       await expect(bar.locator('.top-row__title')).toContainText('Brannoch');
+      expect(await bandGap(page)).toBeGreaterThanOrEqual(7.5);
+      expect(await bandGap(page)).toBeLessThanOrEqual(8.5);
       expect(await layoutProblems(page)).toEqual([]);
       // gm-view-popups.spec.ts draws the 1180 picture under the same name; this spec adds the 820 one.
       if (size.width === 820) await page.screenshot({ path: `test-results/layout-screens/gm-view-bar-820-${scheme}.png`, fullPage: false });
@@ -75,6 +91,8 @@ for (const size of [
         expect(target.width).toBeGreaterThanOrEqual(43.5);
         expect(target.height).toBeGreaterThanOrEqual(43.5);
       }
+      expect(await bandGap(page)).toBeGreaterThanOrEqual(7.5);
+      expect(await bandGap(page)).toBeLessThanOrEqual(8.5);
       expect(await layoutProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-bar-error-${size.width}-${scheme}.png`, fullPage: false });
     });
