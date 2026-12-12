@@ -18,7 +18,6 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 async function openScene(page: Page, state: 'before' | 'after' | 'skipped' | 'long', as: 'gm' | 'player' = 'gm') {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=${as}&placePage=spot&session=running&encounter=${state}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   if (as === 'gm') {
