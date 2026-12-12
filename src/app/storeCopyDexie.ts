@@ -8,7 +8,8 @@ import type { DeviceCopyStore } from './packCache.ts';
 
 /**
  * The copy's format, as the pack cache's CACHE_FORMAT: a new slice shape is a new number, whose Dexie version clears
- * every table on the next start. 1: the first (DC2).
+ * every table on the next start. Bumped by hand, nothing guards it: a store read function whose answer's shape changes
+ * (its `kept`, read again by its `fromKept`) bumps it in the same change. 1: the first (DC2).
  */
 export const COPY_FORMAT = 1;
 

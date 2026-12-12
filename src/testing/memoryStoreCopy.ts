@@ -36,8 +36,10 @@ export function memoryStoreCopy(): MemoryStoreCopy {
     },
     read: async (userId, campaignId) => {
       failIfBroken();
+      // What the disk held when asked: a read held past a delete still answers with it, as a slow transaction would.
+      const found = [...records.values()].filter((r) => r.userId === userId && r.campaignId === campaignId).map(copy);
       if (store.holdReads) await new Promise<void>((done) => held.push(done));
-      return [...records.values()].filter((r) => r.userId === userId && r.campaignId === campaignId).map(copy);
+      return found;
     },
     write: async (record) => {
       failIfBroken();

@@ -130,6 +130,8 @@ export class CopyKeeper {
 
   /** A refused read: the campaign's copy goes, here and on the device (pst-5). */
   refused(): void {
+    // A copy read still out is dropped too: nothing of the campaign shows after a refusal.
+    this.generation += 1;
     this.copied.clear();
     this.unwritten.clear();
     const copy = this.port();

@@ -202,6 +202,68 @@ describe('the campaign store with its device copy (seam 1)', () => {
     expect(store.snapshot('pack_for_players').status).toBe('unread');
   });
 
+  it('drops a copy still being read when a read is refused first (review, finding 2)', async () => {
+    // Purpose: pst-5 and hard rule 5: after a refusal nothing of the campaign shows, even from a slow disk.
+    await copy.write(stored('scene_for_players', 'the jetty'));
+    await copy.write(stored('pack_for_players', { coin: 30 }));
+    copy.holdReads = true;
+    const { store } = opening();
+    const read = handRead<string>();
+    store.subscribe('scene_for_players', read.reader, () => undefined);
+    await read.answer(0, 'refused');
+    copy.release();
+    await flush();
+    const pack = handRead<{ coin: number }>();
+    store.readAhead('pack_for_players', pack.reader);
+    expect(store.snapshot('pack_for_players').status).toBe('unread');
+    expect(store.snapshot('scene_for_players').status).toBe('refused');
+  });
+
+  it('shows the copy, marked failed, when a read with no answer comes before the copy (review, finding 3)', async () => {
+    // Purpose: opening offline, the failed fetch can beat the disk: the copy still shows, under the Error line, as when
+    // the copy comes first.
+    await copy.write(stored('scene_for_players', 'the jetty'));
+    copy.holdReads = true;
+    const { store } = opening();
+    const read = handRead<string>();
+    store.subscribe('scene_for_players', read.reader, () => undefined);
+    await read.answer(0, null);
+    copy.release();
+    await flush();
+    expect(store.snapshot('scene_for_players')).toEqual({ status: 'read', value: 'the jetty', failed: true });
+  });
+
+  it('shows a stored value of 0 (review, finding 5)', async () => {
+    // Purpose: a plain value that reads as false is still a value the database sent.
+    await copy.write(stored('turn_actions', 0));
+    const { store } = opening();
+    store.subscribe('turn_actions', handRead<number>().reader, () => undefined);
+    await flush();
+    expect(store.snapshot('turn_actions')).toEqual({ status: 'read', value: 0, failed: false });
+  });
+
+  it('writes no answer still waiting when a refusal or a clear comes (review, finding 6)', async () => {
+    // Purpose: an answer due to be written is dropped by a refusal (pst-5) or a sign-out, never stored after it.
+    const first = opening();
+    const scene = handRead<string>();
+    const pack = handRead<number>();
+    first.store.subscribe('scene_for_players', scene.reader, () => undefined);
+    first.store.subscribe('pack_for_players', pack.reader, () => undefined);
+    await pack.answer(0, { value: 20, tick: 1 });
+    await scene.answer(0, 'refused');
+    vi.advanceTimersByTime(COPY_WRITE_AFTER);
+    await flush();
+    expect(copy.writes).toEqual([]);
+    const second = opening();
+    const again = handRead<number>();
+    second.store.subscribe('pack_for_players', again.reader, () => undefined);
+    await again.answer(0, { value: 20, tick: 1 });
+    clearCampaignStores(second.db, null);
+    vi.advanceTimersByTime(COPY_WRITE_AFTER);
+    await flush();
+    expect(copy.writes).toEqual([]);
+  });
+
   it('keeps the copy on screen, marked failed, when the first read gets no answer', async () => {
     // Purpose: no answer keeps the last content as built (pst-4): here, the copy, under the Error line.
     await copy.write(stored('scene_for_players', 'the jetty'));

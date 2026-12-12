@@ -227,12 +227,12 @@ export class CampaignStore {
     return slice;
   }
 
-  /** A slice not yet answered (nor failed) starts from its copy, if any: shown as content (dc-1). */
+  /** A slice with no answer yet (a read with none keeps its mark) starts from its copy, if any: shown as content (dc-1). */
   private startFromCopy(slice: Slice) {
     const copied = this.copy.stored(slice.screen, slice.reader.fromKept);
-    if (!copied || slice.state !== UNREAD || slice.answeredSeq > 0) return;
+    if (copied === undefined || slice.state.status !== 'unread') return;
     slice.fromCopy = true;
-    this.set(slice, { status: 'read', value: copied, failed: false });
+    this.set(slice, { status: 'read', value: copied, failed: slice.state.failed });
     // A read already out counts its second from now, as over any last content (pst-3).
     if (slice.reading) this.waiting(slice);
   }
