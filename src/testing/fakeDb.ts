@@ -3271,7 +3271,7 @@ export function createFakeDb(): FakeWorld {
       const source = String(args.source ?? 'typed');
       // C1 (20261101140000_m5b_g1_status_gm_only.sql): only the GM gives a status.
       if (!isGmOf(args.campaign)) return refused('Only the GM gives a status.');
-      const condition = typeof args.condition_id === 'string' && args.condition_id.trim() ? args.condition_id.trim() : null;
+      let condition: string | null = typeof args.condition_id === 'string' && args.condition_id.trim() ? args.condition_id.trim() : null;
       const levels = Array.isArray(args.levels) ? (args.levels as Row[]).map((l) => ({ id: String(l.id ?? l.name), name: String(l.name ?? '').trim() })) : null;
       const now = clockNow(args.campaign);
       // pp-26: the caster (a character of this campaign), the length's figures (only with a timer; a secret length's
@@ -3289,18 +3289,20 @@ export function createFakeDb(): FakeWorld {
       const ending = typeof args.end_status === 'string' ? tables.character_statuses.find((st) => st.id === args.end_status && st.campaign_id === args.campaign) : undefined;
       if (typeof args.end_status === 'string' && !ending) return refused("You don't have permission to do that.");
       if (ending && (ending.undone || ending.ended_at !== null)) return plain('That status has already ended.');
-      // Like the database (…_kpg_review_secret_fixes.sql, …_kpg_patch_old_id.sql): a status from the conditions, or a
-      // Push on naming a condition's id, is refused when no condition of the campaign's packs has that id or lists it
-      // in its `replaces` (the stand-in skips the database's rule that an old id two entries claim finds neither).
+      // Like the database (…_kpg_review_secret_fixes.sql, …_kpg_rest_by_name.sql): a status from the conditions is
+      // refused when no condition of the campaign's packs has that id or lists it in its `replaces`; a rest (Push on,
+      // the Next turn's rest) naming such an id goes on by its name, with no condition id (the stand-in skips the
+      // database's rule that an old id two entries claim finds neither).
       const packsIn = new Set(tables.campaign_packs.filter((cp) => cp.campaign_id === args.campaign).map((cp) => cp.pack_id));
       const known = (id: string) =>
         tables.library_entries.some((e) => {
           const was = (e.data as Row | null)?.replaces;
           return packsIn.has(e.pack_id) && e.kind === 'condition' && (e.pack_entry_id === id || (Array.isArray(was) && was.includes(id)));
         });
-      if ((source === 'condition' || (source === 'rest' && condition)) && !(condition && known(condition))) {
+      if (source === 'condition' && !(condition && known(condition))) {
         return plain("That condition isn't in this campaign's setting rules. Read the setting again and pick it there.");
       }
+      if (source === 'rest' && condition && !known(condition)) condition = null;
       // Like the database (KG-2, …_kg2_968_secret_statuses.sql): a condition whose winning entry keeps a part secret is
       // put on from the GM's own read of it; the row keeps only what players may read, the truth goes to
       // status_hidden_parts, and a secret length is a secret timer.

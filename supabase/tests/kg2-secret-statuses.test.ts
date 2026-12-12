@@ -451,7 +451,7 @@ describe('Push on and a condition the setting may not know (Francis, 12 Dec: add
 
   // Purpose: Push on with a condition id the campaign's setting rules don't hold (not by its id, not through a
   // `replaces`) is not refused: the status goes on by its name alone, with no condition id and nothing in the GM's table.
-  it.fails('a Push on whose condition matches nothing puts the status on by its name, with no condition id', async () => {
+  it('a Push on whose condition matches nothing puts the status on by its name, with no condition id', async () => {
     const [made] = await ok(pushed({ name: 'Reed fever', condition: { ...asCondition(SOAKED), id: 'reed-fever', name: 'Reed fever' }, timer: null, secret: false }));
     expect(made).toMatchObject({ name: 'Reed fever', conditionId: null, source: 'rest' });
     expect(must(await world.admin.from('character_statuses').select('condition_id').eq('id', made!.id))).toEqual([{ condition_id: null }]);
@@ -586,7 +586,7 @@ describe('a patch naming a secret condition by an old id is the GM’s (review o
 
   // Purpose (pins today's rule for the driver's ⚑): Push on naming an old id two secret conditions both claim finds
   // neither, so it goes on by the name the device sent, with no condition id and nothing in the GM's table.
-  it.fails('a Push on naming an old id two secret conditions both claim goes on by its name, with no condition id', async () => {
+  it('a Push on naming an old id two secret conditions both claim goes on by its name, with no condition id', async () => {
     const [made] = await ok(as(world.gm, pushOn, { target: { campaignId, characters: [ash], secret: false }, status: { name: 'Marsh ague', condition: { ...asCondition(SOAKED), id: 'marsh-ague', name: 'Marsh ague' }, timer: null, secret: false } }));
     expect(made).toMatchObject({ name: 'Marsh ague', conditionId: null, source: 'rest' });
     expect(must(await world.admin.from('status_hidden_parts').select('id').eq('id', made!.id))).toEqual([]);

@@ -22,7 +22,7 @@ function table() {
 
 describe('a rest naming a condition the setting lacks, in the stand-in', () => {
   // Purpose: a rest naming an unknown condition id puts the status on by its name, with no condition id.
-  it.fails('a rest with an unknown id goes on by its name, with no condition id', async () => {
+  it('a rest with an unknown id goes on by its name, with no condition id', async () => {
     const { add } = table();
     const { data, error } = await add('rest', 'footsore', 'Footsore');
     expect(error).toBeNull();

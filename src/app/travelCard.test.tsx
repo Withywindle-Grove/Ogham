@@ -65,7 +65,7 @@ function withRules(campaign: string, gm: string) {
     },
   };
   world.tables.library_entries.push({ id: 'entry-mire', pack_id: 'pack-mire', kind: 'rulesSet', pack_entry_id: 'mire-rules', name: 'Mirewalk rules', data });
-  // The rest condition the rules name (Push on refuses one the setting doesn't hold).
+  // The rest condition the rules name (one the setting doesn't hold goes on by name alone, with no condition id).
   world.tables.library_entries.push({ id: 'entry-weary', pack_id: 'pack-mire', kind: 'condition', pack_entry_id: 'weary', name: 'Weary', data: { id: 'weary', name: 'Weary' } });
   world.tables.campaign_packs.push({ id: 'link-mire', campaign_id: campaign, pack_id: 'pack-mire', pack_name: 'Mirewalk Rules', option_choices: {}, overrides: {}, priority: 1 });
 }

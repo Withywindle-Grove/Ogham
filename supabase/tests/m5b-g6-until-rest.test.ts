@@ -19,7 +19,7 @@ import { addStatus } from '../../src/modules/expedition/statusPlay.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
-/** A pack holding the rest condition (Push on refuses a condition the campaign's setting rules don't hold). */
+/** A pack holding the rest condition (one the campaign's setting rules don't hold goes on by name alone, with no condition id). */
 let packId = '';
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
