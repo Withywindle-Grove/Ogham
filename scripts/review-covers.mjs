@@ -17,9 +17,10 @@
 //
 // Usage: npm run review:covers -- --local-review <pull request number>
 // Whether the local review's comment is on the pull request (retro of the encounter steps loop, finding 2: the review
-// stayed in the build thread's container). It passes when one comment holds the three lines the driver's review
-// comment carries: `<!-- local-review -->`, `Reviewed: <sha>` and `Notes: grimoire-notes <branch> scratch/<loop>/
-// review….md`. It also fails when the newest automatic review comment (`<!-- grimoire-review -->`) says the review
+// stayed in the build thread's container). It passes when one comment holds the four lines the driver's review
+// comment carries: `<!-- local-review -->`, `Reviewed: <sha>`, `Notes: grimoire-notes <branch> scratch/<loop>/
+// review….md` and `Pictures: <n> pairs opened` or `Pictures: none, no frame named` (dungeon turn retro, finding 2:
+// PR 973's review read the frames in words only). It also fails when the newest automatic review comment (`<!-- grimoire-review -->`) says the review
 // didn't run, unless the pull request's text holds the line `Automatic review: not run, Francis said go (<date>)`
 // (retro of the speed batch, finding 2: PR 906's review stopped at its turn limit, every later head read green, and
 // it merged with no automatic review). Exit 0: both hold. Exit 1: one does not; it says which. Exit 3: GitHub not read.
@@ -42,15 +43,20 @@ import { githubRepo } from './tip-green.mjs';
 /** The marker line of the local review's comment. */
 export const LOCAL_REVIEW_MARK = '<!-- local-review -->';
 
+/** The two forms of the local review's Pictures line (dungeon turn retro, finding 2). */
+export const PICTURES_FORMS = '`Pictures: <n> pairs opened` (n of 1 or more) or `Pictures: none, no frame named`';
+
 /**
  * Whether one comment is the local review's: it holds the marker, a `Reviewed: <sha>` line and a `Notes:` line naming
- * the review file in grimoire-notes. Returns { ok } or { ok: false, missing: [line, ...] } for the nearest comment.
+ * the review file in grimoire-notes; with `pictures`, also a Pictures line in one of its two forms (--local-review).
+ * Returns { ok } or { ok: false, missing: [line, ...] } for the nearest comment.
  */
-export function localReview(bodies) {
+export function localReview(bodies, { pictures = false } = {}) {
   const lines = [
     ['the marker `<!-- local-review -->`', (b) => b.includes(LOCAL_REVIEW_MARK)],
     ['a `Reviewed: <sha>` line', (b) => /^Reviewed: [0-9a-f]{7,40}\b/m.test(b)],
     ['a `Notes: grimoire-notes <branch> scratch/<loop>/review.md` line', (b) => /^Notes: grimoire-notes \S+ scratch\/\S+\/review[\w.-]*\.md\s*$/m.test(b)],
+    ...(pictures ? [[`a Pictures line, ${PICTURES_FORMS}`, (b) => /^Pictures: ([1-9]\d* pairs opened|none, no frame named)\s*$/m.test(b)]] : []),
   ];
   let best;
   for (const body of bodies) {
@@ -232,7 +238,7 @@ function runLocalReview(n, { cwd, env, log }) {
     log(`review:covers: #${n}: not checked. Could not read GitHub: ${read.error}`);
     return 3;
   }
-  const found = localReview(read.bodies);
+  const found = localReview(read.bodies, { pictures: true });
   const auto = autoReview(read.bodies, read.prText);
   if (found.ok && auto !== 'not run') {
     const said = { none: 'no automatic review comment yet', ran: 'the automatic review ran', skipped: 'the automatic review was skipped (the local review covers the head)', waived: "the automatic review didn't run, and the text says Francis said go" }[auto];
@@ -242,7 +248,7 @@ function runLocalReview(n, { cwd, env, log }) {
   if (!found.ok) {
     log(`review:covers: #${n}: no local review comment. A spec's pull request needs one before \`ready\` counts.`);
     log(`The nearest comment lacks: ${found.missing.join('; ')}.`);
-    log('The driver posts the local review as one comment with those three lines (.claude/agents/driver.md, Review and');
+    log('The driver posts the local review as one comment with those four lines (.claude/agents/driver.md, Review and');
     log('merge), with its review file pushed to grimoire-notes; then re-run this job.');
   }
   if (auto === 'not run') {
