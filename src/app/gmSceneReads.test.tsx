@@ -420,8 +420,8 @@ describe("the GM's place, travel, rest and camp read from his Scene's slice (ST3
     return { user, me, campaign };
   }
 
-  // Purpose 7. The move is the GM's place.set, sent as another GM device would: it writes the party's new visit, as
-  // Move on does.
+  // Purpose 7. The move is the GM's place.set, a command of this device sent from the test: it writes the party's new
+  // visit, as Move on does.
   it('after Next turn, a move to another place and Make camp, reads scene_for_gm once each and none of the moved reads', async () => {
     const { user, me, campaign } = await campUnderWay();
     const names = logReads();
