@@ -19,8 +19,9 @@ import { findCalls, isTestFile } from './guard-tests.mjs';
 export const MESSAGE =
   'On a fix branch the failing test comes first, in a commit of its own (bq-6). This commit adds a test without ' +
   '`.fails` and also changes code under src/. Commit the new test alone first, marked `it.fails` / `test.fails`; then ' +
-  'the fix removes `.fails` and changes the code (.claude/README.md, Fix branches). A test-only correction goes on a ' +
-  'branch not named fix-.';
+  'the fix removes `.fails` and changes the code (.claude/README.md, Fix branches). Commit only on the branch your ' +
+  'brief names. If the fix cannot go this way, do not pick a branch yourself. Stop and report to the driver, who ' +
+  'names the branch.';
 
 const FAILS_START = /^(?:it|test)\.fails\b/;
 
@@ -97,8 +98,8 @@ export function changedPromotedTest(before, after) {
 
 export const CHANGED_MESSAGE =
   'The fix removes `.fails` and changes nothing else in that test (bq-6). This commit also changes the test\'s text. ' +
-  'Put the test back as committed and remove only `.fails`. A test that must change goes on a branch not named fix-, ' +
-  'cut from this one (tg-1, docs/testing.md).';
+  'Put the test back as committed and remove only `.fails`. A test that must change goes on another branch (tg-1, ' +
+  'docs/testing.md), never one you pick. Stop and report to the driver, who names the branch.';
 
 /** True when the path is a file under src/ that is not a test. */
 export const isSourceFile = (path) => /^src\//.test(path) && !isTestFile(path);

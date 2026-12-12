@@ -122,7 +122,7 @@ const DB_TESTS = 'supabase/tests';
 const CODE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const RELATIVE_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
 // The unit test files vitest runs (vite.config.ts, test.include).
-const UNIT_TEST = /^(src\/.*\.test\.(ts|tsx)|scripts\/.*\.test\.mjs)$/;
+export const UNIT_TEST = /^(src\/.*\.test\.(ts|tsx)|scripts\/.*\.test\.mjs)$/;
 
 /**
  * The files in `tests` ({ path, text }, paths repo-relative) that import one of the `changed` paths directly, by a
