@@ -67,8 +67,13 @@ export const AUTO_REVIEW_MARK = '<!-- grimoire-review -->';
 /** The words review.yml's comment opens with when the automatic review did not run. */
 export const NOT_RUN_WORDS = "Automatic review didn't run.";
 
+/** The words review.yml's comment opens with when the local review covered the head and the paid review was skipped. */
+export const SKIPPED_WORDS = 'Automatic review skipped.';
+
 /** The line in the pull request's text that lets a pull request go on without the automatic review. */
-export const NOT_RUN_WAIVER = /^Automatic review: not run, Francis said go \([^)\n]+\)\s*$/m;
+// The date is a real one (2026-12-12 or 12 Dec 2026), so the template `(<date>)` quoted in a pull request's text
+// does not waive anything.
+export const NOT_RUN_WAIVER = /^Automatic review: not run, Francis said go \((\d{4}-\d{2}-\d{2}|\d{1,2} [A-Z][a-z]{2} \d{4})\)\s*$/m;
 
 /**
  * What the newest automatic review comment says: 'none' (no such comment), 'ran' or 'not run', with 'waived' when it
@@ -77,7 +82,9 @@ export const NOT_RUN_WAIVER = /^Automatic review: not run, Francis said go \([^)
 export function autoReview(bodies, prText) {
   const newest = bodies.filter((b) => (b ?? '').startsWith(AUTO_REVIEW_MARK)).at(-1);
   if (newest === undefined) return 'none';
-  if (!newest.includes(NOT_RUN_WORDS)) return 'ran';
+  if (newest.includes(`**${SKIPPED_WORDS}`)) return 'skipped';
+  // The words open the comment, right after the marker: a review that quotes them is still a review.
+  if (!newest.slice(AUTO_REVIEW_MARK.length).trimStart().startsWith(`**${NOT_RUN_WORDS}`)) return 'ran';
   return NOT_RUN_WAIVER.test(prText ?? '') ? 'waived' : 'not run';
 }
 
@@ -160,8 +167,11 @@ function ghAll(path, max = 30) {
   return { json: all };
 }
 
-/** The pull request's head, base and review marks from GitHub; fetches the head and base so git can read them. */
-function readGitHub(repo, n, cwd) {
+/**
+ * The pull request's head, base and review marks from GitHub; fetches the head and base so git can read them.
+ * `statuses: false` leaves out the `automatic review` statuses (one call per commit), which --skip-paid does not use.
+ */
+function readGitHub(repo, n, cwd, { statuses: withStatuses = true } = {}) {
   const pr = gh(`repos/${repo}/pulls/${n}`);
   if (pr.error) return { error: pr.error };
   const head = pr.json.head.sha;
@@ -169,6 +179,7 @@ function readGitHub(repo, n, cwd) {
   spawnSync('git', ['fetch', '--quiet', 'origin', pr.json.base.ref, `refs/pull/${n}/head`], { cwd, env: withoutGitVariables(process.env), stdio: 'ignore' });
   const comments = ghAll(`repos/${repo}/issues/${n}/comments`);
   if (comments.error) return { error: comments.error };
+  if (!withStatuses) return { head, base, statuses: [], comments: comments.json.map((c) => c.body) };
   const commits = ghAll(`repos/${repo}/pulls/${n}/commits`, 3);
   if (commits.error) return { error: commits.error };
   // Newest first; the first commit with a successful `automatic review` is the last one GitHub reviewed.
@@ -224,7 +235,7 @@ function runLocalReview(n, { cwd, env, log }) {
   const found = localReview(read.bodies);
   const auto = autoReview(read.bodies, read.prText);
   if (found.ok && auto !== 'not run') {
-    const said = { none: 'no automatic review comment yet', ran: 'the automatic review ran or was skipped', waived: "the automatic review didn't run, and the text says Francis said go" }[auto];
+    const said = { none: 'no automatic review comment yet', ran: 'the automatic review ran', skipped: 'the automatic review was skipped (the local review covers the head)', waived: "the automatic review didn't run, and the text says Francis said go" }[auto];
     log(`review:covers: #${n}: the local review's comment is on the pull request; ${said}.`);
     return 0;
   }
@@ -272,19 +283,19 @@ function coverage(n, read, candidates, { cwd, log, notCovered }) {
 }
 
 /** The pull request's head, base and comments, from the test file or GitHub; or { error } / { code }. */
-function readAll(n, { cwd, env, log }) {
+function readAll(n, { cwd, env, log }, options) {
   if (env.OGHAM_REVIEW_COVERS_DATA) return JSON.parse(readFileSync(env.OGHAM_REVIEW_COVERS_DATA, 'utf8'));
   const repo = repoOf(cwd, env);
   if (!repo) {
     log(`review:covers: #${n}: the origin is not on GitHub, so there is no pull request to read.`);
     return { code: 3 };
   }
-  return readGitHub(repo, n, cwd);
+  return readGitHub(repo, n, cwd, options);
 }
 
 /** --skip-paid: does the local review's comment cover the head, so the paid review at `ready` can be skipped? */
 function runSkipPaid(n, { cwd, env, log }) {
-  const read = readAll(n, { cwd, env, log });
+  const read = readAll(n, { cwd, env, log }, { statuses: false });
   if (read.code !== undefined) return read.code;
   if (read.error) {
     log(`review:covers: #${n}: not checked. Could not read GitHub: ${read.error}. The paid review runs.`);

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFER_BY_DAY, inputFromEnv, planJobs } from './ci-jobs.mjs';
+import { NOT_RUN_WORDS, SKIPPED_WORDS } from './review-covers.mjs';
 
 const script = fileURLToPath(new URL('./ci-jobs.mjs', import.meta.url));
 const workflow = readFileSync(fileURLToPath(new URL('../.github/workflows/check.yml', import.meta.url)), 'utf8')
@@ -692,7 +693,9 @@ describe('the automatic review says when it did not run', () => {
 
   // The comment job runs when there is a review or a reason, even though the review job failed, and says which.
   it("comments that the review didn't run, and why", () => {
-    expect(review).toContain("if: ${{ !cancelled() && (needs.review.outputs.result != '' || needs.review.outputs.problem != '' || needs.review.outputs.skipped != '') }}");
+    // It runs whenever the status job does, so a timeout with no reason still says "didn't run" (#1183 review).
+    expect(review).toMatch(/\n {2}comment:\n {4}needs: \[pick, review\]\n(?: {4}#.*\n)* {4}if: \$\{\{ !cancelled\(\) && needs\.pick\.result == 'success' \}\}\n/);
+    expect(review).toContain('PROBLEM="${PROBLEM:-the review job ended with no review ($REVIEW_JOB).}"');
     expect(review).toContain('PROBLEM: ${{ needs.review.outputs.problem }}');
     expect(review).toContain(`echo "**Automatic review didn't run.** $PROBLEM"`);
     // A real review is still posted as before, under the same marker, so one comment is updated either way.
@@ -710,6 +713,9 @@ describe('the automatic review says when it did not run', () => {
     expect(review).toContain('if [ "${PIPESTATUS[0]}" = 0 ]; then echo "skipped=${SHA:0:8}" >> "$GITHUB_OUTPUT"; fi');
     // The model pick, the paid step and the reading of its result all stand down when it was skipped.
     expect(review.match(/if: (always\(\) && )?steps\.skip\.outputs\.skipped == ''/g)).toHaveLength(3);
+    // review-covers reads the comment by its opening words, so the workflow and the script must use the same ones.
+    expect(review).toContain(`echo "**${NOT_RUN_WORDS}** $PROBLEM"`);
+    expect(review).toContain(`{ echo "**${SKIPPED_WORDS}** The local review covers`);
     expect(review).toContain('why="Skipped: the local review covers $SKIPPED."');
     expect(review).toContain('{ echo "**Automatic review skipped.** The local review covers $SKIPPED');
     // The turn limit is not raised to buy a review: the skip is the ruling.

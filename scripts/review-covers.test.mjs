@@ -188,7 +188,7 @@ describe('run', () => {
   it('passes --local-review when a newer automatic review ran', () => {
     const { code, out } = local({ comments: [`${AUTO}\n**Automatic review didn't run.** credit`, LOCAL, `${AUTO}\n**Automatic review (Claude, against REVIEW.md).**\nImportant: 0 · nits: 1`] });
     expect(code).toBe(0);
-    expect(out).toContain('the automatic review ran or was skipped');
+    expect(out).toContain('the automatic review ran.');
   });
 
   // Francis may let a pull request go on without the automatic review: the waiver line in its text says so.
@@ -200,6 +200,23 @@ describe('run', () => {
     // The waiver must be its own line, with a date: a mention inside a sentence does not count.
     expect(local({ comments, body: 'We wrote Automatic review: not run, Francis said go (2026-12-12) here' }).code).toBe(1);
     expect(local({ comments, body: 'Automatic review: not run, Francis said go' }).code).toBe(1);
+    // The template quoted in a pull request's text is no waiver: it needs a real date.
+    expect(local({ comments, body: 'Automatic review: not run, Francis said go (<date>)' }).code).toBe(1);
+    expect(local({ comments, body: 'Automatic review: not run, Francis said go (12 Dec 2026)' }).code).toBe(0);
+  });
+
+  // A real review that quotes the "didn't run" words (a review of review.yml itself) is still a review.
+  it('passes --local-review when a real review quotes the words', () => {
+    const { code } = local({ comments: [LOCAL, `${AUTO}\n**Automatic review (Claude, against REVIEW.md).**\nThe comment says "Automatic review didn't run." when…`] });
+    expect(code).toBe(0);
+  });
+
+  // The comment review.yml posts on a skip reads as skipped, never as a review that didn't run.
+  it('passes --local-review when the paid review was skipped', () => {
+    const skipped = `${AUTO}\n**Automatic review skipped.** The local review covers abcdef12, so the paid review was skipped (Francis's spend ruling, 12 Dec 2026).`;
+    const { code, out } = local({ comments: [LOCAL, skipped] });
+    expect(code).toBe(0);
+    expect(out).toContain('the automatic review was skipped');
   });
 
   // Both faults at once: the job names both, so one re-run is enough.
