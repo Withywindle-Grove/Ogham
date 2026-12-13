@@ -5,7 +5,7 @@ import { countWaiting, WaitingForYou } from './WaitingForYou.tsx';
 import { SheetChangeCard, type WaitingChange } from './SheetChangeCards.tsx';
 import { loadSheetChanges, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { BlockedSheet, useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { createInvite, revokeInvite } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import {
@@ -189,9 +189,14 @@ export function GmCampaign({
   const [headingVersion, setHeadingVersion] = useState(0);
   const heading = useCampaignHeading(db, campaign, headingVersion, bar);
   const [renaming, setRenaming] = useState(false);
+  // Notices with nothing waiting (#1257, Francis 13 Dec): a tap says so in a pop-up and the GM stays where they are.
+  const [nothingWaits, setNothingWaits] = useState(false);
   const show = useToast();
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
-  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0 });
+  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, read: false });
+  // Whether the waiting sheet changes were read (#1257): until they have (and the counts, `waitingList.read`), or after
+  // either failed, "nothing waits" is unknown.
+  const [changesRead, setChangesRead] = useState(false);
   const waitingItems = waitingList.oneOffs + waitingList.bases + waitingList.requests;
   // Players' sheet changes waiting for the GM (plan m5b-sheet-revised B6): a score or Max HP on an approved character.
   const [sheetChanges, setSheetChanges] = useState<SheetChange[]>([]);
@@ -223,6 +228,13 @@ export function GmCampaign({
     toAnswer: waitingList.requests,
     toPick: waitingList.bases,
   };
+  // Notices with nothing waiting (#1257; frame 89-D7) says so, but only once the players, the waiting counts and the
+  // waiting sheet changes have been read: while one loads or after one failed, the count is unknown and Notices opens
+  // Players (review of PR 1262 and its automatic review). Something arriving puts the pop-up away for good, so it
+  // never comes back unasked (delta review 1).
+  const gmWaitingTotal = waitingTotal(gmWaiting);
+  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0;
+  if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
     : [];
@@ -328,7 +340,11 @@ export function GmCampaign({
   useEffect(() => {
     let current = true;
     void countWaiting(db, campaign.id).then((found) => current && setWaitingList(found));
-    void loadSheetChanges(db, campaign.id, { waiting: true }).then((found) => current && setSheetChanges(found ?? []));
+    void loadSheetChanges(db, campaign.id, { waiting: true }).then((found) => {
+      if (!current) return;
+      setSheetChanges(found ?? []);
+      setChangesRead(found !== null);
+    });
     void loadPreparedIds(db, campaign.id).then((found) => current && setPrepared(found));
     Promise.all([loadWaitingInvites(db, campaign.id), loadPlayers(db, campaign.id), loadFieldDefinitions(db, campaign.id), loadGmCharacters(db, campaign.id)]).then(
       ([foundInvites, foundPlayers, foundFields, foundGm]) => {
@@ -502,14 +518,15 @@ export function GmCampaign({
   // A tablet and a PC (mpd-1, mpd-2, mpd-3, mpd-7; frames 89-D5, 89-D6): ≡ with the drawer's Sections (Players with what
   // waits in its words), then Notices, counting what waits for the GM and opening Players, then a retired campaign's
   // mark; the campaign's name in the middle, its sigil before it, the tap that renames it; Messages at the right. The
-  // drawer's Log and Reference are the Menu bar's own (MenuBarStart).
+  // drawer's Log and Reference are the Menu bar's own (MenuBarStart). With nothing waiting, Notices opens "Nothing waits
+  // for you." instead (#1257; `knownNothingWaits` above).
   const top = bar ? (
     <TopRow
       onBack={onBack}
       drawer={heading.name}
       menuBar={{
         sections: <DrawerSections tabs={gmTabs(gmWaiting)} current={section} onSelect={select} />,
-        notices: <NoticesButton count={waitingTotal(gmWaiting)} countWord="waiting" onOpen={() => select('players')} />,
+        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (knownNothingWaits ? setNothingWaits(true) : select('players'))} />,
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
@@ -525,6 +542,8 @@ export function GmCampaign({
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
+      {/* Drawn only while nothing waits: something arriving behind it closes it. */}
+      {nothingWaits && knownNothingWaits && <BlockedSheet title="Nothing waits for you." why="" onClose={() => setNothingWaits(false)} />}
       {renaming && (
         <EditCampaignDialog
           db={db}
