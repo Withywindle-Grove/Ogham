@@ -74,7 +74,7 @@ const groupKey = (g: PackTabGroup) => (g.kind === 'box' || g.kind === 'quiver' ?
 
 /**
  * The column heads (F-021; 85-A1, 85-A2): Name and Weight, each a button; the one chosen is in the accent with its
- * arrow (▲ A to Z or heaviest first, ▼ turned round). The list is not a table, so no column roles: the chosen button is
+ * arrow, as 85-A1 and 85-A2 draw it: ▲ A to Z, ▼ heaviest first (each turned round on a second tap). The list is not a table, so no column roles: the chosen button is
  * pressed and its name says the order ("Name, A to Z").
  */
 function SortHeads({ sort, onSort }: { sort: KeptSort; onSort: (by: KeptSort['by']) => void }) {
@@ -91,7 +91,7 @@ function SortHeads({ sort, onSort }: { sort: KeptSort; onSort: (by: KeptSort['by
         {words}
         {on && (
           <span className="pack-sort__arrow" aria-hidden="true">
-            <Icon name={sort.reversed ? 'chevron-down' : 'chevron-up'} size={16} />
+            <Icon name={(by === 'weight') !== sort.reversed ? 'chevron-down' : 'chevron-up'} size={16} />
           </span>
         )}
       </button>
