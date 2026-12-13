@@ -194,6 +194,10 @@ export function GmCampaign({
   const show = useToast();
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
   const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0 });
+  // Whether the waiting counts and the waiting sheet changes were read (#1257): until both have, or after either failed,
+  // "nothing waits" is unknown.
+  const [countsRead, setCountsRead] = useState(false);
+  const [changesRead, setChangesRead] = useState(false);
   const waitingItems = waitingList.oneOffs + waitingList.bases + waitingList.requests;
   // Players' sheet changes waiting for the GM (plan m5b-sheet-revised B6): a score or Max HP on an approved character.
   const [sheetChanges, setSheetChanges] = useState<SheetChange[]>([]);
@@ -225,11 +229,12 @@ export function GmCampaign({
     toAnswer: waitingList.requests,
     toPick: waitingList.bases,
   };
-  // Notices with nothing waiting (#1257; frame 89-D7) says so, but only once the players read has landed: while it loads
-  // or after it failed, the count is unknown and Notices opens Players, with its "Opening…" or "Couldn't load" (review
-  // of PR 1262). Something arriving puts the pop-up away for good, so it never comes back unasked (delta review 1).
+  // Notices with nothing waiting (#1257; frame 89-D7) says so, but only once the players, the waiting counts and the
+  // waiting sheet changes have been read: while one loads or after one failed, the count is unknown and Notices opens
+  // Players (review of PR 1262 and its automatic review). Something arriving puts the pop-up away for good, so it
+  // never comes back unasked (delta review 1).
   const gmWaitingTotal = waitingTotal(gmWaiting);
-  const knownNothingWaits = Array.isArray(players) && gmWaitingTotal === 0;
+  const knownNothingWaits = Array.isArray(players) && countsRead && changesRead && gmWaitingTotal === 0;
   if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
@@ -335,8 +340,16 @@ export function GmCampaign({
 
   useEffect(() => {
     let current = true;
-    void countWaiting(db, campaign.id).then((found) => current && setWaitingList(found));
-    void loadSheetChanges(db, campaign.id, { waiting: true }).then((found) => current && setSheetChanges(found ?? []));
+    void countWaiting(db, campaign.id).then((found) => {
+      if (!current) return;
+      setWaitingList(found ?? { oneOffs: 0, bases: 0, requests: 0 });
+      setCountsRead(found !== null);
+    });
+    void loadSheetChanges(db, campaign.id, { waiting: true }).then((found) => {
+      if (!current) return;
+      setSheetChanges(found ?? []);
+      setChangesRead(found !== null);
+    });
     void loadPreparedIds(db, campaign.id).then((found) => current && setPrepared(found));
     Promise.all([loadWaitingInvites(db, campaign.id), loadPlayers(db, campaign.id), loadFieldDefinitions(db, campaign.id), loadGmCharacters(db, campaign.id)]).then(
       ([foundInvites, foundPlayers, foundFields, foundGm]) => {

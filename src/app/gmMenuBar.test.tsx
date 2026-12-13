@@ -11,6 +11,8 @@
 //      (review of PR 1262, Important 1).
 //   7. Something arriving behind the pop-up closes it, and once the count is back to 0 it does not come back unasked
 //      (delta review 1 of PR 1262, nit 1).
+//   8. When the other waiting reads fail (requests, or sheet changes), the count shown as 0 is unknown: Notices opens
+//      Players and no pop-up shows (the automatic review of PR 1262).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -149,6 +151,20 @@ describe("the GM's Menu bar", () => {
     world.tables.actors.find((a) => a.id === hollis)!.approval = 'approved';
     await act(async () => window.dispatchEvent(new Event('focus')));
     await screen.findByRole('button', { name: 'Notices' });
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+  });
+
+  it.each(['requests', 'sheet_changes'] as const)('8. when the %s read fails, Notices shows 0 but opens Players, with no pop-up', async (failing) => {
+    table({ pending: false });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
+    world.failTable(failing, 'The connection dropped.');
+    await user.click(open);
+    await findRenameTap('The Ash Barrows');
+    await playersRead(user);
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
 });

@@ -54,13 +54,15 @@ import { entryByRef } from '../modules/library/stack.ts';
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
  * armour's bases to pick, and requests to answer.
  */
-export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number }> {
+export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number } | null> {
   const [found, requests] = await Promise.all([loadInventory(db, campaignId), loadRequests(db, campaignId, { waiting: true })]);
-  const lines = found?.lines ?? [];
+  // Null when either read failed: the counts are unknown, not 0 (#1257, the automatic review of PR 1262).
+  if (!found || !requests) return null;
+  const lines = found.lines;
   return {
     oneOffs: lines.filter((l) => l.approval === 'pending').length,
     bases: lines.filter((l) => l.approval !== 'pending' && waitingForBase(l)).length,
-    requests: requests?.length ?? 0,
+    requests: requests.length,
   };
 }
 
