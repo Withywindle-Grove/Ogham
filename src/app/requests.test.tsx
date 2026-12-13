@@ -433,9 +433,9 @@ describe("the GM's Yes and No on a secret activity (la-4; #1121)", () => {
       id: 'request-sing', campaignId: t.campaign, expeditionId: null, group: 1, requesterId: t.sam, actorId: t.wren, kind: 'secretActivity', direction: 'playerAsks',
       text: 'Sing low', costText: '1 point', prompt: { activityId: 'sing-low' }, entry: null, status: 'waiting', answerKind: 'yesNo', answer: null, answeredAt: null,
       reply: null, createdAt: '2026-11-03T10:00:00Z', version: 1,
-    } as Request;
-    const campaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null } as unknown as OpenCampaign;
-    const user = { id: t.gm } as unknown as CurrentUser;
+    };
+    const campaign: OpenCampaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null };
+    const user: CurrentUser = { id: t.gm, roles: { [t.campaign]: 'gm' } };
     render(<GmRequestCard db={world.db} user={user} campaign={campaign} request={request} who="Wren" doomTable={null} onChanged={() => undefined} onLost={() => undefined} secret={null} />);
     const group = screen.getByRole('button', { name: 'Yes' }).closest('.button-group');
     const buttons = [...(group?.querySelectorAll('button') ?? [])];

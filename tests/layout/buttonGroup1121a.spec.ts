@@ -6,8 +6,9 @@
 //   2. The camp's talk, It worked and It didn't work, is one group across the step's row: one height, one width.
 //   3. The notices sheet's lone Next (the first of two notices) and lone Back (the last) stand at the foot's right
 //      (ft-1), as before the group, never at its left.
-//   4. With three notices, the second's Back and Next are one group across the foot (one height, one width), and a
-//      tap on Next that brings Back in leaves the focus on Next.
+//   4. With three notices, the second's Back and Next are one group across the foot (one height, one width), and Next
+//      pressed from the keyboard, which brings Back in, keeps the focus.
+// The notices open from the box on a phone and from the Menu bar's Notices on a tablet (mpd-3, #1168).
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -42,6 +43,9 @@ function oneShape(m: Awaited<ReturnType<typeof group>>, words: string[], at: str
   expect(b!.left - a!.right, `8 px apart (${at})`).toBeCloseTo(8, 0);
   expect(Math.abs(m.group.width - m.row.width), `the group fills its row (${at})`).toBeLessThanOrEqual(1);
 }
+
+/** Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (as player-c1.spec.ts). */
+const noticesOpener = (page: Page) => page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
 
 async function openCampaign(page: Page, url: string, name: RegExp) {
   await page.goto(url);
@@ -86,7 +90,7 @@ for (const size of SIZES) {
 
     test("the notices sheet: a lone Next or Back stands at the foot's right", async ({ page }) => {
       await openCampaign(page, '/layout.html?as=player&p1=finish', /The Storm Lantern Road/);
-      await page.locator('.notices-box').click();
+      await noticesOpener(page).click();
       const sheet = page.getByRole('dialog', { name: 'Notices' });
       const foot = sheet.locator('.notices__foot');
       await expect(sheet.getByText('1 of 2')).toBeVisible();
@@ -115,19 +119,22 @@ for (const size of SIZES) {
       await openCampaign(page, '/layout.html?as=player&p1=finish', /The Storm Lantern Road/);
       // The page has two notices; a third comes from the player's own Max HP change, sent to the GM through Edit on
       // Your characters (no state of the layout page has three).
-      if (size.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-      else await page.getByRole('button', { name: 'Character options' }).click();
-      await page.getByRole('button', { name: 'Your characters', exact: true }).click();
+      // Your characters is in the Menu: the top row's on a phone, the bar's on a tablet (as layout.spec.ts).
+      await page.locator('.top-row').getByRole('button', { name: 'Menu' }).first().click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Your characters', exact: true }).click();
       await page.getByRole('button', { name: /^Edit/ }).first().click();
       await page.getByRole('button', { name: 'More Max HP' }).click();
       await page.getByRole('button', { name: 'Send to the GM' }).click();
       await page.getByRole('button', { name: 'Back to Brannoch Fenward' }).click();
-      await expect(page.locator('.notices-box')).toHaveAttribute('aria-label', '3 notices, open them');
+      // The box reads "3 notices, open them"; the bar's Notices reads "Notices, 3 new".
+      await expect(noticesOpener(page)).toHaveAttribute('aria-label', size.width < 600 ? '3 notices, open them' : /^Notices, 3 /);
       // The send's toast goes first, so the picture shows the foot, not the toast over it.
       await expect(page.getByText('Sent to your GM.')).toBeHidden({ timeout: 20_000 });
-      await page.locator('.notices-box').click();
+      await noticesOpener(page).click();
       const sheet = page.getByRole('dialog', { name: 'Notices' });
-      await sheet.getByRole('button', { name: 'Next' }).click();
+      // Next from the keyboard: WebKit may leave a clicked button unfocused.
+      await sheet.getByRole('button', { name: 'Next' }).focus();
+      await page.keyboard.press('Enter');
       await expect(sheet.getByText('2 of 3')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       oneShape(await group(sheet.locator('.notices__foot > .button-group')), ['Back', 'Next'], size.name);
