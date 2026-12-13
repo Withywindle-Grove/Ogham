@@ -13,6 +13,13 @@ export const SCREENS = ['gm-scene', 'players-scene', 'player-tab', 'pack-tab'];
  */
 export const MOVED_SCREENS = ['players-scene', 'player-tab', 'pack-tab'];
 
+/**
+ * Screens not on the store whose per-tap count is held all the same, at its measured figure (`MEASURED_PER_TAP`), so it
+ * cannot rise again unseen: the GM's Scene, whose Next turn rose from 78 to 133 requests at the device copy merge
+ * (#1194). Held per tap only: no first-open or depth target, and not one of the moved screens of the 30 in all.
+ */
+export const HELD_SCREENS = ['gm-scene'];
+
 /** The targets of pa-6 the gate holds (request counts only, ruling B7). `perTap` is pa-6's aim of 2 per tap. */
 export const TARGETS = { perTap: 2, sceneFirstOpen: 10, allSeven: 30 };
 
@@ -24,6 +31,9 @@ export const TARGETS = { perTap: 2, sceneFirstOpen: 10, allSeven: 30 };
  2026); a target follows the count down, never up.
  */
 export const MEASURED_PER_TAP = {
+  // The GM's device (#1194): its Next turn and another device's move, the highest of the CI runs of PR 1206 once its
+  // doubled reads were fixed (78 on 8 to 10 Dec, before the device copy merge; 79 after the fix: one more clock read).
+  'gm-scene': { turn: 79, move: 78 },
   'players-scene': { turn: 9, move: 9 },
   'player-tab': { turn: 6, move: 6 },
   'pack-tab': { turn: 6, move: 9 },
@@ -159,16 +169,16 @@ const TAPS = [
 const PHASES = [['open', 'the first open'], ...TAPS];
 
 /**
- * What fails the gate, one line each (none: it passes). Only the moved screens' targets are held: the measured count
- * per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
+ * What fails the gate, one line each (none: it passes). Only the moved and held screens' targets are held (a held one,
+ * `HELD_SCREENS`, per tap only): the measured count per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
  * Each moved screen's chain depth per phase is held to `depths` (`MEASURED_DEPTH`) where it names one (#879), with one
  * step of jitter (`DEPTH_JITTER`): a device one step over passes, two over fails.
  * Time is reported, never gated (pa-6, ruling B7).
  */
-export function gate(result, moved = MOVED_SCREENS, depths = MEASURED_DEPTH) {
+export function gate(result, moved = MOVED_SCREENS, depths = MEASURED_DEPTH, held = HELD_SCREENS) {
   const fails = [];
   for (const { id, screen } of result.devices) {
-    if (!moved.includes(screen)) continue;
+    if (!moved.includes(screen) && !held.includes(screen)) continue;
     const opened = result.phases.open.devices[id].count;
     if (screen === 'players-scene' && opened > TARGETS.sceneFirstOpen) {
       fails.push(`${id} (${screen}): ${opened} requests on the first open, target about ${TARGETS.sceneFirstOpen}`);

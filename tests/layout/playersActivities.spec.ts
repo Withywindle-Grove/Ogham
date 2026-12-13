@@ -13,12 +13,13 @@
 //     light and dark. Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, state: 'spots' | 'spot', activities: '1' | 'long' | 'blocks' = '1') {
   await page.goto(`/layout.html?as=player&placePage=${state}&session=running&activities=${activities}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
 }
 

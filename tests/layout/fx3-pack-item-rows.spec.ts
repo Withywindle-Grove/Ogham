@@ -11,6 +11,7 @@
 //   problem.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -25,7 +26,7 @@ async function openPack(page: Page, scheme: 'light' | 'dark', scene: '1' | 'mess
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`/layout.html?as=player&stash=1&pir=${scene}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.locator('.pack-dress .pack__row-main').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

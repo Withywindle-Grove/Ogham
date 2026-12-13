@@ -17,6 +17,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -24,7 +25,8 @@ const SIZES = [
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 
-const SAY = 'Showing the last values read. Fresh ones are on the way.';
+// dc-4 (page 80, A2t): the device copy can be from last week, so the words say "last time".
+const SAY = 'Showing what this device saw last time. Fresh values are on the way.';
 
 /** Opens Wren's Player screen as Sam; `reads` answers the store's reads from the first (`live`: as the database);
  *  `flags` adds the harness's other flags (`&coin=1`: Wren's purse and the setting's coins). */
@@ -74,7 +76,9 @@ for (const size of SIZES) {
     test.describe(`${size.name}, ${scheme}`, () => {
       test(`${tablet ? 'C1, C2' : 'P3, P3t'}: catching up on the Pack, then its sentence`, async ({ page }) => {
         await open(page, size.width, size.height, scheme, 'live', '&coin=1');
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+        // The Player tab finishes its first open before Pack is tapped, or its "Opening…" stays hidden in the page.
+        await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
+        await openTab(page, 'Pack');
         await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
         await expect(page.getByText('Opening…')).toHaveCount(0);
         const coin = page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ });

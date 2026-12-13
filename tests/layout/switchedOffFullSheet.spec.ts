@@ -12,6 +12,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const KIN = 'Ash-born warden of the burnt marches and the cinder roads beyond them';
 const MOSS = 'Moss of the Reed Ferry';
@@ -20,7 +21,7 @@ const MOSS = 'Moss of the Reed Ferry';
 async function openSheet(page: Page, pieces: 1 | 2) {
   await page.goto(`/layout.html?as=gm&supplement=1&flag=${pieces}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await page.getByRole('button', { name: `View ${MOSS}’s sheet` }).click();
   await expect(page.locator('.top-row__title', { hasText: /^Full sheet$/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: MOSS })).toBeVisible();
