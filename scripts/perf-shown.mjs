@@ -41,25 +41,30 @@ const armTap = (page) =>
 /** The time the armed click came, or `fallback` when the page did not note one. */
 const tapAt = (page, fallback) => page.evaluate(() => window.__perfTapAt).then((at) => at ?? fallback, () => fallback);
 
-/** A player's main tab. */
-export const nav = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
-
-/** A GM's section tab. */
-const gmNav = (page, name) => page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name });
+/** The ≡ that opens the drawer; on a tablet the tabs are the drawer's Sections rows (mpd-1, mpd-2; #1167). */
+export const menu = (page) => page.getByRole('button', { name: 'Menu' }).first();
+/** The drawer's Sections row whose words start with `name` (a row may add what waits, "Pack, 2 new", "Players 2"). */
+const section = (page, name) => page.getByRole('region', { name: 'Sections' }).getByRole('button', { name: new RegExp(`^${name}`) });
+/** Opens the drawer and taps the Sections row whose words start with `name`. */
+export const goTo = async (page, name) => {
+  await menu(page).click();
+  await section(page, name).click();
+};
 
 /** The band's heading once the turn has moved on (la-15: "Dungeon, turn 2", no place name). */
 export const turnTwo = (page) => page.getByRole('heading', { name: /, turn 2$/ });
 
 /**
- * Each screen's way to be opened again: the other tab it leaves for, its own tab, and the mark that it is shown. The
- * Player tab is kept drawn while hidden (KeptTab), so its mark is its own tab marked as the page.
+ * Each screen's way to be opened again, through the drawer (a tablet has no tab row since the menu put-away, #1167):
+ * the Sections row it leaves for, its own row, and the mark that it is shown. The Player tab is kept drawn while hidden
+ * (KeptTab, the `hidden` attribute), so its mark, its Vitals, shows only while the tab does.
  */
 export const REOPEN = {
   // The band's session line (only the GM's whole band has it): Next turn stays on the Players tab, in the compact strip.
-  'gm-scene': { away: (page) => gmNav(page, /^Players/), back: (page) => gmNav(page, /^Scene/), shown: (page) => page.getByRole('button', { name: /Change the number$/ }) },
-  'players-scene': { away: (page) => nav(page, 'Player'), back: (page) => nav(page, 'Scene'), shown: turnTwo },
-  'player-tab': { away: (page) => nav(page, 'Scene'), back: (page) => nav(page, 'Player'), shown: (page) => page.locator('nav[aria-label="Main"] button[aria-current="page"]', { hasText: 'Player' }) },
-  'pack-tab': { away: (page) => nav(page, 'Player'), back: (page) => nav(page, 'Pack'), shown: (page) => page.getByText('Coil of rope') },
+  'gm-scene': { away: 'Players', back: 'Scene', shown: (page) => page.getByRole('button', { name: /Change the number$/ }) },
+  'players-scene': { away: 'Player', back: 'Scene', shown: turnTwo },
+  'player-tab': { away: 'Scene', back: 'Player', shown: (page) => page.getByRole('region', { name: 'Vitals' }) },
+  'pack-tab': { away: 'Player', back: 'Pack', shown: (page) => page.getByText('Coil of rope') },
 };
 
 /**
@@ -83,19 +88,20 @@ export async function timeReopens(devices, quiet) {
   const shown = [];
   for (const { id, screen, page } of devices) {
     const way = REOPEN[screen];
-    await way.away(page).click();
+    await goTo(page, way.away);
     await quiet(`${id} leaving its screen`, id);
     const early = (await way.shown(page).filter({ visible: true }).count()) > 0;
     const words = early ? 'Opened again (its mark showed on the other tab: not timed)' : 'Opened again';
     const step = { step: 'reopen', words, kind: 'reopen', device: id, screen };
+    // The drawer opens before the clock starts: the timed tap is the Sections row's, as the tab's was.
+    await menu(page).click();
     if (early) {
-      await way.back(page).click();
+      await section(page, way.back).click();
       shown.push({ ...measure(step, 0, null), untimed: true });
     } else {
-      shown.push(...(await timeTap(page, () => way.back(page).click(), [{ mark: way.shown(page), step }])));
+      shown.push(...(await timeTap(page, () => section(page, way.back).click(), [{ mark: way.shown(page), step }])));
     }
     await quiet(`${id} opening its screen again`, id);
   }
   return shown;
 }
-

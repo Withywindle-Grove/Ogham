@@ -7,7 +7,8 @@
 // readers of the campaign's row sent a second request on every tap. Purpose, in plain words:
 //   1. After the GM's Next turn, the reads of the campaign's row that a player's own Scene sends make one request.
 // Invented names only.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -121,7 +122,7 @@ describe("the players' Scene reads the campaign's row once per tap", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /Scene/ }));
+    await openTab(user, /Scene/);
     await settle();
     await settle();
     const requests = countCampaignRequests();

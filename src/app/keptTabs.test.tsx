@@ -9,6 +9,7 @@
 //   6. On a landscape tablet the head band (la-12) stays drawn too, outside the tab's pane: the head mounts once, and
 //      the band is hidden while another tab shows.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -112,11 +113,11 @@ async function openAsSam() {
 
 /** Shows each tab once (Scene, Pack), then the Player tab again: every tab is drawn. */
 async function drawEveryTab(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(tabButton(/^Scene\b/));
+  await openTab(user, /^Scene\b/);
   await screen.findByRole('list', { name: 'Marching order, front to back' });
-  await user.click(tabButton(/^Pack\b/));
+  await openTab(user, /^Pack\b/);
   await screen.findByRole('heading', { name: 'Wren’s pack' });
-  await user.click(tabButton(/^Player\b/));
+  await openTab(user, /^Player\b/);
   await screen.findByRole('region', { name: 'Vitals' });
   await settle();
 }
@@ -156,7 +157,7 @@ describe("a player's tabs stay drawn (SB-5)", () => {
     expect(drawn.head).toBe(1);
     expect(drawn.scene).toBe(1);
     for (const name of [/^Pack\b/, /^Scene\b/, /^Player\b/, /^Pack\b/, /^Player\b/]) {
-      await user.click(tabButton(name));
+      await openTab(user, name);
       await settle();
     }
     expect(mounts).toEqual(drawn);
@@ -166,7 +167,7 @@ describe("a player's tabs stay drawn (SB-5)", () => {
   it("keeps a hidden tab's controls out of focus", async () => {
     const user = await openAsSam();
     await drawEveryTab(user);
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     // The Player tab is drawn, inside the hidden attribute, and none of its controls is reachable by role or by Tab.
     const vitals = screen.getByRole('region', { name: 'Vitals', hidden: true });
     expect(vitals.closest('[hidden]')).not.toBeNull();
@@ -185,14 +186,16 @@ describe("a player's tabs stay drawn (SB-5)", () => {
 
   // Purpose 3.
   it('closes a sheet open on a tab when the tab changes, and it stays closed when the tab shows again', async () => {
+    // A phone: its tab bar stays on screen under a sheet (a tablet changes tab from ≡'s drawer, mpd-1).
+    windowOf(375);
     const user = await openAsSam();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
     // The tab bar, under the dimmed page: a keyboard or a code path can still change the tab.
     await userEvent.setup({ pointerEventsCheck: 0 }).click(tabButton(/^Scene\b/));
     await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull());
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await settle();
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
     // The row opens its sheet again, as after a close by ✕.
@@ -221,21 +224,21 @@ describe("a player's tabs stay drawn (SB-5)", () => {
     expect([...sent].sort()).toEqual(alone);
     // The Pack, hidden through the change, reads when it shows again, and shows the new coin.
     const shownAt = sent.length;
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await waitFor(() => expect(sent.slice(shownAt)).toContain('rpc:pack_for_players'));
   });
 
   // Purpose 5.
   it('closes the Pack’s Add item on a tab change: back on the Pack, the list shows', async () => {
     const user = await openAsSam();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await screen.findByRole('heading', { name: 'Wren’s pack' });
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     expect(await screen.findByRole('heading', { name: 'Add an item' })).toBeTruthy();
     await user.type(screen.getByRole('searchbox', { name: /Search/ }), 'lantern');
-    await user.click(tabButton(/^Player\b/));
+    await openTab(user, /^Player\b/);
     await screen.findByRole('region', { name: 'Vitals' });
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await settle();
     // The list, as on main: no Add item, drawn or hidden, and nothing it held.
     expect(screen.getByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
@@ -254,12 +257,12 @@ describe("a player's tabs stay drawn (SB-5)", () => {
     expect(band.hidden).toBe(false);
     await drawEveryTab(user);
     expect(mounts.head).toBe(1);
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await settle();
     // The same band, hidden, its head still mounted.
     expect(document.querySelector('.player__band')).toBe(band);
     expect(band.hidden).toBe(true);
-    await user.click(tabButton(/^Player\b/));
+    await openTab(user, /^Player\b/);
     await settle();
     expect(band.hidden).toBe(false);
     expect(mounts.head).toBe(1);

@@ -92,19 +92,4 @@ describe('a role’s sections', () => {
     rerender(<SectionNav label="Campaign sections" tabs={tabs('')} current="players" onSelect={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Players' }).classList.contains('section-nav__tab--lit')).toBe(false);
   });
-
-  // B15 (M5 gate), lr-4 (2026-11-02): folded, the column shows its icons; each tab still says its name. The fold
-  // itself is the owner's divider handle (DividerHandle.test.tsx), so the list has no row of its own for it.
-  it('folds to icons, each tab keeping its name for screen readers, with no chevron row or words in the column', () => {
-    const tabs = [
-      { id: 'scene' as const, name: 'Scene', icon: 'scene' as const },
-      { id: 'rules' as const, name: 'Rules', icon: 'scales' as const },
-    ];
-    render(<SectionNav label="Campaign sections" tabs={tabs} current="scene" onSelect={() => undefined} collapsed />);
-    const nav = screen.getByRole('navigation');
-    expect(nav.className).toContain('section-nav--collapsed');
-    expect(within(nav).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Scene', 'Rules']);
-    expect(screen.queryByRole('button', { name: /Fold the menu|Show the menu/ })).toBeNull();
-    expect(nav.textContent).not.toMatch(/menu/);
-  });
 });

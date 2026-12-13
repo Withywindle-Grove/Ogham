@@ -6,6 +6,7 @@
 // for the player (removed at the M5 gate, A5), Leave the dungeon with an escape roll sent, and End expedition with its
 // summary.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
@@ -36,14 +37,14 @@ afterEach(() => {
   cleanup();
 });
 
-async function open(who: string, gm: boolean, section: 'Scene' | 'Players') {
+async function open(who: string, _gm: boolean, section: 'Scene' | 'Players') {
   cleanup();
   world.signInAs(who);
   forgetCampaignSetting();
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: new RegExp(`^${section}`) }));
+  await openTab(user, new RegExp(`^${section}`));
   return user;
 }
 

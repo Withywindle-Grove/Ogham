@@ -26,6 +26,11 @@
   container: encounter-card / inline-size;
 }
 
+/* The card as one block, for its fade when a tap on it went back (ST4, #1237; pst-8, `ValueReturn`): no box of its own. */
+.waiting-encounter__return {
+  display: block;
+}
+
 /* Three stacked buttons of 88 px and their two gaps: narrower than that, one under another, each the card's width. */
 @container encounter-card (max-width: 280px) {
   .waiting-encounter > .stacked-group {

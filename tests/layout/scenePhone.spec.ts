@@ -13,6 +13,7 @@
 // buttons' row and the band's session states in sceneBand.spec.ts; the strip as icons in sceneStrip.spec.ts.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -21,7 +22,7 @@ async function openScene(page: Page, as: 'gm' | 'player', query: string, larger 
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=${as}&${query}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  if (as === 'player') await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  if (as === 'player') await openTab(page, 'Scene');
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

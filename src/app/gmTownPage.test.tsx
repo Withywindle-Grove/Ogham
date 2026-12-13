@@ -11,6 +11,7 @@
 //   * on the whole app: the GM in a town sees the place page during an expedition and after it ends, and a player there
 //     is sent none of the GM's Overview.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -307,7 +308,7 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     expect(screen.getAllByRole('heading', { name: 'Quay Gate' })).toHaveLength(1);
 
     const player = await openAs(sam);
-    await player.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(player, 'Scene');
     await screen.findByRole('region', { name: 'Time' });
     expect(screen.queryByRole('group', { name: 'Overview' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Where the party is' })).toBeNull();
