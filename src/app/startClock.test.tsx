@@ -389,19 +389,21 @@ describe('darkness on the player\'s screen (DG7)', () => {
 
   // SC-g6-2 (ruled B, 2026-11-03): on the players' table view, each tile of a group with no light reads "◑ No light"
   // (symbol and words); once a light is lit in the group, the tiles show the light instead.
-  it('a group with no light shows "◑ No light" on each marching-order tile; a lit group does not', async () => {
+  // Circles only (#1128): a circle writes nothing beside it, so "no light" is in each circle's label (what a screen
+  // reader hears), and the lit circle's label names its light.
+  it('a group with no light says "no light" in each marching-order circle\'s label; a lit group does not', async () => {
     const t = table();
     const user = await delving(t);
     await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
-    // The circles (S12) in place of the tiles: each circle reads "◑ No light" in a dark group.
-    const tiles = () => within(screen.getByRole('list', { name: 'Marching order, front to back' })).getAllByRole('button');
-    await waitFor(() => expect(tiles().length).toBeGreaterThan(0));
-    await waitFor(() => expect(tiles().every((b) => /◑\s*No light/.test(b.textContent ?? ''))).toBe(true));
-    expect(tiles().every((b) => /, no light/.test(b.getAttribute('aria-label') ?? ''))).toBe(true);
-    // Light one (Wren's rushlight, from the prompt slot's No light card): the group is lit, and no tile says No light.
+    const circles = () => within(screen.getByRole('list', { name: 'Marching order, front to back' })).getAllByRole('button');
+    const labels = () => circles().map((b) => b.getAttribute('aria-label') ?? '');
+    await waitFor(() => expect(circles().length).toBeGreaterThan(0));
+    await waitFor(() => expect(labels().every((l) => /, no light/.test(l))).toBe(true));
+    expect(circles().some((b) => /No light/.test(b.textContent ?? ''))).toBe(false);
+    // Light one (Wren's rushlight, from the prompt slot's No light card): the group is lit, and no label says no light.
     await user.click(within(await screen.findByRole('status', { name: 'No light' })).getByRole('button', { name: 'Light a rushlight (4 left)' }));
-    await waitFor(() => expect(tiles().some((b) => /No light/.test(b.textContent ?? ''))).toBe(false));
-    expect(tiles().some((b) => /rushlight/i.test(b.textContent ?? ''))).toBe(true);
+    await waitFor(() => expect(labels().some((l) => /no light/i.test(l))).toBe(false));
+    expect(labels().some((l) => /rushlight lit/i.test(l))).toBe(true);
   });
 
   // d5-20 (ruled 2026-11-20): "No light" no longer shows on the Pack tab; it stays in the Player tab's notices box.

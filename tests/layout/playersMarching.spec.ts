@@ -2,7 +2,8 @@
 // 18 of the December mockups, PL1, PL6 and PL10, approved 2026-11-14, ap-10), in a real browser on the layout page's
 // invented harbour. What it checks, in plain words:
 //   * messy data (?party=eight, PL10): eight in four ranks of two, a long name, 0 of 12, 40 of 40 and 999 of 999; every
-//     circle, its name and its hit points' bar stay inside the card, and the card is the last in the right column;
+//     circle (the circle alone since #1128, its label naming the hit points) stays inside the card, and the card is
+//     the last in the right column;
 //   * a split party (?split=1, PL6): the player's own group alone, headed plain "Marching order", with "Your group. Ash
 //     is elsewhere." under the heading and no circle for Ash;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem, at 375
@@ -35,7 +36,8 @@ for (const width of [375, 1024] as const) {
         await expect(card.getByRole('button', { name: /^Fenna of the Long Causeway, .*0 of 12 hit points/ })).toBeVisible();
         expect(await card.locator('.marching__rank').count()).toBe(4);
         const box = (await card.boundingBox())!;
-        for (const part of await card.locator('.party-circle, .party-circle__hp, .hp-bar').all()) {
+        // Circles only (#1128): the hit points are in each circle's label, so the circles alone are measured.
+        for (const part of await card.locator('.party-circle').all()) {
           const inner = (await part.boundingBox())!;
           expect(inner.x).toBeGreaterThanOrEqual(box.x - 0.5);
           expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width + 0.5);

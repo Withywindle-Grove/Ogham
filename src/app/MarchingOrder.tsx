@@ -18,6 +18,10 @@
 // a player) "Front → Rear" shares the title line, one column per rank, front first, and the one to three characters
 // of a rank stacked in its column, each circle with the name and hit points beside it (under it below 600 px). Hold a
 // rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom.
+// Circles only (#1128; Francis, 11 Dec 2026, in for 20 Dec without a drawing): on every card each marcher is the
+// circle alone, its light's ring and flame kept; the name, hit points, light and statuses leave the card for the
+// circle's label (a screen reader hears them, only what this viewer may see) and the overview a tap opens, which also
+// shows the hit-point bar and any bonus held. A hold still moves a rank; a tap opens the overview.
 // In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as tiles of the right column's grid: the
 // caller (its banner, group 1 only) and the tile beside it (`beside`: Campaign Rules, sl-12) side by side, then the
 // order itself across. No "Marching" tile and no Saved orders there (sl-2, sl-4; 81-1): the Rest button moved to the
@@ -64,9 +68,8 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { CharacterOverview } from './CharacterOverview.tsx';
 import { PartyCircle, type CircleLight } from './PartyCircle.tsx';
 import { CallerBanner } from './CallerBanner.tsx';
-import { callerOf, circleInitials, elsewhereLine, lightLine, litSummary } from './partyCircles.ts';
+import { callerOf, circleInitials, elsewhereLine, litSummary } from './partyCircles.ts';
 import { statusWordsOf, useStatusBook } from './Statuses.tsx';
-import { ringView } from './statusRings.ts';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
 import './MarchingOrder.css';
@@ -240,9 +243,8 @@ export function MarchingOrder({
   const order = orders.find((o) => o.group === group) ?? null;
   const partyOrder = orders.find((o) => o.group === 1) ?? null;
   const gm = isGm(user, campaign.id);
-  // In the GM's view the tiles read as the player's (C15f): hit points and statuses as that player sees them.
+  // In the GM's view the circles' labels and the overview read as the player's (C15f): hit points as that player sees them.
   const seesAsGm = gm && player === undefined;
-  const viewer = seesAsGm ? 'gm' : 'player';
   // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom, but on his place page in a dungeon (82-1).
   const across = !seesAsGm || acrossWanted;
   const target: MarchingTarget = { campaignId: campaign.id, group, playersReorder: playersReorderOf(settings) };
@@ -353,9 +355,11 @@ export function MarchingOrder({
     const of = light.fullSeconds ?? light.burnSeconds;
     const data = light.typeId ? lightTypes.get(light.typeId) : undefined;
     const words = leftWords(left, data ? unitOf(data, units) : null);
-    return { name: light.name, fraction: left === null || !of ? 1 : left / of, line: lightLine(light.name, words), low: state === 'low', words };
+    return { name: light.name, fraction: left === null || !of ? 1 : left / of, low: state === 'low', words };
   };
-  const ringsOf = (id: string) => (statusBook && statusBook !== 'error' ? statusBook.statuses.filter((st) => st.actorId === id).map((st) => ringView(st, statusBook, viewer)) : []);
+  /** Bonus hit points held now (pp-33, page 66 R4), none past an end on the clock. */
+  const bonusOf = (marcher: Marcher | undefined) =>
+    marcher?.bonusHp ? (bonusHpNow(marcher.bonusHp, statusBook && statusBook !== 'error' ? statusBook.now : null)?.amount ?? 0) : 0;
   const said = litSummary(
     rows.flat().flatMap((id) => {
       const light = lightOf(id);
@@ -443,8 +447,7 @@ export function MarchingOrder({
                   {item.row.map((id) => {
                     const marcher = byId.get(id);
                     const light = lightOf(id);
-                    // With them, their bonus hit points held (pp-33, page 66 R4), none past an end on the clock.
-                    const bonus = marcher?.bonusHp ? (bonusHpNow(marcher.bonusHp, statusBook && statusBook !== 'error' ? statusBook.now : null)?.amount ?? 0) : 0;
+                    const bonus = bonusOf(marcher);
                     const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax, bonus } : null;
                     const statuses = statusWordsOf(statusBook, id);
                     const noLight = dark && !light;
@@ -457,9 +460,6 @@ export function MarchingOrder({
                         initials={initials.get(id) ?? '?'}
                         portraitAssetId={marcher?.portraitAssetId ?? null}
                         light={light}
-                        dark={noLight}
-                        hp={hp}
-                        statuses={ringsOf(id)}
                         label={`${nameOf(id)}${light ? `, ${light.name} lit, ${light.words}` : noLight ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} bonus` : ''}` : ''}${statuses ? `, ${statuses}` : ''}. Details`}
                         onOpen={() => setOpen(id)}
                       />
@@ -484,6 +484,7 @@ export function MarchingOrder({
           settings={settings}
           showHp={seesHp(overview)}
           refresh={logVersion + version}
+          bonus={bonusOf(overview)}
           moves={movesFor(overview.id)}
           onClose={() => setOpen(null)}
         />

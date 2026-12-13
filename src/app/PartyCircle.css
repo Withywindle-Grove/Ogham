@@ -1,17 +1,12 @@
-/* The party circle (S12; page 16 T10, R1): one character in the marching order. Tokens only. */
+/* The party circle (S12; page 16 T10, R1): one character in the marching order, the circle alone (#1128): 64 px, a
+   tap target well over 44 px. Tokens only. */
 .party-circle {
-  --circle: 96px;
-  container-type: inline-size;
-  flex: 0 1 11rem;
+  --circle: var(--space-8);
+  flex: none;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  min-inline-size: 0;
-  min-block-size: var(--tap);
-  padding: var(--space-2) var(--space-1);
+  padding: 0;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 50%;
   background: none;
   color: var(--ink);
   font: inherit;
@@ -43,7 +38,7 @@
   block-size: 100%;
   border: var(--line-control) solid var(--control);
   color: var(--ink);
-  font-size: var(--text-36);
+  font-size: var(--text-24);
 }
 
 .party-circle--lit .party-circle__disc .portrait {
@@ -103,114 +98,4 @@
 
 .party-circle--low .party-circle__badge {
   color: var(--warning);
-}
-
-/* The whole name, never cut (FX2-16, item 21; page 72, D1 and P4): it wraps between words, and inside a word only where
-   that word alone is wider than the place. Past 20 letters a size smaller on every screen (`--long`), past 14 on a
-   phone's cards (`--phone`, below). */
-.party-circle__name {
-  max-inline-size: 100%;
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  font-weight: var(--weight-heading);
-  line-height: var(--line-heading);
-  overflow-wrap: break-word;
-}
-
-.party-circle__name--long {
-  font-size: var(--text-16);
-}
-
-@media (max-width: 599px) {
-  .party-circle__name--phone {
-    font-size: var(--text-16);
-  }
-}
-
-/* The figures (hit points, the bar, the light, the statuses) at the place's foot (FX2-16; 72-D1): a rank stretches its
-   places to one height, so their figures end on one line whatever their names do. */
-.party-circle__foot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  max-inline-size: 100%;
-  margin-block-start: auto;
-}
-
-.party-circle__hp {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--space-1) / 2);
-  font-size: var(--text-14);
-  line-height: var(--line-heading);
-}
-
-/* Bonus hit points held (pp-33; page 66, R4): "+4 bonus" under the small bar, words alone, never wrapped. */
-.party-circle__bonus {
-  white-space: nowrap;
-}
-
-.party-circle__hp-now {
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  font-weight: var(--weight-heading);
-}
-
-.party-circle__line {
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-heading);
-  overflow-wrap: anywhere;
-}
-
-.party-circle__statuses {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-1) var(--space-2);
-  font-size: var(--text-14);
-  line-height: var(--line-heading);
-}
-
-/* A status is one line of text (the approval's fix 4, 2026-11-18): its mark, its words and its count flow together,
-   and a long status wraps under them as whole lines, centred, never a narrow column with the mark and the count
-   floating either side. A word breaks only where it alone is wider than its line; the count never breaks. */
-.party-circle__status {
-  display: block;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  text-align: center;
-  overflow-wrap: break-word;
-}
-
-.party-circle__status > .status-ring__mark {
-  vertical-align: middle;
-}
-
-/* One space-1 between neighbours, set on the later one only: a mark alone stays centred, and with the word dropped
-   (a narrow circle) the mark and the count keep the one gap, not two. */
-.party-circle__status > * + * {
-  margin-inline-start: var(--space-1);
-}
-
-.party-circle__count {
-  white-space: nowrap;
-}
-
-/* A narrow circle (a phone, a rank of three): smaller, and a status keeps its symbol and count, its word dropped (mc-3). */
-@container (max-width: 111px) {
-  .party-circle__mark {
-    inline-size: calc(var(--circle) - var(--space-5));
-    block-size: calc(var(--circle) - var(--space-5));
-  }
-
-  .party-circle__disc .portrait {
-    font-size: var(--text-30);
-  }
-
-  .party-circle__status-word {
-    display: none;
-  }
 }
