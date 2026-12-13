@@ -7,8 +7,8 @@
 //   or a paused session. The tent opens a sheet only where the setting has two ways to camp. Leave the dungeon's
 //   three cases: AT a way out it leaves at once with Undo; NOT, a sheet with the two ways; CAN'T TELL, the same sheet
 //   with a first row that leaves at once.
-//   S3: the menu holds Travelling in darkness (a toggle), Advance by…, Reminders, End expedition, End session, each
-//   with its icon; in downtime also +1 week, To day… and End downtime. Reminders opens today's reminders (interim).
+//   S3: the menu holds Travelling in darkness (a toggle), Advance by, Reminders, End expedition, End session, each
+//   with its icon; in downtime also +1 week, To day and End downtime. Reminders opens today's reminders (interim).
 //   S18 for these rows: no "+ Reminder" and no Leave the dungeon button in a controls row under the band.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -539,7 +539,7 @@ describe('Leave the dungeon, three cases (st-4, st-9)', () => {
 });
 
 describe("the band's menu (S3)", () => {
-  // Purpose: on an expedition by the day the menu holds Encounter tables first (sf-3, ⚑ 4), then Travelling in darkness as a toggle, then Advance by…,
+  // Purpose: on an expedition by the day the menu holds Encounter tables first (sf-3, ⚑ 4), then Travelling in darkness as a toggle, then Advance by,
   // Reminders, End expedition and End session, each with its icon; Make camp, Quick camp and Encounter check are not in it.
   it('lists what the band does not hold, each with its icon', async () => {
     const t = table({ quick: true });
@@ -548,8 +548,8 @@ describe("the band's menu (S3)", () => {
     await screen.findByRole('group', { name: 'Quick actions' });
     const panel = await openMenu(user);
     expect(within(panel).getByRole('switch', { name: /Travelling in darkness/ }).getAttribute('aria-checked')).toBe('false');
-    // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method…" (EB7, elb-13 A).
-    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method…', 'Advance by…', 'Reminders', 'End expedition', 'End session']);
+    // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method" (EB7, elb-13 A).
+    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session']);
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
 
@@ -564,15 +564,15 @@ describe("the band's menu (S3)", () => {
     expect(await screen.findByText('Travelling in darkness: players without a light see the dark')).toBeTruthy();
   });
 
-  // Purpose: in downtime the menu has Advance by…, +1 week, To day…, Reminders, End downtime and End session.
-  it('in downtime lists +1 week, To day… and End downtime', async () => {
+  // Purpose: in downtime the menu has Advance by, +1 week, To day, Reminders, End downtime and End session.
+  it('in downtime lists +1 week, To day and End downtime', async () => {
     const t = table();
     world.signInAs(t.gm);
     await world.db.rpc('start_session', { campaign: t.campaign });
     const user = await openGm(t.gm);
     await band().findByRole('button', { name: 'Next day' });
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['Advance by…', '+1 week', 'To day…', 'Reminders', 'End downtime', 'End session']);
+    expect(menuWords(panel)).toEqual(['Advance by', '+1 week', 'To day', 'Reminders', 'End downtime', 'End session']);
   });
 
   // Purpose: Reminders opens the Reminders sheet (+ Reminder; S10); nothing of the reminders or the

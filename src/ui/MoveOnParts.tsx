@@ -469,7 +469,7 @@ export function MoveOnSheet({
         </AreaRows>
       </div>
       <div className="move-sheet__elsewhere">
-        <ListRow title="Somewhere else…" onOpen={onElsewhere} />
+        <ListRow title="Somewhere else" onOpen={onElsewhere} />
         {onEnd && <ListRow title="End expedition" icon={<Icon name="exit-door" size={24} />} onOpen={onEnd} />}
       </div>
     </Dialog>

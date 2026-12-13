@@ -916,7 +916,7 @@ export function PieceRow({
             A): a Treasure piece with something left to give carries Give… there instead, the Stacked button at its own
             size; with everything sent its arrow opens the find sheet, saying where the thing went. */}
         {find?.left ? (
-          <StackedButton icon="open-palm" label="Give…" className="place-page__give" aria-label={`${find.name}: give its things`} aria-haspopup="dialog" onClick={find.onOpen} />
+          <StackedButton icon="open-palm" label="Give" className="place-page__give" aria-label={`${find.name}: give its things`} aria-haspopup="dialog" onClick={find.onOpen} />
         ) : find ? (
           <button type="button" className="place-page__opens" aria-label={`${find.name}: sent. Open it`} aria-haspopup="dialog" onClick={find.onOpen}>
             <Icon name="chevron" size={20} />

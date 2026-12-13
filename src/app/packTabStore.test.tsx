@@ -287,7 +287,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     await settle();
     const sent = reads();
-    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    await user.click(await screen.findByRole('button', { name: 'Give to' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
     expect(await screen.findByText('Gave Coil of reed rope to Party stash')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
@@ -309,7 +309,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     await settle();
     const sent = reads();
-    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    await user.click(await screen.findByRole('button', { name: 'Give to' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
     expect(await screen.findByText('Gave Coil of reed rope to Party stash')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
@@ -320,7 +320,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     expect(sent.findsLog).toHaveLength(2);
   });
 
-  // Purpose (B1, P2; pst-2): Give to… the Party stash shows at once: the sheet shuts, the rope leaves the pack, the
+  // Purpose (B1, P2; pst-2): Give to the Party stash shows at once: the sheet shuts, the rope leaves the pack, the
   // stash's count moves and the toast shows; past a second without an answer, the dashed "waiting" tag stands after the
   // stash's count (none beside it before); saved, the tag goes.
   it('puts a thing in the stash at once, with the waiting tag on the stash’s count after a second', async () => {
@@ -328,7 +328,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await user.click(tabButton(/^Pack\b/));
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     const held = holdMove();
-    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    await user.click(await screen.findByRole('button', { name: 'Give to' }));
     // The Party stash is the first place offered (the default).
     await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
     expect(screen.queryByRole('dialog')).toBeNull();

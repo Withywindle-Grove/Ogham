@@ -4,7 +4,7 @@
 //   1. The coin line sits under the load and above the lists: the amounts in the setting's own coin names, in its
 //      order, a coin at none left out, and no line under it.
 //   2. With nothing in the purse the line reads "No coin" and still opens the sheet.
-//   3. The coin's sheet is "Wren's coin": every coin the setting names (a 0 shown as 0), then Spend… and Give to…,
+//   3. The coin's sheet is "Wren's coin": every coin the setting names (a 0 shown as 0), then Spend and Give to,
 //      with no sentence under them.
 //   4. Spend names the amount on its one accent; spent, the sheet shuts, the line shows the new amount, and the toast
 //      says it in the log line's words, with Undo putting the coin back.
@@ -15,7 +15,7 @@
 //   7. Hidden means hidden: another player's Pack shows only their own coin, and a player's Pack never asks the
 //      database for a purse that isn't its own player's (and the database sends a player no other living purse).
 //  10. The GM, on a character's Pack (K15, PC7 and PC8), sees that character's coin line in the same place; its sheet
-//      offers "Give coin…" and "Take coin…" in place of Spend… and Give to….
+//      offers "Give coin" and "Take coin" in place of Spend and Give to.
 //  11. The GM gives coin ("Give Wren 40 herons"), and takes it ("Take 10 herons"), each with one accent, a toast in
 //      the log line's words, a log line, and Undo putting the purse back; more than she has is refused under the row.
 //   8. Coin weighs nothing: the load's figure is the same with a purse full of coin.
@@ -178,14 +178,14 @@ describe('the coin line (K9)', () => {
 });
 
 describe('the coin’s sheet (K10)', () => {
-  it('is "Wren’s coin": every coin the setting names, a 0 shown as 0, then Spend… and Give to… with no sentence under them', async () => {
+  it('is "Wren’s coin": every coin the setting names, a 0 shown as 0, then Spend and Give to with no sentence under them', async () => {
     await coinWorld({ wren: { crown: 12, bit: 4 } });
     const user = await openPack();
     await user.click(await coinRow());
     const lines = [...sheet().querySelectorAll('.book-line')].map((l) => l.textContent);
     expect(lines).toEqual(['Crowns 12', 'Herons 0', 'Bits 4']);
     const rows = [...sheet().querySelectorAll('.list-row')].map((r) => r.textContent);
-    expect(rows).toEqual(['Spend…', 'Give to…']);
+    expect(rows).toEqual(['Spend', 'Give to']);
     expect(sheet().querySelector('.list-row__sub')).toBeNull();
     // No accent: the sheet only leads on.
     expect(sheet().querySelector('.button-primary')).toBeNull();
@@ -195,7 +195,7 @@ describe('the coin’s sheet (K10)', () => {
     await coinWorld({ wren: { crown: 12, heron: 30, bit: 4 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     expect(within(sheet()).getByRole('heading', { name: 'Spend' })).toBeTruthy();
     expect(within(sheet()).getByRole('button', { name: '‹ Wren’s coin' })).toBeTruthy();
     expect(within(sheet()).getByText('Wren has 30.')).toBeTruthy();
@@ -219,7 +219,7 @@ describe('the coin’s sheet (K10)', () => {
     await coinWorld({ wren: { crown: 12, heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '2');
     await user.type(within(sheet()).getByRole('textbox', { name: 'Crowns' }), '1');
     await user.click(within(sheet()).getByRole('button', { name: 'Spend 1 crowns, 2 herons' }));
@@ -230,7 +230,7 @@ describe('the coin’s sheet (K10)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '45');
     const button = within(sheet()).getByRole('button', { name: 'Spend 45 herons' });
     await user.click(button);
@@ -248,7 +248,7 @@ describe('the coin’s sheet (K10)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     expect(within(sheet()).getByRole('alert').textContent).toBe('Say how many: a whole number, 1 or more.');
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '2.5');
@@ -261,7 +261,7 @@ describe('the coin’s sheet (K10)', () => {
     await coinWorld({ wren: { heron: 30 }, moss: { crown: 7 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to' }));
     expect(within(sheet()).getByRole('heading', { name: 'Give to' })).toBeTruthy();
     const choices = within(sheet()).getAllByRole('radio').map((r) => r.textContent);
     expect(choices).toEqual(['Party stash', 'Moss']);
@@ -282,7 +282,7 @@ describe('the coin’s sheet (K10)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
     await user.click(within(sheet()).getByRole('radio', { name: 'Party stash' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Put in 10 herons' }));
@@ -294,11 +294,11 @@ describe('the coin’s sheet (K10)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to' }));
     expect(sheet().querySelector('button[disabled]')).toBeNull();
     await user.click(within(sheet()).getByRole('button', { name: '‹ Wren’s coin' }));
     expect(within(sheet()).getByRole('heading', { name: 'Wren’s coin' })).toBeTruthy();
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     expect(sheet().querySelector('button[disabled]')).toBeNull();
     // "‹" is the back link's own mark (fl-1); the standard forbids "›", " · " and "▲".
     expect([...marks!.found]).toEqual([]);
@@ -321,7 +321,7 @@ async function openAsGm(): Promise<User> {
 const purseEvents = () => world.tables.events.filter((e) => String(e.type).startsWith('purse.'));
 
 describe('the GM’s coin on a character’s Pack (K15)', () => {
-  it('shows the character’s coin line in the same place, and the sheet offers Give coin… and Take coin…', async () => {
+  it('shows the character’s coin line in the same place, and the sheet offers Give coin and Take coin', async () => {
     await coinWorld({ wren: { crown: 12, heron: 30 } });
     const user = await openAsGm();
     const line = await coinRow();
@@ -331,7 +331,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await user.click(line);
     expect(within(sheet()).getByRole('heading', { name: 'Wren’s coin' })).toBeTruthy();
     expect([...sheet().querySelectorAll('.book-line')].map((l) => l.textContent)).toEqual(['Crowns 12', 'Herons 30', 'Bits 0']);
-    expect([...sheet().querySelectorAll('.list-row')].map((r) => r.textContent)).toEqual(['Give coin…', 'Take coin…']);
+    expect([...sheet().querySelectorAll('.list-row')].map((r) => r.textContent)).toEqual(['Give coin', 'Take coin']);
     expect(sheet().querySelector('.button-primary')).toBeNull();
   });
 
@@ -339,7 +339,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openAsGm();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Give coin…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Give coin' }));
     expect(within(sheet()).getByRole('heading', { name: 'Give coin' })).toBeTruthy();
     expect(within(sheet()).getByRole('button', { name: '‹ Wren’s coin' })).toBeTruthy();
     expect(within(sheet()).getByText('Wren has 30.')).toBeTruthy();
@@ -349,7 +349,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     const give = within(sheet()).getByRole('button', { name: 'Give Wren 40 herons' });
     expect(sheet().querySelectorAll('.button-primary')).toHaveLength(1);
     expect(give.classList.contains('stacked-button')).toBe(true);
-    // Coins into a hand, Delapouite's receive-money (Francis, 2026-11-18); the player's Give to… keeps the open hand.
+    // Coins into a hand, Delapouite's receive-money (Francis, 2026-11-18); the player's Give to keeps the open hand.
     expect(give.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['receive-money'].d);
     await user.click(give);
     // On the GM's own screen she reads "You" (#229, sb4-14).
@@ -368,7 +368,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await coinWorld({ wren: { heron: 30 }, moss: { heron: 5 } });
     const user = await openAsGm();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Give coin…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Give coin' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '40');
     await user.click(within(sheet()).getByRole('button', { name: 'Give Wren 40 herons' }));
     expect(await screen.findByText('You gave Wren 40 herons')).toBeTruthy();
@@ -388,7 +388,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openAsGm();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Take coin…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Take coin' }));
     expect(within(sheet()).getByRole('heading', { name: 'Take coin' })).toBeTruthy();
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
     expect(sheet().querySelectorAll('.button-primary')).toHaveLength(1);
@@ -409,7 +409,7 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openAsGm();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Take coin…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Take coin' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '45');
     const button = within(sheet()).getByRole('button', { name: 'Take 45 herons' });
     await user.click(button);
@@ -420,11 +420,11 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     expect([...marks!.found]).toEqual([]);
   });
 
-  it('the player still gets Spend… and Give to… on their own coin (the GM’s acts are the GM’s alone)', async () => {
+  it('the player still gets Spend and Give to on their own coin (the GM’s acts are the GM’s alone)', async () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    expect([...sheet().querySelectorAll('.list-row')].map((r) => r.textContent)).toEqual(['Spend…', 'Give to…']);
+    expect([...sheet().querySelectorAll('.list-row')].map((r) => r.textContent)).toEqual(['Spend', 'Give to']);
   });
 });
 
@@ -516,14 +516,14 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     expect((await coinRow()).textContent).toBe('No coin');
   });
 
-  // Purpose: its sheet is "Party stash's coin": every coin the setting names, nought as 0, then one row, Take….
-  it('opens "Party stash’s coin": every coin the setting names, a 0 shown as 0, and one row Take…, no accent', async () => {
+  // Purpose: its sheet is "Party stash's coin": every coin the setting names, nought as 0, then one row, Take.
+  it('opens "Party stash’s coin": every coin the setting names, a 0 shown as 0, and one row Take, no accent', async () => {
     await coinWorld({ stash: { heron: 40, bit: 12 } });
     const user = await openStashCoin();
     await user.click(await coinRow());
     expect(within(sheet()).getByRole('heading', { name: 'Party stash’s coin' })).toBeTruthy();
     expect([...sheet().querySelectorAll('.book-line')].map((l) => l.textContent)).toEqual(['Crowns 0', 'Herons 40', 'Bits 12']);
-    expect([...sheet().querySelectorAll('.list-row')].map((r) => r.textContent)).toEqual(['Take…']);
+    expect([...sheet().querySelectorAll('.list-row')].map((r) => r.textContent)).toEqual(['Take']);
     expect(sheet().querySelector('.button-primary')).toBeNull();
   });
 
@@ -533,7 +533,7 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     await coinWorld({ wren: { heron: 3 }, stash: { heron: 40, bit: 12 } });
     const user = await openStashCoin();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Take…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Take' }));
     expect(within(sheet()).getByRole('heading', { name: 'Take coin' })).toBeTruthy();
     expect(within(sheet()).getByRole('button', { name: '‹ Party stash’s coin' })).toBeTruthy();
     expect(within(sheet()).getByText('The stash has 40.')).toBeTruthy();
@@ -563,7 +563,7 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     await coinWorld({ stash: { heron: 40 } });
     const user = await openStashCoin();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Take…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Take' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '55');
     const button = within(sheet()).getByRole('button', { name: 'Take 55 herons' });
     await user.click(button);
@@ -574,9 +574,9 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     expect(stashPurse()).toEqual({ heron: 40 });
   });
 
-  // Purpose: offline, a tap on the stash coin's Take… opens the blocked-action pop-up (BlockedSheet) saying why it waits,
+  // Purpose: offline, a tap on the stash coin's Take opens the blocked-action pop-up (BlockedSheet) saying why it waits,
   // not a toast; the coin sheet stays open under it and nothing moves (⚑ 7, re-ruled "A" 25 Nov).
-  it('offline, Take… opens the blocked-action pop-up, not a toast; nothing moves (⚑ 7 A)', async () => {
+  it('offline, Take opens the blocked-action pop-up, not a toast; nothing moves (⚑ 7 A)', async () => {
     await coinWorld({ stash: { heron: 40 } });
     const user = await openStashCoin();
     await coinRow();
@@ -584,7 +584,7 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     try {
       window.dispatchEvent(new Event('offline'));
       await user.click(await coinRow());
-      await user.click(within(sheet()).getByRole('button', { name: 'Take…' }));
+      await user.click(within(sheet()).getByRole('button', { name: 'Take' }));
       const why = within(await screen.findByRole('dialog', { name: 'You’re offline' }));
       expect(why.getByText('Taking from the stash needs the party’s latest, so it waits until you’re back.')).toBeTruthy();
       expect(document.querySelector('.toast')).toBeNull();
@@ -596,13 +596,13 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
   });
 
   // Purpose: offline (the network dropped while the Take coin sheet was open), its accent stays a button and a tap opens
-  // the same blocked-action pop-up as Take…, not a toast; the sheet stays open under it and no coin moves (Home Two's
+  // the same blocked-action pop-up as Take, not a toast; the sheet stays open under it and no coin moves (Home Two's
   // audit of #66, finding 1, picked by Francis 2026-11-26).
   it('offline, the Take coin sheet’s accent opens the blocked-action pop-up, not a toast; nothing moves (⚑ 7 A)', async () => {
     await coinWorld({ wren: { heron: 3 }, stash: { heron: 40 } });
     const user = await openStashCoin();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Take…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Take' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
     const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     try {
@@ -726,7 +726,7 @@ describe('a name ending in s takes the mark alone (Home Two audit of #50, findin
     await user.click(await coinRow());
     const title = within(sheet()).getByRole('heading', { name: /coin$/ });
     expect(title.textContent).toBe('Lantern Wardens’ coin');
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     const back = within(sheet()).getByRole('button', { name: /^‹ / });
     expect(back.textContent).toBe('‹ Lantern Wardens’ coin');
   });
@@ -796,7 +796,7 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     const user = await openPack();
     const held = holdSpend();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '45');
     await user.click(within(sheet()).getByRole('button', { name: 'Spend 45 herons' }));
     expect(within(sheet()).getByRole('alert').textContent).toBe('Wren has 30 herons.');
@@ -811,7 +811,7 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     const user = await openPack();
     const held = holdSpend();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '4');
     await user.click(within(sheet()).getByRole('button', { name: 'Spend 4 herons' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -833,7 +833,7 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Spend' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '12');
     // Spent elsewhere meanwhile: the database holds 8, the screen still 30.
     purseOf(wren).heron = 8;
@@ -880,7 +880,7 @@ describe('a give shown at once on the store (DC7, #892)', () => {
     const user = await openPack();
     const held = holdGive();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '10');
     await user.click(within(sheet()).getByRole('radio', { name: 'Party stash' }));
     await user.click(within(sheet()).getByRole('button', { name: 'Put in 10 herons' }));
@@ -904,7 +904,7 @@ describe('a give shown at once on the store (DC7, #892)', () => {
     await coinWorld({ wren: { heron: 30 } });
     const user = await openPack();
     await user.click(await coinRow());
-    await user.click(within(sheet()).getByRole('button', { name: 'Give to…' }));
+    await user.click(within(sheet()).getByRole('button', { name: 'Give to' }));
     await user.type(within(sheet()).getByRole('textbox', { name: 'Herons' }), '12');
     await user.click(within(sheet()).getByRole('radio', { name: 'Moss' }));
     purseOf(wren).heron = 8;

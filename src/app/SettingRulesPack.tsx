@@ -219,7 +219,7 @@ export function SettingRulesPack({
           {own && !retired && <UpdateButton pack={own} busy={busy} onFile={(event) => onUpdateFile(own, event)} />}
           {offer?.packId !== link.packId && layoutFields(packEntries).length > 0 && (
             <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => layouts.onOffer(link.packId, link.name, packEntries)}>
-              Sheet layout…
+              Sheet layout
             </button>
           )}
           {!retired && link.kind === 'homebrew' && packEntries.length > 0 && (
@@ -246,7 +246,7 @@ export function SettingRulesPack({
           )}
           {!retired && (
             <button type="button" className="button-secondary button-secondary--small" aria-label={`Remove ${link.name} from this campaign`} onClick={() => setRemoving(true)}>
-              Remove…
+              Remove
             </button>
           )}
         </div>

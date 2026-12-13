@@ -2,6 +2,10 @@
 
 What's new in Grimoire, newest first, in plain words. Each milestone gets an entry when its gate passes.
 
+## Coming next
+
+- **Party, everywhere.** The app now says Party everywhere, never Company. Buttons say their words plainly, with no "…" after them ("Enter roll", "Give to").
+
 ## M5 — into the dungeon (November 1, 2026)
 
 - **Sessions and the clock.** The GM starts a session and an expedition; Next turn moves time on for everyone at once, and the strip shows the mode, the turn, the day and the time. End a session in the middle of a dungeon and the next one picks up where you stopped ("Resumed: the place, turn 6").

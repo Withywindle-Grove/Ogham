@@ -362,13 +362,13 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
           />
           <div className="travel__actions">
             <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
-              Move…
+              Move
             </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={() => void spendDay()}>
               Spend the day looking
             </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setByHand('hand')}>
-              Set by hand…
+              Set by hand
             </button>
             {!lost && (
               <button type="button" className="button-secondary button-secondary--small" onClick={() => void markLost()}>

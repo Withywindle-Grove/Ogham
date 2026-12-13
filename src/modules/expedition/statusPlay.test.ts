@@ -126,9 +126,9 @@ describe('the + Status pop-up (B6)', () => {
     expect(statusEffect({ conditionId: 'gone', note: null }, all)).toBeNull();
   });
 
-  it('the durations sit on one row: 1 turn and 1 hour when the campaign has them, Until rest, Until removed, Other…', () => {
-    expect(durationChoices(units).map((d) => d.label)).toEqual(['1 turn', '1 hour', 'Until rest', 'Until removed', 'Other…']);
-    expect(durationChoices({ minute: 60, hour: 3600, day: 86400 }).map((d) => d.label)).toEqual(['1 hour', 'Until rest', 'Until removed', 'Other…']);
+  it('the durations sit on one row: 1 turn and 1 hour when the campaign has them, Until rest, Until removed, Other', () => {
+    expect(durationChoices(units).map((d) => d.label)).toEqual(['1 turn', '1 hour', 'Until rest', 'Until removed', 'Other']);
+    expect(durationChoices({ minute: 60, hour: 3600, day: 86400 }).map((d) => d.label)).toEqual(['1 hour', 'Until rest', 'Until removed', 'Other']);
     expect(durationChoices(units).some((d) => d.label === 'None')).toBe(false);
   });
 

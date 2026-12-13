@@ -4,7 +4,7 @@
 // P1-like character (Brannoch: the reed spear in hand, the eel knife pinned, the storm lantern lit). Invented names only.
 // Purposes:
 //   On the Player tab a weapon's name and its Attack open the same pop-up: the Attack view's rolls, then the quick rows.
-//   It shows no slot, hands, value or weight; its rows are Give to…, Put in…, Hide from At hand and Drop, each with its
+//   It shows no slot, hands, value or weight; its rows are Give to, Put in, Hide from At hand and Drop, each with its
 //   icon, Hide from At hand only on a thing not pinned.
 //   A weapon in hand shows the Pin star (it had none before, tfh-4); a tap pins it, logged, and it is filled.
 //   A pinned weapon's pop-up has the filled star and no Hide from At hand: the star is how it leaves.
@@ -88,7 +88,7 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     await user.click(block.getByRole('button', { name: /^Reed spear/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Reed spear' });
     expect(dialog.textContent).not.toMatch(PACK_FACTS);
-    expect(quickRows(dialog)).toEqual(['Give to…', 'Put in…', 'Hide from At hand', 'Drop']);
+    expect(quickRows(dialog)).toEqual(['Give to', 'Put in', 'Hide from At hand', 'Drop']);
     expect(dialog.querySelectorAll('.list-row--icon .list-row__icon svg')).toHaveLength(4);
     // No Attack row to open a second sheet: the rolls are already here.
     expect(within(dialog).queryByRole('button', { name: /^Attack/ })).toBeNull();
@@ -106,12 +106,12 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     expect(world.tables.events.some((e) => e.type === 'inventory.pin')).toBe(true);
     expect(await screen.findByText('Reed spear pinned to the top')).toBeTruthy();
     // Pinned while in hand, it stays At hand when put away (tfh-4). A pin closes the sheet (as on the Pack tab), so the
-    // pop-up is opened again from the weapon in hand: Put in… → Carried, and its row is in At hand.
+    // pop-up is opened again from the weapon in hand: Put in → Carried, and its row is in At hand.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reed spear' })).toBeNull());
     await user.click(within(screen.getByRole('region', { name: 'Weapon in hand' })).getByRole('button', { name: /^Reed spear/ }));
     const again = within(await screen.findByRole('dialog', { name: 'Reed spear' }));
     expect(again.getByRole('button', { name: 'Unpin' })).toBeTruthy();
-    await user.click(again.getByRole('button', { name: /^Put in…/ }));
+    await user.click(again.getByRole('button', { name: /^Put in/ }));
     const move = within(await screen.findByRole('dialog', { name: 'Move Reed spear' }));
     await user.click(move.getAllByRole('button', { name: 'Carry it' })[0]!);
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-p1-spear')).toMatchObject({ equipped: false, pinned: true }));
@@ -166,9 +166,9 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     await user.click(atHand.getByRole('button', { name: /^Eel knife/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Eel knife' });
     expect(within(dialog).getByRole('button', { name: 'Unpin' }).getAttribute('aria-pressed')).toBe('true');
-    // No container in his pack and the knife is not worn: Put in… shows only where there is somewhere to put it, as on
+    // No container in his pack and the knife is not worn: Put in shows only where there is somewhere to put it, as on
     // the item's sheet.
-    expect(quickRows(dialog)).toEqual(['Give to…', 'Drop']);
+    expect(quickRows(dialog)).toEqual(['Give to', 'Drop']);
     expect(rollLines(dialog).length).toBeGreaterThan(0);
     expect(dialog.textContent).not.toMatch(PACK_FACTS);
   });
@@ -183,7 +183,7 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     expect(within(dialog).getByRole('button', { name: 'Pin to top' })).toBeTruthy();
     expect(dialog.textContent).not.toMatch(PACK_FACTS);
     // Not pinned, and not At hand by itself: nothing to hide it from (and nowhere to put it in).
-    expect(quickRows(dialog)).toEqual(['Give to…', 'Drop']);
+    expect(quickRows(dialog)).toEqual(['Give to', 'Drop']);
   });
 
   it('leaves the Pack tab’s item sheet as it was', async () => {

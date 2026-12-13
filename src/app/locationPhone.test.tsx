@@ -89,9 +89,9 @@ async function openScene(who: string, start: boolean, gm = start) {
   return user;
 }
 
-/** Move… with a terrain and a place name. */
+/** Move with a terrain and a place name. */
 async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, place: string) {
-  await user.click(await screen.findByRole('button', { name: 'Move…' }));
+  await user.click(await screen.findByRole('button', { name: 'Move' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
   await user.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: terrain }));
   await typePlace(user, place, 'Place (optional)', dialog);

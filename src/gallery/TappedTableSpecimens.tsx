@@ -55,10 +55,10 @@ function RollPopUps() {
   const [open, setOpen] = useState<'change' | 'tall' | 'deep' | 'loading' | null>(null);
   const close = () => setOpen(null);
   const ways = [
-    ['change', 'Change… (15–16 picked)'],
-    ['tall', 'Roll… a tall table'],
-    ['deep', 'Roll… a d100 table'],
-    ['loading', 'Roll… while it loads'],
+    ['change', 'Change (15–16 picked)'],
+    ['tall', 'Roll a tall table'],
+    ['deep', 'Roll a d100 table'],
+    ['loading', 'Roll while it loads'],
   ] as const;
   return (
     <>
@@ -124,7 +124,7 @@ export function TappedTableSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         </Specimen>
       </BookType>
       {/* Outside the book's type, as on the Scene, so the pop-up opens with the Scene's own scope. */}
-      <Specimen name={'"Roll…"\'s pop-up (sf-5; page 44, EN2, EN7 D to F): tap a button to open it as it opens on the Scene'}>
+      <Specimen name={'"Roll"\'s pop-up (sf-5; page 44, EN2, EN7 D to F): tap a button to open it as it opens on the Scene'}>
         <RollPopUps />
       </Specimen>
     </>

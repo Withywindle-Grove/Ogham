@@ -230,7 +230,7 @@ describe('the GM’s own Move on (frames 11, 12, 13)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Move on: From the jetty, where to?' });
     expect(within(dialog).getByText('Hidden from players')).toBeTruthy();
     expect(within(dialog).getByText('An obstacle, the breakwater’s gap: 2 turns more; you decide.')).toBeTruthy();
-    expect(within(dialog).getByRole('button', { name: 'Somewhere else…' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Somewhere else' })).toBeTruthy();
     expect(dialog.textContent).not.toMatch(/Each move asks/);
     expect(dialog.querySelector('.move-sheet__foot')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'End expedition' })).toBeNull();
@@ -322,7 +322,7 @@ describe('the GM’s own Move on (frames 11, 12, 13)', () => {
     const buttons = within(dialog).getAllByRole('button');
     const end = within(dialog).getByRole('button', { name: 'End expedition' });
     expect(buttons.at(-1)).toBe(end);
-    expect(buttons.indexOf(within(dialog).getByRole('button', { name: 'Somewhere else…' }))).toBe(buttons.length - 2);
+    expect(buttons.indexOf(within(dialog).getByRole('button', { name: 'Somewhere else' }))).toBe(buttons.length - 2);
     expect(end.querySelector('svg')).toBeTruthy();
     await userEvent.click(end);
     expect(onEnd).toHaveBeenCalledOnce();
@@ -332,7 +332,7 @@ describe('the GM’s own Move on (frames 11, 12, 13)', () => {
   it('with nowhere to go, says so and keeps Somewhere else…', () => {
     render(sheet({ destinations: [] }));
     expect(screen.getByText('No ways on from here in your packs. Somewhere else… takes the party anywhere.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Somewhere else…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Somewhere else' })).toBeTruthy();
   });
 });
 

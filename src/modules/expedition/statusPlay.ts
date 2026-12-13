@@ -312,7 +312,7 @@ export function durationChoices(units: TimeUnits): { value: DurationChoice; labe
     ...(have.includes('hour') ? [{ value: 'hour' as const, label: '1 hour' }] : []),
     { value: 'rest', label: 'Until rest' },
     { value: 'removed', label: 'Until removed' },
-    { value: 'other', label: 'Other…' },
+    { value: 'other', label: 'Other' },
   ];
 }
 

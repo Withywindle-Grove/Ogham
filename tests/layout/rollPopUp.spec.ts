@@ -1,4 +1,4 @@
-// "Roll…"'s pop-up (sf-5; page 44, EN2, EN4 B, EN7 D to F), opened for real from the gallery's `tapped-tables` section,
+// "Roll"'s pop-up (sf-5; page 44, EN2, EN4 B, EN7 D to F), opened for real from the gallery's `tapped-tables` section,
 // in a real browser. Purposes:
 //   The pop-up is a centred card on a tablet and a sheet from the foot on a phone, with no layout or contrast problems,
 //   in light and dark.
@@ -29,7 +29,7 @@ for (const size of [
 
     for (const theme of ['light', 'dark'] as const) {
       test(`the pop-up is ${size.name === 'phone' ? 'a sheet from the foot' : 'a centred card'} (${theme})`, async ({ page }) => {
-        await open(page, theme, 'Change… (15–16 picked)');
+        await open(page, theme, 'Change (15–16 picked)');
         const card = page.getByRole('dialog', { name: 'Encounters in the harbour' });
         await expect(card).toBeVisible();
         await expect(card.getByRole('radio', { name: /Two bog lurkers/ })).toHaveAttribute('aria-checked', 'true');
@@ -49,7 +49,7 @@ for (const size of [
     }
 
     test('a tall table keeps its title, roll row and head while only the rows scroll', async ({ page }) => {
-      await open(page, 'light', 'Roll… a tall table');
+      await open(page, 'light', 'Roll a tall table');
       const card = page.getByRole('dialog', { name: 'Encounters on the open water' });
       await expect(card).toBeVisible();
       const where = () =>
@@ -78,7 +78,7 @@ for (const size of [
     });
 
     test('Go to number brings the row found to the top with its rule and no wash', async ({ page }) => {
-      await open(page, 'light', 'Roll… a d100 table');
+      await open(page, 'light', 'Roll a d100 table');
       const card = page.getByRole('dialog', { name: 'What the deep sends' });
       await card.getByLabel('Go to number').fill('64');
       await card.getByRole('button', { name: 'Go' }).click();
@@ -110,7 +110,7 @@ for (const size of [
       await page.clock.install({ time: new Date('2026-11-26T10:00:00') });
       await page.goto('/gallery.html?theme=light');
       await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
-      const opener = page.locator('#tapped-tables').getByRole('button', { name: 'Roll… while it loads' });
+      const opener = page.locator('#tapped-tables').getByRole('button', { name: 'Roll while it loads' });
       await opener.scrollIntoViewIfNeeded();
       await page.clock.pauseAt(new Date('2026-11-26T10:05:00'));
       await opener.click();

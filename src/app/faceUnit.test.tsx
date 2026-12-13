@@ -152,7 +152,7 @@ describe('the GM reads the unit from the GM’s copy (dec5-gaps C; #197’s revi
     world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: 3, spent: false });
     const user = await inViewAsGm();
     await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
-    await user.click(screen.getByRole('button', { name: 'Reveal…' }));
+    await user.click(screen.getByRole('button', { name: 'Reveal' }));
     const popup = within(await screen.findByRole('dialog', { name: 'Reveal' }));
     await user.click(popup.getByRole('button', { name: 'Tell Its doses: 2 of 3 left' }));
     expect(await screen.findByText('Told Wren: the Grey flask has 2 of 3 doses left.')).toBeTruthy();

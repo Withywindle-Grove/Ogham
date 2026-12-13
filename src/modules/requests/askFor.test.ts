@@ -3,7 +3,7 @@
 //   * a thing the GM set in today is answered at once, "In stock" at its price, with no card waiting for the GM;
 //   * a thing the GM set out today is answered at once, "Not here";
 //   * a thing with no stored answer reads its default (a setting's shop): "always" in is answered, a chance waits;
-//   * an undecided thing, one not in the list, or Something not listed… still reaches the GM, waiting;
+//   * an undecided thing, one not in the list, or Something not listed still reaches the GM, waiting;
 //   * a later flip in the stock table does not unsend the answer;
 //   * a day before the newest stocked day is never answered at once (a device can't name a past day);
 //   * the answer is one log line, the player's, saying what was answered;
@@ -111,7 +111,7 @@ describe('Ask for… answered at once (TC12)', () => {
     expect((await ask(w, prompt('spyglass'))).status).toBe('waiting');
   });
 
-  // Purpose (tn-7): an undecided thing, a thing not in the list, and Something not listed… still reach the GM.
+  // Purpose (tn-7): an undecided thing, a thing not in the list, and Something not listed still reach the GM.
   it('undecided, unlisted and not-listed asks wait for the GM', async () => {
     const w = setup();
     await set(w, 'lamp-oil', 'in');
@@ -195,7 +195,7 @@ describe('Ask for… answered at once (TC12)', () => {
   });
 
   // Purpose (review fix, round 2; …_dec16_tc12_ask_prompt_server_price.sql): the request stored, and its log line, carry
-  // no device price: an answered ask and a waiting one store the entry's price, Something not listed… stores none, and
+  // no device price: an answered ask and a waiting one store the entry's price, Something not listed stores none, and
   // any other field the device adds is not kept.
   it('the stored request and its log line carry the server\'s price, never the device\'s', async () => {
     const w = setup();

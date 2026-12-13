@@ -1,11 +1,11 @@
 // "In town" as three tiles (town-rest piece K2, #279; spec docs/specs/town-rest.md "Piece K", seam 4; page 54, frame
 // 54-7, approved 2026-11-29, one tile a row at 375 px, l5b-5a), in a real browser on the layout page's invented
-// Reedmouth (`?as=player&playersTown=N`: from 2 on the setting's stall is shown, so Ask for… is there; 1 shows no shop).
+// Reedmouth (`?as=player&playersTown=N`: from 2 on the setting's stall is shown, so Ask for is there; 1 shows no shop).
 // What it checks, in plain words:
-//   * "In town" is a card under the town's card, its tiles in order: Ask for…, Sell…, Things to do, each with its mark;
+//   * "In town" is a card under the town's card, its tiles in order: Ask for, Sell, Things to do, each with its mark;
 //     no "Where you stay" and no stay line;
 //   * one tile a row at 375 px, two across on a tablet (1,024 px); every tile at least 44 px high, 8 px apart;
-//   * with no shop shown, no Ask for… tile;
+//   * with no shop shown, no Ask for tile;
 //   * light and dark, and Larger text at 375 px: nothing scrolls sideways, no small target, one accent at most, and axe
 //     finds no serious problem.
 // It saves pictures in test-results/layout-screens/town-tiles-*.png (the card alone, and the whole page), to set beside
@@ -53,7 +53,7 @@ for (const size of [
         const card = cardOf(page, tiles);
         await expect(card.getByRole('heading', { name: 'In town' })).toBeVisible();
         const all = await boxes(tiles);
-        expect(all.map((t) => t.name)).toEqual(['Ask for…', 'Sell…', 'Things to do']);
+        expect(all.map((t) => t.name)).toEqual(['Ask for', 'Sell', 'Things to do']);
         await expect(tiles.locator('.town-tile svg.icon')).toHaveCount(3);
         await expect(tiles.getByText('Buy something')).toBeVisible();
         await expect(tiles.getByText('An item, to a buyer')).toBeVisible();
@@ -67,7 +67,7 @@ for (const size of [
           expect(sell.y - ask.bottom).toBeGreaterThanOrEqual(8);
           expect(todo.y - sell.bottom).toBeGreaterThanOrEqual(8);
         } else {
-          // Two across: Ask for… and Sell… side by side, 8 px apart; Things to do under Ask for….
+          // Two across: Ask for and Sell side by side, 8 px apart; Things to do under Ask for.
           expect(ask.y).toBe(sell.y);
           expect(sell.x - ask.right).toBeGreaterThanOrEqual(8);
           expect(todo.x).toBe(ask.x);
@@ -85,10 +85,10 @@ for (const size of [
         await page.screenshot({ path: `test-results/layout-screens/town-tiles-page-${size.name}-${scheme}.png`, fullPage: true });
       });
 
-      // Purpose (54-7 C): with no shop shown, no Ask for… tile; Sell… and Things to do alone, laid out cleanly.
-      test('no Ask for… with no shop shown', async ({ page }) => {
+      // Purpose (54-7 C): with no shop shown, no Ask for tile; Sell and Things to do alone, laid out cleanly.
+      test('no Ask for with no shop shown', async ({ page }) => {
         const tiles = await openTown(page, '&playersTown=1');
-        expect((await boxes(tiles)).map((t) => t.name)).toEqual(['Sell…', 'Things to do']);
+        expect((await boxes(tiles)).map((t) => t.name)).toEqual(['Sell', 'Things to do']);
         expect(await layoutProblems(page)).toEqual([]);
         await cardOf(page, tiles).screenshot({ path: `test-results/layout-screens/town-tiles-no-shop-${size.name}-${scheme}.png` });
       });

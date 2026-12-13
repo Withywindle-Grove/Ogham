@@ -62,7 +62,7 @@ export function MoveSheet({
             group: (r.locationId ? 'Party' : 'People') as Destination['group'],
             room: r.locationId ? 'No limit' : undefined,
           })),
-          { id: OTHER, name: 'Someone outside the party…', group: 'People' as const },
+          { id: OTHER, name: 'Someone outside the party', group: 'People' as const },
         ]
       : action === 'put'
         ? [

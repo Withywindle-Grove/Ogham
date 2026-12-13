@@ -181,7 +181,7 @@ export function RetireCampaign({
         </div>
       ) : (
         <button type="button" className="button-secondary button-secondary--small" onClick={() => setConfirming(true)}>
-          Retire campaign…
+          Retire campaign
         </button>
       )}
     </div>

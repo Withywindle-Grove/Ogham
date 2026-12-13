@@ -420,7 +420,7 @@ const SCENES: Scene[] = [
       await expect(card.getByRole('heading', { name: 'An encounter' })).toBeVisible();
       await expect(card.locator('.waiting-encounter__line')).toHaveText(/^Pilgrims lost on the causeway with a lame mule/);
       await expect(card.getByText('How many: 999')).toBeVisible();
-      await expect(card.getByRole('button', { name: /^Change…/ })).toBeVisible();
+      await expect(card.getByRole('button', { name: /^Change/ })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
     },
   },
@@ -544,7 +544,7 @@ const SCENES: Scene[] = [
       await expect(howLong.getByRole('button', { name: 'Until removed' })).toHaveAttribute('aria-pressed', 'true');
       await expect(add.getByRole('button', { name: 'Bog rot, 2 kinds' })).toBeVisible();
       await expect(add.getByText('Slow and sore until a proper rest.')).toBeVisible();
-      await howLong.getByRole('button', { name: 'Other…' }).click();
+      await howLong.getByRole('button', { name: 'Other' }).click();
       await add.getByRole('group', { name: 'Timer' }).getByRole('button', { name: 'Turns' }).click();
       await expect(add.getByRole('switch', { name: /Hide time left/ })).toBeVisible();
     },
@@ -573,7 +573,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
       const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
-      await add.getByRole('button', { name: /Custom status…/ }).click();
+      await add.getByRole('button', { name: /Custom status/ }).click();
       await add.getByRole('button', { name: 'Stacks' }).click();
       await expect(add.getByRole('button', { name: 'Stacks' })).toHaveAttribute('aria-pressed', 'true');
       await expect(add.getByRole('button', { name: 'Add to Ash' })).toBeVisible();
@@ -698,7 +698,7 @@ const SCENES: Scene[] = [
       await expect(gmTab(page, 'Scene')).toHaveAttribute('aria-current', 'page');
       await page.getByRole('button', { name: 'Next turn' }).click();
       // Since S8b the rest is a "Rest is due" item of Waiting for you; its Answer… opens the rest panel as a sheet (ic-4, T6b).
-      await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Answer…, Rest is due' }).click();
+      await page.getByRole('region', { name: 'Waiting for you' }).getByRole('button', { name: 'Answer, Rest is due' }).click();
       await expect(page.getByRole('dialog', { name: /Rest is due$/ }).getByRole('region', { name: /^Rest due, \d+ of \d+ answered$/ }).getByRole('button', { name: 'Everyone rests' })).toBeVisible();
     },
   },
@@ -908,7 +908,7 @@ const SCENES: Scene[] = [
       await expect(campaignRow(page)).toBeVisible();
       await page.getByRole('button', { name: 'Account and device options' }).click();
       await page.getByRole('button', { name: 'Rules library' }).click();
-      await page.getByRole('button', { name: 'Convert a book with an AI…' }).click();
+      await page.getByRole('button', { name: 'Convert a book with an AI' }).click();
       await expect(page.getByRole('button', { name: 'Copy the instructions' })).toBeVisible();
     },
   },
@@ -921,7 +921,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Rules library' }).click();
       // Delete is in the pack's ⋯, never on the row (lr-3).
       await page.getByRole('button', { name: 'More for River Rules' }).click();
-      await page.getByRole('button', { name: /^Delete from your library…/ }).click();
+      await page.getByRole('button', { name: /^Delete from your library/ }).click();
       await expect(page.getByRole('button', { name: 'Delete for good' })).toBeVisible();
     },
   },
@@ -1099,6 +1099,18 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // The player's Party page (#1133 A: "Party", never "Company", in its words). The menu item follows when menu
+    // put-away lands (mpd-5), so either word opens it here.
+    name: 'player-party',
+    open: async (page) => {
+      await page.goto('/layout.html?as=player');
+      await campaignRow(page).click();
+      await campaignMenu(page);
+      await page.getByRole('button', { name: /^(Company|Party)$/ }).click();
+      await expect(page.getByRole('region', { name: 'Party' })).toBeVisible();
+    },
+  },
+  {
     name: 'gm-retired',
     open: async (page) => {
       // The menu opened on this device before: folded (the default since mn-1) hides the Retired banner on a landscape
@@ -1116,7 +1128,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await page.getByRole('button', { name: 'Rules', exact: true }).click();
-      await page.getByRole('button', { name: 'Retire campaign…' }).click();
+      await page.getByRole('button', { name: 'Retire campaign' }).click();
       await expect(page.getByRole('button', { name: 'Retire', exact: true })).toBeVisible();
     },
   },
@@ -1136,7 +1148,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await gmPlayers(page);
       await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible();
-      await expect(page.getByLabel('Company for Wren of the Lantern Wardens')).toBeVisible();
+      await expect(page.getByLabel('Party for Wren of the Lantern Wardens')).toBeVisible();
     },
   },
   {
@@ -1362,7 +1374,7 @@ const SCENES: Scene[] = [
       open: async (page) => {
         if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
         await openFenTrek(page, 'gm', /The Long Fen Road/);
-        await expect(page.getByRole('button', { name: 'Move…' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Move', exact: true })).toBeVisible();
         await expect(page.getByRole('group', { name: 'Lost' })).toBeVisible();
         await expect(page.getByRole('region', { name: /^Encounter waiting, / })).toBeVisible();
       },
@@ -1483,7 +1495,7 @@ const SCENES: Scene[] = [
     name: 'gm-move',
     open: async (page) => {
       await openFenTrek(page, 'gm', /The Long Fen Road/);
-      await page.getByRole('button', { name: 'Move…' }).click();
+      await page.getByRole('button', { name: 'Move', exact: true }).click();
       await expect(page.getByRole('dialog', { name: 'Move the party' })).toBeVisible();
     },
   },

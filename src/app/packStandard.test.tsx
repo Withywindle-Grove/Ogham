@@ -196,9 +196,9 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     await user.click(row);
     const sheet = await screen.findByRole('dialog', { name: 'Coil of rope' });
     const rows = [...sheet.querySelectorAll('.list-row__body')].map((b) => b.getAttribute('aria-label'));
-    expect(rows).toEqual(['Give to…', 'Put in…', 'Drop']);
+    expect(rows).toEqual(['Give to', 'Put in', 'Drop']);
     // The rows that ask more carry a chevron; Drop is set apart, last.
-    expect(within(sheet).getByRole('button', { name: 'Give to…' }).querySelector('.list-row__chevron')).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Give to' }).querySelector('.list-row__chevron')).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Drop' }).closest('.list-row')!.className).toContain('list-row--apart');
     // The old "Pin to At hand" row is gone: the star in the head pins.
     expect(within(sheet).queryByRole('button', { name: /Pin to At hand/ })).toBeNull();

@@ -36,7 +36,7 @@ export interface TurnChoice {
 
 export const TALK_NAME = 'Talk and plan';
 export const OTHER_NAME = 'Something else';
-export const OTHER_LABEL = 'Something else…';
+export const OTHER_LABEL = 'Something else';
 /** A character with no line this turn. */
 export const CHOOSING = 'Choosing…';
 /** The turn tile's button before the player is ready (82-13 C). */
