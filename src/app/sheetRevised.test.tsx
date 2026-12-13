@@ -27,6 +27,7 @@ import { createFakeDb, type FakeWorld } from "../testing/fakeDb.ts";
 import { Root } from "./App.tsx";
 import { forgetCampaignSetting } from "./campaignSetting.ts";
 import { openFullSheetFromMenu } from "../testing/openFullSheet.ts";
+import { findTab, openSections, openTab } from "../testing/playerTabs.ts";
 
 vi.mock("./services.ts", async () => {
   const { createAppRegistry } = await import("./commandRegistry.ts");
@@ -240,11 +241,7 @@ async function openSheet(as: string): Promise<User> {
 /** The GM's Players tab, then Edit in Wren's ⋯ (page 32, pg32-1): Wren's sheet, on its form. */
 async function openSheetAsGm(gm: string): Promise<User> {
   const user = await openCampaign(gm);
-  await user.click(
-    within(
-      await screen.findByRole("navigation", { name: "Campaign sections" }),
-    ).getByRole("button", { name: /^Players/ }),
-  );
+  await openTab(user, /^Players/);
   await user.click(
     await screen.findByRole("button", { name: "More for Wren" }),
   );
@@ -1072,9 +1069,7 @@ describe("the GM answers a sheet change", () => {
     const ids = fenWorld();
     await asked(ids);
     const user = await openCampaign(ids.gm);
-    const players = within(
-      await screen.findByRole("navigation", { name: "Campaign sections" }),
-    ).getByRole("button", { name: /^Players/ });
+    const players = await findTab(user, /^Players/);
     expect(players.textContent).toMatch(/1/);
     await user.click(players);
     const waiting = (
@@ -1107,42 +1102,32 @@ describe("the GM answers a sheet change", () => {
     expect(screen.queryByText(/Waiting for your GM:/)).toBeNull();
   });
 
-  // Purpose (plan m5b-sheet-revised PR 2, steps 9–11): a waiting sheet change lights the GM's Players tab, named
-  // "Players, 1 waiting: 1 to approve"; opening Players doesn't put it out (the selected tab keeps it); answering the last one
-  // does; Scene and Rules stay unlit throughout.
-  it("lights Players while a change waits, keeps it lit when opened, and puts it out once answered", async () => {
+  // Purpose (plan m5b-sheet-revised PR 2, steps 9–11; mpd-2, mpd-3 on a tablet): a waiting sheet change shows in the
+  // bar's Notices, "Notices, 1 waiting", and in the drawer's Players row, "Players, 1 waiting"; opening Players doesn't
+  // put it out; answering the last one does; Scene and Rules say no count throughout.
+  it("counts the change on Notices and Players while it waits, keeps it when opened, and drops it once answered", async () => {
     const ids = fenWorld();
     await asked(ids);
     const user = await openCampaign(ids.gm);
-    const nav = within(
-      await screen.findByRole("navigation", { name: "Campaign sections" }),
-    );
-    const players = await nav.findByRole("button", {
-      name: "Players, 1 waiting: 1 to approve",
-    });
-    expect(players.classList.contains("section-nav__tab--lit")).toBe(true);
-    for (const name of ["Scene", "Rules"])
-      expect(
-        nav
-          .getByRole("button", { name })
-          .classList.contains("section-nav__tab--lit"),
-      ).toBe(false);
-    await user.click(players);
+    const notices = await screen.findByRole("button", { name: "Notices, 1 waiting" });
+    let sections = await openSections(user);
+    expect(sections.getAllByRole("button").map((b) => b.textContent)).toEqual(["Scene", "Players, 1 waiting", "Rules", "Log"]);
+    await user.click(sections.getByRole("button", { name: "Players, 1 waiting" }));
     await screen.findByRole("group", {
       name: /^Sheet change waiting: Wren, Muscle 13 → 14/,
     });
-    const open = nav.getByRole("button", {
-      name: "Players, 1 waiting: 1 to approve",
-    });
-    expect(open.getAttribute("aria-current")).toBe("page");
-    expect(open.classList.contains("section-nav__tab--lit")).toBe(true);
+    expect(notices.getAttribute("aria-label")).toBe("Notices, 1 waiting");
+    sections = await openSections(user);
+    expect(sections.getByRole("button", { name: "Players, 1 waiting" }).getAttribute("aria-current")).toBe("page");
+    await user.keyboard("{Escape}");
     await user.click(
       within(
         screen.getByRole("group", { name: /^Sheet change waiting: Wren/ }),
       ).getByRole("button", { name: "Approve" }),
     );
-    const unlit = await nav.findByRole("button", { name: "Players" });
-    expect(unlit.classList.contains("section-nav__tab--lit")).toBe(false);
+    expect(await screen.findByRole("button", { name: "Notices" })).toBeTruthy();
+    sections = await openSections(user);
+    expect(sections.getByRole("button", { name: "Players" })).toBeTruthy();
   });
 
   // Purpose: Refuse asks for a reason and records it; the figure stays; the player's sheet says why until put away.
@@ -1150,11 +1135,7 @@ describe("the GM answers a sheet change", () => {
     const ids = fenWorld();
     await asked(ids);
     const user = await openCampaign(ids.gm);
-    await user.click(
-      within(
-        await screen.findByRole("navigation", { name: "Campaign sections" }),
-      ).getByRole("button", { name: /^Players/ }),
-    );
+    await openTab(user, /^Players/);
     const card = within(
       await screen.findByRole("group", {
         name: /^Sheet change waiting: Wren, Muscle 13 → 14/,
@@ -1265,11 +1246,7 @@ describe("the GM answers a sheet change", () => {
     await asked(ids);
     fieldsOf(ids.wren).MUS = 15;
     const user = await openCampaign(ids.gm);
-    await user.click(
-      within(
-        await screen.findByRole("navigation", { name: "Campaign sections" }),
-      ).getByRole("button", { name: /^Players/ }),
-    );
+    await openTab(user, /^Players/);
     const card = within(
       await screen.findByRole("group", {
         name: /^Sheet change waiting: Wren, Muscle 13 → 14/,

@@ -28,6 +28,7 @@ import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Ch
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -85,7 +86,7 @@ async function inGmView() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
   await screen.findByRole('region', { name: 'Vitals' });
   await waitFor(() => expect(rings()).toHaveLength(3));

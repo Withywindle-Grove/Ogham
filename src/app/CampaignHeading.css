@@ -23,21 +23,6 @@
   cursor: pointer;
 }
 
-/* The folded rail's sigil (mn-2): a 44 px round tap that opens the menu. Hidden here; only the GM's folded landscape
-   rail shows it (GmCampaign.css). */
-.campaign-heading__rail-sigil {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-
 .campaign-heading__name {
   min-height: 44px;
   padding: 0;
@@ -61,4 +46,11 @@
   margin: 0;
   font-weight: 700;
   color: var(--accent);
+}
+
+/* The form inside "Edit the campaign"'s pop-up (mpd-7): the pop-up is its frame. */
+.campaign-heading__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pad);
 }

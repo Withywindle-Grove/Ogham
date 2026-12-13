@@ -119,7 +119,9 @@ test.describe('the band under a phone’s toast (tr-18)', () => {
    */
   const band = (page: Page) =>
     page.evaluate(() => {
-      const navElement = document.querySelector('.section-nav')!;
+      // A tablet has no tab bar at all (the Menu bar, mpd-1): no band.
+      const navElement = document.querySelector('.section-nav');
+      if (!navElement) return null;
       const before = getComputedStyle(navElement, '::before');
       if (before.content === 'none' || before.content === 'normal') return null;
       const nav = navElement.getBoundingClientRect();

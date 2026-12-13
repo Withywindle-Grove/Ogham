@@ -21,11 +21,13 @@ const SIZES = [
   { name: 'tablet', width: 1024, height: 768 },
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
+const NOTICES = '.notices-box, .top-row--menu-bar .notices-button';
 
 async function openPlayer(page: Page, flag = '1') {
   await page.goto(`/layout.html?as=player&p1=${flag}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.notices-box')).toBeVisible();
+  // The phone's notices box, or (mpa2, mpd-3) the tablet's Notices button in the bar.
+  await expect(page.locator(NOTICES)).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -48,7 +50,7 @@ for (const scheme of SCHEMES) {
       test(`1. "To finish" in the notices sheet: a plain line and rows with chevrons, no card (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page, 'finish');
-        await page.locator('.notices-box').first().click();
+        await page.locator(NOTICES).first().click();
         const sheet = page.getByRole('dialog', { name: 'Notices' });
         await sheet.getByRole('button', { name: 'Next' }).click();
         await settled(page);

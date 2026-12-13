@@ -35,11 +35,15 @@ async function openDepart(page: Page, methods: number) {
   return sheet;
 }
 
-/** Each button of the grid's box, in order. */
-async function boxes(page: Page) {
+/** Each button of the grid's box, in order, once all `methods` are drawn (the rules set can arrive after the sheet opens). */
+async function boxes(page: Page, methods: number) {
   const how = page.getByRole('dialog', { name: /Depart$/ }).getByRole('group', { name: 'Exploration method' });
   await expect(how).toHaveClass(/button-row--grid/);
+  // The plain fallbacks also draw 3 (Dungeon, Wilderness, Point to point), so the count alone does not say the rules set
+  // has come: wait for "Market town", a way only the quay's rules set gives (`readExploration`; PR 1182 delta review).
+  await expect(how.getByRole('button', { name: 'Market town' })).toBeVisible();
   const buttons = how.getByRole('button');
+  await expect(buttons).toHaveCount(methods);
   return Promise.all((await buttons.all()).map(async (b) => (await b.boundingBox())!));
 }
 
@@ -52,7 +56,7 @@ for (const size of SIZES) {
       for (const methods of [3, 4, 5]) {
         test(`the grid at ${methods} methods`, async ({ page }) => {
           await openDepart(page, methods);
-          const all = await boxes(page);
+          const all = await boxes(page, methods);
           expect(all).toHaveLength(methods);
           const [left, right] = [all[0]!, all[1]!];
           // Two columns of one width, side by side.

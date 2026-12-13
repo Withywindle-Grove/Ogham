@@ -11,7 +11,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { destinationsOf, intoNoneOf, lockNameOf, methodChangeOf, throughOf, wayMoveOf, wayOf, type MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
-import { inSentence } from '../modules/expedition/moveOn.ts';
+import { inSentence, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import { openWay } from '../modules/expedition/placeMove.ts';
 import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
@@ -34,9 +34,9 @@ export const MOVE_ON_NO_STRIP = 'Move on works on Scene, beside the time strip.'
 /**
  * The move a way makes, as the strip takes it (`SceneMover.move`): the far end, the way's time, the obstacle's extra
  * turns, the crossing's check and method, and a shut lock left open (EB8, elb-6 A: only after the GM's Yes). Null when
- * the read has no such way. Move on's tap and the caller's ask (sl-1, #911) send the same.
+ * the read has no such way; `check`, the strip's, gives the toast its "then …" (SL2b). Move on's tap and the caller's ask (sl-1, #911) send the same.
  */
-export function moveRequestOf(read: MoveOnRead, destinationId: string, key: string, method: MethodNow | null): MoveRequest | null {
+export function moveRequestOf(read: MoveOnRead, destinationId: string, key: string, method: MethodNow | null, check: MoveCheck | null = null): MoveRequest | null {
   const found = wayOf(read, destinationId, key);
   const far = read.farEnds.get(destinationId);
   if (!found || !far) return null;
@@ -51,6 +51,8 @@ export function moveRequestOf(read: MoveOnRead, destinationId: string, key: stri
     intoNone: intoNoneOf(read, destinationId),
     method: methodChangeOf(read, destinationId, method),
     opens: link.locked ? { route: link.route.id, label: lockName, words: WAY_LOG_WORDS.isOpen(lockName) } : null,
+    // The row's own "Then …" words, for the toast's second line (SL2b, #1055; 81-4 T).
+    then: wayMoveOf(read, destinationId, key, check, method).then,
   };
 }
 
@@ -137,7 +139,7 @@ export function MoveOnWiring({
     if (blocked) return onBlocked(blocked);
     const strip = mover();
     if (!strip) return show({ text: MOVE_ON_NO_STRIP, error: true });
-    const request = moveRequestOf(read, destinationId, key, method);
+    const request = moveRequestOf(read, destinationId, key, method, check);
     if (!request) return;
     const sent = await strip.move(request);
     if (sent) onMoved?.();
