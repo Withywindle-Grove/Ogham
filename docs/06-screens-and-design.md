@@ -368,7 +368,7 @@ The app's own text for the M4b gate builds. `{braces}` are filled by the app; se
 
 | Topic | Text |
 |---|---|
-| Companies (A14; until M8, ruled 2026-10-26) | A party has a shared charter: how treasure is split and how votes go. You can play without one; the GM turns parties on in Rules for this campaign. (The titles sentence returns in M8.) |
+| Companies (A14; until M8, ruled 2026-10-26; reworded 2026-12-13, #1133) | A party has a shared charter: how treasure is split and how votes go. You can play without one; the GM turns parties on in Rules for this campaign. (The titles sentence returns in M8.) |
 | Literacy (fallback when the pack has no `literacyNote`) | Literacy is whether your character can read and write. Some settings tie it to a score or a background. Ask your GM how yours works. |
 | Alignment (fallback) | Alignment is your character's broad outlook, in your setting's own words. It can matter to some magic, items and places. Your GM decides what it means at your table. |
 | Party's lowest | New characters start at the level of the lowest active character, worked out when they're made. Retired and dead characters don't count. The number shown updates as the party changes. |
