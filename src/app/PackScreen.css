@@ -1146,12 +1146,6 @@
   color: var(--accent);
 }
 
-/* The chosen head's arrow, filled (85-A1, 85-A2): ▲ A to Z, ▼ heaviest first. */
-.pack-sort__arrow {
-  font-family: var(--font-folio-body);
-  font-size: var(--text-14);
-}
-
 /* The list's faces and rules (85-A1, 85-A2; review of PR 1053, finding 4): the names in the heading face (EB Garamond
    600), the lines, stack counts and weights in the body face (Atkinson Hyperlegible), not the book's type the rest of
    the tab wears (K29); one hair rule under each group's head, no double rule above it, and none again where the rows
@@ -1170,7 +1164,7 @@
   font-weight: var(--weight-book-descriptor);
 }
 
-.pack-tab-list :is(.pack__sub, .pack__qty, .pack__weight, .pack-box__summary, .pack-box__room .auth__meta, .pack__in-use) {
+.pack-tab-list :is(.pack__sub, .pack__qty, .pack__weight, .pack-box__summary, .pack-box__room .auth__meta, .pack__group-head > .auth__meta, .pack__in-use) {
   font-family: var(--font-folio-body);
 }
 

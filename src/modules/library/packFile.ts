@@ -367,8 +367,10 @@ export function readPackJson(fileText: string): ReadResult {
         } else if (raw.gmOnly === true && GM_WHOLE_KINDS.includes(kind)) data = raw;
         // A GM reference panel whose mark is neither true nor false ("true", 1) is the GM's whole, read fail-closed: its
         // mark stays as written. Swapped for a list that hides the provenance, the split would leave the readable row
-        // with no mark and open the panel (hard rule 5; review finding 1 of PR 1053).
-        else if (kind === 'gmReferencePanel' && !panelOpenToPlayers(raw)) data = raw;
+        // with no mark and open the panel (hard rule 5; review finding 1 of PR 1053). A list is not such a mark: at the top
+        // level it hides the fields it names and the panel is open, so it takes `provenance` as any list does, below
+        // (delta review of PR 1053, finding 1).
+        else if (kind === 'gmReferencePanel' && !Array.isArray(raw.gmOnly) && !panelOpenToPlayers(raw)) data = raw;
         else if (!Array.isArray(raw.gmOnly)) data = { ...raw, gmOnly: ['provenance'] };
         else if (!raw.gmOnly.includes('provenance')) data = { ...raw, gmOnly: [...raw.gmOnly, 'provenance'] };
       }

@@ -108,8 +108,8 @@ export function PackAddItem({
   const thing = chosen ? copyOf(chosen.entry) : null;
   const slot = chosen && typeof chosen.entry.data.slot === 'string' ? chosen.entry.data.slot : '';
   // What is being added counts against a container's room (F1): the count chosen and the thing's own weight.
-  const adding = thing && chosen ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, slots: thing.slots, stack: thing.stack, details: thing.details } : {};
-  const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot, ...adding }, lines, mode, { character: carrier.actorId !== null });
+  const adding = thing && chosen ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, perUnits: bundleOf(chosen.entry), slots: thing.slots, stack: thing.stack, details: thing.details } : {};
+  const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot, ...adding }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance });
   const place = places.find((p) => placeKey(p) === chosenPlace) ?? first;
   const bases = chosen ? baseArmourChoices(chosen.entry.data.armour) : null;
   const itemName = (ref: string) => entryByRef(setting.items, 'item', ref)?.name ?? ref;
@@ -180,7 +180,8 @@ export function PackAddItem({
       note: gm ? note : '',
       containerLineId: to.containerLineId,
       equipped: to.equipped,
-      // At hand is carried loose and pinned (pt-21): the pin is part of the add, so one Undo is all it needs.
+      // At hand is carried loose and pinned (pt-21): the pin is part of the add, one request and one event (a new line,
+      // which has no Undo, as any new line).
       pinned: to.pinned,
       // The setting rules hide this kind of item's charges: its total will be the GM's.
       chargesHidden: setting.charges.hidden && chargesOf({ category: item.category, details: chosen?.entry.data ?? {} }, setting.charges) !== null,

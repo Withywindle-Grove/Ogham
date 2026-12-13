@@ -63,14 +63,23 @@ const words = (value: unknown) => (typeof value === 'string' ? value.trim() : ''
 interface Panel {
   key: string;
   data: Record<string, unknown>;
+  /** A top-level panel (its own entry), not one in a rules set's `gmReference`. */
+  top?: boolean;
 }
+
+/**
+ * Whether the GM sees "Only you" on a panel: the database keeps it from players. In a rules set that is any mark but
+ * none or false (`panelOpenToPlayers`); at the top level a list hides only the fields it names (the import lists
+ * `provenance` there), so the panel is open and only a mark that is no list closes it (delta review of PR 1053, 3).
+ */
+const panelClosed = (panel: Panel) => !panelOpenToPlayers(panel.data) && !(panel.top && Array.isArray(panel.data.gmOnly));
 
 /** Every panel of a pack in its order: each rules set's `gmReference`, then the top-level panels (as the GM reference reads them). */
 function panelsOf(entries: readonly ListEntry[]): Panel[] {
   const onRules = entries
     .filter((e) => e.kind === 'rulesSet')
     .flatMap((rules) => (Array.isArray(rules.data.gmReference) ? rules.data.gmReference.filter(isRecord) : []).map((data, i) => ({ key: `${rules.packEntryId}:${words(data.id) || i}`, data })));
-  const top = entries.filter((e) => e.kind === 'gmReferencePanel').map((e) => ({ key: e.packEntryId, data: e.data }));
+  const top = entries.filter((e) => e.kind === 'gmReferencePanel').map((e) => ({ key: e.packEntryId, data: e.data, top: true }));
   return [...onRules, ...top];
 }
 
@@ -114,7 +123,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     if (used.has(panel.key) || !partOpen(words(panel.data.part))) return;
     used.add(panel.key);
     const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source) ?? []);
-    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), gmOnly: !panelOpenToPlayers(panel.data), entries: list });
+    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), gmOnly: panelClosed(panel), entries: list });
   };
 
   // The chapter tree's order first: a chosen chapter or part brings its panels, and its optional rules' notes.
@@ -159,7 +168,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     panelEntries(panel).forEach((e, i) => {
       const heading = words(e.heading);
       const said = chosen(e, heading) ? entryOf(`${panel.key}:${i}`, null, e.text, e.source) : null;
-      if (said && heading) sections.push({ key: said.key, title: heading, gmOnly: !panelOpenToPlayers(panel.data), entries: [said] });
+      if (said && heading) sections.push({ key: said.key, title: heading, gmOnly: panelClosed(panel), entries: [said] });
     });
   }
   return sections;

@@ -310,7 +310,12 @@ export function ItemSheet(props: ItemSheetProps) {
   const factsFirst = dressed && !room;
   const typeWord = categoryOf(line.category) ?? (line.category ? categoryWord(line.category, rulesSets) : '');
   const factLine = factsFirst
-    ? [...fields.figures.filter((f) => f.label === 'Weight'), ...fields.figures.filter((f) => f.label !== 'Weight'), ...(typeWord ? [{ label: 'Type', value: typeWord }] : [])]
+    ? [
+        ...fields.figures.filter((f) => f.label === 'Weight'),
+        ...fields.figures.filter((f) => f.label !== 'Weight'),
+        // A weapon's or armour's own line already says its type ("Weapon Reed sling"), so Type is not said twice.
+        ...(typeWord && !fields.lines.some((l) => l.label === typeWord) ? [{ label: 'Type', value: typeWord }] : []),
+      ]
     : [];
   // A container's "weighs 20 empty" says its weight, so its sheet leaves the Weight line out (85-B2).
   const fieldLines = factsFirst
@@ -535,6 +540,22 @@ export function ItemSheet(props: ItemSheetProps) {
     );
   }
 
+  // A container's Holds line and fill bar: first on the Pack tab's sheet, where it stands for the facts line (85-B2), else
+  // after the field lines.
+  const holdsBlock = room && (
+    // A container's sheet (pt-49; 85-B2): what it holds of its most and what it weighs empty, then the fill bar.
+    <div className="pack__holds">
+      <p className="book-line">
+        <span className="book-label">Holds</span> {room.held.toLocaleString('en')} of {room.of.toLocaleString('en')} {mode === 'slot' ? 'slots' : 'coins’ weight'}
+        {weighsEmpty !== null && weighsEmpty !== undefined && (
+          <>
+            , <span className="book-label">weighs</span> {weighsEmpty} empty
+          </>
+        )}
+      </p>
+      <FillBar value={room.held} of={room.of} />
+    </div>
+  );
   return (
     // In the book's type (the Pack tab, K29; the Player tab) a thing's sheet takes its name as the entry's heading (PK8,
     // psw-4). Only in the Pack's dress does it lose its panel and take 16 px rows (PK8; the Player tab keeps pq-1's).
@@ -546,6 +567,7 @@ export function ItemSheet(props: ItemSheetProps) {
           </p>
         )}
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
+        {dressed && holdsBlock}
         {factLine.length > 0 && (
           // The facts stand apart by a space, not the frame's middle dot (words rule 11; ⚑ for sitting C).
           <p className="book-line pack__facts">
@@ -573,27 +595,15 @@ export function ItemSheet(props: ItemSheetProps) {
           </p>
         )}
         <ItemFieldLines fields={fieldLines} />
-        {room && (
-          // A container's sheet (pt-49; 85-B2): what it holds of its most and what it weighs empty, then the fill bar.
-          <div className="pack__holds">
-            <p className="book-line">
-              <span className="book-label">Holds</span> {room.held.toLocaleString('en')} of {room.of.toLocaleString('en')} {mode === 'slot' ? 'slots' : 'coins’ weight'}
-              {weighsEmpty !== null && weighsEmpty !== undefined && (
-                <>
-                  , <span className="book-label">weighs</span> {weighsEmpty} empty
-                </>
-              )}
-            </p>
-            <FillBar value={room.held} of={room.of} />
-          </div>
-        )}
+        {!dressed && holdsBlock}
         {inside.length > 0 && (
           // Its things as rows (85-B2), each with its weight; on the Pack tab, the tab's own rows (LR-7b).
           <div className="pack__inside">
             <span className="label">{`In it, ${inside.length === 1 ? '1 thing' : `${inside.length} things`}`}</span>
             {insideRows ? (
               <div role="group" aria-label={`In it, ${inside.length === 1 ? '1 thing' : `${inside.length} things`}`}>
-                {insideRows(inside)}
+                {/* In the tab's list's faces and rules (85-B2, as 85-A1): `pack-tab-list` adds no box. */}
+                <div className="pack-tab-list">{insideRows(inside)}</div>
               </div>
             ) : (
               <RowList label={`In it, ${inside.length === 1 ? '1 thing' : `${inside.length} things`}`}>

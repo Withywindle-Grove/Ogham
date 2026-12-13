@@ -15,7 +15,7 @@
 }
 
 /* A container's things as the Pack tab's rows (LR-7b, #1263; 85-B2): flush with the sheet (not a sheet list's indent),
-   and set as the tab sets them (its dress, PK1), since the sheet is placed outside the tab's page. */
+   in the tab's list's faces and rules (`.pack-tab-list`, PackScreen.css), as the tab sets them since fix round B. */
 .pack__inside .pack__rows {
   padding-inline-start: 0;
 }
@@ -26,14 +26,19 @@
   padding: var(--space-1) 0;
 }
 
-.pack__sheet--thing .pack__inside .pack__name {
-  font-weight: var(--weight-book-name);
-  line-height: var(--line-heading);
+/* No rule over its things' group (85-B2: the label, then the rows), and no rule drawn by a list with nothing in it. */
+.pack__sheet--thing .pack__inside .pack__group {
+  border-top: none;
+  padding-top: 0;
 }
 
-.pack__sheet--thing .pack__inside .pack__qty {
-  font-size: var(--text-14);
-  font-weight: var(--weight-book-text);
+.pack__sheet--thing .row-list:empty {
+  display: none;
+}
+
+/* The thing's own words upright on the Pack tab's sheet (85-B1), where 72-B4's pop-up set them in italic. */
+.pack__sheet--thing .item-fields__desc {
+  font-style: normal;
 }
 
 /* On a tablet a thing's sheet is the wide card (85-B1, 85-B2: 720 px), so Move to keeps its rows of three; on a phone

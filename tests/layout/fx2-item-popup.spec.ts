@@ -75,8 +75,8 @@ for (const size of SIZES) {
     // in its facts line; the Gear and Treasure lines, which said the type again, go.
     for (const [frame, name, lines, facts] of [
       ['72-B5', 'Reed-plate coat', ['Armour Light', 'Armour class 13', 'Qualities', 'Floats Worn in water, it keeps its wearer up.'], ['Weight 150 coins', 'Cost 30 herons']],
-      ['72-B5b', 'Storm lantern', ['Burns 4 turns a refill of oil'], ['Weight 30 coins', 'Cost 10 herons']],
-      ['72-B5c', 'Silver heron brooch', [], ['Weight 1 coin', 'Value 40 herons']],
+      ['72-B5b', 'Storm lantern', ['Burns 4 turns a refill of oil'], ['Weight 30 coins', 'Cost 10 herons', 'Type Light']],
+      ['72-B5c', 'Silver heron brooch', [], ['Weight 1 coin', 'Value 40 herons', 'Type Jewellery']],
     ] as const) {
       test(`${frame}: ${name} reads its kind's own lines (${size.name}, ${scheme})`, async ({ page }) => {
         const sheet = await openItem(page, name, size, scheme);

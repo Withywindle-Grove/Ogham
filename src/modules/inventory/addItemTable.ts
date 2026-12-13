@@ -7,6 +7,7 @@ import { entriesInPlay } from '../library/optionGate.ts';
 import { idsOfEntry, type ResolvedEntry } from '../library/stack.ts';
 import { denominationsOf, priceWords } from './coinWords.ts';
 import type { InventoryLine } from './inventory.ts';
+import type { EncumbranceRules } from './encumbrance.ts';
 import { cannotTake, carrierLimit, type TakenThing } from './packTabView.ts';
 import { isWornSlot } from './packView.ts';
 
@@ -148,10 +149,11 @@ const containerBlock = (line: InventoryLine): Record<string, unknown> | null => 
  * the Party stash (`character: false`) only Carried loose and the containers.
  */
 export function addPlaces(
-  item: { category: string; slot: string; qty?: number; weightCoin?: number | null; slots?: number | null; stack?: number; details?: Record<string, unknown> },
+  item: { category: string; slot: string; qty?: number; weightCoin?: number | null; perUnits?: number; slots?: number | null; stack?: number; details?: Record<string, unknown> },
   lines: readonly InventoryLine[],
   mode: EncumbranceMode,
-  options: { character?: boolean } = {},
+  /** `rules`: the campaign's encumbrance rules, so a thing weighs here as Move to weighs it (a treasure's weight by rule). */
+  options: { character?: boolean; rules?: EncumbranceRules } = {},
 ): { places: AddPlace[]; first: AddPlace } {
   const character = options.character ?? true;
   // What is being added, as Move to's reader weighs and counts a thing (F1): the count chosen, its own weight.
@@ -161,6 +163,8 @@ export function addPlaces(
     category: item.category,
     qty: item.qty ?? 1,
     weightCoin: item.weightCoin ?? null,
+    // A bundle's weight is for all of it (07): 6 torches that weigh 30 together weigh 30, not 180.
+    perUnits: item.perUnits ?? 1,
     slots: item.slots ?? null,
     stack: item.stack ?? 1,
     containerLineId: null,
@@ -175,7 +179,7 @@ export function addPlaces(
   const containers: AddPlace[] = lines
     .filter((l) => l.approval === 'approved' && containerBlock(l) !== null)
     .flatMap((l) => {
-      const why = cannotTake(l, thing, lines, mode);
+      const why = cannotTake(l, thing, lines, mode, options.rules);
       return why === 'kind' ? [] : [{ kind: 'container' as const, ...plain, containerLineId: l.id, full: why === 'full', line: l }];
     });
   const places = [...(character ? [{ kind: 'atHand' as const, ...plain, pinned: true }] : []), carried, ...(worn ? [worn] : []), ...containers];
