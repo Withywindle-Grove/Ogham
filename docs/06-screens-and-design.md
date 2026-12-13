@@ -10,6 +10,37 @@
 
 **Folio** is the app's look, in light and dark: a book-page feel with EB Garamond for names, section labels, key numbers and sheet titles, Atkinson Hyperlegible for body text, small-caps labels, double-ruled section dividers, dotted row rules and few boxes. Legibility always wins over flavor. Chosen after five mockup rounds (see the "Grimoire Player screen mockups" canvas in claude.ai). Tokens are below.
 
+### Future medieval: a direction for later work (fm-1; not built)
+
+**Future medieval** is a layer on Folio, not a new look: medieval craft (woodcut, manuscript figures, decorated capitals, heraldry) on calm, modern, clean layouts. Folio's rules still win: legibility first, one accent button, calm screens, tokens only. It changes no built screen. Each use needs a mockup Francis approves first, and a new colour or face becomes a token only through a design sitting.
+
+**What it takes** (from Francis's picks; links under References):
+- **Woodcut and engraved line.** Bold lines in black or one ink, a cut-wood edge, flat fills. For marks, borders, and the picture on an empty screen or the loading screen.
+- **Manuscript figures.** Flat, outlined people and beasts drawn like a medieval manuscript, on a plain ground, in a few earthy inks. For Ogham, empty screens, the loading screen and a session's end. Francis's favourite: the EP-1320 Medieval figures (a knight with a cart, smiths at an anvil).
+- **Decorated capitals.** One illuminated letter opens a big moment: a loading screen, a pack's title, the head of a guided step. The chant-player cards show the form: the decorated letter at the left, a plain modern control at the right.
+- **Old craft on a modern object.** A clean, modern layout with small medieval accents: one blackletter name, small marks, tabs. The bakery menu shows the type: a blackletter heading over small plain capitals, with the prices in a neat column.
+- **Bare heraldry.** Simple, angular charges on plain banners, with much space around them. For the marks of companies and holdings.
+- **Soft, dusty colour with a fine ink line** for landscape pictures.
+
+**Rules**
+- **Two inks, as in a print.** A mark or ornament uses ink and one colour on the paper ground. The colour is the accent (oxblood in light, copper in dark), so "one accent" holds. A picture may use more inks, from the palette below.
+- **The picture palette** (to be tuned and contrast-checked before any token): vermilion rust, ochre gold, slate blue, olive and cream paper; in dark, a brown-black ground.
+- **Blackletter and decorated capitals are for display only:** the wordmark, and at most one title or one capital on a screen, at a large size. Never body text, a label, a button, or a number a player reads at a glance. Body text stays Atkinson Hyperlegible; names and section labels stay EB Garamond.
+- **Not during play.** No new ornament on the Scene, in a fight or on the GM console. Ornament goes where people wait or begin: the loading screen, empty screens, sign-in, a pack's title, the head of a guided step, a session's end.
+- **No shine.** No chrome, neon, glow or gloss (the style brief's "Avoid" holds). The lit-light glow stays the app's only glow.
+- **Hard rule 2.** The references are for mood only. Tome draws its own figures, capitals and charges, and copies no art, name or trade dress from a game, film, book or brand.
+
+**Open (⚑)**
+- ⚑ A blackletter display face: yes or no, and which (with `10-open-questions.md` 5). A font file in the app is a new dependency (hard rule 9).
+- ⚑ Who draws the figures and capitals, and when (with the style release's timing, `design/notes/style-direction-brief.md`).
+- ⚑ Which screen takes the first ornament.
+
+**References** (links only; the pictures belong to their makers)
+- Woodcut and engraving: the *Aquarellen van Ivan Ingen* catalogue cover, the Estonian Heritage Society's language poster with Kristjan Raud's woodcut ([Europeana 401/CA2JGCF6…](https://www.europeana.eu/en/item/401/item_CA2JGCF6PHDQNXES57BXSSJ3LMV2TZAL), [401/FYBVYOPU…](https://www.europeana.eu/en/item/401/item_FYBVYOPU6DVDCAYRLKZYWEM7T3BETGHV), [401/XSNJ42WE…](https://www.europeana.eu/en/item/401/item_XSNJ42WEKA3UC6TO3AGJK3CL25LX4K2W), [830/PLAKAT_37](https://www.europeana.eu/en/item/830/PLAKAT_37)); Sophy Hollington, *Bone House* ([picture](https://m.itsnicethat.com/original_images/Sophy_Hollington_Bone_HouseNew_York_Times_Copyright_Sophy_Hollington_2019.jpg?class=w1920)); All True, *The Green Supper* ([picture](https://m.itsnicethat.com/original_images/All_True__Green_Supper_Logo_Copyright_All_True_2023.jpg?class=w1920)).
+- Manuscript figures: Teenage Engineering, EP-1320 Medieval ([figures](https://m.itsnicethat.com/original_images/Teenage_Engineering__EP1320_Medieval_illustrations_Copyright_Teenage_Engin.jpg?class=w1920), [device](https://m.itsnicethat.com/original_images/Teenage_Engineering__EP1320_Medieval_device_Copyright_Teenage_Engineering_.jpg?class=w1920)); Maddie Fischer ([lion](https://m.itsnicethat.com/original_images/Maddie_Fischer__Lion_Copyright_Maddie_Fischer_2024.jpg?class=w1920), [nobles](https://m.itsnicethat.com/original_images/Maddie_Fischer__Nobles_Copyright_Maddie_Fischer_2024.jpg?class=w1920)).
+- Decorated capitals: Nicola Tirabasso, Maxwell Sterling's *Turn of Phrase* labels ([picture](https://m.itsnicethat.com/original_images/Nicola_Tirabasso__Maxwell_Sterling_-_Turn_of_Phrase_centre_label_Copyright.jpg?class=w1440)); the chant-player cards and Silk Studio's *Barquette* bakery menu, both from Elizabeth Goodspeed's column ([It's Nice That](https://itsnicethat.com/articles/elizabeth-goodspeed-column-future-medieval-graphics-graphic-design-150824)).
+- Bare heraldry and dusty colour: the look of *Dune* (2021) ([The Art Newspaper](https://www.theartnewspaper.com/2021/11/12/youre-trying-to-remove-the-software-from-yourself-deak-ferrand-on-designing-the-look-of-dune)); Moebius ([picture](https://cdn.mos.cms.futurecdn.net/f156254ffccead7c3b1907d259ca13b4-1200-80.jpg.webp)).
+
 ## Design principles (ruled 2026-10-24; apply everywhere)
 
 - **Main layouts:** iPad landscape for the GM **and for players** (ruled 2026-11-01, R2: players mostly use iPads; builds test player screens on iPad first), then phone portrait. Both orientations must work on both devices. Where this document says "phone" for a player screen, read "the player's device, iPad first".
