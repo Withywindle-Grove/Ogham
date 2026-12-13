@@ -95,7 +95,8 @@ export function markerOf(line: InventoryLine, rules: EncumbranceRules): 'magic' 
   return /(^|-)magic(-|$)/.test(line.category) ? 'magic' : null;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+// A figure with its thousands mark ("4,995 coins", review of PR 1053), as the load line writes it.
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 /**
  * What a row shows on the right, in the campaign's mode: weight or slots, or a dash for nothing. A bag that weighs

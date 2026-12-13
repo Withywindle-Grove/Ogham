@@ -219,7 +219,8 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
     const region = screen.getByRole('region', { name: 'Moon ring' });
     const gmLine = region.querySelector('.gm-line') as HTMLElement;
-    const details = region.querySelector('.item-fields') as HTMLElement;
+    // Its figures lead the sheet in the facts line since page 85 (85-B1); a ring with no other field has no field lines.
+    const details = region.querySelector('.item-fields') ?? (region.querySelector('.pack__facts') as HTMLElement);
     expect(gmLine).toBeTruthy();
     expect(details).toBeTruthy();
     expect(details.compareDocumentPosition(gmLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

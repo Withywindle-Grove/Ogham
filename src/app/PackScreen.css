@@ -1146,6 +1146,59 @@
   color: var(--accent);
 }
 
+/* The chosen head's arrow, filled (85-A1, 85-A2): ▲ A to Z, ▼ heaviest first. */
+.pack-sort__arrow {
+  font-family: var(--font-folio-body);
+  font-size: var(--text-14);
+}
+
+/* The list's faces and rules (85-A1, 85-A2; review of PR 1053, finding 4): the names in the heading face (EB Garamond
+   600), the lines, stack counts and weights in the body face (Atkinson Hyperlegible), not the book's type the rest of
+   the tab wears (K29); one hair rule under each group's head, no double rule above it, and none again where the rows
+   come in their own group. The wrapper adds no box. */
+.pack-tab-list {
+  display: contents;
+}
+
+.pack-tab-list :is(.pack__name, .pack-box__name) {
+  font-family: var(--font-folio-heading);
+  font-weight: var(--weight-folio-heading);
+}
+
+.pack-tab-list .pack-box--tiny .pack-box__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+}
+
+.pack-tab-list :is(.pack__sub, .pack__qty, .pack__weight, .pack-box__summary, .pack-box__room .auth__meta, .pack__in-use) {
+  font-family: var(--font-folio-body);
+}
+
+.pack-tab-list .pack__group {
+  border-top: none;
+}
+
+.pack-tab-list .pack__group .pack__group {
+  padding-top: 0;
+}
+
+.pack-tab-list .pack__group-head {
+  border-bottom: var(--line-hair) solid var(--rule);
+}
+
+/* A long name wraps beside its weight at every width (story 67), not cut as `.pack--wide` cuts the Player tab's rows. */
+.pack-tab-list .pack__row-main .pack__name {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The quiver's › at the head's right end, after its words (85-A1). */
+.pack__group--quiver > .pack__group-head > .pack-box__open {
+  margin-inline-start: auto;
+}
+
 .pack-sort__button.pack-sort__head--weight {
   padding-inline-end: var(--space-6);
 }
@@ -1217,14 +1270,15 @@
   cursor: pointer;
 }
 
+/* The fold's mark, filled (85-A1): ▼ open, ▶ folded, in the body face at 14 px. */
 .pack-box__mark {
   display: inline-flex;
   flex: none;
+  justify-content: center;
+  min-inline-size: var(--space-4);
   color: var(--ink);
-}
-
-.pack-box__mark--open {
-  transform: rotate(90deg);
+  font-family: var(--font-folio-body);
+  font-size: var(--text-14);
 }
 
 .pack-box__name {
@@ -1429,6 +1483,47 @@
   margin-inline-end: auto;
 }
 
+/* 85-C1: the table's title bar centred, in the body face, bold, as written ("3 found for “lantern”"), not the book's
+   small capitals. */
+.book-table.add-item__table caption {
+  font-family: var(--font-folio-body);
+  font-weight: var(--weight-bold);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* On a phone (85-P2; review of PR 1053, finding 12): the accent reads "Add 1" (the name is still spoken), and the foot
+   is one row, the place at the left and Add 1 at the right; "Not here? Make an item…" stands on its own line above
+   them, at the left, as a small button (85-P2 leaves it out; kept so a phone can still make an item). */
+@media (max-width: 699px) {
+  .add-item__add-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dialog__actions.add-item__foot,
+  .dialog__actions.add-item__foot.dialog__actions--stacked {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-content: stretch;
+    justify-items: start;
+  }
+
+  .add-item__foot > .add-item__make {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-inline-end: 0;
+  }
+
+  .add-item__foot > .button-primary {
+    justify-self: end;
+  }
+}
+
 @container (max-width: 34em) {
   .add-item__table thead {
     display: none;
@@ -1461,4 +1556,13 @@
 .pack-tiles__gear {
   grid-column: 1 / -1;
   align-self: center;
+}
+
+/* The packs sheet's ticks (85-G3): a ticked pack's box filled with the accent, its ✓ in the accent's ink; an unticked
+   one stays the outlined box. Only this sheet: campaign set-up keeps the shared ✓ slot as built. */
+.packs-sheet .pick-row__tick--on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
 }

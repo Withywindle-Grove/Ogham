@@ -11,6 +11,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
+import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -78,6 +79,24 @@ for (const scheme of SCHEMES) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
         await load.screenshot({ path: `test-results/layout-screens/85-M-pack-load-bar-${size.name}-${scheme}.png` });
+      });
+    }
+
+    // Finding 7 of the review of PR 1053: the full sheet's own page (CharacterSheet) draws the load as the M1 load bar
+    // too (85-M): its blocks drawn, nothing sideways, and its own named picture for the side-by-side. The full sheet is its
+    // own page on a phone only: on a tablet the menu has no "Full character sheet" row, and the sheet's rows, Movement
+    // with its load included, stand in the Player tab (player-c12), which 85-N above draws at 1180 px.
+    for (const size of SIZES.filter((s) => s.name === 'phone')) {
+      test(`85-M: the full sheet's load takes the load bar (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openPlayer(page, '1');
+        await openFullSheetFromMenu(page);
+        const movement = page.locator('section[aria-label="Movement"]:visible').last();
+        await expect(movement.locator('.load-bar')).toBeVisible();
+        await blocksDrawn(page, 'section[aria-label="Movement"]:visible');
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await noSidewaysScroll(page)).toBe(true);
+        await movement.screenshot({ path: `test-results/layout-screens/85-M-full-sheet-load-bar-${size.name}-${scheme}.png` });
       });
     }
 

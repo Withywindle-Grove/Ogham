@@ -38,6 +38,7 @@ import { withTheStart } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
+import { categoryWord } from '../modules/library/categoryWord.ts';
 import { modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
@@ -303,6 +304,20 @@ export function ItemSheet(props: ItemSheetProps) {
     { name: shownName(line.name), data: detailData },
     { rulesSets, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, ...(weight !== undefined ? { weight } : {}) },
   );
+  // On the Pack tab a thing's sheet opens with one line of labelled facts, "Weight 25 coins, Cost 1 gold, Type
+  // Adventuring gear", before its words (85-B1); a container's Holds line stands for them (85-B2). The facts then leave
+  // the field lines below, and the Gear or Treasure line, which says the type again, goes too.
+  const factsFirst = dressed && !room;
+  const typeWord = categoryOf(line.category) ?? (line.category ? categoryWord(line.category, rulesSets) : '');
+  const factLine = factsFirst
+    ? [...fields.figures.filter((f) => f.label === 'Weight'), ...fields.figures.filter((f) => f.label !== 'Weight'), ...(typeWord ? [{ label: 'Type', value: typeWord }] : [])]
+    : [];
+  // A container's "weighs 20 empty" says its weight, so its sheet leaves the Weight line out (85-B2).
+  const fieldLines = factsFirst
+    ? { ...fields, figures: [], lines: fields.lines.filter((l) => l.label !== 'Gear' && l.label !== 'Treasure') }
+    : dressed && room && weighsEmpty != null
+      ? { ...fields, figures: fields.figures.filter((f) => f.label !== 'Weight') }
+      : fields;
   // The item's own words for the At hand pop-up, as built (its description and notes).
   const ownNotes = ['description', 'notes'].map((key) => detailData[key]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
   // Once everything is told the item's own description stands where its look stood (pick 11, his fix).
@@ -531,6 +546,16 @@ export function ItemSheet(props: ItemSheetProps) {
           </p>
         )}
         {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
+        {factLine.length > 0 && (
+          // The facts stand apart by a space, not the frame's middle dot (words rule 11; ⚑ for sitting C).
+          <p className="book-line pack__facts">
+            {factLine.map((fact) => (
+              <span key={fact.label} className="pack__fact">
+                <span className="book-label">{fact.label}</span> {fact.value}
+              </span>
+            ))}
+          </p>
+        )}
         {traits && <p className="pack__traits">{traits}</p>}
         {lookLines.map((note) => (
           <p key={note}>
@@ -547,7 +572,7 @@ export function ItemSheet(props: ItemSheetProps) {
             <span className="pack__notice">What you notice.</span> {notice}
           </p>
         )}
-        <ItemFieldLines fields={fields} />
+        <ItemFieldLines fields={fieldLines} />
         {room && (
           // A container's sheet (pt-49; 85-B2): what it holds of its most and what it weighs empty, then the fill bar.
           <div className="pack__holds">
@@ -806,7 +831,7 @@ export function ItemSheet(props: ItemSheetProps) {
                 <span className="label" id={`${id}-move`}>
                   {isContainer(line) ? `Move ${withThe(shownName(line.name))} and all in it to` : 'Move to'}
                 </span>
-                <ButtonGroup variant="track">
+                <ButtonGroup variant="track" rowsOfThree>
                   {places.map((place) => (
                     <button
                       key={place.kind === 'container' ? place.line.id : place.kind}
@@ -826,7 +851,7 @@ export function ItemSheet(props: ItemSheetProps) {
             {/* Empty (pt-19), then what takes it out of the pack in the leaving fill (K1 Rose, pt-17, pt-39; no words
                 explain it): Give to, Use a charge, Drop. A stack's Give and Drop ask how many first (MoveSheet). */}
             <div className="pack__leaving" role="group" aria-label="Out of the pack">
-              <ButtonGroup>
+              <ButtonGroup rowsOfThree>
                 {inside.length > 0 && (
                   <button
                     type="button"

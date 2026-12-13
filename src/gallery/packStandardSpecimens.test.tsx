@@ -63,11 +63,11 @@ describe('the gallery’s Pack on the standard', () => {
 
   // Purpose (FX2-8, #749; frames 72-B4, B5): the item's sheet shows its fields as the book's labelled lines, with no
   // raw Slot row: the Lantern's "Weight 30 coins".
-  it('shows the Lantern’s Weight as a field line, and no Slot row', () => {
+  // Since page 85 (85-B1; review of PR 1053, finding 3) the Weight leads the sheet in its facts line.
+  it('shows the Lantern’s Weight in its facts line, and no Slot row', () => {
     render(<PackStandardSpecimens Specimen={Specimen} />);
     const lantern = screen.getByRole('region', { name: 'Lantern' });
-    const lines = [...lantern.querySelectorAll('.item-fields .book-line')].map((l) => l.textContent);
-    expect(lines).toContain('Weight 30 coins');
+    expect(lantern.querySelector('.pack__facts')?.textContent).toContain('Weight 30 coins');
     expect(lantern.querySelector('dt')).toBeNull();
     expect(lantern.textContent).not.toContain('Slot');
   });

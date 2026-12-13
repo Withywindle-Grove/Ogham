@@ -99,10 +99,14 @@
   --row-rule: var(--line-hair) dotted var(--rule);
 
   /* Fonts */
-  --font-heading: 'EB Garamond', Georgia, serif;
-  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  /* The app's own faces, by name, so a scope in the book's type can take one back (the Pack tab's list, 85-A1). */
+  --font-folio-heading: 'EB Garamond', Georgia, serif;
+  --font-folio-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-heading: var(--font-folio-heading);
+  --font-body: var(--font-folio-body);
   --font-archivist: 'Caveat', cursive;
-  --weight-heading: 600;
+  --weight-folio-heading: 600;
+  --weight-heading: var(--weight-folio-heading);
   --weight-archivist: 500;
   --weight-bold: 700; /* a line's emphasis outside the book's type (tk-1); inside it, the book's bold (creation.css) */
   /* Book text: the book's own words in a stat block (December 5c; type (B), 2026-11-12), never the app's own text. */

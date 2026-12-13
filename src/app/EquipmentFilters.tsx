@@ -49,17 +49,20 @@ export function PacksSheet({
   return (
     <SheetScope.Provider value={false}>
       <Dialog label="Packs" onClose={onClose}>
-        <RowList label="Packs">
-          {choices.map((c) => (
-            <ListRow
-              key={c.packId}
-              lead={<PickTick name={c.name} picked={on.has(c.packId)} onPick={() => toggle(c.packId)} />}
-              title={c.name}
-              sub={c.count === 1 ? '1 item' : `${c.count} items`}
-              chevron={false}
-            />
-          ))}
-        </RowList>
+        {/* `packs-sheet` scopes the ticks' filled look (85-G3: the accent, a white ✓) to this sheet. */}
+        <div className="packs-sheet">
+          <RowList label="Packs">
+            {choices.map((c) => (
+              <ListRow
+                key={c.packId}
+                lead={<PickTick name={c.name} picked={on.has(c.packId)} onPick={() => toggle(c.packId)} />}
+                title={c.name}
+                sub={c.count === 1 ? '1 item' : `${c.count} items`}
+                chevron={false}
+              />
+            ))}
+          </RowList>
+        </div>
         {blocked.sheet}
         <div className="dialog__actions">
           <button type="button" className="button-secondary" onClick={() => setOn(new Set(choices.map((c) => c.packId)))}>

@@ -35,3 +35,44 @@
   font-size: var(--text-14);
   font-weight: var(--weight-book-text);
 }
+
+/* On a tablet a thing's sheet is the wide card (85-B1, 85-B2: 720 px), so Move to keeps its rows of three; on a phone
+   it stays the sheet from the bottom. */
+@media (min-width: 700px) {
+  .dialog--centred:has(> .pack__sheet--thing) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}
+
+/* Its heading and its facts' labels in the accent, bold (85-B1, 85-B2: "Coil of rope", "Weight", "Holds"). */
+.dialog:has(> .pack__sheet--thing) > .dialog__head .book-heading,
+.pack__sheet--thing .book-label {
+  color: var(--accent);
+}
+
+.pack__sheet--thing .book-label {
+  font-weight: var(--weight-bold);
+}
+
+/* Its section labels ("Move to", "In it, 3 things") in bold ink, in sentence case, as drawn. */
+.pack__sheet--thing :is(.pack__move-to, .pack__inside) > .label {
+  font-family: var(--font-body);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-16);
+  font-variant: normal;
+  letter-spacing: normal;
+  color: var(--ink);
+  text-transform: none;
+}
+
+/* The facts line (85-B1): each fact, its label and figure, kept together, the facts a space apart and wrapping as a
+   whole fact; no middle dot between them (words rule 11). */
+.pack__facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.pack__fact {
+  white-space: nowrap;
+}

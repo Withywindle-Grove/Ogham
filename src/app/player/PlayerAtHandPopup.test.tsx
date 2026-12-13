@@ -197,8 +197,8 @@ describe('the Player tab’s At hand pop-up (C2: tfh-1 to tfh-5)', () => {
     await user.click(atHand.getByRole('button', { name: /^Eel knife/ }));
     const knife = await screen.findByRole('dialog', { name: 'Eel knife' });
     expect(knife.querySelector('.at-hand-popup')).toBeNull();
-    // The sheet's field lines (FX2-8, #749) hold its Weight; the short pop-up has none.
-    expect([...knife.querySelectorAll('.item-fields .book-line')].map((l) => l.textContent)).toContainEqual(expect.stringMatching(/^Weight /));
+    // The sheet's facts line (85-B1, since the review of PR 1053) holds its Weight; the short pop-up has none.
+    expect(knife.querySelector('.pack__facts')?.textContent).toMatch(/^Weight /);
     // Its Drop in the leaving fill (LR-7, #1028; 85-B1).
     expect(within(within(knife).getByRole('group', { name: 'Out of the pack' })).getByRole('button', { name: 'Drop' })).toBeTruthy();
     await user.click(within(knife).getByRole('button', { name: 'Close' }));
