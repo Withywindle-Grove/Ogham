@@ -82,7 +82,7 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: 
   async function go(now: FoundAsk, destinationId: string, key: string) {
     const strip = mover();
     if (!strip) return show({ text: MOVE_ON_NO_STRIP, error: true });
-    const request = now.read ? moveRequestOf(now.read, destinationId, key, method) : null;
+    const request = now.read ? moveRequestOf(now.read, destinationId, key, method, check) : null;
     if (!request) return show({ text: CALLER_ASK_WORDS.gone, error: true });
     setMoving(true);
     await strip.move(request);
