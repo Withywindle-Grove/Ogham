@@ -2268,6 +2268,16 @@ export function createFakeDb(): FakeWorld {
           };
           known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: String(q.pack_key ?? ''), name: String(q.players_name || q.name), line: lineOf(q) }));
         }
+        // The place's own activities, then its Area's (#915, …_sl7_915_place_activities_for_players.sql): the nearest
+        // Area above a place that is neither an Area nor a Region; each side only when it is a list with something in it.
+        const version = Number(tables.packs.find((k) => k.id === place.pack_id)?.format_version ?? 1);
+        const chain = fakeChain(place.pack_id, place.pack_entry_id).map((e) => (e.data ?? {}) as Row);
+        const typeOf = (d: Row) => (typeof d.type === 'string' ? placeTypeOf(d.type.trim(), version) : null);
+        const listOf = (d: Row | undefined) => (d && Array.isArray(d.playerActions) && d.playerActions.length > 0 ? d.playerActions : null);
+        const own = chain[0];
+        const holder = !own || typeOf(own) === 'area' || typeOf(own) === 'region';
+        const activities = { place: listOf(own), area: holder ? null : listOf(chain.slice(1).find((d) => typeOf(d) === 'area')) };
+        if (activities.place || activities.area) out.push({ group_number: group, kind: 'activities', at: 0, place_id: place.id, key: null, name: null, line: JSON.stringify(activities) });
         return out;
       });
       return { data: rows, error: null };

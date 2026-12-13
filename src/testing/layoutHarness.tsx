@@ -2351,6 +2351,19 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       ['npc', 'reed-npc-oswy', 'Oswy the ferryman'],
     ] as const) world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name } });
   }
+  // &own=1 (SC5 of the scene loop, #915; frames 81-1, 81-P1): the harbour's own activities (where the party stands; a
+  // Region or an Area, so its own list only), as buttons under the Activities tile's heading; &own=long adds one named
+  // longer than a phone's tile. Invented.
+  const ownFlag = new URLSearchParams(window.location.search).get('own');
+  if (ownFlag === '1' || ownFlag === 'long') {
+    Object.assign(harbour, {
+      playerActions: [
+        { id: 'jetty-skiff', name: 'Haul up the skiff', text: 'Two of you, a turn; the skiff comes up dripping.' },
+        { id: 'jetty-post', name: 'Climb the end post', text: 'Slick with weed; from the top you see the whole bar.', source: 'p. 38' },
+        ...(ownFlag === 'long' ? [{ id: 'jetty-long', name: 'Sound the depth under the jetty with the ferryman’s weighted line', text: 'A turn; the line says how deep.' }] : []),
+      ],
+    });
+  }
   // ?placePage=wreck (B15, page 30): the wreck's hoard in the book's words, its things with their counts (b15f-1), and a
   // magic item's truth (b15f-2 to b15f-4: a name, what it does, what the senses tell; no source). Invented.
   if (placePageFlag === 'wreck') {

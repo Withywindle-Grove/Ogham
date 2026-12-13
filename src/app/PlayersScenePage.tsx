@@ -19,14 +19,16 @@
 // nothing is proposed, rolled or sent. No such rules, no block (01-08e).
 import { createContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
-import type { PlayerAction } from '../modules/expedition/playerActions.ts';
+import { groupActions, type PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { SkeletonRows, StackedButton, WarningSign } from '../ui/parts.tsx';
+import { ListRow, RowList, SkeletonRows, StackedButton, WarningSign } from '../ui/parts.tsx';
 import { RuleSheet } from './PlaceRules.tsx';
 import { useCampaignRules } from './shellMenu.tsx';
 import { FactTile, factName } from './SceneBand.tsx';
@@ -237,26 +239,70 @@ export function activityBlocks(action: PlayerAction): RuleBlock[] {
 }
 
 /**
- * Activities (P6; mc-45a; 01-08, 01-08j): a card at the left under the place's, the actions in the pack's order, each a
- * button with the book mark and its name that opens its rule. Nothing on the card or the sheet proposes, rolls or sends
- * anything. Absent, with nothing in its place, when the pack carries no such rules (01-08e).
+ * The Activities tile (SC5 of docs/specs/scene-loop.md; sl-5 to sl-8, sb-2; frames 81-1, 81-5, 81-P1, approved
+ * 2026-12-09; was P6's card, mc-45a): the heading "Activities" with a bare open book beside it that opens the setting's
+ * common activities as one pop-up (81-5); under them the place's own activities, then its Area's, a button each that
+ * opens its words. `common`: the setting's actions with rule text (`activitiesWithRules`); `own`: the place's and its
+ * Area's (`PlayersPlaceCard.activities`). Neither: no tile. Own only: no book. Common only: the heading and the book.
+ * Nothing on the tile or its sheets proposes, rolls or sends anything.
  */
-export function PlayersActivities({ activities }: { activities: readonly PlayerAction[] }) {
+export function PlayersActivities({ common, own }: { common: readonly PlayerAction[]; own: readonly PlayerAction[] }) {
   const [open, setOpen] = useState<PlayerAction | null>(null);
-  if (activities.length === 0) return null;
+  const [commonOpen, setCommonOpen] = useState(false);
+  if (common.length === 0 && own.length === 0) return null;
   return (
     <PlayersSceneCard label="Activities">
-      <h3 className="players-page__heading">Activities</h3>
-      <div className="players-activities">
-        {activities.map((action) => (
-          <button key={action.id} type="button" className="button-secondary players-activities__button" onClick={() => setOpen(action)}>
-            <Icon name="open-book" size={20} />
-            <span>{action.name}</span>
+      <div className="players-activities__head">
+        <h3 className="players-page__heading">Activities</h3>
+        {common.length > 0 && (
+          <button type="button" className="players-activities__book" aria-label="Common activities" aria-haspopup="dialog" onClick={() => setCommonOpen(true)}>
+            <Icon name="open-book" size={24} />
           </button>
-        ))}
+        )}
       </div>
+      {own.length > 0 && (
+        <ButtonGroup className="players-activities">
+          {own.map((action) => (
+            <button key={action.id} type="button" className="button-secondary button-secondary--small players-activities__button" onClick={() => setOpen(action)}>
+              <Icon name="open-book" size={20} />
+              <span>{action.name}</span>
+            </button>
+          ))}
+        </ButtonGroup>
+      )}
       {open && <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />}
+      {commonOpen && <CommonActivities actions={common} onClose={() => setCommonOpen(false)} />}
     </PlayersSceneCard>
+  );
+}
+
+/**
+ * The common activities' pop-up (81-5; sl-6, sl-7): "What anyone can do anywhere" under "Activities", the setting's
+ * actions grouped as the pack groups them (`groupActions`), a row each that opens its words. The rule's sheet opened
+ * from it keeps its own form over this one (a card, never a second sheet from the foot; CLAUDE.md).
+ */
+export function CommonActivities({ actions, onClose }: { actions: readonly PlayerAction[]; onClose: () => void }) {
+  const [open, setOpen] = useState<PlayerAction | null>(null);
+  return (
+    <>
+      <Dialog wide over="Activities" label="What anyone can do anywhere" onClose={onClose}>
+        {groupActions(actions).map((group) => (
+          <section key={group.name} className="players-common__group" aria-label={group.name}>
+            <h4 className="players-common__group-name">{group.name}</h4>
+            <RowList>
+              {group.actions.map((action) => (
+                <ListRow key={action.id} title={action.name} onOpen={() => setOpen(action)} />
+              ))}
+            </RowList>
+          </section>
+        ))}
+      </Dialog>
+      {open && (
+        <SheetScope.Provider value={false}>
+          <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />
+        </SheetScope.Provider>
+      )}
+    </>
   );
 }
 
