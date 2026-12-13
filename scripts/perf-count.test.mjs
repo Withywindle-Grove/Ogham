@@ -478,7 +478,7 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
 
   // Purpose (delta review of PR 1208): an owed step the run could not time names its ticket in the report, as an owed
   // step over its budget does, so the reader sees which ticket will time it.
-  it.fails('says the ticket of an owed step the run could not time', () => {
+  it('says the ticket of an owed step the run could not time', () => {
     const m = timed('reveal', 'tap', 'gm', 'gm-scene', null, { untimed: true });
     expect(shownLines([m], { 'reveal.tap.gm-scene': '#1270' })[1]).toBe('- gm (gm-scene): reveal, the tap, not shown, budget 100 ms: not timed (the run could not see it change), owed (#1270)');
   });

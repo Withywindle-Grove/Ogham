@@ -139,8 +139,8 @@ export async function openEncounter(page, limit = 30_000) {
 /**
  * Puts the hit's card on the GM's Scene (his Next turn brings the read that shows it; the run opens its row under
  * "Waiting for you"), then times his taps on it, then a new reminder (#1237). A card that never shows leaves its two
- * steps not timed, said why, and the gate fails on them (scripts/perf-count.mjs, `timeGate`); the run's counted phases
- * are over by then.
+ * steps not timed, said why; both are owed under #1270, so the gate reports them and does not fail on them
+ * (scripts/perf-count.mjs, `OWED_STEPS`, `timeGate`); the run's counted phases are over by then.
  */
 export async function timeGmEncounter(gm, world, quiet) {
   await encounterWaiting(world);

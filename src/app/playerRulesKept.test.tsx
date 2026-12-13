@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 describe('an open player screen whose rules are read again and refused (delta review of PR 1208, finding 1)', () => {
-  it.fails('keeps what its rules gave: the Magic tab still lists the spell', async () => {
+  it('keeps what its rules gave: the Magic tab still lists the spell', async () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));

@@ -278,7 +278,7 @@ export function shownLines(shown, owed = OWED_STEPS, budgets = BUDGET_MS) {
     const budget = budgets[m.kind];
     const over = m.ms === null || m.ms > budget;
     const ticket = owed[stepId(m)];
-    const verdict = m.untimed ? 'not timed (the run could not see it change)' : over ? (ticket ? `over, owed (${ticket})` : 'over') : ticket ? `within; owed to ${ticket}, so take it off the owed list` : 'within';
+    const verdict = m.untimed ? `not timed (the run could not see it change)${ticket ? `, owed (${ticket})` : ''}` : over ? (ticket ? `over, owed (${ticket})` : 'over') : ticket ? `within; owed to ${ticket}, so take it off the owed list` : 'within';
     lines.push(`- ${shownWords(m)}, budget ${budget} ms: ${verdict}`);
   }
   return lines;
