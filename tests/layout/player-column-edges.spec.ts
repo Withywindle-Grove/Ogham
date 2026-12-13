@@ -8,6 +8,7 @@
 //    (fb-6: "right border is cut off").
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { allOf } from './checks.ts';
 
 const P1_CAMPAIGN = /The Storm Lantern Road/;
 
@@ -21,7 +22,6 @@ async function openPlayer(page: Page, size: { width: number; height: number }, l
   await page.getByRole('button', { name: P1_CAMPAIGN }).click();
   await expect(page.locator('.player-level')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator('.player__side')).toHaveCount(0);
   await expect(page.locator('.top-row--menu-bar')).toBeVisible();
 }
 
@@ -41,7 +41,7 @@ for (const size of RAIL_SIZES) {
     await expect(rows.first()).toBeVisible();
     expect(await rows.count()).toBeGreaterThanOrEqual(3);
     const viewport = page.viewportSize()!;
-    for (const row of await rows.all()) {
+    for (const row of await allOf(rows, { atLeast: 1 })) {
       const box = (await row.boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);

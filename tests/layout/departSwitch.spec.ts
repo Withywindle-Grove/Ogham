@@ -2,7 +2,7 @@
 // B7, moved to departGrid.spec.ts when it became a grid (FX2-13, fx2-24; page 72, 72-G1, P5).
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openDepartWhere } from './depart.ts';
 
 // The Depart list as one view (sf-2; plan dec-scene-feedback C2; page 44, DP3 and DP3b, approved 2026-11-26; N4). On
@@ -64,7 +64,7 @@ for (const width of [375, 1024] as const) {
         await expect(moss.locator('.depart-pick__words')).toHaveText(['The Ford', '1. The Drowned Jetty', '2. The Reeve’s Post']);
         await expect(picker.getByRole('region', { name: 'Thornwater' }).getByText('45 places')).toBeVisible();
         await expect(picker.getByRole('button', { name: /Back/ })).toHaveCount(0);
-        for (const tap of await picker.locator('.depart-pick__row, .depart-pick__fold').all()) expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const tap of await allOf(picker.locator('.depart-pick__row, .depart-pick__fold'), { atLeast: 1 })) expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/depart-list-pack-${width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

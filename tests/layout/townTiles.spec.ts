@@ -13,7 +13,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openTown(page: Page, extra: string) {
   await page.goto(`/layout.html?as=player${extra}`);
@@ -75,7 +75,7 @@ for (const size of [
           expect(todo.y - ask.bottom).toBeGreaterThanOrEqual(8);
         }
         // Each name stays on one line at these widths (finding 8): its height is a line's.
-        for (const name of await tiles.locator('.town-tile__words > :first-child').all()) {
+        for (const name of await allOf(tiles.locator('.town-tile__words > :first-child'), { atLeast: 1 })) {
           const lines = await name.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
           expect(lines).toBe(1);
         }

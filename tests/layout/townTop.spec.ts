@@ -11,7 +11,7 @@
 //     light and dark. Each test saves its picture, in a tall viewport so the band sits at the top.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openQuay(page: Page, town: 'town' | 'downtime') {
   await page.goto(`/layout.html?as=gm&town=${town}`);
@@ -21,7 +21,7 @@ async function openQuay(page: Page, town: 'town' | 'downtime') {
   await expect(page.locator('.skeleton')).toHaveCount(0);
   // The band's buttons never cover the date line (on a phone they take a row of their own under it).
   const date = await page.locator('.scene-band__date-line').boundingBox();
-  for (const button of await page.locator('.scene-band__next').all()) {
+  for (const button of await allOf(page.locator('.scene-band__next'), { atLeast: 1 })) {
     const box = (await button.boundingBox())!;
     const apart = box.y >= date!.y + date!.height || box.y + box.height <= date!.y || box.x >= date!.x + date!.width || box.x + box.width <= date!.x;
     expect(apart).toBe(true);

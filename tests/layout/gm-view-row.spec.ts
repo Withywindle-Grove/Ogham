@@ -11,7 +11,7 @@
 //      closed, with ⋯ open, and with the Remove panel open.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const LONG = 'Ashwin Thistlewood of the Long Stair, called the Lantern-Bearer';
@@ -30,7 +30,7 @@ const rowOf = (page: Page, name: string) => page.locator('li.gm__character-row')
 /** Each button's box in a row, in order. */
 const boxes = async (row: Locator) => {
   const found = [];
-  for (const button of await row.getByRole('button').all()) found.push((await button.boundingBox())!);
+  for (const button of await allOf(row.getByRole('button'), { atLeast: 1 })) found.push((await button.boundingBox())!);
   return found;
 };
 
