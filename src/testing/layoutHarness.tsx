@@ -619,6 +619,22 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       if (embersFlag === 'divine') {
         world.tables.library_entries.push({ id: 'entry-lantern-saint', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', data: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', blurb: 'Keeper of the marsh lights.' } });
         Object.assign(wrenRow, { creation: { patron: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells' } } });
+        // The patron's whole entry (loop 9a, RC-8 #986; 84-N4), with &patronEntry=1 too: the saint's title, depiction,
+        // holy symbol, garb by tier, strictures, prayer, two swapped spells and a mark, in the pack's words; no source of
+        // its own, so the source line names the pack. Invented words.
+        if (new URLSearchParams(window.location.search).get('patronEntry') === '1') {
+          Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-lantern-saint')!.data as Record<string, unknown>, {
+            title: 'Keeper of the last light, warden of travellers in the dark',
+            depiction: 'A hooded figure holding a horn lantern high over black water.',
+            followers: { classes: ['lantern-warden'], alignments: ['Lawful', 'Neutral'] },
+            holySymbol: 'A horn lantern, shuttered on one side.',
+            holyGarb: [{ atSpellLevel: 0, text: 'A grey hood with a lantern badge' }, { atSpellLevel: 2, text: 'A lamp-chain stole; once a day it gives light as a torch for 1 turn' }],
+            strictures: 'Never let a lit flame die by your neglect. Give light to any traveller who asks. Carry no weapon that is drawn in darkness.',
+            prayer: 'At dusk, with a lamp lit and set facing the road.',
+            spells: { swap: [{ level: 1, with: 'glimmer', replaces: 'mire-grip' }, { level: 2, with: 'long-lantern' }] },
+            marks: [{ atSpellLevel: 1, text: 'Your eyes catch the light like a cat’s.' }],
+          });
+        }
       }
       world.tables.library_entries.push({ id: 'entry-fen-glow-tab', pack_id: 'pack-fen', kind: 'lightType', pack_entry_id: 'fen-glow', name: 'Fen glow', data: { id: 'fen-glow', name: 'Fen glow', duration: 6, unit: 'turn', warnAt: 1 } });
       const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);

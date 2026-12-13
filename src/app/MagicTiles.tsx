@@ -7,6 +7,7 @@
 // the Hit Dice reached by a roll, its targets line, and Turn; the rest of the tile opens the turning rules.
 import type { ReactNode } from 'react';
 import type { MagicTabTile } from '../modules/characters/magicTabView.ts';
+import type { Patron } from '../modules/characters/patrons.ts';
 import type { Turning } from '../modules/characters/turning.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Embers, type EmberKind } from '../ui/Embers.tsx';
@@ -43,7 +44,7 @@ export interface Running {
 
 /**
  * A tile whose whole face is the tap, with the chevron at the label's right (mt-14; 84-A1's Casting and Running now,
- * 84-B1's Serves): a button filling the tile (`flush`), so the tap reaches its edge.
+ * 84-B1's Serves, RC-8): a button filling the tile (`flush`), so the tap reaches its edge.
  */
 function TapTile({ cols, rows, phone, label, figure, line, onOpen }: { cols: 2 | 4; rows?: 1 | 2; phone?: 'half' | 'full'; label: string; figure: ReactNode; line?: ReactNode; onOpen: () => void }) {
   return (
@@ -69,6 +70,7 @@ export function MagicTiles({
   onRest,
   onBook,
   onCasting,
+  onServes = null,
   onRules,
   onLists,
   onTurn = null,
@@ -89,6 +91,8 @@ export function MagicTiles({
   onBook: () => void;
   /** The Casting tile's tap: Magic rules at its casting section. Null: no magic rules to open (no chevron). */
   onCasting: (() => void) | null;
+  /** The Serves tile's tap (RC-8): the patron's whole entry. Null: the tile reads the name only. */
+  onServes?: ((patron: Patron) => void) | null;
   onRules: () => void;
   onLists: () => void;
   /** Turn on the Turn the undead tile (RC-9): rolls, toasts, spends a use. Null: no Turn button (nobody may turn here). */
@@ -143,8 +147,12 @@ export function MagicTiles({
               </Tile>
             );
           case 'serves':
-            // The tap to the patron's whole entry is RC-8's (#986); until then the tile reads the name only.
-            return <Tile key="serves" cols={tall ? 2 : 4} label="Serves" figure={tile.patron.name} />;
+            // The patron's name opens its whole entry (RC-8 #986; 84-N4): the whole tile is the tap, with a chevron.
+            return onServes ? (
+              <TapTile key="serves" cols={tall ? 2 : 4} label="Serves" figure={tile.patron.name} onOpen={() => onServes(tile.patron)} />
+            ) : (
+              <Tile key="serves" cols={tall ? 2 : 4} label="Serves" figure={tile.patron.name} />
+            );
           case 'casting': {
             const figure = castingWords(tile.save);
             if (!figure && !tile.needs) return null;
