@@ -545,7 +545,7 @@ function NoteForm({
             </div>
           ) : (
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(true)}>
-              About…
+              About
             </button>
           )}
           <button type="button" className="pack__info" aria-expanded={explained} aria-label="What About does" onClick={() => setExplained(!explained)}>

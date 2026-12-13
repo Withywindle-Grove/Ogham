@@ -16,11 +16,12 @@ import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
-import { delayed, goTo, menu, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
+import { delayed, menu, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
 
 export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
+import { openTab } from '../tests/layout/playerTabs.ts';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
 
@@ -248,7 +249,7 @@ async function drive({ devices, quiet }, home, world) {
         await menu(page).waitFor({ timeout: 30_000 });
         await quiet('the Player tab opening', id);
         openAt[id] = Date.now();
-        await goTo(page, screen === 'pack-tab' ? 'Pack' : 'Scene');
+        await openTab(page, screen === 'pack-tab' ? 'Pack' : 'Scene');
       }
     }),
   );
@@ -262,7 +263,7 @@ async function drive({ devices, quiet }, home, world) {
   const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
   if ((await unpicked.count()) > 0) {
     await unpicked.click();
-    await gm.getByRole('button', { name: /^Other…/ }).click();
+    await gm.getByRole('button', { name: /^Other: / }).click();
     await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
     await gm.getByRole('button', { name: 'Set place' }).click();
   }
@@ -281,7 +282,7 @@ async function drive({ devices, quiet }, home, world) {
 
   const moveAt = Date.now();
   await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-  await packer.getByRole('button', { name: 'Give to…' }).click();
+  await packer.getByRole('button', { name: 'Give to', exact: true }).click();
   const gave = packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`));
   const give = () => packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` }).getByRole('button', { name: /^Give to / }).first().click();
   shown.push(...(await timeTap(packer, give, [{ mark: gave, step: { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' } }])));

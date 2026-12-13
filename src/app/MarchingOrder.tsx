@@ -160,7 +160,8 @@ export function MarchingOrder({
   const gmPlace = gmOnStore ? (fromGm.value?.place ?? null) : null;
   /**
    * After this device's own change, and on Try again: read again at once (the store's read too, on the store). On the
-   * GM's own Scene the slice is not read from here: his Scene reads it after any command of this device (onOwnWrite).
+   * GM's own Scene the slice is not read from here: his Scene reads it after any command of this device (onOwnWrite),
+   * and page 71's Error line on his Scene is the slice's Try again.
    */
   const reread = () => {
     setVersion((v) => v + 1);

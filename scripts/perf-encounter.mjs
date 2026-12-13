@@ -39,7 +39,7 @@ export const ENCOUNTER_ROW = 'Reed eels rise from the shallows';
 
 /**
  * The GM's encounter taps, timed (ST4, #1204; spd-3): "Show players" until the card's pressed "Revealed" shows, then a
- * tap on "Revealed" until "Reveal…" shows again. Each mark is one only the tap's result draws. `card` is the GM's
+ * tap on "Revealed" until "Reveal" shows again. Each mark is one only the tap's result draws. `card` is the GM's
  * encounter card on his Scene (already shown); `quiet` waits for the devices to settle. A step the run cannot drive
  * (a mark or a button not found) is said as not timed, with why, so the run's other counts still stand.
  */
@@ -48,7 +48,7 @@ export async function timeEncounterTaps(page, card, quiet) {
   const untimed = (id, words, error) => ({ ...measure(step(id, `${words} (not timed: ${String(error?.message ?? error).split('\n')[0]})`), 0, null), untimed: true });
   const shown = [];
   try {
-    await card.getByRole('button', { name: 'Reveal…' }).click({ timeout: SHOWN_LIMIT_MS });
+    await card.getByRole('button', { name: 'Reveal', exact: true }).click({ timeout: SHOWN_LIMIT_MS });
     const show = page.getByRole('dialog', { name: /Reveal to players/ }).getByRole('button', { name: 'Show players' });
     shown.push(...(await timeTap(page, () => show.click({ timeout: SHOWN_LIMIT_MS }), [{ mark: card.getByRole('button', { name: 'Revealed: take it back' }), step: step('reveal', 'Show players') }])));
     await page.getByText('Shown to the players.').first().waitFor({ timeout: 30_000 });
@@ -60,7 +60,7 @@ export async function timeEncounterTaps(page, card, quiet) {
   }
   try {
     const revealed = card.getByRole('button', { name: 'Revealed: take it back' });
-    shown.push(...(await timeTap(page, () => revealed.click({ timeout: SHOWN_LIMIT_MS }), [{ mark: card.getByRole('button', { name: 'Reveal…' }), step: step('take-back', 'Take a reveal back') }])));
+    shown.push(...(await timeTap(page, () => revealed.click({ timeout: SHOWN_LIMIT_MS }), [{ mark: card.getByRole('button', { name: 'Reveal', exact: true }), step: step('take-back', 'Take a reveal back') }])));
     await page.getByText('Taken back from the players.').first().waitFor({ timeout: 30_000 });
     await quiet('a reveal taken back');
   } catch (error) {

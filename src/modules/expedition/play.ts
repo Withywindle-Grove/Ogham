@@ -839,7 +839,7 @@ export async function loadStartClock(db: Db, campaignId: string, units: TimeUnit
   return moved === null ? null : { clock, moved };
 }
 
-export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by… → To a time.";
+export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by → To a time.";
 
 /**
  * Start time (B13, ruled 2026-11-01): saves the first day's start time into the campaign's settings and, while the

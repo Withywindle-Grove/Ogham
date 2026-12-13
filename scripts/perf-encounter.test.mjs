@@ -1,7 +1,7 @@
 // The GM's encounter taps in the request counter's run (ST4, #1204; scripts/perf-encounter.mjs). No browser: a
 // stand-in page whose buttons and marks the test sets. Purposes, in plain words:
 //   1. With the card's buttons there, the run times "Show players" and the take-back, as two taps on the GM's Scene.
-//   2. A card whose "Reveal…" never shows leaves both steps not timed, each saying why, and stops nothing else.
+//   2. A card whose "Reveal" never shows leaves both steps not timed, each saying why, and stops nothing else.
 //   3. A take-back that cannot be driven leaves only that step not timed.
 //   4. Each of ST4's 20 commands is timed by a step of the gate or listed as not timed, with why; the list is written out
 //      here in full, so it cannot grow unseen.
@@ -53,8 +53,8 @@ describe('the GM’s encounter taps in the run (ST4, #1204)', () => {
   });
 
   // Purpose 2.
-  it('says both steps are not timed when Reveal… cannot be tapped', async () => {
-    const { page, card, quiet } = stage(['Reveal…']);
+  it('says both steps are not timed when Reveal cannot be tapped', async () => {
+    const { page, card, quiet } = stage(['Reveal']);
     const shown = await timeEncounterTaps(page, card, quiet);
     expect(shown.map(({ step, ms, untimed }) => ({ step, ms, untimed }))).toEqual([
       { step: 'reveal', ms: null, untimed: true },

@@ -167,7 +167,7 @@ describe("the Depart list's search (sf-2; DP3 B, E)", () => {
     ]);
     // The groups give way to the finds; Other… is only for nothing found (DP3 B, E; the review of #124).
     expect(screen.queryByRole('region', { name: 'The Drowned Harbour' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Other…/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Other: / })).toBeNull();
   });
 
   // Purpose (the review of #124): a search that finds more than the 50 rows it lists counts every place it found.
@@ -184,7 +184,7 @@ describe("the Depart list's search (sf-2; DP3 B, E)", () => {
     const picked = show(ISLE);
     await userEvent.type(screen.getByRole('textbox', { name: 'Search places by name or map number' }), 'quay');
     expect(screen.getByText('No place matches “quay”.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Other… use “quay” as a new place' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other: use “quay” as a new place' }));
     await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
     expect(picked).toEqual([{ kind: 'other', name: 'quay' }]);
   });
@@ -240,7 +240,7 @@ describe("Other… with no name typed (the audit's finding 3; hard rule 7)", () 
   // Purpose: with no name typed, Set place stays a button and a tap says why in a pop-up, and nothing is picked.
   it('says why and picks nothing', async () => {
     const picked = show(ISLE);
-    await userEvent.click(screen.getByRole('button', { name: 'Other… a place that isn’t listed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
     await userEvent.type(screen.getByRole('textbox', { name: "A place that isn't listed" }), '   ');
     await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
     const why = screen.getByRole('dialog', { name: "Can't set the place" });
@@ -255,7 +255,7 @@ describe("Other… with no name typed (the audit's finding 3; hard rule 7)", () 
   it('moves on, unnamed, where that is allowed', async () => {
     const picked: PickedPlace[] = [];
     render(<PlacePickerBody places={[]} recent={[]} current={null} allowUnnamed onPick={(p) => picked.push(p)} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Other… a place that isn’t listed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move on, unnamed' }));
     expect(picked).toEqual([{ kind: 'unnamed' }]);
     expect(screen.queryByRole('dialog')).toBeNull();

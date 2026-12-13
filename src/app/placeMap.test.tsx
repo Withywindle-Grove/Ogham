@@ -450,16 +450,16 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     expect(screen.queryByText(map.file)).toBeNull();
   });
 
-  // Purpose (re-audit question, ruled yes 25 Nov): after a failed fetch the row offers "or choose a file…" under the
+  // Purpose (re-audit question, ruled yes 25 Nov): after a failed fetch the row offers "or choose a file" under the
   // retry; it opens the usual file picker, and the file chosen becomes the place's map.
-  it('after a failed fetch, "or choose a file…" opens the file picker and the file becomes the map', async () => {
+  it('after a failed fetch, "or choose a file" opens the file picker and the file becomes the map', async () => {
     const user = userEvent.setup();
     packDownload(async () => ({ data: null, error: { message: 'offline' } }));
     open();
     await screen.findByRole('button', { name: '+ Map from the pack' });
     const picker = screen.getByLabelText(`Choose the map's file: ${map.file}`) as HTMLInputElement;
     const opened = vi.spyOn(picker, 'click');
-    await user.click(screen.getByRole('button', { name: 'or choose a file…' }));
+    await user.click(screen.getByRole('button', { name: 'or choose a file' }));
     expect(opened).toHaveBeenCalled();
     await user.upload(picker, new File(['the chart, by hand'], 'chart.png', { type: 'image/png' }));
     await screen.findByRole('region', { name: 'The map' });
@@ -469,15 +469,15 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     expect(await world.files.get(`${campaign}/${String(tiedTo)}`)?.text()).toBe('the chart, by hand');
   });
 
-  // Purpose: "or choose a file…" is only for after a failed fetch: the "+ Map from the pack" an Undo leaves has none.
-  it('no "or choose a file…" before any fetch has failed', () => {
+  // Purpose: "or choose a file" is only for after a failed fetch: the "+ Map from the pack" an Undo leaves has none.
+  it('no "or choose a file" before any fetch has failed', () => {
     render(
       <ToastHost>
         <AddPlaceMap db={world.db} user={gm} campaignId={campaign} place={place} map={{ title: map.title, file: map.file }} packed="pack-marsh/harbour-chart" onChanged={() => undefined} />
       </ToastHost>,
     );
     expect(screen.getByRole('button', { name: '+ Map from the pack' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'or choose a file…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'or choose a file' })).toBeNull();
   });
 });
 

@@ -3,7 +3,7 @@
 // states, approved 2026-12-06). Each tap's change is made on the GM's Scene's slice (scene_for_gm's card part) before
 // the database answers. Purposes, in plain words:
 //   1. "Show players" shows the pressed "Revealed" before the database has answered.
-//   2. A tap on "Revealed" shows "Reveal…" again before the database has answered.
+//   2. A tap on "Revealed" shows "Reveal" again before the database has answered.
 //   3. Done takes the card away before the database has answered.
 //   4. A Done the database refuses brings the card back, with the error toast in page 71's words (#1237).
 //   5. Done's Undo from the toast brings the card back before the database has answered the Undo; the log's Undo of the
@@ -122,9 +122,9 @@ async function encounterWaiting() {
 const card = () => within(document.querySelector<HTMLElement>('.waiting-encounter')!);
 const cardShown = () => document.querySelector('.waiting-encounter') !== null;
 
-/** "Reveal…", then "Show players" with the row's words as they stand. */
+/** "Reveal", then "Show players" with the row's words as they stand. */
 async function showPlayers(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await card().findByRole('button', { name: 'Reveal…' }));
+  await user.click(await card().findByRole('button', { name: 'Reveal' }));
   const pop = within(await screen.findByRole('dialog', { name: /Reveal to players/ }));
   await user.click(pop.getByRole('button', { name: 'Show players' }));
 }
@@ -144,13 +144,13 @@ describe("the GM's encounter taps show at once (ST4, #1204)", () => {
   });
 
   // Purpose 2.
-  it('a tap on Revealed shows Reveal… again before the database answers', async () => {
+  it('a tap on Revealed shows Reveal again before the database answers', async () => {
     const { user } = await encounterWaiting();
     await showPlayers(user);
     await screen.findByText('Shown to the players.');
     const taken = hold('take_back_check_words');
     await user.click(await card().findByRole('button', { name: 'Revealed: take it back' }));
-    expect(await card().findByRole('button', { name: 'Reveal…' })).toBeTruthy();
+    expect(await card().findByRole('button', { name: 'Reveal' })).toBeTruthy();
     expect(world.tables.check_reveals[0]).toMatchObject({ taken_back: false });
     await taken.release();
     await waitFor(() => expect(world.tables.check_reveals[0]).toMatchObject({ taken_back: true }));
@@ -192,7 +192,7 @@ describe("the GM's encounter taps show at once (ST4, #1204)", () => {
     await showPlayers(user);
     expect(await card().findByRole('button', { name: 'Revealed: take it back' })).toBeTruthy();
     await shown.release();
-    expect(await card().findByRole('button', { name: 'Reveal…' })).toBeTruthy();
+    expect(await card().findByRole('button', { name: 'Reveal' })).toBeTruthy();
     await waitFor(() => expect(document.querySelector('.waiting-encounter__return.value-return')).toBeTruthy());
     expect(await screen.findByText(REVEAL_FAILED)).toBeTruthy();
   });

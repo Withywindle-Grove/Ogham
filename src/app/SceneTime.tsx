@@ -2258,12 +2258,12 @@ export function SceneTime({
         {/* The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): its own pop-up, a pick acts at once with Undo. */}
         {expedition && (
           <MenuItem icon="journey" onClick={() => setAsking('method')}>
-            Exploration method…
+            Exploration method
           </MenuItem>
         )}
         {/* Set time… folded into Advance by… (B12): forward by an amount, or a chosen time as a correction. */}
         <MenuItem icon="fast-forward-button" onClick={() => setAsking('by')}>
-          Advance by…
+          Advance by
         </MenuItem>
         {/* Downtime's other moves (page 16, T5: with Advance by…). Downtime's top is provisional (dw-1). */}
         {inDowntime && (
@@ -2273,7 +2273,7 @@ export function SceneTime({
         )}
         {inDowntime && (
           <MenuItem icon="calendar" onClick={() => setAsking('day')}>
-            To day…
+            To day
           </MenuItem>
         )}
         {/* Reminders (st-3): the Reminders sheet (S10, T6). */}
@@ -2651,7 +2651,7 @@ export function SceneTime({
     const unsaved = (why: string) => `${tap.roll}: ${tap.words} wasn't saved. ${why}`;
     if (busy.current) {
       rollingRow.current = false;
-      show({ text: unsaved('Another change was still saving. Tap Roll… to try again.'), error: true });
+      show({ text: unsaved('Another change was still saving. Tap Roll to try again.'), error: true });
       return;
     }
     try {
@@ -2744,7 +2744,7 @@ export function SceneTime({
             title: weatherLine ? 'Weather: to roll' : rollsTable(line) ? rollTitle(line, tables) : `${line.name}${line.count > 1 ? ` ×${line.count}` : ''}`,
             // Every answer with its icon (S17): Enter… and Enter roll… the rolling dice, Done the tick (page 16, T2); Hit,
             // Check again and Recharge ic-6's (page 21, SI2).
-            actions: [weatherLine ? { id: 'roll', label: 'Enter…', icon: 'rolling-dices' } : { id: first.id, label: first.label, icon: first.icon }],
+            actions: [weatherLine ? { id: 'roll', label: 'Enter', icon: 'rolling-dices' } : { id: first.id, label: first.label, icon: first.icon }],
             ...answer,
             card: (
               <ReminderCard
@@ -2773,14 +2773,14 @@ export function SceneTime({
           title,
           words,
           // ic-4 (2026-11-14): "Answer…" with the scroll and quill (it was night-sleep), its words unchanged.
-          actions: [{ id: 'answer', label: 'Answer…', icon: 'scroll-quill' }],
+          actions: [{ id: 'answer', label: 'Answer', icon: 'scroll-quill' }],
           onAction: () => setRestSheet(flow.group),
           card: (
             <section className="waiting-rest" aria-label={title}>
               <h3 className="waiting-rest__title">{title}</h3>
               <p className="waiting-rest__words">{words}</p>
               {calledWords(flow) && <p className="waiting-rest__words">{calledWords(flow)}</p>}
-              <StackedButton icon="scroll-quill" label="Answer…" aria-label={`Answer…, ${title}`} variant={accentOn(id) ? 'primary' : 'secondary'} onClick={() => setRestSheet(flow.group)} />
+              <StackedButton icon="scroll-quill" label="Answer" aria-label={`Answer, ${title}`} variant={accentOn(id) ? 'primary' : 'secondary'} onClick={() => setRestSheet(flow.group)} />
             </section>
           ),
         };
@@ -3644,7 +3644,7 @@ function AdvanceByDialog({
         <ButtonRow
           label="How"
           options={[
-            { value: 'forward', label: 'Forward by…' },
+            { value: 'forward', label: 'Forward by' },
             { value: 'to', label: 'To a time' },
           ]}
           value={how}

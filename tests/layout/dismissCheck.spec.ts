@@ -1,7 +1,7 @@
 // Dismiss on a due encounter check, logged (EN6, #644; G-225, enc-10; page 65, frame 65-9, approved 2026-12-05), in a
 // real browser on the layout page's invented harbour, whose check is a roll on its table (`&check=roll`). What it
 // checks, in plain words:
-//   * the band's Encounter check puts a due roll on the card with Dismiss beside Roll…; Dismiss takes the line away and
+//   * the band's Encounter check puts a due roll on the card with Dismiss beside Roll; Dismiss takes the line away and
 //     the toast "Encounter check dismissed." offers Undo (65-9 B, as built);
 //   * the GM's log has the line "You dismissed an encounter check (…)" with the "Only you" mark after it: the closed eye
 //     and its words on one line, in the ink, never past the log's edge (65-9 C; 65-14);

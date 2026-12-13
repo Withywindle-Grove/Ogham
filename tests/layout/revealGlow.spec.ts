@@ -72,8 +72,8 @@ const glowFinished = (page: Page) =>
 /**
  * Stops the page's timers 50 ms ahead of its clock. Reading the clock and pausing it are two round trips, and the page's
  * clock moves between them (at least every 100 ms), so a pause aimed at a time already gone is refused ("Cannot
- * fast-forward to the past"): it reads the clock again and tries again. A small jump, so none of the app's own timers
- * (the 1 s "Catching up…") fire early.
+ * fast-forward to the past"). Playwright stops the clock before it refuses, so the clock read again stands still and a
+ * second try always lands. A small jump, so none of the app's own timers (the 1 s "Catching up…") fire early.
  */
 async function pauseClockNow(page: Page) {
   for (let attempt = 1; ; attempt++) {
@@ -82,7 +82,7 @@ async function pauseClockNow(page: Page) {
       await page.clock.pauseAt(now + 50);
       return;
     } catch (error) {
-      if (attempt >= 5 || !String(error).includes('past')) throw error;
+      if (attempt >= 2 || !String(error).includes('Cannot fast-forward to the past')) throw error;
     }
   }
 }

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The GM's Scene reads the statuses' truths once per reload (keep pack gaps; the request count gate of
-// scripts/perf-count.mjs, MEASURED_PER_TAP: gm-scene 79 on Next turn, 78 on a move). The Scene draws two status books,
-// the time strip's and the marching order's, which reload together; the strip's table pins (a database function) leave
-// between their reads, and the connection never joins a read to one sent before a database function (readFetch.ts),
-// so each status read went twice, and KG-5's new read of the truths (status_hidden_parts) pushed the GM over the gate.
+// scripts/perf-count.mjs, MEASURED_PER_TAP: gm-scene 47 on Next turn, 44 on a move since the speed loop). The Scene
+// draws two status books, the time strip's and the marching order's, which reload together; the strip's table pins (a
+// database function) leave between their reads, and the connection never joins a read to one sent before a database
+// function (readFetch.ts), so each status read went twice, and KG-5's new read of the truths (status_hidden_parts) pushed the GM over the gate.
 // Purpose, in plain words:
 //   1. After the GM's Next turn, the statuses' truths are one request per reload, shared by both status books, not one
 //      per book; the statuses and their secret timers come in the GM's Scene's slice (speed loop, ST3c #1203), so
@@ -148,7 +148,7 @@ describe("the GM's Scene reads the statuses' truths once per reload, and the sta
   });
 });
 
-describe("the GM's marching order reads his Scene's slice once per move", () => {
+describe("the GM's marching order leaves the slice's read to his Scene", () => {
   // Purpose 3.
   it("after the GM moves a marcher, the order asks for no read of his Scene's slice of its own", async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');

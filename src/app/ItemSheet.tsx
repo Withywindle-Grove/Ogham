@@ -318,8 +318,8 @@ export function ItemSheet(props: ItemSheetProps) {
   // "Edit what players see…" under it while the item is unidentified (pick 1). Both the GM's alone.
   const revealRow = gmTruth && (facts.length > 0 || unidentified) && (
     <>
-      {facts.length > 0 && <ListRow icon={<Icon name="eye" size={24} />} title="Reveal…" onOpen={() => (busy ? undefined : setRevealing(true))} />}
-      {unidentified && <ListRow icon={<Icon name="quill-ink" size={24} />} title="Edit what players see…" onOpen={() => (busy ? undefined : setEditingLook(true))} />}
+      {facts.length > 0 && <ListRow icon={<Icon name="eye" size={24} />} title="Reveal" onOpen={() => (busy ? undefined : setRevealing(true))} />}
+      {unidentified && <ListRow icon={<Icon name="quill-ink" size={24} />} title="Edit what players see" onOpen={() => (busy ? undefined : setEditingLook(true))} />}
     </>
   );
   const oneOff = line.libraryEntryId === null && line.sourcePackId === null;
@@ -466,8 +466,8 @@ export function ItemSheet(props: ItemSheetProps) {
           )}
           {may && (
             <RowList label="Item actions">
-              <ListRow icon={<Icon name="open-palm" size={24} />} title="Give to…" onOpen={() => (busy ? undefined : setMoving('give'))} />
-              {carrier.actorId && movable && <ListRow icon={<Icon name="swap-bag" size={24} />} title="Put in…" onOpen={() => (busy ? undefined : setMoving('put'))} />}
+              <ListRow icon={<Icon name="open-palm" size={24} />} title="Give to" onOpen={() => (busy ? undefined : setMoving('give'))} />
+              {carrier.actorId && movable && <ListRow icon={<Icon name="swap-bag" size={24} />} title="Put in" onOpen={() => (busy ? undefined : setMoving('put'))} />}
               {hideable && (
                 <ListRow
                   icon={<Icon name="cancel" size={24} />}
@@ -715,8 +715,8 @@ export function ItemSheet(props: ItemSheetProps) {
                   chevron={false}
                 />
               )}
-              <ListRow title="Give to…" onOpen={() => (busy ? undefined : setMoving('give'))} />
-              {carrier.actorId && movable && <ListRow title="Put in…" onOpen={() => (busy ? undefined : setMoving('put'))} />}
+              <ListRow title="Give to" onOpen={() => (busy ? undefined : setMoving('give'))} />
+              {carrier.actorId && movable && <ListRow title="Put in" onOpen={() => (busy ? undefined : setMoving('put'))} />}
               {/* What shows At hand by itself can be hidden and shown again (ruled 2026-10-23); a pin is the star above. */}
               {carrier.actorId && !pinnable && (
                 <ListRow
@@ -725,7 +725,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   chevron={false}
                 />
               )}
-              {inside.length > 0 && <ListRow title="Empty…" onOpen={() => setEmptying('choose')} />}
+              {inside.length > 0 && <ListRow title="Empty" onOpen={() => setEmptying('choose')} />}
               {oneOff && gm && (
                 <ListRow
                   title="Add to campaign homebrew"
@@ -853,7 +853,7 @@ export function ItemSheet(props: ItemSheetProps) {
                       </form>
                     )}
                     <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setEmptying('drop')}>
-                      Drop all…
+                      Drop all
                     </button>
                     <button type="button" className="button-secondary button-secondary--small" onClick={() => setEmptying(null)}>
                       Cancel

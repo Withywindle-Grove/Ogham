@@ -3,7 +3,7 @@
 // against the stand-in database with invented wilderness rules (a travel budget of points worked out from the
 // slowest member, routes, terrain and a forced march that counts once).
 //   The GM's Scene shows "<name> N of M" from the slowest member, and the day starts by itself.
-//   Move… previews the cost, writes the move with an Undo toast, and a short move leaves points owed tomorrow.
+//   Move previews the cost, writes the move with an Undo toast, and a short move leaves points owed tomorrow.
 //   A player sees the points left, the ground around them and Force march (counts once); Lost is secret unless Open.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openLog, openTab } from '../testing/playerTabs.ts';
@@ -130,15 +130,15 @@ describe('The travel card (M5b step 1)', () => {
     expect(rowOf().day).toBe(0);
   });
 
-  // Purpose: Move… previews the cost and what is left as the GM picks a terrain and a route, writes the move with one tap
+  // Purpose: Move previews the cost and what is left as the GM picks a terrain and a route, writes the move with one tap
   // on Move, and the toast's Undo takes it back (the points, the ground and the place it made).
-  it('Move… previews the cost, writes the move with an Undo toast, and Undo reverses it', async () => {
+  it('Move previews the cost, writes the move with an Undo toast, and Undo reverses it', async () => {
     const { gm, campaign, wren, ash } = table();
     withRules(campaign, gm);
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
     const user = await openScene(gm, true);
     await startTrip(user);
-    await user.click(await screen.findByRole('button', { name: 'Move…' }));
+    await user.click(await screen.findByRole('button', { name: 'Move' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
 
     await user.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: /Bog, 3/ }));
@@ -171,7 +171,7 @@ describe('The travel card (M5b step 1)', () => {
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
     const user = await openScene(gm, true);
     await startTrip(user);
-    await user.click(await screen.findByRole('button', { name: 'Move…' }));
+    await user.click(await screen.findByRole('button', { name: 'Move' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
     await user.type(dialog.getByLabelText('Other cost'), '13');
     await typePlace(user, 'Reed Hollow', 'Place (optional)', dialog);
@@ -209,7 +209,7 @@ describe('The travel card (M5b step 1)', () => {
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
     const gmUser = await openScene(gm, true);
     await startTrip(gmUser);
-    await gmUser.click(await screen.findByRole('button', { name: 'Move…' }));
+    await gmUser.click(await screen.findByRole('button', { name: 'Move' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
     await gmUser.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: /Bog, 3/ }));
     await gmUser.click(dialog.getByRole('button', { name: 'Move' }));
@@ -221,7 +221,7 @@ describe('The travel card (M5b step 1)', () => {
     expect(await travel.findByRole('button', { name: /^Strides 6 of 9/ })).toBeTruthy();
     expect(travel.getByText('Around you: Bog')).toBeTruthy();
     // A player has none of the GM's controls.
-    expect(travel.queryByRole('button', { name: 'Move…' })).toBeNull();
+    expect(travel.queryByRole('button', { name: 'Move' })).toBeNull();
 
     await user.click(travel.getByRole('button', { name: 'Force march' }));
     await screen.findByText('Forced march, +4 points, rest due this evening');
@@ -274,7 +274,7 @@ describe('The travel card (M5b step 1)', () => {
 
     // The GM moves the party on the march's points.
     const again = await openScene(gm, true, /^Trekking, /);
-    await again.click(await screen.findByRole('button', { name: 'Move…' }));
+    await again.click(await screen.findByRole('button', { name: 'Move' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
     await again.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: /Bog, 3/ }));
     await again.click(dialog.getByRole('button', { name: 'Move' }));
@@ -468,7 +468,7 @@ describe('The travel card (M5b step 1)', () => {
     await startTrip(user);
     // A move on each day: the second day's start puts the points spent back to 0, and its move spends them again.
     const moveIntoBog = async () => {
-      await user.click(await screen.findByRole('button', { name: 'Move…' }));
+      await user.click(await screen.findByRole('button', { name: 'Move' }));
       const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
       await user.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: /Bog, 3/ }));
       await user.click(dialog.getByRole('button', { name: 'Move' }));
@@ -553,7 +553,7 @@ describe('The travel card (M5b step 1)', () => {
   });
 
   // Purpose: the lost check's modifiers keyed to the party (ex-2, ga-3) read who is in the group: with a Reed Witch
-  // in it, Move… names her beside the chance and the Lost card's chance of finding the way counts her modifier.
+  // in it, Move names her beside the chance and the Lost card's chance of finding the way counts her modifier.
   it("with a Reed Witch in the party the Lost card's chance counts her modifier", async () => {
     const { gm, campaign, wren, ash } = table();
     withRules(campaign, gm);
@@ -566,8 +566,8 @@ describe('The travel card (M5b step 1)', () => {
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
     const user = await openScene(gm, true);
     await startTrip(user);
-    // Move… names her as the reason beside the chance.
-    await user.click(await screen.findByRole('button', { name: 'Move…' }));
+    // Move names her as the reason beside the chance.
+    await user.click(await screen.findByRole('button', { name: 'Move' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
     await user.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: /Bog, 3/ }));
     expect(dialog.getByText('Going astray: 1–3 on d6, a Reed Witch in the party')).toBeTruthy();
