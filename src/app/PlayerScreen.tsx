@@ -9,6 +9,7 @@ import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { limitedAbilities, loadCharacterPlay, pinnedNames, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
+import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { CompanyPage } from './CompanyPage.tsx';
@@ -30,6 +31,7 @@ import { PackScreen, type StoredPack } from './PackScreen.tsx';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { loadCarriedItemIds } from '../modules/expedition/activityPlay.ts';
+import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts';
 import { possessive } from '../modules/inventory/packView.ts';
 import { SceneTime } from './SceneTime.tsx';
 import { RetiredBanner } from './Retired.tsx';
@@ -328,6 +330,14 @@ export function PlayerScreen({
   );
   // An undo from the log (open over this screen) shows the saved hit points again.
   const logVersion = useLogVersion();
+  // The lines the character carries, for their items' powers (RC-10, #988): the store's, else read here. A one-off still
+  // waiting for the GM gives none.
+  const [ownHeld, setOwnHeld] = useState<HeldItem[]>([]);
+  const held = useMemo(
+    (): HeldItem[] =>
+      storeLines === undefined ? ownHeld : (storeLines ?? []).flatMap((l) => (l.actorId === character.id && l.approval !== 'pending' ? [{ name: l.name, details: l.details }] : [])),
+    [storeLines, ownHeld, character.id],
+  );
   // On a landscape tablet the Pack tab uses the right-hand column too (Add item opens there).
   const [packSide, setPackSide] = useState<HTMLElement | null>(null);
   // The party stash's own screen on the Pack tab (K11, pk-4): the bar names it and its way back returns to the pack. Held
@@ -429,6 +439,7 @@ export function PlayerScreen({
     if (onStore) return;
     let current = true;
     void loadCarriedItemIds(db, character.id).then((found) => current && setCarried(found));
+    void loadHeldItems(db, [character.id]).then((found) => current && found && setOwnHeld(found.get(character.id) ?? []));
     return () => {
       current = false;
     };
@@ -607,6 +618,9 @@ export function PlayerScreen({
         ),
       )
     : [];
+  // The carried items' powers with uses (RC-10, #988; 84-I1): a row with Use and a pin star in Abilities and traits, and
+  // At hand once pinned. Only the holder's lines are read, so only the holder (and the GM) sees them.
+  const itemPowers = itemPowersOf(held, character.level);
   // The pack's names and notation, everyone's skills first (sr-2).
   const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: character.raceRef, bests: figures.bests });
   // The attack figure in the campaign's AC style (A4, bq3-13), with the sheet's breakdown (sr-8).
@@ -678,7 +692,7 @@ export function PlayerScreen({
     play,
     onChanged: () => playChanged(),
     source: (from: 'class' | 'race') => (from === 'class' ? sourceOf('class', character.classRef) : sourceOf('race', character.raceRef)),
-    more: traitPowers,
+    more: [...traitPowers, ...itemPowers],
   };
 
   // The pins for the hosted sheet (row P3; pg28-3, pg28-7): the pinned names leave the foot's rows' lines, and a pinned
@@ -850,6 +864,7 @@ export function PlayerScreen({
               weaponBreakdown={weaponParts}
               weaponRolls={weaponRollsOf}
               spells={play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null}
+              itemPowers={itemPowers}
               onRead={onPackRead}
               stored={storedPack}
               apart={{ inHand: inHandPlace, light: lightPlace }}

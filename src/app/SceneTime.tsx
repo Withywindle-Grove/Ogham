@@ -35,6 +35,8 @@ import { showUndo, whenQueueEmpty, type StoreChange } from '../core/commandQueue
 import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
+import { itemPowersOf } from '../modules/characters/itemPowers.ts';
+import { loadHeldItems } from '../modules/characters/restLoad.ts';
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, cardFrom, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
@@ -1830,8 +1832,13 @@ export function SceneTime({
     if (busy.current) return;
     const party = await loadParty(db, campaign.id);
     if (party === null) return show({ text: "Couldn't read the characters. Check your connection and try again.", error: true });
+    // What they carry, for their items' powers (RC-10, #988): a full rest gives those uses back too.
+    const held = await loadHeldItems(db, party.map((w) => w.ref.id));
+    if (held === null) return show({ text: "Couldn't read the characters. Check your connection and try again.", error: true });
     const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting?.all, kind, id)?.data ?? null) : null);
-    const refills = restRefills(party.map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef) })));
+    const refills = restRefills(
+      party.map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef), items: itemPowersOf(held.get(w.ref.id) ?? [], w.level) })),
+    );
     const done = await actOn(startDowntime, { campaignId: campaign.id, refills });
     if (!done) return;
     downtimeRow.current = done.on;
@@ -3728,7 +3735,9 @@ function EndSummary({
     // Unread, nothing is applied: the old full rest would skip the prompt without saying why.
     if (!resters) return show({ text: REST_READ_FAILED, error: true });
     if (restListed(resters).length > 0) return setAsking(resters);
-    const refills = restRefills((went ?? []).map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef) })));
+    // A carried item's day uses come back too (RC-10, #988), read with the rest's characters.
+    const items = (id: string) => resters.find((r) => r.ref.id === id)?.items ?? [];
+    const refills = restRefills((went ?? []).map((w) => ({ id: w.ref.id, level: w.level, klass: entry('class', w.classRef), race: entry('race', w.raceRef), items: items(w.ref.id) })));
     const done = await act(fullRest, { campaignId: campaign.id, expedition, refills });
     if (done) setRested(true);
   }

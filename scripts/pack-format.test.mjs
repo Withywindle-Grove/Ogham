@@ -225,3 +225,24 @@ describe('an option that extends another (of-1)', () => {
     expect(formatNotes(file)).toContain(levelNamesNotes(file)[0]);
   });
 });
+
+// Invented content only (hard rule 2).
+describe("an item's powers with uses (loop 9a, RC-10 #988; 07 items[].abilities {name, note, uses})", () => {
+  // Purpose: a well-written item ability raises nothing; a broken one is named, as a class ability's uses are.
+  it('reads an item’s abilities as a class’s: a name, and uses with a count and a per', () => {
+    const good = { items: [{ id: 'thornhilt-blade', name: 'Thornhilt blade', abilities: [{ name: 'Bolster courage', note: 'Casts Unmake fear', uses: { count: 1, per: 'day' } }] }] };
+    expect(formatNotes(good).filter((n) => n.includes('Thornhilt'))).toEqual([]);
+    const bad = {
+      items: [
+        { id: 'horn-07', name: 'Bone horn', abilities: [{ note: 'No name', uses: { count: 1, per: 'day' } }, { name: 'Hum' }, { name: 'Call the geese', uses: { count: 1 } }] },
+        { id: 'reed-pipe', name: 'Reed pipe', abilities: 'Sing' },
+      ],
+    };
+    expect(formatNotes(bad).filter((n) => n.startsWith('items: "horn-07"') || n.startsWith('items: "reed-pipe"'))).toEqual([
+      'items: "horn-07": abilities[0] needs a name; the app shows none without one.',
+      'items: "horn-07", ability "Hum": has no uses; an item\'s ability is a power with uses (07), so the app shows it nowhere.',
+      'items: "horn-07", ability "Call the geese": uses has no per; the uses would never come back. Write per: day, rest, fight, week, turn, year, ever.',
+      'items: "reed-pipe": abilities should be a list like [{ "name": "…", "note": "…", "uses": { "count": 1, "per": "day" } }].',
+    ]);
+  });
+});
