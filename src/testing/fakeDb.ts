@@ -1478,8 +1478,9 @@ export function createFakeDb(): FakeWorld {
   // A place's or Area's activity as players get it (#915; fix round of PR 1056, finding 1): an entry keeps only
   // id, name, group, text, source and chance, so no other key a writer added reaches a player.
   const PLAYERS_ACTION_KEYS = ['id', 'name', 'group', 'text', 'source', 'chance'];
-  const playersActionOf = (entry: unknown): unknown =>
-    entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).filter(([k]) => PLAYERS_ACTION_KEYS.includes(k))) : entry;
+  // Null for an entry that is not an object (the read sends none).
+  const playersActionOf = (entry: unknown): Row | null =>
+    entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).filter(([k]) => PLAYERS_ACTION_KEYS.includes(k))) : null;
   const plainDeep = (value: unknown): unknown =>
     typeof value === 'string' ? plainText(value) : Array.isArray(value) ? value.map(plainDeep) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plainDeep(v)])) : value;
   // A rule's button as `r.value ->> 'button'` gives it, put into words: a string as it is, an object as its JSON text
@@ -2278,10 +2279,16 @@ export function createFakeDb(): FakeWorld {
         const version = Number(tables.packs.find((k) => k.id === place.pack_id)?.format_version ?? 1);
         const chain = fakeChain(place.pack_id, place.pack_entry_id).map((e) => (e.data ?? {}) as Row);
         const typeOf = (d: Row) => (typeof d.type === 'string' ? placeTypeOf(d.type.trim(), version) : null);
-        // Each list as players may read it (fix round of PR 1056, finding 1; hard rule 5): link marks made plain
-        // (private.plain_link_marks), and of an entry only the fields the reader reads (playerActions.ts).
-        const listOf = (d: Row | undefined) =>
-          d && Array.isArray(d.playerActions) && d.playerActions.length > 0 ? d.playerActions.map((a: unknown) => plainDeep(playersActionOf(a))) : null;
+        // Each list as players may read it (…_sl7_915_place_activities_for_players.sql; review of PR 1056, finding 1;
+        // hard rule 5): only the entries that are objects, each with only the fields the reader reads (one with none
+        // of them is dropped), their link marks made plain (private.plain_link_marks); a list with nothing left is none.
+        const listOf = (d: Row | undefined) => {
+          const kept = (d && Array.isArray(d.playerActions) ? d.playerActions : []).flatMap((a: unknown) => {
+            const entry = playersActionOf(a);
+            return entry && Object.keys(entry).length > 0 ? [plainDeep(entry)] : [];
+          });
+          return kept.length > 0 ? kept : null;
+        };
         const own = chain[0];
         const holder = !own || typeOf(own) === 'area' || typeOf(own) === 'region';
         const activities = { place: listOf(own), area: holder ? null : listOf(chain.slice(1).find((d) => typeOf(d) === 'area')) };
