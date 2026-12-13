@@ -118,14 +118,35 @@ export async function encounterWaiting(world) {
 }
 
 /**
- * Puts the hit's card on the GM's Scene (his Next turn brings the read that shows it), then times his taps on it, then
- * a new reminder (#1237). A card that never shows leaves its two steps not timed, said why; the run's counted phases
+ * Opens the run's encounter in "Waiting for you" (S8a, S8b; st-1, wy-1): drawn whole only when it is the open item, it
+ * is otherwise a row (a tap on its title opens it) or held in "N more" (tapped until the row shows), as the GM does.
+ * Gives up after `limit` ms; the caller's wait for the card then says it did not show (review of PR 1208, finding 4).
+ */
+export async function openEncounter(page, limit = 30_000) {
+  const panel = page.getByRole('region', { name: 'Waiting for you' });
+  const card = page.locator('.waiting-encounter').filter({ hasText: ENCOUNTER_ROW });
+  const row = panel.getByRole('button', { name: new RegExp(`^Open: .*${ENCOUNTER_ROW}`) });
+  const more = panel.getByRole('button', { name: /^\d+ more$/ });
+  const until = Date.now() + limit;
+  while (Date.now() < until) {
+    if ((await card.count()) > 0) return;
+    if ((await row.count()) > 0) return void (await row.first().click({ timeout: SHOWN_LIMIT_MS }));
+    if ((await more.count()) > 0) await more.first().click({ timeout: SHOWN_LIMIT_MS });
+    else await page.waitForTimeout(250);
+  }
+}
+
+/**
+ * Puts the hit's card on the GM's Scene (his Next turn brings the read that shows it; the run opens its row under
+ * "Waiting for you"), then times his taps on it, then a new reminder (#1237). A card that never shows leaves its two
+ * steps not timed, said why, and the gate fails on them (scripts/perf-count.mjs, `timeGate`); the run's counted phases
  * are over by then.
  */
 export async function timeGmEncounter(gm, world, quiet) {
   await encounterWaiting(world);
   await gm.getByRole('button', { name: 'Next turn' }).click();
   const card = gm.locator('.waiting-encounter').filter({ hasText: ENCOUNTER_ROW });
+  await openEncounter(gm).catch(() => undefined);
   const missing = await card.first().waitFor({ timeout: 30_000 }).then(() => null, (error) => error);
   const taps = missing
     ? ['reveal', 'take-back'].map((step) => ({ ...measure({ step, words: `${step === 'reveal' ? 'Show players' : 'Take a reveal back'} (not timed: the encounter card did not show)`, kind: 'tap', device: 'gm', screen: 'gm-scene' }, 0, null), untimed: true }))

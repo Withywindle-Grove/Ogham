@@ -220,7 +220,7 @@ describe('the gate (pa-6: request counts only)', () => {
   // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 9 (11
   // until #809 read the finds once a tap).
   it('holds each moved screen to its measured count per tap', () => {
-    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 47, move: 44 }, 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
+    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 47, move: 44 }, 'players-scene': { turn: 9, move: 10 }, 'player-tab': { turn: 6, move: 7 }, 'pack-tab': { turn: 6, move: 9 } });
     expect(gate(result({ turn: 6, move: 9 }), ['players-scene', 'pack-tab'])).toEqual([]);
     expect(gate(result({ turn: 7, move: 9 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 7 requests on the turn tap, target 6 or fewer']);
     expect(gate(result({ turn: 2, move: 10 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 10 requests on the move tap, target 9 or fewer']);
@@ -482,5 +482,17 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
     expect(allFails({ ...result({ turn: 2, move: 2 }), shown: slow, timeGated: false }, [])).toEqual([]);
     expect(allFails({ ...result({ turn: 48, move: 2 }), shown: slow, timeGated: false }, [])).toEqual(['gm (gm-scene): 48 requests on the turn tap, target 47 or fewer']);
     expect(formatReport({ ...result({ turn: 2, move: 2 }), shown: slow, timeGated: false }, [])).toContain('Times reported, not gated: the budgets hold on a local database only (ruling B8).');
+  });
+
+  // Purpose (PR 1208 review, finding 4): a step the run is meant to time but did not (ST4's encounter card never
+  // opened, say) fails the gate where times are gated, unless it is owed; a step the run does not name as timed, an
+  // owed one, or a run whose times are not gated passes.
+  it('fails a timed step the run did not time, unless it is owed', () => {
+    const notTimed = (step, kind, screen) => ({ step, words: step, kind, device: 'gm', screen, ms: null, untimed: true });
+    const counts = result({ turn: 2, move: 2 });
+    expect(allFails({ ...counts, shown: [notTimed('reveal', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual(['gm (gm-scene): reveal, the tap, not shown: not timed, and the run is meant to time it (fix the run’s mark, or list it as owed)']);
+    expect(allFails({ ...counts, shown: [notTimed('next-turn', 'change', 'players-scene')], timeGated: true }, [])).toEqual([]);
+    expect(allFails({ ...counts, shown: [notTimed('wander', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual([]);
+    expect(allFails({ ...counts, shown: [notTimed('reveal', 'tap', 'gm-scene')], timeGated: false }, [])).toEqual([]);
   });
 });

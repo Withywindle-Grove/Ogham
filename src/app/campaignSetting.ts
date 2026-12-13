@@ -5,6 +5,7 @@
 //   What the rules are is worked out by the setting in play (src/modules/library/settingInPlay.ts; arch2-10): this file
 // keeps the loading, the device's copy and the cache (ap4-4), and hands the rows it loaded to that module. Nothing else
 // lives here (SP7, #845): a caller imports the setting's type and its readers from the module itself.
+import { useSyncExternalStore } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { LoggedChange } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
@@ -260,20 +261,36 @@ export async function checkCampaignSetting(db: Db, userId: string, campaignId: s
   return true;
 }
 
+/** The last command whose lines asked for a stamps check, per person and campaign, and that check (review of PR 1208). */
+let lastCheck: { key: string; requestId: string; check: Promise<boolean> } | null = null;
+
 /**
  * A line that may have made an item known arrived (`mayMakeItemKnown`; ST2, #1199): the kept rules are forgotten only
  * when the campaign's stamps moved since they were read, checked with one small read. A line moved makes nothing known
  * when its item already was, and a full read of the rules on every move cost each player's device two or three
- * requests (PR 1208, CI on 6f7d0bc3). No kept rules: nothing to check. A copy served offline, or a check that gets no
- * answer, is forgotten. Answers whether it was forgotten.
+ * requests (PR 1208, CI on 6f7d0bc3). The lines of one command (`requestId`) share one check: its database transaction
+ * wrote them all before the first arrived, so one read of the stamps after it sees them all (review of PR 1208). Kept
+ * rules still being read are waited for, then checked, not forgotten at once. No kept rules: nothing to check. A copy
+ * served offline, or a check that gets no answer, is forgotten. Answers whether it was forgotten.
  */
-export async function checkKnownItems(db: Db, userId: string, campaignId: string): Promise<boolean> {
-  const known = kept.get(`${userId}:${campaignId}`);
+export function checkKnownItems(db: Db, userId: string, campaignId: string, requestId?: string): Promise<boolean> {
+  const key = `${userId}:${campaignId}`;
+  if (requestId !== undefined && lastCheck?.key === key && lastCheck.requestId === requestId) return lastCheck.check;
+  const check = checkStampsOnce(db, key, campaignId);
+  if (requestId !== undefined) lastCheck = { key, requestId, check };
+  return check;
+}
+
+async function checkStampsOnce(db: Db, key: string, campaignId: string): Promise<boolean> {
+  const known = kept.get(key);
   if (!known) return false;
+  // Still being read: its stamps are set once it answers (a read that fails is no longer kept, below).
+  await known.catch(() => null);
+  if (kept.get(key) !== known) return false;
   const held = revsOf.get(known);
   const revs = held ? await loadRulesStamps(db, campaignId).catch(() => null) : null;
   // Read again meanwhile (a forget, a change of the rules): the new read is as fresh as this check.
-  if (kept.get(`${userId}:${campaignId}`) !== known) return false;
+  if (kept.get(key) !== known) return false;
   if (held && revs && revs.seenRev === held.seenRev && revs.knownRev === held.knownRev) return false;
   forgetCampaignSetting(campaignId);
   return true;
@@ -283,12 +300,14 @@ export async function checkKnownItems(db: Db, userId: string, campaignId: string
  * May this line of the log have made an item known to the party (ST2, #1199)? `known_items` has no log line of its
  * own, and a find no longer moves the seen stamp, so a player's device checks its rules' stamps on the lines that can
  * add a known item (`checkKnownItems`), as the database's own triggers do (…_m4b_known_items.sql: `learn_item`, `learn_items_on_approval`):
- * an inventory line of a setting-rules item made, a line moved (its holder or place changed), or a character approved.
+ * an inventory line of a setting-rules item made or removed, a line moved (its holder or place changed), or a character
+ * approved.
  * Never on a tick, nor on any other line.
  */
 export function mayMakeItemKnown(event: LoggedChange | undefined): boolean {
   const after = event?.after;
-  if (!after) return false;
+  // Removed (a find undone: K16b): an item no line holds any longer may be unknown again (review of PR 1208).
+  if (!after) return event?.targetTable === 'inventory_lines' && typeof event.before?.source_entry_id === 'string';
   if (event.targetTable === 'inventory_lines') {
     // Made: the whole row; changed: only what changed (the log keeps no other value).
     if (!event.before) return typeof after.source_entry_id === 'string';
@@ -300,11 +319,37 @@ export function mayMakeItemKnown(event: LoggedChange | undefined): boolean {
 /** Forget a campaign's setting rules (after the GM changes them), for everyone signed in on this device; all of them without one. */
 export function forgetCampaignSetting(campaignId?: string): void {
   const named = (key: string) => campaignId === undefined || key.endsWith(`:${campaignId}`);
+  const forgotten = new Set<string>();
+  for (const key of [...kept.keys(), ...keptRows.keys()]) if (named(key)) forgotten.add(key.slice(key.indexOf(':') + 1));
   for (const key of [...kept.keys()]) if (named(key)) kept.delete(key);
   // A read of the rows still out stays in `runningRows`, so the next read aborts it (SB-2). With no campaign named
   // (sign-out, a test's start) everything goes.
   for (const key of [...keptRows.keys()]) if (named(key)) keptRows.delete(key);
   if (campaignId === undefined) runningRows.clear();
+  for (const id of forgotten) raiseRulesEpoch(id);
+}
+
+// The rules epoch (review of PR 1208, finding 2): raised for a campaign each time kept rules of it are forgotten, so a
+// screen that read them draws them again (`useRulesEpoch`), even when the forget lands after the read it drew.
+const epochs = new Map<string, number>();
+const epochListeners = new Set<() => void>();
+
+function raiseRulesEpoch(campaignId: string): void {
+  epochs.set(campaignId, (epochs.get(campaignId) ?? 0) + 1);
+  for (const listener of [...epochListeners]) listener();
+}
+
+const onEpoch = (listener: () => void) => {
+  epochListeners.add(listener);
+  return () => void epochListeners.delete(listener);
+};
+
+/**
+ * Goes up by one each time the campaign's kept setting rules are forgotten (a change of the rules, a find's stamps
+ * moved): a screen that reads them with `loadCampaignSetting` names it among its effect's reasons to read again.
+ */
+export function useRulesEpoch(campaignId: string): number {
+  return useSyncExternalStore(onEpoch, () => epochs.get(campaignId) ?? 0);
 }
 
 // An Update, or its Undo, changes every campaign using the pack, open or not (#574): each campaign's kept setting
