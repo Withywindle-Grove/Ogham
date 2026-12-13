@@ -171,8 +171,9 @@ export function MagicTab({
 
   // The bento's data (RC-1's view model): the tiles in page 84's order. The class's keys as `spellFacts` reads them.
   const spells = setting.all.filter((e) => e.kind === 'spell');
-  const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : null;
-  const classKeys = [character.classRef ?? '', typeof casting?.listId === 'string' ? casting.listId : ''].filter(Boolean);
+  const casting: unknown = figures.klass?.spellcasting;
+  const listId = typeof casting === 'object' && casting !== null && 'listId' in casting && typeof casting.listId === 'string' ? casting.listId : '';
+  const classKeys = [character.classRef ?? '', listId].filter(Boolean);
   const view = magicTabView({
     klass: figures.klass,
     filled: figures.filled,
@@ -222,11 +223,12 @@ export function MagicTab({
   const alwaysReady = new Set(levels.filter((l) => l.group === 'always').flatMap((l) => l.rows.map(keyOf)));
 
   // Running now (sitting B, B1): the lit light a cast started, its name and time left; a tap opens the spell's sheet.
-  const lit = light && light.light && light.light !== 'error' ? light.light : null;
+  const lit = light?.light && light.light !== 'error' ? light.light : null;
   const runningRow = lit?.spellId ? rows.find((r) => r.spell === lit.spellId) : undefined;
+  const litState = light && lit?.spellId ? lightState(lit, light.now) : 'unlit';
   const running: Running | null =
-    lit && lit.spellId && lightState(lit, light!.now) !== 'unlit' && lightState(lit, light!.now) !== 'out'
-      ? { name: lit.name, left: leftWords(secondsLeft(lit, light!.now), light!.unitOf(lit.typeId)), onOpen: runningRow ? () => setOpen(keyOf(runningRow)) : null }
+    light && lit && litState !== 'unlit' && litState !== 'out'
+      ? { name: lit.name, left: leftWords(secondsLeft(lit, light.now), light.unitOf(lit.typeId)), onOpen: runningRow ? () => setOpen(keyOf(runningRow)) : null }
       : null;
 
   // The embers' colour, the caster chip's (mt-25; 84-M); the pin star at a row's start (mt-38 finding 5; 84-A1).

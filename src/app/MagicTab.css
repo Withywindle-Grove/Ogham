@@ -47,6 +47,13 @@
   font-size: var(--text-24);
 }
 
+/* On a phone the half-width tiles' values are 20 px, as 84-P1 and 84-Q4 draw them (the tile grid's phone break). */
+@media (max-width: 599px) {
+  .magic-bento > .tile:not(.tile--phone-full) .tile__figure {
+    font-size: var(--text-20);
+  }
+}
+
 /* Magic rules and Spell lists: one button group across the column (la-4). */
 .magic-bento__rules {
   grid-column: 1 / -1;
@@ -69,7 +76,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  min-block-size: 44px;
+  min-block-size: var(--tap);
 }
 
 /* A tile's button (Memorise, Pray, Spellbook) under its words. */
@@ -85,7 +92,7 @@
   gap: var(--space-1);
   inline-size: 100%;
   block-size: 100%;
-  min-block-size: 44px;
+  min-block-size: var(--tap);
   padding: var(--space-3);
   border: 0;
   border-radius: var(--radius-card);
@@ -147,7 +154,22 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  min-block-size: 44px;
+  min-block-size: var(--tap);
+  /* 84-Q1 to 84-Q4: 8 px under the bar (the screen's own 24 px gap above, less) and 16 px over the bento (the tab's own
+     gap under, less), so the bento starts where the frames draw it. */
+  margin-block: calc(var(--space-2) - var(--space-5)) calc(var(--space-4) - var(--space-5));
+}
+
+/* A wide screen's gap under the bar is 32 px. */
+.player--wide .magic-head {
+  margin-block-start: calc(var(--space-2) - var(--space-6));
+}
+
+/* From a tablet's width the tab's own gap is 32 px. */
+@media (min-width: 900px) {
+  .magic-head {
+    margin-block-end: calc(var(--space-4) - var(--space-6));
+  }
 }
 
 /* The caster chip: a label, not a control (no tap): its kind's colour on its words, its edge and its icon. */

@@ -18,21 +18,21 @@ import { TurnTargets } from './turnUndead.tsx';
 import { reachWords } from './turnWords.ts';
 
 /** Next rest's line for the kind of recovery (07 `spellcasting.recover`), with no time: the pack gives none. */
-export const RECOVER_WORDS = {
+const RECOVER_WORDS = {
   restAndStudy: 'After a full night’s sleep, then study',
   prayer: 'After rest, then prayer',
   rest: 'After a full night’s sleep',
 } as const;
 
 /** Next rest's value: today's set again, else how many spells come back ("3 spells"). */
-export const nextRestWords = (tile: Extract<MagicTabTile, { kind: 'nextRest' }>) => {
+const nextRestWords = (tile: Extract<MagicTabTile, { kind: 'nextRest' }>) => {
   if (tile.sameAsToday) return 'Same as today';
   const n = tile.comes.reduce((sum, c) => sum + c.count, 0);
   return n === 0 ? 'Nothing chosen' : `${n} ${n === 1 ? 'spell' : 'spells'}`;
 };
 
 /** The Casting tile's value: the save against spells, by its number ("Save 13", 84-P1); its name is the pack's, so it stays out. */
-export const castingWords = (save: { value: string } | null) => (save && save.value.trim() ? `Save ${save.value}` : null);
+const castingWords = (save: { value: string } | null) => (save && save.value.trim() ? `Save ${save.value}` : null);
 
 /** What runs now (sitting B, B1): the lit light a cast started, its name and time left; null: nothing runs. */
 export interface Running {
@@ -77,7 +77,7 @@ export function MagicTiles({
   onTurnRules = null,
 }: {
   /** The view model's tiles (`magicTabView`), in page 84's order. */
-  tiles: readonly MagicTabTile<unknown>[];
+  tiles: readonly MagicTabTile<Turning>[];
   /** The embers' colour, the caster chip's (mt-25). */
   kind: EmberKind;
   /** A level's words, as the class's list heads it (lv-1): "Level 1". */
@@ -171,7 +171,7 @@ export function MagicTiles({
           case 'turnUndead': {
             // 84-B1: across the bento, the tap to the turning rules at the left, Turn at the right (two buttons side by
             // side, never one inside the other).
-            const turning = tile.turning as Turning;
+            const turning = tile.turning;
             const face = (
               <>
                 <span className="magic-tile__head">
