@@ -383,7 +383,7 @@ describe("the GM's line's words (pure)", () => {
 // Purpose (loop 9a, review fixes B on PR 1009; RC-10a): an item's hidden abilities are facts of their own (`ability:N`),
 // so the GM's line says each one once, as a fact, and never again as a hidden "Abilities" field.
 describe("an item's hidden abilities in the GM's line (RC-10a)", () => {
-  it.fails('says the hidden ability once, as a fact, not again as a hidden field', async () => {
+  it('says the hidden ability once, as a fact, not again as a hidden field', async () => {
     const ability = { name: 'Bolster courage', note: 'Casts Unmake fear', uses: { count: 1, per: 'day' } };
     world.tables.library_entries.push({
       id: 'entry-thornhilt',

@@ -20,7 +20,7 @@ export function pinnedItemPowersOf(powers: readonly LimitedAbility[], play: Pick
 }
 
 /** Why Use can't use it (hard rule 10): the blocked-action pop-up's line, with when the uses come back. */
-export function noUsesWords(power: Pick<LimitedAbility, 'name' | 'refill'>): string {
+function noUsesWords(power: Pick<LimitedAbility, 'name' | 'refill'>): string {
   const per = power.refill.trim();
   return `There are no uses of ${power.name} left. ${per ? `They come back each ${per}.` : 'Your GM says when they come back.'}`;
 }

@@ -30,8 +30,7 @@ import { LogView } from './LogView.tsx';
 import { PackScreen, type StoredPack } from './PackScreen.tsx';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
-import { loadCarriedItemIds } from '../modules/expedition/activityPlay.ts';
-import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts';
+import { loadCarriedLines, type HeldItem } from '../modules/characters/restLoad.ts';
 import { possessive } from '../modules/inventory/packView.ts';
 import { SceneTime } from './SceneTime.tsx';
 import { RetiredBanner } from './Retired.tsx';
@@ -333,6 +332,7 @@ export function PlayerScreen({
   // The lines the character carries, for their items' powers (RC-10, #988): the store's, else read here. A one-off still
   // waiting for the GM gives none.
   const [ownHeld, setOwnHeld] = useState<HeldItem[]>([]);
+  const [linesFailed, setLinesFailed] = useState(false);
   const held = useMemo(
     (): HeldItem[] =>
       storeLines === undefined ? ownHeld : (storeLines ?? []).flatMap((l) => (l.actorId === character.id && l.approval !== 'pending' ? [{ name: l.name, details: l.details }] : [])),
@@ -417,7 +417,7 @@ export function PlayerScreen({
       current = false;
     };
   }, [db, character.id, logVersion, playVersion, readAgain, onStore]);
-  const failed = !opened && (settingRead === 'failed' || playFailed);
+  const failed = !opened && (settingRead === 'failed' || playFailed || linesFailed);
   const opening = !opened && !failed && (settingRead === 'reading' || play === null || sheetPhase === 'opening' || !packRead);
   // Opened once every read is in: kept from then on (set while rendering, React's way to adjust state to what changed).
   if (!opened && !failed && !opening) setOpened(true);
@@ -429,21 +429,36 @@ export function PlayerScreen({
     forgetCampaignSetting(campaign.id);
     setSettingRead('reading');
     setPlayFailed(false);
+    setLinesFailed(false);
     setPackRead(false);
     setSheetPhase('opening');
     setReadAgain((n) => n + 1);
     if (onStore) storeRetry();
     if (onTab) tabRetry();
   };
+  // Off the store, one read of the lines gives both (review fixes B, nit 2). A failed read says so (cs-22): before the
+  // screen opens, as the other reads' error with Try again; once open, in a toast, keeping what was read before.
   useEffect(() => {
     if (onStore) return;
     let current = true;
-    void loadCarriedItemIds(db, character.id).then((found) => current && setCarried(found));
-    void loadHeldItems(db, [character.id]).then((found) => current && found && setOwnHeld(found.get(character.id) ?? []));
+    const failedRead = () => {
+      if (!current) return;
+      setLinesFailed(true);
+      if (opened) toastMove({ text: `Couldn't read what ${character.name} carries. Check your connection and try again.`, error: true });
+    };
+    void loadCarriedLines(db, character.id).then((found) => {
+      if (!current) return;
+      if (found === null) return failedRead();
+      setLinesFailed(false);
+      setCarried(found.ids);
+      setOwnHeld(found.held);
+    }, failedRead);
     return () => {
       current = false;
     };
-  }, [db, character.id, logVersion, onStore]);
+    // `opened` and the toast are read at the answer; a change of either is no reason to read again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, character.id, logVersion, onStore, readAgain]);
   // The armour and shields worn: AC is worked out from them (ruled 2026-10-29, B9); read again on the way back here.
   const worn = useWornGear(db, campaign.id, character.id, `${logVersion}:${tab}`, setting, storeLines);
   // A rule that sets every weapon's die (of-8): At hand names it after the damage ("d6 · All weapons d6").

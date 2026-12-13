@@ -24,7 +24,7 @@ function wrenCarries() {
 }
 
 describe('one read of what a character carries', () => {
-  it.fails('gives the pack items’ ids and the lines with their powers from one read', async () => {
+  it('gives the pack items’ ids and the lines with their powers from one read', async () => {
     const t = wrenCarries();
     const from = vi.spyOn(t.db, 'from');
     const found = await loadCarriedLines(t.db, t.wren);
@@ -34,7 +34,7 @@ describe('one read of what a character carries', () => {
     expect(found?.held[0]?.details.abilities).toHaveLength(1);
   });
 
-  it.fails('says a failed read is a failure (null), never an empty pack', async () => {
+  it('says a failed read is a failure (null), never an empty pack', async () => {
     const t = wrenCarries();
     t.world.failTable('inventory_lines', 'Failed to fetch');
     const failed = await loadCarriedLines(t.db, t.wren);

@@ -82,8 +82,16 @@ export interface CarriedLines {
 }
 
 /** One read of a character's lines that gives both answers; null if unreadable (cs-22). */
-export function loadCarriedLines(db: Db, actorId: string): Promise<CarriedLines | null> {
-  void db;
-  void actorId;
-  return Promise.resolve(null);
+export async function loadCarriedLines(db: Db, actorId: string): Promise<CarriedLines | null> {
+  const { data, error } = await db.from('inventory_lines').select('source_entry_id, name, item_data, approval').eq('actor_id', actorId);
+  if (error) return null;
+  const ids = new Set<string>();
+  const held: HeldItem[] = [];
+  for (const row of (data ?? []) as { source_entry_id: string | null; name: string | null; item_data: unknown; approval: string | null }[]) {
+    if (typeof row.source_entry_id === 'string') ids.add(row.source_entry_id);
+    if (row.approval === 'pending') continue;
+    const details = row.item_data && typeof row.item_data === 'object' && !Array.isArray(row.item_data) ? (row.item_data as Record<string, unknown>) : {};
+    held.push({ name: String(row.name ?? ''), details });
+  }
+  return { ids, held };
 }
