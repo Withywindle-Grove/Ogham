@@ -8,6 +8,10 @@
 // the performance loop, finding 4a): a pending migration stamped older than main's newest is applied out of order by
 // `db:push -- --include-all`; for each, every function, table, view or trigger it creates, replaces or alters that a
 // later-stamped migration on main also touches. An empty report means the out-of-order push changes no later work.
+// Then the shared report (retro of the keep pack gaps loop, finding 2): each function, table, view, trigger or policy
+// that two different pending migrations both create, replace, alter or drop, when no one branch holds both files.
+// Speed batch SB-3 replaced a function from main's copy after keep pack gaps' KG-2 had changed it on another branch;
+// loops:overlap compares files, so it missed it. The driver reads this before a migration brief. It never fails.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { withoutGitVariables } from './git-test-env.mjs';
@@ -136,6 +140,42 @@ export function overlaps(pending, { cwd = process.cwd() } = {}) {
   return found;
 }
 
+/** The kinds the shared report reads: grants are left out, as every new function has them. */
+const SHARED_KINDS = /^(function|table|view|trigger|policy) /;
+
+/**
+ * The shared report: each object that two different pending migration files both touch, where no one branch holds
+ * both files (one branch's files are one line of work, in its own order). Returns [{ object, first, second }] sorted
+ * by object, each side { file, branches } with the older file first.
+ */
+export function sharedObjects(pending, { cwd = process.cwd() } = {}) {
+  const files = new Map();
+  for (const { file, branch } of pending) {
+    if (!files.has(file)) files.set(file, { file, branches: [] });
+    files.get(file).branches.push(branch);
+  }
+  const byObject = new Map();
+  for (const entry of files.values()) {
+    const sql = sqlOn(`refs/remotes/origin/${entry.branches[0]}`, entry.file, cwd);
+    for (const object of objectsTouched(sql).filter((name) => SHARED_KINDS.test(name))) {
+      if (!byObject.has(object)) byObject.set(object, []);
+      byObject.get(object).push(entry);
+    }
+  }
+  const found = [];
+  for (const [object, entries] of [...byObject].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const sorted = entries.sort((a, b) => compareTimestamps(timestampOf(a.file), timestampOf(b.file)) || (a.file < b.file ? -1 : 1));
+    for (let i = 0; i < sorted.length; i++) {
+      for (let j = i + 1; j < sorted.length; j++) {
+        const [first, second] = [sorted[i], sorted[j]];
+        if (first.branches.some((branch) => second.branches.includes(branch))) continue;
+        found.push({ object, first, second });
+      }
+    }
+  }
+  return found;
+}
+
 /** Reads the arguments: an optional --before <value>. Returns { before } or { error }. */
 export function parseArgs(argv) {
   if (argv.length === 0) return {};
@@ -147,6 +187,8 @@ export function parseArgs(argv) {
 export const OVERLAP = "Overlap: a pending migration older than main's newest touches what a later migration on main touches.";
 export const NO_OVERLAP = "Overlap: none. No pending migration older than main's newest touches what a later migration on main touches.";
 export const NOTHING_PENDING = 'No migration on a remote branch that origin/main lacks';
+export const SHARED = 'Shared: two pending migrations on different branches touch the same object; the later push runs over the earlier one.';
+export const NO_SHARED = 'Shared: none. No two pending migrations on different branches touch the same object.';
 
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
@@ -165,11 +207,21 @@ export function run(argv, { cwd = process.cwd(), log = console.log, error = cons
   log('');
   if (overlap.length === 0) {
     log(NO_OVERLAP);
+  } else {
+    log(OVERLAP);
+    log('Pushing it with --include-all applies it after that later one. Read each pair before the push:');
+    for (const { file, branch, object, later } of overlap) log(`${file}  ${branch}  ${object}  later on main: ${later}`);
+  }
+  const shared = sharedObjects(pending, { cwd });
+  log('');
+  if (shared.length === 0) {
+    log(NO_SHARED);
     return 0;
   }
-  log(OVERLAP);
-  log('Pushing it with --include-all applies it after that later one. Read each pair before the push:');
-  for (const { file, branch, object, later } of overlap) log(`${file}  ${branch}  ${object}  later on main: ${later}`);
+  log(SHARED);
+  log('Read each pair before the later migration is briefed or pushed: it must carry the earlier one\'s change.');
+  const side = ({ file, branches }) => `${file} (${branches.join(', ')})`;
+  for (const { object, first, second } of shared) log(`  ${object}: ${side(first)} and ${side(second)}`);
   return 0;
 }
 

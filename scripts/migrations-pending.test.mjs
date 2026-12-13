@@ -6,13 +6,15 @@
 // - It reads only refs/remotes/origin: a local branch's migration is not listed.
 // - Inside a git hook (GIT_DIR and GIT_INDEX_FILE exported), it still reads the repository at cwd, not the hook's.
 // - A pending migration older than main's newest is reported with each object it shares with a later migration on main.
+// - Two pending migrations on different branches that touch the same function are reported as a pair, with their
+//   branches; two files that one branch holds both are not, and grants alone make no pair (keep pack gaps retro, 2).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { objectsTouched, parseArgs, pendingMigrations, run, timestampOf } from './migrations-pending.mjs';
+import { NO_SHARED, objectsTouched, parseArgs, pendingMigrations, run, SHARED, timestampOf } from './migrations-pending.mjs';
 
 const env = withoutGitVariables(process.env, {
   GIT_AUTHOR_NAME: 'Test',
@@ -101,11 +103,12 @@ describe('pendingMigrations', () => {
 });
 
 describe('run', () => {
-  it('prints "<file>  <branch>" lines, then an empty overlap report, and exits 0', () => {
+  it('prints "<file>  <branch>" lines, then an empty overlap report and an empty shared report, and exits 0', () => {
     const lines = [];
     expect(run(['--before', '20261115000000'], { cwd: repo, log: (l) => lines.push(l) })).toBe(0);
     expect(lines[0]).toBe('20261110000000_mossy_tower.sql  mossy-tower');
-    expect(lines.at(-1)).toMatch(/^Overlap: none\./);
+    expect(lines).toContainEqual(expect.stringMatching(/^Overlap: none\./));
+    expect(lines.at(-1)).toBe(NO_SHARED);
   });
 
   it('says so when nothing is pending', () => {
@@ -188,6 +191,60 @@ describe('the overlap report', () => {
     // The table it alters was created earlier on main, and nothing later touches it: no line for it.
     expect(lines.join('\n')).not.toContain('table public.lanterns');
     expect(lines.join('\n')).not.toContain('ignored_in_a_comment');
+  });
+});
+
+// Retro of the keep pack gaps loop, finding 2: two loops replaced the same function in different migration files, and
+// the later push ran over the earlier one. The shared report names each such pair across pending branches.
+describe('the shared report', () => {
+  let shared;
+  function inShared(...args) {
+    return execFileSync('git', args, { cwd: shared, env, encoding: 'utf8' });
+  }
+  function write(name, sql) {
+    mkdirSync(path.join(shared, 'supabase/migrations'), { recursive: true });
+    writeFileSync(path.join(shared, 'supabase/migrations', name), sql);
+    inShared('add', '.');
+    inShared('commit', '-q', '-m', `add ${name}`);
+  }
+  const replaceLibrary = (n) =>
+    `create or replace function private.lantern_library(x int) returns int as $$ select x + ${n} $$ language sql;\ngrant execute on function private.lantern_library(int) to authenticated;\n`;
+
+  beforeAll(() => {
+    shared = mkdtempSync(path.join(tmpdir(), 'migrations-shared-'));
+    inShared('init', '-q', '-b', 'main');
+    write('20261101000000_start.sql', replaceLibrary(0));
+    inShared('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    // One loop's integration branch, and its ticket branch that holds the same file and a later fix to it.
+    inShared('checkout', '-q', '-b', 'keep-loop');
+    write('20261110000000_keep_secrets.sql', replaceLibrary(1));
+    inShared('update-ref', 'refs/remotes/origin/keep-loop', 'HEAD');
+    inShared('checkout', '-q', '-b', 'keep-fix');
+    write('20261112000000_keep_fix.sql', replaceLibrary(2));
+    inShared('update-ref', 'refs/remotes/origin/keep-fix', 'HEAD');
+    // Another loop that replaces the same function from main's copy, and grants on it again.
+    inShared('checkout', '-q', 'main');
+    inShared('checkout', '-q', '-b', 'speed-loop');
+    write('20261111000000_speed_library.sql', replaceLibrary(3));
+    write('20261111100000_speed_grants.sql', 'grant execute on function private.lantern_library(int) to anon;\n');
+    inShared('update-ref', 'refs/remotes/origin/speed-loop', 'HEAD');
+    inShared('checkout', '-q', 'main');
+  });
+
+  afterAll(() => {
+    if (shared) rmSync(shared, { recursive: true, force: true });
+  });
+
+  it("lists each pair of files on different branches that touch one function, not one branch's own files", () => {
+    const lines = [];
+    expect(run([], { cwd: shared, log: (l) => lines.push(l) })).toBe(0);
+    const pairs = lines.slice(lines.indexOf(SHARED) + 2);
+    expect(pairs).toEqual([
+      '  function private.lantern_library: 20261110000000_keep_secrets.sql (keep-fix, keep-loop) and 20261111000000_speed_library.sql (speed-loop)',
+      '  function private.lantern_library: 20261111000000_speed_library.sql (speed-loop) and 20261112000000_keep_fix.sql (keep-fix)',
+    ]);
+    // The grants-only migration makes no pair: every new function has grants.
+    expect(pairs.join('\n')).not.toContain('speed_grants');
   });
 });
 

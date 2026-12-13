@@ -113,7 +113,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Install: `npm install`
 - Run locally: `npm run dev` then open the URL it prints
 - Full check (before every commit): `npm run check` (type check, lint, tests, build; see `docs/testing.md`)
-- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, frame marks on changed mockup pages, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
+- Quick check (a few minutes, before queueing for the full one): `npm run check:quick` (type check, migration stamp order, realtime-table check, one-argument btrim check, frame marks on changed mockup pages, lint on the changed files, related tests within a 150 s budget; see `docs/testing.md`, The quick check)
 - Tests: `npm test`
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`
@@ -146,4 +146,3 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - A test that runs git must strip every `GIT_*` variable from its env (`withoutGitVariables`, `scripts/git-test-env.mjs`): inside a commit hook they aim its throwaway repository at the real one.
 - Rules tried in order each need a test where a rule and the next one give different answers, or the order is untested (flagged twice: #1249).
 - A pop-up opened from inside a sheet keeps its own form: wrap it in `SheetScope.Provider value={false}`, and add a layout check (flagged twice: #864, #877).
-- In SQL, a bare `btrim()` removes spaces only, but the app's `.trim()` also removes tab, newline, carriage return, no-break space and the other Unicode blanks (25 in all); SQL that compares ids or names with app input must trim that whole set (copy the list in `supabase/migrations/20261203210000_rules_rename_470_trimmed.sql`). Flagged twice: #481 (no trim at all), #1062 (bare `btrim`).
