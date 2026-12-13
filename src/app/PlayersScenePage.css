@@ -143,17 +143,60 @@
 /* Activities (P6; 01-08, PL1, PL5): the buttons in a row that wraps, the 8 px gap between them; each the book mark
    beside its name, the height of the screen's other large buttons. A long name wraps inside its button between words,
    never past the card's edge, the mark keeping its size. */
-.players-activities {
+/* The Activities tile's head (SC5; 81-1): the heading, then the bare open book (no box, no fill; 44 px target). */
+.players-activities__head {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-1);
   min-width: 0;
+}
+
+.players-activities__head > .players-page__heading {
+  margin: 0;
+}
+
+.players-activities__book {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.players-activities__book:active {
+  background: var(--tint);
+}
+
+.players-activities {
+  min-width: 0;
+}
+
+/* The common activities' pop-up (81-5): a group's name over its rows, as the pop-up's own small line over its title. */
+.players-common__group + .players-common__group {
+  margin-block-start: var(--space-4);
+}
+
+.players-common__group-name {
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 .players-activities__button {
   max-inline-size: 100%;
-  /* Wrapped, the words keep the air a one-line button has above and below them (as a rule's words button). */
-  padding-block: calc((var(--tap-step) - 2 * var(--line-control) - var(--text-20) * var(--line-heading)) / 2);
+  /* The small size (81-1): wrapped, the words keep the air a one-line button has above and below them. */
+  padding-block: calc((var(--tap) - 2 * var(--line-control) - var(--text-16) * var(--line-heading)) / 2);
   overflow-wrap: anywhere;
   text-align: start;
 }

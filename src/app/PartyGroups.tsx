@@ -702,8 +702,15 @@ export function PartyGroups({
   const moveOnOf = (n: number, here: string | null) => (
     <PlayersMoveOn db={db} user={user} campaignId={campaign.id} read={ways} group={n} here={here} caller={moveOnCaller} viewing={readAs !== undefined} lineAbove={errorLine} />
   );
+  // A group's place's own activities, then its Area's (SC4, SC5; #915): from the card's read, once something of the
+  // place is shown and the read is of the place the group stands at now (matched by the place's id), else none.
+  const ownActivitiesOf = (n: number | undefined) => {
+    const here = n === undefined ? undefined : scene.get(n);
+    const read = n === undefined ? undefined : areaCards.cards.get(n);
+    return here && placeLineShows(here) && read && read.here.placeId === here.placeId ? read.activities : [];
+  };
   // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a dungeon mode only, for each of
-  // the player's characters in play; the place's own activities wait for the scene loop's reader (none here yet).
+  // the player's characters in play; then the place's own activities and its Area's (as the Activities tile lists them).
   const turnParty = !gm && tripMode?.forArea === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
   const turnActions =
     turnParty && turnParty.actors.length > 0 ? (
@@ -715,7 +722,7 @@ export function PartyGroups({
         actors={turnParty.actors}
         party={turnParty.party}
         setting={readPlayerActions(setting?.rulesSets ?? [])}
-        placeActivities={[]}
+        placeActivities={ownActivitiesOf(shown[0])}
         step={stepNowOf(tripMode, expedition, now, units)}
         placeName={(placeId) => [...scene.values()].find((p) => p?.placeId === placeId && placeLineShows(p))?.name ?? null}
       />
@@ -779,10 +786,10 @@ export function PartyGroups({
               </PlayersSceneCard>
             ) : null,
           )}
-          {/* Activities (P6; mc-45a; 01-08) under the place's card, once only: they are the setting's, not a group's.
-              Before anything of the place is shown too (d5-18, 2026-11-20), so the card never blinks away at a new
-              Location. */}
-          <PlayersActivities activities={activitiesWithRules(setting?.rulesSets ?? [])} />
+          {/* The Activities tile (SC5; 81-1) under the place's card, once only: the book is the setting's, so it stands
+              before anything of the place is shown too (d5-18, 2026-11-20) and never blinks away at a new Location; the
+              buttons are the first card's place's own, then its Area's (#915). */}
+          <PlayersActivities common={activitiesWithRules(setting?.rulesSets ?? [])} own={ownActivitiesOf(shown[0])} />
         </>
       }
       right={
