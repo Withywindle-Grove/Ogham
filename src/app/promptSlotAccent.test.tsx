@@ -24,7 +24,7 @@ const MoveOn = PlayersMoveOn as unknown as (props: Record<string, unknown>) => R
 
 describe('the prompt slot’s accent (finding 2)', () => {
   // Purpose: a prompt with an accent button makes the slot say so; with none it says not; the change is told again.
-  it.fails('says whether a prompt holds the accent', async () => {
+  it('says whether a prompt holds the accent', async () => {
     const onAccent = vi.fn();
     const { rerender } = render(
       <Slot onAccent={onAccent} settleMs={0}>
@@ -62,7 +62,7 @@ describe('the players’ Move on (finding 2)', () => {
   };
 
   // Purpose: Move on is the accent unless told another part holds it; then it is plain.
-  it.fails('is plain when another part holds the accent', () => {
+  it('is plain when another part holds the accent', () => {
     const { rerender } = render(
       <ToastHost>
         <MoveOn {...props} />

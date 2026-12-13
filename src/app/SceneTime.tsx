@@ -285,6 +285,9 @@ export function SceneTime({
   // End's toast (6 s, with Undo): taken down when downtime starts, so its Undo can't un-end an expedition mid-downtime.
   const endToast = useRef<number | null>(null);
   const [ownScene, setScene] = useState<SceneState | null | 'error'>(null);
+  // The players' prompt slot holds an accent (one accent a screen; review of PR 1056, finding 2): the page's Move on
+  // goes plain while it does.
+  const [slotAccent, setSlotAccent] = useState(false);
   // On the store: its scene; while its first read is out, loading; refused, or no answer with nothing read, the error.
   const scene: SceneState | null | 'error' = !onStore ? ownScene : storeTime ? storeTime.scene : fromStore.status === 'refused' || fromStore.failed || fromStore.value ? 'error' : null;
   // st-11: how many scene reads had begun, and which of them the shown `scene` is (for the band's hold below).
@@ -3035,6 +3038,7 @@ export function SceneTime({
         onOpen: openFact,
         claim: setFactsInPage,
         restDue,
+        slotAccent,
       }
     : null;
   const playersBand = (
@@ -3100,7 +3104,7 @@ export function SceneTime({
                   (SC-g6-4): the rest prompt, the screen's other prompts (a request, a message, No light), the weather;
                   what is there when the screen opens keeps that order. The calls to adventure come last, always (p7-9); a
                   find card takes their one place, one of the two at a time (K18d, p45-23). */}
-              <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} find={findCard} />}>
+              <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} find={findCard} />} onAccent={setSlotAccent}>
                 {restViews.map((flow) => (
                   <RestPrompt
                     key={`rest-${flow.group}`}

@@ -700,7 +700,19 @@ export function PartyGroups({
   const callerRow = marchers.find((m) => m.id === callerId);
   const moveOnCaller = callerRow ? { id: callerRow.id, name: callerRow.name, ownerUserId: callerRow.ownerUserId } : null;
   const moveOnOf = (n: number, here: string | null) => (
-    <PlayersMoveOn db={db} user={user} campaignId={campaign.id} read={ways} group={n} here={here} caller={moveOnCaller} viewing={readAs !== undefined} lineAbove={errorLine} />
+    <PlayersMoveOn
+      db={db}
+      user={user}
+      campaignId={campaign.id}
+      read={ways}
+      group={n}
+      here={here}
+      caller={moveOnCaller}
+      viewing={readAs !== undefined}
+      lineAbove={errorLine}
+      // One accent a screen (review of PR 1056, finding 2): plain while the prompt slot holds one, and on any card but the first.
+      accent={pageFacts?.slotAccent !== true && n === shown[0]}
+    />
   );
   // A group's place's own activities, then its Area's (SC4, SC5; #915): from the card's read, once something of the
   // place is shown and the read is of the place the group stands at now (matched by the place's id), else none.

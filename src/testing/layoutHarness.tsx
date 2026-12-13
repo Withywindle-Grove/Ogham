@@ -2635,10 +2635,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (new URLSearchParams(window.location.search).get('lights') === 'rule') {
     await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
-  // &caller=1 (sl-1, #914): Wren, Sam's, is the caller, so a player's Move on sends the ask.
-  if (new URLSearchParams(window.location.search).get('caller') === '1') {
+  // &caller=1 (sl-1, #914): Wren, Sam's, is the caller, so a player's Move on sends the ask; &caller=other: Ash is, so
+  // Sam's tap names the caller (81-3 B; review of PR 1056, finding 4).
+  const callerFlag = new URLSearchParams(window.location.search).get('caller');
+  if (callerFlag === '1' || callerFlag === 'other') {
     const row = world.tables.campaigns.find((c) => c.id === campaign)!;
-    row.settings = { ...((row.settings as Record<string, unknown> | null) ?? {}), caller: wren };
+    row.settings = { ...((row.settings as Record<string, unknown> | null) ?? {}), caller: callerFlag === 'other' ? ash : wren };
   }
   // &party=five (S12, the marching order as circles): five in the party, in two ranks; Ash's statuses as above, Tam
   // Exhausted ×2, Pell's hit points not set (— of 9), and Wren the caller (the campaign's settings, clr-1).
