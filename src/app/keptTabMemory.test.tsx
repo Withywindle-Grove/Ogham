@@ -12,7 +12,8 @@
 //      "is now" when he comes back to the Pack, though the Pack shows its old pack until its read lands, as when a tab
 //      change unmounted the Pack; a change made on the Pack still says so (the review of PR 906's second fix round,
 //      finding 1).
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -47,7 +48,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const tabButton = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 300)));
 
 /** A waiting change of `actorId`'s Max HP, asked by `requester`; returns the toast's words once the GM approves it. */
@@ -73,11 +73,11 @@ async function approve(back: string) {
 
 /** Pack, then Player again; `between` runs while the Pack shows. */
 async function awayAndBack(user: ReturnType<typeof userEvent.setup>, between: () => Promise<void> = async () => undefined) {
-  await user.click(tabButton(/^Pack\b/));
+  await openTab(user, /^Pack\b/);
   await settle();
   await between();
   await settle();
-  await user.click(tabButton(/^Player\b/));
+  await openTab(user, /^Player\b/);
   await settle();
   await settle();
 }
@@ -98,9 +98,9 @@ describe("the GM's own character, in his view (off the store)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'View Ash’s sheet' }));
-    await screen.findByRole('navigation', { name: 'Main' });
+    await screen.findByRole('region', { name: 'Vitals' });
     await settle();
     return user;
   }
@@ -153,18 +153,18 @@ describe("the GM's own character's Pack, in his view (off the store)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
-    await screen.findByRole('navigation', { name: 'Main' });
+    await screen.findByRole('region', { name: 'Vitals' });
     await settle();
     // The Pack drawn once, with its tier; then the Player tab, where the load grows.
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await settle();
-    await user.click(tabButton(/^Player\b/));
+    await openTab(user, /^Player\b/);
     await settle();
     await loadUp(brannoch, 'line-stones-1', 600);
     await settle();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await settle();
     await settle();
     expect(screen.queryByText(new RegExp(`${P1_CHARACTER} is now`))).toBeNull();

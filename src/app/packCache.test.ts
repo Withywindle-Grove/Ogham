@@ -15,7 +15,9 @@ import { memoryPackStore, type MemoryPackStore } from '../testing/memoryPackStor
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries, loadCampaignSetting } from './campaignSetting.ts';
-import { CACHE_FORMAT, CAMPAIGNS_KEPT, claimDevice, deviceOwner, keepOnlyCampaigns, releaseDevice, storeCampaign, storeSettled, usePackStore } from './packCache.ts';
+import { CACHE_FORMAT, CAMPAIGNS_KEPT, claimDevice, deviceCopy, deviceOwner, keepOnlyCampaigns, releaseDevice, storeCampaign, storeSettled, useCopyStore, usePackStore } from './packCache.ts';
+import type { CopiedSlice } from '../core/storeCopy.ts';
+import { memoryStoreCopy, type MemoryStoreCopy } from '../testing/memoryStoreCopy.ts';
 import { CampaignRules } from './RulesBrowser.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -166,8 +168,10 @@ describe('condition 1: one person’s copies, exactly as sent', () => {
     const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readdirSync: (p: string, o: { recursive: true }) => string[]; readFileSync: (p: string, e: 'utf8') => string };
     const files = fs.readdirSync('src', { recursive: true }).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f));
     const using = (pattern: RegExp) => files.filter((f) => pattern.test(fs.readFileSync(`src/${f}`, 'utf8'))).map((f) => f.replace(/\\/g, '/'));
-    expect(using(/from 'dexie'/)).toEqual(['app/packCacheDexie.ts']);
+    // The device copy's own Dexie file (DC2) is the one other, reached only through this module too.
+    expect(using(/from 'dexie'/).sort()).toEqual(['app/packCacheDexie.ts', 'app/storeCopyDexie.ts']);
     expect(using(/packCacheDexie\.ts'/)).toEqual(['app/packCache.ts']);
+    expect(using(/storeCopyDexie\.ts'/)).toEqual(['app/packCache.ts']);
     expect(using(/\b(storePack|storeCampaign|storeCampaignExtras)\(/).sort()).toEqual(['app/campaignSetting.ts', 'app/packCache.ts']);
     expect(using(/\.(putPack|putCampaign)\(/)).toEqual(['app/packCache.ts']);
   });
@@ -255,6 +259,69 @@ describe('condition 2: the copy drops when the packs change, the person changes,
     const kept = [...store.state.campaigns.keys()].sort();
     expect(kept.length).toBe(CAMPAIGNS_KEPT);
     expect(kept).not.toContain(`${gm}|campaign-0`);
+  });
+});
+
+describe('the campaign store’s device copy shares the owner rule (DC2, #886)', () => {
+  let copy: MemoryStoreCopy;
+  const slice = (userId: string, campaign = campaignId, savedAt = '2026-12-01T20:00:00.000Z'): CopiedSlice => ({ userId, campaignId: campaign, slice: 'scene_for_players', value: { place: 'the jetty' }, tick: 3, savedAt });
+  beforeEach(() => {
+    copy = memoryStoreCopy();
+    useCopyStore(copy);
+  });
+  afterEach(() => useCopyStore(null));
+
+  it('is read and written only for the person the device belongs to', async () => {
+    // Purpose: hard rule 5: one person's copy is never served to another, nor stored for someone not signed in here.
+    await claimDevice(gm);
+    await deviceCopy.write(slice(gm));
+    await deviceCopy.write(slice(player));
+    expect([...copy.records.values()].map((r) => r.userId)).toEqual([gm]);
+    expect(await deviceCopy.read(gm, campaignId)).toHaveLength(1);
+    expect(await deviceCopy.read(player, campaignId)).toEqual([]);
+  });
+
+  it('another person signing in deletes the copy before anything shows; the same person keeps it', async () => {
+    // Purpose: a GM's copy, with its hidden fields, never reaches a player on the GM's tablet.
+    await claimDevice(gm);
+    await deviceCopy.write(slice(gm));
+    await claimDevice(gm);
+    expect(copy.records.size).toBe(1);
+    await claimDevice(player);
+    expect(copy.records.size).toBe(0);
+    expect(await deviceCopy.read(gm, campaignId)).toEqual([]);
+  });
+
+  it('sign-out deletes the copy', async () => {
+    // Purpose: releaseDevice clears both copies, so nothing shows to whoever signs in next.
+    await claimDevice(gm);
+    await deviceCopy.write(slice(gm));
+    await releaseDevice();
+    expect(copy.records.size).toBe(0);
+  });
+
+  it('a campaign no longer listed loses its copy; beyond the most recent ones, the oldest goes', async () => {
+    // Purpose: the copy keeps what the pack cache keeps: listed campaigns, CAMPAIGNS_KEPT of them at most.
+    await claimDevice(gm);
+    await deviceCopy.write(slice(gm, 'gone-campaign'));
+    await deviceCopy.write(slice(gm));
+    await keepOnlyCampaigns(gm, [campaignId]);
+    expect([...copy.records.values()].map((r) => r.campaignId)).toEqual([campaignId]);
+    for (let i = 0; i <= CAMPAIGNS_KEPT; i += 1) await deviceCopy.write(slice(gm, `later-${i}`, `2026-12-0${i + 2}T00:00:00.000Z`));
+    const kept = new Set([...copy.records.values()].map((r) => r.campaignId));
+    expect(kept.size).toBe(CAMPAIGNS_KEPT);
+    expect(kept.has(campaignId)).toBe(false);
+    expect(kept.has('later-0')).toBe(false);
+  });
+
+  it('a broken copy changes nothing else: the owner is still claimed and the setting rules still load', async () => {
+    // Purpose: any failure of the copy leaves the app as before the copy.
+    copy.broken = true;
+    await claimDevice(gm);
+    expect(await deviceOwner()).toBe(gm);
+    expect(await deviceCopy.read(gm, campaignId)).toEqual([]);
+    const rows = await load();
+    expect(rows?.entries.length).toBe(2);
   });
 });
 

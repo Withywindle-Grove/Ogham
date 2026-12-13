@@ -255,6 +255,15 @@
   margin-block-start: 0;
 }
 
+/* In a narrow rank (a 1024 px tablet's right column, three ranks a row) a long run of pips wraps inside the rank, from
+   the start, never past the card's edge. */
+.marching--across .hp-bar--small {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: calc(var(--space-1) / 2);
+  max-inline-size: 100%;
+}
+
 @media (max-width: 599px) {
   .marching--across .sortable__row {
     flex-basis: 5rem;

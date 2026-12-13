@@ -51,7 +51,8 @@
 //               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
 //               `none` nothing yet; with &coin=1 (K21b), `coin` 240 herons alone (FD4),
 //               `cap` 3 crowns and 999,999,969 herons in one send, her herons at their cap (FD4b B), `hoard` 240
-//               herons, two moon opals, four boat hooks and a hooded lantern in one send (FD5b). The page then offers
+//               herons, two moon opals, four boat hooks and a hooded lantern in one send (FD5b); `bundle` a hoard row
+//               of one bundle of ten arrows, sent by the hoard's own rows (KG-6, P-7: "Arrow ×10"). The page then offers
 //               `window.__findArrives(name)`, `window.__stashArrives(name, qty)` (K18e: the GM's send to the party
 //               stash, told by a toast) and
 //               `window.__gmUndoesFind()`, the GM's send and its Undo while the page is open
@@ -885,7 +886,17 @@ if (findsFlag) {
     hoard: { things: [{ name: 'Moon opals', qty: 2 }, { name: 'Boat hooks', qty: 4 }, { name: 'Hooded lantern', qty: 1 }], coins: { heron: 240 } },
   };
   const coinSend = coinSends[findsFlag];
-  if (coinSend) {
+  if (findsFlag === 'bundle') {
+    // KG-6 (P-7): a hoard row of one bundle of the setting's arrows, ten to a bundle, through the hoard's own rows and send.
+    const { hoardRows } = await import('../modules/expedition/hoard.ts');
+    const { sendOf } = await import('../modules/expedition/findSend.ts');
+    world.tables.library_entries.push({ id: 'entry-reed-arrow', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'reed-arrow', name: 'Arrow', data: { id: 'reed-arrow', name: 'Arrow', category: 'gear', bundle: 10 } });
+    const quiver = { text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 1 };
+    const hoard = hoardRows({ kind: 'treasure', text: quiver.text }, { treasure: [quiver] }, [], new Set(['reed-arrow']), new Map([['reed-arrow', 10]]));
+    world.signInAs(gm);
+    const done = await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: wren, placeId: 'place-drowned-shrine', ...sendOf(hoard.rows, new Map([['reed-arrow', 'entry-reed-arrow']])) });
+    if (done.ok) sent.push(done.value.eventId);
+  } else if (coinSend) {
     world.signInAs(gm);
     const done = await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: wren, placeId: 'place-drowned-shrine', ...coinSend, rows: [] });
     if (done.ok) sent.push(done.value.eventId);
@@ -1086,18 +1097,26 @@ world.tables.library_entries.push(
 world.tables.campaign_packs.push({ id: 'campaign-pack-causeway', campaign_id: causeway, pack_id: 'pack-causeway', option_choices: {}, overrides: {}, priority: 1 });
 world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1200;
 // &torch=1 (FX2-4, fx2-9; page 72, frames 72-A1, A3, P1): three reed torches in Bram's pack, so "No light" has its one
-// action and the notices box reads "No light · Light a torch" and lights one in one tap. Invented.
-if (new URLSearchParams(window.location.search).get('torch') === '1') {
+// action and the notices box reads "No light · Light a torch" and lights one in one tap. Invented. &torch=long: the
+// same light with a long name, so the head's one-tap strip wraps (mpd-8). &crowd=1: five statuses on Bram, two
+// long-named, so the head shows rings beside the strip (mpd-8; review of PR 1182, finding 2).
+const torchFlag = new URLSearchParams(window.location.search).get('torch');
+if (torchFlag === '1' || torchFlag === 'long') {
+  const torchName = torchFlag === 'long' ? "Sluice-keeper's tarred reed torch" : 'Torch';
   world.tables.library_entries.push({
     id: 'entry-causeway-torch',
     pack_id: 'pack-causeway',
     kind: 'lightType',
     pack_entry_id: 'torch',
-    name: 'Torch',
-    data: { id: 'torch', name: 'Torch', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
+    name: torchName,
+    data: { id: 'torch', name: torchName, duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
   });
   line('line-causeway-torches', bram, 'Reed torches', { category: 'light', qty: 3, stack: 10, item_data: { lightTypeId: 'torch' } });
   Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-causeway-torches')!, { campaign_id: causeway });
+}
+if (new URLSearchParams(window.location.search).get('crowd') === '1') {
+  const names = ['Weary', 'Soaked through by the sluice-gate spray', 'Chilled', 'Heartened by the long causeway song', 'Watchful'];
+  names.forEach((name, i) => status(`status-bram-${i}`, { campaign_id: causeway, actor_id: bram, name }));
 }
 /**
  * A session under way in a campaign whose expedition is running (plan dec-9-the-whole-scene S9: with no session the
@@ -2173,6 +2192,9 @@ if (p1Page && p1Head) {
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
+//   &dropped=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
+//              fail, as on a dropped link, so the page says "Couldn’t load …" with Try again where each would show.
+//              (Not `&unread=1`: that is #844's, the hidden part never kept; gmHiddenFacts.spec.ts uses it on this page.)
 //   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
 //               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
@@ -2186,6 +2208,8 @@ if (p1Page && p1Head) {
 //                ?as=player, HM4: Wren's Pack and the item's sheet read "Lantern of the Drowned").
 //   &sf8=1|sent  with wreck (sf-8, page 44, TR1 and TR2): also a Bronze ring, one thing with its own words, and a
 //                Crate of lamp oil ×8, a count; `sent`: the ring sent to Wren (TR1's sent piece).
+//   &kg6=bundle  with wreck (KG-6, P-7): also a Quiver, a hoard of one row: one bundle of the pack's arrows, ten to a
+//                bundle (its Give… opens the count sheet, as the row sends ten pieces).
 //   &fx2=messy   with wreck (fixes loop FX2, #656; page 67): also a hoard with a 44-letter name beside its Give…, of
 //                iron nails ×999.
 //   &carries=1|sent|all|before|messy|before-messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
@@ -2420,6 +2444,15 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const wreckData = spots[1] as unknown as { hoards: unknown[]; treasure: unknown[] };
       wreckData.hoards.push({ name: 'Bronze ring', text: 'A plain band of old bronze, on a hook by the cabin door.' }, { name: 'Crate', text: 'Eight flasks of lamp oil, dry.' });
       wreckData.treasure.push({ text: 'Bronze ring', hoard: 'Bronze ring' }, { text: 'Lamp oil', qty: 8, hoard: 'Crate' });
+    }
+    // &kg6=bundle (KG-6, P-7; review of PR 1062, Important 4): a Quiver hoard of one row, one bundle of the pack's
+    // arrows, ten to a bundle. A single bundled row sends ten pieces, so its Give… opens the count sheet, not "One
+    // thing". Invented.
+    if (new URLSearchParams(window.location.search).get('kg6') === 'bundle') {
+      const wreckData = spots[1] as unknown as { hoards: unknown[]; treasure: unknown[] };
+      wreckData.hoards.push({ name: 'Quiver', text: 'A quiver of reed arrows, dry under an oilskin.' });
+      wreckData.treasure.push({ text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 1, hoard: 'Quiver' });
+      world.tables.library_entries.push({ id: 'entry-reed-arrow', pack_id: 'pack-reed', kind: 'item', pack_entry_id: 'reed-arrow', name: 'Arrow', data: { id: 'reed-arrow', name: 'Arrow', category: 'gear', bundle: 10 } });
     }
     // &fx2=messy (fixes loop FX2, #656; page 67, 67-11 B's overflow): a hoard whose name is 44 letters long beside its
     // Give…, of iron nails ×999. Invented.
@@ -3063,6 +3096,27 @@ if (new URLSearchParams(window.location.search).get('importFails') === '1') {
     name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
+// &dropped=1 with ?placePage=spots|spot (#969): the place page's reads of the pack's lines (their `identity`), tables and
+// stat blocks fail as a dropped link does; every other read of the entries answers.
+if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchParams(window.location.search).get('dropped') === '1') {
+  type Chain = { select: (columns?: string) => Chain; in: (column: string, values: unknown[]) => Chain; failing: (error: { message: string }) => Chain };
+  const realFrom = world.db.from.bind(world.db) as unknown as (table: string) => Chain;
+  const failed = { message: 'Failed to fetch' };
+  (world.db as unknown as { from: unknown }).from = (table: string) => {
+    const query = realFrom(table);
+    if (table !== 'library_entries') return query;
+    const select = query.select.bind(query);
+    query.select = (columns?: string) => {
+      const chain = select(columns);
+      if (columns?.includes('f_identity')) return chain.failing(failed);
+      const within = chain.in.bind(chain);
+      chain.in = (column: string, values: unknown[]) => (column === 'kind' && (values.includes('table') || values.includes('statBlock')) ? within(column, values).failing(failed) : within(column, values));
+      return chain;
+    };
+    return query;
+  };
+}
+
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
 if (as && people[as]) world.signInAs(people[as]);
@@ -3306,10 +3360,15 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
 //                  (a `focus` event): the store reads again at once. Only with the flag (`&reads=live` for none at first).
+//                  `window.harnessRelease()` lets the reads held so far answer as the database (page 80, DC2).
+//   &gone=<id>     that inventory line is not in the world (DC2, #886; page 80-A3): taken back since this device's copy
+//                  was made. A check loads the page once without it, so the copy holds it, then again with it.
 //   &taps=…        the taps shown at once (page 71, perf P7b; DC4, DC7): their writes (hit points' update of `actors`,
 //                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
+//   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
+//                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
@@ -3351,25 +3410,48 @@ function tapsAnswered(db: typeof world.db, first: string) {
   };
 }
 
+/** `&actors=live` (above): reads of `actors` fail while `window.harnessActors` is `fail`, from the moment it is set. */
+function actorsFail(db: typeof world.db) {
+  const w = window as unknown as { harnessActors?: string };
+  type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
+  const from = db.from.bind(db) as unknown as (table: string) => Query;
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    if (table !== 'actors') return query;
+    // The builder returns itself from each step (`eq`, `maybeSingle`), so its `then` is the one awaited.
+    const answer = query.then.bind(query);
+    query.then = (done, fail) => (w.harnessActors === 'fail' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }).then(done, fail) : answer(done, fail));
+    return query;
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
   const slow = params.get('slow') === '1';
   const reads = params.get('reads');
+  const gone = world.tables.inventory_lines.findIndex((l) => l.id === params.get('gone'));
+  if (gone >= 0) world.tables.inventory_lines.splice(gone, 1);
   if (reads) {
     const w = window as unknown as { harnessReads?: string };
     w.harnessReads = reads === 'live' ? undefined : reads;
     if (reads === 'offline') Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
     const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    const held: (() => void)[] = [];
+    (window as unknown as { harnessRelease?: () => void }).harnessRelease = () => {
+      for (const answer of held.splice(0)) answer();
+    };
     (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => {
       const mode = STORE_READS.has(name) ? w.harnessReads : undefined;
-      if (mode === 'hold') return new Promise(() => undefined);
+      // Held until `window.harnessRelease()` (DC2, #886: page 80's checks then let the held reads answer as the database).
+      if (mode === 'hold') return new Promise((done) => held.push(() => done(rpc(name, args))));
       if (mode === 'none' || mode === 'offline') return Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
       if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
       return rpc(name, args);
     };
   }
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
+  if (params.get('actors') === 'live') actorsFail(db);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);

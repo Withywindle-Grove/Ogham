@@ -12,6 +12,7 @@
 //   (C11's review) Try again reads At hand's pack and the sheet again too; a thrown read is a failed one; the screen
 //   waits for the pack and the sheet as for the rules; a failed play read says so; a later read never blanks it.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -271,11 +272,10 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     const { user } = await brannoch();
     await screen.findByRole('region', { name: 'At hand' });
     await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
-    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    await user.click(nav.getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     // The sheet's read, held, would blank a screen that waited again.
     rules.sheetHold = new Promise<void>(() => undefined);
-    await user.click(nav.getByRole('button', { name: 'Player' }));
+    await openTab(user, 'Player');
     expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
     // The parts stay shown (the sheet's own place may say it opens, as before C11); the screen's one line isn't back.
     expect(document.querySelector('.player__opened')!.hasAttribute('hidden')).toBe(false);

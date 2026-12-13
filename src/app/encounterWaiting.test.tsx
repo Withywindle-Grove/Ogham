@@ -10,6 +10,7 @@
 //   A miss queues nothing; undoing the hit takes its card away.
 //   A player never receives a waiting encounter.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -93,12 +94,12 @@ async function startSession(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText('Session 1.');
 }
 
-async function openScene(who: string, gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
+async function openScene(who: string, _gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
   world.signInAs(who);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: heading });
   return user;
 }
@@ -404,6 +405,23 @@ describe('Encounter waiting (M5b step 2)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bog lurker' })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(view.getByRole('button', { name: 'Bog lurker: read it' })));
     expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+  });
+
+  // Purpose (KG-8, #967): a stat block whose source is keyed by a class's old id names the class it was renamed to in
+  // its pop-up's source line, not the old id.
+  it('names a renamed class in a creature’s source line', async () => {
+    const { gm, campaign } = table();
+    withSetting(campaign, gm);
+    const lurker = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-lurker')!;
+    lurker.data = { ...(lurker.data as Record<string, unknown>), source: { 'old-warden': 'p. 12' } };
+    world.tables.library_entries.push({ id: 'entry-lantern-warden', pack_id: 'pack-fen', kind: 'class', pack_entry_id: 'lantern-warden', name: 'Lantern Warden', data: { id: 'lantern-warden', name: 'Lantern Warden', replaces: ['old-warden'] } });
+    const user = await openScene(gm, true);
+    await hitAndRoll(user);
+    const view = within(await screen.findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
+    await user.click(view.getByRole('button', { name: 'Bog lurker: read it' }));
+    const popUp = await screen.findByRole('dialog', { name: 'Bog lurker' });
+    expect(popUp.querySelector('.source-line')?.textContent).toMatch(/Lantern Warden p\.\s12/);
+    expect(popUp.textContent).not.toContain('old-warden');
   });
 
   // Purpose (#642 review): a stat block with no notes, no lines and no source still shows its name and how many in its

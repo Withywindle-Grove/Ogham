@@ -14,29 +14,21 @@ const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { read
 const LOOKUP = ['/src/modules/library/stack.ts'];
 
 /**
- * The searches by id already there when the guard came (#905), per file: none of them is among the readers #905 moved.
- * A file may lose one (move it to the lookup and lower its number here), never gain one. Each is listed in #905's
- * status for a later ticket to move or to rule a search that must not follow a rename.
+ * The searches by id that keep their search (#905 counted 18 files; KG-8, #967, moved those a rename can reach to the
+ * lookup), per file, each with why a rename does not reach it. A file may lose one (lower its number here), never gain
+ * one: a new search by id goes through the lookup, or comes here with its reason.
  */
-const KNOWN: Record<string, number> = {
-  '/src/app/EntryEditor.tsx': 4,
-  '/src/app/GuidedCreation.tsx': 7,
-  '/src/app/SceneTime.tsx': 1,
-  '/src/app/StartingGear.tsx': 1,
-  '/src/app/TownActions.tsx': 1,
-  '/src/app/WeaponSkillsStep.tsx': 1,
-  '/src/app/packImport.ts': 1,
-  '/src/modules/characters/creationSteps.ts': 1,
-  '/src/modules/characters/listEntries.ts': 1,
-  '/src/modules/characters/weaponDamage.ts': 1,
-  '/src/modules/characters/weaponSkills.ts': 2,
-  '/src/modules/expedition/personHolds.ts': 2,
-  '/src/modules/library/campaignAllowed.ts': 1,
-  '/src/modules/library/editor.ts': 1,
-  '/src/modules/library/patches.ts': 1,
-  '/src/modules/library/settingChoices.ts': 2,
-  '/src/modules/library/supplementGroups.ts': 1,
-  '/src/modules/library/supplementList.ts': 5,
+const KNOWN: Record<string, { count: number; why: string }> = {
+  '/src/app/EntryEditor.tsx': { count: 4, why: 'The pack editor shows and writes one pack as written: its select lists and its typed lists of ids name that pack’s own entries.' },
+  '/src/app/GuidedCreation.tsx': { count: 4, why: 'A method’s option is found by the method’s own choice id (not an entry’s id); the open kindred and class are the screen’s own open item, from its own list.' },
+  '/src/app/StartingGear.tsx': { count: 1, why: 'The open kit is the screen’s own open item, from its own list.' },
+  '/src/app/TownActions.tsx': { count: 1, why: 'The item picked is the screen’s own pick, from its own list.' },
+  '/src/app/WeaponSkillsStep.tsx': { count: 1, why: 'The open weapon is the screen’s own open item, from its own list.' },
+  '/src/modules/characters/listEntries.ts': { count: 1, why: 'The trait list’s id is the list’s own, read from the same entries a moment before (`traitListsOf`).' },
+  '/src/modules/library/editor.ts': { count: 1, why: 'The pack editor turns what the pack maker types into the ids of the pack being edited, as written.' },
+  '/src/modules/library/settingChoices.ts': { count: 1, why: 'Which pack’s copy of an option id comes first, as `withPackChoices` reads it: a question of the id as written, not of a rename.' },
+  '/src/modules/library/supplementGroups.ts': { count: 1, why: 'An adventure’s rules are listed by the options’ own ids, read from the same entries (`adventureRules`).' },
+  '/src/modules/library/supplementList.ts': { count: 5, why: 'A source’s rules are read from its own options (`readOptions`), so each rule’s id is its own entry’s, in the same entries.' },
 };
 
 const SEARCHES = ['find', 'filter', 'some', 'findIndex', 'findLast', 'every'];
@@ -85,14 +77,16 @@ describe('one lookup by id (arch2-7)', () => {
   it('no file searches entries by packEntryId === beyond those already counted', () => {
     expect(sources.length).toBeGreaterThan(100);
     const counts = countsOf(sources.flatMap(([path, text]) => searchesById(path, text)));
-    const over = Object.entries(counts).filter(([path, n]) => n > (KNOWN[path] ?? 0));
+    const over = Object.entries(counts).filter(([path, n]) => n > (KNOWN[path]?.count ?? 0));
+    // Each kept search says why a rename does not reach it (KG-8).
+    expect(Object.entries(KNOWN).filter(([, kept]) => !kept.why.trim())).toEqual([]);
     expect(over).toEqual([]);
   });
 
   // Purpose: the counted list only shrinks: a file that moved its searches to the lookup has its number lowered.
   it('counts no search that is gone', () => {
     const counts = countsOf(sources.flatMap(([path, text]) => searchesById(path, text)));
-    expect(Object.entries(KNOWN).filter(([path, n]) => (counts[path] ?? 0) < n)).toEqual([]);
+    expect(Object.entries(KNOWN).filter(([path, kept]) => (counts[path] ?? 0) < kept.count)).toEqual([]);
   });
 
   // Purpose: the guard would catch a reader that finds a table, a spell or a list by its id by hand.

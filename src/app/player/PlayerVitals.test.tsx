@@ -12,7 +12,7 @@ import type { FieldDefinition } from '../../modules/characters/fields.ts';
 import type { AttackFigures } from '../../modules/characters/sheetCombat.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { loadCampaignSetting } from '../campaignSetting.ts';
-import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
+import { entryOf, settingOfEntries } from '../../testing/settingFixture.ts';
 import { characterFigures } from '../fromSetting.ts';
 import { PlayerVitals } from './PlayerVitals.tsx';
 
@@ -31,13 +31,7 @@ afterEach(() => cleanup());
 const user: CurrentUser = { id: 'person-1', roles: {} };
 
 /** A setting whose class and rules set both come from "Fen sample". */
-const fenSetting = {
-  packs: [{ packId: 'pack-fen', shortName: 'Fen sample' }],
-  all: [
-    { kind: 'rulesSet', packId: 'pack-fen', packEntryId: 'fen-rules', data: {} },
-    { kind: 'class', packId: 'pack-fen', packEntryId: 'lantern-warden', data: {} },
-  ],
-} as unknown as CampaignSetting;
+const fenSetting = settingOfEntries([entryOf('rulesSet', { id: 'fen-rules' }), entryOf('class', { id: 'lantern-warden' })], { packName: 'Fen sample' });
 
 const attackField: FieldDefinition = { id: 'field-attack', campaignId: 'campaign-a', key: 'attack', label: 'Attack', type: 'text', choices: [], group: 'Combat', order: 1, showOnCard: false, hidden: false, fill: 'attack', required: false, from: null };
 

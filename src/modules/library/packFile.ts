@@ -125,13 +125,15 @@ export function patchHeads(change: unknown): string[] {
 
 /**
  * Whether players read this whole entry (private.player_facing_entry and, given `targets`, private.patch_open_to_me
- * in the database; hard rule 5): a player-facing kind, and for a patch (fresh-session review of 2026-11-04;
+ * in the database; hard rule 5): a player-facing kind, never a condition with secret parts (KG-2), and for a patch (fresh-session review of 2026-11-04;
  * look-back review of #437, 2026-11-10) one whose match names such a kind, that changes no entry's gmOnly list and no
  * GM-only section of a rules set; with its targets known, one naming only items the reader may read, and changing no
  * field an entry it may match keeps GM-only. A patch with no match kind is the GM's.
  */
 export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTargets): boolean {
   if (!PLAYER_FACING.includes(kind as EntryKind)) return false;
+  // KG-2 (#968, private.secret_condition): a condition that keeps a part secret (a non-empty gmOnly list) is the GM's.
+  if (kind === 'condition') return !(isRecordValue(data) && Array.isArray(data.gmOnly) && data.gmOnly.length > 0);
   if (kind !== 'patch') return true;
   const patch = isRecordValue(data) ? data : {};
   const match = isRecordValue(patch.match) ? patch.match : {};
@@ -242,6 +244,29 @@ function patchName(raw: Record<string, unknown>): string {
   return [text(raw.byOption), what].filter(Boolean).join(STORED_SEPARATOR);
 }
 
+/** The parts a condition may keep secret (P-1, KG-1); its look (`icon`, `tone`), `stacks` and `family` never are (kpg-5). */
+const SECRET_CONDITION_PARTS = ['name', 'notes', 'duration', 'levels'];
+
+/**
+ * What is off in a condition's `gmOnly` list (P-1, KG-1): an entry that is not one of the four secret parts, one the
+ * condition does not have, and a secret name with no `appearsAs` (the name players see). The condition is kept as written.
+ */
+function secretConditionNotes(key: string, name: string, raw: Record<string, unknown>): string[] {
+  const notes: string[] = [];
+  const parts = (raw.gmOnly as unknown[]).map(String);
+  for (const part of parts) {
+    if (!SECRET_CONDITION_PARTS.includes(part)) {
+      notes.push(`${key}: "${name}" hides "${part}", but only its name, notes, duration or levels can be secret. Take "${part}" out of gmOnly.`);
+    } else if (raw[part] === undefined) {
+      notes.push(`${key}: "${name}" hides "${part}", but it has no ${part}, so nothing is hidden. Take "${part}" out of gmOnly.`);
+    }
+  }
+  if (parts.includes('name') && !text(raw.appearsAs)) {
+    notes.push(`${key}: "${name}" keeps its name secret but has no appearsAs, so players see no name for it. Add the name players see, like "appearsAs": "Restless".`);
+  }
+  return notes;
+}
+
 export function readPackJson(fileText: string): ReadResult {
   let file: unknown;
   try {
@@ -317,7 +342,9 @@ export function readPackJson(fileText: string): ReadResult {
       // ruled 2026-11-02): that label alone is kept from players, the rest of `fields` reaches them. Anything else in
       // gmOnly hides nothing. One exception: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1).
       if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false)) {
-        warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ["cursed"].`);
+        warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ${kind === 'condition' ? '["name", "notes"]' : '["cursed"]'}.`);
+      } else if (kind === 'condition' && Array.isArray(raw.gmOnly)) {
+        warnings.push(...secretConditionNotes(key, name, raw));
       } else if (Array.isArray(raw.gmOnly)) {
         const labels = isObject(raw.fields) ? Object.keys(raw.fields) : [];
         for (const field of raw.gmOnly.map(String).filter((field) => !(field in raw) || field === 'gmOnly')) {

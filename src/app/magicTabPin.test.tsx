@@ -8,6 +8,7 @@
 //   Tapped again, the star unpins the spell and says "<name> unpinned", with Undo that pins it back.
 //   A spell with no casting left still opens its sheet with the star (any spell in the book takes it, psb-4).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -72,7 +73,7 @@ async function reedOnTheMagicTab() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Magic' }));
+  await openTab(user, 'Magic');
   const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
   return { user, level };
 }
