@@ -80,8 +80,18 @@ for (const width of [1180, 1024, 375] as const) {
       // Purpose (spd-4; 90-1, 90-2, 90-3, 90-P): the card lands with the Selected fill and ring, its words readable at
       // once; by 500 ms it is its own look again, the fade run once.
       test('lands with the Selected fill and ring, gone by 500 ms', async ({ page }) => {
+        // The page's timers stand still from just before the reveal lands: the app takes the glow's class away 1 s
+        // after (REVEAL_GLOW_MS), and a slow CI browser can take longer than that to draw the held first frame's
+        // picture and checks, so the class went and the fade was cancelled mid-test. The fade itself runs on the
+        // browser's animation clock, which this does not stop.
+        await page.clock.install();
         await openScene(page, 'arrive');
-        await revealArrives(page);
+        await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1);
+        await expect(card(page)).toHaveCount(0);
+        expect(await page.evaluate(() => (window as unknown as { __revealArrives: () => Promise<boolean> }).__revealArrives())).toBe(true);
+        // The page's timers step 20 ms at a time until the card lands, far short of the class's 1 s.
+        for (let step = 0; step < 20 && (await card(page).count()) === 0; step++) await page.clock.runFor(20);
+        await expect(card(page).getByText('Two grey shapes rise from the weed and reach for the oars.')).toBeVisible();
         expect(await holdAtStart(page)).toBe(1);
         await card(page).scrollIntoViewIfNeeded();
         const start = await lookOf(page);
@@ -100,6 +110,9 @@ for (const width of [1180, 1024, 375] as const) {
         expect(after.background).not.toBe(after.selected);
         expect(after.shadow).not.toContain(after.edge);
         await page.screenshot({ path: `test-results/layout-screens/reveal-glow-${width}-${scheme}-500ms.png` });
+        // Time runs again: the class goes and the card stays its own look.
+        await page.clock.resume();
+        await expect(card(page)).not.toHaveClass(/reveal-glow/);
       });
     });
   }
