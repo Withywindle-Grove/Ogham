@@ -36,8 +36,8 @@ export const MEASURED_PER_TAP = {
   // doubled reads were fixed (78 on 8 to 10 Dec, before the device copy merge; 79 after the fix: one more clock read).
   // 80 on a turn with ST1's 150 ms wait (#1198): one more clock read (docs/09-new/st1-gm-turn-target-1198.md).
   // 69 and 60 once ST3a and ST3b (#1200, #1202) read the band, clock, card, checks and encounter from scene_for_gm
-  // (PR 1208's CI on 26ec27b0, database shard 1/3); ST3c (#1203) brings the rest.
-  'gm-scene': { turn: 69, move: 60 },
+  // (PR 1208's CI on 26ec27b0, database shard 1/3); 47 and 44 once ST3c (#1203) moved the rest (CI on b7e69f65).
+  'gm-scene': { turn: 47, move: 44 },
   'players-scene': { turn: 9, move: 9 },
   'player-tab': { turn: 6, move: 6 },
   'pack-tab': { turn: 6, move: 9 },

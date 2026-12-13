@@ -51,6 +51,8 @@ export interface StoredPack {
   packId: string;
   contentRev: number;
   seenRev: number;
+  /** The known-items stamp the entries were patched up to (ST2, #1199); a copy stored before it has none, read as 0. */
+  knownRev?: number;
   savedAt: string;
   entries: CampaignEntry[];
 }
