@@ -46,7 +46,7 @@ import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
 import { PlayerRequests } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
-import { CharacterSheet, type SheetPins, type StoredSheet } from './CharacterSheet.tsx';
+import type { SheetPins, StoredSheet } from './CharacterSheet.tsx';
 import { BookType, useOnline } from '../ui/creation.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
@@ -743,7 +743,7 @@ export function PlayerScreen({
 
   return (
     <SpendSheetHost value={spendSheet.open}>
-    <section className={wide ? (tab === 'scene' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : 'player player--wide') : 'player'}>
+    <section className={wide ? (tab === 'scene' || current === 'magic' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : 'player player--wide') : 'player'}>
       {top}
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
       {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
@@ -881,9 +881,9 @@ export function PlayerScreen({
         )}
         {drawn.has('magic') && (
           <KeptTab shown={current === 'magic'}>
-            {/* In one column, the find card above the tab's own content (FD1c B). */}
-            {!wide && tabCard}
-            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} />}
+            {/* The find card above the tab's own content (FD1c B); the tab takes the whole width (84-A1, RC-6). */}
+            {tabCard}
+            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} light={lightView} />}
           </KeptTab>
         )}
         {drawn.has('scene') && (
@@ -946,16 +946,6 @@ export function PlayerScreen({
         </KeptTab>
       )}
       </SheetScope.Provider>
-      {/* The full sheet beside Magic (mockup magic/04, the tablet frame). */}
-      {wide && drawn.has('magic') && (
-        <SheetScope.Provider value>
-          <KeptTab shown={current === 'magic'} className="player__aside">
-            {/* The find card heads the right column (p45-2, FD1b). */}
-            {tabCard}
-            <CharacterSheet db={db} user={user} characterId={character.id} refreshKey={sheetRefresh} onSaved={asideSaved} />
-          </KeptTab>
-        </SheetScope.Provider>
-      )}
       {wide && drawn.has('pack') && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
