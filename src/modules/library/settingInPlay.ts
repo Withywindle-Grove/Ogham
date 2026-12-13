@@ -103,22 +103,22 @@ export interface CampaignSetting {
   asOf?: string;
   /**
    * The settled choices (spec setting-in-play): every option's choice in play by its id, and each attached pack's own
-   * option also under its pack's keys (`packChoiceKey`, cl-1), as every entry of `all` was read. Absent in fixtures
-   * built by hand: read them with `choicesWithPackKeys`.
+   * option also under its pack's keys (`packChoiceKey`, cl-1), as every entry of `all` was read. Always present: a
+   * fixture goes through `settingInPlay` too (#969).
    */
-  choices?: Readonly<Record<string, string>>;
-  /** The attached packs as one value (ap4-3): lookup by any of a pack's ids, each pack's gate. Absent in fixtures built by hand. */
-  attached?: AttachedPacks;
+  choices: Readonly<Record<string, string>>;
+  /** The attached packs as one value (ap4-3): lookup by any of a pack's ids, each pack's gate. */
+  attached: AttachedPacks;
   /**
    * The rule sources, complete (one builder, `ruleSourcesOf`): each attached pack's optional rules, its stored choices
    * and presets, and for a pack with parts its supplement with the joined picks (cl-2), top of the stack first; an
-   * option extending another pack's joins its base's (of-1). `ruleGroups` is read from them. Absent in fixtures built by hand.
+   * option extending another pack's joins its base's (of-1). `ruleGroups` is read from them.
    */
-  ruleSources?: RuleSource[];
+  ruleSources: RuleSource[];
 }
 
 /** The setting as the module builds it: every answer present. */
-export type SettingInPlay = CampaignSetting & Required<Pick<CampaignSetting, 'choices' | 'attached' | 'ruleSources' | 'ownEntries'>>;
+export type SettingInPlay = CampaignSetting & Required<Pick<CampaignSetting, 'ownEntries'>>;
 
 /**
  * A pack's own entries, before stacking (#560): what its pick lists, parts and chapters are built from, so a member

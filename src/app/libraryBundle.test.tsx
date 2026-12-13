@@ -4,7 +4,7 @@
 //   * every picture found: no panel; the import's card says the pack is in the library (FX2-15, 72-H2, in place of the
 //     built toast), the pack's row is in the library, and each picture is kept with the pack;
 //   * a picture missing: the pack is imported all the same, and a panel over the card names the missing picture by its
-//     path in the bundle with what it costs; "Add it…" takes the file, and with none left the panel closes with the toast;
+//     path in the bundle with what it costs; "Add it" takes the file, and with none left the panel closes with the toast;
 //   * a pack with no pictures (a plain file) imports with the card, and nothing kept;
 //   * the card's Close lands on the new pack's row (B14 audits 1 and 3, now at the card's Close).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -72,8 +72,8 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
 
   // Purpose (IM1b): a missing picture is named by its path with its one consequence; the pack is still imported; "Add
   // it…" takes the file, and the panel gives way to the toast.
-  it('a picture missing: the panel names it, the pack is imported, and "Add it…" adds it', async () => {
-    // The panel stands over the card (FX2-15); "Add it…" closes it with the toast, the card stays.
+  it('a picture missing: the panel names it, the pack is imported, and "Add it" adds it', async () => {
+    // The panel stands over the card (FX2-15); "Add it" closes it with the toast, the card stays.
     const user = await importFile(await bundle({ 'images/map-harbour.png': 'harbour' }));
     const panel = await screen.findByRole('dialog', { name: 'Imported: Saltwick Island' });
     expect(within(panel).getByText('Imported')).toBeTruthy();
@@ -85,7 +85,7 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
     expect(world.tables.packs.some((p) => p.name === 'Saltwick Island')).toBe(true);
     expect(kept()).toEqual([`pack-files/${packId()}/map-harbour`]);
     // One accent in the sheet, never disabled.
-    expect(within(panel).getByRole('button', { name: 'Add it…' }).className).toContain('button-primary');
+    expect(within(panel).getByRole('button', { name: 'Add it' }).className).toContain('button-primary');
     await user.upload(within(panel).getByLabelText('Choose the missing picture: images/map-beach.png'), new File(['beach'], 'IMG_0042.png', { type: 'image/png' }));
     await screen.findByText('Saltwick Island imported, with 2 maps.');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -96,7 +96,7 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
   it('the ✕ closes the panel and the pack stays', async () => {
     const user = await importFile(await bundle({}));
     const panel = await screen.findByRole('dialog', { name: 'Imported: Saltwick Island' });
-    expect(within(panel).getByRole('button', { name: 'Add them…' })).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Add them' })).toBeTruthy();
     expect(within(panel).getByText('Picture missing: images/map-harbour.png')).toBeTruthy();
     await user.click(within(panel).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -146,7 +146,7 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
     await waitFor(() => expect(landed()).toBe('Browse Saltwick Island'));
   });
 
-  // Purpose: when "Add it…" finds the last picture, the panel closes with the toast, and the card stays.
+  // Purpose: when "Add it" finds the last picture, the panel closes with the toast, and the card stays.
   it('the panel closing with the toast leaves the card', async () => {
     const user = await importFile(await bundle({ 'images/map-harbour.png': 'harbour' }));
     const panel = await screen.findByRole('dialog', { name: 'Imported: Saltwick Island' });

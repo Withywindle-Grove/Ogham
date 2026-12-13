@@ -92,11 +92,11 @@ export function checkWords(line: CardLine): string {
  */
 export function firstAnswer(line: CardLine): { id: 'hit' | 'rollCheck' | 'again' | 'recharge' | 'roll' | 'done'; label: string; icon: SetIconName } {
   // A check that is a roll on its table (p2p-19; sf-5, page 44 EN1 A, finding 7): Roll…, with the rolling dice.
-  if (rollsTable(line)) return { id: 'rollCheck', label: 'Roll…', icon: ANSWER_ICON.roll };
+  if (rollsTable(line)) return { id: 'rollCheck', label: 'Roll', icon: ANSWER_ICON.roll };
   if (line.decision === 'check') return { id: 'hit', label: 'Hit', icon: ANSWER_ICON.hit };
   if (line.decision === 'again') return { id: 'again', label: 'Check again', icon: ANSWER_ICON.again };
   if (line.decision === 'recharge') return { id: 'recharge', label: 'Recharge', icon: ANSWER_ICON.recharge };
-  if (line.decision === 'roll' && (line.tableId || (line.tableChoices?.length ?? 0) > 0)) return { id: 'roll', label: 'Enter roll…', icon: ANSWER_ICON.roll };
+  if (line.decision === 'roll' && (line.tableId || (line.tableChoices?.length ?? 0) > 0)) return { id: 'roll', label: 'Enter roll', icon: ANSWER_ICON.roll };
   return { id: 'done', label: 'Done', icon: ANSWER_ICON.done };
 }
 
@@ -230,7 +230,7 @@ export function ReminderCard({
                   <StackedButton icon={ANSWER_ICON.recharge} label="Recharge" variant={cls(line, 'recharge')} aria-label={`Recharge, ${line.name}`} onClick={() => actions.onRecharge(line)} />
                 )}
                 {line.decision === 'roll' && (line.tableId || (line.tableChoices?.length ?? 0) > 0) && (
-                  <StackedButton icon={ANSWER_ICON.roll} label="Enter roll…" variant={cls(line, 'roll')} aria-label={`Enter roll, ${line.name}`} onClick={() => actions.onRoll(line)} />
+                  <StackedButton icon={ANSWER_ICON.roll} label="Enter roll" variant={cls(line, 'roll')} aria-label={`Enter roll, ${line.name}`} onClick={() => actions.onRoll(line)} />
                 )}
                 {(line.decision === 'done' || line.decision === 'roll' || (single && line.decision === 'info')) && (
                   <StackedButton icon={ANSWER_ICON.done} label="Done" variant={cls(line, 'done')} aria-label={`Done, ${line.name}`} onClick={() => actions.onDone(line)} />
@@ -298,7 +298,7 @@ function RollOnTable({
         </p>
       )}
       <div className="scene-card__buttons scene-card__answers" role="group" aria-label={`Answer, ${line.name}`}>
-        <StackedButton icon={ANSWER_ICON.roll} label="Roll…" variant={accent ? 'primary' : 'secondary'} aria-label={`Roll, ${line.name}`} onClick={table ? onOpen : onHit} />
+        <StackedButton icon={ANSWER_ICON.roll} label="Roll" variant={accent ? 'primary' : 'secondary'} aria-label={`Roll, ${line.name}`} onClick={table ? onOpen : onHit} />
         {onDismiss && <StackedButton icon="cancel" label="Dismiss" aria-label={`Dismiss, ${line.name}`} onClick={onDismiss} />}
       </div>
       {table && roll?.openKey === line.key && <TableRollPopUp title={line.name} table={table} tables={roll.tables} describe={roll.describe} onRow={onRow} onClose={roll.onClose} />}
@@ -388,7 +388,7 @@ export function HitPanel({
         )}
         {onSend && (
           <button type="button" className="button-secondary button-secondary--small" onClick={() => onSend(rowText ?? (rollsTable(line) ? line.name : `${line.name}: a hit`))}>
-            Message…
+            Message
           </button>
         )}
       </div>

@@ -243,7 +243,7 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('character.reassign', 'actors', 'actor-wren', { owner_user_id: 'user-sam' }, { owner_user_id: 'user-tess' })),
 
   // Companies.
-  row('company.found', playerReads, 'You founded the company Reed Watch.',
+  row('company.found', playerReads, 'You founded the party Reed Watch.',
     event('company.found', 'companies', 'company-reed', null, { name: 'Reed Watch' }, bySam)),
   row('company.ask', playerReads, 'You asked for Wren to join Lantern Wardens.',
     event('company.ask', 'company_invitations', 'invitation-1', null, { kind: 'ask', actor_id: 'actor-wren', company_id: 'company-lantern' }, bySam)),
@@ -251,12 +251,12 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('company.invite', 'company_invitations', 'invitation-2', null, { kind: 'invite', actor_id: 'actor-moss', company_id: 'company-lantern' }, bySam)),
   row('company.answer', playerReads, 'Moss joined Lantern Wardens.',
     event('company.answer', 'company_invitations', 'invitation-2', { actor_id: 'actor-moss', company_id: 'company-lantern', status: 'open' }, { status: 'accepted' })),
-  row('company.cancel', playerReads, 'You took back an ask or invitation to a company.',
+  row('company.cancel', playerReads, 'You took back an ask or invitation to a party.',
     event('company.cancel', 'company_invitations', 'invitation-1', { status: 'open' }, { status: 'cancelled' }, bySam)),
-  row('company.create', gmReads, 'You made the company Reed Watch.',
+  row('company.create', gmReads, 'You made the party Reed Watch.',
     event('company.create', 'companies', 'company-reed', null, { name: 'Reed Watch' })),
-  row('company.rename', gmReads, 'You renamed the company Reed Watch to Reed Wardens.',
+  row('company.rename', gmReads, 'You renamed the party Reed Watch to Reed Wardens.',
     event('company.rename', 'companies', 'company-reed', { name: 'Reed Watch' }, { name: 'Reed Wardens' })),
-  row('company.delete', gmReads, 'You deleted the company Reed Wardens.',
+  row('company.delete', gmReads, 'You deleted the party Reed Wardens.',
     event('company.delete', 'companies', 'company-reed', { name: 'Reed Wardens' }, null)),
 ];

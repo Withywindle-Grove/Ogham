@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// "Give to a player…" on the GM's Players page (page 13 of the December mockups, approved 2026-11-13 with gp-5), on
+// "Give to a player" on the GM's Players page (page 13 of the December mockups, approved 2026-11-13 with gp-5), on
 // the stand-in database. Invented names.
 //   Purpose:
-//   1. A GM-made character has its own row after the players' rows, its small line "Yours", with "Give to a player…"
-//      in the row's ⋯ (page 32, pg32-1; before, a button between Pack and Remove…).
+//   1. A GM-made character has its own row after the players' rows, its small line "Yours", with "Give to a player"
+//      in the row's ⋯ (page 32, pg32-1; before, a button between Pack and Remove).
 //   2. The sheet lists the players as option rows, each with the character they play or "no character yet"; a tap
 //      gives at once: the toast says "Ash given to Sam." and the row now names Sam; Undo makes it the GM's again.
 //   3. For a character a player has, the sheet names them in the line with the tick ("Sam has Wren now.") and offers
@@ -64,13 +64,13 @@ async function openPlayers() {
   return user;
 }
 
-/** Give to a player…, from the row's ⋯ (page 32, pg32-1). */
+/** Give to a player, from the row's ⋯ (page 32, pg32-1). */
 async function openGive(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(screen.getByRole('button', { name: `More for ${name}` }));
-  await user.click(screen.getByRole('button', { name: 'Give to a player…' }));
+  await user.click(screen.getByRole('button', { name: 'Give to a player' }));
 }
 
-describe('Give to a player… (page 13)', () => {
+describe('Give to a player (page 13)', () => {
   it('gives a GM-made character to a player at once, with Undo', async () => {
     wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
     world.addMember(campaign, sam, 'player', wren);

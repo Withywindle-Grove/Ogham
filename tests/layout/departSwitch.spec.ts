@@ -88,7 +88,7 @@ for (const width of [375, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await search.fill('quay');
         await expect(picker.getByText('No place matches “quay”.')).toBeVisible();
-        await expect(picker.getByRole('button', { name: 'Other… use “quay” as a new place' })).toBeVisible();
+        await expect(picker.getByRole('button', { name: 'Other: use “quay” as a new place' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/depart-list-none-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });
@@ -139,7 +139,7 @@ for (const [width, height] of [[375, 667], [1024, 768]] as const) {
       // Purpose (the audit's finding 3; hard rule 7): with no name typed, Set place says why and picks nothing.
       test('Set place with no name says why', async ({ page }) => {
         const picker = await openDepartWhere(page, 'isle');
-        await picker.getByRole('button', { name: /^Other… a place/ }).click();
+        await picker.getByRole('button', { name: /^Other: a place/ }).click();
         await picker.getByRole('button', { name: 'Set place' }).click();
         const why = page.getByRole('dialog', { name: "Can't set the place" });
         await expect(why).toBeVisible();

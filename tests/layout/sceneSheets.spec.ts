@@ -104,7 +104,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await expect(picker.getByRole('region', { name: 'The Shingle Beach' }).locator('.depart-pick__row')).toHaveText(['The Landing', '1. The Sea Stack']);
         await expect(picker.getByRole('textbox', { name: 'Search places by name or map number' })).toBeVisible();
         // Other… under the Locations, for everything else (⚑ 6).
-        await expect(picker.getByRole('button', { name: 'Other… a place that isn’t listed' })).toBeVisible();
+        await expect(picker.getByRole('button', { name: 'Other: a place that isn’t listed' })).toBeVisible();
         for (const row of await allOf(picker.getByRole('button', { name: /^(The|\d)/ }), { atLeast: 1 })) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/scene-sheets-depart-where-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

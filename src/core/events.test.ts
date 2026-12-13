@@ -215,7 +215,7 @@ describe('log lines in plain words', () => {
   it("uses the name kept in a deleted or renamed thing's record", () => {
     expect(say(event('character.delete', { targetId: 'actor-gone', before: { name: 'Old Tobin' }, after: null }))).toBe('Priya deleted Old Tobin for good.');
     expect(say(event('company.rename', { targetTable: 'companies', targetId: 'company-reed', before: { name: 'The Reeds' }, after: { name: 'The Reed Cutters' } }))).toBe(
-      'Priya renamed the company The Reeds to The Reed Cutters.',
+      'Priya renamed the party The Reeds to The Reed Cutters.',
     );
   });
 

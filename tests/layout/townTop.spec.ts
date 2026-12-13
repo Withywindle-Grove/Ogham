@@ -48,7 +48,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await expect(accents(page)).toHaveCount(1);
         await expect(band.getByText('Afternoon.')).toBeVisible();
         const facts = page.getByRole('group', { name: 'Scene facts' });
-        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by…' })).toBeVisible();
+        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by' })).toBeVisible();
         await expect(facts.locator('.scene-fact--light')).toHaveCount(0);
         // Centred in the row, never stretched (ap-8; T4).
         const row = (await facts.boundingBox())!;
@@ -115,7 +115,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await openQuay(page, 'town');
         await page.getByRole('button', { name: 'Depart' }).click();
         await page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: /^Where\?:/ }).click();
-        await expect(page.getByRole('button', { name: /^Other…/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Other: / })).toBeVisible();
         await expect(page.locator('.dialog--sheet')).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/town-depart-picker-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

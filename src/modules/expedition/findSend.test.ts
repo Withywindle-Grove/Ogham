@@ -2,13 +2,13 @@
 // mirrors supabase/migrations/20261115090000_dec_6_k16b_send_find.sql; the real rules are tested in
 // supabase/tests/dec-6-k16b-send-find.test.ts), what a hoard's rows send, and "Sent to <Name>" read from the log.
 // Invented coins (herons, bits), items and places only.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, type LogEvent } from '../../core/events.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { HoardRow } from './hoard.ts';
-import { giveFind, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, undoFind } from './findSend.ts';
+import { giveFind, MAX_SEND_PIECES, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, TOO_MANY_WORDS, undoFind } from './findSend.ts';
 
 const registry = createAppRegistry();
 
@@ -261,6 +261,51 @@ describe('the GM sends a find, through the stand-in database (pk-12)', () => {
     expect(sent.ok).toBe(false);
     expect(linesOf(t, t.wren)).toHaveLength(lines);
     expect(t.world.tables.events.length).toBe(before);
+  });
+
+  // Purpose: a send of more single pieces of a thing than one send can carry (a bundle counted out, KG-6) says plainly
+  // that it is too many and how many one send carries (Francis, sitting C, 12 Dec 2026, #966), and never asks the
+  // database: no request, no line, nothing added.
+  it('says a send over the cap is too many, and sends nothing', async () => {
+    const t = table();
+    t.world.signInAs(t.gm.id);
+    const rpc = vi.spyOn(t.world.db, 'rpc');
+    const before = t.world.tables.events.length;
+    const sent = await runCommand(registry, t.world.db, t.gm, giveFind, {
+      campaignId: t.campaign, to: t.wren, placeId: 'place-stair', things: [{ name: 'A silver hook', qty: 1 }, { libraryEntryId: 'entry-opal', qty: MAX_SEND_PIECES + 1 }], coins: { heron: 40 }, rows: ['0:coin', '1:thing', '2:thing'],
+    });
+    expect(sent).toMatchObject({ ok: false, reason: 'failed', message: TOO_MANY_WORDS });
+    expect(TOO_MANY_WORDS).toBe('Too many to send: one send carries at most 100,000 of each thing.');
+    expect(rpc).not.toHaveBeenCalled();
+    expect(linesOf(t, t.wren)).toEqual([]);
+    expect(t.world.tables.events.length).toBe(before);
+  });
+
+  // Purpose: exactly as many pieces as one send can carry still go, as one send.
+  it('sends a thing of exactly the cap', async () => {
+    const t = table();
+    t.world.signInAs(t.gm.id);
+    const sent = await runCommand(registry, t.world.db, t.gm, giveFind, {
+      campaignId: t.campaign, to: t.wren, placeId: 'place-stair', things: [{ name: 'A silver hook', qty: MAX_SEND_PIECES }], coins: {}, rows: ['3:thing'],
+    });
+    expect(sent.ok).toBe(true);
+    expect(linesOf(t, t.wren)).toEqual([['A silver hook', 100_000]]);
+  });
+
+  // Purpose: the cap is the database's own (give_find refuses a thing of more than 100,000), so the app's words never
+  // promise a send the database would refuse.
+  it("keeps the database's cap", () => {
+    expect(MAX_SEND_PIECES).toBe(100_000);
+  });
+
+  // Purpose: a database refusal that isn't about the cap keeps its own words; only the app's own check says "Too many".
+  it("leaves the database's other refusals in their own words", async () => {
+    const t = table();
+    t.world.signInAs(t.gm.id);
+    const sent = await runCommand(registry, t.world.db, t.gm, giveFind, {
+      campaignId: t.campaign, to: t.wren, placeId: 'place-stair', things: [{ name: 'A silver hook', qty: 0 }], coins: {}, rows: ['3:thing'],
+    });
+    expect(sent).toMatchObject({ ok: false, reason: 'failed', message: 'How many must be a whole number, 1 or more.' });
   });
 
   // Purpose: a player's own things never fall out of a found bag being taken back: the Undo refuses, nothing changed.

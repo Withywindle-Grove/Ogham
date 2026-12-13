@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { findRenameTap } from '../testing/gmBar.ts';
+import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -75,7 +76,8 @@ describe("the GM's Menu bar, review nits", () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await findRenameTap('The Ash Barrows');
-    await user.click(screen.getByRole('button', { name: /^Notices/ }));
+    // Players from the drawer: with nothing waiting, Notices says so instead of opening Players (#1257).
+    await openTab(user, /^Players/);
     // The character can't be read (its row hidden from the read, as a failed connection would leave it).
     const kept = world.tables.actors;
     world.tables.actors = kept.filter((a) => a.id !== wren);

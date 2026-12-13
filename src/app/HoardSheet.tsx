@@ -99,6 +99,8 @@ export function truthToastWords(name: string, thing: string, holders: readonly (
 interface Setting {
   coins: Denomination[];
   items: Set<string>;
+  /** Each item's `bundle` over 1, by the same keys as `items` (KG-6, P-7): a find's `qty` of it is whole bundles. */
+  bundles: Map<string, number>;
   libraryIds: Map<string, string>;
   carriers: NamedCarrier[];
 }
@@ -108,7 +110,8 @@ interface Setting {
  * #316) is no longer the pack's, so a find is never matched to it (review of spec supplement-import, finding 4). An
  * item is found by its bare id, and by "<meta.id>:<id>" for a find's `itemRef` naming the setting's item (EB5), so
  * that find is given as the setting's own library entry, with its weight. A pack not attached: no such key, so its
- * find goes as a one-off by its words, as built.
+ * find goes as a one-off by its words, as built. An item's `bundle` (a whole number over 1) is kept by the same keys, so
+ * a find counts whole bundles (KG-6, P-7).
  */
 export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: NamedCarrier[], packs: readonly SettingPack[] = []): Setting {
   const all = entries.filter((e) => !e.removed);
@@ -117,6 +120,7 @@ export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: Name
   return {
     coins: denominationsOf(all.filter((e) => e.kind === 'rulesSet').map((e) => e.data)),
     items: new Set(keyed.map(([key]) => key)),
+    bundles: new Map(keyed.flatMap(([key, e]) => (Number.isInteger(e.data.bundle) && (e.data.bundle as number) > 1 ? [[key, e.data.bundle as number] as const] : []))),
     libraryIds: new Map(keyed.flatMap(([key, e]) => (e.entryId ? [[key, e.entryId] as const] : []))),
     carriers,
   };
@@ -210,9 +214,9 @@ export function useHoards({
    */
   const hoardOf = (piece: Piece): Hoard | null => {
     if (!place || !setting) return null;
-    const hoard = hoardRows(piece, place, setting.coins, setting.items);
+    const hoard = hoardRows(piece, place, setting.coins, setting.items, setting.bundles);
     if (hoard.rows.length > 0) return hoard;
-    const thing = thingPieceHoard(piece, place, setting.coins, setting.items);
+    const thing = thingPieceHoard(piece, place, setting.coins, setting.items, setting.bundles);
     return thing.rows.length > 0 ? thing : null;
   };
 

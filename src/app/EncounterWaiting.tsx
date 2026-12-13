@@ -182,8 +182,8 @@ function EncounterOneCard({
         <div className="waiting-encounter__picked">
           <p className="scene-card__note">{pickedWords(found.table, hit.roll)}</p>
           {onChange && (
-            <button type="button" className="button-secondary button-secondary--small" aria-haspopup="dialog" aria-label={`Change…, ${found.table.name}`} onClick={onChange}>
-              Change…
+            <button type="button" className="button-secondary button-secondary--small" aria-haspopup="dialog" aria-label={`Change, ${found.table.name}`} onClick={onChange}>
+              Change
             </button>
           )}
         </div>
@@ -192,7 +192,7 @@ function EncounterOneCard({
         onRoll && (
           <div className="waiting-encounter__picked">
             <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={onRoll}>
-              Roll…
+              Roll
             </button>
           </div>
         )
@@ -200,7 +200,7 @@ function EncounterOneCard({
       {loop && <CardLoop loop={loop} accent={accent} />}
       {watches.length > 0 && (
         <button type="button" className="button-secondary waiting-encounter__awake" aria-haspopup="dialog" onClick={() => setAsking(true)}>
-          Who is awake…
+          Who is awake
         </button>
       )}
       {shown !== null && (
@@ -215,7 +215,7 @@ function EncounterOneCard({
         {shown !== null && onTakeBack ? (
           <StackedButton icon="eye" label="Revealed" pressed aria-label="Revealed: take it back" onClick={onTakeBack} />
         ) : (
-          onReveal && <StackedButton icon="eye" label="Reveal…" aria-haspopup="dialog" onClick={onReveal} />
+          onReveal && <StackedButton icon="eye" label="Reveal" aria-haspopup="dialog" onClick={onReveal} />
         )}
         {loop?.results && <AgainButton loop={loop} />}
         <EncounterDoneButton primary={accent && !starting} onDone={onDone} />

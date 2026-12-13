@@ -143,7 +143,7 @@ export function moveTime(way: Pick<RouteWay, 'value' | 'unit'>, extraTurns: numb
   const own = toSeconds({ value: way.value, unit: way.unit }, units);
   if (!turn || own === null) return { refusal: `This way’s time can’t be read in turns. Check the adventure pack.` };
   const seconds = own + Math.max(0, extraTurns) * turn;
-  if (seconds === 0) return { refusal: 'This way takes no time: a move takes at least 1 turn. Use Somewhere else… instead.' };
+  if (seconds === 0) return { refusal: 'This way takes no time: a move takes at least 1 turn. Use Somewhere else instead.' };
   if (seconds % turn !== 0) return { refusal: 'This way’s time isn’t a whole number of turns. Check the adventure pack.' };
   return { turns: seconds / turn, seconds };
 }
@@ -284,10 +284,10 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const madeAs = String(herePlace.data.pack_entry_id);
   let hereEntry = madeAs;
   const oldIdsReads: PackLocationReads = new Map();
-  const hereLocation = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id });
+  const hereLocation = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
 
   const [routeRead, firstHere, renames, states, doors, reveals] = await Promise.all([
-    readEntries(db, { packIds: [packId], kinds: ['route'] }),
+    readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }),
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
     loadWayStates(db, campaignId, packId), loadDoorStates(db, campaignId, packId), loadWayReveals(db, campaignId, packId),
@@ -327,7 +327,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   let playersUnread = false;
   if (farIds.length > 0) {
     const [entryRead, places] = await Promise.all([
-      readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: farIds }),
+      readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: farIds, hidden: true }),
       db.from('places').select('id, pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false).in('pack_entry_id', farIds),
     ]);
     const entries = rowsOf(entryRead);
