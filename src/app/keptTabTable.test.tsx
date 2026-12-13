@@ -16,6 +16,9 @@
 //      still show (the edge Francis took to sitting C on PR 906; fixed by #1187: the hidden tab draws again on a turn).
 //   6. The same turn while the Player tab shows, and 7. a turn from landscape to upright while hidden: the controls
 //      for row 5.
+//   9. A control the tab draws outside itself still answers while the tab is hidden: the Menu bar's Notices, tapped
+//      from Pack, opens the notices on the Player tab and keeps its count there (#1243; PR 1182's review, finding 1).
+//  10. The same Notices is still in the bar, and still answers, after the Party stash opens and closes.
 //
 // A fresh draw is the app opened again, cold (no campaign store kept), on the same data and window, on the same tab.
 // Where a kept tab may rightly differ from that (main's own tab change did too), the row says what differs and why,
@@ -26,7 +29,7 @@
 // To add a row: name it, say what it opens before the hide (`before`), what changes while hidden (`hidden`) and the
 // words that show the change landed (`shows`). The Scene, Pack and Magic tabs follow in later tickets: each is one
 // more `keptTabTable(<tab>, <tab to go away to>, <rows>)` call at the end.
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -173,6 +176,23 @@ function askMaxHp() {
   return `Your GM approved Max HP ${hpMax + 4}.`;
 }
 
+/** The Menu bar's Notices: the screen's own button, drawn outside the Player tab (mpd-3, mpd-8). */
+const barNotices = () => {
+  const bar = document.querySelector<HTMLElement>('.top-row--menu-bar');
+  return bar ? within(bar).queryByRole('button', { name: /^Notices/ }) : null;
+};
+
+/** The waiting Max HP change's line in the notices, as `askMaxHp` asks it. */
+const waitingMaxHp = () => `Waiting for your GM: Max HP ${Number(actor().hp_max)} → ${Number(actor().hp_max) + 4}`;
+
+/** Taps the bar's Notices, checks the waiting change shows, and closes the notices again. */
+async function tapNotices(user: User) {
+  await user.click(barNotices()!);
+  const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }, { timeout: 2000 }));
+  expect(sheet.getByText(waitingMaxHp())).toBeTruthy();
+  await user.click(sheet.getByRole('button', { name: 'Close' }));
+}
+
 /** The GM's call, then Sam is signed in again; the call must succeed. */
 async function asGm(run: () => PromiseLike<{ error: unknown }>) {
   world.signInAs(gm);
@@ -197,7 +217,7 @@ type Row = {
   /** Done on the tab before it hides. */
   before?: (user: User) => Promise<void>;
   /** Done while the other tab shows and this one is hidden. */
-  hidden: () => Promise<void>;
+  hidden: (user: User) => Promise<void>;
   /** Words the tab must show on return, so the row is seen to have changed something. */
   shows?: string[];
   /** Where a kept tab rightly differs from a fresh draw: why, and the toast the return shows that a fresh draw does not. */
@@ -218,7 +238,7 @@ function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
         await row.before?.(user);
         await openTab(user, away);
         await settle();
-        await row.hidden();
+        await row.hidden(user);
         await settle();
         await openTab(user, tab);
         // Back on the tab, wait for the change to land, so a slow machine is not read too soon.
@@ -325,5 +345,37 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
     setUp: () => screenWindow.turn(LANDSCAPE),
     hidden: () => turnTo(UPRIGHT),
     shows: ['Armour class'],
+  },
+  // Rows 9 and 10 (#1243, the menu put-away retro, change 2): a control the tab draws outside itself. Before the fix
+  // of PR 1182's review (finding 1), the Player tab drew the bar's Notices and portalled it into the bar; kept drawn
+  // and hidden, that button froze, and a tap on it from Pack did nothing (hard rule 10). The rows above compare the
+  // tab's own words only, so they could not see it. These two were src/app/barNoticesKept.test.tsx.
+  {
+    name: 'a control the tab draws outside itself still answers while the tab is hidden: the bar’s Notices, from Pack',
+    setUp: () => {
+      askMaxHp();
+    },
+    hidden: async (user) => {
+      await screen.findByRole('button', { name: /^Party stash/ });
+      // Its count stays on the Pack tab.
+      await waitFor(() => expect(barNotices()?.getAttribute('aria-label')).toBe('Notices, 1 new'));
+      await tapNotices(user);
+      // The notices open on the Player tab, at once.
+      expect(await currentTab(user)).toMatch(/^Player\b/);
+    },
+  },
+  {
+    name: 'the bar’s Notices is still there and still answers after the Party stash opens and closes',
+    setUp: () => {
+      askMaxHp();
+    },
+    hidden: async (user) => {
+      await user.click(await screen.findByRole('button', { name: /^Party stash/ }));
+      await screen.findByRole('region', { name: 'Party stash' });
+      await user.click(screen.getByRole('button', { name: /’s pack$/ }));
+      await screen.findByRole('button', { name: /^Party stash/ });
+      await waitFor(() => expect(barNotices()).toBeTruthy(), { timeout: 2000 });
+      await tapNotices(user);
+    },
   },
 ]);
