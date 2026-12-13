@@ -14,7 +14,7 @@
 //   Pins reach traits (dec-13 C8, pin-2; since row P3, euf-3 and page 28): a trait's sheet has the pin star in its head;
 //   pinned, the trait is a block first in "Abilities and traits" with the small filled star, never At hand (each thing
 //   once), its Use still works, and the toast's Undo puts it back as a row; a stored pin whose trait is gone shows nothing.
-//   The drawer's nit (Design on #549): a player with no character yet is offered no Full character sheet or Company.
+//   The drawer's nit (Design on #549): a player with no character yet is offered no Full character sheet or Party (Company before mpd-5).
 import {
   cleanup,
   render,
@@ -315,32 +315,29 @@ describe("the Player screen on the standard (A, B)", () => {
     expect(await screen.findByRole("region", { name: "Vitals" })).toBeTruthy();
   });
 
-  it("on a tablet, ⋯ is a Sheet with the app’s menu, and the title is centred too", async () => {
+  it("on a tablet, ≡ opens the drawer with the app’s menu, and the title is centred too", async () => {
     windowOf(1024);
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await openPlayer(user);
     const bar = document.querySelector(".top-row") as HTMLElement;
-    // In two columns the bar reads the name, "the" kindred and the title (dec-13 C2, frame P1).
+    // The Menu bar reads the name, "the" kindred and the title (mpd-1, frames 89-D1, 89-D3).
     expect(bar.querySelector(".top-row__title--centred")?.textContent).toBe(
-      "Wren the Bog folk, Lamplighter",
+      "Wren, the Bog folk, Lamplighter",
     );
-    const more = await opensSheet(
-      user,
-      within(bar).getByRole("button", { name: "Character options" }),
-      "More",
-    );
+    // No ⋯ in the bar: its items are in ≡'s drawer (mpd-1, mpd-2).
+    expect(within(bar).queryByRole("button", { name: "Character options" })).toBeNull();
+    await user.click(within(bar).getByRole("button", { name: "Menu" }));
+    const drawer = screen.getAllByRole("dialog").at(-1)!;
     expect(
-      within(more).getByRole("button", { name: "Setting rules" }),
+      within(drawer).getByRole("button", { name: "Setting rules" }),
     ).toBeTruthy();
     // Choosing an item closes it.
     await user.click(
-      within(more).getByRole("button", { name: "Setting rules" }),
+      within(drawer).getByRole("button", { name: "Setting rules" }),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "More" })).toBeNull(),
-    );
+    await waitFor(() => expect(drawer.isConnected).toBe(false));
   });
 
   it("every tappable figure opens the breakdown sheet: the figure, its parts, where it comes from", async () => {
@@ -765,12 +762,13 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
   });
 
   it("on a tablet in two columns the bar reads the name, \"the\" kindred and the title, and the head has no line", async () => {
-    // Purpose: frame P1's bar, "Brannoch the Hornkin, Shieldbearer"; the head is the portrait and the rings alone.
+    // Purpose: the Menu bar's title (mpd-1, frame 89-D1), "Brannoch Fenward, the Bog folk, Warden"; the head is the
+    // portrait and the rings alone.
     windowOf(1366);
     fenWorld();
     render(<Root db={world.db} />);
     await openPlayer(userEvent.setup());
-    expect(document.querySelector(".top-row__title")?.textContent).toMatch(/^Wren the Bog folk(, .+)?$/);
+    expect(document.querySelector(".top-row__title")?.textContent).toMatch(/^Wren, the Bog folk(, .+)?$/);
     expect(document.querySelector(".player-head__line")).toBeNull();
   });
 
@@ -836,7 +834,7 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
 });
 
 describe("the drawer’s nit (Design on #549)", () => {
-  it("a player with no character yet is offered no Full character sheet or Company", async () => {
+  it("a player with no character yet is offered no Full character sheet or Party", async () => {
     windowOf(1024);
     fenWorld({ withCharacter: false });
     const user = userEvent.setup();
@@ -853,7 +851,7 @@ describe("the drawer’s nit (Design on #549)", () => {
     );
     expect(items).toContain("Setting rules");
     expect(items).not.toContain("Full character sheet");
-    expect(items).not.toContain("Company");
+    expect(items).not.toContain("Party");
   });
 });
 
@@ -1423,7 +1421,7 @@ describe("the book's pop-ups stop at creation's parts beside the Player tab (tfb
     const notes = await screen.findByRole("dialog", { name: "Notes" });
     expect(headingOf(notes).classList.contains("book-heading")).toBe(true);
     await user.click(within(notes).getByRole("button", { name: "Close" }));
-    await user.click(await screen.findByRole("button", { name: /(notices, open them|, open it)$/ }));
+    await user.click(await screen.findByRole("button", { name: /(notices, open them|, open it)$|^Notices, \d+ new$/ }));
     const sheet = await screen.findByRole("dialog", { name: "Notices" });
     while (!within(sheet).queryByRole("region", { name: "To finish" })) {
       await user.click(within(sheet).getByRole("button", { name: "Next" }));
@@ -1442,7 +1440,7 @@ describe("the book's pop-ups stop at creation's parts beside the Player tab (tfb
     render(<Root db={world.db} />);
     const user = userEvent.setup();
     await openPlayer(user);
-    await user.click(screen.getByRole("button", { name: "Character options" }));
+    await user.click(screen.getByRole("button", { name: /^(Menu|Character options)$/ }));
     await user.click(screen.getByRole("button", { name: "Your characters" }));
     await user.click(await screen.findByRole("button", { name: "Edit Wren" }));
     const form = await screen.findByRole("form", { name: "Edit Wren" });

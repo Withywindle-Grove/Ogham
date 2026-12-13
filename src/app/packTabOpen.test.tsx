@@ -6,7 +6,8 @@
 //   2. Coming back to the window (focus) with no rule changed keeps the setting rules the device holds, so the next
 //      Pack open downloads no library and waits for no rebuild of the rules.
 //   3. A rule changed while the window was away (the campaign's settings) is still read on coming back.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -76,7 +77,6 @@ function reads() {
 }
 
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 600)));
-const tabButton = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
 
 /** Opens the campaign as Sam, on his Player tab, settled. */
 async function openAsSam() {
@@ -104,7 +104,7 @@ describe("the Pack tab's open (#815)", () => {
     const user = await openAsSam();
     expect(sent).toContain('pack_for_players');
     sent.length = 0;
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     await settle();
     expect(screen.getByText('Opening…')).toBeTruthy();
     // The campaign's settings (its encumbrance mode) are asked for at the tap, not after the store's answer.
@@ -117,7 +117,7 @@ describe("the Pack tab's open (#815)", () => {
     const sent = reads();
     await act(async () => void window.dispatchEvent(new Event('focus')));
     await settle();
-    await user.click(tabButton(/^Pack\b/));
+    await openTab(user, /^Pack\b/);
     expect(await screen.findByRole('button', { name: /^Reed bundle 1\b/ })).toBeTruthy();
     await settle();
     // The setting rules are one read since SB-2 (#880): it is not sent again.

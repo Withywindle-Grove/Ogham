@@ -8,6 +8,7 @@
 //   off too: since M5b step 6a it is its own tap, timeInTown.test.tsx.)
 //   A player's Scene shows the quiet line while a switch is on, and nothing about the checks; their ⋯ has no switch.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -228,7 +229,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     expect(await strip().findByText('Out and about today')).toBeTruthy();
     expect(screen.queryByText(/Market trouble/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Out and about today:/ })).toBeNull();

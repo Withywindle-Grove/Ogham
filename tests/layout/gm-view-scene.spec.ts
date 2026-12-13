@@ -3,7 +3,7 @@
 // the review of #36), in a real browser on a phone (375 px) and a tablet held sideways (1180 px), in light and dark.
 // Purposes, in plain words:
 //   1. Scene on Wren in the view (layout.html?as=gm&placePage=spot&ways=1&activities=1&viewScene=1) is the players'
-//      Scene: no title in the top row on a tablet, the band saying whose it is, the jetty's card with "Where to?" and
+//      Scene: the character's title in the Menu bar on a tablet (mpd-1), the band saying whose it is, the jetty's card with "Where to?" and
 //      its ways, Activities, the marching order, and Sam’s waiting request in the prompt slot; no Recently log lines
 //      (⚑ 52, ruled 2026-11-24). No sideways scrolling,
 //      no text under 14 px, no small targets, no serious accessibility problem.
@@ -18,6 +18,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const WREN = 'Wren of the Lantern Wardens';
 
@@ -30,7 +31,7 @@ async function setUp(page: Page, width: number, height: number, scheme: 'light' 
 async function openScene(page: Page, width: number, height: number, scheme: 'light' | 'dark') {
   await setUp(page, width, height, scheme, '/layout.html?as=gm&placePage=spot&ways=1&activities=1&viewScene=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await page.getByRole('button', { name: `Open ${WREN}’ scene` }).click();
   await expect(page.getByRole('note')).toHaveAttribute('aria-label', /^Sam’s view of /);
   await expect(page.getByRole('article', { name: 'Sent to the GM' })).toBeVisible();
@@ -76,8 +77,9 @@ for (const size of [
       await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
       // No Recently log lines in the view of Sam's Scene (⚑ 52, ruled 2026-11-24).
       await expect(page.getByRole('region', { name: 'Recently' })).toHaveCount(0);
-      // No title in the top row on a tablet: the band says whose Scene it is (M3i).
-      if (size.width >= 600) await expect(page.locator('.top-row__title:not(:empty)')).toHaveCount(0);
+      // On a tablet the Menu bar's middle holds the character's title on every tab (mpd-1, #1168; M3i's empty middle
+      // superseded); the band still says whose Scene it is.
+      if (size.width >= 600) await expect(page.locator('.top-row--menu-bar .top-row__title:not(:empty)')).toHaveCount(1);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-scene-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

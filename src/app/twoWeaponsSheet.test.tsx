@@ -11,6 +11,7 @@
 //      shield comes off as before, and "anyway" leaves the shield held.
 //   5. At hand's Wield's toast names the weapon it put away (sc-4).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -81,7 +82,7 @@ async function opened() {
 /** Opens the knife's item sheet from the Pack tab. */
 async function knifeSheet() {
   const user = await opened();
-  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+  await openTab(user, 'Pack');
   await user.click((await screen.findAllByRole('button', { name: /^Eel knife/ }))[0]!);
   return user;
 }

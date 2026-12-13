@@ -26,6 +26,7 @@ import { CallCardSpecimens } from './CallCardSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { TileGridSpecimens } from './TileGridSpecimens.tsx';
 import { PackPicksSpecimens } from './PackPicksSpecimens.tsx';
+import { MenuBarSpecimens } from './MenuBarSpecimens.tsx';
 import { FindCardSpecimens } from './FindCardSpecimens.tsx';
 import { TraitListSpecimens } from './TraitListSpecimens.tsx';
 import { GmAttentionSpecimens } from './GmAttentionSpecimens.tsx';
@@ -1001,6 +1002,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (la-5, 79-7 B1, 79-11); new pictures. */}
       <Section id="tile-grid" title="The tile grid: four columns, static and outlined tiles">
         <TileGridSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (mpd-1 to mpd-3; 89-D1, 89-D2, 89-D6); new pictures. */}
+      <Section id="menu-bar" title="The Menu bar and its drawer: ≡ and Notices, the title, Sections">
+        <MenuBarSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}

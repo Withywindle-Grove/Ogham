@@ -12,6 +12,7 @@
 //   3. On the Pack tab the same tap opens the same pop-up, and the Pack under it does not move.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1 = '1') {
@@ -80,7 +81,7 @@ for (const size of [
 
     test(`Pack tab: the burden opens the same pop-up and the Pack doesn't move (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+      await openTab(page, 'Pack');
       // The shown tab's (the Player tab stays drawn, hidden, with At hand's own load: SB-5).
       const tier = page.locator('.pack__load:visible .pack__tier').first();
       await expect(tier).toBeVisible();
