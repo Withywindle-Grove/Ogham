@@ -3537,7 +3537,7 @@ function AdvanceByDialog({
 }) {
   const [how, setHow] = useState<'forward' | 'to'>(forward ? 'forward' : 'to');
   return (
-    <Dialog label="Advance by" onClose={onClose}>
+    <Dialog label="Advance by…" onClose={onClose}>
       {forward && (
         <ButtonRow
           label="How"
@@ -3633,7 +3633,7 @@ function ToDayDialog({ today, onClose, onConfirm }: { today: number; onClose: ()
   const [day, setDay] = useState(String(today + 1));
   const [problem, setProblem] = useState<string | null>(null);
   return (
-    <Dialog label="To day" onClose={onClose}>
+    <Dialog label="To day…" onClose={onClose}>
       <NumberField label="Day" value={day} onChange={setDay} />
       {problem && (
         <p className="form-error" role="alert">

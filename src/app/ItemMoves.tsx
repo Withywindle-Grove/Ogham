@@ -99,10 +99,12 @@ export function MoveSheet({
           ? many
             ? `Give ${qty} away`
             : 'Give it away'
-          : `Give${many ? ` ${qty}` : ''} to ${chosen?.name ?? '…'}`
+          : `Give${many ? ` ${qty}` : ''}${chosen ? ` to ${chosen.name}` : ''}`
         : chosen?.id === CARRIED
             ? 'Carry it'
-            : `Put in ${chosen?.name ?? '…'}`;
+            : chosen
+              ? `Put in ${chosen.name}`
+              : 'Put in';
 
   function confirm() {
     if (action === 'drop') return onConfirm(qty, null);

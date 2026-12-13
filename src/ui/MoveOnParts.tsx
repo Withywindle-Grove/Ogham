@@ -452,7 +452,7 @@ export function MoveOnSheet({
   }
   return (
     <Dialog key="list" label={`From ${here}, where to?`} over="Move on" onClose={onClose} preview={preview} wide>
-      {destinations.length === 0 && <p className="move-sheet__none">No ways on from here in your packs. Somewhere else… takes the party anywhere.</p>}
+      {destinations.length === 0 && <p className="move-sheet__none">No ways on from here in your packs. Somewhere else takes the party anywhere.</p>}
       <div className="move-sheet__rows">
         <AreaRows rows={destinations} level={3}>
           {(d) => (
@@ -616,7 +616,7 @@ export function ProposalsWaiting({ proposals, accent = false, onAnswer }: { prop
         )}
         <div className="proposals-waiting__foot">
           <button type="button" className={accent ? 'button-primary' : 'button-secondary'} onClick={onAnswer}>
-            Answer…
+            Answer
           </button>
         </div>
       </div>

@@ -286,7 +286,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
   const picked = items.find((e) => e.packEntryId === item);
   const chosen = shops.find((s) => s.key === shop);
   return (
-    <Dialog label="Ask for" onClose={onClose}>
+    <Dialog label="Ask for…" onClose={onClose}>
       {shops.length > 1 && (
         <div role="radiogroup" aria-label="Which shop">
           {shops.map((s) => (
@@ -358,7 +358,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
   }, [db, campaignId, characterId]);
   const picked = lines && lines !== 'error' ? lines.find((l) => l.id === line) : undefined;
   return (
-    <Dialog label="Sell" onClose={onClose}>
+    <Dialog label="Sell…" onClose={onClose}>
       <h3 className="label">What you sell</h3>
       {lines === null && <p className="place-card__hint">Loading your pack…</p>}
       {lines === 'error' && <p className="form-error">Couldn't load your pack. Check your connection and try again.</p>}

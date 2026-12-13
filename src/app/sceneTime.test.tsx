@@ -238,7 +238,7 @@ describe('the time strip (M5 step 5)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'Advance by' }));
-    const by = within(screen.getByRole('dialog', { name: 'Advance by' }));
+    const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
     await user.click(by.getByRole('button', { name: 'Advance' }));
     expect(by.getByRole('alert').textContent).toBe('Type a whole number above 0, like 40.');
     await user.type(by.getByLabelText('How much'), '40');
@@ -249,7 +249,7 @@ describe('the time strip (M5 step 5)', () => {
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('button', { name: 'Set time…' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Advance by' }));
-    const set = within(screen.getByRole('dialog', { name: 'Advance by' }));
+    const set = within(screen.getByRole('dialog', { name: 'Advance by…' }));
     await user.click(set.getByRole('button', { name: 'To a time' }));
     await user.clear(set.getByLabelText('Hour'));
     await user.type(set.getByLabelText('Hour'), '30');
@@ -274,7 +274,7 @@ describe('the time strip (M5 step 5)', () => {
     expect(await screen.findByText('Day 2')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'Advance by' }));
-    const set = within(screen.getByRole('dialog', { name: 'Advance by' }));
+    const set = within(screen.getByRole('dialog', { name: 'Advance by…' }));
     expect(set.queryByRole('button', { name: 'Forward by' })).toBeNull();
     await user.clear(set.getByLabelText('Day'));
     await user.type(set.getByLabelText('Day'), '1');
@@ -303,7 +303,7 @@ describe('the time strip (M5 step 5)', () => {
     expect(await screen.findByText('Day 9')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'To day' }));
-    const to = within(screen.getByRole('dialog', { name: 'To day' }));
+    const to = within(screen.getByRole('dialog', { name: 'To day…' }));
     await user.clear(to.getByLabelText('Day'));
     await user.type(to.getByLabelText('Day'), '3');
     await user.click(to.getByRole('button', { name: 'Go to day 3' }));

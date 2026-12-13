@@ -1108,14 +1108,13 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The player's Party page (#1133 A: "Party", never "Company", in its words). The menu item follows when menu
-    // put-away lands (mpd-5), so either word opens it here.
+    // The player's Party page (#1133 A: "Party", never "Company", in its words; the menu item since menu put-away, mpd-5).
     name: 'player-party',
     open: async (page) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
       await campaignMenu(page);
-      await page.getByRole('button', { name: /^(Company|Party)$/ }).click();
+      await page.getByRole('button', { name: 'Party', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Party' })).toBeVisible();
     },
   },
@@ -2367,7 +2366,7 @@ test.describe('phone (390px): Rules tab consistency', () => {
     await campaignRow(page).click();
     await openTab(page, 'Rules');
     await expect(page.getByRole('button', { name: 'Browse these rules' })).toBeVisible();
-    // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout…, Remove…) and the list's
+    // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout, Remove) and the list's
     // foot (Browse these rules, + New homebrew entry).
     const sizes = await page.locator('.setting-rules__actions').evaluateAll((rows) =>
       rows

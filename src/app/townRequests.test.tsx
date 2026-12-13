@@ -153,9 +153,9 @@ describe('town requests (M5b step 6e)', () => {
     await townReady(gm);
     let player = await playerTown(sam);
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
+    await pick(player, 'Ask for…', 'Hooded lantern');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
     await screen.findAllByText('Sent to the GM');
 
     cleanup();
@@ -185,9 +185,9 @@ describe('town requests (M5b step 6e)', () => {
     await townReady(gm);
     let player = await playerTown(sam);
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
+    await pick(player, 'Ask for…', 'Hooded lantern');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
     await screen.findAllByText('Sent to the GM');
     cleanup();
     const user = await openAs(gm, 'Players');
@@ -266,9 +266,9 @@ describe('town requests (M5b step 6e)', () => {
     await townReady(gm);
     const player = await playerTown(sam);
     await player.click(actions().getByRole('button', { name: 'Sell' }));
-    await pick(player, 'Sell', 'Otter pelt');
-    await pick(player, 'Sell', 'The Pelt Buyer');
-    await player.click(within(screen.getByRole('dialog', { name: 'Sell' })).getByRole('button', { name: 'Send to the GM' }));
+    await pick(player, 'Sell…', 'Otter pelt');
+    await pick(player, 'Sell…', 'The Pelt Buyer');
+    await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
     await screen.findAllByText('Sent to the GM');
     const sent = world.tables.requests.find((r) => r.kind === 'sell')!;
     await player.click(screen.getByRole('button', { name: 'Undo' }));
@@ -282,9 +282,9 @@ describe('town requests (M5b step 6e)', () => {
     await townReady(gm);
     let player = await playerTown(sam);
     await player.click(actions().getByRole('button', { name: 'Sell' }));
-    await pick(player, 'Sell', 'Otter pelt');
-    await pick(player, 'Sell', 'The Pelt Buyer');
-    await player.click(within(screen.getByRole('dialog', { name: 'Sell' })).getByRole('button', { name: 'Send to the GM' }));
+    await pick(player, 'Sell…', 'Otter pelt');
+    await pick(player, 'Sell…', 'The Pelt Buyer');
+    await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
     await screen.findAllByText('Sent to the GM');
 
     cleanup();
@@ -379,9 +379,9 @@ describe('Ask for answered at once (TC13 piece A)', () => {
 
   async function askForLantern(player: User) {
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
+    await pick(player, 'Ask for…', 'Hooded lantern');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
   }
 
   /** The GM opens Players: nothing of Wren's waits there. */
@@ -404,7 +404,7 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     // The same screen, no reopening: the priced answer arrives where the player is.
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(answer).getByText('In stock: Hooded lantern')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Ask for' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Ask for…' })).toBeNull();
     expect(screen.queryByText('Sent to the GM')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(events('request.send')).toHaveLength(0);
@@ -446,11 +446,11 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     const player = await playerTown(sam);
     // An earlier request: a pelt offered to the buyer.
     await player.click(actions().getByRole('button', { name: 'Sell' }));
-    await pick(player, 'Sell', 'Otter pelt');
-    await pick(player, 'Sell', 'The Pelt Buyer');
-    await player.click(within(screen.getByRole('dialog', { name: 'Sell' })).getByRole('button', { name: 'Send to the GM' }));
+    await pick(player, 'Sell…', 'Otter pelt');
+    await pick(player, 'Sell…', 'The Pelt Buyer');
+    await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
     await waitFor(() => expect(world.tables.requests.filter((r) => r.kind === 'sell')).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sell' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sell…' })).toBeNull());
     await askForLantern(player);
     await waitFor(() => expect(events('town.askFor')).toHaveLength(1));
     expect(events('town.askFor')[0]!.after).toMatchObject({ status: 'waiting', kind: 'buy' });
@@ -470,9 +470,9 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     await townReady(gm);
     const player = await playerTown(sam);
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await pick(player, 'Ask for', 'Something not listed');
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await pick(player, 'Ask for…', 'Something not listed');
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
     await waitFor(() => expect(events('town.askFor')).toHaveLength(1));
     expect(events('town.askFor')[0]!.after).toMatchObject({ status: 'waiting', prompt: { itemId: null, item: 'A brass bell' } });
     expect(events('request.send')).toHaveLength(0);
@@ -497,7 +497,7 @@ describe('Ask for answered at once (TC13 piece A)', () => {
       return found as HTMLElement;
     });
     expect(within(error).queryByRole('button', { name: 'Undo' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Ask for' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Ask for…' })).toBeTruthy();
     expect({ events: world.tables.events.length, requests: world.tables.requests.length }).toEqual(before);
     spy.mockRestore();
   });
@@ -526,9 +526,9 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
 
   async function askFor(player: User, find: string, thing: string) {
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: 'Find an item' }), find);
-    await pick(player, 'Ask for', thing);
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), find);
+    await pick(player, 'Ask for…', thing);
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
   }
 
   /** Wren's player asks for the rope (it waits), then the GM opens Players. */
@@ -616,9 +616,9 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     await townReady(gm);
     const player = await playerTown(sam);
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await pick(player, 'Ask for', 'Something not listed');
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await pick(player, 'Ask for…', 'Something not listed');
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
     await screen.findAllByText('Sent to the GM');
     cleanup();
     const user = await openAs(gm, 'Players');
@@ -775,7 +775,7 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     const player = await playerTown(sam);
     await askFor(player, 'rope', 'Coil of rope');
     await screen.findAllByText('Sent to the GM');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask for' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask for…' })).toBeNull());
     await askFor(player, 'rope', 'Coil of rope');
     await waitFor(() => expect(ropeRequests()).toHaveLength(2));
     cleanup();
@@ -863,9 +863,9 @@ describe("Buy it's toast (TC13 piece C)", () => {
     await townReady(gm);
     let player = await playerTown(sam);
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: 'Find an item' }), 'rope');
-    await pick(player, 'Ask for', 'Coil of rope');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'rope');
+    await pick(player, 'Ask for…', 'Coil of rope');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
     await screen.findAllByText('Sent to the GM');
     cleanup();
     const gmUser = await openAs(gm, 'Players');
@@ -1173,7 +1173,7 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     await readAndClose(user, 'Only Sam can send this request');
     await user.click(actions().getByRole('button', { name: 'Sell' }));
     await readAndClose(user, 'Only Sam can send this request');
-    expect(screen.queryByRole('dialog', { name: 'Sell' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Sell…' })).toBeNull();
     expect({ events: world.tables.events.length, requests: world.tables.requests.length }).toEqual(before);
   });
 
@@ -1258,10 +1258,10 @@ describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", 
 
   async function askAtReedMarket(player: User) {
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await pick(player, 'Ask for', '3. The Reed Market');
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await pick(player, 'Ask for…', '3. The Reed Market');
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
+    await pick(player, 'Ask for…', 'Hooded lantern');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
   }
 
   // Purpose: Ask for lists "3. The Reed Market" beside the setting's shop, a pack's shop with no number by its plain name, and never a shown place that is not a shop.
@@ -1306,9 +1306,9 @@ describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", 
     await player.click(actions().getByRole('button', { name: 'Ask for' }));
     // One shop: it is picked already, so no list to pick from (as built for the setting's).
     expect(screen.queryByRole('radiogroup', { name: 'Which shop' })).toBeNull();
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for' })).getByRole('button', { name: 'Send to the GM' }));
+    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
+    await pick(player, 'Ask for…', 'Hooded lantern');
+    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
     await screen.findAllByText('Sent to the GM');
     expect(lanternAsks()[0]!.prompt).toMatchObject({ serviceId: 'place:reed-market', shop: '3. The Reed Market' });
   });

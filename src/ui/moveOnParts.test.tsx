@@ -331,7 +331,7 @@ describe('the GM’s own Move on (frames 11, 12, 13)', () => {
   // Purpose: with no ways on from here, the list says so plainly and keeps Somewhere else….
   it('with nowhere to go, says so and keeps Somewhere else…', () => {
     render(sheet({ destinations: [] }));
-    expect(screen.getByText('No ways on from here in your packs. Somewhere else… takes the party anywhere.')).toBeTruthy();
+    expect(screen.getByText('No ways on from here in your packs. Somewhere else takes the party anywhere.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Somewhere else' })).toBeTruthy();
   });
 });

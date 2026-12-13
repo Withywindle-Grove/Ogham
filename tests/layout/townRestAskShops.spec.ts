@@ -20,7 +20,7 @@ async function openAskFor(page: Page) {
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Scene');
   await page.getByRole('button', { name: 'Ask for' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ask for' });
+  const dialog = page.getByRole('dialog', { name: 'Ask for…' });
   await expect(dialog.getByRole('radiogroup', { name: 'Which shop' })).toBeVisible();
   await page.evaluate(async () => {
     await document.fonts.ready;

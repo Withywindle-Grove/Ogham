@@ -238,7 +238,7 @@ export function LanguagesStep({
           // A hard `learnableBy` (cs-6) leaves languages out: said once, so the list isn't a mystery.
           <p className="creation-group__line">{`${unnumbered} ${unnumbered === 1 ? 'language your kind can’t learn is' : 'languages your kind can’t learn are'} left out.`}</p>
         )}
-        {plan.offered.length > 0 && shown.length === 0 && <p className="creation-group__line">No language by that name. Type it with Other</p>}
+        {plan.offered.length > 0 && shown.length === 0 && <p className="creation-group__line">No language by that name. Type it with Other.</p>}
         {plan.die ? numbered.length > 0 && <BookTapTable die={plan.die} column="Language" label={`Rolled on ${plan.die}`} rows={numbered.map(tableRow)} multiple={plan.count !== 1} /> : folded(chosenOnly)}
         {!plan.die && typedRows}
         {!plan.die && other}

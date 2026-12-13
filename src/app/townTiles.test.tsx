@@ -121,12 +121,17 @@ describe('"In town" as three tiles (K2)', () => {
   it('opens each pop-up from its tile', async () => {
     town();
     const user = userEvent.setup();
-    for (const name of ['Ask for', 'Sell', 'Things to do']) {
+    // A pop-up's title is not a button and keeps its "…" (06, rule 20; review finding 4 of PR 1261).
+    for (const [name, title] of [
+      ['Ask for', 'Ask for…'],
+      ['Sell', 'Sell…'],
+      ['Things to do', 'Things to do'],
+    ] as const) {
       await user.click(tile(name));
-      const pop = await screen.findByRole('dialog', { name });
+      const pop = await screen.findByRole('dialog', { name: title });
       expect(within(pop).getByRole('button', { name: 'Send to the GM' })).toBeTruthy();
       await user.keyboard('{Escape}');
-      await waitFor(() => expect(screen.queryByRole('dialog', { name })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
     }
   });
 });
