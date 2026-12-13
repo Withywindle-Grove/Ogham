@@ -189,6 +189,7 @@ export function CarrierItems({
   rowEnd,
   rowStart,
   rowTag,
+  rowInside,
   tinyRows = false,
   newLines = [],
   equip,
@@ -218,6 +219,8 @@ export function CarrierItems({
   rowStart?: (line: InventoryLine) => ReactNode;
   /** A tag after each row's name (the quiver's "In use ✓", LR-6). */
   rowTag?: (line: InventoryLine) => ReactNode;
+  /** A container's sheet: its things as the Pack tab's rows (LR-7b, #1263), given the container and what is in it. */
+  rowInside?: (container: InventoryLine, inside: InventoryLine[]) => ReactNode;
   /** At hand (M5 gate C3): a weapon's attack bonus and damage from its item data, or null; with a weapon mode's parts (ah-1). */
   weaponLine?: WeaponLine;
   /** At hand (sq-4): that figure's parts, for the breakdown a tap on the weapon's row opens. */
@@ -500,6 +503,7 @@ export function CarrierItems({
                     end={rowEnd?.(line) ?? null}
                     start={rowStart?.(line) ?? null}
                     tag={rowTag?.(line) ?? null}
+                    insideRows={rowInside ? (inside) => rowInside(line, inside) : undefined}
                   />
                   );
                 })}

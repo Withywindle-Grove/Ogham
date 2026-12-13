@@ -303,6 +303,9 @@ function PackTab({
   // What a person left open on the tab that is not a pop-up goes when the tab hides (useTabState), as when a tab change
   // unmounted the tab: Add item, the stash's taker, the notes and the error line (the review of PR 906, finding 1).
   const [open, setOpen] = useTabState<string | null>(null);
+  // A thing's sheet opened from its container's sheet (LR-7b, #1263; 85-B2): the container's sheet stays under it, and
+  // closing the thing's comes back to it. Holds only while `open` is that thing, so any other change of `open` ends it.
+  const [openFrom, setOpenFrom] = useTabState<{ container: string; thing: string } | null>(null);
   // Add item's sheet (85-C1), and whether it opened on the built one-off from Make an item… (85-A1).
   const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
   const [making, setMaking] = useTabState(false);
@@ -931,7 +934,27 @@ function PackTab({
       });
     });
   };
-  const tabRows: PackRows = (lines, how) => (
+  // The thing opened from its container's sheet (LR-7b): the list then keeps the container's sheet open under it.
+  const fromSheet = openFrom !== null && openFrom.thing === open ? openFrom : null;
+  const openOnTab = (id: string | null) => {
+    setOpenFrom(null);
+    setOpen(id);
+  };
+  /**
+   * A container's things on its sheet (LR-7b, #1263; 85-B2): the tab's own rows, in the order its box shows them. A tap
+   * opens the thing's sheet over the container's; closing it comes back to the container's sheet.
+   */
+  const insideRows = (container: InventoryLine, inside: InventoryLine[]) => {
+    const box = tabView?.groups.find((g) => (g.kind === 'box' || g.kind === 'quiver') && g.container.id === container.id);
+    const order = new Map((box?.rows ?? []).map((r, i) => [r.line.id, i] as const));
+    const sorted = [...inside].sort((a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
+    return packRows(sorted, {}, fromSheet?.container === container.id ? open : null, (id) => {
+      setOpenFrom(id === null ? null : { container: container.id, thing: id });
+      setOpen(id ?? container.id);
+    });
+  };
+  const tabRows: PackRows = (lines, how) => packRows(lines, how, fromSheet ? fromSheet.container : open, openOnTab);
+  const packRows = (lines: InventoryLine[], how: Parameters<PackRows>[1], openId: string | null, setOpenId: (id: string | null) => void): ReactNode => (
     <CarrierItems
       equip={stored?.equip}
       carrier={main}
@@ -943,8 +966,8 @@ function PackTab({
       user={user}
       campaign={campaign}
       others={others(main)}
-      open={open}
-      setOpen={setOpen}
+      open={openId}
+      setOpen={setOpenId}
       busy={busy}
       gearOpen
       setGearOpen={() => undefined}
@@ -975,6 +998,7 @@ function PackTab({
           </span>
         ) : null
       }
+      rowInside={insideRows}
       rowEnd={(line) => {
         const fires = quiverRows.get(line.id)?.fires;
         return fires && mayPin ? (
@@ -1218,7 +1242,7 @@ function PackTab({
 
       {tabView ? (
         <PackTabList view={tabView} sort={sort} onSort={setSort} rows={tabRows} mode={mode} categoryName={categoryName}
-          onOpen={setOpen}
+          onOpen={openOnTab}
           somethingAtHand={atHand}
           containerNote={mode === 'armour' ? null : rules.containers === 'add' ? 'adds capacity' : 'holds things; doesn’t add capacity'}
         />
