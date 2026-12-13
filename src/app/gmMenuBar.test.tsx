@@ -11,8 +11,10 @@
 //      (review of PR 1262, Important 1).
 //   7. Something arriving behind the pop-up closes it, and once the count is back to 0 it does not come back unasked
 //      (delta review 1 of PR 1262, nit 1).
-//   8. When the other waiting reads fail (requests, or sheet changes), the count shown as 0 is unknown: Notices opens
-//      Players and no pop-up shows (the automatic review of PR 1262).
+//   8. When the other waiting reads fail (inventory, requests, or sheet changes), the count shown as 0 is unknown:
+//      Notices opens Players and no pop-up shows (the automatic review of PR 1262).
+//   9. When only the requests read fails, the one-off waiting in the inventory still counts: "Notices, 1 waiting", as on
+//      main (delta review 3 of PR 1262, nit 1).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -154,7 +156,7 @@ describe("the GM's Menu bar", () => {
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
 
-  it.each(['requests', 'sheet_changes'] as const)('8. when the %s read fails, Notices shows 0 but opens Players, with no pop-up', async (failing) => {
+  it.each(['inventory_lines', 'requests', 'sheet_changes'] as const)('8. when the %s read fails, Notices shows no count but opens Players, with no pop-up', async (failing) => {
     table({ pending: false });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -166,6 +168,25 @@ describe("the GM's Menu bar", () => {
     await user.click(screen.getByRole('button', { name: 'Notices' }));
     expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+  });
+
+  it('9. when only the requests read fails, the waiting one-off still counts on Notices', async () => {
+    const { campaign } = table({ pending: false });
+    const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
+    world.tables.inventory_lines.push({
+      id: 'line-mossy-idol', campaign_id: campaign, actor_id: wren, location_id: null, library_entry_id: null, name: 'Mossy idol',
+      category: 'gear', weight_coin: null, slots: null, stack: 1, qty: 1, container_line_id: null, equipped: false, how_got: 'found',
+      cost: '', notes: '', item_data: {}, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false,
+      charges_used: 0, spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'pending', per_units: 1,
+      version: 1, created_at: '2026-10-23T10:00:00Z',
+    });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
+    world.failTable('requests', 'The connection dropped.');
+    await user.click(open);
+    await findRenameTap('The Ash Barrows');
+    expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
   });
 });
 

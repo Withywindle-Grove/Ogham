@@ -193,10 +193,9 @@ export function GmCampaign({
   const [nothingWaits, setNothingWaits] = useState(false);
   const show = useToast();
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
-  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0 });
-  // Whether the waiting counts and the waiting sheet changes were read (#1257): until both have, or after either failed,
-  // "nothing waits" is unknown.
-  const [countsRead, setCountsRead] = useState(false);
+  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, read: false });
+  // Whether the waiting sheet changes were read (#1257): until they have (and the counts, `waitingList.read`), or after
+  // either failed, "nothing waits" is unknown.
   const [changesRead, setChangesRead] = useState(false);
   const waitingItems = waitingList.oneOffs + waitingList.bases + waitingList.requests;
   // Players' sheet changes waiting for the GM (plan m5b-sheet-revised B6): a score or Max HP on an approved character.
@@ -234,7 +233,7 @@ export function GmCampaign({
   // Players (review of PR 1262 and its automatic review). Something arriving puts the pop-up away for good, so it
   // never comes back unasked (delta review 1).
   const gmWaitingTotal = waitingTotal(gmWaiting);
-  const knownNothingWaits = Array.isArray(players) && countsRead && changesRead && gmWaitingTotal === 0;
+  const knownNothingWaits = Array.isArray(players) && waitingList.read && changesRead && gmWaitingTotal === 0;
   if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
@@ -340,11 +339,7 @@ export function GmCampaign({
 
   useEffect(() => {
     let current = true;
-    void countWaiting(db, campaign.id).then((found) => {
-      if (!current) return;
-      setWaitingList(found ?? { oneOffs: 0, bases: 0, requests: 0 });
-      setCountsRead(found !== null);
-    });
+    void countWaiting(db, campaign.id).then((found) => current && setWaitingList(found));
     void loadSheetChanges(db, campaign.id, { waiting: true }).then((found) => {
       if (!current) return;
       setSheetChanges(found ?? []);
