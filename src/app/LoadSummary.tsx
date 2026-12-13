@@ -8,7 +8,7 @@ import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { BURDEN_HEADING } from '../modules/inventory/burdenWords.ts';
 import { raisedTiers, speedOf, type BandId, type BandLoad, type CarriedLoad, type CarryBonus, type EncumbranceRules, type Tier } from '../modules/inventory/encumbrance.ts';
 import { tierWords, treasureSuggestion, treasureWhy } from './packHelpers.ts';
-import { WarningSign } from '../ui/parts.tsx';
+import { LoadBar, WarningSign } from '../ui/parts.tsx';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { BookTable } from '../ui/creation.tsx';
 import './PackScreen.css';
@@ -33,6 +33,7 @@ export function LoadSummary({
   treasure,
   speedOnce = false,
   levelsPopUp = false,
+  bandNames = false,
 }: {
   load: CarriedLoad;
   rules: EncumbranceRules;
@@ -44,6 +45,8 @@ export function LoadSummary({
    * tab, the Pack, the full sheet, the GM's character overview and creation's Gear step pass it (d5-19, 2026-11-20).
    */
   levelsPopUp?: boolean;
+  /** Each band's name under its block of the load bar, the one the load is in bold (85-A1: the Pack tab). */
+  bandNames?: boolean;
 }) {
   const [explain, setExplain] = useState(false);
   if (load.mode === 'none') return null;
@@ -62,7 +65,9 @@ export function LoadSummary({
   // The first level found by its limit, so levels with no name (B16) still tell apart.
   const warn = load.over || (load.mode !== 'armour' && load.tier !== null && load.tier.max - (load.added ?? 0) !== (load.mode === 'coin' ? rules.coin : rules.slot)?.tiers[0]?.max);
   const source = from.length > 0 ? `From your setting: ${from.join(', ')}` : '';
-  const fill = load.capacity ? Math.min(1, load.load / load.capacity) : 0;
+  // The load bar's bands (M1, pt-43; B6): by weight, a block a level, raised as the load's own tier is
+  // (`raisedTiers`), the last reaching the most; with no levels, or under armour, one band, the fill bar (pt-49).
+  const bar = load.mode === 'slot' ? null : barBands(load, rules);
   // Over the most with "speed said once" (dec-14 row 8, ruled 8a, frame 38-8): the speed card says it, so the tier is
   // the warning sign alone, its spoken name the pack's own words. Armour mode is left as built.
   const signAlone = speedOnce && load.over && load.mode !== 'armour';
@@ -73,6 +78,8 @@ export function LoadSummary({
       : load.mode === 'coin'
         ? `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} ${speedOnce ? 'coins’ weight' : 'coins'}${rules.coin?.miscGearCoin ? `. Small gear counts as ${num(rules.coin.miscGearCoin)}` : ''}`
         : `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} slots`;
+  // The Player tab's Load tile (85-N, pt-51): "173 of 1,000, Laden at 250" (85-N's dot a comma, words rule 11), the next level and where it starts.
+  const tileFigures = speedOnce && load.mode === 'coin' && bar ? coinTileLine(load, bar, rules) : null;
   // The whole tile is one button that opens the levels (FX2-5, finding 1 of page 72), named for a screen reader
   // ("Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels"): the tier's button reaches over the tile.
   const tileName = `${heading}: ${[words, load.mode === 'coin' ? `${num(load.load)}${load.capacity !== null ? ` of ${num(load.capacity)}` : ''} coins’ weight` : figures].filter(Boolean).join(', ')}. Open the levels`;
@@ -100,13 +107,7 @@ export function LoadSummary({
           ))}
         </div>
       ) : (
-        load.capacity !== null && (
-          <div className="pack__bar" aria-hidden="true">
-            <span className={load.over ? 'pack__fill pack__fill--over' : 'pack__fill'} style={{ width: `${fill * 100}%` }} />
-            {load.mode === 'coin' &&
-              rules.coin?.tiers.slice(0, -1).map((t) => <span key={t.max} className="pack__mark" style={{ left: `${(t.max / load.capacity!) * 100}%` }} />)}
-          </div>
-        )
+        bar && <LoadBar load={load.load} limits={bar.limits} over={load.over} {...(bandNames && bar.names ? { names: bar.names } : {})} />
       )}
       {load.mode === 'armour' ? (
         // Two lines, left-aligned (Design, #479): whether treasure counts and why, with the GM's switch; then the treasure.
@@ -130,7 +131,7 @@ export function LoadSummary({
           </p>
         </div>
       ) : (
-        <p className="auth__meta">{figures}</p>
+        <p className="auth__meta">{tileFigures ?? figures}</p>
       )}
       {explain && levelsPopUp && (
         <BurdenSheet load={load} rules={rules} from={from} treasure={treasure} heading={heading} onClose={() => setExplain(false)} />
@@ -171,6 +172,31 @@ export function LoadSummary({
       )}
     </div>
   );
+}
+
+/** The load bar's bands for coin and armour mode: each block's top, and the levels' names when every level has one. */
+function barBands(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: EncumbranceRules): { limits: number[]; names: string[] | null; tiers: Tier[] } | null {
+  const tiers = load.mode === 'armour' ? [] : raisedTiers((load.mode === 'coin' ? rules.coin : rules.slot)?.tiers ?? [], load.added ?? 0);
+  const limits = tiers.map((t) => t.max);
+  if (load.capacity !== null && (limits.length === 0 || load.capacity > limits[limits.length - 1]!)) {
+    if (limits.length === 0) limits.push(load.capacity);
+    else limits[limits.length - 1] = load.capacity;
+  }
+  if (limits.length === 0) return null;
+  const names = tiers.length === limits.length && tiers.every((t) => t.label) ? tiers.map((t) => t.label) : null;
+  return { limits, names, tiers };
+}
+
+/**
+ * The Load tile's line (85-N): "173 of 1,000, Laden at 250" (a comma: words rule 11), the next level's name and the top of the one the load is
+ * in; only "173 of 1,000" in the last level, over the most, or when the next level has no name. Small gear's line as before.
+ */
+function coinTileLine(load: Extract<CarriedLoad, { mode: 'coin' | 'slot' }>, bar: { tiers: Tier[] }, rules: EncumbranceRules): string {
+  const at = load.over ? -1 : bar.tiers.findIndex((t) => load.load <= t.max);
+  const next = at >= 0 ? bar.tiers[at + 1] : undefined;
+  const nextWords = next?.label ? `, ${next.label} at ${num(bar.tiers[at]!.max)}` : '';
+  const misc = rules.coin?.miscGearCoin ? `. Small gear counts as ${num(rules.coin.miscGearCoin)}` : '';
+  return `${outOf(load.load, load.capacity)}${nextWords}${misc}`;
 }
 
 /** A band's speed in words: "speed 30", or nothing when its tier gives no number. */

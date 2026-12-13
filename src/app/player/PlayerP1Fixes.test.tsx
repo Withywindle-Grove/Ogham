@@ -229,12 +229,12 @@ describe('the Player screen brought to frame P1', () => {
     expect(speed.querySelector('.auth__meta')!.textContent).toBe('Speed, 40 paces in a fight');
   });
 
-  // Purpose 6.
-  it('says the load in coins’ weight, left-aligned and upright', async () => {
+  // Purpose 6, as the Load tile of 85-N (LR-4) says it: the load of the most, then the next level and where it starts.
+  it('says the load of the most with the next level, left-aligned and upright', async () => {
     await brannoch();
     const load = document.querySelector('.pack__load--once')!;
     expect(load).not.toBeNull();
-    expect(load.querySelector('.auth__meta')!.textContent).toMatch(/^\d[\d,]* of 1,200 coins’ weight$/);
+    expect(load.querySelector('.auth__meta')!.textContent).toMatch(/^\d[\d,]* of 1,200(, \w[\w ]* at [\d,]+)?$/);
     expect(ruleOf(packCss, '.pack__load--once')).toMatch(/align-items:\s*stretch/);
     const tier = ruleOf(packCss, '.pack__load--once .pack__tier');
     expect(tier).toMatch(/font-style:\s*normal/);

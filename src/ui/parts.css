@@ -1364,6 +1364,80 @@
   flex-basis: calc(var(--space-6) + var(--space-5));
 }
 
+/* The load bar (M1, pt-43; page 85, 85-M, 85-N): a block a band, 14 px tall, pale to red (`--load-1` to `--load-4`),
+   the load the ink fill; over the most, the warning colour. The fill bar (pt-49) is its one-band form: one track graded
+   from the first shade to the last. Names under the blocks (85-A1), the band the load is in bold, in ink. */
+.load-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  inline-size: 100%;
+}
+
+.load-bar__blocks {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+}
+
+.load-bar__block {
+  display: block;
+  block-size: 14px;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.load-bar__block--1 {
+  background: var(--load-1);
+}
+
+.load-bar__block--2 {
+  background: var(--load-2);
+}
+
+.load-bar__block--3 {
+  background: var(--load-3);
+}
+
+.load-bar__block--4 {
+  background: var(--load-4);
+}
+
+.load-bar--one .load-bar__block {
+  background: linear-gradient(90deg, var(--load-1), var(--load-4));
+}
+
+.load-bar__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--ink);
+}
+
+.load-bar--over .load-bar__fill {
+  background: var(--warning);
+}
+
+.load-bar__names {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+  font-size: var(--text-14);
+  color: var(--muted);
+}
+
+.load-bar__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.load-bar__name--on {
+  color: var(--ink);
+  font-weight: var(--weight-bold);
+}
+
 /* Variant bonus band (pp-33; page 66, 66-C1 to C6): its own row under the bar, the words, the pips in the boon tone at
    a fixed size (they never stretch with the bar, 66-C3), then the source, muted, taking its own line when the row is
    full. The pip keeps the bar segment's own sizes (12 px tall, a 2 px corner, 4 px at the narrowest). */
