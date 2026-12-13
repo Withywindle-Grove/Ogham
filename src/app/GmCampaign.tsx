@@ -505,15 +505,17 @@ export function GmCampaign({
   // waits in its words), then Notices, counting what waits for the GM and opening Players, then a retired campaign's
   // mark; the campaign's name in the middle, its sigil before it, the tap that renames it; Messages at the right. The
   // drawer's Log and Reference are the Menu bar's own (MenuBarStart). With nothing waiting, Notices opens "Nothing waits
-  // for you." instead (#1257; frame 89-D7).
+  // for you." instead (#1257; frame 89-D7), but only once the players read has landed: while it loads or after it
+  // failed, the count is unknown and Notices opens Players, with its "Opening…" or "Couldn't load" (review of PR 1262).
   const gmWaitingTotal = waitingTotal(gmWaiting);
+  const knownNothingWaits = Array.isArray(players) && gmWaitingTotal === 0;
   const top = bar ? (
     <TopRow
       onBack={onBack}
       drawer={heading.name}
       menuBar={{
         sections: <DrawerSections tabs={gmTabs(gmWaiting)} current={section} onSelect={select} />,
-        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (gmWaitingTotal > 0 ? select('players') : setNothingWaits(true))} />,
+        notices: <NoticesButton count={gmWaitingTotal} countWord="waiting" onOpen={() => (knownNothingWaits ? setNothingWaits(true) : select('players'))} />,
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
@@ -529,7 +531,8 @@ export function GmCampaign({
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
-      {nothingWaits && <BlockedSheet title="Nothing waits for you." why="" onClose={() => setNothingWaits(false)} />}
+      {/* Drawn only while nothing waits: something arriving behind it closes it. */}
+      {nothingWaits && knownNothingWaits && <BlockedSheet title="Nothing waits for you." why="" onClose={() => setNothingWaits(false)} />}
       {renaming && (
         <EditCampaignDialog
           db={db}

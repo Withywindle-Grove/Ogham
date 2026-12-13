@@ -7,6 +7,8 @@
 //   3. The name in the bar opens "Edit the campaign"; Save shows the new name in the bar and says "Campaign saved.".
 //   4. In the GM's view of a player, the drawer's Your campaigns goes back to Your campaigns, not to Players.
 //   5. With nothing waiting, Notices opens "Nothing waits for you." and the GM stays on Scene; ✕ closes it (#1257).
+//   6. When the players can't be read, the count is unknown: Notices opens Players, which says it couldn't load them
+//      (review of PR 1262, Important 1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -113,5 +115,19 @@ describe("the GM's Menu bar", () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull());
     const sections = await openSections(user);
     expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it("6. when the players can't be read, Notices opens Players and its \"Couldn't load\" line", async () => {
+    table({ pending: false });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
+    world.failTable('actors', 'The connection dropped.');
+    await user.click(open);
+    await findRenameTap('The Ash Barrows');
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    expect(await screen.findByText(/^Couldn't load the players and invites\./)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
 });
