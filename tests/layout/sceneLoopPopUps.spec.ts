@@ -111,7 +111,7 @@ for (const width of [375, 1180] as const) {
 
     // Purpose (covering review of PR 1056, finding 1): as drawn in 81-6 A, the pop-up ends at its one line, body size in
     // the ink of its title, with no empty list under it.
-    test.fails('81-6 A: nothing shared ends at its line, body size in ink', async ({ page }) => {
+    test('81-6 A: nothing shared ends at its line, body size in ink', async ({ page }) => {
       await playersScene(page, '&caller=1');
       await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
       const known = page.getByRole('dialog', { name: /Knowledge/ });

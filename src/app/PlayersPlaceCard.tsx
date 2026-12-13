@@ -197,14 +197,17 @@ function usePlayersKnowledge({ knowledge, turns, over }: { knowledge: readonly S
       {list && (
         // Nothing shared (81-6 A) is the standard pop-up, its one line body text in ink; a list (81-6 B) the Wide one.
         <Dialog wide={knowledge.length > 0} label={over || 'Knowledge'} over={over ? 'Knowledge' : undefined} onClose={() => setList(false)}>
-          {knowledge.length === 0 && <p>{NO_KNOWLEDGE_WORDS}</p>}
-          <div className="players-area__rows">
-            {knowledge.map((shared) => {
-              const line = sharedLine(shared.sharedClock, turns);
-              const title = shared.section.heading || 'Knowledge';
-              return <OpenCard key={shared.id} icon="open-book" title={title} summary={line} label={`${title}: ${line}`} onOpen={() => setSection(shared)} />;
-            })}
-          </div>
+          {knowledge.length === 0 ? (
+            <p>{NO_KNOWLEDGE_WORDS}</p>
+          ) : (
+            <div className="players-area__rows">
+              {knowledge.map((shared) => {
+                const line = sharedLine(shared.sharedClock, turns);
+                const title = shared.section.heading || 'Knowledge';
+                return <OpenCard key={shared.id} icon="open-book" title={title} summary={line} label={`${title}: ${line}`} onOpen={() => setSection(shared)} />;
+              })}
+            </div>
+          )}
         </Dialog>
       )}
       {section && <SharedSectionSheet shared={section} onClose={() => setSection(null)} />}
