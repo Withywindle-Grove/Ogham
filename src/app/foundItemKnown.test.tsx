@@ -223,6 +223,35 @@ describe('ST2: the find’s log line (purpose 5)', () => {
   });
 });
 
+describe('ST2: a moved line that made nothing known (purpose 8, PR 1208)', () => {
+  it.fails('on a moved one-off thing, a player’s device keeps its kept rules and reads no rules again', async () => {
+    const kept = loadCampaignSetting(world.db, sam, campaign);
+    await kept;
+    const reads = rulesReads.length;
+    const { result } = renderHook(() => useLogVersion(), {
+      wrapper: ({ children }) => (
+        <CampaignLog db={world.db} user={asSam()} campaignId={campaign}>
+          {children}
+        </CampaignLog>
+      ),
+    });
+    const version = result.current;
+    // A one-off thing (no setting-rules item) on the ground, handed to Wren by the GM: its holder changes, and no
+    // item is made known, so neither stamp moves.
+    world.tables.inventory_lines.push({ id: 'line-rope', campaign_id: campaign, actor_id: null, location_id: null, container_line_id: null, name: 'Frayed rope', qty: 1, source_entry_id: null, equipped: false, version: 1 });
+    world.signInAs(gm);
+    await act(async () => {
+      const moved = await world.db.from('inventory_lines').update({ actor_id: wren }).eq('id', 'line-rope').select('id');
+      expect(moved.error).toBeNull();
+    });
+    world.signInAs(sam);
+    await waitFor(() => expect(result.current).toBeGreaterThan(version));
+    await act(async () => void (await new Promise((done) => setTimeout(done, 50))));
+    expect(loadCampaignSetting(world.db, sam, campaign)).toBe(kept);
+    expect(rulesReads.length).toBe(reads);
+  });
+});
+
 describe('ST2: a find undone (purpose 6)', () => {
   it('takes the item out of the lists: the seen stamp moves, so the pack is sent whole again', async () => {
     await itemNames();
