@@ -57,6 +57,18 @@ async function reopen(page: Page, flags = '') {
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
 }
 
+/**
+ * Opens the Pack tab: from the Menu bar's drawer (≡ Menu, then Sections) where the bar draws the tabs (menu put-away,
+ * on main since PR 1182), else from the tab column ("Main").
+ */
+async function openPack(page: Page) {
+  await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
+  const column = page.getByRole('navigation', { name: 'Main' });
+  if ((await column.count()) > 0) return column.getByRole('button', { name: /^Pack/ }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('region', { name: 'Sections' }).getByRole('button', { name: /^Pack/ }).click();
+}
+
 /** The reads held so far answer as the database, and so does every read from now on: the first refresh is in. */
 async function readsAnswer(page: Page) {
   await page.evaluate(() => {
@@ -105,7 +117,7 @@ for (const size of SIZES) {
       test(`${tablet ? 'A3a, A3b' : 'P2'}: a line taken back since shows from the copy, then goes silently`, async ({ page }) => {
         await seen(page, size.width, size.height, scheme);
         await reopen(page, '&gone=line-chalk');
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+        await openPack(page);
         const chalk = page.getByRole('button', { name: /^Chalk/ });
         // Purpose 3: as this device saw it.
         await expect(chalk).toBeVisible();
