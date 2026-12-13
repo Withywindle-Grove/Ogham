@@ -184,6 +184,62 @@ describe("a shown place's own activities, as the database sends them (sl-8, sb-2
     expect(JSON.stringify(await card(world.playerA))).not.toContain('Pole across');
   });
 
+  // Purpose (review of PR 1056, finding 1; hard rule 5; as 20261113200000 for the card's other words): a player reads an
+  // activity's link marks as their labels (or the id's words when there is none), never a mark's id, whether in a name, a
+  // text or a `{ blocks }` text, on the place's list and on its Area's; and each entry holds only id, name, group, text,
+  // source and chance, never another key the pack wrote on it.
+  it.fails("sends activities without link-mark ids or keys a player never reads", async () => {
+    // Its own invented pack: an Area and a Location in it whose lists carry link marks (in a name, a text and a
+    // `{ blocks }` text) and keys beyond the six a player may read.
+    const net = {
+      id: 'tr-net',
+      name: 'Mend the [[npc:wenna-reedwife|Reedwife]] net',
+      group: 'Water',
+      text: 'Ask [[npc:wenna-reedwife|the Reedwife]] first.',
+      source: 'p. 9',
+      chance: { die: 'd6', on: [1, 2] },
+      gmNote: 'Gnawed through: the eels got out.',
+    };
+    const pole = { id: 'tr-pole', name: 'Pole along the [[item:eel-spear]]', text: { blocks: [{ kind: 'p', text: 'Mind the [[npc:wenna-reedwife|ferry woman]].' }] } };
+    const smoke = { id: 'ew-smoke', name: 'Smoke the [[place:smokehouse-cellar|catch]]', text: 'Hang it over [[item:alder-chips]].', gmSecret: 'The cellar hides the ledger.' };
+    const read = readPackJson(
+      JSON.stringify({
+        format: 'tabletop-pack',
+        formatVersion: 4,
+        meta: { name: 'The Eelworks', version: '0.1', kind: 'adventure' },
+        locations: [
+          { id: 'eelworks', name: 'The Eelworks', type: 'area', playerView: { text: 'Traps stacked to the eaves.' }, playerActions: [smoke] },
+          { id: 'the-trap-room', name: 'The Trap Room', type: 'location', key: '1', parentId: 'eelworks', playerView: { text: 'Wicker everywhere.' }, playerActions: [net, pole] },
+        ],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const eelPackId = await ok(as(world.gm, importPack, { pack: read.pack }));
+    await ok(as(world.gm, attachPack, { campaignId, packId: eelPackId }));
+    const entries = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).filter((e) => e.kind === 'location' && e.packId === eelPackId);
+    const room = entries.find((e) => e.packEntryId === 'the-trap-room')!;
+    // The GM's own read still holds the marks and the extra keys, so the test proves the players' read removes them.
+    const stored = JSON.stringify(entries.map((e) => e.data));
+    for (const kept of ['[[npc:wenna-reedwife|Reedwife]]', '[[item:eel-spear]]', 'gmNote', 'gmSecret']) expect(stored, kept).toContain(kept);
+    await ok(as(world.gm, setPlace, { campaignId, group: 1, name: '', packEntry: { packId: eelPackId, packEntryId: room.packEntryId, name: room.name, data: room.data as Record<string, unknown> } }));
+    const visit = (await loadGroupPlaces(asDb(world.gm), campaignId, tripId))!.get(1)!;
+    if (!visit.pieces[0]!.shown) await ok(as(world.gm, showPiece, { campaignId, row: visit, piece: visit.pieces[0]! }));
+    const sent = await activitiesOf(world.playerA);
+    expect(sent).toEqual({
+      place: [
+        { id: 'tr-net', name: 'Mend the Reedwife net', group: 'Water', text: 'Ask the Reedwife first.', source: 'p. 9', chance: { die: 'd6', on: [1, 2] } },
+        { id: 'tr-pole', name: 'Pole along the eel spear', text: { blocks: [{ kind: 'p', text: 'Mind the ferry woman.' }] } },
+      ],
+      area: [{ id: 'ew-smoke', name: 'Smoke the catch', text: 'Hang it over alder chips.' }],
+    });
+    for (const entry of [...(sent!.place as object[]), ...(sent!.area as object[])])
+      for (const key of Object.keys(entry)) expect(['id', 'name', 'group', 'text', 'source', 'chance'], key).toContain(key);
+    const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: campaignId }));
+    const everything = JSON.stringify([await card(world.playerA), scene]);
+    for (const never of ['wenna-reedwife', 'eel-spear', 'smokehouse-cellar', 'alder-chips', '[[', 'gmNote', 'Gnawed through', 'gmSecret', 'hides the ledger'])
+      expect(everything, never).not.toContain(never);
+  });
+
   // Purpose: a pack taken off the campaign sends no activities to any player. Last, as it detaches the pack.
   it("sends a detached pack's activities to no player", async () => {
     await goTo('the-sluice');
