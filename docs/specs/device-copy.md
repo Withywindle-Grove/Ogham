@@ -142,7 +142,7 @@ The table's taps, each predicted in its command once (hard rule 3, pa-4), mapped
 ### Speed targets and checks (the performance retro's rule)
 | Target | Path | Check |
 |---|---|---|
-| Open after the first under 0.3 s | IndexedDB read of the slices, then the tab's draw (about 0.25 s measured); no network | A timed step in the kit: reload, open the campaign, time to the Player tab's content |
+| Open after the first under 0.3 s | IndexedDB read of the slices, then the tab's draw (about 0.25 s measured); no network. Not met by DC2: 0.90 s, see the foot; #1264 | A timed step in the kit: reload, open the campaign, time to the Player tab's content |
 | Each listed tap under 0.1 s | The prediction (0.05 s measured for a give) | A timed step per group of taps |
 | Next day under 0.1 s | The GM clock slice's prediction | A timed step: the GM's tap to the new heading |
 | Start-up to the last campaign under 1 s | App from cache 0.46 s plus the open; needs the speed batch's item 8 | A timed step: cold start to the Player tab |
@@ -176,11 +176,11 @@ Each screen ticket adds its line to `scripts/perf-count.mjs` and its timed step 
 
 ## Built, with departures
 
-DC2 (#886): PR #1210, merged to `main` 2026-12-13 as cadaa2ae. No migration. Sitting C: Francis approved the five tablet frames and the departures below (13 Dec). Model of the build: Claude Opus 5.5, medium.
+DC2 (#886): PR #1210, merged to `main` 2026-12-13 as cadaa2ae. No migration. Sitting C: Francis approved the five tablet frames and the departures in rows 1 and 2 (13 Dec); the other rows are the builder's own, listed in PR #1210's text. Model of the build: Claude Opus 5.5, medium.
 
 | Spec line | Built as | Where |
 |---|---|---|
-| dc-1: "the database refuses it" (a tap held before the first answer, made wrong by the fresh value) | A versioned tap is refused by the database as the spec says. A tap with no version (hit points, a use marked, a spend, a give, a camp entry, a rest, a message read, the GM's clock) is checked on the device: it is sent after the first refresh only if no value it changes moved since the copy; otherwise it goes back with the stale error toast. A − or + burst begun on the copy goes back if the figure, or the bonus it took, moved. Ruled by Francis, 12 Dec, ⚑ 1 of #886: "Send it back if it changed" | `src/core/commandQueue.ts`, `src/core/tapVersions.ts` |
+| dc-1: "the database refuses it" (a tap held before the first answer, made wrong by the fresh value) | A versioned tap is refused by the database as the spec says. Any tap shown at once that sends no version (for example hit points, a use marked, a spend, a give, a camp entry, a rest, a message read, the GM's clock, a spell cast, an ability used) is checked on the device: it is sent after the first refresh only if no value it changes moved since the copy; otherwise it goes back with the stale error toast. A − or + burst begun on the copy goes back if the figure, or the bonus it took, moved. A spend made on the copy goes back when that coin moved, though a spend is relative (the check does not tell a relative tap from an absolute one). Rows of a list are matched by their id; any other list whose length changed counts as moved as a whole. Ruled by Francis, 12 Dec, ⚑ 1 of #886: "Send it back if it changed" | `src/core/commandQueue.ts`, `src/core/storeCopy.ts` (`movedUnder`), `src/app/hpBurstCopy.ts`, `src/app/HpInPlace.tsx` |
 | dc-1: "sent only after that slice's first answer" | A tap whose first read gets no answer, or none within the tap's 10 s limit, is not sent: it goes back with "Not saved: the server didn't answer." (pst-9). The spec named no case for this | `src/core/commandQueue.ts` |
 | dc-1: the copy keeps "the answer's value" | The players' Scene and Player tab hold functions, which IndexedDB cannot keep. Their read functions also return the database's answer (`kept`) and make the value again from it (`fromKept`). The answer is what the database sent this person, so hard rule 5 holds. Any other slice is kept as its value | `src/modules/expedition/sceneForPlayers.ts`, `src/app/playerTabForPlayers.ts` |
 | dc-1: the catching-up signal "runs as built (after 1 s)" | Where a read is already out when the copy arrives, the second counts from when the copy shows, not from the read's start | `src/core/campaignStore.ts` |
