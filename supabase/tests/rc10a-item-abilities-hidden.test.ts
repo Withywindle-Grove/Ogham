@@ -93,7 +93,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('RC-10: an unidentified item’s abilities stay off its face until told', () => {
-  it.fails('as a player, not allowed: neither the holder nor another player reads the horn’s abilities on its line, its library face or its log lines', async () => {
+  it('as a player, not allowed: neither the holder nor another player reads the horn’s abilities on its line, its library face or its log lines', async () => {
     for (const person of [world.playerA, world.playerB]) {
       for (const key of ['wren-horn', 'ash-horn']) {
         const line = await lineRow(person, lineIds.get(key)!);
@@ -114,7 +114,7 @@ describe('RC-10: an unidentified item’s abilities stay off its face until told
     expect(entry?.data).toMatchObject({ abilities: [MIST, REEDS] });
   });
 
-  it.fails('the GM’s Reveal of one ability lays that one, and no other, on the told line only', async () => {
+  it('the GM’s Reveal of one ability lays that one, and no other, on the told line only', async () => {
     const carried = await lineRow(world.gm, lineIds.get('wren-horn')!);
     await ok(as(world.gm, tellItem, { line: { id: carried.id as string, carrier: wren() }, fact: 'ability:1' }));
     const told = await lineRow(world.playerA, lineIds.get('wren-horn')!);

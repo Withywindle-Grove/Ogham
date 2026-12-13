@@ -1,13 +1,14 @@
 // The facts still hidden on an item (K22b; ruling k22-4, picks 6 and 9; docs/plans/k22-reveal.md): one row per fact,
 // in the Reveal pop-up's order, duplicates merged, GM notes never. Read from the line (what it already says, what was
 // told) and its entry as the GM has it (its visible part with its hidden part laid over). The database's twin,
-// private.hidden_facts (supabase/migrations/20261122100000_k22_unidentified_face.sql), decides what a tell may tell;
-// the two must give the same ids in the same order.
+// private.hidden_facts (supabase/migrations/20261122100000_k22_unidentified_face.sql; an item's abilities added by
+// 20261213090000_rc10a_988_item_abilities_hidden.sql), decides what a tell may tell; the two must give the same ids in
+// the same order.
 
 import { gmChargeUnitOf } from '../../core/chargeUnit.ts';
 
 /** A fact's id, as the line's `revealedFields` and inventory.tell name it. */
-export type FactId = 'magic' | 'name' | 'bonus' | 'cursed' | 'charges' | `power:${number}` | `fields.${string}`;
+export type FactId = 'magic' | 'name' | 'bonus' | 'cursed' | 'charges' | `power:${number}` | `ability:${number}` | `fields.${string}`;
 
 export interface HiddenFact {
   id: FactId;
@@ -115,8 +116,8 @@ function powerWords(power: unknown): string {
 const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : '');
 
 /**
- * The facts still hidden on this line, in order: that it's magic, its true name, its bonus, each power, that it's
- * cursed, its charges, each labelled hidden field. `whole` is the entry as the GM has it (null: the entry is gone, so
+ * The facts still hidden on this line, in order: that it's magic, its true name, its bonus, each power, each ability
+ * with uses (RC-10, `abilities`), that it's cursed, its charges, each labelled hidden field. `whole` is the entry as the GM has it (null: the entry is gone, so
  * only the line's own charges can be told); `trueName` the entry's name.
  */
 export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | null, trueName = ''): HiddenFact[] {
@@ -136,6 +137,13 @@ export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | nu
     const own = Array.isArray(data.properties) ? data.properties : [];
     whole.properties.forEach((power, i) => {
       if (!own.some((p) => same(p, power))) facts.push({ id: `power:${i}`, label: 'A power', detail: powerWords(power) });
+    });
+  }
+  // An item's abilities with uses (RC-10, #988): one fact each, told one by one; on the line only when held whole.
+  if (whole && Array.isArray(whole.abilities)) {
+    const own = Array.isArray(data.abilities) ? data.abilities : [];
+    whole.abilities.forEach((ability, i) => {
+      if (!own.some((a) => same(a, ability))) facts.push({ id: `ability:${i}`, label: 'A power', detail: powerWords(ability) });
     });
   }
   if (whole && ((whole.cursed === true && data.cursed !== true) || fieldUntold('cursed'))) facts.push({ id: 'cursed', label: 'That it’s cursed', detail: '' });

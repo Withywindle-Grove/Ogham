@@ -104,6 +104,27 @@ describe('the facts still hidden on an item', () => {
     expect(hiddenFacts(told, glass).map((f) => f.id)).toEqual(['name', 'cursed']);
   });
 
+  // Purpose (RC-10, #988): each of an item's abilities with uses is its own fact, "ability:<n>", listed after the powers
+  // and before the curse, as the database's twin lists them; one held whole on the line is told, one held in part is not.
+  it('lists each ability after the powers, and leaves out one the line holds whole', () => {
+    const horn = {
+      category: 'magic-misc',
+      properties: [{ name: 'Hums near still water' }],
+      abilities: [
+        { name: 'Call the mist', note: 'a fog bank, thirty paces', uses: { count: 1, per: 'day' } },
+        { name: 'Still the reeds', uses: { count: 2, per: 'day' } },
+      ],
+      cursed: true,
+    };
+    const facts = hiddenFacts(face({ category: 'magic-misc', details: {} }), horn, 'Horn of the Fen Warden');
+    expect(facts.map((f) => f.id)).toEqual(['magic', 'name', 'power:0', 'ability:0', 'ability:1', 'cursed']);
+    expect(facts[3]).toEqual({ id: 'ability:0', label: 'A power', detail: 'Call the mist: a fog bank, thirty paces' });
+    expect(facts[4]!.detail).toBe('Still the reeds');
+    const second = { name: 'Still the reeds', uses: { per: 'day', count: 2 } };
+    const told = face({ category: 'magic-misc', details: { abilities: [second, { name: 'Call the mist' }] }, revealedFields: ['magic', 'ability:1'] });
+    expect(hiddenFacts(told, horn).map((f) => f.id)).toEqual(['name', 'power:0', 'ability:0', 'cursed']);
+  });
+
   // Purpose: with its entry gone, only the line's own hidden charges can be told.
   it('with the entry gone, lists only the line’s hidden charges', () => {
     expect(hiddenFacts({ identified: true, revealedFields: [], details: {}, chargesHidden: true, category: 'wand' }, null).map((f) => f.id)).toEqual(['charges']);
