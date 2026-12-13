@@ -56,6 +56,7 @@ export interface FakeWorld {
     | 'campaign_pack_secrets'
     | 'library_entry_secrets'
     | 'campaign_rules_revs'
+    | 'known_items'
     | 'inventory_lines'
     | 'locations'
     | 'inventory_line_secrets'
@@ -139,6 +140,11 @@ export interface FakeWorld {
   loseStoredSession(): void;
   /** Every request to this table fails with this message (a lost connection, say) until it is set back with null (cs-32). */
   failTable(table: keyof FakeWorld['tables'], message: string | null): void;
+  /**
+   * From now on a player of this campaign reads an item only once the party has held it (`known_items`, as
+   * private.items_open_in, without its items on sale or in a kit); without it a member reads every item (ST2, #1199).
+   */
+  closeItemsUntilKnown(campaignId: string): void;
 }
 
 export function createFakeDb(): FakeWorld {
@@ -163,6 +169,9 @@ export function createFakeDb(): FakeWorld {
     campaign_pack_secrets: [],
     library_entry_secrets: [],
     campaign_rules_revs: [],
+    // The items the party has held (M4b), kept by a stand-in find only (ST2, #1199): each with the known-items stamp it
+    // was made known at. Read by a player only in a campaign `closeItemsUntilKnown` named.
+    known_items: [],
     // Inventory (M4): read by the log for item and place names; screens arrive in step 4.
     inventory_lines: [],
     locations: [],
@@ -310,7 +319,8 @@ export function createFakeDb(): FakeWorld {
   // Like the database's trigger (supabase/migrations/…_m2_events.sql): an event for every changed row.
   // A live channel: the campaign it watches, what it calls, whose it is, and whether it is the tick table's
   // (public.campaign_ticks, perf P1: every change of the campaign ticks it, whoever may read the change).
-  const watchers = new Set<{ campaignId: string; onNew: () => void; me: string | null; ticks: boolean }>();
+  // A watcher of the log (table `events`) is handed the new line as Realtime hands it (`payload.new`; ST2, #1199).
+  const watchers = new Set<{ campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean }>();
   let seq = 0;
   // The next log number: past every line already in the log, so lines a page seeded by hand (the layout page's
   // event-1 to event-5) are never numbered or named twice (the duplicate key event-5 on #741's pictures).
@@ -504,7 +514,7 @@ export function createFakeDb(): FakeWorld {
       // Like the database's private.tick_place_rule_switch (dec-7 piece 3): a switch on a place's rule ticks every
       // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
       // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
-      if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(watcher.onNew);
+      if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
     }
   };
   // Like the database: an entry's gmOnly fields (and the list) are kept apart, where players can't read them.
@@ -957,6 +967,28 @@ export function createFakeDb(): FakeWorld {
   const signOutCalls: Array<{ scope?: string }> = [];
   /** Tables whose every request fails, with the message it fails with (failTable). */
   const failingTables = new Map<keyof FakeWorld['tables'], string>();
+  /** Campaigns whose items a player reads only once known (closeItemsUntilKnown). */
+  const closedItemCampaigns = new Set<string>();
+  /** The campaign's stamps row (campaign_rules_revs), made at 0 when it has none. */
+  const revsOf = (campaign: unknown): Row => {
+    let row = tables.campaign_rules_revs.find((r) => r.campaign_id === campaign);
+    if (!row) {
+      row = { campaign_id: campaign, seen_rev: 0, known_rev: 0 };
+      tables.campaign_rules_revs.push(row);
+    }
+    return row;
+  };
+  /**
+   * Like private.learn_item with private.stamp_known_items (…_st2_1199_known_items_read.sql): the party knows the item
+   * from now on, at the next known-items stamp; the seen stamp does not move. Answers whether it was new.
+   */
+  const learnItem = (campaign: unknown, itemId: string): boolean => {
+    if (tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === itemId)) return false;
+    const revs = revsOf(campaign);
+    revs.known_rev = Number(revs.known_rev ?? 0) + 1;
+    tables.known_items.push({ campaign_id: campaign, item_id: itemId, known_since: new Date().toISOString(), known_rev: revs.known_rev });
+    return true;
+  };
 
   function addPerson(email: string, displayName?: string): string {
     const id = newId('user');
@@ -5044,6 +5076,7 @@ export function createFakeDb(): FakeWorld {
     if (Object.keys(wanted).length > 0 && !p) return refused("You don't have permission to do that.");
     const next = p ? changedCoins(p, wanted, 1) : null;
     if (next && 'refusal' in next) return next.refusal;
+    const learned: string[] = [];
     for (const t of things) {
       const entry = typeof t.libraryEntryId === 'string' ? tables.library_entries.find((e) => e.id === t.libraryEntryId) : undefined;
       const data = (entry?.data ?? {}) as Row;
@@ -5057,13 +5090,14 @@ export function createFakeDb(): FakeWorld {
       };
       tables.inventory_lines.push(line);
       log('inventory_lines', null, structuredClone(line), tag);
+      if (typeof line.source_entry_id === 'string' && learnItem(campaign, line.source_entry_id)) learned.push(line.source_entry_id);
     }
     if (p && next && !('refusal' in next)) writePurse(p, next.coins, action.tag, reason);
-    // The GM's line (the stand-in keeps no known_items, so it records no item learned).
+    // The GM's line, with the items the send taught the party (for the Undo).
     nextSeq();
     tables.events.push({
       id: `event-${seq}`, seq, campaign_id: campaign, type: 'find.give', level: 'simple', actor_user_id: me(), target_table: 'places', target_id: args.place,
-      before: null, after: { learned: [] }, fiat: false, reason: gmReason, reverts_event_id: null, audience: 'gm', owner_user_id: null, reveal_at: 'now',
+      before: null, after: { learned }, fiat: false, reason: gmReason, reverts_event_id: null, audience: 'gm', owner_user_id: null, reveal_at: 'now',
       request_id: action.tag?.requestId ?? null, created_at: new Date().toISOString(),
     });
     const first = tables.events.filter((e) => e.request_id === action.tag?.requestId && e.type === 'find.give').sort((x, y) => Number(x.seq) - Number(y.seq))[0];
@@ -5109,6 +5143,19 @@ export function createFakeDb(): FakeWorld {
       const line = tables.inventory_lines.find((l) => l.id === change.target_id)!;
       tables.inventory_lines = tables.inventory_lines.filter((l) => l.id !== line.id);
       log('inventory_lines', structuredClone(line), null, action.tag, change);
+    }
+    // Like the database (K16b): an item the send taught the party is unknown again once no line holds it; a known item
+    // removed still moves the seen stamp (…_st2_1199_known_items_read.sql), so every device reads its packs again.
+    const gmLine = sent.find((e) => e.type === 'find.give' && e.target_table === 'places');
+    const learned = ((gmLine?.after as Row | null)?.learned ?? []) as string[];
+    for (const item of learned) {
+      if (tables.inventory_lines.some((l) => l.campaign_id === picked.campaign_id && l.source_entry_id === item)) continue;
+      const before = tables.known_items.length;
+      tables.known_items = tables.known_items.filter((k) => !(k.campaign_id === picked.campaign_id && k.item_id === item));
+      if (tables.known_items.length < before) {
+        const revs = revsOf(picked.campaign_id);
+        revs.seen_rev = Number(revs.seen_rev ?? 0) + 1;
+      }
     }
     if (purse && coinLine && back) {
       const next = back;
@@ -5226,6 +5273,9 @@ export function createFakeDb(): FakeWorld {
     campaign_library: ({ campaign, packs, after_id, page_size }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       const gm = isGmOf(campaign);
+      // closeItemsUntilKnown: a player reads an item only once the party has held it (ST2, #1199).
+      const closed = (e: Row) =>
+        !gm && e.kind === 'item' && closedItemCampaigns.has(String(campaign)) && !tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === e.pack_entry_id);
       const attached = tables.campaign_packs
         .filter((cp) => cp.campaign_id === campaign && (!Array.isArray(packs) || packs.includes(cp.pack_id)))
         .map((cp) => cp.pack_id);
@@ -5234,6 +5284,7 @@ export function createFakeDb(): FakeWorld {
           .filter(
             (e) =>
               attached.includes(e.pack_id) &&
+              !closed(e) &&
               (gm ||
                 playerFacingEntry(String(e.kind), e.data, e.kind === 'patch' ? patchTargetsIn(tables, e.pack_id, (c) => c === campaign) : undefined) ||
                 // rm-3 (…_dec_12e_rumours_gm_only.sql): never a rumours table, whatever its pack says.
@@ -6007,7 +6058,7 @@ export function createFakeDb(): FakeWorld {
   // exceptions, the seen stamp, the entries of every pack the device does not hold under the same stamps (all pages),
   // the hidden parts of those entries this person may read, and the calendars. Made of the fake's own reads, not of
   // `db.rpc` and `db.from`, so a test watching those sees the one request the app sends.
-  const campaignRules = async ({ campaign, held }: Row): Promise<Result> => {
+  const campaignRules = async ({ campaign, held, known }: Row): Promise<Result> => {
     const read = async (query: PromiseLike<unknown>) => {
       const { data, error } = (await query) as Result;
       if (error) throw error;
@@ -6022,7 +6073,9 @@ export function createFakeDb(): FakeWorld {
       const links = await read(
         fromTable('campaign_packs').select('id, campaign_id, pack_id, option_choices, priority, packs(name, version, kind, campaign_id, extra_meta, content_rev, format_version)').eq('campaign_id', id),
       );
-      const seenRev = Number((await read(fromTable('campaign_rules_revs').select('seen_rev').eq('campaign_id', id)))[0]?.seen_rev ?? 0);
+      const revs = (await read(fromTable('campaign_rules_revs').select('seen_rev, known_rev').eq('campaign_id', id)))[0];
+      const seenRev = Number(revs?.seen_rev ?? 0);
+      const knownRev = Number(revs?.known_rev ?? 0);
       const holds = (Array.isArray(held) ? held : []) as Row[];
       const sent = links
         .filter((link) => !holds.some((h) => h.pack === link.pack_id && h.content_rev === ((link.packs as Row | null)?.content_rev ?? 0) && h.seen_rev === seenRev))
@@ -6034,7 +6087,26 @@ export function createFakeDb(): FakeWorld {
         if (page.length < 1000) break;
         after = String(page[page.length - 1]!.id);
       }
-      const ids = entries.map((e) => String(e.id));
+      // ST2, #1199: from the packs not sent, each item made known since the device's stamp and each patch naming one,
+      // as campaign_library lets this person read them.
+      const told: Row[] = [];
+      if (typeof known === 'number' && known < knownRev) {
+        const newItems = tables.known_items.filter((k) => k.campaign_id === id && Number(k.known_rev ?? 0) > known).map((k) => String(k.item_id));
+        const unsent = links.map((link) => String(link.pack_id)).filter((pack) => !sent.includes(pack));
+        for (let after: string | null = null; newItems.length > 0 && unsent.length > 0; ) {
+          const page = called(rpcs.campaign_library!({ campaign: id, packs: unsent, page_size: 1000, ...(after ? { after_id: after } : {}) }));
+          told.push(
+            ...page.filter(
+              (e) =>
+                (e.kind === 'item' && newItems.includes(String(e.pack_entry_id))) ||
+                (e.kind === 'patch' && patchItemIds((e.data ?? {}) as Row).some((item) => newItems.includes(item))),
+            ),
+          );
+          if (page.length < 1000) break;
+          after = String(page[page.length - 1]!.id);
+        }
+      }
+      const ids = [...entries, ...told].map((e) => String(e.id));
       const secrets: Row[] = [];
       for (let from = 0; ids.length > 0; from += MAX_ROWS) {
         const page = await read(fromTable('library_entry_secrets').select('id, data').in('id', ids).order('id').range(from, from + MAX_ROWS - 1));
@@ -6050,6 +6122,8 @@ export function createFakeDb(): FakeWorld {
           entries,
           secrets,
           calendars: called(rpcs.campaign_calendars!({ campaign: id })),
+          known_rev: knownRev,
+          known: told,
         },
         error: null,
       };
@@ -6088,11 +6162,12 @@ export function createFakeDb(): FakeWorld {
     },
     from: fromTable,
     channel: () => {
-      const watcher = { campaignId: '', onNew: () => {}, me: me(), ticks: false };
+      const watcher: { campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean } = { campaignId: '', onNew: () => {}, me: me(), ticks: false, log: false };
       const channel = {
-        on(_kind: string, options: { filter?: string; table?: string }, onNew: () => void) {
+        on(_kind: string, options: { filter?: string; table?: string }, onNew: (payload?: { new: Row }) => void) {
           watcher.campaignId = options.filter?.replace('campaign_id=eq.', '') ?? '';
           watcher.ticks = options.table === 'campaign_ticks';
+          watcher.log = options.table === 'events';
           watcher.onNew = onNew;
           return channel;
         },
@@ -6270,6 +6345,9 @@ export function createFakeDb(): FakeWorld {
       if (message === null) failingTables.delete(table);
       else failingTables.set(table, message);
     },
+    closeItemsUntilKnown: (campaignId) => {
+      closedItemCampaigns.add(campaignId);
+    },
   };
 }
 
@@ -6351,6 +6429,13 @@ function patchTargetsIn(tables: FakeWorld['tables'], packId: unknown, counts: (c
           return labels.length > 0 ? [...Object.keys(hiddenOf(e)).filter((k) => k !== 'fields'), ...labels.map((l) => `fields.${l}`)] : Object.keys(hiddenOf(e));
         }),
   };
+}
+
+/** Like private.patch_ids with its kind (…_st2_1199_known_items_read.sql): the item ids a patch of items names, trimmed. */
+function patchItemIds(data: Row): string[] {
+  const match = data.match as Row | undefined;
+  if (match?.kind !== 'item' || !Array.isArray(match.ids)) return [];
+  return match.ids.filter((id): id is string => typeof id === 'string').map((id) => id.trim()).filter((id) => id !== '');
 }
 
 function characterDefaults(): Row {

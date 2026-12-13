@@ -6,8 +6,9 @@
 // keeps the loading, the device's copy and the cache (ap4-4), and hands the rows it loaded to that module. Nothing else
 // lives here (SP7, #845): a caller imports the setting's type and its readers from the module itself.
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import type { LoggedChange } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadCampaignRules, loadSeenRev, needsCalendarRows, withCalendarRows, type CalendarRow, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
+import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadCampaignRules, loadRulesStamps, needsCalendarRows, withCalendarRows, type CalendarRow, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { onPackUpdated } from '../modules/library/packUpdated.ts';
 import { settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
@@ -15,10 +16,11 @@ import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeC
 const kept = new Map<string, Promise<CampaignSetting | null>>();
 /**
  * What each kept setting was read under, by its read (#815): the packs as listed (each with its content stamp, its
- * choices and its place in the stack), the campaign's seen stamp and its settings. None for a copy served offline.
+ * choices and its place in the stack), the campaign's seen stamp, its known-items stamp (ST2, #1199) and its settings.
+ * None for a copy served offline.
  */
 const stamps = new WeakMap<Promise<CampaignSetting | null>, string>();
-const stampOf = (packs: readonly CampaignPack[], seenRev: number, settings: unknown) => JSON.stringify([packs, seenRev, settings ?? null]);
+const stampOf = (packs: readonly CampaignPack[], seenRev: number, knownRev: number, settings: unknown) => JSON.stringify([packs, seenRev, knownRev, settings ?? null]);
 
 /** The campaign's packs and every entry this person may read, as the database gives them. */
 export interface PacksAndEntries {
@@ -32,6 +34,8 @@ export interface PacksAndEntries {
   asOf?: string;
   /** The campaign's seen stamp the rows were read under (absent offline): with the packs, what `checkCampaignSetting` compares. */
   seenRev?: number;
+  /** The campaign's known-items stamp the rows were read under (ST2, #1199; absent offline). */
+  knownRev?: number;
   /** The calendar rows this person may see, read with the rows (SB-2, #880; absent offline and outside a campaign's screens). */
   calendarRows?: CalendarRow[];
 }
@@ -75,6 +79,13 @@ const ABORTED = Symbol('aborted');
 /** Entries in the order one read of them all would give (by row id), whichever copies they came from. */
 const byEntryId = (a: CampaignEntry, b: CampaignEntry) => ((a.entryId ?? '') < (b.entryId ?? '') ? -1 : (a.entryId ?? '') > (b.entryId ?? '') ? 1 : 0);
 
+/** A held copy's entries patched with what was made known since (ST2, #1199): each replaces the entry with its row id. */
+export function patchedWithKnown(entries: readonly CampaignEntry[], known: readonly CampaignEntry[]): CampaignEntry[] {
+  if (known.length === 0) return [...entries];
+  const ids = new Set(known.map((e) => e.entryId));
+  return [...entries.filter((e) => !ids.has(e.entryId)), ...known].sort(byEntryId);
+}
+
 /**
  * The campaign's packs and entries as this person may read them, read through the device's store (perf fix 2b,
  * docs/plans/perf-pack-cache.md), in one request (SB-2, #880): the device sends the stamps of the packs it holds, and
@@ -90,7 +101,7 @@ async function readThroughStore(db: Db, userId: string, campaignId: string, sign
   await claimDevice(userId);
   const copies = await readStoredPacks(userId, campaignId);
   if (signal.aborted) return ABORTED;
-  const held = copies.map((copy) => ({ packId: copy.packId, contentRev: copy.contentRev, seenRev: copy.seenRev }));
+  const held = copies.map((copy) => ({ packId: copy.packId, contentRev: copy.contentRev, seenRev: copy.seenRev, knownRev: copy.knownRev ?? 0 }));
   // The database library answers a failed request with an error, not a throw; a throw (a stand-in, a bug) counts as
   // no answer, as it did for the stamp reads.
   const rules = await loadCampaignRules(db, campaignId, held, signal).catch(() => 'unreached' as const);
@@ -104,7 +115,7 @@ async function readThroughStore(db: Db, userId: string, campaignId: string, sign
     const entries = campaign.packs.flatMap((pack) => copies.find((copy) => copy.packId === pack.packId)?.entries ?? []).sort(byEntryId);
     return { packs: campaign.packs, entries, asOf: campaign.savedAt };
   }
-  const { packs, seenRev, sent, entries: downloaded, calendarRows } = rules;
+  const { packs, seenRev, knownRev, sent, entries: downloaded, known, calendarRows } = rules;
   const current = (pack: CampaignPack) => copies.find((copy) => copy.packId === pack.packId && copy.contentRev === (pack.contentRev ?? 0) && copy.seenRev === seenRev);
   // Each pack not sent is one the device holds under the same stamps (the database compared the ones sent above).
   if (packs.some((pack) => !sent.includes(pack.packId) && !current(pack))) return null;
@@ -114,11 +125,21 @@ async function readThroughStore(db: Db, userId: string, campaignId: string, sign
   // store does one thing at a time and that read's first step (claimDevice) queues behind these writes.
   for (const packId of sent) {
     const pack = packs.find((p) => p.packId === packId);
-    if (pack) void storePack({ userId, campaignId, packId, contentRev: pack.contentRev ?? 0, seenRev, savedAt, entries: downloaded.filter((e) => e.packId === packId) });
+    if (pack) void storePack({ userId, campaignId, packId, contentRev: pack.contentRev ?? 0, seenRev, knownRev, savedAt, entries: downloaded.filter((e) => e.packId === packId) });
+  }
+  // A pack held: its copy patched with what was made known since its known-items stamp (ST2, #1199), and stored again
+  // under the new stamp, so the next read is not sent the same items. A copy already at the stamp is not written.
+  const patched = new Map<string, CampaignEntry[]>();
+  for (const pack of packs) {
+    const copy = sent.includes(pack.packId) ? undefined : current(pack);
+    if (!copy) continue;
+    const entries = patchedWithKnown(copy.entries, known.filter((e) => e.packId === pack.packId));
+    patched.set(pack.packId, entries);
+    if ((copy.knownRev ?? 0) !== knownRev) void storePack({ ...copy, knownRev, savedAt, entries });
   }
   void storeCampaign({ userId, campaignId, packs, seenRev, savedAt });
-  const entries = [...packs.flatMap((pack) => (sent.includes(pack.packId) ? [] : (current(pack)?.entries ?? []))), ...downloaded].sort(byEntryId);
-  return { packs, entries, seenRev, calendarRows };
+  const entries = [...packs.flatMap((pack) => patched.get(pack.packId) ?? []), ...downloaded].sort(byEntryId);
+  return { packs, entries, seenRev, knownRev, calendarRows };
 }
 
 /**
@@ -173,6 +194,7 @@ export async function loadCampaignPacksAndEntries(db: Db, userId: string | null,
       entries: [...rows.entries],
       ...(rows.asOf ? { asOf: rows.asOf } : {}),
       ...(rows.seenRev !== undefined ? { seenRev: rows.seenRev } : {}),
+      ...(rows.knownRev !== undefined ? { knownRev: rows.knownRev } : {}),
       ...(rows.calendarRows ? { calendarRows: rows.calendarRows } : {}),
     }
   );
@@ -199,7 +221,7 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
     // Read with the rows (SB-2); asked for here only when the rows came without them.
     const calendarRows = needsCalendarRows(rows.packs, rows.entries) ? (rows.calendarRows ?? (await loadCalendarRows(db, campaignId))) : [];
     if (!calendarRows) return null;
-    if (rows.seenRev !== undefined) stamps.set(loading, stampOf(rows.packs, rows.seenRev, settings));
+    if (rows.seenRev !== undefined) stamps.set(loading, stampOf(rows.packs, rows.seenRev, rows.knownRev ?? 0, settings));
     // Replaced meanwhile (a forget, then a newer read): this read's settings are from before the change, and the newer
     // read stores its own (review of PR 906, finding 7).
     if (kept.get(key) === loading) void storeCampaignExtras(userId, campaignId, { settings: settings ?? null, calendarRows });
@@ -214,8 +236,8 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
 
 /**
  * The device came back (visible, focused, online; #815): the campaign's setting rules are forgotten only when what they
- * were read under has moved since (the packs and their stamps, the seen stamp, the campaign's settings), checked with
- * those three small reads, so a Pack tab opened after a window switch doesn't wait for the whole library again. A copy
+ * were read under has moved since (the packs and their stamps, the seen stamp and the known-items stamp, the campaign's
+ * settings), checked with three small reads (a find moves only the known-items stamp: ST2, #1199), so a Pack tab opened after a window switch doesn't wait for the whole library again. A copy
  * served offline, or a check that gets no answer, is forgotten as before. Answers whether it was forgotten.
  */
 export async function checkCampaignSetting(db: Db, userId: string, campaignId: string): Promise<boolean> {
@@ -225,12 +247,30 @@ export async function checkCampaignSetting(db: Db, userId: string, campaignId: s
     forgetCampaignSetting(campaignId);
     return true;
   }
-  const [packs, seenRev, settings] = await Promise.all([loadCampaignPacks(db, campaignId), loadSeenRev(db, campaignId), loadCampaignSettings(db, campaignId)]).catch(() => [null, null, null] as const);
+  const [packs, revs, settings] = await Promise.all([loadCampaignPacks(db, campaignId), loadRulesStamps(db, campaignId), loadCampaignSettings(db, campaignId)]).catch(() => [null, null, null] as const);
   // Read again meanwhile (a forget, a change of the rules): the new read is as fresh as this check.
   if (kept.get(`${userId}:${campaignId}`) !== known) return false;
-  if (packs && seenRev !== null && settings && stampOf(packs, seenRev, settings) === stamp) return false;
+  if (packs && revs && settings && stampOf(packs, revs.seenRev, revs.knownRev, settings) === stamp) return false;
   forgetCampaignSetting(campaignId);
   return true;
+}
+
+/**
+ * May this line of the log have made an item known to the party (ST2, #1199)? `known_items` has no log line of its
+ * own, and a find no longer moves the seen stamp, so a player's device reads its rules again on the lines that can
+ * add a known item, as the database's own triggers do (…_m4b_known_items.sql: `learn_item`, `learn_items_on_approval`):
+ * an inventory line of a setting-rules item made, a line moved (its holder or place changed), or a character approved.
+ * Never on a tick, nor on any other line.
+ */
+export function mayMakeItemKnown(event: LoggedChange | undefined): boolean {
+  const after = event?.after;
+  if (!after) return false;
+  if (event.targetTable === 'inventory_lines') {
+    // Made: the whole row; changed: only what changed (the log keeps no other value).
+    if (!event.before) return typeof after.source_entry_id === 'string';
+    return 'actor_id' in after || 'location_id' in after || 'source_entry_id' in after;
+  }
+  return event.targetTable === 'actors' && after.approval === 'approved';
 }
 
 /** Forget a campaign's setting rules (after the GM changes them), for everyone signed in on this device; all of them without one. */
