@@ -38,8 +38,8 @@ export const MEASURED_PER_TAP = {
   // 69 and 60 once ST3a and ST3b (#1200, #1202) read the band, clock, card, checks and encounter from scene_for_gm
   // (PR 1208's CI on 26ec27b0, database shard 1/3); 47 and 44 once ST3c (#1203) moved the rest (CI on b7e69f65).
   'gm-scene': { turn: 47, move: 44 },
-  'players-scene': { turn: 9, move: 9 },
-  'player-tab': { turn: 6, move: 6 },
+  'players-scene': { turn: 9, move: 10 },
+  'player-tab': { turn: 6, move: 7 },
   'pack-tab': { turn: 6, move: 9 },
 };
 
