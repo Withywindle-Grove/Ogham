@@ -104,6 +104,42 @@
   color: var(--muted);
 }
 
+/* Turn the undead (RC-9; 84-B1): across the bento, the tap to the turning rules at the left, Turn at the right (over
+   the tile's own column, so `.tile` in its class). */
+.tile.magic-turn {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.magic-turn__tap,
+.magic-turn__face {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.magic-turn__face {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.magic-turn__action {
+  display: flex;
+  flex: 0 0 auto;
+  padding-inline-end: var(--space-3);
+}
+
+/* The targets' die: its glyph before its name (la-12), kept together. */
+.turn-targets__die {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
 /* The head (84-Q1 to 84-Q4): the caster chip and the class line in one row at the top left, across both columns. */
 .magic-head {
   grid-column: 1 / -1;

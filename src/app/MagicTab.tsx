@@ -29,6 +29,7 @@ import { prepareSource, PrepareScreen, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
 import { SpellLists } from './SpellLists.tsx';
 import { SpellSheet } from './SpellSheet.tsx';
+import { turningFor, useTurn } from './turnUndead.tsx';
 
 /** The spell's sheet, in its own file since RC-6; read here by the pinned spell's block At hand. */
 export { SpellSheet };
@@ -117,7 +118,8 @@ export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick
  * (`magicTabLevels`), a row a spell with its pin star, its embers, its other way and Cast. On a phone the bento goes two
  * across, then the spells (84-P1). Cast spends one casting at once, with Undo in the toast (mp-6); a reversible spell
  * chosen at the cast asks which way on its sheet (84-F1). Next rest's button takes the Prepare row's place and opens
- * the built Prepare screen until loop 9b. Above both columns the head (`MagicHead`, 84-Q1 to 84-Q4): the caster chip and the
+ * the built Prepare screen until loop 9b. A turner gets Turn the undead after Running now (RC-9, 84-B1), a turner with no
+ * spells that tile alone beside the rule buttons. Above both columns the head (`MagicHead`, 84-Q1 to 84-Q4): the caster chip and the
  * class line; the Menu bar keeps its title (mpd-1).
  */
 export function MagicTab({
@@ -181,11 +183,15 @@ export function MagicTab({
     saves: savesOf(figures.filled, setting.rulesSets, figures.notes),
     spellData: (spell) => entryByRef(spells, 'spell', spell)?.data ?? null,
     classKeys,
+    // Turn the undead (RC-9; 84-B1): the class's turning at the character's level (RC-2's reader), else no tile.
+    turning: turningFor(setting, figures, character.level),
   });
-  // A turner with no spells (RC-2): no spell tiles, only the rule buttons (RC-9 adds Turn the undead).
-  const tiles = caster || rows.length > 0 ? view.tiles : [];
+  // A turner with no spells (RC-2): no spell tiles, only Turn the undead and the rule buttons.
+  const tiles = caster || rows.length > 0 ? view.tiles : view.tiles.filter((t) => t.kind === 'turnUndead');
   const chapter = magicChapter(setting.packs, setting.all);
   const castingAt = chapterSection(chapter, 'casting');
+  const turningAt = chapterSection(chapter, 'turning');
+  const turnNow = useTurn({ db, user, character, play, onChanged });
 
   const castSpellNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
   function cast(row: MagicTabRow, reversed = false) {
@@ -255,6 +261,8 @@ export function MagicTab({
             onCasting={chapter.length > 0 ? () => setSheet({ kind: 'rules', at: castingAt }) : null}
             onRules={() => setSheet({ kind: 'rules', at: null })}
             onLists={() => setSheet({ kind: 'lists' })}
+            onTurn={turnNow.turn}
+            onTurnRules={chapter.length > 0 ? () => setSheet({ kind: 'rules', at: turningAt }) : null}
           />
           <section className="magic-tab__spells" aria-labelledby="magic-spells">
             {/* No screen title (mt-2, 84-A1): the levels head the column; the heading stays for a screen reader. */}
@@ -317,6 +325,7 @@ export function MagicTab({
       {sheet?.kind === 'book' && (
         <SpellBookSheet db={db} user={user} character={character} setting={setting} figures={figures} play={play} castOf={castOf} onChanged={onChanged} onClose={() => setSheet(null)} />
       )}
+      {turnNow.sheet}
       {preparing && <PrepareScreen db={db} user={user} character={character} setting={setting} figures={figures} play={play} onClose={() => setPreparing(false)} onChanged={onChanged} />}
     </>
   );
