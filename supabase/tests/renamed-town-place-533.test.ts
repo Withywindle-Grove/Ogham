@@ -16,7 +16,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoLatest } from '../../src/core/undo.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
-import { forgetPackPlaces, loadGroupPlaces, loadPackPlaceEntry, loadPackPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { forgetPackPlaces, loadGroupPlaces, loadReadablePlaceEntry, loadPackPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { placesInTown } from '../../src/modules/expedition/placeTree.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { entryOf, leftoversOf, packTownPlaces } from '../../src/modules/expedition/town.ts';
@@ -103,11 +103,11 @@ beforeAll(async () => {
   await ok(attachPack, { campaignId, packId });
   tripId = (await ok(startExpedition, { campaignId, mode: 'dungeon' })).id;
   // The party in Reedmouth, the town shown; the chapel shown, with its description.
-  const town = (await loadPackPlaceEntry(asDb(world.gm), packId, 'reedmouth'))!;
+  const town = (await loadReadablePlaceEntry(asDb(world.gm), packId, 'reedmouth'))!;
   await ok(setPlace, { campaignId, group: 1, name: '', packEntry: { packId, packEntryId: 'reedmouth', name: town.name, data: town.data } });
   const here = await visit();
   await ok(showPiece, { campaignId, row: here, piece: here.pieces[0]! });
-  await ok(placeFromPack, { campaignId, entry: (await loadPackPlaceEntry(asDb(world.gm), packId, 'chapel'))! });
+  await ok(placeFromPack, { campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, 'chapel'))! });
   const { town: place, own } = await gmList();
   await ok(showTownPlace, { campaignId, place, entry: own[0]!, shown: true });
   const chapel = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'chapel').single()).id as string;

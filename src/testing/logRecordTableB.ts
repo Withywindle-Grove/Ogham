@@ -1,7 +1,10 @@
 // The log's record, second half (LW1b, #1086; spec log-words-trial, LW1): one row for each case label of
 // describeEntry's main switch whose first word is not character, inventory, place, town, travel, encounter, company or
 // check, in the switch's order, and one row for the fallback after the switch. Each sentence is copied as describeEntry
-// read it at the record's base (6119c5c9), never edited to pass. Invented names only (hard rule 2).
+// read it at the record's base (6119c5c9), never edited to pass, except the status.show and status.hide rows: those
+// cases came later (KG-4, #970), their rows were added when main was merged into keep-pack-gaps (ad586e9d), and their
+// sentences follow KG-4's own tests (src/core/statusShowLog.test.ts).
+// Invented names only (hard rule 2).
 import { bySam, event, gmReads, playerReads, type LogRecordRow } from './logRecordParts.ts';
 import type { LogEvent, LogNames } from '../core/events.ts';
 
@@ -111,6 +114,10 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('status.step', 'character_statuses', 'status-1', { level: 1 }, { level: 2 })),
   row('status.setTime', priya, 'You changed the time left of Weary on Moss.',
     event('status.setTime', 'character_statuses', 'status-1', { seconds_left: 3600 }, { seconds_left: 1800 })),
+  row('status.show', priya, 'You showed the party what Moss’ Weary does.',
+    event('status.show', 'character_statuses', 'status-1', { note: null }, { note: 'Must follow the marsh lights at night.' })),
+  row('status.hide', priya, 'You hid from the party what Moss’ Weary does.',
+    event('status.hide', 'character_statuses', 'status-1', { note: 'Must follow the marsh lights at night.' }, { note: null })),
   row('status.timerEnd', sam, 'Ended with the clock: Weary on Moss.',
     event('status.timerEnd', 'character_statuses', 'status-1', { ended_at: null }, { ended_at: '2026-12-11T20:30:00Z' }, { actorUserId: null })),
   row('rest.choose', sam, 'You chose rest for Wren.',
