@@ -5,10 +5,12 @@
 // "New" is a file on disk in supabase/migrations/ that no remote branch has yet. Once pushed it may be applied to the
 // test project and is never renamed (CLAUDE.md, Database changes), so a pushed file is not checked again.
 // Part of `npm run check` (the commit hook) and `npm run check:quick` (docs/testing.md). It fetches nothing itself.
+// A migration named in migration-applied-exceptions.mjs is let through (Francis's ruling, once).
 // Without origin/main (a fresh CI checkout of a pull request) it has nothing to compare with and passes with a note.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { APPLIED_EXCEPTIONS, isExcepted } from './migration-applied-exceptions.mjs';
 import { compareTimestamps, git, MIGRATIONS, migrationsOn, remoteBranches, timestampOf } from './migrations-pending.mjs';
 
 const MAIN = 'refs/remotes/origin/main';
@@ -27,7 +29,7 @@ function hasRef(ref, cwd) {
  * The problems, one plain line each (empty when every new migration is newer than every remote one). Returns null
  * when there is no origin/main to compare with.
  */
-function stampProblems({ cwd = process.cwd() } = {}) {
+function stampProblems({ cwd = process.cwd(), exceptions = APPLIED_EXCEPTIONS } = {}) {
   if (!hasRef(MAIN, cwd)) return null;
   const folder = join(cwd, MIGRATIONS);
   const onDisk = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.sql')) : [];
@@ -43,7 +45,7 @@ function stampProblems({ cwd = process.cwd() } = {}) {
   }
   if (!newest) return [];
   return onDisk
-    .filter((file) => !remote.has(file))
+    .filter((file) => !remote.has(file) && !isExcepted(file, exceptions))
     .sort()
     .filter((file) => compareTimestamps(timestampOf(file), newest.stamp) <= 0)
     .map(
@@ -54,8 +56,8 @@ function stampProblems({ cwd = process.cwd() } = {}) {
 }
 
 /** Runs the check; returns the exit code. */
-export function run({ cwd = process.cwd(), log = console.log, error = console.error } = {}) {
-  const problems = stampProblems({ cwd });
+export function run({ cwd = process.cwd(), log = console.log, error = console.error, exceptions } = {}) {
+  const problems = stampProblems({ cwd, exceptions });
   if (problems === null) {
     log('Migration stamp order: no origin/main here (run git fetch origin), so nothing to compare with.');
     return 0;

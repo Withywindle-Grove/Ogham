@@ -55,7 +55,7 @@ export async function loadLibrary(db: Db, userId: string): Promise<LibraryPack[]
     // A kept entry (#316: removed from the pack, kept while something uses it) isn't counted: it is in no list.
     readEntries(db, { packIds: ids, removed: false, fields: [] , order: 'id' }),
     // Only the creation guide of each rules set, not the whole set: its step titles are the pack's words for kinds.
-    readEntries(db, { packIds: ids, kinds: ['rulesSet'], fields: ['creationGuide'] , order: 'id' }),
+    readEntries(db, { packIds: ids, kinds: ['rulesSet'], fields: ['creationGuide'], order: 'id', hidden: true }),
     db.from('campaign_packs').select('pack_id, campaigns(name)').in('pack_id', ids),
   ]);
   const entries = rowsOf(entryRead);
@@ -98,7 +98,7 @@ export async function loadLibrary(db: Db, userId: string): Promise<LibraryPack[]
  * never see it); the campaigns using the pack still read it by name.
  */
 export async function loadPackEntries(db: Db, packId: string): Promise<PackEntry[] | null> {
-  const rows = rowsOf(await readEntries(db, { packIds: [packId], removed: false , order: 'id' }));
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], removed: false, order: 'id', hidden: true }));
   return rows && rows.map((row) => ({ kind: row.kind, packEntryId: row.packEntryId, name: row.name, data: row.data }));
 }
 
@@ -138,7 +138,7 @@ export async function loadStoredPack(db: Db, packId: string): Promise<ReadPack |
  * writes back as they were (spec review, finding 3). Null if they couldn't be read.
  */
 export async function loadKeptEntries(db: Db, packId: string): Promise<PackEntry[] | null> {
-  const rows = rowsOf(await readEntries(db, { packIds: [packId], removed: true , order: 'id' }));
+  const rows = rowsOf(await readEntries(db, { packIds: [packId], removed: true, order: 'id', hidden: true }));
   return rows && rows.map((row) => ({ kind: row.kind, packEntryId: row.packEntryId, name: row.name, data: row.data }));
 }
 

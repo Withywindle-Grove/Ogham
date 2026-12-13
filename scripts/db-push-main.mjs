@@ -146,22 +146,34 @@ export function run(argv, { runner = runCommand, listBackups = backupFiles, now 
     report.push(`2. migrations:pending: FAILED (exit ${pending.status}), output above.`);
     return finish('Stopped at step 2. Nothing was pushed.');
   }
+  // An overlap stops the push when one of its pairs names a file this push applies, or when no pair can be read. Pairs
+  // only in other branches' files (another loop's migration, pushed later by its own driver) are reported, not
+  // stopped on: they are not applied by this push (keep pack gaps, 13 Dec 2026: LR-10's pair stopped MAIN push 1).
+  const otherOverlap = new Set();
   if (pending.output.includes(OVERLAP)) {
-    show('migrations:pending', pending);
-    report.push('2. migrations:pending: OVERLAP reported (output above).');
-    return finish('Stopped at step 2: read each overlap pair with the driver before any push. Nothing was pushed.');
+    const pairs = [...pending.output.matchAll(/^(\S+\.sql) {2}\S+ {2}.+ {2}later on main: \S+\s*$/gm)].map((m) => m[1]);
+    if (pairs.length === 0 || pairs.some((file) => args.files.includes(file))) {
+      show('migrations:pending', pending);
+      report.push('2. migrations:pending: OVERLAP reported (output above).');
+      return finish('Stopped at step 2: read each overlap pair with the driver before any push. Nothing was pushed.');
+    }
+    for (const file of pairs) otherOverlap.add(file);
   }
-  // Only a known "none" line passes: a reworded report must not read as no overlap.
-  if (!pending.output.includes(NO_OVERLAP) && !pending.output.includes(NOTHING_PENDING)) {
-    show('migrations:pending', pending);
-    report.push('2. migrations:pending: its report was not read (no "Overlap: none" line), output above.');
-    return finish('Stopped at step 2. Nothing was pushed.');
+  if (otherOverlap.size > 0) {
+    report.push(`2. migrations:pending: overlap only in files this push does not apply: ${[...otherOverlap].join(', ')} (their loop's driver reads them before its push).`);
+  } else {
+    // Only a known "none" line passes: a reworded report must not read as no overlap.
+    if (!pending.output.includes(NO_OVERLAP) && !pending.output.includes(NOTHING_PENDING)) {
+      show('migrations:pending', pending);
+      report.push('2. migrations:pending: its report was not read (no "Overlap: none" line), output above.');
+      return finish('Stopped at step 2. Nothing was pushed.');
+    }
+    report.push(
+      pending.output.includes(NOTHING_PENDING)
+        ? '2. migrations:pending: no migration on a remote branch that origin/main lacks.'
+        : '2. migrations:pending: no overlap among the migrations origin/main lacks.',
+    );
   }
-  report.push(
-    pending.output.includes(NOTHING_PENDING)
-      ? '2. migrations:pending: no migration on a remote branch that origin/main lacks.'
-      : '2. migrations:pending: no overlap among the migrations origin/main lacks.',
-  );
 
   // 3. The dry run lists exactly the named files.
   const includeAll = args.includeAll ? ['--', '--include-all'] : [];

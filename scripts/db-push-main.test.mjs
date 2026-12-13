@@ -159,6 +159,27 @@ describe('run', () => {
     expect(out).toContain('Stopped at step 2');
   });
 
+  // Step 2: an overlap pair that names a file this push applies stops the push, and its pair is printed.
+  it('stops when an overlap pair names a pushed file', () => {
+    const output = `${PENDING_OVERLAP}Pushing it with --include-all applies it after that later one. Read each pair before the push:\n${A}  dungeon-turn  function public.lantern_read  later on main: ${B}\n`;
+    const { code, calls, out } = go([A], happy({ 'npm run --silent migrations:pending': { status: 0, output } }));
+    expect(code).toBe(1);
+    expect(calls).toEqual(['npm run --silent migrations:pending']);
+    expect(out).toContain('Stopped at step 2');
+    expect(out).toContain(`${A}  dungeon-turn  function public.lantern_read`);
+  });
+
+  // Step 2: overlap pairs only in files this push does not apply (another loop's branch) do not stop it; the report
+  // names those files, so the driver of that loop still reads them before its own push.
+  it('goes on when every overlap pair names a file outside the push, and reports them', () => {
+    const other = '20261211020000_bog_lurker_panels.sql';
+    const output = `${A}  dungeon-turn\n${other}  pack-tab\n\nOverlap: a pending migration older than main's newest touches what a later migration on main touches.\nPushing it with --include-all applies it after that later one. Read each pair before the push:\n${other}  pack-tab  function public.lantern_read  later on main: ${B}\n`;
+    const { code, calls, out } = go([A], happy({ 'npm run --silent migrations:pending': { status: 0, output } }));
+    expect(code).toBe(0);
+    expect(calls).toContain('npm run --silent db:dry-run');
+    expect(out).toContain(`overlap only in files this push does not apply: ${other}`);
+  });
+
   // Step 3: the dry run must list exactly the named files: one more, one fewer, or "up to date" stops the push.
   it('stops unless the dry run lists exactly the named files', () => {
     for (const output of [dryRun(A, B), dryRun(), 'Dry run: the main project is up to date. Nothing would be pushed.\n']) {
