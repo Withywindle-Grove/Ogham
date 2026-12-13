@@ -157,7 +157,7 @@ describe('Spell lists (84-H1)', () => {
   });
 
   // Review of PR 1009, Important 1: a spell on another kind's list never takes the caster's own kind after its level.
-  it.fails('gives the caster’s kind after the level on the caster’s own list only, never on another list', async () => {
+  it('gives the caster’s kind after the level on the caster’s own list only, never on another list', async () => {
     const { user, sheet } = open();
     const factsOf = async (name: string) => {
       await user.click(sheet.getByRole('button', { name }));

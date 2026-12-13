@@ -194,13 +194,17 @@ export function SpellLists({
     inMemory,
     atLevel: character.level,
   });
-  const facts = spellFacts(setting, figures, character);
+  const ownList = characterListId(figures.klass, character.creation) || null;
+  const classFacts = spellFacts(setting, figures, character);
+  // The caster's kind belongs to the caster's own list only (review of PR 1009, Important 1): a spell opened from
+  // another list says no kind after its level, as a list in the pack carries none of its own.
+  const facts = open && open.listId !== ownList ? { ...classFacts, kind: null } : classFacts;
   // The spell as its row's list reads it: that list's range and duration, its word for the level (lv-1).
   const choice = open ? spellChoice(open.spell, open.level, spells, [open.listId], character.level, ofKindByRef(lists, 'spellList', open.listId) ?? null) : null;
   const cast = open ? castOf(open.spell) : null;
   return (
     <>
-      <SpellListsSheet table={table} firstList={characterListId(figures.klass, character.creation) || null} onOpen={setOpen} onClose={onClose} />
+      <SpellListsSheet table={table} firstList={ownList} onOpen={setOpen} onClose={onClose} />
       {open && choice && (
         <SpellSheet
           db={db}
