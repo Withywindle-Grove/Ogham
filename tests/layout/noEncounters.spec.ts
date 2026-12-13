@@ -11,6 +11,7 @@
 // tile there since #902 (la-7), "None here", "Its own rule.", whole, a 44 px tap; its pop-up says whose rule it is.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openQuiet(page: Page, name: '' | 'long') {
@@ -69,7 +70,7 @@ for (const scheme of ['light', 'dark'] as const) {
       test('the player’s tile says None here', async ({ page }) => {
         await page.goto(`/layout.html?as=player&placePage=spots&session=running&check=quiet${name ? `&name=${name}` : ''}`);
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        await openTab(page, 'Scene');
         await page.evaluate(() => document.fonts.ready);
         const tile = page.getByRole('button', { name: /^Encounter check:/ });
         await expect(tile).toHaveAttribute('aria-label', 'Encounter check: None here. Its own rule.');

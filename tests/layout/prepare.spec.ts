@@ -8,6 +8,7 @@
 // The world is layout.html's ?magic=1: Wren keeps a spell book with "The long lantern of the drowned abbey…" at level 2.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { wrapProblems } from './wrapChecks.ts';
 
@@ -17,7 +18,7 @@ async function openPrepare(page: Page, theme: 'light' | 'dark') {
   if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.goto('/layout.html?as=player&magic=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Magic', exact: true }).click();
+  await openTab(page, 'Magic');
   await page.getByRole('button', { name: 'Prepare, For your next rest' }).click();
   const prepare = page.getByRole('dialog', { name: 'Prepare' });
   await expect(prepare.getByText(/^For Wren of the Lantern Wardens’ next rest\./)).toBeVisible();

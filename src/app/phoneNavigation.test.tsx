@@ -12,6 +12,7 @@
 //   the GM's Players tab names what waits by kind and is lit (plan m5b-sheet-revised PR 2); Scene and Rules never are yet;
 //   a tablet keeps its back link, its sections, its whole ⋯ and the top row's Log (Design on #549).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openSections } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -220,8 +221,8 @@ describe("the GM's phone", () => {
     expect(await screen.findByRole('dialog', { name: 'Log' })).toBeTruthy();
   });
 
-  // Purpose: the GM's drawer has As the GM (Companies) and no Your characters, and its gear, beside the campaign's name,
-  // opens the campaign's settings: the Rules tab, Rules for this campaign.
+  // Purpose: the GM's drawer has As the GM (Parties, mpd-5) and no Your characters, and its gear, beside the campaign's
+  // name, opens the campaign's settings: the Rules tab, Rules for this campaign.
   it("the GM's drawer: As the GM, no Your characters, and the gear opens Rules", async () => {
     windowOf(375);
     const t = table();
@@ -230,7 +231,7 @@ describe("the GM's phone", () => {
     const drawer = await screen.findByRole('dialog', { name: LONG });
     const groups = within(drawer).getAllByRole('region').map((g) => g.getAttribute('aria-label'));
     expect(groups).toEqual(['As the GM', 'Elsewhere']);
-    expect(within(drawer).getByRole('button', { name: 'Companies' })).toBeTruthy();
+    expect(within(drawer).getByRole('button', { name: 'Parties' })).toBeTruthy();
     await user.click(within(drawer).getByRole('button', { name: 'Campaign settings' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: LONG })).toBeNull());
     const nav = screen.getByRole('navigation', { name: 'Campaign sections' });
@@ -239,30 +240,35 @@ describe("the GM's phone", () => {
 });
 
 describe('a tablet', () => {
-  // Purpose: at 820 px nothing changes: the back link, no ≡, the player's three sections, Log and the whole ⋯ in the
-  // top row; the GM's Players keeps its count in words, and its name for screen readers starts with them.
-  it('keeps its back link, three sections and the top row Log', async () => {
+  // Purpose: at 820 px the player has the Menu bar (mpd-1): ≡ and Notices, no tab row, no back link, no Log or ⋯ in the
+  // top row; ≡'s drawer holds the three sections and Log. The GM has the Menu bar too: no tab row; the drawer's Players
+  // keeps its count in words (mpd-2) and the bar's Notices says the count in its name (mpd-3).
+  it('gives the player the Menu bar, its drawer holding the three sections and Log', async () => {
     windowOf(820);
     const t = table();
-    await openAs(t.sam);
-    const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack']);
-    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
-    expect(document.querySelector('.top-row__back')).toBeTruthy();
-    expect(within(document.querySelector('.top-row') as HTMLElement).getByRole('button', { name: 'Log' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Character options' })).toBeTruthy();
+    const player = await openAs(t.sam);
+    await screen.findByRole('region', { name: 'Vitals' });
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    const bar = document.querySelector('.top-row--menu-bar') as HTMLElement;
+    expect(within(bar).getByRole('button', { name: 'Menu' })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: /^Notices/ })).toBeTruthy();
+    expect(document.querySelector('.top-row__back')).toBeNull();
+    expect(within(bar).queryByRole('button', { name: 'Log' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Character options' })).toBeNull();
+    const sections = await openSections(player);
+    expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
     cleanup();
 
     const g = table();
     windowOf(820);
-    await openAs(g.gm);
-    const gm = await screen.findByRole('navigation', { name: 'Campaign sections' });
-    const players = await within(gm).findByRole('button', { name: 'Players, 1 waiting: 1 to approve' });
-    expect(players.textContent).toContain('1 waiting');
-    // A lit tablet tab's name for screen readers contains the words it shows (WCAG 2.5.3, label in name; #568 look-back).
-    expect(players.getAttribute('aria-label')).toContain(players.textContent ?? '');
+    const gmUser = await openAs(g.gm);
+    expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Campaign sections' })).toBeNull();
+    const gmSections = await openSections(gmUser);
+    const players = gmSections.getByRole('button', { name: 'Players, 1 waiting' });
+    // The row's name for screen readers is the words it shows (WCAG 2.5.3, label in name; #568 look-back).
+    expect(players.textContent).toBe('Players, 1 waiting');
     expect(players.querySelector('.section-nav__badge')).toBeNull();
-    expect(within(gm).queryByRole('button', { name: 'Log' })).toBeNull();
   });
 });
 

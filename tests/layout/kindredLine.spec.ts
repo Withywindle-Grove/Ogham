@@ -12,13 +12,14 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const LONG = 'The drowned compact';
 
 async function openRulesTab(page: Page): Promise<Locator> {
   await page.goto('/layout.html?as=gm&kindreds=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   const head = page.getByRole('button', { name: /^Optional rules: River Rules/ });
   await head.scrollIntoViewIfNeeded();
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();

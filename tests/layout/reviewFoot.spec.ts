@@ -124,8 +124,7 @@ test("the sent-back review: the count, then Back and Send to the GM at the right
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/layout.html?as=player');
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-    if (size.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-    else await page.getByRole('button', { name: 'Character options' }).click();
+    await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('button', { name: 'Your characters', exact: true }).click();
     await page.getByRole('button', { name: 'Open Moss of the Reed Ferry' }).click();
     await expect(page.getByRole('complementary', { name: 'Note from your GM' })).toBeVisible();

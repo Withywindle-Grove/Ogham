@@ -4,7 +4,8 @@
 // (its `singular`, else its `name`, else the stored word tidied). In the Rules browser, in a campaign (the highest rules
 // set in the stack that names the category) and in the Rules library (the browsed pack's own rules sets, SB-5); and on
 // the item's sheet in a player's Pack. Invented packs and items only.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -131,7 +132,7 @@ describe("the item's sheet in the Pack", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
     return screen.getByRole('region', { name });
   }

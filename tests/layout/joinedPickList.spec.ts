@@ -10,13 +10,14 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const LONG = 'Warden of the Long Drowned Causeway beyond the Salt Road and the Abbey';
 
 async function openList(page: Page) {
   await page.goto('/layout.html?as=gm&setting=joined');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await openTab(page, 'Rules');
   const group = page.getByRole('region', { name: 'Fen Rules, Advanced' });
   await group.getByRole('button', { name: /^Player characters, / }).click();
   await page.evaluate(() => document.fonts.ready);

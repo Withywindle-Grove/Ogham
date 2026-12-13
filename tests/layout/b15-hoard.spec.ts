@@ -13,6 +13,7 @@
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px (layoutProblems).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -26,8 +27,6 @@ const SENT = 'Strongbox: sent. Open it';
 
 async function open(page: Page, scheme: 'light' | 'dark', who: 'gm' | 'player', b15: '' | 'sent' | 'shown') {
   await page.emulateMedia({ colorScheme: scheme });
-  // The campaign menu folded to its rail, as stored (mn-1), as the place page's other checks open it.
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=${who}&placePage=wreck&session=running${b15 ? `&b15=${b15}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
 }
@@ -91,7 +90,7 @@ for (const size of SIZES) {
       // Purpose: HM4, the player who holds the lantern reads its real name and what it does, once shown.
       test('HM4: Wren’s player reads the lantern by its real name', async ({ page }) => {
         await open(page, scheme, 'player', 'shown');
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+        await openTab(page, 'Pack');
         await expect(page.getByText(NAME).first()).toBeVisible();
         await expect(page.getByText('Hooded lantern')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);

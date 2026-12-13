@@ -16,6 +16,7 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -146,7 +147,7 @@ describe('the Rules tab: the GM toolkit and Adventures (56-3)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
     const zine = within(await rules.findByRole('region', { name: 'The Reed Zine' }));
     await user.click(zine.getByRole('button', { name: /^GM toolkit, / }));
