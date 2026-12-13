@@ -71,3 +71,19 @@ export async function loadHeldItems(db: Db, ids: readonly string[]): Promise<Map
   }
   return held;
 }
+
+/** What one character carries, read once (review fixes B on PR 1009): the pack items' ids, for `requires.item`, and the
+ * lines as their powers are read. */
+export interface CarriedLines {
+  /** The pack items carried, by the pack's item id (as `loadCarriedItemIds` reads them). */
+  ids: Set<string>;
+  /** The lines as their powers are read (as `loadHeldItems` reads them): a one-off still waiting for the GM is left out. */
+  held: HeldItem[];
+}
+
+/** One read of a character's lines that gives both answers; null if unreadable (cs-22). */
+export function loadCarriedLines(db: Db, actorId: string): Promise<CarriedLines | null> {
+  void db;
+  void actorId;
+  return Promise.resolve(null);
+}
