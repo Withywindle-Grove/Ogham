@@ -40,3 +40,46 @@ for (const theme of ['light', 'dark'] as const) {
     await sheet.screenshot({ path: `test-results/layout-screens/84-H1-spell-lists-look-1180-${theme}.png`, animations: 'disabled' });
   });
 }
+
+// Delta review 1 of PR 1009 (Important 2, nit 3). Purpose, as a plain sentence:
+//   The title is 24 px in ink, as 84-H1 draws it (`.ptitle`, `--text-24`), and the pack pick's ▾ sits right after its
+//   chosen words (84-H1, "All packs ▾"), not at the far end of a pick as wide as its longest pack's name.
+test.fails('Spell lists title is 24 px and the pack pick ▾ sits right after its words (tablet 1180 px, light)', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto('/gallery.html?theme=light');
+  await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
+  const section = page.locator('#spell-lists');
+  await section.scrollIntoViewIfNeeded();
+  const sheet = section.locator('.dialog--preview').first();
+
+  const title = sheet.locator('.dialog__title');
+  const size24 = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.fontSize = 'var(--text-24)';
+    document.body.append(probe);
+    const size = getComputedStyle(probe).fontSize;
+    probe.remove();
+    return size;
+  });
+  expect(await title.evaluate((el) => getComputedStyle(el).fontSize), 'the title is 24 px').toBe(size24);
+
+  // The shortest pack chosen: the ▾ follows its words, wherever the longest name would end.
+  const pick = sheet.getByRole('combobox', { name: 'Pack' });
+  await pick.selectOption({ label: 'Salt Zine' });
+  const gap = await pick.evaluate((select) => {
+    const el = select as HTMLSelectElement;
+    const style = getComputedStyle(el);
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = style.font;
+    const words = el.selectedOptions[0]?.textContent ?? '';
+    const box = el.getBoundingClientRect();
+    const wordsEnd = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + context.measureText(words).width;
+    const mark = el.parentElement!.querySelector('.spell-lists__pack-open')!;
+    const glyph = document.createRange();
+    glyph.selectNodeContents(mark);
+    return glyph.getBoundingClientRect().left - wordsEnd;
+  });
+  expect(gap, `the ▾ is ${Math.round(gap)} px after the words`).toBeGreaterThanOrEqual(0);
+  expect(gap, `the ▾ is ${Math.round(gap)} px after the words`).toBeLessThanOrEqual(10);
+  await sheet.screenshot({ path: 'test-results/layout-screens/84-H1-spell-lists-title-1180-light.png', animations: 'disabled' });
+});

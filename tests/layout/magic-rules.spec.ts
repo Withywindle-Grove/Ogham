@@ -89,3 +89,21 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+// Delta review 1 of PR 1009 (Important 2). Purpose, as a plain sentence:
+//   The Magic rules title is 24 px in ink, as 84-G1 draws it (`.ptitle`, `--text-24`), the same title as Spell lists.
+test.fails('the Magic rules title is 24 px in ink (tablet 1180 px, light)', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const sheet = await openSheet(page, 'light');
+  const title = sheet.locator('.dialog__title');
+  const want = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.fontSize = 'var(--text-24)';
+    probe.style.color = 'var(--ink)';
+    document.body.append(probe);
+    const look = { size: getComputedStyle(probe).fontSize, colour: getComputedStyle(probe).color };
+    probe.remove();
+    return look;
+  });
+  expect(await title.evaluate((el) => ({ size: getComputedStyle(el).fontSize, colour: getComputedStyle(el).color })), 'the title is 24 px in ink').toEqual(want);
+});
