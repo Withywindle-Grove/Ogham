@@ -147,4 +147,22 @@ describe('the players’ read of a place’s own activities (finding 1 of PR 105
     });
     expect(sent?.area).toEqual([{ id: 'bell', name: 'Ring the drowned bell', text: 'Far off, something answers.' }]);
   });
+
+  // Purpose (as the merged SQL, 20261213060000): an entry that is not an object, or keeps none of the reader's fields,
+  // is not sent; a list with nothing left is sent as none.
+  it.fails('sends only entries that are objects with a field the reader reads', async () => {
+    const t = await atTheMill(['Climb the wheel', 7, { gmNote: 'Only the GM knows.' }, { id: 'wheel', name: 'Climb the wheel' }]);
+    await t.showFirst();
+    const sent = await t.sent();
+    expect(sent?.place).toEqual([{ id: 'wheel', name: 'Climb the wheel' }]);
+  });
+
+  // Purpose (as the merged SQL): a place whose list keeps nothing sends its list as none; its Area's still comes.
+  it.fails('sends a list with nothing left as none', async () => {
+    const t = await atTheMill(['Climb the wheel', { gmNote: 'Only the GM knows.' }]);
+    await t.showFirst();
+    const sent = await t.sent();
+    expect(sent?.place).toBeNull();
+    expect(sent?.area).toEqual([{ id: 'bell', name: 'Ring the drowned bell', text: 'Far off, something answers.' }]);
+  });
 });
