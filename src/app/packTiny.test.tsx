@@ -2,7 +2,8 @@
 // The Pack tab's folded Tiny things section (SC-5-2, ruled 2026-11-05; 05 "Equipped, stowed and tiny", 06 Pack
 // summary): the sheet's `loadGroups` split, its words (pl-1), folded at first and remembered on this device.
 // Invented rules and names only (hard rule 2).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { combineEncumbrance } from '../modules/inventory/encumbrance.ts';
@@ -156,7 +157,7 @@ describe('the Pack tab’s Tiny things section', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     return user;
   }

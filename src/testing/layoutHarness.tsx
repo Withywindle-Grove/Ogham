@@ -1086,18 +1086,26 @@ world.tables.library_entries.push(
 world.tables.campaign_packs.push({ id: 'campaign-pack-causeway', campaign_id: causeway, pack_id: 'pack-causeway', option_choices: {}, overrides: {}, priority: 1 });
 world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1200;
 // &torch=1 (FX2-4, fx2-9; page 72, frames 72-A1, A3, P1): three reed torches in Bram's pack, so "No light" has its one
-// action and the notices box reads "No light · Light a torch" and lights one in one tap. Invented.
-if (new URLSearchParams(window.location.search).get('torch') === '1') {
+// action and the notices box reads "No light · Light a torch" and lights one in one tap. Invented. &torch=long: the
+// same light with a long name, so the head's one-tap strip wraps (mpd-8). &crowd=1: five statuses on Bram, two
+// long-named, so the head shows rings beside the strip (mpd-8; review of PR 1182, finding 2).
+const torchFlag = new URLSearchParams(window.location.search).get('torch');
+if (torchFlag === '1' || torchFlag === 'long') {
+  const torchName = torchFlag === 'long' ? "Sluice-keeper's tarred reed torch" : 'Torch';
   world.tables.library_entries.push({
     id: 'entry-causeway-torch',
     pack_id: 'pack-causeway',
     kind: 'lightType',
     pack_entry_id: 'torch',
-    name: 'Torch',
-    data: { id: 'torch', name: 'Torch', duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
+    name: torchName,
+    data: { id: 'torch', name: torchName, duration: 6, unit: 'turn', radius: '30 ft', warnAt: 1, consumed: true },
   });
   line('line-causeway-torches', bram, 'Reed torches', { category: 'light', qty: 3, stack: 10, item_data: { lightTypeId: 'torch' } });
   Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-causeway-torches')!, { campaign_id: causeway });
+}
+if (new URLSearchParams(window.location.search).get('crowd') === '1') {
+  const names = ['Weary', 'Soaked through by the sluice-gate spray', 'Chilled', 'Heartened by the long causeway song', 'Watchful'];
+  names.forEach((name, i) => status(`status-bram-${i}`, { campaign_id: causeway, actor_id: bram, name }));
 }
 /**
  * A session under way in a campaign whose expedition is running (plan dec-9-the-whole-scene S9: with no session the
@@ -3310,6 +3318,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
+//   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
+//                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
@@ -3351,6 +3361,21 @@ function tapsAnswered(db: typeof world.db, first: string) {
   };
 }
 
+/** `&actors=live` (above): reads of `actors` fail while `window.harnessActors` is `fail`, from the moment it is set. */
+function actorsFail(db: typeof world.db) {
+  const w = window as unknown as { harnessActors?: string };
+  type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
+  const from = db.from.bind(db) as unknown as (table: string) => Query;
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    if (table !== 'actors') return query;
+    // The builder returns itself from each step (`eq`, `maybeSingle`), so its `then` is the one awaited.
+    const answer = query.then.bind(query);
+    query.then = (done, fail) => (w.harnessActors === 'fail' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }).then(done, fail) : answer(done, fail));
+    return query;
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
@@ -3370,6 +3395,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
     };
   }
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
+  if (params.get('actors') === 'live') actorsFail(db);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);

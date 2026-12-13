@@ -13,6 +13,7 @@
 // into layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -28,10 +29,9 @@ async function open(page: Page, scheme: 'light' | 'dark', size: { width: number;
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
 }
 
-/** The player's ⋯ (a phone's Menu) → Setting rules: the campaign's rules browser, over the player's read. */
-async function openRules(page: Page, width: number) {
-  if (width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-  else await page.getByRole('button', { name: 'Character options' }).click();
+/** The player's ≡ (on every width, #1168) → Setting rules: the campaign's rules browser, over the player's read. */
+async function openRules(page: Page) {
+  await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Setting rules' }).click();
 }
 
@@ -46,7 +46,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.width} px, ${scheme}`, () => {
       test(`1. a spell's notes draw the table they name; a GM-only one draws nothing (${size.width}, ${scheme})`, async ({ page }) => {
         await open(page, scheme, size);
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Magic', exact: true }).click();
+        await openTab(page, 'Magic');
         await page.getByRole('button', { name: /^Mire grip/ }).first().click();
         const sheet = page.getByRole('dialog', { name: 'Mire grip' });
         await expect(sheet).toBeVisible();
@@ -75,7 +75,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       test(`3. the rules browser draws the table in a spell's notes and a class ability's note (${size.width}, ${scheme})`, async ({ page }) => {
         await open(page, scheme, size);
-        await openRules(page, size.width);
+        await openRules(page);
         await page.getByText(/^Spells: /).click();
         await page.getByRole('button', { name: /^Mire grip/ }).click();
         const spell = page.getByRole('article', { name: 'Mire grip' });
@@ -89,7 +89,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.screenshot({ path: `test-results/layout-screens/pp623-rules-spell-${size.width}-${scheme}.png`, fullPage: true });
 
         await open(page, scheme, size);
-        await openRules(page, size.width);
+        await openRules(page);
         await page.getByText(/^Classes: /).click();
         await page.getByRole('button', { name: /^Lantern Warden/ }).click();
         const klass = page.getByRole('article', { name: 'Lantern Warden' });
@@ -105,7 +105,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       test(`2. an item's notes draw their links; the creature's name is words (${size.width}, ${scheme})`, async ({ page }) => {
         await open(page, scheme, size);
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+        await openTab(page, 'Pack');
         await page.getByRole('button', { name: /^Reed lantern/ }).last().click();
         const sheet = page.getByRole('dialog', { name: 'Reed lantern' });
         await expect(sheet).toBeVisible();

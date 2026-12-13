@@ -8,6 +8,7 @@
 import { expect, type Locator } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const newer = JSON.stringify({
   format: 'tabletop-pack',
@@ -67,7 +68,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('the Update toast offers Undo, and Undo puts the older pack back', async ({ page }) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
+      await openTab(page, 'Rules');
       await page.getByLabel('Update River Rules from a new file').setInputFiles({ name: 'river-rules.json', mimeType: 'application/json', buffer: Buffer.from(newer) });
       await expect(page.getByRole('heading', { name: 'Update River Rules' })).toBeVisible();
       await page.getByRole('button', { name: /^Update( in \d+ campaigns?)?$/ }).click();

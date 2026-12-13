@@ -190,8 +190,8 @@ describe('a sheet layout field’s atCreation: false (ct3-3, ruled B 2026-11-03)
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { level: 1, fields: { affiliation: 'Heron watch' }, class_ref: 'lantern-warden', race_ref: 'bog-folk' });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     expect(await screen.findByText('Affiliation')).toBeTruthy();
     expect(screen.getByText('Heron watch')).toBeTruthy();
   });

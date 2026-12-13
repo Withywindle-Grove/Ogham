@@ -17,6 +17,7 @@
 //      form, whole on screen, and its ✕ closes it alone (findings 4 and 5).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openInView(page: Page, width: number, height: number, scheme: 'light' | 'dark', extra = '') {
@@ -24,7 +25,7 @@ async function openInView(page: Page, width: number, height: number, scheme: 'li
   await page.setViewportSize({ width, height });
   await page.goto(`/layout.html?as=gm&k22=1${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+  await openTab(page, 'Players');
   await page.getByRole('button', { name: "Open Wren of the Lantern Wardens’ pack" }).click();
   await expect(page.getByRole('note')).toBeVisible();
 }
@@ -168,7 +169,7 @@ for (const size of [
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/layout.html?as=player&k22=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+      await openTab(page, 'Pack');
       await page.getByRole('button', { name: /^Bronze ring/ }).click();
       const sheet = page.getByRole('region', { name: 'Bronze ring' });
       await expect(sheet).toContainText('A plain band of old bronze.');

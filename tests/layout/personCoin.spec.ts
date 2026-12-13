@@ -24,7 +24,6 @@ const WREN = 'Wren of the Lantern Wardens';
 
 async function open(page: Page, scheme: 'light' | 'dark', carries: string) {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&carries=${carries}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.person-carries')).toBeVisible();
