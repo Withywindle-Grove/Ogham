@@ -132,6 +132,18 @@ describe('the place card as pieces (B1)', () => {
     expect(screen.getByRole('button', { name: 'Hide all' })).toBeTruthy();
   });
 
+  // Purpose (la-4; 79-4 G2; #1121): the card's actions are one button group, each with its icon beside its word:
+  // Hide all (the closed eye) and Change place (the pin).
+  it('draws Hide all and Change place as one button group, each with its icon', () => {
+    card(row([piece('a', 'An archway to the east', true)]));
+    const hide = screen.getByRole('button', { name: 'Hide all' });
+    const group = hide.closest('.button-group')!;
+    expect(group.parentElement?.className).toBe('place-card__actions');
+    const buttons = [...group.children];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Hide all', 'Change place']);
+    for (const b of buttons) expect(b.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+  });
+
   it('shows "+ Piece" alone for a place with no pieces', () => {
     card(row([]));
     expect(screen.getByRole('button', { name: '+ Piece' })).toBeTruthy();
@@ -291,6 +303,10 @@ describe('showing pieces, clicked through (B1)', () => {
     expect((screen.getByLabelText('What players will see') as HTMLInputElement).value).toBe('An archway to the east');
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove this piece' })).toBeTruthy();
+    // Save and Cancel are one button group (#1121, la-4); Remove this piece stands apart from it.
+    const formGroup = screen.getByRole('button', { name: 'Save' }).closest('.button-group')!;
+    expect([...formGroup.children].map((b) => b.textContent)).toEqual(['Save', 'Cancel']);
+    expect(formGroup.contains(screen.getByRole('button', { name: 'Remove this piece' }))).toBe(false);
     expect(screen.queryByRole('button', { name: '+ Piece' })).toBeNull();
     // Cancel: the form goes and + Piece is back.
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));

@@ -65,7 +65,8 @@ import {
 } from '../modules/expedition/placePlay.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Chip, OpenCard, SourceLine, StackedButton, StackedGroup, WarningLine } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Chip, OpenCard, SourceLine, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
@@ -263,22 +264,27 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
         </div>
       )}
       <div className="place-card__actions">
-        {/* hx-2: offered only while something is shown (a piece or the picture). */}
-        {place && (shownCount(pieces) > 0 || !!row?.picture?.shown) && (
-          <button type="button" className="button-secondary" onClick={() => void hideAll()}>
-            Hide all
+        {/* One button group (la-4; page 79, 79-4 G2; #1121): each with its icon beside its word, Hide all's closed eye
+            as on the place page, Set place the pin as Change place. */}
+        <ButtonGroup>
+          {/* hx-2: offered only while something is shown (a piece or the picture). */}
+          {place && (shownCount(pieces) > 0 || !!row?.picture?.shown) && (
+            <button type="button" className="button-secondary" onClick={() => void hideAll()}>
+              <Icon name="eye-shut" size={20} />
+              Hide all
+            </button>
+          )}
+          <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
+            <Icon name="pin" size={20} />
+            {place ? 'Change place' : 'Set place'}
           </button>
-        )}
-        <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
-          {place && <Icon name="pin" size={20} />}
-          {place ? 'Change place' : 'Set place'}
-        </button>
-        {place && hasRules && (
-          <button type="button" className="button-secondary" onClick={() => setRulesOpen(true)}>
-            <Icon name="scales" size={20} />
-            Rules
-          </button>
-        )}
+          {place && hasRules && (
+            <button type="button" className="button-secondary" onClick={() => setRulesOpen(true)}>
+              <Icon name="scales" size={20} />
+              Rules
+            </button>
+          )}
+        </ButtonGroup>
       </div>
       {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={onChanged} onClose={() => setRulesOpen(false)} />}
 
@@ -590,7 +596,7 @@ export function PictureSection({
     if (!picture) return null;
     // TW13 (ic-4, for first play): the row keeps the thumbnail, "Picture." and its eye; a tap on it opens the picture
     // large in the standing pop-up titled "Picture", whose foot carries Change (the easel) and Take it off (the cross) as
-    // stacked buttons, right-justified (ft-1, ic-1). Take it off happens at once, with Undo in the toast.
+    // one button group across the foot (ic-1; la-4, #1121). Take it off happens at once, with Undo in the toast.
     return (
       <li className="place-page__piece place-page__piece--picture">
         {thumb.link === 'failed' ? (
@@ -622,10 +628,11 @@ export function PictureSection({
               </p>
             ) : (
               <div className="dialog__actions">
-                <StackedGroup>
+                {/* One button group in the foot's own box (la-4; 79-4 G2; #1121): the icon beside the word. */}
+                <ButtonGroup>
                   <StackedButton icon="easel" label="Change" aria-label="Change the picture" onClick={() => picker.current?.click()} />
                   <StackedButton icon="cancel" label="Take it off" aria-label="Take the picture off" onClick={() => void takeOff()} />
-                </StackedGroup>
+                </ButtonGroup>
               </div>
             )}
           </Dialog>
@@ -659,12 +666,17 @@ export function PictureSection({
         <>
           <p className="place-card__hint">{picture.shown ? `Shown to ${who}.` : 'Hidden: players see it once you show it.'}</p>
           <div className="place-card__actions">
-            <button type="button" className="button-secondary" onClick={() => picker.current?.click()}>
-              Change picture
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => void takeOff()}>
-              Take it off
-            </button>
+            {/* One button group (la-4; 79-4 G2; #1121), the pop-up's icons: the easel, the cross. */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary" onClick={() => picker.current?.click()}>
+                <Icon name="easel" size={20} />
+                Change picture
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => void takeOff()}>
+                <Icon name="cancel" size={20} />
+                Take it off
+              </button>
+            </ButtonGroup>
           </div>
         </>
       ) : (
@@ -1083,12 +1095,16 @@ export function AddPiece({
             </button>
           )}
           <span className="place-page__form-end">
-            <button type="button" className="button-secondary button-secondary--small" onClick={close}>
-              Cancel
-            </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => void submit()}>
-              {editing ? 'Save' : 'Add'}
-            </button>
+            {/* Cancel and Save (or Add) are one button group (la-4; 79-4 G2; #1121); Remove this piece stands apart. */}
+            <ButtonGroup>
+              <button type="button" className="button-secondary button-secondary--small" onClick={close}>
+                <Icon name="cancel" size={20} />
+                Cancel
+              </button>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => void submit()}>
+                {editing ? 'Save' : 'Add'}
+              </button>
+            </ButtonGroup>
           </span>
         </div>
       </div>
@@ -1120,12 +1136,16 @@ export function AddPiece({
       </label>
       {editing?.shown && <p className="place-card__hint">{`Shown to ${who ?? 'the party'} now, players see the change as you save it.`}</p>}
       <div className="place-card__actions">
-        <button type="button" className="button-secondary" onClick={() => void submit()}>
-          {editing ? 'Save' : 'Add'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={close}>
-          Cancel
-        </button>
+        {/* Save (or Add) and Cancel are one button group (la-4; 79-4 G2; #1121); Remove this piece stands apart. */}
+        <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => void submit()}>
+            {editing ? 'Save' : 'Add'}
+          </button>
+          <button type="button" className="button-secondary button-secondary--small" onClick={close}>
+            <Icon name="cancel" size={20} />
+            Cancel
+          </button>
+        </ButtonGroup>
         {editing && onRemove && (
           <button type="button" className="button-secondary button-secondary--small place-card__remove" onClick={onRemove}>
             Remove this piece

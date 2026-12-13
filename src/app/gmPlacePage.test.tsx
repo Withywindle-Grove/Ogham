@@ -345,6 +345,20 @@ describe('the GM’s place page', () => {
     expect(picture.closest('.place-page__adds')).toBe(add.closest('.place-page__adds'));
   });
 
+  // Purpose (la-4; 79-4 G2; #1121): the + Piece form's Cancel (the cross) and Add are one button group at the form's
+  // foot, in that order.
+  it("the + Piece form's Cancel and Add are one button group", async () => {
+    const { trip, row } = await at('jetty');
+    page(trip, row);
+    await screen.findByRole('button', { name: `Edit piece: ${JETTY_SAYS}` });
+    await userEvent.click(within(document.querySelector('.place-page__foot') as HTMLElement).getByRole('button', { name: '+ Piece' }));
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    const group = cancel.closest('.button-group')!;
+    expect(group.parentElement?.className).toBe('place-page__form-end');
+    expect([...group.children].map((b) => b.textContent)).toEqual(['Cancel', 'Add']);
+    expect(cancel.querySelector('svg path')!.getAttribute('d')).toBe(ICON_SET['cancel'].d);
+  });
+
   // Purpose (p2p-10: "as the first piece"): a description the GM added after other pieces still stands first.
   it('a description added after other pieces still stands first', async () => {
     const { trip, row } = await at('jetty');
