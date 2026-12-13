@@ -36,8 +36,11 @@ const OPEN = [OPEN_GEAR, OPEN_OVERRIDE, OPEN_TOP];
 // A mark that is neither true nor false keeps a panel the GM's (read fail-closed).
 const ODD = 'The toll-keeper can be paid in eels';
 const ODD_TOP = 'The fourth causeway is not on any map';
+// The same odd mark beside a provenance: the import must not swap the mark for a list that hides only the provenance
+// (review finding 1 of PR 1053), or the panel opens.
+const ODD_SIGNED = 'The fifth causeway floods at the new moon';
 const WHO = 'Written up by a friend of the table';
-const SECRETS = [SECRET_GEAR, SECRET_OVERRIDE, SECRET_TOP, LISTED, LISTED_OVERRIDE, ODD, ODD_TOP, WHO];
+const SECRETS = [SECRET_GEAR, SECRET_OVERRIDE, SECRET_TOP, LISTED, LISTED_OVERRIDE, ODD, ODD_TOP, ODD_SIGNED, WHO];
 
 const entry = (heading: string, text: string) => ({ heading, text });
 const pack = JSON.stringify({
@@ -78,6 +81,8 @@ const pack = JSON.stringify({
     { id: 'roads', title: 'Roads', entries: [entry('Walking', OPEN_TOP)] },
     { id: 'chapel', title: 'The drowned chapel', gmOnly: true, entries: [entry('Below', SECRET_TOP)] },
     { id: 'fourth', title: 'The fourth causeway', gmOnly: 'yes', entries: [entry('Where', ODD_TOP)] },
+    { id: 'fifth', title: 'The fifth causeway', gmOnly: 'true', provenance: WHO, entries: [entry('When', ODD_SIGNED)] },
+    { id: 'sixth', title: 'The sixth causeway', gmOnly: 1, provenance: WHO, entries: [entry('When', ODD_SIGNED)] },
   ],
 });
 

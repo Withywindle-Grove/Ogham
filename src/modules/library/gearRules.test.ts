@@ -121,6 +121,26 @@ describe('the equipment chapter', () => {
     expect(other!.sections.map((s) => [s.title, s.gmOnly])).toEqual([['Item-based loads', false], ['Hidden stock', true]]);
   });
 
+  // Purpose: a panel with an odd mark ("yes", 1), which the database keeps from players (read fail-closed), says
+  // "Only you" to the GM too, as a whole panel and as one heading of it (review finding 10 of PR 1053).
+  it("marks a panel with an odd mark as the GM's", () => {
+    const odd = (gmOnly: unknown) => ({
+      ...ZINE,
+      gmReference: [{ id: 'odd', title: 'Odd stock', part: 'zine-gear', gmOnly, rulesFor: 'gear', entries: [{ heading: 'Tolls', text: 'Paid in eels.' }] }],
+    });
+    for (const mark of ['yes', 1]) {
+      const [, other] = equipmentChapter([fen, source('zine', odd(mark))]);
+      expect(other!.sections.map((s) => [s.title, s.gmOnly])).toEqual([['Odd stock', true]]);
+    }
+    const heading = {
+      ...ZINE,
+      parts: [{ id: 'zine-gear', name: 'More gear', kind: 'toolkit' }],
+      gmReference: [{ id: 'odd', title: 'Odd stock', part: 'other', gmOnly: 'yes', entries: [{ heading: 'Tolls', text: 'Paid in eels.', rulesFor: 'gear' }] }],
+    };
+    const [, alone] = equipmentChapter([fen, source('zine', heading)]);
+    expect(alone!.sections.map((s) => [s.title, s.gmOnly])).toEqual([['Tolls', true]]);
+  });
+
   // Purpose (B1): until a pack is marked, the sheet shows its chapter named "Equipment" and its encumbrance rule.
   it('falls back to the Equipment chapter and the encumbrance rule in an unmarked pack', () => {
     const unmarked = {

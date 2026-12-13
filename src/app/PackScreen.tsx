@@ -68,7 +68,7 @@ import type { EquipSheet } from './EquipWarning.tsx';
 import type { CharacterLightView, LightUse } from './LightSection.tsx';
 import { LitLightUse } from './LitLightUse.tsx';
 import { registry } from './services.ts';
-import { usePlayerView } from './playerView.ts';
+import { usePlayerView, useViewer } from './playerView.ts';
 import { markFindsSeen, type FindEntry } from '../modules/characters/findsSeen.ts';
 import { anchorIn, FINDS_NOT_MARKED, packFindsOf, readPackFinds, type PackFinds } from './packFinds.ts';
 import { FindCard } from './FindCard.tsx';
@@ -358,6 +358,8 @@ function PackTab({
   const logVersion = useLogVersion();
   // The GM's view as the player (pg32-3): set inside the view, null outside it.
   const playerView = usePlayerView();
+  // Who is looking (cs-41, ap5-10): the equipment sheets' GM reading reads the viewer value.
+  const viewer = useViewer(user, campaign.id);
   // What is new is read on the whole Pack tab only, never At hand's, the GM's console or the GM's view (⚑ F5's lean).
   const findsOf = view === 'pack' && carrierId !== null && playerView === null ? carrierId : null;
 
@@ -598,8 +600,14 @@ function PackTab({
   }
 
   /** Undo from the toast after Add item (K7): the generic Undo of the add on the row it answered (#711, FX3-15), as the log's (a joined add today). */
-  async function undoAdd(on: ChangeTarget | null) {
-    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, 'inventory.add', row), on));
+  const undoAdd = (on: ChangeTarget | null) => undoOn('inventory.add', on);
+
+  /**
+   * A toast's Undo of this person's newest change of a kind on the row it answered (cs-40, ap5-13): the log's Undo, then
+   * the pack read again; a refusal says why.
+   */
+  async function undoOn(type: string, on: ChangeTarget | null) {
+    const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, type, row), on));
     const again = await load();
     if (again) setLoaded(again);
     onChanged?.();
@@ -775,7 +783,7 @@ function PackTab({
       </p>
     );
   }
-  const gearReader = isGm(user, campaign.id) && playerView === null;
+  const gearReader = viewer.seesAsGm;
   const gearSheets =
     gearSheet === 'rules' ? (
       <EquipmentRules setting={loaded.setting} gm={gearReader} onClose={() => setGearSheet(null)} />
@@ -924,24 +932,28 @@ function PackTab({
   const togglePin = (line: InventoryLine) => {
     if (busy) return;
     const pinned = !line.pinned;
-    void run(() => runCommand(registry, db, user, pinItem, { line: { id: line.id, carrier: main, version: line.version }, pinned })).then((done) => {
+    let on: ChangeTarget | null = null;
+    void run(async () => {
+      const done = await runCommand(registry, db, user, pinItem, { line: { id: line.id, carrier: main, version: line.version }, pinned });
+      on = answeredRow(done);
+      return done;
+    }).then((done) => {
       if (!done) return;
-      show({
-        text: pinned ? `${line.name} pinned to the top` : `${line.name} unpinned`,
-        onUndo: () => void run(() => runCommand(registry, db, user, pinItem, { line: { id: line.id, carrier: main }, pinned: !pinned })),
-      });
+      show({ text: pinned ? `${line.name} pinned to the top` : `${line.name} unpinned`, onUndo: () => void undoOn(pinItem.name, on) });
     });
   };
   /** A tap on another kind in the quiver (pt-29): the weapon fires it now (the built Quiver's `item.setMode`), with Undo. */
   const fireThese = (line: InventoryLine, fires: { weaponLineId: string; modeId: string }) => {
     const weapon = loaded.lines.find((l) => l.id === fires.weaponLineId);
     if (!weapon || busy) return;
-    void run(() => runCommand(registry, db, user, setWeaponMode, { line: { id: weapon.id, carrier: main, version: weapon.version }, modeId: fires.modeId })).then((done) => {
+    let on: ChangeTarget | null = null;
+    void run(async () => {
+      const done = await runCommand(registry, db, user, setWeaponMode, { line: { id: weapon.id, carrier: main, version: weapon.version }, modeId: fires.modeId });
+      on = answeredRow(done);
+      return done;
+    }).then((done) => {
       if (!done) return;
-      show({
-        text: `${shownName(weapon.name)} fires ${shownName(line.name)}`,
-        onUndo: () => void run(() => runCommand(registry, db, user, setWeaponMode, { line: { id: weapon.id, carrier: main }, modeId: weapon.modeId ?? null })),
-      });
+      show({ text: `${shownName(weapon.name)} fires ${shownName(line.name)}`, onUndo: () => void undoOn(setWeaponMode.name, on) });
     });
   };
   // The thing opened from its container's sheet (LR-7b): the list then keeps the container's sheet open under it.

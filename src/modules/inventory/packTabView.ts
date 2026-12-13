@@ -7,7 +7,7 @@ import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { ChargeRules } from './charges.ts';
 import { bagFill, carriedLoad, loadMovement, movementUnit, toLoadLine, type BagFill, type CarriedLoad, type EncumbranceRules } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
-import { atHandLines, carrierLines, carrierLoad, groupPack, isContainer, isTiny, roomLeft, shownName } from './packView.ts';
+import { atHandLines, carrierLines, carrierLoad, groupPack, heldIn, isContainer, isTiny, roomLeft, shownName } from './packView.ts';
 import type { TreasureSwitch } from './treasureSwitch.ts';
 import { drawnLines, modeState, weaponModesOf, type WeaponModes } from './weaponModes.ts';
 
@@ -49,7 +49,8 @@ export type PackTabGroup =
       rows: PackTabRow[];
       /** Its weight with all in it (B4). */
       weight: number;
-      room: { left: number; of: number } | null;
+      /** What it holds of its most, uncut ("Holds 450 of 400"), as its sheet reads it (`heldIn`); null without a most. */
+      room: { held: number; of: number } | null;
       /** A bag that weighs by how full it is (eq-5), else null. */
       fill: BagFill | null;
       fold: FoldSummary;
@@ -113,11 +114,14 @@ function within(container: InventoryLine, lines: readonly InventoryLine[]): Inve
   return found;
 }
 
+/** A thing a container may take (`cannotTake`): a line already carried, or one about to be added (Add item, F1). */
+export type TakenThing = Pick<InventoryLine, 'id' | 'name' | 'category' | 'qty' | 'weightCoin' | 'slots' | 'stack' | 'containerLineId' | 'equipped' | 'details'>;
+
 /**
  * What some lines weigh together in the mode's unit, as the load counts them (`carriedLoad`), without the small-gear lump:
  * a thing alone is its own weight ("small" is 0), a container with all in it is the container's share of the load.
  */
-function weightOf(lines: readonly InventoryLine[], rules: EncumbranceRules, mode: EncumbranceMode): number {
+function weightOf(lines: readonly TakenThing[], rules: EncumbranceRules, mode: EncumbranceMode): number {
   const noLump: EncumbranceRules = rules.coin ? { ...rules, coin: { ...rules.coin, miscGearCoin: 0 } } : rules;
   const load = carriedLoad(lines.map(toLoadLine), noLump, mode, { armour: 'none' });
   return load.mode === 'none' ? 0 : load.load;
@@ -126,9 +130,9 @@ function weightOf(lines: readonly InventoryLine[], rules: EncumbranceRules, mode
 /**
  * Why a container cannot take a thing (G-280; Move to's "cannot take it", pt-8), or null when it can: `kind` when its
  * `holds` leaves the thing's category out, `full` when the thing would pass its `capacityCount` or its weight room
- * (`roomLeft`). The thing itself, if already in it, is not counted against it.
+ * (`roomLeft`). The thing itself, if already in it, is not counted against it. Move to and Add item both read it (F1).
  */
-export function cannotTake(container: InventoryLine, line: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode, rules?: EncumbranceRules): 'kind' | 'full' | null {
+export function cannotTake(container: InventoryLine, line: TakenThing, lines: readonly InventoryLine[], mode: EncumbranceMode, rules?: EncumbranceRules): 'kind' | 'full' | null {
   const others = lines.filter((l) => l.id !== line.id);
   const limit = carrierLimit(container);
   if (limit?.holds && !limit.holds.includes(line.category)) return 'kind';
@@ -228,7 +232,7 @@ export function packTabView(input: PackTabInput): PackTabView {
     }
     const bag = toLoadLine(container);
     const fill = mode === 'coin' || mode === 'slot' ? bagFill(bag, [bag, ...carried.filter((l) => l.id !== container.id).map(toLoadLine)], mode) : null;
-    return { kind: 'box', container, rows, weight, room: roomLeft(container, carried, mode), fill, fold: foldOf(rows) };
+    return { kind: 'box', container, rows, weight, room: heldIn(container, carried, mode), fill, fold: foldOf(rows) };
   });
 
   const tinyRows = rowsOf(tiny);

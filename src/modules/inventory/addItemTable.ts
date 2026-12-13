@@ -7,7 +7,8 @@ import { entriesInPlay } from '../library/optionGate.ts';
 import { idsOfEntry, type ResolvedEntry } from '../library/stack.ts';
 import { denominationsOf, priceWords } from './coinWords.ts';
 import type { InventoryLine } from './inventory.ts';
-import { isWornSlot, roomLeft } from './packView.ts';
+import { cannotTake, carrierLimit, type TakenThing } from './packTabView.ts';
+import { isWornSlot } from './packView.ts';
 
 /** An attached pack as the table reads it: its id, its short name for the Pack column, and its place in the stack. */
 export interface AddItemPack {
@@ -140,21 +141,6 @@ const containerBlock = (line: InventoryLine): Record<string, unknown> | null => 
   return block && typeof block === 'object' && !Array.isArray(block) ? (block as Record<string, unknown>) : null;
 };
 
-/** The item category ids a container may hold (`container.holds`, G-280), or null when it takes anything. */
-const holdsOf = (line: InventoryLine): string[] | null => {
-  const holds = containerBlock(line)?.holds;
-  return Array.isArray(holds) ? holds.filter((h): h is string => typeof h === 'string') : null;
-};
-
-function isFull(container: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode): boolean {
-  const room = roomLeft(container, lines, mode);
-  if (room && room.left === 0) return true;
-  const most = whole(containerBlock(container)?.capacityCount);
-  if (most === null) return false;
-  const held = lines.filter((l) => l.containerLineId === container.id && l.approval === 'approved').reduce((sum, l) => sum + Math.max(0, l.qty), 0);
-  return held >= most;
-}
-
 /**
  * The places an added thing can go (spec, The readers): At hand, Carried loose, Worn where the item has a worn slot
  * (armour or worn), then each container of the character's whose kind takes it, in pack order. `first` is B5's: the
@@ -162,24 +148,38 @@ function isFull(container: InventoryLine, lines: readonly InventoryLine[], mode:
  * the Party stash (`character: false`) only Carried loose and the containers.
  */
 export function addPlaces(
-  item: { category: string; slot: string },
+  item: { category: string; slot: string; qty?: number; weightCoin?: number | null; slots?: number | null; stack?: number; details?: Record<string, unknown> },
   lines: readonly InventoryLine[],
   mode: EncumbranceMode,
   options: { character?: boolean } = {},
 ): { places: AddPlace[]; first: AddPlace } {
   const character = options.character ?? true;
+  // What is being added, as Move to's reader weighs and counts a thing (F1): the count chosen, its own weight.
+  const thing: TakenThing = {
+    id: '',
+    name: '',
+    category: item.category,
+    qty: item.qty ?? 1,
+    weightCoin: item.weightCoin ?? null,
+    slots: item.slots ?? null,
+    stack: item.stack ?? 1,
+    containerLineId: null,
+    equipped: false,
+    details: item.details ?? {},
+  };
   const plain = { containerLineId: null, equipped: false, pinned: false, full: false };
   const carried: AddPlace = { kind: 'carried', ...plain };
   const worn: AddPlace | null = character && isWornSlot(item.slot) ? { kind: 'worn', ...plain, equipped: true } : null;
+  // One reader with Move to (F1, `cannotTake`): a container of the wrong kind is no place here; one the thing would
+  // overfill, by count or by weight, is listed and full.
   const containers: AddPlace[] = lines
     .filter((l) => l.approval === 'approved' && containerBlock(l) !== null)
-    .filter((l) => {
-      const holds = holdsOf(l);
-      return holds === null || holds.includes(item.category);
-    })
-    .map((l) => ({ kind: 'container', ...plain, containerLineId: l.id, full: isFull(l, lines, mode), line: l }));
+    .flatMap((l) => {
+      const why = cannotTake(l, thing, lines, mode);
+      return why === 'kind' ? [] : [{ kind: 'container' as const, ...plain, containerLineId: l.id, full: why === 'full', line: l }];
+    });
   const places = [...(character ? [{ kind: 'atHand' as const, ...plain, pinned: true }] : []), carried, ...(worn ? [worn] : []), ...containers];
-  const madeFor = containers.find((p) => !p.full && p.line !== undefined && holdsOf(p.line) !== null);
+  const madeFor = containers.find((p) => !p.full && p.line !== undefined && carrierLimit(p.line)?.holds != null);
   return { places, first: madeFor ?? worn ?? carried };
 }
 

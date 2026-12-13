@@ -308,6 +308,11 @@ export const addItem = defineCommand({
      * removes the line the purchase made.
      */
     join?: boolean;
+    /**
+     * Pinned to At hand as it's added (pt-21; review finding 2 of PR 1053): the pin is part of the add, one write and
+     * one log line, and the thing gets a line of its own (it never joins, and so never pins a stack it joined).
+     */
+    pinned?: boolean;
   }) =>
     input.carrier,
   allowed: mayChangeCarrier,
@@ -321,7 +326,7 @@ export const addItem = defineCommand({
     const lineId = requestIdOf(meta);
     // A stackable thing from the setting rules joins a same-name stack in the same place (Q2, sw-1 to sw-7): the
     // database finds it and raises its count in one step, or changes nothing (public.join_added_line).
-    if (input.join !== false && input.item.libraryEntryId && !input.equipped && !input.chargesHidden && !input.baseArmourId) {
+    if (input.join !== false && !input.pinned && input.item.libraryEntryId && !input.equipped && !input.chargesHidden && !input.baseArmourId) {
       const joined = await joinedLine(
         // A null goes through as SQL null (the stash has no character, a loose thing no container).
         db.rpc('join_added_line', {
@@ -357,6 +362,7 @@ export const addItem = defineCommand({
           qty: input.qty,
           container_line_id: input.containerLineId ?? null,
           equipped: input.equipped ?? false,
+          pinned: input.pinned ?? false,
           charges_hidden: input.chargesHidden ?? false,
           how_got: input.howGot,
           cost: input.howGot === 'bought' ? (input.cost ?? '').trim() : '',
@@ -825,6 +831,8 @@ export const pinItem = defineCommand({
   name: 'inventory.pin',
   target: (input: { line: LineRef; pinned: boolean }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
+  // The line it pinned, for a toast's Undo (cs-40).
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
     const saved = await changeLine<{ pinned: boolean }>(db, input.line, { pinned: input.pinned }, 'pinned', requestIdOf(meta));
     return saved.ok ? ok(saved.value.pinned) : saved;
