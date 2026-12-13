@@ -4,7 +4,8 @@
 //      check and the crossing line under the landing's, each one muted line inside its row (the long name and 999 turns
 //      too); a tap on a plain way opens no second step.
 //   2. 81-4 T: on the GM's Scene with the jetty's ways (`?as=gm&placePage=spot&ways=1`), one tap on a way moves the
-//      party: the sheet closes and the toast says where, with Undo; Undo puts the party back.
+//      party: the sheet closes and the toast says where, with Undo; Undo puts the party back. Under "Moved to …", the
+//      way, its time and what follows (SL2b, #1055), the long place name's toast too (`ways=messy`).
 //   3. 81-4 L: a locked way's tap still opens its step and its question (`?moveOn=locked`, the step as encounter loop B
 //      built it).
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
@@ -89,12 +90,37 @@ for (const size of SIZES) {
         await expect(toast).toBeVisible();
         await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
         expect((await box(toast.getByRole('button', { name: 'Undo' }))).height).toBeGreaterThanOrEqual(44);
+        // SL2b (#1055; 81-4 T): under "Moved to …", the way, its time and what follows.
+        await expect(toast.locator('.toast__detail')).toHaveText('Rowing, 1 turn. Then Encounter check, 1 in 6.');
         await page.evaluate(() => document.fonts.ready);
         await shoot(page, `81-4T-toast-${size.name}-${scheme}`);
         await toast.getByRole('button', { name: 'Undo' }).click();
         // Back at the jetty: its ways on are offered again.
         await page.getByRole('button', { name: 'Move on' }).first().click();
         await expect(page.getByRole('dialog', { name: /where to\?$/ }).getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' })).toBeVisible();
+      });
+
+      // Purpose 2b (SL2b, #1055; 81-4 T): a move to a place with a long name (59 letters) keeps both of the toast's lines
+      // inside the toast, wrapped, with Undo still 44 px.
+      test('the move’s toast with a long place name', async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.goto('/layout.html?as=gm&placePage=spot&session=running&ways=messy');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await expect(page.getByText('Opening…')).toHaveCount(0);
+        await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+        await page.getByRole('button', { name: 'Move on' }).first().click();
+        const list = page.getByRole('dialog', { name: /where to\?$/ });
+        await list.getByRole('button', { name: /^Swimming, 12 turns, to / }).click();
+        await expect(list).toHaveCount(0);
+        const toast = page.locator('.toast').filter({ hasText: /^Moved to The water stair under the customs house, by the tarred door/ });
+        await expect(toast).toBeVisible();
+        const line = toast.locator('.toast__detail');
+        await expect(line).toHaveText(/^Swimming, 12 turns/);
+        const [outer, inner] = await Promise.all([box(toast), box(line)]);
+        expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
+        expect((await box(toast.getByRole('button', { name: 'Undo' }))).height).toBeGreaterThanOrEqual(44);
+        await page.evaluate(() => document.fonts.ready);
+        await shoot(page, `81-4T-toast-long-${size.name}-${scheme}`);
       });
 
       // Purpose 3 (elb-6; 81-4 L): a locked way still opens its step first, with "Do they get through?", as built.

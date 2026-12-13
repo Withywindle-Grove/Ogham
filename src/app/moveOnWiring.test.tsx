@@ -5,6 +5,8 @@
 // Invented places, rules and people. The tests, purpose first:
 //   - One tap on a way moves the party and the clock by its turns as one place.moveOn, with no second step (sl-9), and
 //     the move's encounter check is on the strip's card after it (dec-4 piece d); the row said "Then …" beforehand.
+//   - The move's toast (SL2b, #1055; 81-4 T): "Moved to …", and under it the way, its time and what follows, each part
+//     only when it applies.
 //   - The move's Undo, by the toast or by the log, leaves the same state: the party, the clock and the moves as before.
 //   - A far end the campaign hasn't made is made from the pack first; Yes on an obstacle the GM decides moves with the
 //     extra turns, and the move's check takes the passing place's chance.
@@ -142,6 +144,32 @@ describe('Move on, wired to the time strip', () => {
     expect(world.tables.events.filter((e) => e.type === 'place.moveOn')).not.toHaveLength(0);
     const due = within(await screen.findByRole('region', { name: /^Due/ }));
     expect(await due.findByRole('button', { name: 'Miss, Lurkers, now' })).toBeTruthy();
+  }, 30000);
+
+  // Purpose (SL2b #1055; 81-4 T, la-6): the move's toast says where on its first line, and under it the way, its time and
+  // what follows, as the row said it ("Rowing, 1 turn · then Lurkers, 1 in 6"), with Undo.
+  it('the move’s toast reads “Moved to …” and, under it, the way, its time and what follows', async () => {
+    const t = await table();
+    render(<Page t={t} />);
+    const user = userEvent.setup();
+    const islet = await within(await sheet()).findByRole('group', { name: '2. The Islet' });
+    await waitFor(() => expect(islet.querySelector('.destination-row__sub--then')).toBeTruthy());
+    await user.click(within(islet).getByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('Rowing, 1 turn. Then Lurkers, 1 in 6.'));
+    const toast = document.querySelector('.toast')!;
+    expect(toast.textContent).toContain('Moved to The Islet');
+    expect(within(toast as HTMLElement).getByRole('button', { name: 'Undo' })).toBeTruthy();
+  }, 30000);
+
+  // Purpose (SL2b #1055): each part of the second line only when it applies: a way with no name has no word, an
+  // obstacle's extra turns count in its time, and a crossing's check reads as the row read it.
+  it('the toast’s second line of a way with no name and an obstacle: its whole time and the passing place’s check', async () => {
+    const t = await table();
+    render(<Page t={t} />);
+    const user = userEvent.setup();
+    await user.click(await within(await sheet()).findByRole('button', { name: 'Move, 2 turns, to 3. The Sea Cave' }));
+    await user.click(within(await sheet()).getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('4 turns. Then Lurkers, with the Weir’s chance: 2 in 6.'));
   }, 30000);
 
   it('makes a far end from the pack first; Yes crosses the obstacle with its extra turns and the passing place’s chance', async () => {
@@ -321,6 +349,8 @@ describe('Move on, wired to the time strip', () => {
     await user.click(within(row).getByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
     await waitFor(() => expect(moves(t)).toHaveLength(1));
     expect(screen.queryByRole('button', { name: /Lurkers, now/ })).toBeNull();
+    // SL2b (#1055): the toast's second line has no "Then" either: the way and its time only.
+    await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('Rowing, 1 turn.'));
   }, 30000);
 
   // Purpose (G-27, dg-4, #197's review P1): leaving a place whose pack says "none" for an ordinary one, the way's Then

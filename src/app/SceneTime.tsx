@@ -41,7 +41,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
 import { askRequests, escapePromptOf, loadRequests } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
-import { NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
+import { moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
 import { METHOD_WORDS } from '../core/moveWords.ts';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -1313,7 +1313,8 @@ export function SceneTime({
         const finals: ToastRequest[] = dayWords.map((text, i) => (i === dayWords.length - 1 ? { text: said(quiet(text)), onUndo: undo } : { text }));
         // A crossing (EB7; 69-17, 69-18 B): "Moved to 0. Arrival. Now exploring by Wilderness."; the move's one Undo puts the method back too.
         // A lock's Yes (EB8; 69-11 D): "Moved to 7. The Strongroom. The strongroom door is open."; its Undo locks it again.
-        if (dayWords.length === 0 && moving) finals.push({ text: said(`${quiet(`${title}.`)}${moving.opens ? ` ${moving.opens.words}` : ''}${moving.method ? ` ${METHOD_WORDS.now(moving.method.name)}` : ''}`), onUndo: undo });
+        // Under it, the way, its time and what follows (SL2b, #1055; 81-4 T): "Rowing, 1 turn. Then Lurkers, 1 in 6."
+        if (dayWords.length === 0 && moving) finals.push({ text: said(`${quiet(`${title}.`)}${moving.opens ? ` ${moving.opens.words}` : ''}${moving.method ? ` ${METHOD_WORDS.now(moving.method.name)}` : ''}`), detail: moving.line, onUndo: undo });
         else if (dayWords.length === 0 && mode) {
           const reached = stepOfLine(expeditionLine(mode, expedition, result.to, units), mode.name);
           // Shown at the tap, the answer keeps the heading's time in its words (⚑ 3) and adds what the step brought.
@@ -1764,7 +1765,7 @@ export function SceneTime({
         if (!made) return false;
         placeId = made.id;
       }
-      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null };
+      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, line: moveToastLine(request) };
       return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn });
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
@@ -3876,4 +3877,4 @@ function OfferMover({ mover, check, method }: { mover: SceneMover; check: MoveCh
 type ClockCommand = typeof advanceTime | typeof advanceTimeBy | typeof nextPartOfDay;
 
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
-type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens'] } };
+type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens']; line: string } };
