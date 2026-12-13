@@ -21,7 +21,8 @@ async function openSheet(page: Page, scheme: 'light' | 'dark') {
   const sheet = page.getByRole('dialog', { name: 'Magic rules' });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  // The sheet's own animations only: the gallery also draws the Menu bar's drawer, whose Sections row breathes forever.
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   return sheet;
 }
 

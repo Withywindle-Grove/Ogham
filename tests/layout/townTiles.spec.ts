@@ -12,12 +12,13 @@
 // frame 54-7; not compared pixel by pixel.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openTown(page: Page, extra: string) {
   await page.goto(`/layout.html?as=player${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   const tiles = page.getByRole('region', { name: /^In Reedmouth/ });
   await expect(tiles).toBeVisible();
   await page.evaluate(async () => {

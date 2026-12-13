@@ -41,6 +41,7 @@ import { bonusEndOf, useBonusHpHeld } from './bonusHpHeld.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PartyCircle } from './PartyCircle.tsx';
 import { whoMayChange } from './whoMayChange.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -369,7 +370,7 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'View Reed’s sheet' }));
     await screen.findByRole('region', { name: 'Vitals' });
     expect(figure('9 of 9, and 4 bonus')).toBeTruthy();
@@ -458,7 +459,7 @@ describe('on the Player tab and in the GM’s view (pp-33)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
     await screen.findByRole('region', { name: 'Vitals' });
     const entry = await openBark(user);

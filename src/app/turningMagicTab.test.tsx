@@ -4,11 +4,12 @@
 // (hard rule 2): a Lantern Warden who sends back the restless from level 2, with no spells. Purposes:
 //   At level 2 the Main navigation offers Magic, and the tab opens.
 //   At level 1 it does not.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { currentTab, openSections, openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -60,20 +61,20 @@ async function reedAt(level: number) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  const nav = within(await screen.findByRole('navigation', { name: 'Main' }));
-  return { user, nav };
+  return { user };
 }
 
 describe('a turner’s Magic tab (hasSpells on the Player screen)', () => {
   it('at the level it turns from, the Main navigation offers Magic and it opens', async () => {
-    const { user, nav } = await reedAt(2);
-    await user.click(nav.getByRole('button', { name: 'Magic' }));
-    expect(nav.getByRole('button', { name: 'Magic' }).getAttribute('aria-current')).toBe('page');
+    const { user } = await reedAt(2);
+    await openTab(user, 'Magic');
+    expect(await currentTab(user)).toMatch(/^Magic/);
   });
 
   it('before that level, no Magic', async () => {
-    const { nav } = await reedAt(1);
-    expect(nav.getByRole('button', { name: 'Pack' })).toBeTruthy();
-    expect(nav.queryByRole('button', { name: 'Magic' })).toBeNull();
+    const { user } = await reedAt(1);
+    const sections = await openSections(user);
+    expect(sections.getByRole('button', { name: /^Pack(,|$)/ })).toBeTruthy();
+    expect(sections.queryByRole('button', { name: /^Magic(,|$)/ })).toBeNull();
   });
 });

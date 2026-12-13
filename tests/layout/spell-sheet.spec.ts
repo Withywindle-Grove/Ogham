@@ -13,6 +13,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -24,7 +25,7 @@ async function toMagicTab(page: Page, scheme: 'light' | 'dark') {
   await page.goto('/layout.html?as=player&magic=1&embers=arcane&spellSheet=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.evaluate(() => document.fonts.ready);
-  await page.getByRole('button', { name: 'Magic', exact: true }).click();
+  await openTab(page, 'Magic');
   await expect(page.getByRole('button', { name: /^Glimmer, 1 of 2 left/ })).toBeVisible();
 }
 

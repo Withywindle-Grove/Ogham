@@ -42,7 +42,13 @@ const project = checkPerfProject(env);
 const out = resolve(value('--out', `test-results/perf-feel/${new Date().toISOString().replace(/[:.]/g, '-')}`));
 mkdirSync(out, { recursive: true });
 
-const nav = (page, name) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
+/** The ≡ that opens the drawer; on a tablet the tabs are the drawer's Sections rows (mpd-1, mpd-2; #1167). */
+const menu = (page) => page.getByRole('button', { name: 'Menu' }).first();
+/** Opens the drawer and taps the Sections row whose words start with name (a row may add what waits, "Pack, 2 new"). */
+const goTo = async (page, name) => {
+  await menu(page).click();
+  await page.getByRole('region', { name: 'Sections' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+};
 
 /** An invented setting pack: the committed invented fixture, plus generated items (hard rule 2: no game content). */
 function inventedPack() {
@@ -135,7 +141,7 @@ try {
         if (id === 'gm') {
           await p.getByRole('button', { name: 'Start session' }).waitFor({ timeout: 30_000 }).catch(() => undefined);
         } else {
-          await nav(p, 'Pack').waitFor({ timeout: 30_000 }).catch(() => undefined);
+          await menu(p).waitFor({ timeout: 30_000 }).catch(() => undefined);
           await p.waitForFunction(() => !document.body.innerText.includes('Opening…'), null, { timeout: 30_000 }).catch(() => undefined);
         }
         return [id, Date.now() - openAt];
@@ -147,7 +153,7 @@ try {
       // 3-6. The Pack player's tabs: Pack, Scene, Player, Pack again (second visit).
       const tab = async (name, tabName, shown) => {
         const at = mark(name);
-        await nav(packer, tabName).click();
+        await goTo(packer, tabName);
         const ms = await timeShown(shown, packer, at);
         await quiet(name, 'pack-1');
         stepOf(records, name, 'pack-1', at, ms, Date.now());
@@ -190,7 +196,7 @@ try {
       for (const [id, ms] of turnShown) stepOf(records, '7 Next turn (GM taps; others follow)', id, turnAt, ms, turnEnd);
 
       // 8. The Pack player gives an item (a tap shown at once, pa-4): shown = the line gone from the list.
-      await nav(packer, 'Pack').click();
+      await goTo(packer, 'Pack');
       await quiet('back to Pack', 'pack-1');
       await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
       await packer.getByRole('button', { name: 'Give to…' }).click();
@@ -217,7 +223,7 @@ try {
       stepOf(records, '9 warm start to Your campaigns', 'pack-1', warmAt, warmMs, Date.now());
       const reopenAt = mark('reopen');
       await packer.getByRole('button', { name: CAMPAIGN }).first().click();
-      await nav(packer, 'Pack').waitFor({ timeout: 30_000 });
+      await menu(packer).waitFor({ timeout: 30_000 });
       await packer.waitForFunction(() => !document.body.innerText.includes('Opening…'), null, { timeout: 30_000 }).catch(() => undefined);
       const reopenMs = Date.now() - reopenAt;
       await quiet('reopen', 'pack-1');

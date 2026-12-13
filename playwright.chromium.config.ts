@@ -9,6 +9,8 @@ declare const process: { env: Record<string, string | undefined> };
 
 export default defineConfig({
   ...base,
+  // Empties test-results/layout-screens/ once per run, so every picture there is fresh (#1242).
+  globalSetup: './scripts/empty-layout-screens.mjs',
   use: { ...base.use, ...devices['Desktop Chrome'] },
   projects: [
     {

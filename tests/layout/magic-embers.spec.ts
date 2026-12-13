@@ -14,6 +14,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -28,7 +29,7 @@ async function openMagic(page: Page, kind: 'arcane' | 'divine' | 'none', scheme:
 }
 
 async function toMagicTab(page: Page) {
-  await page.getByRole('button', { name: 'Magic', exact: true }).click();
+  await openTab(page, 'Magic');
   await expect(page.getByRole('button', { name: /^Glimmer, 1 of 2 left/ })).toBeVisible();
 }
 
@@ -84,7 +85,8 @@ for (const size of SIZES) {
       test(`1. a class with no casting kind keeps its embers in the muted ink (${size.name}, ${scheme})`, async ({ page }) => {
         await openMagic(page, 'none', scheme);
         await toMagicTab(page);
-        await expect(page.locator('.embers--none .embers__ember').first()).toBeVisible();
+        // The visible tab's embers: the Player tab stays drawn, hidden, behind the Magic tab (kept tabs), At hand included.
+        await expect(page.locator('.embers--none .embers__ember').filter({ visible: true }).first()).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
       });
 
