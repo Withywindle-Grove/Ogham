@@ -118,7 +118,7 @@ import {
   type MarchingTarget,
 } from '../modules/expedition/marchingPlay.ts';
 import type { Rows } from '../core/marchingRows.ts';
-import { addStatus, chooseRest, pushOn, removeStatus, setStatusTime, stepStatus, type CharacterStatus, type NewStatus } from '../modules/expedition/statusPlay.ts';
+import { addStatus, chooseRest, hideStatusPart, pushOn, removeStatus, setStatusTime, showStatusPart, stepStatus, type CharacterStatus, type NewStatus } from '../modules/expedition/statusPlay.ts';
 import { answerRest, callRest } from '../modules/expedition/restFlow.ts';
 import { addPiece, backAtPlace, editPiece, editPlace, hideAllPieces, hidePiece, removePiece, setPlace, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
@@ -300,9 +300,11 @@ export interface CaseWorld {
   party(state: 'together' | 'split'): Promise<number>;
   /**
    * A new status on that character (M5 step 9), as the GM put it there: typed ("Muddy boots"), or (`levels`) the
-   * invented Dazed → Reeling → Out cold at its first level; with `timed`, a typed one with 3 turns left (of 3).
+   * invented Dazed → Reeling → Out cold at its first level; with `timed`, a typed one with 3 turns left (of 3); with
+   * `secretName` (KG-2), one from the invented secret condition "Fen lure", which players see as "Restless", its name
+   * still hidden or already shown.
    */
-  freshStatus(on: 'wren' | 'ash', levels?: boolean, timed?: boolean): Promise<CharacterStatus>;
+  freshStatus(on: 'wren' | 'ash', levels?: boolean, timed?: boolean, secretName?: 'hidden' | 'shown'): Promise<CharacterStatus>;
   /**
    * Where the party is (M5 step 11): a fresh expedition under way in the campaign (any other ended first), the party
    * at the invented "Moth Gallery", hidden from players or (`shown`) shown. Gives back the party's row with its place
@@ -1287,6 +1289,13 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can change a status's time left", 'gm', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), true),
   rule("a player can't change the time left of their own character's status", 'playerA', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), false),
   rule("an outsider can't change a status's time left", 'outsider', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), false),
+  // A secret condition's parts (KG-2, P-6): showing one to the party, or hiding it again, is the GM's alone.
+  rule("the GM can show a secret status's name to the party", 'gm', showStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden'), part: 'name' as const }), true),
+  rule("a player can't show their own character's secret status", 'playerA', showStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden'), part: 'name' as const }), false),
+  rule("an outsider can't show a secret status", 'outsider', showStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden'), part: 'name' as const }), false),
+  rule("the GM can hide a shown part of a secret status again", 'gm', hideStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown'), part: 'name' as const }), true),
+  rule("a player can't hide a part of their own character's secret status", 'playerA', hideStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown'), part: 'name' as const }), false),
+  rule("an outsider can't hide a part of a secret status", 'outsider', hideStatusPart, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown'), part: 'name' as const }), false),
   // Rest this turn (DG5; 03: the player for their own characters, the GM for anyone; the GM's Next turn applies it).
   rule('a player can choose Rest this turn for their own character', 'playerA', chooseRest, async (w) => {
     await w.freshExpedition(w.campaignId);
@@ -1300,7 +1309,8 @@ export const permissionCases: PermissionCase[] = [
     await w.freshExpedition(w.campaignId);
     return { target: { campaignId: w.campaignId, characters: [w.wren, w.ash] }, resting: true };
   }, true),
-  rule('the GM can push on, marking the rest condition', 'gm', pushOn, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren, w.ash], secret: false }, status: weary }), true),
+  // A condition the campaign's setting rules hold (one they don't goes on by name alone, Francis 12 Dec).
+  rule('the GM can push on, marking the rest condition', 'gm', pushOn, async (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren, w.ash], secret: false }, status: { ...weary, condition: { ...weary.condition!, id: await w.freshHomebrewEntry() } } }), true),
   rule("a player can't push on for the party", 'playerA', pushOn, (w) => ({ target: { campaignId: w.campaignId, characters: [w.wren], secret: false }, status: weary }), false),
   // The shared rest flow (M5b g6, B5): a player answers for their own characters; the GM for anyone (a tap flips a
   // row; Everyone rests / No one rests). The Rest button calls a rest for the caller's own character's group.
