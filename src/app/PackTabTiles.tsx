@@ -3,11 +3,15 @@
 // load bar with the bands named, the line under it; the tap opens the built burden pop-up), Heaviest (the three
 // heaviest, each a tap to its sheet), Purse (its button opens the built purse sheet), Party stash (its button opens the
 // stash's screen) and Made by you (what waits for the GM, left out when nothing waits). No tile explains itself (pt-16).
+// Then Equipment rules and Equipment lists as one button group across the column (la-4; LR-9, #1030); on a phone
+// "Rules" and "Lists" (85-P1).
 import { useState, type ReactNode } from 'react';
 import type { CarriedLoad, EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import type { PackTabView } from '../modules/inventory/packTabView.ts';
 import { countWords, shownName, stackable } from '../modules/inventory/packView.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { usePhone } from './useWide.ts';
 import { LoadBar, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { NewTag } from './PackParts.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
@@ -93,6 +97,7 @@ export function PackTabTiles({
   purse,
   stash,
   waiting,
+  gear = null,
 }: {
   view: PackTabView;
   rules: EncumbranceRules;
@@ -105,7 +110,10 @@ export function PackTabTiles({
   stash: { things: string; coin: string | null; onOpen: () => void; waiting?: boolean; returnedAt?: number } | null;
   /** What waits for the GM: opens their list; null when nothing waits (the tile is left out). */
   waiting: { count: number; first: string; onOpen: () => void } | null;
+  /** Equipment rules and Equipment lists (85-G1, 85-G2): their sheets; null leaves the group out. */
+  gear?: { onRules: () => void; onLists: () => void } | null;
 }) {
+  const phone = usePhone();
   const [gold, ...coins] = purse ? purse.words.split(', ') : [];
   const heaviest = view.tiles.heaviest;
   return (
@@ -168,6 +176,14 @@ export function PackTabTiles({
             <span className="tile__line">{waiting.first}</span>
           </button>
         </Tile>
+      )}
+      {gear && (
+        <div className="pack-tiles__gear">
+          <ButtonGroup>
+            <StackedButton beside icon="scroll-unfurled" label={phone ? 'Rules' : 'Equipment rules'} aria-label="Equipment rules" aria-haspopup="dialog" onClick={gear.onRules} />
+            <StackedButton beside icon="spell-book" label={phone ? 'Lists' : 'Equipment lists'} aria-label="Equipment lists" aria-haspopup="dialog" onClick={gear.onLists} />
+          </ButtonGroup>
+        </div>
       )}
     </TileGrid>
   );

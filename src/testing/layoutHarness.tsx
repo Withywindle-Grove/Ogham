@@ -3293,6 +3293,35 @@ if (lr8 === 'messy') {
   );
 }
 
+// Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
+// both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both
+// packs; with ?lr9=messy also a weapon with a 45-letter name that weighs 999, and a page with a 45-letter heading.
+// Invented names, words and figures.
+const lr9 = new URLSearchParams(window.location.search).get('lr9');
+if (lr9 === '1' || lr9 === 'messy') {
+  const gearEntry = (pack: string, kind: string, id: string, name: string, data: Record<string, unknown>) => ({ id: `entry-lr9-${id}`, pack_id: pack, kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  world.tables.library_entries.push(
+    gearEntry('pack-river', 'gmReferencePanel', 'river-gear', 'Equipment', {
+      title: 'Equipment',
+      rulesFor: 'gear',
+      entries: [
+        { heading: 'Buying gear', text: 'A character starts with the coin they rolled and buys from the lists.', source: 'p. 12' },
+        { heading: 'Weight', text: 'Every thing’s weight is given in coins. Small things a character carries without counting are marked "small".' },
+      ],
+    }),
+    gearEntry('pack-river', 'gmReferencePanel', 'river-treasure', 'Treasure’s weight', { title: 'Treasure’s weight', rulesFor: 'gear', entries: [{ heading: 'Coins and gems', text: 'A coin weighs one; a gem weighs one; a ring weighs ten.' }] }),
+    gearEntry('pack-fen', 'gmReferencePanel', 'fen-loads', 'Loads by the thing', { title: 'Loads by the thing', rulesFor: 'gear', entries: [{ heading: 'Counting', text: 'Each thing counts as one.' }] }),
+    gearEntry('pack-river', 'item', 'eel-knife', 'Eel knife', { category: 'weapon', weightCoin: 10, value: { heron: 3 }, weapon: { damage: '1d4', qualities: ['Melee', 'Thrown'] }, description: 'A thin blade for gutting eels.' }),
+    gearEntry('pack-fen', 'item', 'marsh-spear', 'Marsh spear', { category: 'weapon', weightCoin: 30, value: { heron: 4 }, weapon: { damage: '1d6', qualities: ['Melee', 'Thrown', 'Brace'] } }),
+  );
+  if (lr9 === 'messy') {
+    world.tables.library_entries.push(
+      gearEntry('pack-river', 'item', 'long-hook', 'Long barbed eel hook of the drowned ferrymen', { category: 'weapon', weightCoin: 999, value: { heron: 999 }, weapon: { damage: '1d8', qualities: ['Melee', 'Reach', 'Two-handed'] } }),
+      gearEntry('pack-fen', 'gmReferencePanel', 'fen-long', 'Long', { title: 'Carrying the boats of the drowned ferrymen', rulesFor: 'gear', entries: [{ heading: 'Portage', text: 'Two carry a boat; it counts as 999 coins.' }] }),
+    );
+  }
+}
+
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
 // place and ways.

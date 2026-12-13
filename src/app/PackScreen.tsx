@@ -42,6 +42,7 @@ import { startsOpen, useFoldOpen, usePackSort } from './packOpen.ts';
 import { packTabView } from '../modules/inventory/packTabView.ts';
 import { PackTabList, type PackRows } from './PackTabList.tsx';
 import { PackTabTiles } from './PackTabTiles.tsx';
+import { EquipmentLists, EquipmentRules } from './EquipmentSheets.tsx';
 import { PinStar } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import './PackScreen.css';
@@ -313,6 +314,8 @@ function PackTab({
     setMaking(make);
     setAdding(carrier);
   };
+  // Equipment rules or Equipment lists (85-G1, 85-G2), opened from the tab's button group.
+  const [gearSheet, setGearSheet] = useTabState<'rules' | 'lists' | null>(null);
   // The column head chosen (F-021, B3): kept on this device, one choice for every character's pack.
   const [sort, setSort] = usePackSort();
   // How each folding group was left on this device (undefined until toggled here); until then they start as N19
@@ -772,6 +775,13 @@ function PackTab({
       </p>
     );
   }
+  const gearReader = isGm(user, campaign.id) && playerView === null;
+  const gearSheets =
+    gearSheet === 'rules' ? (
+      <EquipmentRules setting={loaded.setting} gm={gearReader} onClose={() => setGearSheet(null)} />
+    ) : gearSheet === 'lists' ? (
+      <EquipmentLists setting={loaded.setting} gm={gearReader} lines={linesOf(main)} onClose={() => setGearSheet(null)} />
+    ) : null;
   const addItem = adding && (
       // A sheet over the tab (85-C1, 85-P2): the tab stays under it.
       <PackAddItem
@@ -1049,6 +1059,7 @@ function PackTab({
               : null
           }
           waiting={waitingLines.length > 0 ? { count: waitingLines.length, first: shownName(waitingLines[0]!.name), onOpen: () => setWaitingShown(true) } : null}
+          gear={{ onRules: () => setGearSheet('rules'), onLists: () => setGearSheet('lists') }}
         />
       )}
       {coinOpen && mine && purse && (
@@ -1363,6 +1374,7 @@ function PackTab({
       <PackFoot count={carriedCount} onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
       {addItem}
+      {gearSheets}
       {side && createPortal(<PackDress>{summary}</PackDress>, side)}
       {askCharges && (
         <ChargesDialog
