@@ -1,7 +1,9 @@
 // Spell lists (loop 9a, RC-4 #982; specs/magic-tab-read-and-cast.md, Solution: Spell lists, The screens: new sheets;
 // mt-9; page 84, frame 84-H1, approved 2026-12-10, mt-27, mt-37). A sheet from the Magic tab with one book table of
-// every spell on every spell list of the attached packs: the find field, then the list and the level as button groups,
-// and the pack as a pick ("All packs"), as 84-H1 draws them; a table a level, captioned with the list and the level;
+// every spell on every spell list of the attached packs, titled in ink as Magic rules is: the find field, then the
+// list and the level as button groups, and the pack as a pick drawn as the small secondary button with ▾ ("All packs
+// ▾"), as 84-H1 draws them; a table a level, its caption centred in sentence case as 84-H1 and the rules' tables draw
+// it, with the list and the level;
 // each row the spell, its range and duration, what is yours ("In memory ×2", "In memory", "In your book") and its pack.
 // A row opens the spell's sheet (`SpellSheet`), with Cast only where the caller says it is ready. The rows come from
 // the pure reader (`spellTable`, src/modules/characters/spellTable.ts). Closed by a plain ✕ (mt-37). The Magic tab's
@@ -91,7 +93,7 @@ export function SpellListsSheet({
   ];
 
   return (
-    <Dialog label="Spell lists" onClose={onClose} wide bookHeading preview={preview}>
+    <Dialog label="Spell lists" onClose={onClose} wide preview={preview}>
       {table.rows.length === 0 ? (
         <p className="spell-lists__empty">Your packs have no spell lists.</p>
       ) : (
@@ -121,7 +123,7 @@ export function SpellListsSheet({
                 <label className="visually-hidden" htmlFor={packId}>
                   Pack
                 </label>
-                <select id={packId} className="field__input" value={shown.pack ?? ALL} onChange={(e) => set({ pack: e.target.value === ALL ? null : e.target.value })}>
+                <select id={packId} className="button-secondary button-secondary--small spell-lists__pack-button" value={shown.pack ?? ALL} onChange={(e) => set({ pack: e.target.value === ALL ? null : e.target.value })}>
                   <option value={ALL}>All packs</option>
                   {choices.packs.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -129,6 +131,9 @@ export function SpellListsSheet({
                     </option>
                   ))}
                 </select>
+                <span className="spell-lists__pack-open" aria-hidden="true">
+                  ▾
+                </span>
               </div>
             )}
           </div>
@@ -143,7 +148,6 @@ export function SpellListsSheet({
                 rows={rows.filter((r) => r.level === level).map(cells)}
                 wordsColumn={0}
                 stack={STACK}
-                titleStart
                 className="spell-lists__table"
               />
             ))
