@@ -131,7 +131,7 @@ describe('RC-10: an unidentified item’s abilities stay off its face until told
     }
   });
 
-  it.fails('an item whose only magic is its abilities, in a plain category, is magic: telling an ability tells "That it’s magic" too', async () => {
+  it('an item whose only magic is its abilities, in a plain category, is magic: telling an ability tells "That it’s magic" too', async () => {
     const carried = await lineRow(world.gm, lineIds.get('ash-horn')!);
     expect(carried.revealed_fields).toEqual([]);
     await ok(as(world.gm, tellItem, { line: { id: carried.id as string, carrier: ash() }, fact: 'ability:0' }));

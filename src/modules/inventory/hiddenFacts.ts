@@ -68,7 +68,7 @@ export function factFields(whole: Record<string, unknown>): { label: string; fac
   });
 }
 
-/** Whether an item is magic, for "That it's magic" (⚑ 6): a magic category, or any item with a bonus or powers. */
+/** Whether an item is magic, for "That it's magic" (⚑ 6): a magic category, or any item with a bonus, powers or abilities. */
 export function isMagicItem(whole: Record<string, unknown>, category: string): boolean {
   return (
     /^magic(-|$)/.test(category) ||
@@ -76,6 +76,8 @@ export function isMagicItem(whole: Record<string, unknown>, category: string): b
     (isRecord(whole.weapon) && ('magicBonus' in whole.weapon || 'bonusVs' in whole.weapon)) ||
     (isRecord(whole.armour) && ('magicBonus' in whole.armour || 'bonusVs' in whole.armour)) ||
     (Array.isArray(whole.properties) && whole.properties.length > 0) ||
+    // An item with abilities (Francis's ⚑ on #988, 2026-12-13), as private.is_magic reads it.
+    (Array.isArray(whole.abilities) && whole.abilities.length > 0) ||
     factFields(whole).some((f) => f.fact === 'bonus' || f.fact === 'magic' || f.fact === 'powers')
   );
 }

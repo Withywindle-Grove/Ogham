@@ -8,6 +8,8 @@
 --     GM's and the pack owner's reads of the entry, keep them.
 --   Replaces private.hidden_facts: each of the entry's abilities the line hasn't is a fact, "ability:<n>" (from 0, in the
 --     entry's order), listed right after the powers ("power:<n>"). Mirrored by src/modules/inventory/hiddenFacts.ts.
+--   Replaces private.is_magic: an item with abilities is magic (Francis's ⚑ on #988, 2026-12-13), so "That it's magic"
+--     is a fact of an unidentified one in a plain category, and telling any of its facts tells it too.
 --   Replaces public.tell_item: "ability:<n>" may be told; it lays that ability (and those told before) back onto the
 --     line, in the entry's order. "Tell them everything" tells them too. Only the line told gets it.
 --   Replaces private.patch_touches_face: a patch that changes `abilities` touches the face, so a patch on such an item's
@@ -19,6 +21,7 @@
 --
 -- builds on: private.item_face_data from 20261205210000_pp1_value_off_face.sql
 -- builds on: private.hidden_facts from 20261122100000_k22_unidentified_face.sql
+-- builds on: private.is_magic from 20261122100000_k22_unidentified_face.sql
 -- builds on: public.tell_item from 20261205210000_pp1_value_off_face.sql
 -- builds on: private.patch_touches_face from 20261205210000_pp1_value_off_face.sql
 
@@ -96,6 +99,24 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke execute on function private.hidden_facts(boolean, text[], jsonb, boolean, text, jsonb) from public, anon;
 grant execute on function private.hidden_facts(boolean, text[], jsonb, boolean, text, jsonb) to authenticated, service_role;
+
+-- 2b. An item with abilities is magic -------------------------------------------------------------------------------------
+
+-- As in 20261122100000_k22_unidentified_face.sql, plus an item with abilities (Francis's ⚑ on #988, 2026-12-13: an item
+-- whose only magic is its abilities counts as magic, so "That it's magic" is a fact of it, told with any other).
+create or replace function private.is_magic(whole jsonb, category text) returns boolean
+language sql immutable set search_path = '' as $$
+  select coalesce(category, '') ~ '^magic(-|$)'
+    or whole ? 'bonus'
+    or coalesce(whole -> 'weapon' ? 'magicBonus' or whole -> 'weapon' ? 'bonusVs', false)
+    or coalesce(whole -> 'armour' ? 'magicBonus' or whole -> 'armour' ? 'bonusVs', false)
+    or coalesce(jsonb_typeof(whole -> 'properties') = 'array' and jsonb_array_length(whole -> 'properties') > 0, false)
+    or coalesce(jsonb_typeof(whole -> 'abilities') = 'array' and jsonb_array_length(whole -> 'abilities') > 0, false)
+    -- A bonus, magic or powers said in a visible field's words (review of #40, finding 4).
+    or exists (select 1 from private.fact_fields(whole) ff where ff.fact in ('bonus', 'magic', 'powers'));
+$$;
+revoke execute on function private.is_magic(jsonb, text) from public, anon;
+grant execute on function private.is_magic(jsonb, text) to authenticated, service_role;
 
 -- 3. The tell brings an ability back ----------------------------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 // The fact list (K22b; ruling k22-4, picks 6 and 9). Invented items: Wren's Bronze ring, the Hooded lantern, an Ash wand.
 import { describe, expect, it } from 'vitest';
-import { hiddenFacts, type LineFacts } from './hiddenFacts.ts';
+import { hiddenFacts, isMagicItem, type LineFacts } from './hiddenFacts.ts';
 
 const RING = {
   category: 'ring',
@@ -123,6 +123,16 @@ describe('the facts still hidden on an item', () => {
     const second = { name: 'Still the reeds', uses: { per: 'day', count: 2 } };
     const told = face({ category: 'magic-misc', details: { abilities: [second, { name: 'Call the mist' }] }, revealedFields: ['magic', 'ability:1'] });
     expect(hiddenFacts(told, horn).map((f) => f.id)).toEqual(['name', 'power:0', 'ability:0', 'cursed']);
+  });
+
+  // Purpose (Francis's ⚑ on #988, 2026-12-13): an item whose only magic is its abilities, in a plain category, is magic,
+  // so its untold face lists "That it's magic" first; an empty list of abilities makes nothing magic.
+  it('counts an item with abilities as magic, in a plain category too', () => {
+    const horn = { category: 'horn', abilities: [{ name: 'Call the mist', uses: { count: 1, per: 'day' } }] };
+    expect(isMagicItem(horn, 'horn')).toBe(true);
+    expect(isMagicItem({ category: 'horn', abilities: [] }, 'horn')).toBe(false);
+    expect(isMagicItem({ category: 'horn' }, 'horn')).toBe(false);
+    expect(hiddenFacts(face({ category: 'horn', details: {} }), horn).map((f) => f.id)).toEqual(['magic', 'name', 'ability:0']);
   });
 
   // Purpose: with its entry gone, only the line's own hidden charges can be told.
