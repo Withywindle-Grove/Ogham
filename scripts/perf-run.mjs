@@ -232,7 +232,7 @@ async function openDevices(kind, project, world) {
   return { devices, records, quiet, snapshot, close: () => browser.close() };
 }
 
-/** The ≡ that opens the drawer; on a tablet the tabs are the drawer's Sections rows (mpd-1, mpd-2; #1167). */
+/** The Menu bar's ≡: there once the campaign's screen is drawn (#1167); `openTab` opens the drawer from it. */
 const menu = (page) => page.getByRole('button', { name: 'Menu' }).first();
 
 /** The run in the browsers: the first open, the GM's Next turn and the Pack player's give. Returns the phases' times. */

@@ -43,7 +43,7 @@ const project = checkPerfProject(env);
 const out = resolve(value('--out', `test-results/perf-feel/${new Date().toISOString().replace(/[:.]/g, '-')}`));
 mkdirSync(out, { recursive: true });
 
-/** The ≡ that opens the drawer; on a tablet the tabs are the drawer's Sections rows (mpd-1, mpd-2; #1167). */
+/** The Menu bar's ≡: there once the campaign's screen is drawn (#1167); `openTab` opens the drawer from it. */
 const menu = (page) => page.getByRole('button', { name: 'Menu' }).first();
 
 /** An invented setting pack: the committed invented fixture, plus generated items (hard rule 2: no game content). */
