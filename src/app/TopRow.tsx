@@ -32,8 +32,8 @@ export function BelowTopRowProvider({ below, children }: { below: ReactNode; chi
 
 export { DrawerStart };
 
-/** The "Catching up…" pill's sentence, tapped (pst-6). */
-export const CATCHING_UP_SAY = 'Showing the last values read. Fresh ones are on the way.';
+/** The "Catching up…" pill's sentence, tapped (pst-6, reworded by dc-4). */
+export const CATCHING_UP_SAY = 'Showing what this device saw last time. Fresh values are on the way.';
 
 export function TopRow({
   back,
