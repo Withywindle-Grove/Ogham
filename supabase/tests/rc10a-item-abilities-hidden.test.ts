@@ -9,6 +9,8 @@
 //   As the GM, allowed: the GM's library read of the horn carries both abilities whole.
 //   The GM's Reveal of one ability ("ability:1") lays that one ability, and no other, onto the told line; another line of
 //     the same horn, on another character, still carries none.
+//   An item whose only magic is its abilities, in a plain category (the horn), is magic (Francis's ⚑, 2026-12-13):
+//     telling one of its abilities tells "That it's magic" too.
 //   As a player, allowed: an identified item's line and library entry keep their abilities, for its holder, so the test
 //     can't pass on a pack whose abilities never arrived.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -127,6 +129,16 @@ describe('RC-10: an unidentified item’s abilities stay off its face until told
       expect(other.item_data).not.toHaveProperty('abilities');
       expect(JSON.stringify(other)).not.toMatch(HORN_SECRETS);
     }
+  });
+
+  it.fails('an item whose only magic is its abilities, in a plain category, is magic: telling an ability tells "That it’s magic" too', async () => {
+    const carried = await lineRow(world.gm, lineIds.get('ash-horn')!);
+    expect(carried.revealed_fields).toEqual([]);
+    await ok(as(world.gm, tellItem, { line: { id: carried.id as string, carrier: ash() }, fact: 'ability:0' }));
+    const told = await lineRow(world.playerB, lineIds.get('ash-horn')!);
+    expect(told.revealed_fields).toEqual(['magic', 'ability:0']);
+    expect(told.item_data).toMatchObject({ abilities: [MIST] });
+    expect(told).toMatchObject({ identified: false, name: 'Dented horn' });
   });
 
   it('as a player, allowed: an identified lantern keeps its abilities on its holder’s line and in the library', async () => {
