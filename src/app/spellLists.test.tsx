@@ -156,6 +156,23 @@ describe('Spell lists (84-H1)', () => {
     expect(screen.getByRole('dialog', { name: 'Spell lists' })).toBeTruthy();
   });
 
+  // Review of PR 1009, Important 1: a spell on another kind's list never takes the caster's own kind after its level.
+  it('gives the caster’s kind after the level on the caster’s own list only, never on another list', async () => {
+    const { user, sheet } = open();
+    const factsOf = async (name: string) => {
+      await user.click(sheet.getByRole('button', { name }));
+      const spell = within(await screen.findByRole('dialog', { name }));
+      const line = spell.getByText((_, el) => !!el?.classList.contains('spell-sheet__facts')).textContent;
+      await user.click(spell.getByRole('button', { name: 'Close' }));
+      return line;
+    };
+    expect(await factsOf('Glimmer')).toContain('Level 1, arcane');
+    await user.click(within(sheet.getByRole('group', { name: 'Spell list' })).getByRole('button', { name: 'Divine spells' }));
+    const divine = await factsOf('Mend wounds');
+    expect(divine).toContain('Level 1');
+    expect(divine).not.toContain('arcane');
+  });
+
   it('casts from the spell’s sheet where the caller gives Cast, and closes the spell', async () => {
     const cast = vi.fn();
     const { user, sheet } = open(undefined, (spell) => (spell === 'glimmer' ? cast : null));

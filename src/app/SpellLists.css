@@ -28,13 +28,47 @@
 }
 
 .spell-lists__pack-pick {
+  position: relative;
+  display: inline-flex;
   flex: 0 1 auto;
   min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* The pack pick drawn as the small secondary button with ▾ after its words (84-H1, "All packs ▾"; the ▾ button of a
+   rule row, tf-3): the browser's own select under it, so the choices stay the device's own list. */
+.spell-lists__pack-button {
+  appearance: none;
+  max-inline-size: 100%;
+  padding-inline-end: calc(var(--space-3) + var(--space-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spell-lists__pack-open {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-3);
+  display: flex;
+  align-items: center;
+  font-weight: var(--weight-bold);
+  pointer-events: none;
 }
 
 .spell-lists__empty {
   margin: var(--space-3) 0;
   color: var(--muted);
+}
+
+/* The caption centred in sentence case (84-H1), as the rules' own tables draw theirs (`.rule-text__table caption`):
+   not the book table's capitals. */
+.spell-lists__table caption {
+  font-family: inherit;
+  font-weight: var(--weight-heading);
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
 }
 
 /* A row is the tap (84-H1, "a row opens the spell"): the name's button reaches over the whole row; rows 52 px high,
