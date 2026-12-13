@@ -91,9 +91,10 @@ for (const width of [375, 1024] as const) {
     test.describe(`the place's rule button (${width} px, ${name} name)`, () => {
       test.use({ viewport: { width, height: 1000 }, colorScheme: 'light', reducedMotion: 'reduce' });
 
-      // Purpose (PL1; Francis's fix, 2026-11-20): the place's rule button stands at the top right of the place's card,
-      // its top level with the place's name and its right edge at the card's right padding; a long name wraps beside
-      // it and never runs under it.
+      // Purpose (PL1; Francis's fix, 2026-11-20; page 81, 81-1 and 81-P1, approved 2026-12-09): the place's rule button
+      // stands at the top of the place's card, its top level with the place's name; a long name wraps beside it and
+      // never runs under it. On a tablet Move on stands to its right and ends at the card's right padding (81-1); on a
+      // phone Move on takes its own line, so the rule button ends at the right padding (81-P1).
       test('stands at the card’s top right, level with the name', async ({ page }) => {
         await openScene(page, 'spots', name === 'long' ? '&name=long' : '');
         const card = page.locator('.players-page__column[data-column="left"] .players-page__card').first();
@@ -105,8 +106,17 @@ for (const width of [375, 1024] as const) {
         const padding = await card.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight) + parseFloat(getComputedStyle(el).borderRightWidth));
         // Level with the name: both start on the card's first line.
         expect(Math.abs(buttonBox!.y - nameBox!.y)).toBeLessThanOrEqual(1);
-        // At the card's right padding.
-        expect(Math.abs(cardBox!.x + cardBox!.width - padding - (buttonBox!.x + buttonBox!.width))).toBeLessThanOrEqual(1);
+        const rightEdge = cardBox!.x + cardBox!.width - padding;
+        const moveOnBox = await card.locator('.players-move-on').boundingBox();
+        if (width === 375) {
+          // A phone (81-P1): Move on on its own line under the name; the rule button at the card's right padding.
+          expect(Math.abs(rightEdge - (buttonBox!.x + buttonBox!.width))).toBeLessThanOrEqual(1);
+          expect(moveOnBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height - 1);
+        } else {
+          // A tablet (81-1): Move on, not the rule button, ends at the card's right padding; the rule button before it.
+          expect(Math.abs(rightEdge - (moveOnBox!.x + moveOnBox!.width))).toBeLessThanOrEqual(1);
+          expect(buttonBox!.x + buttonBox!.width).toBeLessThanOrEqual(moveOnBox!.x);
+        }
         // The name keeps to its side of the button, however long.
         expect(nameBox!.x + nameBox!.width).toBeLessThanOrEqual(buttonBox!.x);
         // The place's words start under the row, not beside the button.
