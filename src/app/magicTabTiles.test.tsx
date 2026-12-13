@@ -14,7 +14,10 @@
 //   6. Magic rules opens at the start; Spell lists opens the lists' sheet.
 //   7. Running now says "Nothing running"; after a cast of a spell that brings light it names the light, its time left,
 //      and opens the spell's sheet.
-//   8. A divine caster's tab has the "Divine caster" chip, Pray, and Serves with the patron's name (its tap is RC-8's).
+//   8. A divine caster's tab has the "Divine caster" chip, Pray, and Serves with the patron's name.
+//   9. (RC-8 #986; 84-N4) A tap on Serves opens the patron's whole entry from its pack, word for word, in the book
+//      format (the built `patronEntry`): its title, blurb, symbol, strictures, prayer, spells and garb, and its source
+//      line naming the pack; a plain ✕ closes it.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,7 +76,16 @@ async function caster(kind: 'arcane' | 'divine') {
   entry('spell', 'glimmer', 'Glimmer', { range: '30 ft', duration: 'Instant', lightTypeId: 'fen-glow', notes: 'A small green light.' });
   entry('spell', 'reed-whisper', 'Reed whisper', { range: 'Touch', notes: 'The reeds carry a word.' });
   entry('spellList', 'fen-list', 'Fen spells', { levels: [{ level: 1, spells: ['glimmer', 'reed-whisper'] }] });
-  entry('patron', 'lantern-saint', 'The Lantern Saint', { blurb: 'Keeper of the marsh lights.', followers: { classes: ['reed-reader'] } });
+  entry('patron', 'lantern-saint', 'The Lantern Saint', {
+    title: 'Warden of the last light',
+    blurb: 'Keeper of the marsh lights.',
+    followers: { classes: ['reed-reader'] },
+    holySymbol: 'A horn lantern, shuttered on one side.',
+    holyGarb: [{ atSpellLevel: 0, text: 'A grey hood with a lantern badge' }],
+    strictures: 'Never let a lit flame die by your neglect.',
+    prayer: 'At dusk, with a lamp set facing the road.',
+    spells: { swap: [{ level: 1, with: 'glimmer', replaces: 'reed-whisper' }] },
+  });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   const actor = world.addCharacter(campaign, arcane ? 'Wenna Rook' : 'Brother Aldo', { ownerId: me });
   Object.assign(world.tables.actors.find((a) => a.id === actor)!, {
@@ -195,5 +207,28 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(bento().getByRole('button', { name: 'Pray' })).toBeTruthy();
     expect(bento().getByText('After rest, then prayer')).toBeTruthy();
     expect(bento().getByText('The Lantern Saint')).toBeTruthy();
+  });
+
+  it('Serves: the whole tile opens the patron’s entry from its pack, word for word, closed by a plain ✕ (RC-8, 84-N4)', async () => {
+    const user = await caster('divine');
+    const tile = bento().getByRole('button', { name: /^Serves/ });
+    expect(within(tile).getByText('The Lantern Saint')).toBeTruthy();
+    await user.click(tile);
+    const sheet = await screen.findByRole('dialog', { name: 'The Lantern Saint' });
+    const entry = within(sheet);
+    // The book format (the built `patronEntry`): the title line, the blurb, each heading in the pack's words.
+    expect(entry.getByText('Warden of the last light')).toBeTruthy();
+    expect(entry.getByText('Keeper of the marsh lights.')).toBeTruthy();
+    expect(entry.getByText('A horn lantern, shuttered on one side.')).toBeTruthy();
+    expect(entry.getByText('Never let a lit flame die by your neglect.')).toBeTruthy();
+    expect(entry.getByText('At dusk, with a lamp set facing the road.')).toBeTruthy();
+    expect(sheet.textContent).toContain('Glimmer in place of Reed whisper');
+    expect(sheet.textContent).toContain('A grey hood with a lantern badge');
+    // Its source line names the pack (the patron's entry gives no source of its own).
+    expect(entry.getByText('From your setting’s rules: Fen Rules.')).toBeTruthy();
+    // Only to read: no Pick at its foot.
+    expect(entry.queryByRole('button', { name: /Pick/ })).toBeNull();
+    await user.click(entry.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The Lantern Saint' })).toBeNull());
   });
 });
