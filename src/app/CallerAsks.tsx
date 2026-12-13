@@ -85,7 +85,8 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: 
     const request = now.read ? moveRequestOf(now.read, destinationId, key, method, check) : null;
     if (!request) return show({ text: CALLER_ASK_WORDS.gone, error: true });
     setMoving(true);
-    await strip.move(request);
+    // The ask's id goes with the move, which answers it Yes (fix line 1 of PR 1056's review).
+    await strip.move({ ...request, ask: now.ask.id });
     setMoving(false);
   }
 

@@ -35,10 +35,12 @@
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
-//   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list, `way` one way chosen,
-//               `obstacle` a way with an obstacle, `obstacle-plain` one not the GM's to decide and with no name,
-//               `proposal` a proposed way (1 of 3), `proposal-plain` one with no obstacle (2 of 3), `players` Where to?
-//               with your proposal, `players-other` with another's, `queue` the proposals' queue worked by hand
+//   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list (a plain way has no step
+//               since sl-9: its tap moves), `way-crossing` with the landing's crossing line, `way-out` with End
+//               expedition, `obstacle` a way's step open on its obstacle, `locks`, `locked`, `locked-none`,
+//               `locked-messy` the locks and ways that open (EB8), `proposal` a proposed way (1 of 3), `proposal-plain`
+//               one with no obstacle (2 of 3), `players` Where to? with your proposal, `players-other` with another's,
+//               `queue` the proposals' queue worked by hand (MoveOnLayoutPage, src/gallery/MoveOnSpecimens.tsx)
 //   ?placePage=spots|spot|hand|none  the GM's place page (dec-7 piece 5b): see the block that builds it, below
 //   &hidden=kind:field,…  those fields kept in each entry's hidden part (#844); &unread=1 never kept at all; see below;
 //               tests/layout/gmHiddenFacts.spec.ts

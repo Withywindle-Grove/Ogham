@@ -1256,7 +1256,7 @@ export function SceneTime({
     // However it ends, a read that throws included, an Undo tapped at once then runs (review B3).
     try {
       const moved = moving
-        ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: plan.seconds, clock, way: moving.way, rest: plan.rest ? restArg(plan.rest) : null, method: moving.method?.id ?? null, opens: moving.opens ? { route: moving.opens.route, label: moving.opens.label } : null, resetTown: plan.town !== null })
+        ? await act(placeMoveOn, { campaignId: campaign.id, placeId: moving.placeId, turns: moving.turns, seconds: plan.seconds, clock, way: moving.way, rest: plan.rest ? restArg(plan.rest) : null, method: moving.method?.id ?? null, opens: moving.opens ? { route: moving.opens.route, label: moving.opens.label } : null, ask: moving.ask, resetTown: plan.town !== null })
         : await act(command as ClockCommand, {
             campaignId: campaign.id,
             clock,
@@ -1765,7 +1765,7 @@ export function SceneTime({
         if (!made) return false;
         placeId = made.id;
       }
-      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, line: moveToastLine(request) };
+      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
       return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn });
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
@@ -3877,4 +3877,4 @@ function OfferMover({ mover, check, method }: { mover: SceneMover; check: MoveCh
 type ClockCommand = typeof advanceTime | typeof advanceTimeBy | typeof nextPartOfDay;
 
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
-type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens']; line: string } };
+type MoveCommand = { moveOn: { placeId: string; turns: number; way: MoveRequest['way']; throughCheck: MoveRequest['throughCheck']; intoNone: boolean; method: MethodChange | null; opens: MoveRequest['opens']; ask: string | null; line: string } };

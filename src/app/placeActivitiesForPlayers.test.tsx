@@ -118,7 +118,7 @@ describe('the turn tile’s own activities (dungeon-turn story 9a; #915)', () =>
 describe('the players’ read of a place’s own activities (finding 1 of PR 1056’s review; hard rule 5)', () => {
   // Purpose (hard rule 5): a link mark in an activity's name, words or a block reaches the player as its label, with no
   // id; an extra key a writer put on an entry is not sent; the fields the reader reads stay as written.
-  it.fails('sends the marks as words and only the fields the reader reads', async () => {
+  it('sends the marks as words and only the fields the reader reads', async () => {
     const t = await atTheMill([
       {
         id: 'sluice',

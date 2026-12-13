@@ -261,7 +261,7 @@ describe('the caller’s ask on the GM’s Scene', () => {
 describe('the move the GM makes from the ask (fix round of PR 1056)', () => {
   // Purpose (SC1: "runs the GM's move as built, then answers the request"; fix line 1): Move sends the ask's id with the
   // move, so the ask the party moved by is answered Yes, not No as an ask the party went past.
-  it.fails('Move answers the ask Yes', async () => {
+  it('Move answers the ask Yes', async () => {
     const answerOf = (id: string) => world.tables.requests.find((r) => r.id === id)!.answer as { yes?: boolean } | null;
     const t = await table();
     t.ask('ask-1');
@@ -274,7 +274,7 @@ describe('the move the GM makes from the ask (fix round of PR 1056)', () => {
 
   // Purpose (#909; fix line 2): after a move's Undo the old ask waits again beside the caller's newer one; the GM sees
   // one card, the newest, and its Move answers the newest Yes and the older one No, so nothing stale waits.
-  it.fails('after an Undo two asks wait: one card, and Move closes both', async () => {
+  it('after an Undo two asks wait: one card, and Move closes both', async () => {
     const answerOf = (id: string) => world.tables.requests.find((r) => r.id === id)!.answer as { yes?: boolean } | null;
     const t = await table();
     t.ask('ask-1');
