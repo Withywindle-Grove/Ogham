@@ -336,11 +336,6 @@
   align-items: stretch;
 }
 
-/* A player's travel pop-up (PU1 B): the built sentence under "Takes". */
-.travel-pop__words {
-  margin: 0;
-}
-
 .move-sheet__count {
   align-self: center;
   padding-block-start: var(--space-2);

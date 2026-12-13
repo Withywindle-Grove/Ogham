@@ -14,7 +14,6 @@
 // - `MoveOnSheet`: the GM's own Move on: a tap on a way moves at once (sl-9; 81-4), and only a way whose obstacle the
 //   GM decides opens its step (frame 13; page 44, PU1 A, sf-15; elb-6, 81-4 L).
 // - `ProposalSheet`: a proposed way, the same sheet with who asked and the count beside the ✕ (F2, F2b; mc-42a).
-// - `TravelPopUp`: a player's tap on a way (PL4c, redrawn by page 44, PU1 B, sf-15).
 // - `CallerAskCard`: the caller's ask, open in Waiting for you (sl-1; 81-3 C): who asks, where and how, Not now and Move.
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
@@ -551,23 +550,6 @@ export function ProposalSheet({
         }
       />
     </Dialog>
-  );
-}
-
-/**
- * A player's tap on a way (PL4c, redrawn by page 44, PU1 B and E; sf-15, finding 23): the title says the way and the
- * place as the row names it (`wayTapWords`), then "Takes 1 turn." labelled as the GM's line is, the built sentence, and
- * a plain "Got it" at the foot's right (a pop-up to read), so it no longer ends in a sentence with only the ✕. Centred on
- * a tablet, a sheet from the foot on a phone (sf-28). Nothing is proposed (pw-1).
- */
-export function TravelPopUp({ title, time, words, onClose, preview = false }: { title: string; time: string; words: string; onClose: () => void; preview?: boolean }) {
-  return (
-    <SheetScope.Provider value>
-      <Dialog label={title} onClose={onClose} preview={preview} reading plainTitle>
-        <MoveSummary move={{ title, takes: time }} />
-        <p className="travel-pop__words">{words}</p>
-      </Dialog>
-    </SheetScope.Provider>
   );
 }
 

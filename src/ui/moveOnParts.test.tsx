@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MoveOnLayoutPage } from '../gallery/MoveOnSpecimens.tsx';
 import { ICON_SET } from './iconSet.ts';
 import { StepIcon } from './icons.tsx';
-import { DestinationRow, MoveOnSheet, ObstacleBlock, ProposalSheet, TravelPopUp, WhereTo, type GmDestination, type WayMove } from './MoveOnParts.tsx';
+import { DestinationRow, MoveOnSheet, ObstacleBlock, ProposalSheet, WhereTo, type GmDestination, type WayMove } from './MoveOnParts.tsx';
 
 afterEach(cleanup);
 
@@ -484,27 +484,6 @@ describe('the GM’s rows and the players’ headings (sf-9; page 44, WT1)', () 
     const rows = [...where.querySelectorAll('.destination-row')];
     expect(rows[rows.length - 1]!.getAttribute('aria-label')).toBe('Unexplored');
     expect(within(rows[rows.length - 1] as HTMLElement).getByText('Rowing.')).toBeTruthy();
-  });
-});
-
-describe('the players’ travel pop-up (sf-15; page 44, PU1 B)', () => {
-  // Purpose: the pop-up is titled with the way and the place, says "Takes" before the time as the GM's line does, then
-  // the built sentence, and ends in a plain "Got it" that closes it; there is no accent.
-  it('titles, labels the time, and ends in a plain Got it', async () => {
-    const onClose = vi.fn();
-    render(<TravelPopUp title="Row to 2. Unexplored" time="1 turn." words="Your GM moves the party. Say where you want to go." onClose={onClose} />);
-    const dialog = screen.getByRole('dialog', { name: 'Row to 2. Unexplored' });
-    expect([...dialog.querySelectorAll('.move-summary dt')].map((d) => d.textContent)).toEqual(['Takes']);
-    expect(dialog.querySelector('.move-summary dd')!.textContent).toBe('1 turn.');
-    expect(dialog.querySelector('.move-summary dt svg circle')).not.toBeNull();
-    expect(within(dialog).getByText('Your GM moves the party. Say where you want to go.')).toBeTruthy();
-    const gotIt = within(dialog).getByRole('button', { name: 'Got it' });
-    expect(gotIt.className).toContain('button-secondary');
-    expect(dialog.querySelector('.button-primary')).toBeNull();
-    // Its title is the plain one, never the book's red heading.
-    expect(dialog.querySelector('.dialog__title--plain')).toBeTruthy();
-    await userEvent.click(gotIt);
-    expect(onClose).toHaveBeenCalledOnce();
   });
 });
 
