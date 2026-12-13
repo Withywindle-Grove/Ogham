@@ -30,7 +30,7 @@ export function CompaniesAbout({ onClose }: { onClose: () => void }) {
   return (
     <Dialog label="Parties" onClose={onClose}>
       <p className="reading">
-        A party is the party's shared charter: how treasure is split and how votes go. You can play without one; the GM turns parties on in
+        A party has a shared charter: how treasure is split and how votes go. You can play without one; the GM turns parties on in
         Rules for this campaign.
       </p>
       <div className="dialog__actions">
