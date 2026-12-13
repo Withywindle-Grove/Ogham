@@ -7,7 +7,7 @@ import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 
 for (const theme of ['light', 'dark'] as const) {
-  test.fails(`Spell lists look as 84-H1 draws them (tablet 1180 px, ${theme})`, async ({ page }) => {
+  test(`Spell lists look as 84-H1 draws them (tablet 1180 px, ${theme})`, async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 820 });
     await page.goto(`/gallery.html?theme=${theme}`);
     await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
