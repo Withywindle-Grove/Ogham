@@ -14,6 +14,7 @@ import type { Amount } from './clock.ts';
 import type { Chance } from './modes.ts';
 import { storedChance, type ReminderSpec } from './reminders.ts';
 import { TRAP_KEY } from './traps.ts';
+import { reminderKey, remindersKey, type ReminderAddChange, type ReminderEditChange } from './reminderTaps.ts';
 import { hitKey, revealKey, shownWordsKey, type HitRevealChange, type HitRollChange, type ShowWordsChange, type TakeBackChange } from './encounterTaps.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -198,6 +199,7 @@ export const addReminder = defineCommand({
   target: (input: { campaignId: string; fields: ReminderFields }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, made: Reminder) => onReminder(made.id),
+  change: (input) => ({ campaignId: input.campaignId, kind: 'reminder.add', values: [remindersKey(input.campaignId)], payload: { fields: input.fields } satisfies ReminderAddChange }),
   run: (db, _user, input) =>
     rpcRow(
       db.rpc('add_reminder', {
@@ -222,6 +224,10 @@ export const editReminder = defineCommand({
   target: (input: { campaignId: string; reminder: Reminder; changes: Partial<ReminderFields> & { active?: boolean } }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (input) => onReminder(input.reminder.id),
+  change: (input) => {
+    const payload: ReminderEditChange = { reminderId: input.reminder.id, changes: input.changes };
+    return { campaignId: input.campaignId, kind: 'reminder.edit', values: [reminderKey(input.reminder.id)], payload };
+  },
   run: (db, _user, input) => {
     const c = input.changes;
     const changes: Record<string, unknown> = {};

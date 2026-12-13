@@ -30,6 +30,7 @@ import { onOwnWrite, runAnswered } from '../core/ownWrites.ts';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
+import { encounterKey, hitKey, revealKey, shownWordsKey } from '../modules/expedition/encounterTaps.ts';
 import { undoChange, undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { showUndo, whenQueueEmpty, type StoreChange } from '../core/commandQueue.ts';
 import { dropUndo, undoGone } from '../core/tapUndo.ts';
@@ -220,6 +221,20 @@ type RechargeItem = Awaited<ReturnType<typeof loadRecharging>>[number];
 
 /** The GM's facts the main advance changes, worked out by the database: they wait for the Scene's read (DC4, #887). */
 const MOVE_BRINGS: ReadonlySet<Fact['id']> = new Set<Fact['id']>(['light', 'rest']);
+/** The keys a waiting card's taps shown at once name its values by (#1204's encounterTaps.ts): page 71's fade. */
+const encounterTapKeys = (card: EncounterCard, reveal: CheckReveal | null): string[] => [
+  encounterKey(card.encounter.id), hitKey(card.hit.id), shownWordsKey(card.hit.id), ...(reveal ? [revealKey(reveal.id)] : []),
+];
+
+/**
+ * The GM's taps shown at once on his Scene (ST4: #1204's encounter taps, #1237's Hit, Miss and reminders): refused,
+ * each says so in page 71's words (`wentBackWords`, pst-1, pst-9), as every tap shown at once does. A tap that words
+ * its own refusal (`act`'s `failed`, as Show players' N5) keeps its words.
+ */
+const AT_ONCE_ON_SCENE: ReadonlySet<string> = new Set([
+  'check.showWords', 'check.takeBackWords', 'encounter.start', 'encounter.dismiss', 'encounter.watch', 'check.setRoll', 'check.reveal',
+  'check.record', 'check.again', 'check.now', 'reminder.add', 'reminder.edit',
+]);
 
 export function SceneTime({
   db,
@@ -1033,7 +1048,7 @@ export function SceneTime({
       logChanged();
     }
     if (!result.ok) {
-      show({ text: failed ? failed(result.message) : result.message, error: true });
+      show({ text: failed ? failed(result.message) : AT_ONCE_ON_SCENE.has(command.name) ? wentBackWords(result) : result.message, error: true });
       return null;
     }
     return { value: result.value, on: result.target ?? null };
@@ -1484,20 +1499,32 @@ export function SceneTime({
     line.nextAt !== null && perStep && expedition ? `next at ${stepWord} ${dueStep(line.nextAt, stepsFromOf(expedition), perStep)}` : null;
 
   async function record(line: CardLine, outcome: 'hit' | 'miss') {
-    if (!line.check) return;
+    if (!line.check || busy.current) return;
     // "Check again" (a check already run this period) is logged as checking again, in the Verbose log; Check now (DG3)
     // as checking now.
     const command = line.check.now ? recordCheckNow : line.check.again ? recordCheckAgain : recordCheck;
-    const recorded = await actOn(command, {
+    // Shown at once (ST4, #1237; spd-3): the line leaves the card and "Hit" or "Miss" shows at the tap; a refusal puts
+    // both back, with the error toast in page 71's words (`actOn`).
+    const said = recorded.get(line.key);
+    setCard((c) => takeOne(c, line.key));
+    setRecorded((m) => new Map(m).set(line.key, outcome === 'hit' ? 'Hit' : 'Miss'));
+    const made = await actOn(command, {
       campaignId: campaign.id,
       record: { checkKey: line.key, name: line.name, source: line.check.source, outcome, modifiers: line.check.modifiers, note: null, secret: line.check.secret },
     });
-    if (!recorded) return;
-    const result = recorded.value;
+    if (!made) {
+      setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
+      setRecorded((m) => {
+        const back = new Map(m);
+        if (said === undefined) back.delete(line.key);
+        else back.set(line.key, said);
+        return back;
+      });
+      return;
+    }
+    const result = made.value;
     // D11 (M5b step 2): an encounter check's hit queues its Encounter waiting card on the console (no extra tap).
     if (outcome === 'hit' && hitQueuesEncounter(line.check, reminders)) await act(queueEncounter, { campaignId: campaign.id, result });
-    setCard((c) => takeOne(c, line.key));
-    setRecorded((m) => new Map(m).set(line.key, outcome === 'hit' ? 'Hit' : 'Miss'));
     setHit(outcome === 'hit' ? { line, result } : null);
     // B2: a hit opens Which table? full screen (a check with only a note shows its note on the hit card instead).
     if (outcome === 'hit' && (line.check.hit.candidates.length > 0 || line.check.encounter) && tables.size > 0) setTablesOpen('hit');
@@ -1505,7 +1532,7 @@ export function SceneTime({
     show({
       text: `${line.name}: ${outcome === 'miss' ? 'a miss' : rollsTable(line) ? 'to roll on its table' : 'a hit'}${next ? `, ${next}` : ''}${result.revealed ? ', players see it' : ''}`,
       onUndo: () =>
-        void undoNewest(command.name, recorded.on, () => {
+        void undoNewest(command.name, made.on, () => {
           setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
           setHit(null);
           setTablesOpen(null);
@@ -2394,16 +2421,22 @@ export function SceneTime({
       tables={[...tables.values()].map((t) => ({ id: t.id, name: t.name }))}
       units={units}
       now={now}
+      // Shown at once (ST4, #1237; spd-3): the reminder's own sheet closes at the tap and the list reads the change (the
+      // GM's slice, src/app/predictions/reminders.ts); the toast and its Undo follow the answer; a refusal puts the list
+      // back, with the error toast in page 71's words (`actOn`). Tapped while another change is saving, the sheet stays.
       onSave={async (fields, reminder) => {
-        const saved = reminder ? await actOn(editReminder, { campaignId: campaign.id, reminder, changes: fields }) : await actOn(addReminder, { campaignId: campaign.id, fields });
-        if (!saved) return false;
-        show({ text: reminder ? `Changed the reminder ${saved.value.label}` : `Made the reminder ${saved.value.label}`, onUndo: () => void undoNewest(reminder ? 'reminder.edit' : 'reminder.add', saved.on) });
+        if (busy.current) return false;
+        const saving = reminder ? actOn(editReminder, { campaignId: campaign.id, reminder, changes: fields }) : actOn(addReminder, { campaignId: campaign.id, fields });
+        void saving.then((saved) => {
+          if (saved) show({ text: reminder ? `Changed the reminder ${saved.value.label}` : `Made the reminder ${saved.value.label}`, onUndo: () => void undoNewest(reminder ? 'reminder.edit' : 'reminder.add', saved.on) });
+        });
         return true;
       }}
       onStop={async (reminder, active) => {
-        const saved = await actOn(editReminder, { campaignId: campaign.id, reminder, changes: { active } });
-        if (!saved) return false;
-        show({ text: active ? `Started the reminder ${saved.value.label} again` : `Stopped the reminder ${saved.value.label}`, onUndo: () => void undoNewest('reminder.edit', saved.on) });
+        if (busy.current) return false;
+        void actOn(editReminder, { campaignId: campaign.id, reminder, changes: { active } }).then((saved) => {
+          if (saved) show({ text: active ? `Started the reminder ${saved.value.label} again` : `Stopped the reminder ${saved.value.label}`, onUndo: () => void undoNewest('reminder.edit', saved.on) });
+        });
         return true;
       }}
     />
@@ -3326,6 +3359,8 @@ export function SceneTime({
                 // The first action of "Waiting for you" is the accent while a session runs (st-2, W1; accentOwner).
                 accent={owner === 'waiting'}
                 lead={waitingOn ? hitItems : []}
+                // Page 71's fade on a card whose tap went back (ST4, #1237): its values, by the keys its taps name.
+                taps={{ db, campaignId: campaign.id, keys: (card) => encounterTapKeys(card, revealOf(card)) }}
               />
               )}
             </EncounterLoop>

@@ -5,9 +5,10 @@
 //   1. "Show players" shows the pressed "Revealed" before the database has answered.
 //   2. A tap on "Revealed" shows "Reveal…" again before the database has answered.
 //   3. Done takes the card away before the database has answered.
-//   4. A Done the database refuses brings the card back, with the error toast in its words.
+//   4. A Done the database refuses brings the card back, with the error toast in page 71's words (#1237).
 //   5. Done's Undo from the toast brings the card back before the database has answered the Undo; the log's Undo of the
 //      same Done leaves the same state (the card back, the encounter waiting again).
+//   6. A "Show players" the database refuses fades the card it went back on (pst-8; #1237).
 // Invented names, tables and creatures only.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,6 +18,8 @@ import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { REVEAL_FAILED } from './RevealToPlayers.tsx';
+import { NOT_SAVED_WORDS } from './tapShown.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { SceneTime } from './SceneTime.tsx';
@@ -174,9 +177,24 @@ describe("the GM's encounter taps show at once (ST4, #1204)", () => {
     await waitFor(() => expect(cardShown()).toBe(false));
     await done.release();
     await waitFor(() => expect(waitingTitles()).toContain(ROW));
-    const toast = await screen.findByText('Someone changed this encounter first.');
+    // Page 71's words (#1237: `actOn` words a refused tap shown at once by `wentBackWords`), not the refusal's own.
+    const toast = await screen.findByText(NOT_SAVED_WORDS);
     expect(toast.closest('[role="alert"], .toast--error, .toast')).toBeTruthy();
+    expect(screen.queryByText('Someone changed this encounter first.')).toBeNull();
     expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+  });
+
+  // Purpose 6.
+  it('a refused Show players fades the card it went back on (#1237)', async () => {
+    const { user } = await encounterWaiting();
+    const shown = hold('show_check_words', 'The players have gone.');
+    expect(document.querySelector('.waiting-encounter__return.value-return')).toBeNull();
+    await showPlayers(user);
+    expect(await card().findByRole('button', { name: 'Revealed: take it back' })).toBeTruthy();
+    await shown.release();
+    expect(await card().findByRole('button', { name: 'Reveal…' })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.waiting-encounter__return.value-return')).toBeTruthy());
+    expect(await screen.findByText(REVEAL_FAILED)).toBeTruthy();
   });
 
   // Purpose 5.

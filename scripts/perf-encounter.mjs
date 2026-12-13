@@ -1,6 +1,6 @@
 // The GM's encounter taps in the request counter's run (ST4, #1204; docs/specs/speed-table.md, ST4; spd-3): a hit's
-// card put on the GM's Scene, "Show players" and the take-back timed on it, and the ST4 commands the run does not time,
-// each with why. Used by scripts/perf-run.mjs; the budgets and the gate are scripts/perf-count.mjs's.
+// card put on the GM's Scene, "Show players" and the take-back timed on it, a new reminder timed on the Reminders sheet
+// (#1237), and the ST4 commands the run does not time, each with why. Used by scripts/perf-run.mjs; the budgets and the gate are scripts/perf-count.mjs's.
 import { measure, SHOWN_LIMIT_MS, timeTap } from './perf-shown.mjs';
 
 /** A request's data, or the run stops with what it could not do. */
@@ -20,9 +20,9 @@ export const UNTIMED_TAPS = {
   'encounter.watch': 'shown at once; needs a night hit in camp, which the run does not make',
   'check.setRoll': 'shown at once on the hit’s card; needs a pack table, which the run’s campaign has none of',
   'check.reveal': 'shown at once on the hit’s card; needs a secret hit just rolled, which needs a pack check',
-  'check.record': 'not shown at once: the GM’s Scene keeps the result in its own state (SceneTime.tsx, #1203’s in this round)',
-  'check.again': 'not shown at once: as check.record',
-  'check.now': 'not shown at once: as check.record',
+  'check.record': 'shown at once (#1237): its line leaves the card at the tap; needs a check due on the card, which needs a pack check or a GM check reminder due at a later turn, which the run’s counted phases do not make (src/app/hitMissRemindersAtOnce.test.tsx)',
+  'check.again': 'shown at once (#1237); as check.record, and needs a check run twice in a period',
+  'check.now': 'shown at once (#1237); as check.record, and needs a pack’s wandering check',
   'check.dismiss': 'already shown at once: the card line leaves on the tap, in the GM’s Scene’s own state',
   'encounter.queue': 'not shown at once: it follows a hit’s answer, and its card’s id is the database’s',
   'encounter.meet': 'not shown at once: on the place page, its card’s id is the database’s',
@@ -30,8 +30,7 @@ export const UNTIMED_TAPS = {
   'encounter.distance': 'moves on at the tap (#1238); as encounter.surprise',
   'encounter.initiative': 'moves on at the tap (#1238); as encounter.surprise',
   'encounter.reaction': 'moves on at the tap (#1238); as encounter.surprise',
-  'reminder.add': 'not shown at once: the GM’s reminders are SceneTime.tsx’s own state, not on his slice',
-  'reminder.edit': 'not shown at once: as reminder.add',
+  'reminder.edit': 'shown at once on the GM’s slice (#1237); a change to the reminder the run makes would time the same sheet as reminder.add, which is timed',
   'place.showItemTruth': 'not on the GM’s Scene: the hoard sheet of his place page, not on any slice',
 };
 
@@ -70,6 +69,35 @@ export async function timeEncounterTaps(page, card, quiet) {
   return shown;
 }
 
+/** The new reminder's words on the Reminders sheet (#1237): invented, hard rule 2. */
+export const REMINDER_LABEL = 'Trim the wicks';
+
+/**
+ * A new reminder, timed (ST4, #1237; spd-3): "Make the reminder" until its row shows on the Reminders sheet, which only
+ * the tap's result draws. A step the run cannot drive is said as not timed, with why, so the run's other counts stand.
+ */
+export async function timeGmReminder(page, quiet) {
+  const step = { step: 'reminder', words: 'Make a reminder', kind: 'tap', device: 'gm', screen: 'gm-scene' };
+  const limit = { timeout: SHOWN_LIMIT_MS };
+  try {
+    await page.getByRole('button', { name: 'Time options' }).click(limit);
+    await page.locator('.more-menu__panel').getByRole('button', { name: 'Reminders' }).click(limit);
+    const sheet = page.getByRole('dialog', { name: /Reminders$/ });
+    await sheet.getByRole('button', { name: '+ Reminder' }).click(limit);
+    const form = page.getByRole('dialog', { name: 'New reminder' });
+    await form.getByLabel('What to remember').fill(REMINDER_LABEL, limit);
+    const make = form.getByRole('button', { name: 'Make the reminder' });
+    const row = sheet.getByRole('button', { name: new RegExp(`^${REMINDER_LABEL}: `) });
+    const shown = await timeTap(page, () => make.click(limit), [{ mark: row, step }]);
+    await page.getByText(`Made the reminder ${REMINDER_LABEL}`).first().waitFor({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await quiet('a reminder made');
+    return shown;
+  } catch (error) {
+    return [{ ...measure({ ...step, words: `${step.words} (not timed: ${String(error?.message ?? error).split('\n')[0]})` }, 0, null), untimed: true }];
+  }
+}
+
 /**
  * A hit's encounter card waiting on the expedition under way (ST4, #1204), put in with the secret key as a hit and its
  * queue would leave it: the GM's encounter taps are timed on it. Not counted: the run's counted phases are over.
@@ -90,15 +118,17 @@ export async function encounterWaiting(world) {
 }
 
 /**
- * Puts the hit's card on the GM's Scene (his Next turn brings the read that shows it), then times his taps on it. A
- * card that never shows leaves both steps not timed, said why; the run's counted phases are over by then.
+ * Puts the hit's card on the GM's Scene (his Next turn brings the read that shows it), then times his taps on it, then
+ * a new reminder (#1237). A card that never shows leaves its two steps not timed, said why; the run's counted phases
+ * are over by then.
  */
 export async function timeGmEncounter(gm, world, quiet) {
   await encounterWaiting(world);
   await gm.getByRole('button', { name: 'Next turn' }).click();
   const card = gm.locator('.waiting-encounter').filter({ hasText: ENCOUNTER_ROW });
   const missing = await card.first().waitFor({ timeout: 30_000 }).then(() => null, (error) => error);
-  if (missing) return ['reveal', 'take-back'].map((step) => ({ ...measure({ step, words: `${step === 'reveal' ? 'Show players' : 'Take a reveal back'} (not timed: the encounter card did not show)`, kind: 'tap', device: 'gm', screen: 'gm-scene' }, 0, null), untimed: true }));
-  await quiet('the encounter card showing');
-  return timeEncounterTaps(gm, card.first(), quiet);
+  const taps = missing
+    ? ['reveal', 'take-back'].map((step) => ({ ...measure({ step, words: `${step === 'reveal' ? 'Show players' : 'Take a reveal back'} (not timed: the encounter card did not show)`, kind: 'tap', device: 'gm', screen: 'gm-scene' }, 0, null), untimed: true }))
+    : await quiet('the encounter card showing').then(() => timeEncounterTaps(gm, card.first(), quiet));
+  return [...taps, ...(await timeGmReminder(gm, quiet))];
 }
