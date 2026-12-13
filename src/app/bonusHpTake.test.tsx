@@ -17,7 +17,8 @@
 //   7. A typed figure sets hit points only, and the pop-up says the bonus stays (66-D4, R2).
 //   8. Bonus hit points past their end on the clock show no band.
 //   9. Someone who may not take them still sees the button; its tap says who may (R8).
-//  10. The party circle says "+4 bonus" under its small bar (R4); how a grant ends is read from its length.
+//  10. The character overview a marching circle opens says "+4 bonus" with the bar (R4; #1128 moved it from under the
+//      circle); how a grant ends is read from its length.
 // Every name and number is invented (hard rule 2).
 import { cleanup, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -39,7 +40,7 @@ import { Root } from './App.tsx';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
 import { bonusEndOf, useBonusHpHeld } from './bonusHpHeld.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { PartyCircle } from './PartyCircle.tsx';
+import { CharacterOverview } from './CharacterOverview.tsx';
 import { whoMayChange } from './whoMayChange.ts';
 
 vi.mock('./services.ts', async () => {
@@ -484,13 +485,20 @@ describe('elsewhere (pp-33)', () => {
     expect(result.current).toBeNull();
   });
 
-  // Purpose 10: the party circle's words, and a grant's end from its length.
-  it('the party circle says "+4 bonus" under its small bar', () => {
-    render(<PartyCircle db={world.db} campaignId="c" name="Bram" initials="B" portraitAssetId={null} light={null} dark={false} hp={{ current: 22, max: 27, bonus: 4 }} statuses={[]} label="Bram" onOpen={() => undefined} />);
-    expect(screen.getByText('+4 bonus')).toBeTruthy();
+  // Purpose 10: the character overview (a tap on a marching circle, #1128) says "+4 bonus" with the bar, and a grant's end from its length.
+  it('the character overview says "+4 bonus" with the bar, and nothing with none held', () => {
+    const { campaign, reed } = fenWorld();
+    const user: CurrentUser = { id: actor(reed).owner_user_id as string, roles: { [campaign]: 'player' } };
+    const character = { id: reed, campaignId: campaign, name: 'Reed', ownerUserId: user.id, level: 3, hpCurrent: 9, hpMax: 9, archived: false };
+    const overview = (bonus: number) =>
+      render(<CharacterOverview db={world.db} user={user} character={character} setting={null} settings={null} showHp refresh={0} bonus={bonus} onClose={() => undefined} />);
+    overview(4);
+    const card = screen.getByRole('dialog', { name: 'Reed' });
+    expect(within(card).getByText('+4 bonus')).toBeTruthy();
+    expect(card.querySelectorAll('.hp-bar__segment')).toHaveLength(9);
     cleanup();
-    render(<PartyCircle db={world.db} campaignId="c" name="Ada" initials="A" portraitAssetId={null} light={null} dark={false} hp={{ current: 9, max: 9 }} statuses={[]} label="Ada" onOpen={() => undefined} />);
-    expect(screen.queryByText(/bonus/)).toBeNull();
+    overview(0);
+    expect(within(screen.getByRole('dialog', { name: 'Reed' })).queryByText(/bonus/)).toBeNull();
   });
 
   // A class ability's bonus hit points are M7's (pp-28): its entry carries no grant, so no button; a kindred's does.

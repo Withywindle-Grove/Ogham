@@ -2,14 +2,15 @@
 // the layout page's invented harbour with a party of five (`?placePage=spot&session=running&party=five`). What it
 // checks, in plain words:
 //   * the card's head is the caller's banner, "Caller" and Wren's name, one button;
-//   * five circles in two ranks, front to back; a circle whose hit points aren't set reads "— of 9";
-//   * the circles in a rank sit side by side 8 px apart or more, inside their rank's box, each hit-point bar whole
-//     inside its circle;
+//   * five circles in two ranks, front to back; a circle whose hit points aren't set says "not set of 9" in its label;
+//   * the circles in a rank sit side by side 8 px apart or more, on one line, inside their rank's box, each the circle
+//     alone (circles only, #1128: no bar, name or status on the card);
 //   * Wren's lit light draws its ring and halo, and the line over the ranks names it;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, in light and dark;
 //   * no lock (B11 of docs/plans/scene-point-to-point.md; page 23, LA1, and page 18, PL1): the card carries no switch,
 //     for the GM or a player; in a campaign locked before the lock went (`&lock=old`) a player still moves a rank;
-//     with "Players can reorder marching order" off (`&reorder=off`) a player's try opens a pop-up that says why.
+//     with "Players can reorder marching order" off (`&reorder=off`) a player's try opens a pop-up that says why;
+//   * a long status is in the circle's label and its pop-up, not written on the card (#1128).
 // It also keeps a picture of the card at each size (test-results/layout-screens), for the as-built pictures.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -46,7 +47,7 @@ for (const size of [
     test.describe(`the marching order as circles (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose: the caller's banner heads the card; five circles in two ranks, each inside its rank, 8 px apart (on a phone two a line, FX2-16); unset hit points read "— of 9".
+      // Purpose: the caller's banner heads the card; five circles in two ranks, each inside its rank, 8 px apart on one line (circles only, #1128, so three fit a phone); unset hit points say "not set of 9" in the label.
       test('five in two ranks, under the caller', async ({ page }) => {
         await openScene(page);
         await expect(page.getByRole('button', { name: 'Caller: Wren of the Lantern Wardens. Change the caller' })).toBeVisible();
@@ -56,7 +57,8 @@ for (const size of [
         const ranks = page.getByRole('list', { name: 'Marching order, front to back' }).getByRole('listitem');
         await expect(ranks).toHaveCount(2);
         await expect(ranks.nth(1).locator('.party-circle')).toHaveCount(3);
-        await expect(page.getByRole('button', { name: /^Pell, not set of 9 hit points/ })).toContainText('— of 9');
+        await expect(page.getByRole('button', { name: /^Pell, not set of 9 hit points/ })).toHaveText('P');
+        await expect(page.locator('section.marching .hp-bar, section.marching .status-ring__mark')).toHaveCount(0);
         for (let r = 0; r < 2; r += 1) {
           const box = (await ranks.nth(r).locator('.marching__rank').boundingBox())!;
           const circles = await ranks.nth(r).locator('.party-circle').all();
@@ -65,21 +67,10 @@ for (const size of [
             expect(b.x).toBeGreaterThanOrEqual(box.x - 0.5);
             expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
           }
-          // Side by side, 8 px apart; on a phone a rank holds two a line (FX2-16; 72-P4), the third under them, 8 px down.
+          // Side by side on one line, 8 px apart, a phone too (circles only, #1128).
           for (let i = 1; i < boxes.length; i += 1) {
-            const sameLine = Math.abs(boxes[i]!.y - boxes[i - 1]!.y) < 1;
-            if (sameLine) expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.width)).toBeGreaterThanOrEqual(7.5);
-            else expect(boxes[i]!.y - (boxes[i - 1]!.y + boxes[i - 1]!.height)).toBeGreaterThanOrEqual(7.5);
-          }
-          if (boxes.length === 3) expect(boxes.filter((b) => Math.abs(b.y - boxes[0]!.y) < 1)).toHaveLength(size.width < 600 ? 2 : 3);
-          // Each circle's hit-point bar is whole inside its circle, never cut by a narrow rank.
-          for (const [i, c] of circles.entries()) {
-            const bar = c.locator('.hp-bar');
-            if ((await bar.count()) === 0) continue;
-            const b = (await bar.boundingBox())!;
-            expect(b.x).toBeGreaterThanOrEqual(boxes[i]!.x - 0.5);
-            expect(b.x + b.width).toBeLessThanOrEqual(boxes[i]!.x + boxes[i]!.width + 0.5);
-            expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+            expect(Math.abs(boxes[i]!.y - boxes[i - 1]!.y)).toBeLessThan(1);
+            expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.width)).toBeGreaterThanOrEqual(7.5);
           }
         }
         // Wren's lit rushlight: the ring and halo on her circle, and the line naming the light lit.
@@ -126,43 +117,15 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (the approval's fix 4, 2026-11-18; messy data): a long status is one line of text that wraps under the
-      // name as whole lines: its mark starts the first line, its words carry on beside it and wrap back under the mark,
-      // and its count ends the last line; never a narrow column with the mark and the count floating either side.
-      test('a long status wraps as whole lines, its mark and count with its words', async ({ page }) => {
+      // Purpose (circles only, #1128; messy data): a long status is no longer written under a circle; the circle's
+      // label says it, and the pop-up a tap opens lists it.
+      test('a long status: in the label and the pop-up, not on the card', async ({ page }) => {
         await openScene(page);
-        // The book's faces loaded first: a fallback font wraps the words elsewhere.
-        await page.evaluate(() => document.fonts.ready);
-        const status = page.locator('.party-circle__status', { hasText: 'Bog-sickness' });
-        await expect(status).toBeVisible();
-        const word = status.locator('.party-circle__status-word');
-        const shown = await word.evaluate((el) => getComputedStyle(el).display !== 'none');
-        // A circle too narrow for words keeps the mark and count only (mc-3); then there is no line to wrap.
-        test.skip(!shown, 'the circle drops the words at this width');
-        const geometry = await status.evaluate((el) => {
-          const mark = el.querySelector('.status-ring__mark')!.getBoundingClientRect();
-          const lines = [...el.querySelector('.party-circle__status-word')!.getClientRects()].map((r) => ({ x: r.x, y: r.y, right: r.right, bottom: r.bottom }));
-          const count = el.querySelector('.party-circle__count')!.getBoundingClientRect();
-          const box = el.getBoundingClientRect();
-          return { mark: { x: mark.x, right: mark.right, y: mark.y, bottom: mark.bottom }, lines, count: { x: count.x, y: count.y, bottom: count.bottom }, box: { x: box.x, right: box.right } };
-        });
-        const { mark, lines, count, box } = geometry;
-        expect(lines.length).toBeGreaterThan(1);
-        // The words start beside the mark, on its line.
-        expect(lines[0]!.x).toBeGreaterThanOrEqual(mark.right - 0.5);
-        expect(mark.y).toBeLessThan(lines[0]!.bottom);
-        expect(mark.bottom).toBeGreaterThan(lines[0]!.y);
-        // A later line runs under the mark (the whole width), not in a column beside it.
-        expect(Math.min(...lines.slice(1).map((l) => l.x))).toBeLessThan(mark.right);
-        // The count ends the text: after the last line's words, or on a line of its own under them (never beside the
-        // block, halfway down).
-        const last = lines[lines.length - 1]!;
-        expect(count.y).toBeGreaterThanOrEqual(last.y - 1);
-        if (count.y < last.bottom - 1) expect(count.x).toBeGreaterThanOrEqual(last.right - 0.5);
-        for (const l of lines) {
-          expect(l.x).toBeGreaterThanOrEqual(box.x - 0.5);
-          expect(l.right).toBeLessThanOrEqual(box.right + 0.5);
-        }
+        await expect(page.locator('section.marching').getByText(/Bog-sickness/)).toHaveCount(0);
+        const ash = page.getByRole('button', { name: /^Ash, .*Bog-sickness/ });
+        await expect(ash).toHaveCount(1);
+        await ash.click();
+        await expect(page.getByRole('dialog', { name: 'Ash' }).getByText(/Bog-sickness/).first()).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

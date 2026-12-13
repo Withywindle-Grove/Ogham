@@ -1,7 +1,7 @@
 // The players' marching order as ranks left to right (LA-T7 #899; la-13, frame 79-12, approved 2026-12-09), in a real
 // browser on the layout page's invented harbour, as a player sees it on their Scene. What it checks, in plain words:
 //   * six characters in three ranks (`&party=six`): one column per rank, front first from left to right; a rank's
-//     characters stacked in their order; each name and hit points beside the circle, under it on a phone;
+//     characters stacked in their order, each the circle alone (#1128), centred in its column;
 //     "Front → Rear" on the title line; the card no taller than its bound, and nothing outside it;
 //   * six ranks of one (`&ranks=single`): the ranks wrap onto a second line on a phone, still in order;
 //   * the GM's own card keeps its ranks top to bottom;
@@ -20,8 +20,9 @@ async function openScene(page: Page, extra: string) {
 
 const card = (page: Page) => page.locator('section.marching');
 const ranks = (page: Page) => page.getByRole('list', { name: 'Marching order, front to back' }).getByRole('listitem');
-/** Each rank's circles' names, front first. */
-const namesByRank = async (page: Page) => Promise.all((await ranks(page).all()).map((r) => r.locator('.party-circle__name').allTextContents()));
+/** Each rank's circles' names, front first: the start of each circle's label ("Ash, 12 of 12 hit points. Details"). */
+const namesByRank = async (page: Page) =>
+  Promise.all((await ranks(page).all()).map(async (r) => (await r.locator('.party-circle').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))).map((l) => l.split(/[,.]/)[0]!)));
 
 for (const size of [
   { name: 'tablet', width: 1180, height: 820, phone: false, tallest: 360 },
@@ -32,7 +33,7 @@ for (const size of [
     test.describe(`the players' marching order as ranks (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (la-13; 79-12): six in three ranks read front to rear from left to right, a rank's characters stacked in order, the name beside each circle (under it on a phone), "Front → Rear" on the title line, and the card fits.
+      // Purpose (la-13; 79-12; #1128): six in three ranks read front to rear from left to right, a rank's circles stacked in order and centred in its column, "Front → Rear" on the title line, and the card fits.
       test('six in three ranks, left to right', async ({ page }) => {
         await openScene(page, '');
         expect(await namesByRank(page)).toEqual([['Wren of the Lantern Wardens', 'Tam'], ['Ash'], ['Pell', 'Orrin', 'Briar']]);
@@ -48,16 +49,16 @@ for (const size of [
           expect(Math.abs(boxes[i]!.y - boxes[0]!.y)).toBeLessThan(1);
           expect(boxes[i]!.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width - 0.5);
         }
-        // A rank's characters stacked in order; each name beside the circle (under it on a phone).
+        // A rank's circles stacked in order, each centred in its rank's column (#1128: the circle alone).
         for (const rank of await ranks(page).all()) {
+          const column = (await rank.boundingBox())!;
           const places = await rank.locator('.party-circle').all();
           let below = -Infinity;
           for (const place of places) {
-            const [box, mark, name] = await Promise.all([place.boundingBox(), place.locator('.party-circle__mark').boundingBox(), place.locator('.party-circle__name').boundingBox()]);
-            expect(box!.y).toBeGreaterThanOrEqual(below - 0.5);
-            below = box!.y + box!.height;
-            if (size.phone) expect(name!.y).toBeGreaterThanOrEqual(mark!.y + mark!.height - 0.5);
-            else expect(name!.x).toBeGreaterThanOrEqual(mark!.x + mark!.width - 0.5);
+            const box = (await place.boundingBox())!;
+            expect(box.y).toBeGreaterThanOrEqual(below - 0.5);
+            below = box.y + box.height;
+            expect(Math.abs(box.x + box.width / 2 - (column.x + column.width / 2))).toBeLessThan(1);
           }
         }
         // The ranks fit: no taller than their bound (the caller's banner over them moves to its own tile in LA-T6
@@ -65,7 +66,7 @@ for (const size of [
         const ranksBox = (await page.getByRole('list', { name: 'Marching order, front to back' }).boundingBox())!;
         expect(ranksBox.height).toBeLessThanOrEqual(size.tallest);
         const outer = (await card(page).boundingBox())!;
-        for (const part of await card(page).locator('.party-circle, .party-circle__name, .party-circle__hp, .hp-bar').all()) {
+        for (const part of await card(page).locator('.party-circle').all()) {
           const inner = (await part.boundingBox())!;
           expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5);
           expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
@@ -95,17 +96,17 @@ for (const size of [
         await card(page).screenshot({ path: `test-results/layout-screens/players-marching-ranks-single-${size.name}-${size.width}-${scheme}.png` });
       });
 
-      // Purpose (FX2-16's whole names, kept in the ranks): a 45-letter name shows whole beside its circle (under it on a phone), wrapping, never cut, and inside the card.
-      test('a long name whole, in its rank', async ({ page }) => {
+      // Purpose (#1128, point 4): a 45-letter name is its initials on the circle, inside the card; the screen reader hears it whole, and 0 of 999 is in a label, not on the card.
+      test('a long name: initials in its rank, the whole name in the label', async ({ page }) => {
         await page.goto('/layout.html?as=player&placePage=spots&session=running&party=names');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
-        const name = card(page).locator('.party-circle__name', { hasText: 'Bartholomew Reedwater-Finch of the Lower Fens' });
-        await expect(name).toHaveText('Bartholomew Reedwater-Finch of the Lower Fens');
-        expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).toBe(false);
-        const [outer, inner] = await Promise.all([card(page).boundingBox(), name.boundingBox()]);
+        const long = card(page).getByRole('button', { name: /^Bartholomew Reedwater-Finch of the Lower Fens, / });
+        await expect(long).toHaveText(/^\S{1,2}$/);
+        const [outer, inner] = await Promise.all([card(page).boundingBox(), long.boundingBox()]);
         expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width + 0.5);
-        await expect(card(page).locator('.party-circle__foot', { hasText: '0 of 999' })).toHaveCount(1);
+        await expect(card(page).getByRole('button', { name: /^Old Mother Heronfoot, 0 of 999 hit points/ })).toHaveCount(1);
+        await expect(card(page).getByText('0 of 999')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
       });
 
