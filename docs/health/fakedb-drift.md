@@ -7,3 +7,4 @@ Format: `- YYYY-MM-DD — #<issue or PR> — what differed (stand-in vs real) �
 ## Lines
 
 - 2026-12-12 — #1194 — a live log line carries no row (so no request id), and every channel hears every change, where the real database sends the line and only the watched tables' changes: a count of the GM's reads after Next turn shows an extra round in the stand-in — found writing `src/app/gmNextTurnReads.test.tsx`, which corrects the GM's channels itself (`realChannels`)
+- 2026-12-13 — #915 (PR 1056) — the stand-in sent a place's activities whole, where the real `place_card_for_players` (20261213060000) keeps only entries that are objects with a field the reader reads, and sends a list with nothing left as none — found by the scene loop's review (finding 1); c34eb642 aligned the stand-in

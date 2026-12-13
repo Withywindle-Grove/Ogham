@@ -101,7 +101,7 @@ for (const width of [375, 1180] as const) {
     });
 
     // Purpose (delta review of PR 1056, finding 1): 81-6 A draws the standard pop-up, its one line body text in ink, not muted.
-    test.fails('81-6 A: nothing shared is the standard pop-up with a body line', async ({ page }) => {
+    test('81-6 A: nothing shared is the standard pop-up with a body line', async ({ page }) => {
       await playersScene(page, '&caller=1');
       await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
       const known = page.getByRole('dialog', { name: /Knowledge/ });

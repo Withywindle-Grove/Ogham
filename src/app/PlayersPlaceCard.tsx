@@ -194,9 +194,14 @@ function usePlayersKnowledge({ knowledge, turns, over }: { knowledge: readonly S
   const open = () => (knowledge.length === 1 ? setSection(knowledge[0]!) : setList(true));
   const sheets = (
     <>
-      {list && (
+      {list && knowledge.length === 0 && (
+        // Nothing shared (81-6 A): the standard pop-up, its one line body text in ink (delta review of PR 1056, finding 1).
+        <Dialog label={over || 'Knowledge'} over={over ? 'Knowledge' : undefined} onClose={() => setList(false)}>
+          <p>{NO_KNOWLEDGE_WORDS}</p>
+        </Dialog>
+      )}
+      {list && knowledge.length > 0 && (
         <Dialog wide label={over || 'Knowledge'} over={over ? 'Knowledge' : undefined} onClose={() => setList(false)}>
-          {knowledge.length === 0 && <p className="auth__meta">{NO_KNOWLEDGE_WORDS}</p>}
           <div className="players-area__rows">
             {knowledge.map((shared) => {
               const line = sharedLine(shared.sharedClock, turns);
