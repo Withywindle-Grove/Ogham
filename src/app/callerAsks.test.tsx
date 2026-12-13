@@ -257,3 +257,41 @@ describe('the caller’s ask on the GM’s Scene', () => {
     expect(within(toast as HTMLElement).queryByRole('button', { name: 'Undo' })).toBeNull();
   }, 30000);
 });
+
+describe('the move the GM makes from the ask (fix round of PR 1056)', () => {
+  // Purpose (SC1: "runs the GM's move as built, then answers the request"; fix line 1): Move sends the ask's id with the
+  // move, so the ask the party moved by is answered Yes, not No as an ask the party went past.
+  it.fails('Move answers the ask Yes', async () => {
+    const answerOf = (id: string) => world.tables.requests.find((r) => r.id === id)!.answer as { yes?: boolean } | null;
+    const t = await table();
+    t.ask('ask-1');
+    scene(t);
+    await userEvent.setup().click(within(await card()).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    expect(status('ask-1')).toBe('answered');
+    expect(answerOf('ask-1')?.yes).toBe(true);
+  }, 30000);
+
+  // Purpose (#909; fix line 2): after a move's Undo the old ask waits again beside the caller's newer one; the GM sees
+  // one card, the newest, and its Move answers the newest Yes and the older one No, so nothing stale waits.
+  it.fails('after an Undo two asks wait: one card, and Move closes both', async () => {
+    const answerOf = (id: string) => world.tables.requests.find((r) => r.id === id)!.answer as { yes?: boolean } | null;
+    const t = await table();
+    t.ask('ask-1');
+    scene(t);
+    const user = userEvent.setup();
+    await user.click(within(await card()).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    // The caller asks again from the new place; then the GM's Undo puts the first ask back to waiting.
+    t.ask('ask-2', { at: '2026-12-11T10:05:00Z' });
+    await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
+    await waitFor(() => expect(moves(t)).toHaveLength(0));
+    expect([status('ask-1'), status('ask-2')]).toEqual(['waiting', 'waiting']);
+    await user.click(screen.getByRole('button', { name: 'Another device wrote' }));
+    await waitFor(() => expect(screen.getAllByRole('region', { name: 'Wren, the caller: move on' })).toHaveLength(1));
+    await user.click(within(await card()).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    expect([status('ask-1'), status('ask-2')]).toEqual(['answered', 'answered']);
+    expect([answerOf('ask-1')?.yes, answerOf('ask-2')?.yes]).toEqual([false, true]);
+  }, 30000);
+});
