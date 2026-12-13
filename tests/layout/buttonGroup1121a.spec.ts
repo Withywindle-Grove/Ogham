@@ -1,10 +1,13 @@
 // #1121 part A (la-4; page 79, 79-4 G2, approved 2026-12-09): rows of two action buttons moved to the button group,
 // measured in a real browser on a phone (375 px) and a landscape tablet (1180 px). The Start over? pop-up's pair is
 // checked in creationWorld.spec.ts, where the walk to the review lives. Purposes, in plain words:
-//   1. The GM's Yes and No on a player's ask in Waiting for you are one group: one height, one width, side by side.
+//   1. The GM's Yes and No on a player's ask in Waiting for you are one group: one height, one width, one size of
+//      words, side by side.
 //   2. The camp's talk, It worked and It didn't work, is one group across the step's row: one height, one width.
 //   3. The notices sheet's lone Next (the first of two notices) and lone Back (the last) stand at the foot's right
 //      (ft-1), as before the group, never at its left.
+//   4. With three notices, the second's Back and Next are one group across the foot (one height, one width), and a
+//      tap on Next that brings Back in leaves the focus on Next.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -24,7 +27,7 @@ async function group(where: Locator) {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height };
     };
-    return { row: box(g.parentElement!), group: box(g), buttons: [...g.children].map((b) => ({ words: (b.textContent ?? '').trim(), ...box(b) })) };
+    return { row: box(g.parentElement!), group: box(g), buttons: [...g.children].map((b) => ({ words: (b.textContent ?? '').trim(), size: getComputedStyle(b).fontSize, ...box(b) })) };
   });
 }
 
@@ -33,6 +36,7 @@ function oneShape(m: Awaited<ReturnType<typeof group>>, words: string[], at: str
   const [a, b] = m.buttons;
   expect(Math.abs(a!.width - b!.width), `one width (${at})`).toBeLessThanOrEqual(1);
   expect(Math.abs(a!.height - b!.height), `one height (${at})`).toBeLessThanOrEqual(1);
+  expect(b!.size, `one size of words (${at})`).toBe(a!.size);
   expect(a!.height, `44 px targets (${at})`).toBeGreaterThanOrEqual(44);
   expect(a!.top, `side by side (${at})`).toBe(b!.top);
   expect(b!.left - a!.right, `8 px apart (${at})`).toBeCloseTo(8, 0);
@@ -105,6 +109,31 @@ for (const size of SIZES) {
           await expect(sheet.getByText('2 of 2')).toBeVisible();
         }
       }
+    });
+
+    test("the notices sheet with three: Back and Next together are one group across the foot", async ({ page }) => {
+      await openCampaign(page, '/layout.html?as=player&p1=finish', /The Storm Lantern Road/);
+      // The page has two notices; a third comes from the player's own Max HP change, sent to the GM through Edit on
+      // Your characters (no state of the layout page has three).
+      if (size.width < 600) await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
+      else await page.getByRole('button', { name: 'Character options' }).click();
+      await page.getByRole('button', { name: 'Your characters', exact: true }).click();
+      await page.getByRole('button', { name: /^Edit/ }).first().click();
+      await page.getByRole('button', { name: 'More Max HP' }).click();
+      await page.getByRole('button', { name: 'Send to the GM' }).click();
+      await page.getByRole('button', { name: 'Back to Brannoch Fenward' }).click();
+      await expect(page.locator('.notices-box')).toHaveAttribute('aria-label', '3 notices, open them');
+      // The send's toast goes first, so the picture shows the foot, not the toast over it.
+      await expect(page.getByText('Sent to your GM.')).toBeHidden({ timeout: 20_000 });
+      await page.locator('.notices-box').click();
+      const sheet = page.getByRole('dialog', { name: 'Notices' });
+      await sheet.getByRole('button', { name: 'Next' }).click();
+      await expect(sheet.getByText('2 of 3')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      oneShape(await group(sheet.locator('.notices__foot > .button-group')), ['Back', 'Next'], size.name);
+      await expect(sheet.getByRole('button', { name: 'Next' }), `Next keeps the focus (${size.name})`).toBeFocused();
+      expect(await layoutProblems(page)).toEqual([]);
+      await sheet.screenshot({ path: `test-results/layout-screens/1121a-notices-both-${size.name}-light.png` });
     });
   });
 }

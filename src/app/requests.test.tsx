@@ -7,6 +7,7 @@
 //   Leave the dungeon: only when the pack has the rule; asks one escape roll per character; the player enters the
 //   roll with the pack's modifiers and depth; the GM sends the outcome, and a failure opens the pack's table.
 //   Resumed: after End session and Start session mid-dungeon the strip says where and when it resumed.
+//   The GM's Yes and No on a secret activity are one button group of one class (la-4; #1121).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
@@ -18,6 +19,10 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition as departStart } from '../testing/depart.ts';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Request } from '../modules/requests/requests.ts';
+import type { OpenCampaign } from './Campaigns.tsx';
+import { GmRequestCard } from './RequestCard.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -415,6 +420,26 @@ describe('Leave the dungeon', () => {
     await menuItem(user, 'End expedition');
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Leave the dungeon' })).toBeNull();
+  });
+});
+
+describe("the GM's Yes and No on a secret activity (la-4; #1121)", () => {
+  // Purpose: the secret ask's Yes and No are one button group whose two buttons share one class, so one size of words,
+  // as on the plain ask (the layout page has no secret ask to draw).
+  it('Yes and No are one group, in order, with one class', () => {
+    const t = table();
+    const request: Request = {
+      id: 'request-sing', campaignId: t.campaign, expeditionId: null, group: 1, requesterId: t.sam, actorId: t.wren, kind: 'secretActivity', direction: 'playerAsks',
+      text: 'Sing low', costText: '1 point', prompt: { activityId: 'sing-low' }, entry: null, status: 'waiting', answerKind: 'yesNo', answer: null, answeredAt: null,
+      reply: null, createdAt: '2026-11-03T10:00:00Z', version: 1,
+    } as Request;
+    const campaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null } as unknown as OpenCampaign;
+    const user = { id: t.gm } as unknown as CurrentUser;
+    render(<GmRequestCard db={world.db} user={user} campaign={campaign} request={request} who="Wren" doomTable={null} onChanged={() => undefined} onLost={() => undefined} secret={null} />);
+    const group = screen.getByRole('button', { name: 'Yes' }).closest('.button-group');
+    const buttons = [...(group?.querySelectorAll('button') ?? [])];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Yes', 'No']);
+    expect(buttons.map((b) => b.className)).toEqual(['button-secondary', 'button-secondary']);
   });
 });
 

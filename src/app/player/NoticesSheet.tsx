@@ -28,7 +28,8 @@ export type Notice = {
 
 /**
  * The notices' sheet (frames M1d, M1e): the book's red heading "Notices" and its ✕; one notice at a time, with "1 of 3"
- * over it and Back and Next at the foot's right (ft-1) when there are several; "Nothing new." when there is none. A
+ * over it and Back and Next at the foot when there are several: one button group (la-4) across the foot when both
+ * show, one of them alone at the foot's right (ft-1); "Nothing new." when there is none. A
  * notice's own button sits under its words. When the last notice is dealt with, the sheet closes by itself.
  */
 export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[]; onClose: () => void }) {

@@ -629,7 +629,7 @@ export function GmRequestCard({
             >
               Yes
             </button>
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
               No
             </button>
           </ButtonGroup>
@@ -658,7 +658,7 @@ export function GmRequestCard({
           >
             Yes
           </button>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
             No
           </button>
         </ButtonGroup>

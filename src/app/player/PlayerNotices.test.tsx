@@ -6,7 +6,7 @@
 //   "No light" with something to light carries its one-tap light as the sheet's accent; with nothing, its words alone.
 //   The sheet shows one notice at a time: "1 of 3" over it, Next and Back at its foot; one notice has neither; the last
 //   has no Next and the first no Back; a notice with no button of its own has only the ✕. Back and Next together are
-//   one button group (la-4; #1121), Back with its arrow.
+//   one button group (la-4; #1121), Back with its arrow; a tap on Next that brings Back in leaves the focus on Next.
 //   The box with nothing is quiet (no glow) and still opens, on "Nothing new."; with something it glows (and its words
 //   say how many, so the glow is never the only sign).
 //   With its open state held above it, the box drawn afresh (a turned tablet moves its place) keeps its sheet open.
@@ -178,6 +178,8 @@ describe('the notices sheet, one at a time', () => {
     await user.click(sheet.getByRole('button', { name: 'Next' }));
     expect(sheet.getByText('2 of 3')).toBeTruthy();
     expect(sheet.getByText('Notice b')).toBeTruthy();
+    // Back joining the group does not redraw Next: the focus stays on it, so a second tap needs no aiming (#1121).
+    expect(document.activeElement).toBe(sheet.getByRole('button', { name: 'Next' }));
     // la-4 (79-4 G2; #1121): Back and Next are one button group inside the foot's own box, Back first, with its arrow.
     const group = sheet.getByRole('button', { name: 'Next' }).closest('.notices__foot > .button-group');
     expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Back', 'Next']);
