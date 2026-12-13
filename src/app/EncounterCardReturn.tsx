@@ -14,9 +14,13 @@ export interface CardTaps {
   keys: (card: EncounterCard) => readonly string[];
 }
 
-/** `children` (the card) as one block that fades when a tap on `card`'s values went back; no `taps`: no fade. */
+/**
+ * `children` (the card) as one block that fades when a tap on `card`'s values went back. No `taps` (the gallery, a
+ * player's view): the card as it is, with no block around it, so its parent's rules still reach it.
+ */
 export function CardReturn({ taps, card, children }: { taps: CardTaps | undefined; card: EncounterCard; children: ReactNode }) {
   const { returnedAt } = useTapState(taps?.db ?? null, taps?.campaignId ?? '', taps ? taps.keys(card) : []);
+  if (!taps) return children;
   return (
     <ValueReturn at={returnedAt} className="waiting-encounter__return">
       {children}
