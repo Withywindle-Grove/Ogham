@@ -3,8 +3,8 @@
 // function public.scene_for_gm becomes the GM's store slice; the band's scene (loadScene), the town switches
 // (loadTownSwitches) and the clock-moved facts (clockHasMoved) read from it, so their own reads are gone. Purpose, in
 // plain words:
-//   1. After the GM's Next turn, his Scene reads scene_for_gm once; the band's own reads are gone (each of loadScene's
-//      reads is sent once, by the weather's hook, which #1202 or #1203 moves), and the town switches' read is gone.
+//   1. After the GM's Next turn, his Scene reads scene_for_gm once; the band's own reads are gone (loadScene's reads
+//      too, since the weather's hook reads the slice, #1203), and the town switches' read is gone.
 //   2. The GM's Scene shows the band from the slice: the session and the heading.
 //   3. Page 71 on the GM's Scene, as on a player's: no answer keeps the band under the Error line "The server didn't
 //      answer.", and Try again reads again and the line goes.
@@ -15,6 +15,9 @@
 //      and places, and the reveals. They come from the one scene_for_gm read.
 //   6. After an encounter tap (Start encounter, then the surprise answered), the same: one scene_for_gm read, none of
 //      those reads; and the card's waiting encounter shows from the slice.
+//   7. After the GM's Next turn, a move of the party to another place, and Make camp, each brings one scene_for_gm read
+//      and none of the place's, the travel's, the rest's and the camp's own reads, nor the status book's and the
+//      weather's campaign reads (ST3c, #1203). The campaign's settings and the setting rules stay outside (pa-9).
 // Set start time's facts from the slice are checked by sceneTime.test.tsx ("the GM's date line offers the start
 // time…"), and the town switches by townSwitches.test.tsx, both on the slice since this ticket.
 // The live channels are given as the real database serves them (docs/health/fakedb-drift.md): the tick table's line
@@ -22,13 +25,15 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { encodeEventTag } from '../core/eventTags.ts';
+import { setPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 import { SceneTime } from './SceneTime.tsx';
 import { SceneWaitingProvider, useWaitingPanel } from './sceneWaiting.tsx';
 import { WaitingPanel } from './WaitingForYou.tsx';
@@ -39,6 +44,7 @@ vi.mock('./services.ts', async () => {
   return { db: null, missingSettings: [], registry: registryOf() };
 });
 
+const registry = createAppRegistry();
 let world: FakeWorld;
 beforeEach(() => {
   world = createFakeDb();
@@ -144,7 +150,8 @@ async function gmScene() {
   return userEvent.setup();
 }
 
-// loadScene's six reads: after this ticket sent once each per change, by the weather's hook (useWeather).
+// loadScene's six reads: after #1200 sent once each per change, by the weather's hook (useWeather); after ST3c (#1203)
+// none, the weather reading the slice's scene.
 const SCENE_READS = ['from:campaign_clocks:*', 'from:sessions:*', 'from:expeditions:*', 'from:campaigns:season_not_now_at, mode', 'from:sessions:started_at, number', 'from:expeditions:mode'];
 
 // The own reads of the card, the checks and the encounter (ST3b, #1202): loadUndoneDismissals, readPlaceRulesNow's
@@ -176,10 +183,10 @@ describe("the GM's Scene reads its band and clock from one read (ST3a, #1200)", 
     expect(reads('rpc:advance_clock')).toBe(1);
     expect(reads('rpc:scene_for_gm')).toBe(1);
     expect(reads('from:campaigns:out_day, active_night')).toBe(0);
-    // The clock's row: the GM's clock slice's read on the tick, its read again while his Scene's slice is ahead (kept),
-    // and the weather's loadScene. Before this ticket, a fourth: the band's own loadScene.
-    expect(reads('from:campaign_clocks:*')).toBe(3);
-    for (const read of SCENE_READS.slice(1)) expect({ read, reads: reads(read) }).toEqual({ read, reads: 1 });
+    // The clock's row: the GM's clock slice's read on the tick, and its read again while his Scene's slice is ahead
+    // (kept). Before this ticket, a third and a fourth: the weather's loadScene (gone in ST3c, #1203) and the band's own.
+    expect(reads('from:campaign_clocks:*')).toBe(2);
+    for (const read of SCENE_READS.slice(1)) expect({ read, reads: reads(read) }).toEqual({ read, reads: 0 });
   });
 
   // Purpose 5.
@@ -327,6 +334,120 @@ describe("the GM's encounter card reads from his Scene's slice (ST3b, #1202)", (
     expect(world.tables.events.some((e) => e.type === 'encounter.surprise')).toBe(true);
     expect(reads('rpc:scene_for_gm')).toBe(1);
     expect(CARD_READS.map((read) => ({ read, reads: reads(read) }))).toEqual(CARD_READS.map((read) => ({ read, reads: 0 })));
+  });
+});
+
+// The own reads of the place, the travel, the rest and the camp (ST3c, #1203), as the GM's Scene sent them on each change
+// before: Where?'s (loadStartPlace, and loadRegionNow's visits and place), the reminders, the lights and their names, the
+// groups, the marchers (twice), the rests, the recharging lines, the camps and their entries, the travel rows and their
+// GM part, the status book's statuses, secret timers and clock, and the weather's loadScene. Each read from the slice now.
+const PLACE_READS = [
+  'from:expedition_places:name, mode',
+  'from:group_places:group_number, place_id, created_at',
+  'from:places:region_id',
+  'from:reminders:*',
+  'from:character_lights:*',
+  'from:actors:id, name',
+  'from:party_group_members:actor_id, group_number',
+  'from:actors:id, campaign_id, name, kind, owner_user_id, approval, status, level, hp_current, hp_max, classes, portrait_asset_id, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at',
+  'from:character_rests:*',
+  'from:inventory_lines:*',
+  'from:camps:*',
+  'from:camp_entries:*',
+  'from:travel_groups:*',
+  'from:travel_group_secrets:id, pending_place_name, pending_place_id',
+  'from:character_statuses:*',
+  'from:status_secrets:*',
+  'from:campaign_clocks:seconds',
+  // loadScene's, but its first: the clock's row, which the GM's clock slice reads too.
+  ...SCENE_READS.slice(1),
+];
+
+describe("the GM's place, travel, rest and camp read from his Scene's slice (ST3c, #1203)", () => {
+  /** Every table read (with its columns) and function the screen sends, in order, from now on (not the stand-in's own). */
+  function logReads() {
+    const from = world.db.from.bind(world.db) as (table: string) => { select: (columns?: string) => unknown };
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    const own = () => (new Error().stack ?? '').includes('fakeDb.ts');
+    const names: string[] = [];
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table);
+      if (own()) return query;
+      const select = query.select.bind(query);
+      query.select = (columns?: string) => {
+        names.push(`from:${table}:${columns ?? '*'}`);
+        return select(columns);
+      };
+      return query;
+    }) as never);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      if (!own()) names.push(`rpc:${name}`);
+      return rpc(name, args);
+    }) as never);
+    return names;
+  }
+
+  /** A creeping mode with a camp, a lit lantern, a reminder and a lantern that recharges; under way, the GM's Scene open. */
+  async function campUnderWay() {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    world.addMember(campaign, sam, 'player', wren);
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+    const camp = { procedure: [{ id: 'setup', name: 'Pitch camp', icon: 'camp', kind: 'note', note: 'Find dry ground.' }] };
+    world.tables.library_entries.push({
+      id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules',
+      data: { id: 'fen-rules', name: 'Fen rules', exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], camp }] } },
+    });
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
+    world.signInAs(gm);
+    await world.db.rpc('start_session', { campaign });
+    const tag = encodeEventTag({ type: 'expedition.start', level: 'simple', requestId: crypto.randomUUID() });
+    await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'creep' } as never).setHeader('x-grimoire-command', tag);
+    realChannels(campaign);
+    const me = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
+    render(
+      <ToastHost>
+        <CampaignLog db={world.db} user={me} campaignId={campaign}>
+          <SceneTime db={world.db} user={me} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
+        </CampaignLog>
+      </ToastHost>,
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'Next turn' });
+    await settle();
+    return { user, me, campaign };
+  }
+
+  // Purpose 7. The move is the GM's place.set, a command of this device sent from the test: it writes the party's new
+  // visit, as Move on does.
+  it('after Next turn, a move to another place and Make camp, reads scene_for_gm once each and none of the moved reads', async () => {
+    const { user, me, campaign } = await campUnderWay();
+    const names = logReads();
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await settle();
+    const afterTurn = names.splice(0);
+    // In act, as a tap's command is: the screen draws for its answer at once, as in the browser. The command's own
+    // reads, sent before it answers, are not the screen's.
+    let own = 0;
+    const moved = await act(async () => {
+      const answer = await runCommand(registry, world.db, me, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
+      own = names.length;
+      return answer;
+    });
+    expect(moved.ok).toBe(true);
+    names.splice(0, own);
+    await settle();
+    const afterMove = names.splice(0);
+    await user.click(await screen.findByRole('button', { name: 'Make camp' }));
+    expect(await screen.findByText('Camp made')).toBeTruthy();
+    await settle();
+    const afterCamp = names.splice(0);
+    for (const [step, sent] of Object.entries({ afterTurn, afterMove, afterCamp })) {
+      expect({ step, reads: sent.filter((n) => n === 'rpc:scene_for_gm').length }).toEqual({ step, reads: 1 });
+      expect({ step, reads: sent.filter((n) => PLACE_READS.includes(n)) }).toEqual({ step, reads: [] });
+    }
   });
 });
 

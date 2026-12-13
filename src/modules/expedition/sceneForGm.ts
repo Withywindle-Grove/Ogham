@@ -3,18 +3,26 @@
 // reads use (one copy of each), once per answer. The screen reads it through `useGmScene` (src/app/useCampaignStore.ts).
 //
 // #1200 moved the band and the clock: the scene (loadScene), the town switches (loadTownSwitches) and the clock-moved
-// facts (clockHasMoved). #1202 moves the card, the checks and the encounter (`card`). The answer's other parts are kept
-// as sent (`parts`), for #1203 to turn.
+// facts (clockHasMoved). #1202 moves the card, the checks and the encounter (`card`). #1203 moves the place, the travel,
+// the rest and the camp (`place`), with the status book's and the weather's campaign reads. The answer's parts are also
+// kept as sent (`parts`).
 // Outside the store, each on its own path (pa-9): the campaign's settings and the setting rules.
 import type { Db } from '../../core/supabase.ts';
 import { toRequest, type Request } from '../requests/requests.ts';
 import type { TimeUnits } from './clock.ts';
 import { encounterCardsOf, metCardsOf, type EncounterCard, type MetCard } from './encounterPlay.ts';
+import type { MoveOnFrom } from './wayStates.ts';
+import { toPlace, type Place } from './placePlay.ts';
 import { toRuleSwitch, type RuleSwitch } from './placeRules.ts';
-import { readScene, type SceneState } from './play.ts';
+import { readScene, recentPlaces, type SceneState, type StartPlace } from './play.ts';
+import { rechargeItemsOf, type RechargeItem } from './recharging.ts';
 import { toCheckReveal, type CheckReveal } from './reminderPlay.ts';
+import { playersTimeOf, type PlayersTime } from './sceneForPlayers.ts';
+import { partyInSettlement } from './sceneTop.ts';
+import { toStatusSecret, type StatusSecret } from './statusPlay.ts';
 import { toTablePin, type TablePin } from './tablePins.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { weatherPeopleOf } from './weatherPlay.ts';
 
 /** clockHasMoved's two database facts: an expedition started and not undone; a move of the clock not undone. */
 export interface ClockMoves {
@@ -32,8 +40,45 @@ export interface GmScene {
   clockMoves: ClockMoves;
   /** The card, the checks and the encounter (ST3b, #1202). */
   card: GmCard;
-  /** Every part as sent, for the effects that move later (#1203). */
+  /** The place, the travel, the rest and the camp (ST3c, #1203). */
+  place: GmPlace;
+  /** Every part as sent. */
   parts: Record<string, unknown>;
+}
+
+/**
+ * The place, the travel, the rest and the camp (ST3c, #1203), each turned as its own loader turns its rows, once per
+ * answer. The parts both Scenes read are turned as the players' read turns them (`time`).
+ */
+export interface GmPlace {
+  /**
+   * The parts the players' read shares (loadReminders, loadPartyLights, loadGroupMembers, loadMarchers, loadRests, the
+   * camps, loadTravelGroups, the weather, the statuses, the casters' party and names). Null when the answer has none.
+   * Its travel rows carry no GM part (travel_group_secrets): the Scene's step reads only each row's group, day and forced.
+   */
+  time: PlayersTime | null;
+  /** The expedition the answer read as under way (null: none), which the parts below that need one belong to. */
+  trip: string | null;
+  /** loadStartPlace: where the expedition under way started; null when none was given or none is under way. */
+  startPlace: StartPlace | null;
+  /** loadRecentPlaces: where earlier expeditions started, newest first, each name once, five. */
+  recentPlaces: StartPlace[];
+  /** loadRecentPlaceRows: the places named or picked before, newest first, eight. */
+  recentRows: Place[];
+  /** loadRegionNow: the region of the first group's place in the newest expedition; null when none is known. */
+  regionNow: string | null;
+  /** loadLastPlaces, as the town reads it: whether every group of the newest expedition stands in a settlement. */
+  inSettlement: boolean;
+  /** loadMoveOn's campaign rows (its pack reads stay its own, pa-9). */
+  moveOnFrom: MoveOnFrom;
+  /** loadRecharging. */
+  recharging: RechargeItem[];
+  /** useStatusBook's loadStatusSecrets, by status. */
+  statusSecrets: Map<string, StatusSecret>;
+  /** useWeather's loadWeatherPeople, by user id. */
+  weatherPeople: Map<string, { name: string; gm: boolean }>;
+  /** loadWhoWent's rows: the characters who went on the newest expedition (the summary picks them by its snapshot). */
+  whoWent: Record<string, unknown>[];
 }
 
 /** Where the first group stands in an expedition: its place's pack entry (readPlaceRulesNow's first two reads). */
@@ -75,6 +120,50 @@ function placeHereOf(visits: readonly Record<string, unknown>[], places: readonl
   return { expeditionId: first.expedition_id, entry };
 }
 
+/** The region of the first group's place, as loadRegionNow reads it: the visits ordered by group, each group's newest first. */
+function regionOf(visits: readonly Record<string, unknown>[], places: readonly Record<string, unknown>[]): string | null {
+  const first = visits[0];
+  if (!first || typeof first.place_id !== 'string') return null;
+  const region = places.find((p) => p.id === first.place_id)?.region_id;
+  return typeof region === 'string' && region ? region : null;
+}
+
+/** Each group's place as the town reads it (loadLastPlaces): each group's newest visit, and its place. */
+function lastPlacesOf(visits: readonly Record<string, unknown>[], places: readonly Record<string, unknown>[]): { place: Place | null }[] {
+  const seen = new Set<number>();
+  const out: { place: Place | null }[] = [];
+  for (const v of visits) {
+    const group = Number(v.group_number);
+    if (seen.has(group)) continue;
+    seen.add(group);
+    const row = typeof v.place_id === 'string' ? places.find((p) => p.id === v.place_id) : undefined;
+    out.push({ place: row ? toPlace(row, null) : null });
+  }
+  return out;
+}
+
+/** The place's, the travel's, the rest's and the camp's parts of the answer, turned once per answer. Pure. */
+export function gmPlaceOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): GmPlace {
+  const time = playersTimeOf(parts, campaign);
+  const visits = rowsOf(parts.group_places);
+  const places = rowsOf(parts.places_here);
+  const start = isObject(parts.start_place) ? parts.start_place : null;
+  return {
+    time,
+    trip: time?.scene.expedition?.id ?? null,
+    startPlace: start ? { name: String(start.name), mode: String(start.mode) } : null,
+    recentPlaces: recentPlaces(rowsOf(parts.expedition_places).map((r) => ({ name: String(r.name), mode: String(r.mode) }))),
+    recentRows: rowsOf(parts.recent_places).map((row) => toPlace(row, null)),
+    regionNow: regionOf(visits, places),
+    inSettlement: partyInSettlement(lastPlacesOf(visits, places)),
+    moveOnFrom: { visits, places, wayStates: rowsOf(parts.way_states) },
+    recharging: rechargeItemsOf(rowsOf(parts.recharging)),
+    statusSecrets: new Map(rowsOf(parts.status_secrets).map((r) => [String(r.id), toStatusSecret(r)])),
+    weatherPeople: weatherPeopleOf(rowsOf(parts.weather_people) as { user_id: unknown; base_role: unknown; display_name: unknown }[]),
+    whoWent: rowsOf(parts.who_went),
+  };
+}
+
 /** The card's parts of the answer, turned once per answer. Pure. */
 export function gmCardOf(parts: Record<string, unknown>): GmCard {
   const waitingRows = rowsOf(parts.waiting_encounters);
@@ -101,6 +190,7 @@ export function gmSceneOf(answer: { parts?: unknown; campaign?: unknown }): GmSc
     switches: { outDay: campaign.out_day === true, activeNight: campaign.active_night === true },
     clockMoves: { expedition: moves.expedition === true, move: moves.move === true },
     card: gmCardOf(parts),
+    place: gmPlaceOf(parts, campaign),
     parts,
   };
 }

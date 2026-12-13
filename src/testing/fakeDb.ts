@@ -5881,6 +5881,45 @@ export function createFakeDb(): FakeWorld {
     });
   };
 
+  // scene_for_gm's parts for the place, the travel, the rest and the camp (ST3c, #1203; …_st3a_1200_scene_for_gm.sql):
+  // the parts both Scenes read, as this fake's players' read sends them to the GM reading as himself (the SQL reuses
+  // the players' part functions), and the GM's own: the secret timers, where expeditions started (the open one's, the
+  // newest fifty), the newest eight places, the way states, the lines that recharge, the members with their names, the
+  // actors' classes, and who went on the newest expedition.
+  const gmPlaceParts = async (campaign: unknown): Promise<Row> => {
+    const shared = (await sceneForPlayers({ campaign })) as Result;
+    const sent = ((shared.data as Row | null)?.parts ?? {}) as Row;
+    const out: Row = {};
+    for (const part of ['reminders', 'character_lights', 'actor_names', 'party_group_members', 'marchers', 'character_rests', 'camps', 'camp_entries', 'travel_groups', 'group_lost', 'weather_rolls', 'carrier_loads', 'character_statuses', 'party']) out[part] = sent[part] ?? [];
+    const mine = <T extends Row>(rows: T[]) => rows.filter((r) => r.campaign_id === campaign);
+    const newest = mine(tables.expeditions as Row[])
+      .filter((e) => !e.undone)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+    const open = mine(tables.expeditions as Row[]).find((e) => !e.undone && e.ended_at == null);
+    const starts = mine(tables.expedition_places as Row[])
+      .filter((x) => !x.undone)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const start = open ? starts.find((x) => x.expedition_id === open.id) : undefined;
+    const went = new Set(((newest?.who_went as string[] | undefined) ?? []).map(String));
+    return structuredClone({
+      ...out,
+      status_secrets: mine(tables.status_secrets as Row[]),
+      expedition_places: starts.slice(0, 50).map((x) => ({ expedition_id: x.expedition_id, name: x.name, mode: x.mode, created_at: x.created_at })),
+      start_place: start ? { name: start.name, mode: start.mode } : null,
+      recent_places: mine(tables.places as Row[])
+        .filter((p) => !p.undone)
+        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
+        .slice(0, 8),
+      way_states: mine(tables.way_states as Row[])
+        .filter((w) => !w.undone)
+        .map((w) => ({ pack_id: w.pack_id, route_entry_id: w.route_entry_id, state: w.state })),
+      recharging: mine(tables.inventory_lines as Row[]).filter((l) => { const recharge = (l.item_data as Row | null)?.recharge; return !!recharge && typeof recharge === 'object' && !Array.isArray(recharge); }),
+      weather_people: mine(tables.members as Row[]).map((m) => ({ user_id: m.user_id, base_role: m.base_role, display_name: (tables.profiles as Row[]).find((p) => p.id === m.user_id)?.display_name ?? null })),
+      actor_classes: mine(tables.actors as Row[]).map((a) => ({ id: a.id, classes: a.classes })),
+      who_went: mine(tables.actors as Row[]).filter((a) => went.has(String(a.id))),
+    });
+  };
+
   const sceneForGm = async ({ campaign }: Row): Promise<Result> => {
     if (!tables.members.some((m) => m.campaign_id === campaign && m.user_id === me() && m.base_role === 'gm')) return { data: { refused: true }, error: null };
     const read = async (query: PromiseLike<unknown>) => {
@@ -5914,6 +5953,8 @@ export function createFakeDb(): FakeWorld {
             },
             // The card, the checks and the encounter (ST3b, #1202), as the SQL's parts send them.
             ...gmCardParts(campaign),
+            // The place, the travel, the rest and the camp (ST3c, #1203), as the SQL's parts send them.
+            ...(await gmPlaceParts(campaign)),
           },
         },
         error: null,
