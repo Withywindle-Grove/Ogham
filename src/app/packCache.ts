@@ -13,8 +13,15 @@
 //     downloaded copy, as before the cache.
 // Only packCacheDexie.ts imports Dexie, and only this file uses it (a source test pins both). Unit tests use
 // `memoryPackStore` (src/testing).
+//
+// The campaign store's device copy (DC2, #886; dc-1; `deviceCopy` below) lives beside it, in its own Dexie database
+// (storeCopyDexie.ts), under the same owner: `claimDevice` and `releaseDevice` clear it too, it is read and written
+// only for the person the device belongs to, a campaign no longer listed loses it (`keepOnlyCampaigns`), and only the
+// CAMPAIGNS_KEPT most recently saved are kept. Unit tests use `memoryStoreCopy` (src/testing).
+import type { CopiedSlice, StoreCopy } from '../core/storeCopy.ts';
 import type { CalendarRow, CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { dexiePackStore } from './packCacheDexie.ts';
+import { dexieStoreCopy } from './storeCopyDexie.ts';
 
 /**
  * The store's format. A new number deletes every stored copy on the next start (one re-download after that update).
@@ -88,7 +95,22 @@ const noStore: PackStore = {
   dropAll: async () => undefined,
 };
 
+/** The device copy's own store, as this file uses it: the port's calls, with no owner rule, and when each campaign was saved. */
+export interface DeviceCopyStore extends StoreCopy {
+  campaigns(userId: string): Promise<{ campaignId: string; savedAt: string }[]>;
+}
+
+/** A copy that keeps nothing: where IndexedDB is missing or refused, every open reads the network, as before the copy. */
+const noCopy: DeviceCopyStore = {
+  read: async () => [],
+  write: async () => undefined,
+  campaigns: async () => [],
+  dropCampaign: async () => undefined,
+  dropAll: async () => undefined,
+};
+
 let chosen: Promise<PackStore> | null = null;
+let chosenCopy: Promise<DeviceCopyStore> | null = null;
 
 /** The app's store, opened once; the no-store when the device has no IndexedDB or refuses it. */
 function store(): Promise<PackStore> {
@@ -100,10 +122,26 @@ function store(): Promise<PackStore> {
   return chosen;
 }
 
+/** The device copy's store, opened once; the no-copy when the device has no IndexedDB or refuses it. */
+function copyStore(): Promise<DeviceCopyStore> {
+  if (!chosenCopy) chosenCopy = typeof indexedDB === 'undefined' ? Promise.resolve(noCopy) : dexieStoreCopy().catch(() => noCopy);
+  return chosenCopy;
+}
+
 /** Tests: use this store instead of the device's (null: the device's again). */
 export function usePackStore(replacement: PackStore | null): void {
   chosen = replacement ? Promise.resolve(replacement) : null;
   chain = Promise.resolve();
+}
+
+/** Tests: use this copy store instead of the device's (null: the device's again). */
+export function useCopyStore(replacement: DeviceCopyStore | null): void {
+  chosenCopy = replacement ? Promise.resolve(replacement) : null;
+}
+
+/** Every slice of the device copy goes; a failure of the copy never stops the pack cache's own work. */
+async function dropAllCopies(): Promise<void> {
+  await (await copyStore()).dropAll().catch(() => undefined);
 }
 
 // Every use of the store runs one after another, so a claim can't interleave with a write for the person before.
@@ -130,6 +168,8 @@ export function claimDevice(userId: string): Promise<void> {
   return serial(async (s) => {
     const owner = await s.owner();
     if (owner && owner.userId === userId && owner.format === CACHE_FORMAT) return;
+    // The device copy first (DC2): nothing of the person before can show once the device is another's.
+    await dropAllCopies();
     await s.dropAll();
     await s.setOwner({ userId, format: CACHE_FORMAT });
   }, undefined);
@@ -138,6 +178,7 @@ export function claimDevice(userId: string): Promise<void> {
 /** Sign-out: every stored copy goes, and the store belongs to nobody. */
 export function releaseDevice(): Promise<void> {
   return serial(async (s) => {
+    await dropAllCopies();
     await s.dropAll();
     await s.setOwner(null);
   }, undefined);
@@ -210,9 +251,33 @@ export function keepOnlyCampaigns(userId: string, campaignIds: readonly string[]
   const listed = new Set(campaignIds);
   return serial(async (s) => {
     if ((await s.owner())?.userId !== userId) return;
+    // The device copy's too (DC2), even where the pack cache holds nothing of the campaign.
+    const copy = await copyStore();
+    for (const saved of await copy.campaigns(userId).catch(() => [])) if (!listed.has(saved.campaignId)) await copy.dropCampaign(userId, saved.campaignId).catch(() => undefined);
     for (const stored of await s.listCampaigns(userId)) if (!listed.has(stored.campaignId)) await s.dropCampaign(userId, stored.campaignId);
   }, undefined);
 }
+
+/**
+ * The campaign store's device copy (DC2, #886; the port is src/core/storeCopy.ts), under this file's owner rule: read
+ * and written only for the person the device belongs to (a different person's, or nobody's, gives nothing and keeps
+ * nothing), one use at a time with the pack cache's, and any failure ignored. After a write, only the CAMPAIGNS_KEPT
+ * most recently saved campaigns keep their copy.
+ */
+export const deviceCopy: StoreCopy = {
+  read: (userId, campaignId) => serial(async (s) => ((await s.owner())?.userId === userId ? (await copyStore()).read(userId, campaignId) : []), [] as CopiedSlice[]),
+  write: (record) =>
+    serial(async (s) => {
+      if ((await s.owner())?.userId !== record.userId) return;
+      const copy = await copyStore();
+      await copy.write(record);
+      const saved = (await copy.campaigns(record.userId)).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+      for (const old of saved.slice(CAMPAIGNS_KEPT)) await copy.dropCampaign(record.userId, old.campaignId);
+    }, undefined),
+  // Deleting needs no owner: it can only take away.
+  dropCampaign: (userId, campaignId) => serial(async () => (await copyStore()).dropCampaign(userId, campaignId), undefined),
+  dropAll: () => serial(async () => (await copyStore()).dropAll(), undefined),
+};
 
 /** A stored campaign's copies go (tests and the eviction rules). */
 export function dropStoredCampaign(userId: string, campaignId: string): Promise<void> {
