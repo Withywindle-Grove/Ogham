@@ -14,6 +14,7 @@
 //   day 3: the arrival paid first, the forced march's rest applied, the Lost card's Found the way, End expedition
 //          (the campaign stays in Adventure, dt-2), then Start downtime and End downtime (checks 45 and 51, M5b step 6a).
 import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
@@ -58,7 +59,7 @@ async function open(who: string, gm: boolean) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Long Fen Road/ }));
-  if (!gm) await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+  if (!gm) await openTab(user, 'Scene');
   // The GM's band names the place (or the mode) and the count, or "No session yet" (st-1, st-2); players keep the strip's.
   await screen.findByRole('heading', { name: /^(Fen trek|Downtime|No session yet|.+, day \d+)/ });
   return user;
@@ -657,7 +658,7 @@ it("a forced march on a day the GM started away from Scene still makes the force
   await waitFor(() => expect(row()).toMatchObject({ day: 0, spent: 12, pending_owed: 11 }));
 
   // The GM goes to Players and taps Next day on the compact strip there: no travel card is on that screen.
-  await user.click(within(screen.getByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await waitFor(() => expect(screen.queryByRole('region', { name: "The party's travel" })).toBeNull());
   await user.click(await within(await screen.findByRole('region', { name: 'Time' })).findByRole('button', { name: 'Next day' }));
   await waitFor(() => expect(Number(clockRow().seconds)).toBe(DAY));
@@ -713,7 +714,7 @@ it("after Next day tapped away from Scene, a player's travel card shows the new 
   await waitFor(() => expect(row()).toMatchObject({ day: 0, spent: 5 }));
 
   // The GM goes to Players and taps Next day on the compact strip there: no travel card is on that screen.
-  await user.click(within(screen.getByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+  await openTab(user, /^Players/);
   await waitFor(() => expect(screen.queryByRole('region', { name: "The party's travel" })).toBeNull());
   await user.click(await within(await screen.findByRole('region', { name: 'Time' })).findByRole('button', { name: 'Next day' }));
   await waitFor(() => expect(Number(clockRow().seconds)).toBe(DAY));

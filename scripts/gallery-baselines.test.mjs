@@ -17,6 +17,7 @@ const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];
 const WAITING = {
   'button-group': 'new section (#897 part A, la-4): the labelled CI run draws its four pictures',
   'tile-grid': 'new section (#900, la-5): the labelled CI run draws its four pictures',
+  'menu-bar': 'new section (#1167, mpd-1 to mpd-3): the labelled CI run draws its four pictures',
 };
 
 const sectionIds = [...readFileSync(GALLERY, 'utf8').matchAll(/<Section\s+id="([^"]+)"/g)].map((match) => match[1]);

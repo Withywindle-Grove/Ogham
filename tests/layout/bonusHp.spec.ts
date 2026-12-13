@@ -20,6 +20,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { P1_LONG_TRAIT } from '../../src/testing/layoutSaveBonuses.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -159,7 +160,7 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/layout.html?as=gm&p1=bonushp');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await page.getByRole('navigation', { name: 'Campaign sections' }).getByRole('button', { name: /^Players/ }).click();
+      await openTab(page, 'Players');
       await page.getByRole('button', { name: /^View Brannoch.*’s sheet$/ }).click();
       await expect(page.getByRole('button', { name: '‹ Players' })).toBeVisible();
       await expect(page.locator('.player-level')).toBeVisible();

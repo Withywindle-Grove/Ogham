@@ -195,8 +195,8 @@ describe('the sheet (ex-6, X6)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
     const skills = await screen.findByRole('region', { name: 'Skills' });
     await user.click(within(skills).getByRole('button', { name: /^Keen ear/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Keen ear' });

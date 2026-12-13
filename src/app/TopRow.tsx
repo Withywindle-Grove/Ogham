@@ -5,6 +5,8 @@ import { MenuItem, MenuItems, MoreMenu, MoreSheet } from '../ui/MoreMenu.tsx';
 import { LogButton, useLogVersion } from './campaignLog.tsx';
 import { ReferenceButton, useReferenceMenuItem } from './GmReference.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { MenuBarStart } from './MenuBarStart.tsx';
+import { MenuBarTitle } from './MenuBarTitle.tsx';
 import { MessagesButton, useMessaging } from './Messages.tsx';
 import { usePlayerView } from './playerView.ts';
 import { Portrait } from './Portrait.tsx';
@@ -46,6 +48,7 @@ export function TopRow({
   children,
   catchingUp,
   bare = false,
+  menuBar,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -103,6 +106,22 @@ export function TopRow({
    * title, no Log, Messages or Reference; only ⋯, with the app's menu.
    */
   bare?: boolean;
+  /**
+   * Variant **"Menu bar"** (mpd-1; frames 89-D1, 89-D3, 89-D5): a campaign's top level on a tablet and a PC. On the left
+   * one rounded group, ≡ (the drawer, with `sections` as its first group, then Log; mpd-2), `notices` (the
+   * `NoticesButton`) and `mark` (a retired campaign's, mpd-7); in the middle the title (`title`, else `drawer`), cut
+   * with "…"; on the right Messages alone. No Log, Reference or ⋯ in the bar. The owner gives it off a phone only: the
+   * phone keeps ≡ beside the title and its tab bar.
+   */
+  menuBar?: {
+    sections: ReactNode;
+    notices?: ReactNode;
+    mark?: ReactNode;
+    /** Before the title (mpd-7): the GM's campaign sigil, when it has a picture. */
+    sigil?: ReactNode;
+    /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
+    titleTap?: { label: string; onOpen: () => void };
+  };
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -122,16 +141,18 @@ export function TopRow({
   // view's heading, the character's name, not to the page (audit fix 3b). Only when nothing holds focus: a tab tapped
   // in the view keeps it.
   const heading = useRef<HTMLSpanElement>(null);
+  const inBar = Boolean(menuBar);
   useEffect(() => {
     if (!named || typeof document === 'undefined') return;
     const at = document.activeElement;
     if (at === null || at === document.body) heading.current?.focus({ preventScroll: true });
-  }, [named]);
+    // Again when the view's row turns into the Menu bar once the screen has opened (a new title element).
+  }, [named, inBar]);
   // Whether the standard bar's title is cut, ending in "…" (dec-14 row 3, ruled 2026-11-24, 2 and 8): a screen whose
   // head can carry the name (the Player tab on a tablet held upright, PlayerScreen.css) then takes it out of the bar,
   // so the name shows once. Measured, not guessed: the span keeps its box while hidden, so the reading stays steady.
   // Not in the GM's view (`named`), whose title takes the focus as the view opens.
-  const shownTitle = standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
+  const shownTitle = menuBar ? (title ?? drawer) : standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
   const [cut, setCut] = useState(false);
   useEffect(() => {
     const el = heading.current;
@@ -180,6 +201,42 @@ export function TopRow({
   }
 
   const pill = catchingUp && <OfflinePill kind="catching-up" onOpen={catchingUp.onToggle} />;
+  const pillAtEnd = pill && (
+    <span className="top-row__pill">
+      {pill}
+      {catchingUp.open && (
+        <span className="catching-up-say" role="status">
+          {CATCHING_UP_SAY}
+        </span>
+      )}
+    </span>
+  );
+  if (menuBar) {
+    return (
+      <div ref={row} className="top-row top-row--standard top-row--menu-bar">
+        <div className="top-row__lead top-row__lead--menu-bar">
+          <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
+        </div>
+        {shownTitle ? (
+          <MenuBarTitle sigil={menuBar.sigil} tap={menuBar.titleTap}>
+            {/* The GM's view (`named`) puts focus on the title as it opens (audit fix 3), on the Menu bar too. */}
+            <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
+              {shownTitle}
+            </span>
+          </MenuBarTitle>
+        ) : (
+          <span />
+        )}
+        <div className="top-row__end">
+          {pillAtEnd}
+          <span className="top-row__group top-row__group--end">
+            <MessagesButton />
+          </span>
+        </div>
+        {below && <div className="top-row__below">{below}</div>}
+      </div>
+    );
+  }
   if (standard) {
     const own = children ? <MenuItems>{children}</MenuItems> : null;
     const moved = inMore && (messagesRow || reference.item) ? (
@@ -221,16 +278,7 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
-          {!phone && pill && (
-            <span className="top-row__pill">
-              {pill}
-              {catchingUp.open && (
-                <span className="catching-up-say" role="status">
-                  {CATCHING_UP_SAY}
-                </span>
-              )}
-            </span>
-          )}
+          {!phone && pillAtEnd}
           {actions}
           {/* The Log (the open book) before Messages, as frame P1 of december/14 draws the bar (Francis's fix 4, 19 Nov 2026). */}
           {!(phone && logTab) && <LogButton />}

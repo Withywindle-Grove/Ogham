@@ -7,6 +7,7 @@
 //   3. Nothing spills sideways, and the page's layout and accessibility checks find nothing, pinned or not.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 test.use({ viewport: { width: 375, height: 812 } });
@@ -15,7 +16,7 @@ async function openLongSpell(page: Page, scheme: 'light' | 'dark') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.goto('/layout.html?as=player&magic=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Magic', exact: true }).click();
+  await openTab(page, 'Magic');
   await page.getByRole('button', { name: /^The long lantern/ }).first().click();
   const sheet = page.getByRole('dialog', { name: /^The long lantern/ });
   await expect(sheet).toBeVisible();

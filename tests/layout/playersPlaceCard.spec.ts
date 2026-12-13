@@ -15,6 +15,7 @@
 //     light and dark, with long names (`ways=messy`). Each saves its picture.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 /**
@@ -58,7 +59,7 @@ async function openPlayersScene(page: Page, ways: '1' | 'messy') {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=player&placePage=spot&session=running&ways=${ways}&picture=1&shared=2`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
 }
 
@@ -212,7 +213,7 @@ for (const size of [
         await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
         await page.goto('/layout.html?as=player&placePage=spots&session=running&map=shown');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+        await openTab(page, 'Scene');
         await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
         const right = page.locator('.players-page__column[data-column="right"]');
         await expect(right.getByRole('region', { name: 'The map' }).locator('img')).toBeVisible();

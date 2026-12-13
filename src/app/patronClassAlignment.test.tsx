@@ -17,6 +17,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 // The campaign's field list can fail to load (review of #665, nit 4): a flag makes it fail for one test.
 const fields = vi.hoisted(() => ({ fail: false }));
@@ -200,7 +201,7 @@ describe('a patron crossed with the class alignment limit', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
     return id;
   }
@@ -354,7 +355,7 @@ describe('a patron crossed with the class alignment limit', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(world.tables.actors.find((a) => a.id === ash)!.approval).toBe('approved'));
   });
