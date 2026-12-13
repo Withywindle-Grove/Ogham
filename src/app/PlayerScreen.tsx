@@ -384,7 +384,9 @@ export function PlayerScreen({
     void loadCampaignSetting(db, user.id, campaign.id).then(
       (found) => {
         if (!current) return;
-        setSetting(found);
+        // Once opened, a read again that fails keeps the last good rules (delta review of PR 1208): the error line is
+        // for the first read only, so dropping them here would leave the tab without its rules until the next read.
+        if (found || !opened) setSetting(found);
         setSettingRead(found ? 'read' : 'failed');
       },
       () => current && setSettingRead('failed'),
@@ -392,6 +394,8 @@ export function PlayerScreen({
     return () => {
       current = false;
     };
+    // `opened` is read, not watched: it turning true asks for no read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, user.id, campaign.id, readAgain, rulesEpoch]);
 
   useEffect(() => {

@@ -476,6 +476,13 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
     expect(shownLines([m])[1]).toContain('not timed (the run could not see it change)');
   });
 
+  // Purpose (delta review of PR 1208): an owed step the run could not time names its ticket in the report, as an owed
+  // step over its budget does, so the reader sees which ticket will time it.
+  it('says the ticket of an owed step the run could not time', () => {
+    const m = timed('reveal', 'tap', 'gm', 'gm-scene', null, { untimed: true });
+    expect(shownLines([m], { 'reveal.tap.gm-scene': '#1270' })[1]).toBe('- gm (gm-scene): reveal, the tap, not shown, budget 100 ms: not timed (the run could not see it change), owed (#1270)');
+  });
+
   // Purpose: the budgets fail the run only where its times are gated (a local database); on the test project they
   // are reported only (ruling B8). The request counts' gate, the GM's device in it, holds either way.
   it('gates times on a local database only, and counts always', () => {
