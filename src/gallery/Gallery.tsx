@@ -40,6 +40,8 @@ import {
   GuidedInstruction,
   HowMany,
   HpBar,
+  LoadBar,
+  FillBar,
   Breakdown,
   CloseButton,
   InfoButton,
@@ -519,6 +521,15 @@ export function Gallery() {
             <HpBar fills={[1, 1, 1, 1, 1, 1, 1, 0, 0, 0]} />
             <HpBar fills={[1, 1, 0.8, 0]} />
             <HpBar fills={[0, 0, 0, 0, 0, 0]} />
+          </div>
+        </Specimen>
+        <Specimen name="Load bar (M1, pt-43): a block a level, pale to red, the load the dark fill; with the levels named (85-A1); empty; 999; over the most; the fill bar (pt-49), a container's one band">
+          <div className="gallery__col gallery__col--full">
+            <LoadBar load={173} limits={[250, 500, 750, 1000]} names={['Unhurried', 'Laden', 'Slowed', 'Burdened']} />
+            <LoadBar load={0} limits={[250, 500, 750, 1000]} />
+            <LoadBar load={999} limits={[400, 1200]} />
+            <LoadBar load={1300} limits={[250, 500, 750, 1000]} over />
+            <FillBar value={63} of={400} />
           </div>
         </Specimen>
         <Specimen name="Breakdown (sr-8: rows, the to-hit row by AC, where it comes from)">

@@ -185,7 +185,9 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     const load = pack().querySelector('.pack__load')!;
     const firstGroup = pack().querySelector('.pack__group')!;
     expect(load).toBeTruthy();
-    expect(load.querySelector('.pack__bar')).toBeTruthy();
+    // The load bar (M1, LR-4): a block a level, each level named under its block on the Pack tab (85-A1).
+    expect(load.querySelector('.load-bar')).toBeTruthy();
+    expect(load.querySelector('.load-bar__names')).toBeTruthy();
     expect(load.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(load as HTMLElement).getByRole('button', { name: /^Encumbrance: Light, speed 40/ })).toBeTruthy();
   });

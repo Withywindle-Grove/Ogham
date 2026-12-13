@@ -190,6 +190,13 @@
   --glow-peak: 8px;
   --glow-still: 6px;
   --glow-breathe: 2.4s;
+
+  /* The load bar (M1, pt-43; page 85, 85-M): four shades from pale to red, the accent mixed into the press tint, one a
+     band; the one-band fill bar (pt-49) runs from the first to the last. Built on the accent and tint, so dark follows. */
+  --load-1: color-mix(in srgb, var(--accent) 12%, var(--tint));
+  --load-2: color-mix(in srgb, var(--accent) 28%, var(--tint));
+  --load-3: color-mix(in srgb, var(--accent) 50%, var(--tint));
+  --load-4: color-mix(in srgb, var(--accent) 75%, var(--tint));
 }
 
 /* Colours, dark: when the device is dark and no manual light choice is set ... */

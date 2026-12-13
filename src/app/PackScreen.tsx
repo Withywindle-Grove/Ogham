@@ -899,6 +899,8 @@ function PackTab({
           treasure={carried.mode === 'armour' ? { gmSwitch: treasureSwitch, onSwitch: gmTools ? () => void flipTreasure() : null } : undefined}
           // A tap on the burden opens its levels in a pop-up (tfb-4, frame M2h).
           levelsPopUp
+          // The load bar names each level under its block, as the Load tile draws it (M1; 85-A1).
+          bandNames
         />
       )}
       {coinShown && (

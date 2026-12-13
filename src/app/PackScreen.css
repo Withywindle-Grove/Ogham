@@ -80,33 +80,6 @@
   color: var(--warning);
 }
 
-.pack__bar {
-  position: relative;
-  width: 100%;
-  height: 8px;
-  border-radius: var(--radius);
-  background: var(--bar-track);
-}
-
-.pack__fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: var(--radius);
-  background: var(--ink);
-}
-
-.pack__fill--over {
-  background: var(--warning);
-}
-
-.pack__mark {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  background: var(--page);
-}
-
 .pack__cells {
   display: flex;
   flex-wrap: wrap;
