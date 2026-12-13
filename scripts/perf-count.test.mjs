@@ -197,9 +197,9 @@ describe('the gate (pa-6: request counts only)', () => {
   // for the 30 in all.
   it("holds the GM's Scene per tap at its measured count by default", () => {
     expect(HELD_SCREENS).toEqual(['gm-scene']);
-    expect(gate(result({ open: 130, turn: 69, move: 60 }), [])).toEqual([]);
-    expect(gate(result({ open: 2, turn: 70, move: 2 }), [])).toEqual(['gm (gm-scene): 70 requests on the turn tap, target 69 or fewer']);
-    expect(gate(result({ open: 2, turn: 2, move: 61 }), [])).toEqual(['gm (gm-scene): 61 requests on the move tap, target 60 or fewer']);
+    expect(gate(result({ open: 130, turn: 47, move: 44 }), [])).toEqual([]);
+    expect(gate(result({ open: 2, turn: 48, move: 2 }), [])).toEqual(['gm (gm-scene): 48 requests on the turn tap, target 47 or fewer']);
+    expect(gate(result({ open: 2, turn: 2, move: 45 }), [])).toEqual(['gm (gm-scene): 45 requests on the move tap, target 44 or fewer']);
   });
 
   // Purpose (story 40; review of #736, finding 3): the gate's own default holds the three screens this loop moved, and
@@ -220,7 +220,7 @@ describe('the gate (pa-6: request counts only)', () => {
   // merged in and the Pack move was fixed: the players' Scene 9 and 9, the Player tab 6 and 6, the Pack tab 6 and 9 (11
   // until #809 read the finds once a tap).
   it('holds each moved screen to its measured count per tap', () => {
-    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 69, move: 60 }, 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
+    expect(MEASURED_PER_TAP).toEqual({ 'gm-scene': { turn: 47, move: 44 }, 'players-scene': { turn: 9, move: 9 }, 'player-tab': { turn: 6, move: 6 }, 'pack-tab': { turn: 6, move: 9 } });
     expect(gate(result({ turn: 6, move: 9 }), ['players-scene', 'pack-tab'])).toEqual([]);
     expect(gate(result({ turn: 7, move: 9 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 7 requests on the turn tap, target 6 or fewer']);
     expect(gate(result({ turn: 2, move: 10 }), ['pack-tab'])).toEqual(['pack-1 (pack-tab): 10 requests on the move tap, target 9 or fewer']);
@@ -480,7 +480,7 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
     const slow = [timed('give', 'tap', 'pack-1', 'pack-tab', 400)];
     expect(allFails({ ...result({ turn: 2, move: 2 }), shown: slow, timeGated: true }, [])).toEqual(['pack-1 (pack-tab): give, the tap, shown in 400 ms, budget 100 ms']);
     expect(allFails({ ...result({ turn: 2, move: 2 }), shown: slow, timeGated: false }, [])).toEqual([]);
-    expect(allFails({ ...result({ turn: 70, move: 2 }), shown: slow, timeGated: false }, [])).toEqual(['gm (gm-scene): 70 requests on the turn tap, target 69 or fewer']);
+    expect(allFails({ ...result({ turn: 48, move: 2 }), shown: slow, timeGated: false }, [])).toEqual(['gm (gm-scene): 48 requests on the turn tap, target 47 or fewer']);
     expect(formatReport({ ...result({ turn: 2, move: 2 }), shown: slow, timeGated: false }, [])).toContain('Times reported, not gated: the budgets hold on a local database only (ruling B8).');
   });
 });
