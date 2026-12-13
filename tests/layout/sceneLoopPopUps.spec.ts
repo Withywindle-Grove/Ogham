@@ -100,6 +100,15 @@ for (const width of [375, 1180] as const) {
       await checked(page, known, `81-6-A-knowledge-none-${width}-light`);
     });
 
+    // Purpose (delta review of PR 1056, finding 1): 81-6 A draws the standard pop-up, its one line body text in ink, not muted.
+    test.fails('81-6 A: nothing shared is the standard pop-up with a body line', async ({ page }) => {
+      await playersScene(page, '&caller=1');
+      await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
+      const known = page.getByRole('dialog', { name: /Knowledge/ });
+      await expect(known).not.toHaveClass(/dialog--wide/);
+      await expect(known.getByText(/Nothing shared/)).not.toHaveClass(/auth__meta/);
+    });
+
     // Purpose (81-6 B; sl-11): with two sections shared, Knowledge lists them.
     test('81-6 B: Knowledge with two sections shared', async ({ page }) => {
       await playersScene(page, '&caller=1&shared=2');
