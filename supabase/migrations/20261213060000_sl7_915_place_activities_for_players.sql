@@ -10,6 +10,10 @@
 -- (private.visit_shown), read as the named player (private.group_read_as), its pack still attached to the campaign.
 -- A place not shown, another group's place, a place made in play (no pack entry) and a detached pack send no row. Each
 -- side is sent only when it is a list with something in it; no row when neither is (hard rule 5: never more than that).
+-- Each list goes as players may read it (review of PR 1056, finding 1; hard rule 5): only its entries that are objects,
+-- in the pack's order; each holding only the keys id, name, group, text, source and chance that it has (no other key,
+-- none added as null); every string in them, a `{ blocks }` text's included, through private.plain_link_marks, so a link
+-- mark reads as its label (or its id's words) and never sends its id. A list with no such entry left counts as none.
 -- The entries are read as the card's trail reads them (private.place_chain: the entry by its id, else the one entry
 -- whose `replaces` lists it). "Its Area" is the one shared rule's (lb-19; knowledgeParts in
 -- src/modules/expedition/placeKnowledge.ts, fxl-3): for a place that is itself neither an Area nor a Region, the nearest
@@ -87,8 +91,19 @@ language sql stable security definer set search_path = '' as $$
   chain as (
     select h.group_number, h.place_id, c.depth,
       private.place_type(case when jsonb_typeof((c.entry).data -> 'type') = 'string' then btrim((c.entry).data ->> 'type', E' \t\n\r') end, pk.format_version) as type,
-      case when jsonb_typeof((c.entry).data -> 'playerActions') = 'array' and jsonb_array_length((c.entry).data -> 'playerActions') > 0
-        then (c.entry).data -> 'playerActions' end as actions
+      -- As players may read it (review of PR 1056, finding 1; hard rule 5): each entry that is an object, in the pack's
+      -- order, holding only its id, name, group, text, source and chance, its words through private.plain_link_marks
+      -- (as 20261113200000 does for the card's other words). Null when nothing is left.
+      case when jsonb_typeof((c.entry).data -> 'playerActions') = 'array' then
+        (select jsonb_agg(private.plain_link_marks(e.kept) order by e.at)
+         from (
+           select a.at, (select jsonb_object_agg(k.key, k.value) from jsonb_each(a.value) k
+                         where k.key in ('id', 'name', 'group', 'text', 'source', 'chance')) as kept
+           from jsonb_array_elements((c.entry).data -> 'playerActions') with ordinality a(value, at)
+           where jsonb_typeof(a.value) = 'object'
+         ) e
+         where e.kept is not null)
+      end as actions
     from here h
     join public.packs pk on pk.id = h.pack_id
     cross join lateral private.place_chain(h.pack_id, h.pack_entry_id) c

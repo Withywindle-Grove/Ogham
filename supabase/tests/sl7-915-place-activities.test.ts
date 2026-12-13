@@ -188,7 +188,7 @@ describe("a shown place's own activities, as the database sends them (sl-8, sb-2
   // activity's link marks as their labels (or the id's words when there is none), never a mark's id, whether in a name, a
   // text or a `{ blocks }` text, on the place's list and on its Area's; and each entry holds only id, name, group, text,
   // source and chance, never another key the pack wrote on it.
-  it.fails("sends activities without link-mark ids or keys a player never reads", async () => {
+  it("sends activities without link-mark ids or keys a player never reads", async () => {
     // Its own invented pack: an Area and a Location in it whose lists carry link marks (in a name, a text and a
     // `{ blocks }` text) and keys beyond the six a player may read.
     const net = {
