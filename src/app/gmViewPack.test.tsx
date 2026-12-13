@@ -379,3 +379,25 @@ describe("the GM's line's words (pure)", () => {
     expect(hiddenFigures(magic, () => [])).toEqual(['the true figure adds +0', '+2 vs bog lurkers', 'Reed arrows, +3 vs eels']);
   });
 });
+
+// Purpose (loop 9a, review fixes B on PR 1009; RC-10a): an item's hidden abilities are facts of their own (`ability:N`),
+// so the GM's line says each one once, as a fact, and never again as a hidden "Abilities" field.
+describe("an item's hidden abilities in the GM's line (RC-10a)", () => {
+  it.fails('says the hidden ability once, as a fact, not again as a hidden field', async () => {
+    const ability = { name: 'Bolster courage', note: 'Casts Unmake fear', uses: { count: 1, per: 'day' } };
+    world.tables.library_entries.push({
+      id: 'entry-thornhilt',
+      pack_id: 'pack-fen',
+      kind: 'item',
+      pack_entry_id: 'thornhilt',
+      name: 'Thornhilt blade',
+      data: { id: 'thornhilt', name: 'Thornhilt blade', category: 'gear', abilities: [ability], gmOnly: ['abilities'] },
+    });
+    line('Thornhilt blade', { library_entry_id: 'entry-thornhilt', source_pack_id: 'pack-fen', source_entry_id: 'thornhilt', item_data: { id: 'thornhilt', name: 'Thornhilt blade', category: 'gear' } });
+    const user = await openWrensPack();
+    await user.click(await screen.findByRole('button', { name: /^Thornhilt blade/ }));
+    const words = screen.getByRole('region', { name: 'Thornhilt blade' }).querySelector('.gm-line')?.textContent ?? '';
+    // Once, as its fact: not again as the hidden field's lines ("Casts Unmake fear, Count 1, Per day").
+    expect(words).toBe('Bolster courage: Casts Unmake fear.');
+  });
+});
