@@ -7,6 +7,7 @@
 //   With charges hidden from the holder, the toast never names a count, and neither Undo nor anything after it shows one.
 //   With none left, Use stays a button and says why, with no Undo (nothing happened).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -74,7 +75,7 @@ describe('Use a charge: a toast with Undo (finding 9, ruled "A")', () => {
   it('on the item’s sheet: the same toast, with Undo', async () => {
     const { line } = wandWorld();
     const user = await openPlayer();
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Pack' }));
+    await openTab(user, 'Pack');
     await screen.findByRole('heading', { name: 'Wren’s pack' });
     // The wand's row in the pack (not At hand's): its sheet holds "Use a charge".
     const rows = await screen.findAllByRole('button', { name: /^Heron wand/ });

@@ -12,11 +12,12 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openPlayersScene(page: Page, party = 'six') {
   await page.goto(`/layout.html?as=player&placePage=spots&session=running&party=${party}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toBeVisible();
 }
 

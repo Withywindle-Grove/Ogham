@@ -14,6 +14,7 @@
 //   Depart only while a session runs (p2p-4; page 24, DP2, approved 2026-11-18; B6): with no session the band shows
 //   Start alone, paused Resume alone, running in town Advance time and Depart; the same in downtime.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -154,7 +155,7 @@ describe("the town's top (S5, T4)", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     const part = await screen.findByRole('button', { name: 'Part of the day: Morning. Afternoon comes next.' });
     expect(screen.queryByRole('button', { name: /Advance by…/ })).toBeNull();
     await user.click(part);

@@ -10,6 +10,7 @@
 //   A miss queues nothing; undoing the hit takes its card away.
 //   A player never receives a waiting encounter.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -93,12 +94,12 @@ async function startSession(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText('Session 1.');
 }
 
-async function openScene(who: string, gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
+async function openScene(who: string, _gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
   world.signInAs(who);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: gm ? 'Campaign sections' : 'Main' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: heading });
   return user;
 }

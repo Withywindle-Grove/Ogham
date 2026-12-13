@@ -4,9 +4,9 @@
 // while the page is open; `&longName=1`, Wren's name made long). What it checks, in plain words:
 //   1. On a phone the card stands above the head, even with a long name, and the name wraps whole under it; no sideways
 //      scrolling, readable text, every target 44 px, no serious accessibility problem, in light and dark (51-1 A).
-//   2. On a tablet the card comes first in the right column, under the band of the head and the notices box (79-11,
-//      la-5; 51-2 A drew the box under the card), then the column's first section (Scores where the character has
-//      them; this one starts with Movement).
+//   2. On a tablet the card comes first in the right column, under the band of the head (79-11, la-5; the notices box
+//      left the tablet for the Menu bar's Notices, mpd-3, #1168), then the column's first section (Scores where the
+//      character has them; this one starts with Movement).
 //   3. On a tablet the left column does not move when the card arrives (p45-19).
 //   4. On a phone, a card that arrives while she has scrolled down keeps the row under her eye where it was (p45-19);
 //      at the very top it comes in where she sees it (FD10b).
@@ -45,17 +45,17 @@ test.describe('the find card on the Player tab (K18c)', () => {
     });
 
     // Purpose 2.
-    test(`on a tablet comes first in the right column, under the band of the head and the notices box, then the rest (${theme})`, async ({ page }) => {
+    test(`on a tablet comes first in the right column, under the band of the head, then the rest (${theme})`, async ({ page }) => {
       await page.setViewportSize(TABLET);
       await openPlayer(page, '1', '', theme);
       await expect(card(page)).toBeVisible();
       const right = (await page.locator('.player__right').boundingBox())!;
       const box = (await card(page).boundingBox())!;
-      // The notices box is in the band over both columns now (79-11, la-5), so the card follows it.
-      const notices = (await page.locator('.player__band .player__notices').boundingBox())!;
+      // The band over both columns holds the head (79-11, la-5; no notices box on a tablet, mpd-3), so the card follows it.
+      const band = (await page.locator('.player__band:visible').boundingBox())!;
       const scores = (await page.locator('.player__right .sheet__section').first().boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(right.x);
-      expect(box.y).toBeGreaterThanOrEqual(notices.y + notices.height - 0.5);
+      expect(box.y).toBeGreaterThanOrEqual(band.y + band.height - 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(scores.y);
       await page.screenshot({ path: `test-results/layout-screens/k18c-tablet-${theme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
@@ -67,7 +67,7 @@ test.describe('the find card on the Player tab (K18c)', () => {
   test('on a tablet the left column does not move when the card arrives', async ({ page }) => {
     await page.setViewportSize(TABLET);
     await openPlayer(page, 'none');
-    await expect(page.locator('.player__band .player__notices')).toBeVisible();
+    await expect(page.locator('.player__band:visible')).toBeVisible();
     const head = page.locator('.player-head');
     const before = (await head.boundingBox())!;
     await arrives(page, 'Bronze ring');

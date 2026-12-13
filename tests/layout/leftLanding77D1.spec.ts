@@ -10,6 +10,7 @@
 //   * nothing scrolls sideways, no text under 14 px, no tap target under 44 px, and axe finds no serious problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -21,7 +22,7 @@ const SIZES = [
 async function openScene(page: Page, arrival: boolean) {
   await page.goto(`/layout.html?as=player&placePage=spot&session=running&ways=1&kinds=p2p${arrival ? '&arrival=1' : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
   // The players' ways are in Move on's sheet (SC2, #914), which took the place of the list on the Scene.
   await page.getByRole('button', { name: 'Move on' }).first().click();

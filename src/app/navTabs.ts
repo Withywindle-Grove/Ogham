@@ -74,7 +74,10 @@ export function playersWaitWords(w: GmWaiting): string {
     .join(', ');
 }
 
-/** The GM's sections on a tablet: Scene, Players with its count in words (and its glow), Rules. */
+/**
+ * The GM's sections off a phone: Scene, Players with its count in words (and its glow), Rules. A tablet and a PC show them
+ * as the drawer's Sections rows ("Players, 1 waiting"; mpd-2, #1169); a phone on its side as its tab row.
+ */
 export function gmTabs(waiting: GmWaiting): NavTab<GmSection>[] {
   const n = waitingTotal(waiting);
   return [

@@ -15,6 +15,7 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -80,7 +81,7 @@ describe('the Rules tab: the setting’s pick list with a supplement’s class (
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
     const setting = within(await rules.findByRole('region', { name: 'Fen Rules' }));
     await user.click(setting.getByRole('button', { name: /^Callings, / }));

@@ -20,6 +20,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { GARB_SWAP_FAILED } from './patronGarbSwap.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -368,7 +369,7 @@ describe('Decide later and the review (the lead\'s rulings A and of 2026-11-11; 
     world.signInAs(gm);
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: /^Players/ }));
+    await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
     expect(await screen.findByText('Tam has no patron yet: a marsh chaplain needs one before you can approve. Send it back to choose one.')).toBeTruthy();
     expect(world.tables.actors.find((a) => a.id === tam)!.approval).toBe('pending');
