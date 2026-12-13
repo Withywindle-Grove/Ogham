@@ -273,7 +273,7 @@ async function drive({ devices, quiet }, home) {
   const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
   if ((await unpicked.count()) > 0) {
     await unpicked.click();
-    await gm.getByRole('button', { name: /^Other…/ }).click();
+    await gm.getByRole('button', { name: /^Other: / }).click();
     await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
     await gm.getByRole('button', { name: 'Set place' }).click();
   }
@@ -289,7 +289,7 @@ async function drive({ devices, quiet }, home) {
 
   const moveAt = Date.now();
   await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-  await packer.getByRole('button', { name: 'Give to…' }).click();
+  await packer.getByRole('button', { name: 'Give to', exact: true }).click();
   await packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` }).getByRole('button', { name: /^Give to / }).first().click();
   await packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`)).waitFor({ timeout: 30_000 });
   await quiet('the move');
