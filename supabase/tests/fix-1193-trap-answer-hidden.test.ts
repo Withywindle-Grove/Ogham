@@ -109,11 +109,11 @@ describe('a trap whose hazard the GM never showed', () => {
     expect(await linesAbout(world.playerA, early.campaignId, early.answer.id)).toEqual([]);
   });
 
-  it.fails('after Downtime, a player still reads no answer of it, though another hazard of the place was shown', async () => {
+  it('after Downtime, a player still reads no answer of it, though another hazard of the place was shown', async () => {
     expect(await resultNames(world.playerA, t.campaignId)).not.toContain(t.trapName);
   });
 
-  it.fails('after Downtime, a player reads no log line of its answer', async () => {
+  it('after Downtime, a player reads no log line of its answer', async () => {
     expect(await linesAbout(world.playerA, t.campaignId, t.answer.id)).toEqual([]);
   });
 
@@ -136,7 +136,7 @@ describe('a trap whose hazard the GM showed', () => {
     expect((await linesAbout(world.playerA, t.campaignId, t.answer.id)).length).toBeGreaterThan(0);
   });
 
-  it.fails('stays hidden from the player after Downtime when the GM undid the show', async () => {
+  it('stays hidden from the player after Downtime when the GM undid the show', async () => {
     const t = await trapTable({
       then: async (at) => {
         await show(at, at.pit);
