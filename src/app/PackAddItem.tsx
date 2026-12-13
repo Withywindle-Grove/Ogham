@@ -342,7 +342,6 @@ export function PackAddItem({
         <BookTable
           className="add-item__table"
           title={found}
-          titleStart
           head={['Item', 'Cost', 'Weight', 'Pack', '', '']}
           wordsColumn={0}
           stack={['', 'add-item__wide', '', 'add-item__wide', 'add-item__wide', '']}
@@ -377,7 +376,16 @@ export function PackAddItem({
           Not here? Make an item…
         </button>
         <button type="button" className="button-primary" aria-busy={busy} onClick={() => void add()}>
-          {busy ? 'Adding…' : chosen ? `Add ${chosen.qty} ${shownName(chosen.entry.name)}` : 'Add'}
+          {/* On a phone the accent reads "Add 1" (85-P2); the thing's name stays for a screen reader. */}
+          {busy ? (
+            'Adding…'
+          ) : chosen ? (
+            <>
+              {`Add ${chosen.qty}`} <span className="add-item__add-name">{shownName(chosen.entry.name)}</span>
+            </>
+          ) : (
+            'Add'
+          )}
         </button>
       </div>
     </Dialog>

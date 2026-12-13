@@ -73,6 +73,12 @@ for (const scheme of SCHEMES) {
         await openPack(page, '&lr7=messy');
         await expect(page.getByRole('button', { name: /^Long weighted eel net of the drowned ferrymen/ })).toBeVisible();
         await expect(page.getByRole('region', { name: 'Backpack' }).getByText('×999')).toBeVisible();
+        // Story 67 (review of PR 1053, finding 5): a long name wraps beside its weight at both widths, never cut. Every
+        // name in the list shows all of its words: none overflows its box or ends in "…".
+        const cut = await page.locator('.pack-tab-list .pack__name').evaluateAll((names) =>
+          names.filter((n) => n.scrollWidth > n.clientWidth + 1 || getComputedStyle(n).textOverflow === 'ellipsis').map((n) => n.textContent),
+        );
+        expect(cut).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/lr6-pack-tab-messy-${size.width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
@@ -86,6 +92,32 @@ for (const scheme of SCHEMES) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
         expect(await accessibilityProblems(page)).toEqual([]);
+      });
+    }
+
+    // Finding 6 of the review of PR 1053 (pt-29; 85-A1): a bow and two kinds of arrow in the quiver (?lr7=quiver). The kind
+    // the bow fires reads "In use ✓", the other offers "Fire these"; a tap on it makes the bow fire those, with Undo, and
+    // the marks swap. At both widths: no sideways scrolling, 44 px targets, no serious accessibility problem.
+    for (const size of SIZES) {
+      test(`the quiver's kind in use and Fire these (${size.width} px, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openPack(page, '&lr7=quiver');
+        const quiver = page.getByRole('region', { name: 'Quiver' });
+        const heron = quiver.locator('.pack__item', { hasText: 'Heron-fletched arrows' });
+        const silver = quiver.locator('.pack__item', { hasText: 'Silver-tipped arrows' });
+        await expect(heron.locator('.pack__in-use')).toHaveText(/In use/);
+        await expect(silver.locator('.pack__in-use')).toHaveCount(0);
+        const fire = silver.getByRole('button', { name: 'Fire Silver-tipped arrows instead' });
+        await expect(fire).toBeVisible();
+        expect((await fire.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await page.screenshot({ path: `test-results/layout-screens/lr6-quiver-in-use-${size.width}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await noSidewaysScroll(page)).toBe(true);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await fire.click();
+        await expect(page.getByText('Fen bow fires Silver-tipped arrows')).toBeVisible();
+        await expect(silver.locator('.pack__in-use')).toHaveText(/In use/);
+        await expect(heron.getByRole('button', { name: 'Fire Heron-fletched arrows instead' })).toBeVisible();
       });
     }
 

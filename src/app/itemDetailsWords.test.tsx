@@ -150,13 +150,21 @@ describe("the item's sheet in the Pack", () => {
     expect(words).not.toMatch(/Part|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook/);
   });
 
-  // Purpose: a two-word category reads the setting's word for it (67-7 C), in FX2-8's Gear line.
+  /** The facts line that leads a thing's sheet on the Pack tab (85-B1; review of PR 1053, finding 3). */
+  const factsOf = (sheet: HTMLElement) => sheet.querySelector('.pack__facts')?.textContent ?? '';
+
+  // Purpose: a two-word category reads the setting's word for it (67-7 C), as the facts line's Type since page 85
+  // (85-B1), where FX2-8's Gear line stood; the Gear line, which said the type again, is gone.
   it('a two-word category reads the setting’s word, "Wondrous item"', async () => {
-    expect(fieldsOf(await sheetOf('Glass bell'))).toEqual(['Gear Wondrous item']);
+    const sheet = await sheetOf('Glass bell');
+    expect(factsOf(sheet)).toContain('Type Wondrous item');
+    expect(fieldsOf(sheet)).toEqual([]);
   });
 
   // Purpose: a category the setting doesn't name reads as the stored word with a capital and its dashes as spaces.
   it('a category with no name in the setting reads the stored word tidied', async () => {
-    expect(fieldsOf(await sheetOf('Bundle of reeds'))).toEqual(['Gear Reed craft']);
+    const sheet = await sheetOf('Bundle of reeds');
+    expect(factsOf(sheet)).toContain('Type Reed craft');
+    expect(fieldsOf(sheet)).toEqual([]);
   });
 });

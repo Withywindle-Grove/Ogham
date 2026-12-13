@@ -28,6 +28,13 @@
   flex: none;
 }
 
+/* Rows of three (85-B1, 85-B2; `rowsOfThree`): three equal columns, the buttons running on row by row. Before the list,
+   so a group that gave up on its row still becomes the list. */
+.button-group--threes {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .button-group--list {
   grid-auto-flow: row;
   grid-template-columns: minmax(0, 1fr);

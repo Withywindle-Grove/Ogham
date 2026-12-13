@@ -236,6 +236,37 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
     expect(pack.querySelector('.pack__load, .pack__stash, .waiting-card')).toBeNull();
   });
 
+  // Purpose (review of PR 1053, finding 6; pt-29, 85-A1): with a bow and two kinds of arrow in the quiver, the kind the
+  // bow fires reads "In use", the other offers "Fire these"; a tap makes the bow fire those at once, with an Undo toast
+  // that takes back that one change (the log's Undo, cs-40), and the marks swap and swap back.
+  it('the quiver: the kind in use reads In use, Fire these fires the other, and Undo takes it back', async () => {
+    const mode = (id: string, name: string, itemId: string) => ({ id, name, draws: { itemId } });
+    fenWorld([
+      { name: 'Quiver', weight: 5, extra: { item_data: { container: { capacityCount: 24, holds: ['ammunition'] } } } },
+      { name: 'Fen bow', weight: 30, extra: { category: 'weapon', equipped: true, mode_id: 'heron', item_data: { slot: 'hand', hands: 2, weapon: { damage: '1d6', modes: { button: 'quiver', list: [mode('heron', 'Heron-fletched arrows', 'heron-arrows'), mode('silver', 'Silver-tipped arrows', 'silver-arrows')] } } } } },
+      { name: 'Heron-fletched arrows', weight: 1, extra: { category: 'ammunition', qty: 18, stack: 20, source_entry_id: 'heron-arrows', container_line_id: idOf('Quiver') } },
+      { name: 'Silver-tipped arrows', weight: 1, extra: { category: 'ammunition', qty: 4, stack: 20, source_entry_id: 'silver-arrows', container_line_id: idOf('Quiver') } },
+    ]);
+    const user = await openPack();
+    const quiver = screen.getByRole('region', { name: 'Quiver' });
+    const rowOf = (name: string) => within(quiver).getByText(name).closest('.pack__item') as HTMLElement;
+    expect(within(rowOf('Heron-fletched arrows')).getByText(/In use/)).toBeTruthy();
+    expect(within(rowOf('Silver-tipped arrows')).queryByText(/In use/)).toBeNull();
+    expect(within(quiver).queryByRole('button', { name: 'Fire Heron-fletched arrows instead' })).toBeNull();
+
+    await user.click(within(quiver).getByRole('button', { name: 'Fire Silver-tipped arrows instead' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Fen bow')!.mode_id).toBe('silver'));
+    expect(await screen.findByText('Fen bow fires Silver-tipped arrows')).toBeTruthy();
+    await waitFor(() => expect(within(rowOf('Silver-tipped arrows')).getByText(/In use/)).toBeTruthy());
+    expect(within(quiver).getByRole('button', { name: 'Fire Heron-fletched arrows instead' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Fen bow')!.mode_id).toBe('heron'));
+    const set = world.tables.events.filter((e) => e.type === 'item.setMode');
+    expect(set).toHaveLength(1);
+    expect(world.tables.events.some((e) => e.reverts_event_id === set[0]!.id)).toBe(true);
+  });
+
   it('an empty pack says so in the list', async () => {
     fenWorld([]);
     await openPack();

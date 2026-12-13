@@ -60,13 +60,15 @@ export function PackTabList({
   if (view.groups.every((g) => g.kind !== 'box' && g.kind !== 'quiver' && g.rows.length === 0)) {
     return <p className="auth__meta">Nothing carried yet. Add what you take on the road.</p>;
   }
+  // `pack-tab-list` (no box of its own) scopes the frame's faces and rules to the list (85-A1: names in the heading
+  // face, lines in the body face, one rule under a group's head).
   return (
-    <>
+    <div className="pack-tab-list">
       <SortHeads sort={sort} onSort={onSort} />
       {view.groups.map((group, index) => (
         <Group key={groupKey(group)} group={group} rows={rows} mode={mode} categoryName={categoryName} otherHead={index === firstOther} onOpen={onOpen} atHand={atHand} containerNote={containerNote} somethingAtHand={somethingAtHand} />
       ))}
-    </>
+    </div>
   );
 }
 
@@ -91,6 +93,7 @@ function SortHeads({ sort, onSort }: { sort: KeptSort; onSort: (by: KeptSort['by
         {words}
         {on && (
           <span className="pack-sort__arrow" aria-hidden="true">
+            {/* A chevron, not the frame's filled triangles: words rule 11 keeps the plain up-triangle off every screen (⚑ for sitting C). */}
             <Icon name={(by === 'weight') !== sort.reversed ? 'chevron-down' : 'chevron-up'} size={16} />
           </span>
         )}
@@ -235,14 +238,14 @@ function OpenSheet({ name, onOpen }: { name: string; onOpen: () => void }) {
   );
 }
 
-/** A fold's head: the name is the button that opens and folds it (▾ open, ▸ folded), with what follows it beside. */
+/** A fold's head: the name is the button that opens and folds it (▼ open, ▶ folded, filled as 85-A1 draws them), with what follows it beside. */
 function FoldHead({ name, open, onToggle, meta, children }: { name: string; open: boolean; onToggle: () => void; meta?: string; children?: ReactNode }) {
   return (
     <div className="pack-box__head">
       <h2 className="pack-box__name">
         <button type="button" className="pack-box__fold" aria-expanded={open} onClick={onToggle}>
-          <span className={open ? 'pack-box__mark pack-box__mark--open' : 'pack-box__mark'} aria-hidden="true">
-            <Icon name="chevron" size={16} />
+          <span className="pack-box__mark" aria-hidden="true">
+            {open ? '▼' : '\u25B6\uFE0E'}
           </span>
           {name}
         </button>
