@@ -138,6 +138,9 @@ describe('the camp card (M5b step 4)', () => {
     show([entry('meal', { actorId: 'reed', foodName: 'Eel', foodKind: 'fresh', lineId: 'eel' })], gmUser);
     expect(screen.getByText('Not eaten yet: Moss of the Bog Lights')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Eat' }).length).toBe(1);
+    // la-4 (79-4 G2; #1121): the two answers are one button group.
+    const group = screen.getByRole('button', { name: 'It worked' }).closest('.button-group');
+    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['It worked', 'It didn’t work']);
     await userEvent.click(screen.getByRole('button', { name: 'It worked' }));
     expect(rpc).toHaveBeenCalledWith('camp_talk', { camp: 'camp-1', actor: 'reed', outcome: 'worked' });
   });
