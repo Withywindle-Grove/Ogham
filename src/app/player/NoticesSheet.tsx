@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ButtonGroup } from '../../ui/ButtonGroup.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
 import { WarningSign } from '../../ui/parts.tsx';
@@ -27,7 +28,8 @@ export type Notice = {
 
 /**
  * The notices' sheet (frames M1d, M1e): the book's red heading "Notices" and its ✕; one notice at a time, with "1 of 3"
- * over it and Back and Next at the foot's right (ft-1) when there are several; "Nothing new." when there is none. A
+ * over it and Back and Next at the foot when there are several: one button group (la-4) across the foot when both
+ * show, one of them alone at the foot's right (ft-1); "Nothing new." when there is none. A
  * notice's own button sits under its words. When the last notice is dealt with, the sheet closes by itself.
  */
 export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[]; onClose: () => void }) {
@@ -62,16 +64,22 @@ export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[];
           </div>
           {count > 1 && (
             <div className="dialog__actions notices__foot">
-              {shown > 0 && (
-                <button type="button" className="button-secondary" onClick={() => setAt(shown - 1)}>
-                  Back
-                </button>
-              )}
-              {shown < count - 1 && (
-                <button type="button" className="button-secondary" onClick={() => setAt(shown + 1)}>
-                  Next
-                </button>
-              )}
+              {/* A button group in the foot's own box (la-4; 79-4 G2; #1121). One of them alone stays at the foot's right
+                  (ft-1; `.notices__foot`); the group stays mounted, so a tap on Next keeps its focus. Back carries the
+                  app's back arrow. */}
+              <ButtonGroup>
+                {shown > 0 && (
+                  <button type="button" className="button-secondary" onClick={() => setAt(shown - 1)}>
+                    <Icon name="back" size={20} />
+                    Back
+                  </button>
+                )}
+                {shown < count - 1 && (
+                  <button type="button" className="button-secondary" onClick={() => setAt(shown + 1)}>
+                    Next
+                  </button>
+                )}
+              </ButtonGroup>
             </div>
           )}
         </>
