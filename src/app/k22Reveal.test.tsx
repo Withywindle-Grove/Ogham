@@ -513,6 +513,12 @@ describe('A name that ends in s takes the mark alone (Home Two’s audit of #50,
     const charges = { id: 'charges' as const, label: 'Its charges', detail: '' };
     expect(toldWords(charges, { name: 'Bronze ring' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Bronze ring’s charges.');
   });
+
+  // Purpose: an item's ability with uses (RC-10, #988; fact `ability:N`) is told as a power is: "has a power: …".
+  it('an ability reads "has a power", as a power does', () => {
+    const ability = { id: 'ability:0' as const, label: 'A power', detail: 'Call the geese: Three geese come' };
+    expect(toldWords(ability, { name: 'Bone horn' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Bone horn has a power: Call the geese: Three geese come.');
+  });
 });
 
 describe('the Reveal pop-up’s words in the count’s unit (G-233, page 49 frame 49-3)', () => {

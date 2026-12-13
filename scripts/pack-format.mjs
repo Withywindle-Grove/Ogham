@@ -732,6 +732,32 @@ function foodNotes(file) {
 }
 
 /**
+ * An item's powers with uses (loop 9a, RC-10 #988; sitting B, B2; 07 items): `abilities` [{ name, note, uses }], each
+ * read as a class's ability is (`uses` { count, per } or { byLevel, per }); the holder pins one At hand and uses it there.
+ */
+function itemAbilityNotes(file) {
+  const notes = [];
+  for (const item of entriesOf(file, 'items')) {
+    if (item.abilities === undefined) continue;
+    const where = `items: "${label(item)}"`;
+    if (!Array.isArray(item.abilities)) {
+      notes.push(`${where}: abilities should be a list like [{ "name": "…", "note": "…", "uses": { "count": 1, "per": "day" } }].`);
+      continue;
+    }
+    for (const [i, ability] of item.abilities.entries()) {
+      if (!isObject(ability) || !isText(ability.name)) {
+        notes.push(`${where}: abilities[${i}] needs a name; the app shows none without one.`);
+        continue;
+      }
+      const at = `${where}, ability "${ability.name}"`;
+      if (ability.uses === undefined) notes.push(`${at}: has no uses; an item's ability is a power with uses (07), so the app shows it nowhere.`);
+      notes.push(...usesNotes(at, ability));
+    }
+  }
+  return notes;
+}
+
+/**
  * `meta.replaces` (ruled 2026-10-30): the ids this pack used before, as a list. Never the pack's own `meta.id`.
  * Whether an id belongs to another pack in the library can't be seen from one file: check-pack.mjs says so.
  */
@@ -837,6 +863,8 @@ export function formatNotes(file) {
   notes.push(...ruledFieldNotes(file));
   // The dungeon turn's pack fields (DT1, DT2, DT5; #945): chances, a hazard's on, perStep, a weather tag's icon.
   notes.push(...dungeonTurnNotes(file));
+  // An item's powers with uses (RC-10, #988).
+  notes.push(...itemAbilityNotes(file));
   const proposed = isObject(file.meta) && Array.isArray(file.meta.proposedExtensions) ? file.meta.proposedExtensions : [];
   for (const line of proposed.filter((p) => typeof p === 'string' && NOW_IN_FORMAT.test(p))) {
     notes.push(`meta.proposedExtensions lists "${line}", which is now part of the format (07); it can come off the list.`);

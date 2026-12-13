@@ -643,6 +643,16 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         magic.push({ h: 'Turning the restless' }, { p: 'A warden holds up the lantern and rolls; the GM says which of the restless turn back.' });
         row.pins = [...(row.pins as { kind: string; key: string }[]), { kind: 'trait', key: name }];
       }
+      // An item's power At hand (loop 9a, RC-10 #988; 84-I1), with &itemPower=1 too: Wren carries the Thornhilt blade,
+      // whose power casts Unmake fear once a day, pinned At hand after Turn the undead (with &turning=1). With
+      // &itemPower=long, the blade's and the power's names make a 72-letter title. Invented words.
+      const itemPowerFlag = new URLSearchParams(window.location.search).get('itemPower');
+      if (itemPowerFlag === '1' || itemPowerFlag === 'long') {
+        const item = itemPowerFlag === 'long' ? 'Thornhilt blade of the drowned abbey' : 'Thornhilt blade';
+        const power = itemPowerFlag === 'long' ? 'Bolster the courage of the fearful' : 'Bolster courage';
+        world.tables.inventory_lines.push({ id: 'line-thornhilt', campaign_id: campaign, actor_id: wren, location_id: null, name: item, category: 'weapon', qty: 1, stack: 1, approval: 'approved', item_data: { abilities: [{ name: power, note: 'Casts Unmake fear', uses: { count: 1, per: 'day' } }] }, source_entry_id: null, version: 1 });
+        row.pins = [...(row.pins as { kind: string; key: string }[]), { kind: 'trait', key: `${item}: ${power}` }];
+      }
       if (magicTabFlag === '999') {
         for (const [id, name] of [['moss-mote', 'Moss mote'], ['eel-ward', 'Eel ward'], ['fog-bell', 'Fog bell']] as const) spell(id, name, { range: '10 ft', duration: 'instant' });
         const extra = ['frog-song', 'heron-hush', 'damp-wick', 'reed-whisper', 'moss-mote', 'eel-ward', 'fog-bell'];
