@@ -26,7 +26,7 @@ for (const size of SIZES) {
     test.describe(`${size.name} ${kind}`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      test.fails(`1. the head sits close under the Menu bar and the bento starts about 16 px under it (${size.name}, ${kind})`, async ({ page }) => {
+      test(`1. the head sits close under the Menu bar and the bento starts about 16 px under it (${size.name}, ${kind})`, async ({ page }) => {
         await openMagic(page, kind);
         // The Menu bar on a tablet; the top row on a phone.
         const bar = (await page.locator('.top-row:visible').first().boundingBox())!;
@@ -46,7 +46,7 @@ for (const kind of ['arcane', 'divine'] as const) {
   test.describe(`375 ${kind} values`, () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
-    test.fails(`2. the half-width tiles' values are 20 px on a phone (${kind})`, async ({ page }) => {
+    test(`2. the half-width tiles' values are 20 px on a phone (${kind})`, async ({ page }) => {
       await openMagic(page, kind);
       const figures = await page.getByRole('group', { name: 'Magic today' }).locator('.tile:not(.tile--phone-full) .tile__figure').all();
       expect(figures.length, 'the bento has half-width tiles with values').toBeGreaterThan(0);
