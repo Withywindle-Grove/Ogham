@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: December first play (look of the app follow-up, issue 1127)
-absorbed-into: —
+absorbed-into: 05 Player screen; 06 Top row, Tab bar, Drawer, Divider handle, Folded rail rows, Status ring; 09 (2026-12-11 mpd lines)
 supersedes: mpa-1 to mpa-5 (`menu-put-away-a-2026-12-11.md`); the tablet's and PC's top-row Log, Reference and ⋯ at a campaign's top level; the notices box in the player's head (tablet and PC)
 ---
 
