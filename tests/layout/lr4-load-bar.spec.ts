@@ -29,8 +29,8 @@ async function openPack(page: Page) {
   await page.goto('/layout.html?as=player&stash=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
-  // The Pack tab's own load (the Player tab stays mounted, hidden, with its own).
-  await expect(page.locator('.pack__load:visible .load-bar').first()).toBeVisible();
+  // The Pack tab's own load, its Load tile (LR-6; the Player tab stays mounted, hidden, with its own).
+  await expect(page.locator('.pack-tiles__load:visible .load-bar').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -70,8 +70,8 @@ for (const scheme of SCHEMES) {
       test(`85-M: the Pack tab's load bar names its levels (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPack(page);
-        const load = page.locator('.pack__load:visible').first();
-        await blocksDrawn(page, '.pack__load:visible');
+        const load = page.locator('.pack-tiles__load:visible').first();
+        await blocksDrawn(page, '.pack-tiles__load:visible');
         const names = load.locator('.load-bar__name');
         expect(await names.count()).toBe(await load.locator('.load-bar__block').count());
         await expect(load.locator('.load-bar__name--on')).toHaveCount(1);

@@ -36,8 +36,10 @@ async function rowFacts(row: Locator) {
     const box = (e: Element) => e.getBoundingClientRect();
     const main = el.querySelector('.pack__row-main')!;
     const name = el.querySelector('.pack__name')!;
-    const buttons = [...el.children].filter((c) => c !== main && c.matches('button')).map(box);
-    return { row: box(el), main: box(main), name: box(name), buttons };
+    // The Pack tab's pin star at a row's start (LR-6) is not one of the row's buttons; the words start after it.
+    const pin = el.querySelector(':scope > .pack__pin');
+    const buttons = [...el.children].filter((c) => c !== main && c !== pin && c.matches('button')).map(box);
+    return { row: box(el), main: box(main), name: box(name), buttons, start: pin ? box(pin).right : box(el).left };
   });
 }
 
@@ -49,7 +51,9 @@ const noSpill = (page: Page) => page.evaluate(() => document.documentElement.scr
 async function expectButtonsUnder(row: Locator) {
   const f = await rowFacts(row);
   expect(f.buttons.length).toBe(2);
-  expect(Math.abs(f.main.width - f.row.width)).toBeLessThanOrEqual(1);
+  // The words take the row's whole width (after the pin star, where the Pack tab draws one).
+  expect(Math.abs(f.main.right - f.row.right)).toBeLessThanOrEqual(1);
+  expect(f.main.left - f.start).toBeLessThanOrEqual(16);
   const [first, second] = f.buttons as [DOMRect, DOMRect];
   for (const b of [first, second]) expect(b.top).toBeGreaterThanOrEqual(f.main.bottom - 0.5);
   expect(first.top - f.name.bottom).toBeGreaterThanOrEqual(8 - 0.5);

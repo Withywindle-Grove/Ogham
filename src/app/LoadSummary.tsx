@@ -175,7 +175,7 @@ export function LoadSummary({
 }
 
 /** The load bar's bands for coin and armour mode: each block's top, and the levels' names when every level has one. */
-function barBands(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: EncumbranceRules): { limits: number[]; names: string[] | null; tiers: Tier[] } | null {
+export function barBands(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: EncumbranceRules): { limits: number[]; names: string[] | null; tiers: Tier[] } | null {
   const tiers = load.mode === 'armour' ? [] : raisedTiers((load.mode === 'coin' ? rules.coin : rules.slot)?.tiers ?? [], load.added ?? 0);
   const limits = tiers.map((t) => t.max);
   if (load.capacity !== null && (limits.length === 0 || load.capacity > limits[limits.length - 1]!)) {
@@ -364,7 +364,7 @@ function speedBands(bands: BandLoad[], setsSpeed: BandId | null): BandLoad[] {
 }
 
 /** "383 of 1,200", or "383" when there is no most. */
-const outOf = (n: number, most: number | null) => `${num(n)}${most !== null ? ` of ${num(most)}` : ''}`;
+export const outOf = (n: number, most: number | null) => `${num(n)}${most !== null ? ` of ${num(most)}` : ''}`;
 
 /** What the pop-up says: the lead lines, the tables, the labelled lines. Pure, from the load and the pack's rules. */
 export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: EncumbranceRules | null, treasure?: TreasureControl, heading = rules?.heading ?? BURDEN_HEADING) {

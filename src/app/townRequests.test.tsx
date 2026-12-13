@@ -1129,7 +1129,7 @@ describe("Buy it's toast (TC13 piece C)", () => {
     world.signInAs(sam);
     const again = await sceneOf(sam);
     await openTab(again, /^Pack\b/);
-    await screen.findByRole('button', { name: /^Coin: .*, new$/ });
+    await screen.findByRole('button', { name: /^Purse: .*, new(, waiting)?$/ });
     expect(screen.getByText('Coil of rope').closest('li')!.querySelector('.pack__new')).toBeNull();
   });
 });

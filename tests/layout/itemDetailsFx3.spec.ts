@@ -48,7 +48,8 @@ for (const size of SIZES) {
       test('no Part, no Replaces; the fields in words', async ({ page }) => {
         const sheet = await openSheet(page, scheme, 'Reed cutter');
         expect(await rowsOf(sheet)).toEqual(['Weapon Reed cutter', 'Weight 30 coins']);
-        await expect(sheet).not.toContainText(/Part|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook|reed-hook-2/);
+        // "Part" as a word: Move to's "Party stash" (LR-7) is not the pack's Part row.
+        await expect(sheet).not.toContainText(/\bPart\b|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook|reed-hook-2/);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7B' : size.frame}-${size.width}-${scheme}.png`, fullPage: true });
