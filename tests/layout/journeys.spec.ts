@@ -160,7 +160,7 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Chalk/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to…' }));
+      await journey.tap(page.getByRole('button', { name: 'Give to' }));
       // The Party stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
       await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party stash' }));
       // It's left the pack; the Pack's Party stash row (K11) counts one more.
@@ -174,7 +174,7 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Reed arrows/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to…' }));
+      await journey.tap(page.getByRole('button', { name: 'Give to' }));
       const give = page.getByRole('dialog', { name: 'Give Reed arrows' });
       await journey.tap(give.getByRole('button', { name: 'Less how many' }));
       await journey.tap(give.getByRole('radio', { name: /^Party stash/ }));

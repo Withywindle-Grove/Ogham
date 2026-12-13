@@ -192,7 +192,8 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(within(load as HTMLElement).getByRole('button', { name: /^Encumbrance: Light, speed 40/ })).toBeTruthy();
   });
 
-  it('a row ends in a chevron and opens the item’s sheet: the actions as rows, Drop last and set apart', async () => {
+  // LR-7 (#1028; 85-B1): the sheet's actions are Move to (J2) and the leaving fill's Give to and Drop, Drop last.
+  it('a row ends in a chevron and opens the item’s sheet: Move to, then Give to and Drop in the leaving fill', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Satchel', extra: { item_data: { container: { capacityCoin: 100 } } } }]);
     const user = await openPack();
     const row = screen.getByRole('button', { name: /^Coil of rope/ });
@@ -200,11 +201,11 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(row.querySelector('.pack__chevron')).toBeTruthy();
     await user.click(row);
     const sheet = await screen.findByRole('dialog', { name: 'Coil of rope' });
-    const rows = [...sheet.querySelectorAll('.list-row__body')].map((b) => b.getAttribute('aria-label'));
-    expect(rows).toEqual(['Give to…', 'Put in…', 'Drop']);
-    // The rows that ask more carry a chevron; Drop is set apart, last.
-    expect(within(sheet).getByRole('button', { name: 'Give to…' }).querySelector('.list-row__chevron')).toBeTruthy();
-    expect(within(sheet).getByRole('button', { name: 'Drop' }).closest('.list-row')!.className).toContain('list-row--apart');
+    const moves = within(within(sheet).getByRole('group', { name: 'Move to' })).getAllByRole('button').map((b) => b.textContent);
+    expect(moves.slice(0, 2)).toEqual(['Carried loose', 'Satchel']);
+    const leaving = within(within(sheet).getByRole('group', { name: 'Out of the pack' })).getAllByRole('button');
+    expect(leaving.map((b) => b.textContent)).toEqual(['Give to', 'Drop']);
+    for (const b of leaving) expect(b.className).toContain('button-secondary--leaving');
     // The old "Pin to At hand" row is gone: the star in the head pins.
     expect(within(sheet).queryByRole('button', { name: /Pin to At hand/ })).toBeNull();
   });

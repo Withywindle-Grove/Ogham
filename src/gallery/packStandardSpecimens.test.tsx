@@ -50,15 +50,15 @@ describe('the gallery’s Pack on the standard', () => {
     expect(screen.getByRole('button', { name: 'Unpin' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  // Purpose: the Pack and the item's sheet write the one ellipsis character, never three typed dots ("Give to…",
-  // "Put in…", the Gear fold's "Dry rations ×3…"; Design on #552).
-  it('writes "…", never "...", on the Pack and the item’s sheet, and no "·" at all on the sheet', () => {
+  // Purpose: the Pack and the item's sheet never write three typed dots (the Gear fold's "Dry rations ×3…"; Design on
+  // #552), and the sheet's buttons have no "…" at all: "Give to" and "Move to" (LR-7, #1028; a "…" button has no text).
+  it('writes no "...", and no "·" at all on the sheet; the sheet’s Give to has no "…"', () => {
     render(<PackStandardSpecimens Specimen={Specimen} />);
     const stages = [...document.querySelectorAll('.stage')];
     for (const stage of stages) expect(stage.textContent).not.toContain('...');
     for (const sheet of stages.slice(2)) expect(sheet.textContent).not.toContain('·');
-    expect(screen.getAllByText('Give to…').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Put in…').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Give to' }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: /^(Give to|Put in)…/ })).toEqual([]);
   });
 
   // Purpose (FX2-8, #749; frames 72-B4, B5): the item's sheet shows its fields as the book's labelled lines, with no

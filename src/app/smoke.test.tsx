@@ -5184,20 +5184,21 @@ describe('the Pack tab (M4 step 4)', () => {
     return { gm, sam, jo, campaign, wren, ash, line };
   }
 
-  /** Give through the item's Give sheet (B24): choose who, then the main button ("Give to …"). */
+  /**
+   * Give through the item's Give sheet (B24): choose who, then the main button ("Give to …"). The item's sheet says
+   * "Give to" (LR-7, #1028), the At hand pop-up "Give to…".
+   */
   async function giveTo(user: ReturnType<typeof openApp>, item: string, who: string) {
-    await user.click(screen.getByRole('button', { name: 'Give to…' }));
+    await user.click(screen.getByRole('button', { name: /^Give to…?$/ }));
     const give = within(await screen.findByRole('dialog', { name: `Give ${item}` }));
     await user.click(give.getByRole('radio', { name: new RegExp(`^${who}`) }));
     await user.click(give.getAllByRole('button', { name: new RegExp(`^Give( \\d+)? to ${who}`) })[0]!);
   }
 
-  /** Move to… through the item's sheet (B19; ruled 2026-10-26): choose where, then the main button ("Put in Sack"). */
-  async function moveTo(user: ReturnType<typeof openApp>, item: string, where: RegExp, verb: string) {
-    await user.click(screen.getByRole('button', { name: 'Put in…' }));
-    const move = within(await screen.findByRole('dialog', { name: `Move ${item}` }));
-    await user.click(move.getByRole('radio', { name: where }));
-    await user.click(move.getAllByRole('button', { name: verb })[0]!);
+  /** Move to on the item's sheet (pt-8; LR-7, #1028): one tap on the place moves it at once. */
+  async function moveTo(user: ReturnType<typeof openApp>, item: string, where: RegExp) {
+    const sheet = within(await screen.findByRole('dialog', { name: item }));
+    await user.click(within(sheet.getByRole('group', { name: 'Move to' })).getByRole('button', { name: where }));
   }
 
   /** A fold row on the Pack (plan m5b-players-screens-standard C): Gear, Tiny things, the Party stash. */
@@ -5240,8 +5241,9 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
-    // "Put it" became Wear / Hold on the item (ruled 2026-10-26); against the class it says why (A10).
-    await user.click(screen.getByRole('button', { name: 'Wear' }));
+    // "Put it" became Wear / Hold on the item (ruled 2026-10-26), then Move to's Worn (LR-7); against the class it says
+    // why (A10).
+    await user.click(screen.getByRole('button', { name: 'Worn' }));
     expect(await screen.findByText("Bog mage can't use Plate.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Do it anyway' })).toBeNull();
     expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false });
@@ -5289,9 +5291,10 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Plate/ }));
-    await user.click(screen.getByRole('button', { name: 'Wear' }));
+    await user.click(screen.getByRole('button', { name: 'Worn' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: true }));
-    expect(await screen.findByText('Plate stops divine casting')).toBeTruthy();
+    // Every put-on has its toast with Undo (LR-7): that it's worn, then that it stops casting.
+    expect(await screen.findByText('Plate worn. Plate stops divine casting')).toBeTruthy();
     // The Pack row says so, muted (words batch 1).
     expect(await screen.findByText(/Stops divine casting/)).toBeTruthy();
     // The status, on the Player screen: its words with the symbol, and why on tap.
@@ -5334,11 +5337,11 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Greatsword/ }));
-    await user.click(screen.getByRole('button', { name: 'Hold' }));
+    await user.click(screen.getByRole('button', { name: 'In hand' }));
     await screen.findByText('Greatsword needs both hands.');
     await user.click(screen.getByRole('button', { name: 'Keep things as they are' }));
     expect(screen.queryByText('Greatsword needs both hands.')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Hold' }));
+    await user.click(screen.getByRole('button', { name: 'In hand' }));
     await user.click(await screen.findByRole('button', { name: 'Stow the Reed shield' }));
     await waitFor(() =>
       expect(world.tables.inventory_lines.map((l) => [l.name, l.equipped])).toEqual([
@@ -5454,27 +5457,31 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ location_id: `location-stash-${campaign}` }));
   });
 
-  it('Move to… puts an item in a container; an item with nowhere to go has no Move to… (ruled 2026-10-26)', async () => {
+  it('Move to puts an item in a container at once, with Undo; the Sack itself goes only to Worn or the stash (pt-18)', async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
     line(wren, 'Chalk');
     const user = openApp();
     await openPack(user);
-    // The Sack itself has nowhere else to go: no Move to….
+    // The Sack moves with all in it, never into another container; with no slot it is held (the row's words, wornText).
     await user.click(screen.getByRole('button', { name: /^Sack/ }));
-    expect(screen.queryByRole('button', { name: 'Put in…' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: /^Sack/ }));
+    const sack = within(await screen.findByRole('group', { name: 'Move the Sack and all in it to' }));
+    expect(sack.getAllByRole('button').map((b) => b.textContent)).toEqual(['Carried loose', 'In hand', 'Party stash']);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: /^Chalk/ }));
-    await moveTo(user, 'Chalk', /^Sack/, 'Put in Sack');
+    await moveTo(user, 'Chalk', /^Sack/);
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Chalk')).toMatchObject({ container_line_id: 'line-sack' }));
+    expect(await screen.findByText('Moved Chalk to the Sack')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Chalk')).toMatchObject({ container_line_id: null }));
   });
 
   // Purpose (P7b ⚑4, Francis: A): a move into a container or back to carried that the database refuses (here, the line
   // changed since the screen read it) says ruling 1's sentence once the answer is in, and the line stays where it was.
   it.each([
-    ['into a container', null, /^Sack/, 'Put in Sack'],
-    ['back to carried', 'line-sack', /^Carried/, 'Carry it'],
-  ])('a refused move %s says ruling 1’s sentence', async (_name, inside, where, verb) => {
+    ['into a container', null, /^Sack/],
+    ['back to carried', 'line-sack', /^Carried/],
+  ])('a refused move %s says ruling 1’s sentence', async (_name, inside, where) => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
     line(wren, 'Chalk', { id: 'line-chalk', container_line_id: inside });
@@ -5483,7 +5490,7 @@ describe('the Pack tab (M4 step 4)', () => {
     // Someone changes the chalk after the screen read it.
     world.tables.inventory_lines.find((l) => l.id === 'line-chalk')!.version = 7;
     await user.click(screen.getByRole('button', { name: /^Chalk/ }));
-    await moveTo(user, 'Chalk', where, verb);
+    await moveTo(user, 'Chalk', where);
     expect(await screen.findByText('Someone changed this first.')).toBeTruthy();
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-chalk')).toMatchObject({ container_line_id: inside });
   });
@@ -5500,40 +5507,31 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(screen.getByText(/holds things|adds capacity/)).toBeTruthy();
   });
 
-  it('Empty… a container: everything inside goes to the Party stash in one logged change; Drop all asks once', async () => {
-    const { wren, campaign, line } = packWorld('coin');
+  // Purpose (pt-19; LR-7, #1028): Empty puts everything inside into Carried loose at once, in one logged change, with no
+  // question.
+  it('Empty a container: everything inside goes to Carried loose at once, in one logged change, no question', async () => {
+    const { wren, line } = packWorld('coin');
     line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
     line(wren, 'Chalk', { container_line_id: 'line-sack' });
     line(wren, 'Twine', { container_line_id: 'line-sack' });
-    line(wren, 'Satchel', { id: 'line-satchel', item_data: { container: { capacityCoin: 100 } } });
-    line(wren, 'Pebble', { container_line_id: 'line-satchel' });
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Sack/ }));
-    await user.click(screen.getByRole('button', { name: 'Empty…' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Empty the Sack' }));
-    expect(dialog.getByText('2 items inside.')).toBeTruthy();
-    await user.click(dialog.getByRole('button', { name: 'Party stash' }));
+    await user.click(screen.getByRole('button', { name: 'Empty' }));
+    expect(screen.queryByRole('dialog', { name: /^Empty/ })).toBeNull();
     await waitFor(() =>
       expect(world.tables.inventory_lines.filter((l) => ['Chalk', 'Twine'].includes(String(l.name)))).toMatchObject([
-        { location_id: `location-stash-${campaign}`, container_line_id: null },
-        { location_id: `location-stash-${campaign}`, container_line_id: null },
+        { actor_id: wren, container_line_id: null },
+        { actor_id: wren, container_line_id: null },
       ]),
     );
     expect(world.tables.events.filter((e) => e.type === 'inventory.empty')).toHaveLength(2);
-
-    await user.click(await screen.findByRole('button', { name: /^Satchel/ }));
-    await user.click(screen.getByRole('button', { name: 'Empty…' }));
-    const second = within(screen.getByRole('dialog', { name: 'Empty the Satchel' }));
-    await user.click(second.getByRole('button', { name: 'Drop all…' }));
-    expect(second.getByText('Drop everything in the Satchel?')).toBeTruthy();
-    await user.click(second.getByRole('button', { name: 'Drop all' }));
-    await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Pebble')).toBe(false));
+    expect(await screen.findByText('Emptied the Sack: 2 things to Carried loose')).toBeTruthy();
   });
 
-  // Purpose (FX3-15, #849): Undo on "Emptied …: 2 things dropped" puts back what that Empty dropped, both things, in
-  // the container: it looks on the row the Empty answered, not one the screen picked.
-  it('Undo after Drop all puts back everything the Empty dropped', async () => {
+  // Purpose (FX3-15, #849): Undo on "Emptied …" puts back what that Empty moved, both things, in the container: it looks
+  // on the row the Empty answered, not one the screen picked.
+  it('Undo after Empty puts everything back in the container', async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Satchel', { id: 'line-satchel', item_data: { container: { capacityCoin: 100 } } });
     line(wren, 'Pebble', { container_line_id: 'line-satchel' });
@@ -5541,12 +5539,9 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Satchel/ }));
-    await user.click(screen.getByRole('button', { name: 'Empty…' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Empty the Satchel' }));
-    await user.click(dialog.getByRole('button', { name: 'Drop all…' }));
-    await user.click(dialog.getByRole('button', { name: 'Drop all' }));
-    expect(await screen.findByText('Emptied Satchel: 2 things dropped')).toBeTruthy();
-    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => ['Pebble', 'Flint'].includes(String(l.name)))).toHaveLength(0));
+    await user.click(screen.getByRole('button', { name: 'Empty' }));
+    expect(await screen.findByText('Emptied the Satchel: 2 things to Carried loose')).toBeTruthy();
+    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.container_line_id === 'line-satchel')).toHaveLength(0));
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() =>
       expect(world.tables.inventory_lines.filter((l) => ['Pebble', 'Flint'].includes(String(l.name))).map((l) => [l.name, l.container_line_id])).toEqual([
@@ -5556,31 +5551,17 @@ describe('the Pack tab (M4 step 4)', () => {
     );
   });
 
-  // Purpose: a container whose name starts with "The" is not called "the The …" on its Empty sheet (withThe, #50).
-  it('Empty… on "The Old Satchel" is titled "Empty The Old Satchel"', async () => {
+  // Purpose: a container whose name starts with "The" is not called "the The …" in Empty's toast (withThe, #50, #143).
+  it('Empty on "The Old Satchel" says "Emptied The Old Satchel"', async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'The Old Satchel', { id: 'line-old-satchel', item_data: { container: { capacityCoin: 100 } } });
     line(wren, 'Pebble', { container_line_id: 'line-old-satchel' });
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^The Old Satchel/ }));
-    await user.click(screen.getByRole('button', { name: 'Empty…' }));
-    const dialog = screen.getByRole('dialog', { name: /^Empty / });
-    expect(dialog.getAttribute('aria-label')).toBe('Empty The Old Satchel');
-  });
-
-  // Purpose: the Empty sheet's drop question does not say "the The …" for a container whose name starts with "The" (withThe, #143 review).
-  it('Drop all… on "The Old Satchel" asks "Drop everything in The Old Satchel?"', async () => {
-    const { wren, line } = packWorld('coin');
-    line(wren, 'The Old Satchel', { id: 'line-old-satchel', item_data: { container: { capacityCoin: 100 } } });
-    line(wren, 'Pebble', { container_line_id: 'line-old-satchel' });
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: /^The Old Satchel/ }));
-    await user.click(screen.getByRole('button', { name: 'Empty…' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Empty The Old Satchel' }));
-    await user.click(dialog.getByRole('button', { name: 'Drop all…' }));
-    expect(dialog.getByText('Drop everything in The Old Satchel?')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Move The Old Satchel and all in it to' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Empty' }));
+    expect(await screen.findByText('Emptied The Old Satchel: 1 thing to Carried loose')).toBeTruthy();
   });
 
   it('animals and vehicles sit in "Other", outside the load', async () => {
@@ -5598,7 +5579,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Torch/ }));
-    await user.click(screen.getByRole('button', { name: 'Give to…' }));
+    await user.click(screen.getByRole('button', { name: 'Give to' }));
     const give = within(await screen.findByRole('dialog', { name: 'Give Torch' }));
     await user.click(give.getByRole('button', { name: 'Less how many' }));
     await user.click(give.getByRole('radio', { name: /^Ash/ }));
@@ -5615,7 +5596,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Torch/ }));
-    await user.click(screen.getByRole('button', { name: 'Give to…' }));
+    await user.click(screen.getByRole('button', { name: 'Give to' }));
     const give = within(await screen.findByRole('dialog', { name: 'Give Torch' }));
     await user.click(give.getByRole('button', { name: 'Less how many' }));
     await user.click(give.getByRole('radio', { name: /^Ash/ }));
@@ -5637,8 +5618,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: /^Torch/ }));
     await user.click(screen.getByRole('button', { name: 'One fewer Torch' }));
     await user.click(screen.getByRole('button', { name: 'One fewer Torch' }));
-    if (!screen.queryByRole('button', { name: 'Give to…' })) await user.click(await screen.findByRole('button', { name: /^Torch/ }));
-    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    if (!screen.queryByRole('button', { name: 'Give to' })) await user.click(await screen.findByRole('button', { name: /^Torch/ }));
+    await user.click(await screen.findByRole('button', { name: 'Give to' }));
     expect(within(await screen.findByRole('dialog', { name: 'Give Torch' })).getByText('all Torch ×4')).toBeTruthy();
   });
 
@@ -5677,7 +5658,7 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(world.tables.events.filter((e) => e.type === 'inventory.move')).toHaveLength(2);
     // B19: the next time, the list starts on the last place used for that kind of item.
     await user.click(await screen.findByRole('button', { name: /^Bone whistle/ }));
-    await user.click(screen.getByRole('button', { name: 'Give to…' }));
+    await user.click(screen.getByRole('button', { name: 'Give to' }));
     const next = within(await screen.findByRole('dialog', { name: 'Give Bone whistle' }));
     expect(next.getByRole('radio', { name: /^Ash/ }).getAttribute('aria-checked')).toBe('true');
   });
@@ -5688,7 +5669,7 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Silver tooth/ }));
-    await user.click(screen.getByRole('button', { name: 'Give to…' }));
+    await user.click(screen.getByRole('button', { name: 'Give to' }));
     const give = within(await screen.findByRole('dialog', { name: 'Give Silver tooth' }));
     await user.click(give.getByRole('radio', { name: /Someone outside the party/ }));
     await user.type(give.getByLabelText('Who or what gets it'), 'Old Marsh');
@@ -5705,9 +5686,10 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     await openStash(user);
     await user.click(screen.getByRole('button', { name: /^Silver ewer/ }));
-    expect(screen.queryByRole('button', { name: 'Put in…' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^(Wear|Hold)$/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Give to…' })).toBeTruthy();
+    // No Move to there (LR-7, #1028): nothing in the stash is worn, held or put in a character's container.
+    expect(screen.queryByRole('group', { name: /^Move/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Worn|In hand)$/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Give to' })).toBeTruthy();
   });
 
   it('slot mode: the hand-worked check reads 8 slots, Laden', async () => {
@@ -6488,7 +6470,7 @@ describe('the Pack tab (M4 step 4)', () => {
 
     await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: /^Short sword/ }));
-    await user.click(screen.getByRole('button', { name: 'Give to…' }));
+    await user.click(screen.getByRole('button', { name: 'Give to' }));
     const giving = within(await screen.findByRole('dialog', { name: 'Give Short sword' }));
     await user.click(giving.getByRole('radio', { name: /^Ash/ }));
     await user.click(giving.getAllByRole('button', { name: 'Give to Ash' })[0]!);

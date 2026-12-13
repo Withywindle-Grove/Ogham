@@ -2,8 +2,8 @@
 // frames 72-B4, B5, B5b, B5c and P2, approved 2026-12-07), on Wren's Pack with `fx2item=1` (src/testing/layoutHarness.tsx),
 // at 1180 × 820, the PC and 375, light and dark. Purposes, each a plain sentence:
 //   1. 72-B4, P2: the reed sling's pop-up reads its description, Weapon and Damage, "Qualities" with each quality written
-//      out, the ammunition's count, then Cost and Weight; no raw field (Category, Slot, Blurb, Weapon tags); the rows
-//      Give to…, Put in… and Drop are as built.
+//      out, the ammunition's count, then Cost and Weight; no raw field (Category, Slot, Blurb, Weapon tags); Move to,
+//      Give to and Drop are as LR-7 builds them.
 //   2. 72-B5, B5b, B5c: the coat, the lantern and the brooch each read their kind's own lines.
 //   3. The messy case: a 45-letter spear with seven qualities, three with no words, stays inside the screen; its name
 //      wraps in the head; 999 herons and 999 coins fit.
@@ -60,8 +60,9 @@ for (const size of SIZES) {
         'Weight 15 coins',
       ]);
       await expect(sheet).not.toContainText(RAW);
-      // The rows as built.
-      for (const row of ['Give to…', 'Put in…', 'Drop']) await expect(sheet.getByRole('button', { name: new RegExp(`^${row}`) }).first()).toBeVisible();
+      // The actions as LR-7 (#1028; 85-B1) builds them: Move to, then Give to and Drop in the leaving fill.
+      await expect(sheet.getByRole('group', { name: 'Move to' })).toBeVisible();
+      for (const name of ['Give to', 'Drop']) await expect(sheet.getByRole('group', { name: 'Out of the pack' }).getByRole('button', { name })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/${weaponFrame}-item-weapon-${size.name}-${scheme}.png` });
