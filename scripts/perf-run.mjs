@@ -16,6 +16,7 @@ import { createClient } from '@supabase/supabase-js';
 import { formatReport, gate, MOVED_SCREENS, sizes, tally, tapMs } from './perf-count.mjs';
 import { activity, startApp as serveApp } from './perf-app.mjs';
 import { timeRead } from './perf-read-time.mjs';
+import { openTab } from '../tests/layout/playerTabs.ts';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
 
@@ -231,13 +232,8 @@ async function openDevices(kind, project, world) {
   return { devices, records, quiet, snapshot, close: () => browser.close() };
 }
 
-/** The ≡ that opens the drawer; on a tablet the tabs are the drawer's Sections rows (mpd-1, mpd-2; #1167). */
+/** The Menu bar's ≡: there once the campaign's screen is drawn (#1167); `openTab` opens the drawer from it. */
 const menu = (page) => page.getByRole('button', { name: 'Menu' }).first();
-/** Opens the drawer and taps the Sections row whose words start with name (a row may add what waits, "Pack, 2 new"). */
-const goTo = async (page, name) => {
-  await menu(page).click();
-  await page.getByRole('region', { name: 'Sections' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
-};
 
 /** The run in the browsers: the first open, the GM's Next turn and the Pack player's give. Returns the phases' times. */
 async function drive({ devices, quiet }, home) {
@@ -259,7 +255,7 @@ async function drive({ devices, quiet }, home) {
         await menu(page).waitFor({ timeout: 30_000 });
         await quiet('the Player tab opening', id);
         openAt[id] = Date.now();
-        await goTo(page, screen === 'pack-tab' ? 'Pack' : 'Scene');
+        await openTab(page, screen === 'pack-tab' ? 'Pack' : 'Scene');
       }
     }),
   );
