@@ -144,7 +144,10 @@ describe("the item's sheet in the Pack", () => {
   it('reads "Weapon Reed cutter", with no Part, no Replaces and no Slot row', async () => {
     const sheet = await sheetOf('Reed cutter');
     expect(fieldsOf(sheet)).toEqual(['Weapon Reed cutter']);
-    expect(sheet.textContent).not.toMatch(/Part|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook/);
+    // Its words and fields, not its buttons (Move to's "Party stash" is a place, not a Part row; LR-7).
+    const words = [...sheet.querySelectorAll('p, .item-fields')].map((p) => p.textContent).join(' ');
+    expect(words).toContain('A hooked blade');
+    expect(words).not.toMatch(/Part|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook/);
   });
 
   // Purpose: a two-word category reads the setting's word for it (67-7 C), in FX2-8's Gear line.

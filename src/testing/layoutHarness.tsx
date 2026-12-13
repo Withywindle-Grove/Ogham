@@ -3261,6 +3261,21 @@ if (new URLSearchParams(window.location.search).get('fx2item') === '1') {
   });
 }
 
+// The item's sheet and the container's sheet (LR-7, #1028; page 85, frames 85-B1 and 85-B2, approved 2026-12-10), only
+// with ?lr7=1: Wren wears a backpack holding a coil of rope, dry rations and a waterskin; an empty belt pouch, and a
+// quiver that holds only arrows; with ?lr7=messy the backpack holds a 45-letter thing and 999 rations, which fill it
+// past its most. Invented names and figures.
+const lr7 = new URLSearchParams(window.location.search).get('lr7');
+if (lr7 === '1' || lr7 === 'messy') {
+  line('line-backpack', wren, 'Backpack', { weight_coin: 20, equipped: true, item_data: { slot: 'worn', container: { capacityCoin: 400 }, description: 'Waxed canvas on a willow frame.' } });
+  line('line-rope', wren, 'Coil of rope', { weight_coin: 25, container_line_id: 'line-backpack', item_data: { description: 'Fifty feet of hemp rope, tarred at both ends.', value: { heron: 1 } } });
+  line('line-rations', wren, 'Dry rations', { weight_coin: 5, qty: lr7 === 'messy' ? 999 : 3, stack: 999, container_line_id: 'line-backpack' });
+  line('line-waterskin', wren, 'Waterskin', { weight_coin: 10, container_line_id: 'line-backpack' });
+  line('line-pouch', wren, 'Belt pouch', { weight_coin: 1, item_data: { container: { capacityCoin: 50 } } });
+  line('line-quiver', wren, 'Quiver', { weight_coin: 5, item_data: { container: { capacityCount: 24, holds: ['ammunition'] } } });
+  if (lr7 === 'messy') line('line-long-net', wren, 'Long weighted eel net of the drowned ferrymen', { weight_coin: 60, container_line_id: 'line-backpack' });
+}
+
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
 // place and ways.

@@ -50,10 +50,10 @@ for (const size of [
       // Under the item's figures, after its details (M3g2; audit fix 7): the figures are the one reader's lines since
       // FX2-8 (#749, frame 72-B4), in `.item-fields`.
       expect(await sheet.evaluate((el) => !!(el.querySelector('.item-fields')!.compareDocumentPosition(el.querySelector('.gm-line')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-      const rows = sheet.getByRole('group', { name: 'Item actions' }).getByRole('button');
-      const words = await rows.allTextContents();
+      // Give to is in the leaving fill under the rows since LR-7 (#1028; 85-B1).
+      const words = (await sheet.getByRole('button').allTextContents()).map((w) => w.trim());
       expect(words.indexOf('Reveal…')).toBeGreaterThanOrEqual(0);
-      expect(words.indexOf('Reveal…')).toBeLessThan(words.indexOf('Give to…'));
+      expect(words.indexOf('Reveal…')).toBeLessThan(words.indexOf('Give to'));
       const reveal = sheet.getByRole('button', { name: 'Reveal…' });
       expect((await reveal.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-pack-ring-${size.width}-${scheme}.png`, fullPage: true });

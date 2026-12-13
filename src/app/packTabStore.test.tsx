@@ -287,7 +287,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     await settle();
     const sent = reads();
-    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    await user.click(await screen.findByRole('button', { name: 'Give to' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
     expect(await screen.findByText('Gave Coil of reed rope to Party stash')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
@@ -309,7 +309,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     await settle();
     const sent = reads();
-    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    await user.click(await screen.findByRole('button', { name: 'Give to' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
     expect(await screen.findByText('Gave Coil of reed rope to Party stash')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
@@ -328,7 +328,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     const held = holdMove();
-    await user.click(await screen.findByRole('button', { name: 'Give to…' }));
+    await user.click(await screen.findByRole('button', { name: 'Give to' }));
     // The Party stash is the first place offered (the default).
     await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
     expect(screen.queryByRole('dialog')).toBeNull();

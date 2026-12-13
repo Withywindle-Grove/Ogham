@@ -131,8 +131,6 @@ async function openWrensPack(): Promise<User> {
   return user;
 }
 
-const actions = () => within(screen.getByRole('group', { name: 'Item actions' }));
-
 describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
   it("a cursed item's sheet is the player's, plus the GM's line and Reveal… above Give to…; a plain item shows neither", async () => {
     const user = await openWrensPack();
@@ -146,11 +144,10 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(screen.getByRole('region', { name: 'Moon ring' }).querySelector('.gm-line svg')).toBeTruthy();
     // No GM tool on the player's sheet: the hidden group sits behind Reveal….
     expect(sheet.queryByRole('group', { name: 'Hidden from players' })).toBeNull();
-    const rows = actions()
-      .getAllByRole('button')
-      .map((b) => b.textContent);
+    // Give to sits in the leaving fill under the rows (LR-7, #1028).
+    const rows = sheet.getAllByRole('button').map((b) => b.textContent);
     expect(rows.indexOf('Reveal…')).toBeGreaterThanOrEqual(0);
-    expect(rows.indexOf('Reveal…')).toBeLessThan(rows.indexOf('Give to…'));
+    expect(rows.indexOf('Reveal…')).toBeLessThan(rows.indexOf('Give to'));
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
