@@ -23,7 +23,7 @@ import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import type { characterFigures } from './fromSetting.ts';
-import { SpellSheet } from './MagicTab.tsx';
+import { SpellSheet } from './SpellSheet.tsx';
 import { spellFacts } from './spellFacts.ts';
 import './SpellLists.css';
 
