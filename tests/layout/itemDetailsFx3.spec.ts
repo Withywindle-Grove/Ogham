@@ -12,6 +12,7 @@
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -26,7 +27,7 @@ async function openSheet(page: Page, scheme: 'light' | 'dark', name: string): Pr
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto('/layout.html?as=player&fx3=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
   await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
   const sheet = page.getByRole('region', { name });

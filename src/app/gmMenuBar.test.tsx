@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+// The GM's Menu bar (#1169; rulings mpd-1, mpd-2, mpd-3, mpd-5, mpd-7), against the stand-in database. jsdom has no
+// media queries, so these screens are a tablet's. Purposes, each a plain sentence:
+//   1. The GM's bar has no tab row and no heading row; ≡'s drawer starts with Sections (Scene marked, Players, Rules,
+//      Log) and has Reference then Parties under As the GM.
+//   2. Notices names what waits for the GM, and a tap opens Players.
+//   3. The name in the bar opens "Edit the campaign"; Save shows the new name in the bar and says "Campaign saved.".
+//   4. In the GM's view of a player, the drawer's Your campaigns goes back to Your campaigns, not to Players.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetFileLinks } from '../core/files.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { findRenameTap } from '../testing/gmBar.ts';
+import { openSections } from '../testing/playerTabs.ts';
+import { Root } from './App.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+let world: FakeWorld;
+
+beforeEach(() => {
+  world = createFakeDb();
+  forgetFileLinks();
+  forgetCampaignSetting();
+  sessionStorage.clear();
+  localStorage.removeItem('grimoire.lastPlace');
+  window.history.replaceState(null, '', '/');
+});
+
+afterEach(() => cleanup());
+
+function table() {
+  const gm = world.addPerson('priya@lantern.example', 'Priya');
+  const sam = world.addPerson('sam@lantern.example', 'Sam');
+  const campaign = world.addCampaign('The Ash Barrows', gm);
+  const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+  world.addMember(campaign, sam, 'player', wren);
+  world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
+  world.signInAs(gm);
+  return { gm, campaign };
+}
+
+async function openCampaign() {
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+  await findRenameTap('The Ash Barrows');
+  return user;
+}
+
+describe("the GM's Menu bar", () => {
+  it('1. has no tab row or heading row; the drawer starts with Sections, then Reference and Parties as the GM', async () => {
+    table();
+    const user = await openCampaign();
+    expect(screen.queryByRole('navigation', { name: 'Campaign sections' })).toBeNull();
+    expect(document.querySelector('.campaign-heading')).toBeNull();
+    const sections = await openSections(user);
+    expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Scene', 'Players, 1 waiting', 'Rules', 'Log']);
+    expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
+    const drawer = within(screen.getAllByRole('dialog').at(-1)!);
+    expect(within(drawer.getByRole('region', { name: 'As the GM' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Reference', 'Parties']);
+  });
+
+  it('2. Notices names what waits and opens Players', async () => {
+    table();
+    const user = await openCampaign();
+    await user.click(screen.getByRole('button', { name: 'Notices, 1 waiting' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+  });
+
+  it('3. the name in the bar renames the campaign', async () => {
+    const { campaign } = table();
+    const user = await openCampaign();
+    await user.click(await findRenameTap('The Ash Barrows'));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit the campaign' }));
+    await user.clear(dialog.getByLabelText('Campaign name'));
+    await user.type(dialog.getByLabelText('Campaign name'), 'The Reedmouth Delve');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await findRenameTap('The Reedmouth Delve')).toBeTruthy();
+    expect(await screen.findByText('Campaign saved.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit the campaign' })).toBeNull());
+    expect(world.tables.campaigns.find((c) => c.id === campaign)?.name).toBe('The Reedmouth Delve');
+  });
+
+  it("4. in the GM's view of a player, the drawer's Your campaigns goes to Your campaigns", async () => {
+    table();
+    const user = await openCampaign();
+    await user.click(screen.getByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
+    await screen.findByRole('button', { name: '‹ Players' });
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Your campaigns' }));
+    expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
+  });
+});

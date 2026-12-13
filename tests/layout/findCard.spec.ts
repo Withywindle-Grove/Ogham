@@ -25,6 +25,7 @@
 //  13. The GM takes back a card's one thing: the card keeps "From your GM, just now." under its head (FD11b B, fix 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -36,7 +37,7 @@ async function openPack(page: Page, finds: string, theme: 'light' | 'dark' = 'li
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(`/layout.html?as=player&coin=1&finds=${finds}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
   await page.evaluate(() => document.fonts.ready);
 }

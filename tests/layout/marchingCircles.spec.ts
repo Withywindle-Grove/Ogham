@@ -13,6 +13,7 @@
 // It also keeps a picture of the card at each size (test-results/layout-screens), for the as-built pictures.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page) {
@@ -26,7 +27,7 @@ async function openPlayerScene(page: Page, more = '') {
   await page.goto(`/layout.html?as=player&placePage=spot&session=running&party=five${more}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   // A player lands on their own character; the marching order lives on Scene.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  await openTab(page, 'Scene');
   await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toBeVisible();
 }
 
@@ -152,8 +153,14 @@ for (const size of [
         expect(lines[0]!.x).toBeGreaterThanOrEqual(mark.right - 0.5);
         expect(mark.y).toBeLessThan(lines[0]!.bottom);
         expect(mark.bottom).toBeGreaterThan(lines[0]!.y);
-        // A later line runs under the mark (the whole width), not in a column beside it.
-        expect(Math.min(...lines.slice(1).map((l) => l.x))).toBeLessThan(mark.right);
+        // A later line runs under the mark (the whole width), not in a column beside it. Centred lines that are all
+        // short can start right of the mark (the GM's 1024 px Scene since #1169 gave the page the rail's width): there a
+        // middle line is centred on the whole status, not on the room beside the mark.
+        const centred = await status.evaluate((el) => getComputedStyle(el).textAlign === 'center');
+        if (centred && lines.length > 2) {
+          const middle = (box.x + box.right) / 2;
+          for (const l of lines.slice(1, -1)) expect(Math.abs((l.x + l.right) / 2 - middle)).toBeLessThanOrEqual(1);
+        } else expect(Math.min(...lines.slice(1).map((l) => l.x))).toBeLessThan(mark.right);
         // The count ends the text: after the last line's words, or on a line of its own under them (never beside the
         // block, halfway down).
         const last = lines[lines.length - 1]!;

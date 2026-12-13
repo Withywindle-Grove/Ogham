@@ -26,7 +26,7 @@
 // To add a row: name it, say what it opens before the hide (`before`), what changes while hidden (`hidden`) and the
 // words that show the change landed (`shows`). The Scene, Pack and Magic tabs follow in later tickets: each is one
 // more `keptTabTable(<tab>, <tab to go away to>, <rows>)` call at the end.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -36,6 +36,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN } from '../testing/layoutP1Character.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { currentTab, openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -111,7 +112,6 @@ afterEach(() => {
 type User = ReturnType<typeof userEvent.setup>;
 /** Long enough for the store's ticks to settle and read (TICK_SETTLE), twice over. */
 const settle = () => act(async () => new Promise((done) => setTimeout(done, TICK_SETTLE * 2)));
-const tabButton = (name: RegExp) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name });
 const actor = () => world.tables.actors.find((a) => a.id === brannoch)!;
 
 /** The words a person sees under `root`, in reading order: none from a hidden part, none from a toast. */
@@ -154,8 +154,9 @@ async function open(tab: RegExp): Promise<User> {
   await screen.findByRole('region', { name: 'Vitals' });
   await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
   await settle();
-  if (tabButton(tab).getAttribute('aria-current') !== 'page') {
-    await user.click(tabButton(tab));
+  // An upright tablet has the Menu bar (#1168): the tabs are the drawer's Sections rows.
+  if (!tab.test(await currentTab(user))) {
+    await openTab(user, tab);
     await settle();
   }
   return user;
@@ -215,11 +216,11 @@ function keptTabTable(tab: RegExp, away: RegExp, rows: Row[]) {
         row.setUp?.();
         const user = await open(tab);
         await row.before?.(user);
-        await user.click(tabButton(away));
+        await openTab(user, away);
         await settle();
         await row.hidden();
         await settle();
-        await user.click(tabButton(tab));
+        await openTab(user, tab);
         // Back on the tab, wait for the change to land, so a slow machine is not read too soon.
         if (!row.fails) {
           await waitFor(() => {
@@ -292,8 +293,9 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
     name: 'the tablet turns from upright to landscape',
     hidden: () => turnTo(LANDSCAPE),
     // Failed before #1187: the hidden Player tab kept its upright slots, and letting them go on its return took the
-    // notices box and the whole right column (Scores to Languages) with them.
-    shows: ['No notices', 'Scores'],
+    // notices box and the whole right column (Scores to Languages) with them. (A tablet has no notices box since the
+    // Menu bar, mpd-3, #1168: the Armour class tile stands for the left column's slots.)
+    shows: ['Armour class', 'Scores'],
   },
   {
     name: 'a sheet change is answered, then the tablet turns from upright to landscape',
@@ -306,7 +308,7 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
     },
     // The turn lets the hidden tab's draw go (#1187), and the answer is told once, as row 2 tells it: not twice, once
     // at the turn and again on the return (the speed batch review of #1187, finding 1).
-    shows: ['20', 'No notices', 'Scores'],
+    shows: ['20', 'Armour class', 'Scores'],
     toastOnReturn: { why: 'as row 2: a tab change on main told the answer, once; a cold app does not', words: () => answerWords },
   },
   {
@@ -316,12 +318,12 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
       await settle();
     },
     hidden: async () => undefined,
-    shows: ['No notices'],
+    shows: ['Armour class'],
   },
   {
     name: 'the tablet turns from landscape to upright',
     setUp: () => screenWindow.turn(LANDSCAPE),
     hidden: () => turnTo(UPRIGHT),
-    shows: ['No notices'],
+    shows: ['Armour class'],
   },
 ]);

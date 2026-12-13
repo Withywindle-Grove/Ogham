@@ -254,13 +254,17 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
  * The store's read function for the players' Scene (a StoreReader of src/core/campaignStore.ts, which a module may not
  * import, hard rule 6): as the reader, nobody named. Its refusal (⚑ 6) is 'refused'; an error is no answer (null).
  */
-export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{ value: PlayersScene; tick: number } | 'refused' | null> {
+export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{ value: PlayersScene; tick: number; kept: unknown } | 'refused' | null> {
   const { data, error } = await db.rpc('scene_for_players', { campaign: campaignId });
   if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
   const answer = data as Record<string, unknown>;
   if (answer.refused === true) return 'refused';
-  return { value: playersSceneOf(answer, campaignId), tick: Number(answer.tick ?? 0) };
+  // The device copy keeps the answer as sent (DC2, #886): the value holds functions, which IndexedDB can't keep.
+  return { value: playersSceneOf(answer, campaignId), tick: Number(answer.tick ?? 0), kept: answer };
 }
+/** The players' Scene again from the device copy's answer (DC2, #886). */
+readSceneForPlayers.fromKept = (kept: unknown, campaignId: string): PlayersScene | null =>
+  kept && typeof kept === 'object' && !Array.isArray(kept) ? playersSceneOf(kept as Record<string, unknown>, campaignId) : null;
 
 /** The scene's places with their pictures, read outside the store (pa-9). Pure. */
 export function withPictures(places: ReadonlyMap<number, ScenePlace>, pictures: ReadonlyMap<number, string>): Map<number, ScenePlace> {

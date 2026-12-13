@@ -20,6 +20,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const TABLET = { width: 1180, height: 820 };
@@ -43,7 +44,7 @@ async function tapsFromNow(page: Page, mode: 'hold' | 'refuse' | 'stale' | 'shor
 }
 
 async function toPack(page: Page) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
 }
 

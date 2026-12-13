@@ -10,12 +10,13 @@
 //   2. A read asked in the same moment as an equal one takes its answer; one asked a moment later reads afresh, and
 //      another key or another connection reads on its own.
 // Invented names only.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { readOnceThisMoment } from './Statuses.tsx';
@@ -125,7 +126,7 @@ describe("the GM's Scene reads each status table once per reload", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+    await openTab(user, 'Scene');
     await screen.findByRole('heading', { name: 'No session yet' });
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);

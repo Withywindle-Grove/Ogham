@@ -681,6 +681,9 @@ describe('the creation review (cr-18)', () => {
       ['Keep going', false],
       ['Start over', false],
     ]);
+    // la-4 (79-4 G2; #1121): the pair is one button group inside the foot's own box, in the same order.
+    const group = sheet.getByRole('button', { name: 'Keep going' }).closest('.dialog__actions > .button-group');
+    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Keep going', 'Start over']);
     await user.click(sheet.getByRole('button', { name: 'Keep going' }));
     expect(tams()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Start over' }));
