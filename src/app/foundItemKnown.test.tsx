@@ -224,7 +224,7 @@ describe('ST2: the find’s log line (purpose 5)', () => {
 });
 
 describe('ST2: a moved line that made nothing known (purpose 8, PR 1208)', () => {
-  it.fails('on a moved one-off thing, a player’s device keeps its kept rules and reads no rules again', async () => {
+  it('on a moved one-off thing, a player’s device keeps its kept rules and reads no rules again', async () => {
     const kept = loadCampaignSetting(world.db, sam, campaign);
     await kept;
     const reads = rulesReads.length;

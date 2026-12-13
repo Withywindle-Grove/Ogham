@@ -187,10 +187,7 @@ export async function loadSeenRev(db: Db, campaignId: string): Promise<number | 
  * longer does. A campaign with no row yet is at 0 for both. Null when it couldn't be read.
  */
 export async function loadRulesStamps(db: Db, campaignId: string): Promise<{ seenRev: number; knownRev: number } | null> {
-  // The generated types gain `known_rev` only after `npm run db:types` on the database that holds
-  // 20261213010000_st2_1199_known_items_read.sql: until then the read is typed by hand (#1199; remove with the regeneration).
-  const read = db.from('campaign_rules_revs').select('seen_rev, known_rev' as 'seen_rev').eq('campaign_id', campaignId).maybeSingle();
-  const { data, error } = (await read) as { data: { seen_rev?: number; known_rev?: number } | null; error: unknown };
+  const { data, error } = await db.from('campaign_rules_revs').select('seen_rev, known_rev').eq('campaign_id', campaignId).maybeSingle();
   if (error) return null;
   return { seenRev: data?.seen_rev ?? 0, knownRev: data?.known_rev ?? 0 };
 }

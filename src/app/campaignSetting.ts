@@ -20,6 +20,8 @@ const kept = new Map<string, Promise<CampaignSetting | null>>();
  * None for a copy served offline.
  */
 const stamps = new WeakMap<Promise<CampaignSetting | null>, string>();
+/** The two stamps each kept setting was read under (ST2, #1199): what `checkKnownItems` compares, in one small read. */
+const revsOf = new WeakMap<Promise<CampaignSetting | null>, { seenRev: number; knownRev: number }>();
 const stampOf = (packs: readonly CampaignPack[], seenRev: number, knownRev: number, settings: unknown) => JSON.stringify([packs, seenRev, knownRev, settings ?? null]);
 
 /** The campaign's packs and every entry this person may read, as the database gives them. */
@@ -221,7 +223,10 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
     // Read with the rows (SB-2); asked for here only when the rows came without them.
     const calendarRows = needsCalendarRows(rows.packs, rows.entries) ? (rows.calendarRows ?? (await loadCalendarRows(db, campaignId))) : [];
     if (!calendarRows) return null;
-    if (rows.seenRev !== undefined) stamps.set(loading, stampOf(rows.packs, rows.seenRev, rows.knownRev ?? 0, settings));
+    if (rows.seenRev !== undefined) {
+      stamps.set(loading, stampOf(rows.packs, rows.seenRev, rows.knownRev ?? 0, settings));
+      revsOf.set(loading, { seenRev: rows.seenRev, knownRev: rows.knownRev ?? 0 });
+    }
     // Replaced meanwhile (a forget, then a newer read): this read's settings are from before the change, and the newer
     // read stores its own (review of PR 906, finding 7).
     if (kept.get(key) === loading) void storeCampaignExtras(userId, campaignId, { settings: settings ?? null, calendarRows });
@@ -256,9 +261,28 @@ export async function checkCampaignSetting(db: Db, userId: string, campaignId: s
 }
 
 /**
+ * A line that may have made an item known arrived (`mayMakeItemKnown`; ST2, #1199): the kept rules are forgotten only
+ * when the campaign's stamps moved since they were read, checked with one small read. A line moved makes nothing known
+ * when its item already was, and a full read of the rules on every move cost each player's device two or three
+ * requests (PR 1208, CI on 6f7d0bc3). No kept rules: nothing to check. A copy served offline, or a check that gets no
+ * answer, is forgotten. Answers whether it was forgotten.
+ */
+export async function checkKnownItems(db: Db, userId: string, campaignId: string): Promise<boolean> {
+  const known = kept.get(`${userId}:${campaignId}`);
+  if (!known) return false;
+  const held = revsOf.get(known);
+  const revs = held ? await loadRulesStamps(db, campaignId).catch(() => null) : null;
+  // Read again meanwhile (a forget, a change of the rules): the new read is as fresh as this check.
+  if (kept.get(`${userId}:${campaignId}`) !== known) return false;
+  if (held && revs && revs.seenRev === held.seenRev && revs.knownRev === held.knownRev) return false;
+  forgetCampaignSetting(campaignId);
+  return true;
+}
+
+/**
  * May this line of the log have made an item known to the party (ST2, #1199)? `known_items` has no log line of its
- * own, and a find no longer moves the seen stamp, so a player's device reads its rules again on the lines that can
- * add a known item, as the database's own triggers do (…_m4b_known_items.sql: `learn_item`, `learn_items_on_approval`):
+ * own, and a find no longer moves the seen stamp, so a player's device checks its rules' stamps on the lines that can
+ * add a known item (`checkKnownItems`), as the database's own triggers do (…_m4b_known_items.sql: `learn_item`, `learn_items_on_approval`):
  * an inventory line of a setting-rules item made, a line moved (its holder or place changed), or a character approved.
  * Never on a tick, nor on any other line.
  */
