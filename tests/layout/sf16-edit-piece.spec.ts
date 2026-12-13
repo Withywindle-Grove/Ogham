@@ -24,7 +24,7 @@ async function openCard(page: Page, scheme: 'light' | 'dark') {
   await page.goto('/layout.html?as=gm&placePage=wreck&session=running&sf8=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
-  // The Bronze ring opens once the setting is read: Give… stands where its arrow stood (fxl-1).
+  // The Bronze ring opens once the setting is read: Give stands where its arrow stood (fxl-1).
   await expect(page.getByRole('button', { name: 'Bronze ring: give its things' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

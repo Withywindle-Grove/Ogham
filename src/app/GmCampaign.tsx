@@ -282,10 +282,10 @@ export function GmCampaign({
                     Edit
                   </MenuItem>
                   <MenuItem icon="open-palm" onClick={() => setRowAct({ id: character.id, act: 'give' })}>
-                    Give to a player…
+                    Give to a player
                   </MenuItem>
                   <MenuItem icon="cancel" onClick={() => setRowAct({ id: character.id, act: 'remove' })}>
-                    Remove…
+                    Remove
                   </MenuItem>
                 </MenuItems>
               </MoreMenu>
@@ -1077,7 +1077,7 @@ function ShareInvite({ campaign, code }: { campaign: OpenCampaign; code: string 
         </button>
         {canShare() && (
           <button type="button" className="button-secondary" onClick={() => void shareLink(`Join ${campaign.name}`, link)}>
-            Share…
+            Share
           </button>
         )}
       </div>

@@ -172,7 +172,7 @@ try {
       const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
       if ((await unpicked.count()) > 0) {
         await unpicked.click();
-        await gm.getByRole('button', { name: /^Other…/ }).click();
+        await gm.getByRole('button', { name: /^Other: / }).click();
         await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
         await gm.getByRole('button', { name: 'Set place' }).click();
       }
@@ -199,7 +199,7 @@ try {
       await goTo(packer, 'Pack');
       await quiet('back to Pack', 'pack-1');
       await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-      await packer.getByRole('button', { name: 'Give to…' }).click();
+      await packer.getByRole('button', { name: 'Give to', exact: true }).click();
       const dialog = packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` });
       const target = dialog.getByRole('button', { name: /^Give to / }).first();
       await target.waitFor();

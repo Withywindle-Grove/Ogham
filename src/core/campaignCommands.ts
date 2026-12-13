@@ -179,7 +179,7 @@ export const setActiveCharacter = defineCommand({
     ),
 });
 
-const NO_COMPANY_NAME = 'Give the company a name.';
+const NO_COMPANY_NAME = 'Give the party a name.';
 
 export const createCompany = defineCommand({
   name: 'company.create',
@@ -208,8 +208,8 @@ export const deleteCompany = defineCommand({
   // Only while no character is in it, archived ones included (the database checks this too).
   run: async (db, _user, input) => {
     const members = await db.from('actors').select('id').eq('company_id', input.companyId).limit(1);
-    if (members.error) return failed<{ id: string }>("Couldn't check who is in this company. Try again.");
-    if (members.data.length > 0) return failed<{ id: string }>('Move its characters out of this company first.');
+    if (members.error) return failed<{ id: string }>("Couldn't check who is in this party. Try again.");
+    if (members.data.length > 0) return failed<{ id: string }>('Move its characters out of this party first.');
     return fromWrite(await db.from('companies').delete().eq('id', input.companyId).select('id'));
   },
 });

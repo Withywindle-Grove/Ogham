@@ -28,10 +28,10 @@ import { Stepper } from '../ui/parts.tsx';
 /** What a company is (A14, text ruled 2026-10-26): the Companies rule's ⓘ. */
 export function CompaniesAbout({ onClose }: { onClose: () => void }) {
   return (
-    <Dialog label="Companies" onClose={onClose}>
+    <Dialog label="Parties" onClose={onClose}>
       <p className="reading">
-        A company is the party's shared charter: how treasure is split and how votes go. You can play without one; the GM turns companies on in Rules
-        for this campaign.
+        A party has a shared charter: how treasure is split and how votes go. You can play without one; the GM turns parties on in
+        Rules for this campaign.
       </p>
       <div className="dialog__actions">
         <button type="button" className="button-primary" onClick={onClose}>
@@ -127,7 +127,7 @@ export function appRuleGroups(
       name: 'Table and players',
       // A14 (ruled 2026-10-25; text ruled 2026-10-26): what a company is, one tap away.
       rules: [
-        yesNo('companies', 'Companies', companiesOn(settings), true, { onInfo: onAboutCompanies }),
+        yesNo('companies', 'Parties', companiesOn(settings), true, { onInfo: onAboutCompanies }),
         // M5 step 8 (docs/04 playersReorderMarching, playersSeeHp; ruled 2026-10-25, M5-6): both Yes by default. "Show
         // each other's HP" (renamed 2026-10-30) only decides what the overview shows; keeping HP from players is M6's.
         yesNo('playersReorderMarching', 'Players can reorder marching order', playersReorderOf(settings), true),

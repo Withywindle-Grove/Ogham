@@ -152,7 +152,7 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
         <span className="label">Search places by name or map number</span>
         <input id={field} className="field__input place-pick__field" aria-label="Search places by name or map number" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
       </label>
-      {offline && <Note tone="info">You're offline. Recently visited places and Other… still work; a pack's list needs a connection the first time.</Note>}
+      {offline && <Note tone="info">You're offline. Recently visited places and Other still work; a pack's list needs a connection the first time.</Note>}
       {q ? (
         <>
           {results.length + arrivals.length > 0 ? <p className="auth__meta place-pick__count">{placesCount(results.length + arrivals.length)}</p> : places !== null && <p className="auth__meta place-pick__count">{`No place called “${q}” in your packs.`}</p>}
@@ -160,7 +160,7 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
             <PlaceRow key={`arrive:${area.packId}:${area.entryId}`} words={arriveWords(arrival)} label={arriveLabel(area, arrival)} extra={<span className="auth__meta place-pick__source">{area.name}</span>} onPick={() => onPick({ kind: 'pack', place: arrival })} />
           ))}
           {results.map((p) => rowOf(p, <span className="auth__meta place-pick__source">{p.packName}</span>))}
-          {otherRow(`Other… use “${q}” as a new place`)}
+          {otherRow(`Other: use “${q}” as a new place`)}
         </>
       ) : (
         <>
@@ -204,7 +204,7 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
               );
             })}
           </section>
-          {otherRow('Other… a place that isn’t listed')}
+          {otherRow('Other: a place that isn’t listed')}
         </>
       )}
     </div>
@@ -486,7 +486,7 @@ export function LocationsPickerBody({
         ) : (
           <>
             <p className="depart-pick__found">{`No place matches “${q}”.`}</p>
-            {otherButton(`Other… use “${q}” as a new place`)}
+            {otherButton(`Other: use “${q}” as a new place`)}
           </>
         )
       ) : (
@@ -517,7 +517,7 @@ export function LocationsPickerBody({
               ))}
             </section>
           )}
-          {otherButton('Other… a place that isn’t listed')}
+          {otherButton('Other: a place that isn’t listed')}
         </>
       )}
     </div>

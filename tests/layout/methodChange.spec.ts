@@ -1,6 +1,6 @@
 // The exploration method at a crossing and by hand (EB7, ticket #804; page 69 of december, frames 69-18 A and E and
 // 69-19 B and D, approved 2026-12-07), in a real browser on the layout page: Move on's step into an Area played
-// another way (`?moveOn=way-crossing`, an Area with a long name), and "Exploration method…" in the band's ⋯ over the
+// another way (`?moveOn=way-crossing`, an Area with a long name), and "Exploration method" in the band's ⋯ over the
 // invented quay's expedition (`?town=downtime&methods=5`: five ways, one with a long name). What it checks, in plain words:
 //   1. 69-18 A, 69-19 B: the step's "Changes" line stands under "Then", its words inside the pop-up (a long Area's name
 //      wraps), centred on a tablet and a sheet from the foot on a phone.
@@ -54,7 +54,7 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose 2 (69-18 E, 69-19 D): "Exploration method…" opens the switch; 44 px, 8 apart; a pick acts at once.
+      // Purpose 2 (69-18 E, 69-19 D): "Exploration method" opens the switch; 44 px, 8 apart; a pick acts at once.
       test('the method by hand', async ({ page }) => {
         test.setTimeout(90_000);
         await page.goto('/layout.html?as=gm&town=downtime&places=isle&methods=5');
@@ -62,7 +62,7 @@ for (const size of SIZES) {
         await page.getByRole('button', { name: 'Depart' }).click();
         await departStart(page);
         await page.getByRole('button', { name: 'Time options' }).click();
-        await page.getByRole('button', { name: /^Exploration method…/ }).click();
+        await page.getByRole('button', { name: /^Exploration method/ }).click();
         const pop = page.getByRole('dialog', { name: /Exploration method$/ });
         await expect(pop).toBeVisible();
         await settled(pop);

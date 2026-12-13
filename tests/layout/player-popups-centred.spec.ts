@@ -7,7 +7,7 @@
 //   3. A pop-up that holds little is 440 px wide; one with a long line is 720 px and its lines wrap; one in between is
 //      as wide as its longest line; none is under 440 or over 720, but Hit points, which is no wider than its content
 //      (under 440) and centred; Max hit points too.
-//   4. A pop-up's width does not change when a row in it is tapped (a trait's use, a thing At hand's Give to…, an
+//   4. A pop-up's width does not change when a row in it is tapped (a trait's use, a thing At hand's Give to, an
 //      ability opened from the Abilities list); Notes opens at 720 px, empty, and keeps that width
 //      when a long note is added (the scope check of 2026-11-20, Francis: "B").
 //   5. At 1024 × 768 and on a tablet held upright (820 × 1180) a pop-up is centred and keeps the screen's margins.
@@ -117,7 +117,7 @@ test.describe('on a tablet held sideways (1180 × 820)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // The weapon in hand, a thing At hand: Give to… opened over it and closed again leaves it as wide as it was.
+    // The weapon in hand, a thing At hand: Give to opened over it and closed again leaves it as wide as it was.
     await page.getByRole('button', { name: /^Reed spear/ }).first().click();
     const spear = page.getByRole('dialog', { name: 'Reed spear' });
     const spearBefore = await expectCentred(spear, 'a thing At hand');
@@ -126,7 +126,7 @@ test.describe('on a tablet held sideways (1180 × 820)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(1);
     const spearAfter = await boxOf(spear);
-    expect(spearAfter.width, 'a thing At hand, Give to… tapped').toBeCloseTo(spearBefore.width, 0);
+    expect(spearAfter.width, 'a thing At hand, Give to tapped').toBeCloseTo(spearBefore.width, 0);
     expect(spearAfter.left).toBeCloseTo(spearBefore.left, 0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
