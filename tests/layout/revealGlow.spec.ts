@@ -69,6 +69,24 @@ const glowEnds = (page: Page) =>
 const glowFinished = (page: Page) =>
   card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined));
 
+/**
+ * Stops the page's timers 50 ms ahead of its clock. Reading the clock and pausing it are two round trips, and the page's
+ * clock moves between them (at least every 100 ms), so a pause aimed at a time already gone is refused ("Cannot
+ * fast-forward to the past"): it reads the clock again and tries again. A small jump, so none of the app's own timers
+ * (the 1 s "Catching up…") fire early.
+ */
+async function pauseClockNow(page: Page) {
+  for (let attempt = 1; ; attempt++) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(now + 50);
+      return;
+    } catch (error) {
+      if (attempt >= 5 || !String(error).includes('past')) throw error;
+    }
+  }
+}
+
 const HEIGHT = { 1180: 820, 1024: 1366, 375: 812 } as const;
 
 for (const width of [1180, 1024, 375] as const) {
@@ -86,7 +104,7 @@ for (const width of [1180, 1024, 375] as const) {
         // browser's animation clock, which this does not stop.
         await page.clock.install();
         await openScene(page, 'arrive');
-        await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1);
+        await pauseClockNow(page);
         await expect(card(page)).toHaveCount(0);
         expect(await page.evaluate(() => (window as unknown as { __revealArrives: () => Promise<boolean> }).__revealArrives())).toBe(true);
         // The page's timers step 20 ms at a time until the card lands, far short of the class's 1 s.

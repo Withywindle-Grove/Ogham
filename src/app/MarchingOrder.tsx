@@ -152,18 +152,19 @@ export function MarchingOrder({
   // A move shown at once (DC8; page 71's states): the order's "waiting" tag after a second, and its fade when it went
   // back (review S1).
   const marchTap = useTapState(onStore ? db : null, campaign.id, [marchingKey(group)]);
-  /** After this device's own change, and on Try again: read again at once (the store's read too, on the store). */
   // The GM's own Scene (beside the full time strip, which reads his Scene's slice: ST3a, #1200): the status book reads
   // from the same slice as the strip's (ST3c, #1203), so both books read the statuses' truths (KG-5) in the same moment
   // and share one request. The store is shared: this asks for no read of its own.
   const gmOnStore = !onStore && player === undefined;
   const fromGm = useGmScene(db, gmOnStore ? user.id : null, campaign.id);
   const gmPlace = gmOnStore ? (fromGm.value?.place ?? null) : null;
-  const gmRetry = fromGm.retry;
+  /**
+   * After this device's own change, and on Try again: read again at once (the store's read too, on the store). On the
+   * GM's own Scene the slice is not read from here: his Scene reads it after any command of this device (onOwnWrite).
+   */
   const reread = () => {
     setVersion((v) => v + 1);
     if (onStore) storeRetry();
-    if (gmOnStore) gmRetry();
   };
   const ownKey = onStore ? 0 : logVersion + version;
   const statusStored = onStore ? storeTime : gmOnStore ? (gmPlace?.time ? { ...gmPlace.time, secrets: gmPlace.statusSecrets } : null) : undefined;
