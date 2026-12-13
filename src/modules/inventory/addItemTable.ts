@@ -182,3 +182,35 @@ export function addPlaces(
   const madeFor = containers.find((p) => !p.full && p.line !== undefined && holdsOf(p.line) !== null);
   return { places, first: madeFor ?? worn ?? carried };
 }
+
+/** A pack on the packs sheet (85-G3): its id, its name and how many items in play it gives. */
+export interface PackChoice {
+  packId: string;
+  name: string;
+  count: number;
+}
+
+/**
+ * The packs sheet's rows (85-G3; Add item and Equipment lists read it): each attached pack that has items in play, in
+ * the table's pack order (the setting first, the homebrew last), with how many items it has.
+ */
+export function packChoices(items: readonly ResolvedEntry[], packs: readonly (AddItemPack & { name: string })[]): PackChoice[] {
+  const rank = packRank(packs);
+  const counts = new Map<string, number>();
+  for (const e of entriesInPlay(items)) counts.set(e.packId, (counts.get(e.packId) ?? 0) + 1);
+  return packs
+    .filter((p) => (counts.get(p.packId) ?? 0) > 0)
+    .sort((a, b) => (rank.get(a.packId) ?? 0) - (rank.get(b.packId) ?? 0))
+    .map((p) => ({ packId: p.packId, name: p.name, count: counts.get(p.packId) ?? 0 }));
+}
+
+/**
+ * What the packs button names (pt-31): "All packs" with every pack ticked (or no choice yet), one pack its own name,
+ * else how many. The screen adds the ▾.
+ */
+export function packsWords(ticked: ReadonlySet<string> | null, choices: readonly PackChoice[]): string {
+  if (ticked === null || choices.every((c) => ticked.has(c.packId))) return 'All packs';
+  const shown = choices.filter((c) => ticked.has(c.packId));
+  if (shown.length === 0) return 'No packs';
+  return shown.length === 1 ? shown[0]!.name : `${shown.length} packs`;
+}

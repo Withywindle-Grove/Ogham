@@ -708,10 +708,10 @@ describe('the Pack tab’s dress on a landscape tablet (K29’s review, finding 
     const load = shownLoad();
     expect(pack.contains(load)).toBe(false);
     dressed(load);
-    // Add item opens in the side column.
+    // Add item opens as a sheet over the page (85-C1, LR-8), in the book's type; the summary stays beside the pack.
     await user.click(within(pack).getByRole('button', { name: /^Add item/ }));
-    await waitFor(() => expect(shownLoad()).toBeNull());
-    dressed(screen.getByRole('searchbox'));
+    expect((await screen.findByRole('dialog', { name: 'Add item' })).closest('.book-type')).not.toBeNull();
+    expect(shownLoad()).not.toBeNull();
     // The stash's screen: the taker's room in the side column, and a stack's Take sheet.
     cleanup();
     const again = await openPack();
@@ -737,18 +737,6 @@ describe('a name ending in s takes the mark alone (Home Two audit of #50, findin
     await user.click(within(sheet()).getByRole('button', { name: 'Spend…' }));
     const back = within(sheet()).getByRole('button', { name: /^‹ / });
     expect(back.textContent).toBe('‹ Lantern Wardens’ coin');
-  });
-
-  // Purpose: a character whose name ends in s gets the mark alone on the Add item sheet's button.
-  it('reads "Add to Lantern Wardens’ pack" on the Add item sheet', async () => {
-    await coinWorld();
-    world.tables.actors.find((a) => a.id === wren)!.name = 'Lantern Wardens';
-    const user = await openPack('Lantern Wardens');
-    await user.click(screen.getByRole('button', { name: 'Add item' }));
-    await user.type(await screen.findByLabelText('Search items'), 'Reed whistle');
-    await user.click(screen.getByRole('button', { name: /^Not listed\?/ }));
-    const add = await screen.findByRole('button', { name: /^Add to / });
-    expect(add.textContent).toBe('Add to Lantern Wardens’ pack');
   });
 
   // Purpose: a character whose name ends in s gets the mark alone on the Party stash's way back to the pack.

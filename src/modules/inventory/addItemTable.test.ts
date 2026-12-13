@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from './inventory.ts';
 import type { ResolvedEntry } from '../library/stack.ts';
-import { addItemRows, addItemTypes, addPlaces, type AddItemPack } from './addItemTable.ts';
+import { addItemRows, addItemTypes, addPlaces, packChoices, packsWords, type AddItemPack } from './addItemTable.ts';
 
 const packs: AddItemPack[] = [
   { packId: 'pack-homebrew', shortName: 'Homebrew', priority: 1, kind: 'homebrew' },
@@ -144,6 +144,31 @@ describe('Add item’s table', () => {
       { id: 'gear', name: 'Gear' },
       { id: 'reed-craft', name: 'Reed craft' },
     ]);
+  });
+});
+
+describe('the packs sheet (85-G3)', () => {
+  // Purpose: the sheet lists each pack that has items in play, the lowest pack first and the homebrew last, with how
+  // many items it has; an item an option switches off is not counted, and a pack with none is left out.
+  it('lists the packs with items, in pack order, with their counts', () => {
+    const named = packs.map((p) => ({ ...p, name: `${p.shortName} pack` }));
+    const more = [...named, { packId: 'pack-empty', shortName: 'Empty', name: 'Empty pack', priority: 3, kind: 'supplement' }];
+    expect(packChoices(items, more)).toEqual([
+      { packId: 'pack-setting', name: 'Setting pack', count: 3 },
+      { packId: 'pack-zine', name: 'Zine pack', count: 1 },
+      { packId: 'pack-homebrew', name: 'Homebrew pack', count: 1 },
+    ]);
+  });
+
+  // Purpose: the button names what is shown (pt-31): every pack ticked, or none chosen, is "All packs"; fewer is
+  // the count, one pack its own name.
+  it('names what the button shows', () => {
+    const choices = packChoices(items, packs.map((p) => ({ ...p, name: `${p.shortName} pack` })));
+    expect(packsWords(null, choices)).toBe('All packs');
+    expect(packsWords(new Set(['pack-setting', 'pack-zine', 'pack-homebrew']), choices)).toBe('All packs');
+    expect(packsWords(new Set(['pack-setting', 'pack-zine']), choices)).toBe('2 packs');
+    expect(packsWords(new Set(['pack-zine']), choices)).toBe('Zine pack');
+    expect(packsWords(new Set(), choices)).toBe('No packs');
   });
 });
 

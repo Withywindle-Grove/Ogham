@@ -728,6 +728,7 @@
 /* The foot: the count, then Add item, the screen's one accent button. */
 .pack__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -1383,4 +1384,75 @@
     padding-inline-start: calc(var(--space-4) + var(--space-2));
     padding-block-end: var(--space-2);
   }
+}
+
+/* Add item on the Pack tab (85-C1, 85-P2; LR-8): the search with "All packs ▾" at its right end (pt-44), the type
+   group, then the book table. On a phone the table's rows stack (BookTable's stacked variant): the name with its pack
+   and "You have N" under it, the weight and the + at the right; the Cost, Pack and You have columns go. */
+.add-item__search-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin-block-end: var(--space-3);
+}
+
+.add-item__query {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.equipment-filters__packs {
+  flex: none;
+}
+
+.equipment-filters__types {
+  margin-block-end: var(--space-3);
+}
+
+.add-item__item {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.add-item__phone {
+  display: none;
+}
+
+.add-item__choose {
+  min-inline-size: var(--tap);
+}
+
+/* The foot (85-C1): the place button and "Not here? Make an item…" at the left, the accent at the right. */
+.add-item__foot > .add-item__make {
+  margin-inline-end: auto;
+}
+
+@container (max-width: 34em) {
+  .add-item__table thead {
+    display: none;
+  }
+
+  .add-item__table tr {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .add-item__table :is(th, td):first-child {
+    grid-column: auto;
+  }
+
+  .add-item__table .add-item__wide,
+  .add-item__table .add-item__words {
+    display: none;
+  }
+
+  .add-item__table .add-item__phone {
+    display: block;
+  }
+}
+
+/* The foot's Make an item… (85-A1) sits beside Add item at the right, the count at the left. */
+.pack__make {
+  margin-inline-start: auto;
 }
