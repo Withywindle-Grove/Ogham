@@ -31,6 +31,14 @@
   --selected-edge: #6e2a1f; /* the Accent */
   --button-fill: #eee8dc; /* an ordinary button's own fill: Linen (la-2), and button-like controls (la-3) */
   --button-press: #e1d9c9; /* the same, pressed */
+  /* The leaving fill (K1 Rose, pt-39; page 85, 85-K): Give, Use and Drop, which take a thing out of the pack */
+  --leaving-fill: #f4dcd3;
+  --leaving-edge: #b0705e;
+  /* J2, the track (pt-38; page 85, 85-J): a choice's tinted track, the chosen one raised out of it */
+  --track: var(--tint);
+  --track-edge: var(--tint);
+  --track-chosen: var(--popup);
+  --track-chosen-text: var(--accent);
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
   --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
@@ -173,6 +181,8 @@
   /* Shadows: buttons a soft one; pop-ups the only deeper one */
   --shadow-button: 0 1px 2px rgb(0 0 0 / 18%);
   --shadow-popup: 0 8px 32px rgb(0 0 0 / 25%);
+  /* J2's chosen button, raised out of its track (pt-38; page 85, 85-J) */
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 25%);
 
   /* Something to act on (plan m5b-sheet-revised PR 2, mockup gm/01-rail-attention A2): a tab's icon in the lit-light
      glow, its halo breathing from rest to peak and back; under reduced motion a still halo. */
@@ -209,6 +219,15 @@
     --selected-edge: #c9875a; /* Copper */
     --button-fill: #3f3423; /* an ordinary button's own fill: Vellum (la-1), and button-like controls (la-3) */
     --button-press: #504129; /* the same, pressed */
+    /* The leaving fill (K1 Rose, pt-39) */
+    --leaving-fill: #43302b;
+    --leaving-edge: #9a6253;
+    /* J2, the track (pt-38): the pop-up with a rule edge; the chosen face the rule colour, its words the stronger
+       accent (the accent is 4.17:1 there, under 4.5 for 16 px words) */
+    --track: var(--popup);
+    --track-edge: var(--rule);
+    --track-chosen: var(--rule);
+    --track-chosen-text: var(--accent-4);
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--muted);
     --book-band: #36312a;
@@ -274,6 +293,15 @@
   --selected-edge: #c9875a; /* Copper */
   --button-fill: #3f3423; /* an ordinary button's own fill: Vellum (la-1), and button-like controls (la-3) */
   --button-press: #504129; /* the same, pressed */
+  /* The leaving fill (K1 Rose, pt-39) */
+  --leaving-fill: #43302b;
+  --leaving-edge: #9a6253;
+  /* J2, the track (pt-38): the pop-up with a rule edge; the chosen face the rule colour, its words the stronger
+     accent (the accent is 4.17:1 there, under 4.5 for 16 px words) */
+  --track: var(--popup);
+  --track-edge: var(--rule);
+  --track-chosen: var(--rule);
+  --track-chosen-text: var(--accent-4);
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--muted);
   --book-band: #36312a;
