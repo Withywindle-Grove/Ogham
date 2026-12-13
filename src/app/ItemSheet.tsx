@@ -148,6 +148,11 @@ interface ItemSheetProps {
   atHand?: { top: ReactNode; describe: boolean } | null;
   /** The gallery's picture: the sheet drawn in the page, not over it. */
   preview?: boolean;
+  /**
+   * A container's things drawn as the Pack tab's rows (LR-7b, #1263; 85-B2): the pin star, the weight and the ›, a tap
+   * opening the thing's own sheet. Left out (the gallery, the stash), they stay plain rows with their weight.
+   */
+  insideRows?: (inside: InventoryLine[]) => ReactNode;
   /** ✕, Escape or a tap outside closes the sheet. */
   onClose: () => void;
   /** At hand (M5 gate C3): the weapon's figure, and its parts for the breakdown its row on the sheet opens (sq-4). */
@@ -229,6 +234,7 @@ export function ItemSheet(props: ItemSheetProps) {
     gmFacts = [],
     categorySingular = '',
     rulesSets = [],
+    insideRows,
   } = props;
   const id = useId();
   const inBook = useContext(BookTypeScope);
@@ -557,18 +563,24 @@ export function ItemSheet(props: ItemSheetProps) {
           </div>
         )}
         {inside.length > 0 && (
-          // Its things as rows (85-B2), each with its weight.
+          // Its things as rows (85-B2), each with its weight; on the Pack tab, the tab's own rows (LR-7b).
           <div className="pack__inside">
             <span className="label">{`In it, ${inside.length === 1 ? '1 thing' : `${inside.length} things`}`}</span>
-            <RowList label={`In it, ${inside.length === 1 ? '1 thing' : `${inside.length} things`}`}>
-              {inside.map((thing) => (
-                <ListRow
-                  key={thing.id}
-                  title={`${shownName(thing.name)}${stackable(thing) && thing.qty > 1 ? ` ×${thing.qty}` : ''}`}
-                  value={rowWeight(thing, mode, rules, lines).weight}
-                />
-              ))}
-            </RowList>
+            {insideRows ? (
+              <div role="group" aria-label={`In it, ${inside.length === 1 ? '1 thing' : `${inside.length} things`}`}>
+                {insideRows(inside)}
+              </div>
+            ) : (
+              <RowList label={`In it, ${inside.length === 1 ? '1 thing' : `${inside.length} things`}`}>
+                {inside.map((thing) => (
+                  <ListRow
+                    key={thing.id}
+                    title={`${shownName(thing.name)}${stackable(thing) && thing.qty > 1 ? ` ×${thing.qty}` : ''}`}
+                    value={rowWeight(thing, mode, rules, lines).weight}
+                  />
+                ))}
+              </RowList>
+            )}
           </div>
         )}
         {/* The GM's line under the item's figures, after its details (M3g2; audit fix 7, 2026-11-24). */}

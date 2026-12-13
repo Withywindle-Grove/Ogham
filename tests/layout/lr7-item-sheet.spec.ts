@@ -8,6 +8,8 @@
 //   3. A tap on a container that cannot take the thing opens a pop-up saying why.
 //   4. The messy case: a 45-letter thing and 999 rations in the backpack (past its most) keep the sheet inside a 375 px
 //      phone; an empty belt pouch's sheet has no Empty and no "In it".
+//   6. LR-7b (#1263): the backpack's things are the tab's rows (pin star, ›); a tap on one opens its own sheet over the
+//      backpack's, and closing it comes back to the backpack's sheet.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Each run saves a picture of the frame it builds into layout-screens, for the side-by-side.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -29,8 +31,11 @@ async function openItem(page: Page, name: string, size: (typeof SIZES)[number], 
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
-  await page.getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
-  const sheet = page.getByRole('region', { name, exact: true });
+  // A container's box on the Pack tab (LR-6) has its name as the fold and a › that opens its sheet: tap the ›.
+  const opener = page.getByRole('button', { name: `Open ${name}`, exact: true });
+  await (await opener.count() ? opener.first() : page.getByRole('button', { name: new RegExp(`^${name}`) }).first()).click();
+  // The sheet, not the box (a section of the same name on the tab).
+  const sheet = page.getByRole('dialog').getByRole('region', { name, exact: true });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return sheet;
@@ -77,7 +82,12 @@ for (const size of SIZES) {
       const sheet = await openItem(page, 'Backpack', size, scheme);
       await expect(sheet).toContainText('Holds 50 of 400 coins’ weight, weighs 20 empty');
       await expect(sheet.locator('.load-bar')).toBeVisible();
-      await expect(sheet.getByRole('group', { name: 'In it, 3 things' }).locator('.list-row')).toHaveCount(3);
+      // Its things are the tab's own rows (LR-7b, #1263): each with its pin star and its ›.
+      const inIt = sheet.getByRole('group', { name: 'In it, 3 things' });
+      await expect(inIt.locator('.pack__item')).toHaveCount(3);
+      await expect(inIt.locator('.pack__pin')).toHaveCount(3);
+      await expect(inIt.locator('.pack__chevron')).toHaveCount(3);
+      await targetsOk(inIt);
       const move = sheet.getByRole('group', { name: 'Move the Backpack and all in it to' });
       expect(await words(move)).toEqual(['Worn', 'Party stash']);
       const leaving = sheet.getByRole('group', { name: 'Out of the pack' });
@@ -87,6 +97,24 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/85-B2-container-sheet-${size.name}-${scheme}.png` });
+    });
+  }
+
+  for (const scheme of SCHEMES) {
+    test(`85-B2: a thing in the backpack opens its own sheet, and closing it comes back (${size.name}, ${scheme})`, async ({ page }) => {
+      const sheet = await openItem(page, 'Backpack', size, scheme);
+      await sheet.getByRole('group', { name: 'In it, 3 things' }).getByRole('button', { name: /^Waterskin/ }).click();
+      const skin = page.getByRole('dialog', { name: 'Waterskin', exact: true });
+      await expect(skin).toBeVisible();
+      // The backpack's sheet stays open under it.
+      await expect(page.getByRole('dialog', { name: 'Backpack', exact: true })).toBeAttached();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/85-B2-thing-from-container-${size.name}-${scheme}.png` });
+      await skin.getByRole('button', { name: 'Close' }).click();
+      await expect(skin).toHaveCount(0);
+      await expect(page.getByRole('dialog').getByRole('region', { name: 'Backpack', exact: true })).toBeVisible();
     });
   }
 
@@ -110,8 +138,8 @@ for (const size of SIZES) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.screenshot({ path: `test-results/layout-screens/85-B2-container-sheet-messy-${size.name}-light.png` });
     await page.getByRole('button', { name: 'Close' }).click();
-    await page.getByRole('button', { name: /^Belt pouch/ }).first().click();
-    const pouch = page.getByRole('region', { name: 'Belt pouch', exact: true });
+    await page.getByRole('button', { name: 'Open Belt pouch', exact: true }).click();
+    const pouch = page.getByRole('dialog').getByRole('region', { name: 'Belt pouch', exact: true });
     await expect(pouch).toContainText('Holds 0 of 50 coins’ weight, weighs 1 empty');
     await expect(pouch.getByRole('button', { name: 'Empty' })).toHaveCount(0);
     await expect(pouch.getByRole('group', { name: /^In it/ })).toHaveCount(0);

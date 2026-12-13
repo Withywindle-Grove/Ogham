@@ -97,7 +97,10 @@ export function ItemRow({
   modeView = null,
   ruleDamage = null,
   lightFacts = [],
+  insideRows,
 }: {
+  /** A container's sheet: its things drawn as the Pack tab's rows (LR-7b, #1263; ItemSheet's `insideRows`). */
+  insideRows?: ((inside: InventoryLine[]) => ReactNode) | undefined;
   /**
    * The Player tab's At hand pop-up (tfh-3; page M2, frame M2n): a burning light's facts for its pop-up ("Light", "Lit,
    * 4 turns left"; "Refills", "3 left"), from the character's light; empty for anything not burning.
@@ -433,6 +436,7 @@ export function ItemRow({
           offReason={offReason}
           onNote={onNote}
           atHand={popupTop}
+          insideRows={insideRows}
         />
   );
   // Use a charge's button on this row (the lit light's row carries its own, `LitLightUse`).
