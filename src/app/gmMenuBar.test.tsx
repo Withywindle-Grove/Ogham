@@ -6,6 +6,7 @@
 //   2. Notices names what waits for the GM, and a tap opens Players.
 //   3. The name in the bar opens "Edit the campaign"; Save shows the new name in the bar and says "Campaign saved.".
 //   4. In the GM's view of a player, the drawer's Your campaigns goes back to Your campaigns, not to Players.
+//   5. With nothing waiting, Notices opens "Nothing waits for you." and the GM stays on Scene; ✕ closes it (#1257).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,13 +35,14 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-function table() {
+/** The GM's table: Sam plays Wren, and (unless `pending` is false) Hollis waits for the GM's approval. */
+function table({ pending = true } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
   world.addMember(campaign, sam, 'player', wren);
-  world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
+  if (pending) world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
   world.signInAs(gm);
   return { gm, campaign };
 }
@@ -96,5 +98,20 @@ describe("the GM's Menu bar", () => {
     await user.click(await screen.findByRole('button', { name: 'Menu' }));
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Your campaigns' }));
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
+  });
+
+  it('5. with nothing waiting, Notices says "Nothing waits for you." and the GM stays on Scene', async () => {
+    table({ pending: false });
+    const user = await openCampaign();
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    const popUp = await screen.findByRole('dialog', { name: 'Nothing waits for you.' });
+    // Title alone: no why, and not the "To read" variant's Got it.
+    expect(within(popUp).queryByRole('button', { name: 'Got it' })).toBeNull();
+    expect(popUp.querySelector('.blocked-sheet__why')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull();
+    await user.click(within(popUp).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull());
+    const sections = await openSections(user);
+    expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
   });
 });

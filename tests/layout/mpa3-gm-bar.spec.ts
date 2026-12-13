@@ -14,6 +14,8 @@
 //   7. A section starts the Player screen's gap under the bar, and Players and Rules start where Scene does.
 //   8. With no expedition, the GM's Players on a phone keeps the 8 px empty slot under its top row, as on main.
 //   9. With no expedition, the GM's stash (a sub screen) keeps the 8 px empty slot under its top row, as on main.
+//  10. With nothing waiting, Notices opens "Nothing waits for you." as a centred pop-up, the GM stays on Scene, and ✕
+//      closes it, focus back on Notices (#1257; frame 89-D7, approved 2026-12-13).
 //   Each with the shared checks. Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -163,6 +165,37 @@ for (const width of [820, 1180]) {
       await page.screenshot({ path: `test-results/layout-screens/mpa3-long-name-${width}.png` });
     });
   });
+}
+
+for (const size of SIZES.filter((s) => s.width === 820 || s.width === 1180)) {
+  for (const scheme of SCHEMES) {
+    test.describe(`nothing waits for the GM, ${size.name} ${size.width}×${size.height}, ${scheme}`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
+
+      test('10. Notices with nothing waiting opens "Nothing waits for you." and the GM stays on Scene (89-D7)', async ({ page }) => {
+        // The Reedmouth Delve has no character, invite or request waiting for the GM.
+        await page.goto('/layout.html?as=gm');
+        await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
+        await expect(bar(page)).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const notices = bar(page).getByRole('button', { name: 'Notices', exact: true });
+        await notices.click();
+        const popUp = page.getByRole('dialog', { name: 'Nothing waits for you.' });
+        await expect(popUp).toBeVisible();
+        await expect(popUp.getByRole('button', { name: 'Got it' })).toHaveCount(0);
+        const box = (await popUp.boundingBox())!;
+        expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThanOrEqual(2);
+        await expect(page.getByRole('heading', { name: 'Players and characters' })).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/mpa3-notices-empty-${size.width}-${scheme}.png` });
+        await popUp.getByRole('button', { name: 'Close' }).click();
+        await expect(popUp).toHaveCount(0);
+        await expect(notices).toBeFocused();
+        await expect(page.getByRole('heading', { name: 'Players and characters' })).toHaveCount(0);
+      });
+    });
+  }
 }
 
 test.describe('a retired campaign (1180×820)', () => {
