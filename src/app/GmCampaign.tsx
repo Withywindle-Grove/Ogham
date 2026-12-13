@@ -225,6 +225,12 @@ export function GmCampaign({
     toAnswer: waitingList.requests,
     toPick: waitingList.bases,
   };
+  // Notices with nothing waiting (#1257; frame 89-D7) says so, but only once the players read has landed: while it loads
+  // or after it failed, the count is unknown and Notices opens Players, with its "Opening…" or "Couldn't load" (review
+  // of PR 1262). Something arriving puts the pop-up away for good, so it never comes back unasked (delta review 1).
+  const gmWaitingTotal = waitingTotal(gmWaiting);
+  const knownNothingWaits = Array.isArray(players) && gmWaitingTotal === 0;
+  if (nothingWaits && !knownNothingWaits) setNothingWaits(false);
   const archived = Array.isArray(players)
     ? players.flatMap((player) => player.characters.filter((c) => c.archived).map((character) => ({ player, character })))
     : [];
@@ -505,10 +511,7 @@ export function GmCampaign({
   // waits in its words), then Notices, counting what waits for the GM and opening Players, then a retired campaign's
   // mark; the campaign's name in the middle, its sigil before it, the tap that renames it; Messages at the right. The
   // drawer's Log and Reference are the Menu bar's own (MenuBarStart). With nothing waiting, Notices opens "Nothing waits
-  // for you." instead (#1257; frame 89-D7), but only once the players read has landed: while it loads or after it
-  // failed, the count is unknown and Notices opens Players, with its "Opening…" or "Couldn't load" (review of PR 1262).
-  const gmWaitingTotal = waitingTotal(gmWaiting);
-  const knownNothingWaits = Array.isArray(players) && gmWaitingTotal === 0;
+  // for you." instead (#1257; `knownNothingWaits` above).
   const top = bar ? (
     <TopRow
       onBack={onBack}

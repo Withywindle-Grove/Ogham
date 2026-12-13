@@ -9,13 +9,15 @@
 //   5. With nothing waiting, Notices opens "Nothing waits for you." and the GM stays on Scene; ✕ closes it (#1257).
 //   6. When the players can't be read, the count is unknown: Notices opens Players, which says it couldn't load them
 //      (review of PR 1262, Important 1).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+//   7. Something arriving behind the pop-up closes it, and once the count is back to 0 it does not come back unasked
+//      (delta review 1 of PR 1262, nit 1).
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { findRenameTap } from '../testing/gmBar.ts';
-import { openSections } from '../testing/playerTabs.ts';
+import { openSections, openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -46,7 +48,7 @@ function table({ pending = true } = {}) {
   world.addMember(campaign, sam, 'player', wren);
   if (pending) world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
   world.signInAs(gm);
-  return { gm, campaign };
+  return { gm, sam, campaign };
 }
 
 async function openCampaign() {
@@ -105,6 +107,7 @@ describe("the GM's Menu bar", () => {
   it('5. with nothing waiting, Notices says "Nothing waits for you." and the GM stays on Scene', async () => {
     table({ pending: false });
     const user = await openCampaign();
+    await playersRead(user);
     await user.click(screen.getByRole('button', { name: 'Notices' }));
     const popUp = await screen.findByRole('dialog', { name: 'Nothing waits for you.' });
     // Title alone: no why, and not the "To read" variant's Got it.
@@ -130,4 +133,30 @@ describe("the GM's Menu bar", () => {
     expect(await screen.findByText(/^Couldn't load the players and invites\./)).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
+
+  it('7. something arriving closes the pop-up, and it does not come back when the count is 0 again', async () => {
+    const { campaign, sam } = table({ pending: false });
+    const user = await openCampaign();
+    await playersRead(user);
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    await screen.findByRole('dialog', { name: 'Nothing waits for you.' });
+    // A character arrives for approval; the GM's device reads again (here, coming back to the screen).
+    const hollis = world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await screen.findByRole('button', { name: 'Notices, 1 waiting' });
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+    // Approved elsewhere: the count is back to 0, and the pop-up stays shut.
+    world.tables.actors.find((a) => a.id === hollis)!.approval = 'approved';
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await screen.findByRole('button', { name: 'Notices' });
+    expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+  });
 });
+
+/** Waits for the players read to land: Players shows Wren's row, then the GM goes back to Scene. */
+async function playersRead(user: ReturnType<typeof userEvent.setup>) {
+  await openTab(user, /^Players/);
+  await screen.findByRole('button', { name: 'View Wren’s sheet' });
+  await openTab(user, 'Scene');
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull());
+}

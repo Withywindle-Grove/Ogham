@@ -178,6 +178,16 @@ for (const size of SIZES.filter((s) => s.width === 820 || s.width === 1180)) {
         await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
         await expect(bar(page)).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
+        // The players read lands first (Players says it has none), then back to Scene: until it lands, Notices opens
+        // Players (review of PR 1262, Important 1; delta review 1, nit 5).
+        const sections = drawerOf(page).getByRole('region', { name: 'Sections' });
+        await bar(page).getByRole('button', { name: 'Menu' }).click();
+        await sections.getByRole('button', { name: /^Players/ }).click();
+        await expect(page.getByText('No players yet. Invite someone to get started.')).toBeVisible();
+        await bar(page).getByRole('button', { name: 'Menu' }).click();
+        await sections.getByRole('button', { name: 'Scene' }).click();
+        await expect(drawerOf(page)).toBeHidden();
+        await expect(page.getByRole('heading', { name: 'Players and characters' })).toHaveCount(0);
         const notices = bar(page).getByRole('button', { name: 'Notices', exact: true });
         await notices.click();
         const popUp = page.getByRole('dialog', { name: 'Nothing waits for you.' });
