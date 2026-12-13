@@ -1,0 +1,15 @@
+/* The item's sheet and the container's sheet (LR-7, #1028; page 85, frames 85-B1 and 85-B2, approved 2026-12-10): the
+   container's Holds line over its fill bar, its things, Move to's label over the J2 group, and the leaving fill's row.
+   The groups are the shared ButtonGroup's; only the spacing between the sheet's parts is set here. */
+.pack__holds,
+.pack__inside,
+.pack__move-to {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pack__move-to,
+.pack__leaving {
+  margin-top: var(--space-2);
+}

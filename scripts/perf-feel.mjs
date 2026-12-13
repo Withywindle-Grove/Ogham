@@ -199,7 +199,8 @@ try {
       await goTo(packer, 'Pack');
       await quiet('back to Pack', 'pack-1');
       await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-      await packer.getByRole('button', { name: 'Give to…' }).click();
+      // The item's sheet says "Give to" since LR-7 (#1028); the At hand pop-up keeps "Give to…".
+      await packer.getByRole('button', { name: /^Give to…?$/ }).click();
       const dialog = packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` });
       const target = dialog.getByRole('button', { name: /^Give to / }).first();
       await target.waitFor();
