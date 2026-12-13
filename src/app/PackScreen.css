@@ -211,6 +211,11 @@
   .pack__row--two-buttons > .pack__row-main {
     flex-basis: 100%;
   }
+
+  /* With the Pack tab's pin star at its start (LR-6), the words take the rest of the first line beside it. */
+  .pack__row--two-buttons:has(> .pack__pin) > .pack__row-main {
+    flex-basis: calc(100% - var(--tap) - var(--gap));
+  }
 }
 
 .pack__row-main {
@@ -615,8 +620,13 @@
   grid-area: list;
 }
 
-/* Beside the Player screen, the load sits in the right-hand column (moved there by the screen). */
-.player__aside > .pack__summary {
+/* Beside the Player screen, the load sits in the right-hand column (moved there by the screen). The column runs the
+   list's height, so the tiles stay in view while the list scrolls (85-A1, critique 1; LR-6). */
+.player__aside:has(.pack-tiles) {
+  align-self: stretch;
+}
+
+.player__aside .pack__summary {
   position: sticky;
   top: calc(var(--top-row-h, 0px) + var(--pad));
 }
@@ -1102,4 +1112,275 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The Pack tab rebuilt (LR-6, #1027; page 85, 85-A1, 85-A2, 85-P1). */
+
+/* The column heads (F-021): Name at the left, Weight at the right over the rows' weights; the chosen one in the accent
+   with its arrow; a rule under them. Each head is a 44 px target. */
+.pack-sort {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-inline-start: var(--tap);
+  border-bottom: var(--line-hair) solid var(--ink);
+}
+
+.pack-sort__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.pack-sort__button--on {
+  color: var(--accent);
+}
+
+.pack-sort__button.pack-sort__head--weight {
+  padding-inline-end: var(--space-6);
+}
+
+/* The pin star at the start of every row (pt-6): muted when not pinned, the accent when pinned. */
+.pack__pin {
+  color: var(--muted);
+}
+
+.pack__pin[aria-pressed='true'] {
+  background: none;
+  color: var(--accent);
+}
+
+/* The quiver's kind in use (pt-29): a small edged tag after the name, not a target. */
+.pack__in-use {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-2);
+  border: var(--line-hair) solid var(--accent);
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.pack__fire {
+  flex: none;
+  min-height: var(--tap);
+}
+
+/* A container's box (pt-13): a tinted card, its head the fold with its name, "Holds 63 of 400" over the fill bar,
+   and › to its sheet; its things inside, indented, or the one line when folded. */
+.pack-box {
+  padding: 0 var(--space-2) var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.pack-box--tiny {
+  background: none;
+  padding: 0;
+}
+
+.pack-box__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--tap) + var(--space-2));
+}
+
+.pack-box__fold {
+  display: inline-flex;
+  inline-size: 100%;
+  font: inherit;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pack-box__mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink);
+}
+
+.pack-box__mark--open {
+  transform: rotate(90deg);
+}
+
+.pack-box__name {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+  overflow-wrap: anywhere;
+}
+
+.pack-box--tiny .pack-box__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  font-size: var(--text-14);
+  letter-spacing: var(--tracking-label);
+  color: var(--muted);
+}
+
+.pack-box__room {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-inline-size: calc(var(--space-8) * 2);
+}
+
+.pack-box__room .auth__meta {
+  white-space: nowrap;
+}
+
+.pack-box__open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pack-box__summary {
+  margin: 0;
+  padding-inline-start: calc(var(--space-4) + var(--space-2));
+}
+
+.pack-box .pack__rows {
+  padding-inline-start: var(--space-2);
+}
+
+/* The tiles (la-9; 85-A1): each value in the heading type at 24 px. */
+.pack-tiles .tile__figure {
+  font-size: var(--text-24);
+}
+
+.pack-tiles__load-button,
+.pack-tiles__waiting-button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--space-3);
+  border: none;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pack-tiles__label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pack-tiles__load-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.pack-tiles__band--over {
+  color: var(--warning);
+}
+
+.pack-tiles__heavy {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pack-tiles__heavy-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  border-bottom: var(--line-hair) solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pack-tiles__heavy-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pack-tiles__heavy-weight {
+  flex: none;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.pack-tiles__with-button {
+  position: relative;
+}
+
+.pack-tiles__button {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+/* The phone (85-P1): load across, purse and stash side by side; the heaviest are left to the tablet's column. */
+@media (max-width: 599px) {
+  .tile-grid.pack-tiles > .pack-tiles__heaviest {
+    display: none;
+  }
+
+  /* A box's "Holds … of …" and its bar take their own line under the name, so a two-word name keeps one line. */
+  .pack-box__head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .pack-box__room {
+    order: 3;
+    flex-basis: 100%;
+    padding-inline-start: calc(var(--space-4) + var(--space-2));
+    padding-block-end: var(--space-2);
+  }
 }

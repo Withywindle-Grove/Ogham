@@ -80,7 +80,7 @@ for (const size of SIZES) {
         await openTab(page, 'Pack');
         await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
         await expect(page.getByText('Opening…')).toHaveCount(0);
-        const coin = page.getByRole('button', { name: /^Coin: 12 crowns, 30 herons/ });
+        const coin = page.getByRole('button', { name: /^Purse: 12 crowns, 30 herons/ });
         await expect(coin).toBeVisible();
         const first = await page.locator('.player__pane').boundingBox();
         await readsFromNow(page, 'hold');
@@ -93,7 +93,7 @@ for (const size of SIZES) {
           await expect(page.locator('.top-row__title')).toHaveCount(0);
           expect((await page.locator('.player__pane').boundingBox())?.y).toBe(first?.y);
         }
-        // What it held last time stays, the coin line with it, at full strength and tappable.
+        // What it held last time stays, the Purse tile with it, at full strength and tappable.
         await expect(coin).toBeVisible();
         await expect(coin).toBeEnabled();
         await checked(page, `71-${tablet ? 'C1-catching-up-tablet' : 'P3-catching-up-375'}-${scheme}`);

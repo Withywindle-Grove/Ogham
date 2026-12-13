@@ -1,0 +1,107 @@
+// The Pack tab rebuilt (LR-6, #1027; spec 10a; page 85, frames 85-A1, 85-A2 and 85-P1, approved 2026-12-10, pt-53,
+// pt-54), on Wren's Pack with ?lr7=1 (a worn backpack with things in it, a belt pouch, a quiver; the stash). In a real
+// browser at 1180 × 820 and 375 px, light and dark. Purposes, in plain words:
+//   1. 85-A1, 85-P1: the head of the list (Name, Weight), the groups, a box per container with "Holds X of Y" and its
+//      bar, and the tiles (Load and movement first; on a tablet in the right column, on a phone above the list): no
+//      sideways scrolling, every target at least 44 px, readable text, no serious accessibility problem.
+//   2. 85-A2: Weight tapped, the list heaviest first inside each group, the head pressed; the same checks, dark.
+//   3. On a tablet the tiles stay in view while the list scrolls.
+//   4. A 45-letter name and 999 rations (?lr7=messy) and an empty pack (?p1=packless) break nothing at either width.
+// Each run saves a picture of the frame into layout-screens, for the side-by-side with the mockup.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
+
+const SIZES = [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'phone', width: 375, height: 812 },
+] as const;
+const SCHEMES = ['light', 'dark'] as const;
+
+async function openPack(page: Page, flags = '&lr7=1', campaign = /The Drowned Marches/) {
+  await page.goto(`/layout.html?as=player&stash=1${flags}`);
+  await page.getByRole('button', { name: campaign }).click();
+  await openTab(page, 'Pack');
+  await expect(page.getByRole('group', { name: 'Pack at a glance' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+/** The rows' names in a group, in the order drawn. */
+const rowNames = (page: Page, group: string) => page.getByRole('region', { name: group }).locator('.pack__name').allInnerTexts();
+
+for (const scheme of SCHEMES) {
+  test.describe(`the Pack tab (${scheme})`, () => {
+    test.use({ colorScheme: scheme });
+
+    for (const size of SIZES) {
+      const frame = size.name === 'phone' ? '85-P1' : scheme === 'dark' ? '85-A2' : '85-A1';
+
+      test(`${frame}: the list's head, the groups, the boxes and the tiles (${size.width} px, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openPack(page);
+        const sortBy = page.getByRole('group', { name: 'Sort by' });
+        if (frame === '85-A2') {
+          await sortBy.getByRole('button', { name: /^Weight/ }).click();
+          await expect(sortBy.getByRole('button', { name: 'Weight, heaviest first' })).toHaveAttribute('aria-pressed', 'true');
+          const names = await rowNames(page, 'Backpack');
+          expect(names[0]).toMatch(/^Coil of rope/);
+        } else {
+          await expect(sortBy.getByRole('button', { name: 'Name, A to Z' })).toHaveAttribute('aria-pressed', 'true');
+        }
+        const box = page.getByRole('region', { name: 'Backpack' });
+        await expect(box.locator('.pack-box__room')).toHaveText(/^Holds \d+ of 400$/);
+        await expect(box.locator('.load-bar')).toBeVisible();
+        expect((await box.getByRole('button', { name: 'Open Backpack' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect((await page.getByRole('button', { name: /^Pin Coil of rope$/ }).boundingBox())!.width).toBeGreaterThanOrEqual(44);
+        // The tiles: Load first; on a phone above the list, on a tablet to its right.
+        const tiles = (await page.getByRole('group', { name: 'Pack at a glance' }).boundingBox())!;
+        const list = (await page.locator('.pack__list').boundingBox())!;
+        if (size.name === 'phone') expect(tiles.y + tiles.height).toBeLessThanOrEqual(list.y + 1);
+        else expect(tiles.x).toBeGreaterThanOrEqual(list.x + list.width);
+        await expect(page.locator('.pack-tiles > .tile').first()).toHaveClass(/pack-tiles__load/);
+        await page.screenshot({ path: `test-results/layout-screens/${frame}-pack-tab-${size.width}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await noSidewaysScroll(page)).toBe(true);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      test(`a 45-letter name, 999 rations and an empty pack break nothing (${size.width} px, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openPack(page, '&lr7=messy');
+        await expect(page.getByRole('button', { name: /^Long weighted eel net of the drowned ferrymen/ })).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Backpack' }).getByText('×999')).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/lr6-pack-tab-messy-${size.width}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await noSidewaysScroll(page)).toBe(true);
+
+        await page.goto('/layout.html?as=player&p1=packless');
+        await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+        await openTab(page, 'Pack');
+        await expect(page.getByText('Nothing carried yet. Add what you take on the road.')).toBeVisible();
+        await expect(page.getByRole('group', { name: 'Sort by' })).toHaveCount(0);
+        await page.screenshot({ path: `test-results/layout-screens/lr6-pack-tab-empty-${size.width}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await noSidewaysScroll(page)).toBe(true);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+    }
+
+    test(`on a tablet the tiles stay in view while the list scrolls (${scheme})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1180, height: 600 });
+      await openPack(page, '&lr7=messy');
+      const tiles = page.getByRole('group', { name: 'Pack at a glance' });
+      const before = (await tiles.boundingBox())!;
+      await page.getByRole('button', { name: 'Add item' }).scrollIntoViewIfNeeded();
+      const add = (await page.getByRole('button', { name: 'Add item' }).boundingBox())!;
+      const after = (await tiles.boundingBox())!;
+      // The list moved (its foot came into view) and the tiles did not leave the screen.
+      expect(add.y + add.height).toBeLessThanOrEqual(600);
+      expect(after.y).toBeGreaterThanOrEqual(0);
+      expect(after.y).toBeLessThanOrEqual(before.y + 1);
+      expect(after.y + Math.min(after.height, 120)).toBeLessThanOrEqual(600);
+    });
+  });
+}

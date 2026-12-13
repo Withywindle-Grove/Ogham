@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // The coin line and the coin's sheets on the Pack tab (K9, K10; December step 6, piece c; pu-1 to pu-6, pu-8; mockup
 // pack/07 PC1 to PC5, approved 2026-11-13). Invented coins and names only (hard rule 2). Purposes:
-//   1. The coin line sits under the load and above the lists: the amounts in the setting's own coin names, in its
-//      order, a coin at none left out, and no line under it.
+//   1. The coin sits on the Purse tile, after the load and above the lists (LR-6, 85-A1; it was the coin line): the
+//      amounts in the setting's own coin names, in its order, a coin at none left out; its Purse button names them.
 //   2. With nothing in the purse the line reads "No coin" and still opens the sheet.
 //   3. The coin's sheet is "Wren's coin": every coin the setting names (a 0 shown as 0), then Spend… and Give to…,
 //      with no sentence under them.
@@ -144,26 +144,30 @@ async function openPack(name = 'Wren'): Promise<User> {
   return user;
 }
 
-const coinRow = () => screen.findByRole('button', { name: /^Coin: / });
+/** The Purse tile's button (LR-6, 85-A1, which replaced the coin line): named "Purse: <the coin's words>"; it opens the coin's sheet. */
+const coinRow = () => screen.findByRole('button', { name: /^Purse: / });
+/** The coin's words as the Purse tile says them: its button's name without "Purse: " and its tags. */
+const coinWords = async () => (await coinRow()).getAttribute('aria-label')!.replace(/^Purse: /, '').replace(/(, new)?(, waiting)?$/, '');
+/** The Purse tile's figure (the first coin), its fade's span first. */
+const coinFigure = async () => (await coinRow()).closest('.tile')!.querySelector('.tile__figure')!;
 const purseOf = (actorId: string) => world.tables.purses.find((p) => p.actor_id === actorId)!.coins as Record<string, number>;
 const sheet = () => screen.getByRole('dialog');
 
-describe('the coin line (K9)', () => {
-  it('sits under the load and above the lists, in the setting’s coin names and order, a coin at none left out, no line under it', async () => {
+describe('the coin on its Purse tile (K9; LR-6, 85-A1)', () => {
+  it('sits on the Purse tile after the load and above the lists, in the setting’s coin names and order, a coin at none left out', async () => {
     await coinWorld({ wren: { bit: 4, crown: 12 } });
     await openPack();
     const line = await coinRow();
-    expect(line.textContent).toBe('12 crowns, 4 bits');
-    expect(line.getAttribute('aria-label')).toBe('Coin: 12 crowns, 4 bits');
+    expect(line.getAttribute('aria-label')).toBe('Purse: 12 crowns, 4 bits');
+    const tile = line.closest('.tile')!;
+    expect(tile.querySelector('.tile__label')!.textContent).toBe('Purse');
+    expect(tile.querySelector('.tile__figure')!.textContent).toBe('12 crowns');
+    expect(tile.querySelector('.tile__line')!.textContent).toBe('4 bits');
     const pack = screen.getByRole('region', { name: 'Wren’s pack' });
-    const load = pack.querySelector('.pack__load')!;
+    const load = pack.querySelector('.pack-tiles__load')!;
     const firstGroup = pack.querySelector('.pack__list')!;
     expect(load.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Nothing under it: the next thing after the line is not a sentence about coin.
-    // (The line sits straight in the load's column since K29 put the whole tab in the book's type: next comes the stash's row.)
-    const next = line.nextElementSibling;
-    expect(next === null || next.classList.contains('pack__stash-row')).toBe(true);
     // In the book's type, as creation is.
     expect(line.closest('.book-type')).toBeTruthy();
   });
@@ -172,7 +176,7 @@ describe('the coin line (K9)', () => {
     await coinWorld();
     const user = await openPack();
     const line = await coinRow();
-    expect(line.textContent).toBe('No coin');
+    expect(await coinWords()).toBe('No coin');
     await user.click(line);
     expect(within(sheet()).getByRole('heading', { name: 'Wren’s coin' })).toBeTruthy();
   });
@@ -209,11 +213,11 @@ describe('the coin’s sheet (K10)', () => {
     await user.click(spend);
     expect(await screen.findByText('Wren spent 2 herons: a room at the Eel and Lantern')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(async () => expect((await coinRow()).textContent).toBe('12 crowns, 28 herons, 4 bits'));
+    await waitFor(async () => expect(await coinWords()).toBe('12 crowns, 28 herons, 4 bits'));
     expect(purseOf(wren)).toEqual({ crown: 12, heron: 28, bit: 4 });
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(purseOf(wren)).toEqual({ crown: 12, heron: 30, bit: 4 }));
-    await waitFor(async () => expect((await coinRow()).textContent).toBe('12 crowns, 30 herons, 4 bits'));
+    await waitFor(async () => expect(await coinWords()).toBe('12 crowns, 30 herons, 4 bits'));
   });
 
   it('Spend with nothing said for what: the toast is "Wren spent 2 herons"; two coins at once are named in the setting’s order', async () => {
@@ -326,9 +330,9 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     await coinWorld({ wren: { crown: 12, heron: 30 } });
     const user = await openAsGm();
     const line = await coinRow();
-    expect(line.textContent).toBe('12 crowns, 30 herons');
+    expect(await coinWords()).toBe('12 crowns, 30 herons');
     const pack = screen.getByRole('region', { name: 'Wren’s pack' });
-    expect(pack.querySelector('.pack__load')!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pack.querySelector('.pack-tiles__load')!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(line);
     expect(within(sheet()).getByRole('heading', { name: 'Wren’s coin' })).toBeTruthy();
     expect([...sheet().querySelectorAll('.book-line')].map((l) => l.textContent)).toEqual(['Crowns 12', 'Herons 30', 'Bits 0']);
@@ -357,11 +361,11 @@ describe('the GM’s coin on a character’s Pack (K15)', () => {
     expect(await screen.findByText('You gave Wren 40 herons')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(purseOf(wren)).toEqual({ heron: 70 });
-    await waitFor(async () => expect((await coinRow()).textContent).toBe('70 herons'));
+    await waitFor(async () => expect(await coinWords()).toBe('70 herons'));
     expect(purseEvents().map((e) => e.type)).toEqual(['purse.add']);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
-    await waitFor(async () => expect((await coinRow()).textContent).toBe('30 herons'));
+    await waitFor(async () => expect(await coinWords()).toBe('30 herons'));
   });
 
   // Purpose (#711): the toast's Undo reverses the give on Wren's purse, not the GM's later give of the same kind to Moss.
@@ -452,7 +456,7 @@ describe('hidden means hidden, and coin weighs nothing', () => {
       });
     }) as never);
     await openPack('Moss');
-    expect((await coinRow()).textContent).toBe('7 crowns');
+    expect(await coinWords()).toBe('7 crowns');
     expect(document.body.textContent).not.toMatch(/30 herons/);
     expect(asked.every((id) => id === moss)).toBe(true);
     // On the campaign store (perf P5, #729) the Pack asks by no character: its one read of the coin carries every purse
@@ -477,7 +481,7 @@ describe('hidden means hidden, and coin weighs nothing', () => {
     await openPack();
     await coinRow();
     // Only the rope's 50 counts.
-    expect(screen.getByRole('region', { name: 'Wren’s pack' }).querySelector('.pack__load > .auth__meta')!.textContent).toMatch(/^50 of 1,200 coins/);
+    expect(screen.getByRole('region', { name: 'Wren’s pack' }).querySelector('.pack-tiles__load .tile__line')!.textContent).toMatch(/^50 of 1,200 coins/);
   });
 });
 
@@ -498,6 +502,9 @@ function ewerInStash() {
 const stashPurse = () => world.tables.purses.find((p) => p.location_id !== null)!.coins as Record<string, number>;
 
 describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
+  // The stash's own screen keeps the coin row (`CoinLine`, "Coin: …"); only the character's pack moved it to a tile.
+  const coinRow = () => screen.findByRole('button', { name: /^Coin: / });
+  const coinWords = async () => (await coinRow()).textContent;
   // Purpose: the stash's coin is the same row as a character's coin line, first above the stash's lists, with the
   // amounts and a chevron and no button of its own; nought coins read "No coin".
   it('is the coin row first above the lists: the amounts, a chevron, no button on it; "No coin" with none', async () => {
@@ -514,7 +521,7 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     cleanup();
     world.tables.purses.find((p) => p.location_id !== null)!.coins = {};
     await openStashCoin();
-    expect((await coinRow()).textContent).toBe('No coin');
+    expect(await coinWords()).toBe('No coin');
   });
 
   // Purpose: its sheet is "Party stash's coin": every coin the setting names, nought as 0, then one row, Take….
@@ -551,11 +558,11 @@ describe('coin in the stash (K13, PC6, PC6b, PK4)', () => {
     expect(taken.map((e) => e.type)).toEqual(['purse.take', 'purse.take']);
     expect(taken[0]!.request_id).toBeTruthy();
     expect(new Set(taken.map((e) => e.request_id)).size).toBe(1);
-    await waitFor(async () => expect((await coinRow()).textContent).toBe('30 herons, 12 bits'));
+    await waitFor(async () => expect(await coinWords()).toBe('30 herons, 12 bits'));
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(stashPurse()).toEqual({ heron: 40, bit: 12 }));
     expect(purseOf(wren)).toEqual({ heron: 3 });
-    await waitFor(async () => expect((await coinRow()).textContent).toBe('40 herons, 12 bits'));
+    await waitFor(async () => expect(await coinWords()).toBe('40 herons, 12 bits'));
   });
 
   // Purpose: more than the stash holds is refused in words under that coin's row, with the warning sign; the button
@@ -628,7 +635,7 @@ describe('the Pack tab in its approved dress (K29)', () => {
     await coinWorld({ wren: { crown: 12 } });
     await openPack();
     const pack = screen.getByRole('region', { name: 'Wren’s pack' });
-    for (const part of [pack, pack.querySelector('.pack__load')!, await coinRow(), screen.getByRole('button', { name: /^Party stash/ }), pack.querySelector('.pack__group-title')!]) {
+    for (const part of [pack, document.querySelector('.pack-tiles__load')!, await coinRow(), screen.getByRole('button', { name: /^Party stash/ }), pack.querySelector('.pack__group-title')!]) {
       expect(part.closest('.book-type')).not.toBeNull();
       expect(part.closest('.pack-dress')).not.toBeNull();
     }
@@ -639,7 +646,7 @@ describe('the Pack tab in its approved dress (K29)', () => {
   it('a thing’s sheet: its name the entry’s red heading; the coin’s sheet: the plain title; both in the book’s type', async () => {
     await coinWorld({ wren: { crown: 12 } });
     const user = await openPack();
-    await user.click(screen.getByRole('button', { name: /Coil of reed rope/ }));
+    await user.click(screen.getByRole('button', { name: /^Coil of reed rope/ }));
     const thing = within(sheet()).getByRole('heading', { name: 'Coil of reed rope' });
     expect(thing.classList.contains('book-heading')).toBe(true);
     // The frame's look (PK8: no grey panel, 16 px rows) is marked on the Pack's thing sheet only (finding 1).
@@ -660,7 +667,7 @@ describe('the Pack tab in its approved dress (K29)', () => {
     const stash = screen.getByRole('region', { name: 'Party stash' });
     expect(stash.closest('.book-type')).not.toBeNull();
     expect(stash.closest('.pack-dress')).not.toBeNull();
-    await user.click(await coinRow());
+    await user.click(await screen.findByRole('button', { name: /^Coin: / }));
     expect(within(sheet()).getByRole('heading', { name: 'Party stash’s coin' }).closest('.book-type')).not.toBeNull();
   });
 });
@@ -697,7 +704,7 @@ describe('the Pack tab’s dress on a landscape tablet (K29’s review, finding 
     const user = await openPack();
     const pack = screen.getByRole('region', { name: 'Wren’s pack' });
     // The summary is beside the pack, not in it. (The shown one: the Player tab stays drawn, hidden, SB-5.)
-    const shownLoad = () => [...document.querySelectorAll('.pack__load')].find((el) => !el.closest('[hidden]')) ?? null;
+    const shownLoad = () => [...document.querySelectorAll('.pack-tiles__load')].find((el) => !el.closest('[hidden]')) ?? null;
     const load = shownLoad();
     expect(pack.contains(load)).toBe(false);
     dressed(load);
@@ -818,14 +825,14 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Wren spent 4 herons')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
-    await waitFor(async () => expect((await coinRow()).querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('26 herons'));
-    expect((await coinRow()).querySelector('.sync-tag')).toBeNull();
-    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag--waiting')!.textContent).toBe('waiting'), { timeout: 2000 });
-    expect((await coinRow()).getAttribute('aria-label')).toBe('Coin: 26 herons, waiting');
+    await waitFor(async () => expect((await coinFigure()).firstChild!.textContent).toBe('26 herons'));
+    expect((await coinFigure()).querySelector('.sync-tag')).toBeNull();
+    await waitFor(async () => expect((await coinFigure()).querySelector('.sync-tag--waiting')!.textContent).toBe('waiting'), { timeout: 2000 });
+    expect((await coinRow()).getAttribute('aria-label')).toBe('Purse: 26 herons, waiting');
     held.release();
     await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 26 }));
-    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag')).toBeNull());
-    expect((await coinRow()).querySelector('.value-return')).toBeNull();
+    await waitFor(async () => expect((await coinFigure()).querySelector('.sync-tag')).toBeNull());
+    expect((await coinFigure()).querySelector('.value-return')).toBeNull();
   });
 
   // Purpose (pst-1, pst-8; ⚑ 1 of P7b, C): refused because the purse holds less by then, the coin comes back with the
@@ -844,15 +851,15 @@ describe('a spend shown at once on the store (perf P7b, #730; page 71, A4, B1)',
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     const line = await coinRow();
-    expect(line.querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons');
-    expect(line.querySelector('.value-return')).toBeTruthy();
+    expect(line.closest('.tile')!.querySelector('.tile__figure')!.firstChild!.textContent).toBe('30 herons');
+    expect(line.closest('.tile')!.querySelector('.value-return')).toBeTruthy();
     expect(purseOf(wren)).toEqual({ heron: 8 });
     // The fade is once: the coin line drawn again later (after the stash's screen) does not fade again.
     await user.click(screen.getByRole('button', { name: /^Party stash/ }));
     await screen.findByRole('region', { name: 'Party stash' });
     // The stash's screen keeps its way back in words (mpd-6): back to the pack.
     await user.click(screen.getByRole('button', { name: /’s pack$/ }));
-    expect((await coinRow()).querySelector('.value-return')).toBeNull();
+    expect((await coinFigure()).querySelector('.value-return')).toBeNull();
   });
 });
 
@@ -888,14 +895,14 @@ describe('a give shown at once on the store (DC7, #892)', () => {
     await user.click(within(sheet()).getByRole('button', { name: 'Put in 10 herons' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Wren put 10 herons in the stash')).toBeTruthy();
-    await waitFor(async () => expect((await coinRow()).querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('20 herons'));
+    await waitFor(async () => expect((await coinFigure()).firstChild!.textContent).toBe('20 herons'));
     expect(purseOf(wren)).toEqual({ heron: 30 });
-    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag--waiting')).toBeTruthy(), { timeout: 2000 });
+    await waitFor(async () => expect((await coinFigure()).querySelector('.sync-tag--waiting')).toBeTruthy(), { timeout: 2000 });
     held.release();
     await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 20 }));
-    await waitFor(async () => expect((await coinRow()).querySelector('.sync-tag')).toBeNull());
+    await waitFor(async () => expect((await coinFigure()).querySelector('.sync-tag')).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect((await coinRow()).querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons'));
+    await waitFor(async () => expect((await coinFigure()).firstChild!.textContent).toBe('30 herons'));
     await waitFor(() => expect(purseOf(wren)).toEqual({ heron: 30 }));
     expect(world.tables.purses.find((p) => p.location_id !== null)!.coins).toEqual({});
   });
@@ -915,8 +922,8 @@ describe('a give shown at once on the store (DC7, #892)', () => {
     expect(refusal.textContent).toBe("Problem: Someone changed this first. It's 8 herons now.");
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     const line = await coinRow();
-    expect(line.querySelector('.pack__coin-words')!.firstChild!.textContent).toBe('30 herons');
-    expect(line.querySelector('.value-return')).toBeTruthy();
+    expect(line.closest('.tile')!.querySelector('.tile__figure')!.firstChild!.textContent).toBe('30 herons');
+    expect(line.closest('.tile')!.querySelector('.value-return')).toBeTruthy();
     expect(purseOf(moss)).toEqual({});
   });
 });

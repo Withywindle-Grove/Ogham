@@ -113,7 +113,6 @@ async function openOptionalRules(page: Page) {
 }
 
 /** A fold row on the Pack (plan m5b-players-screens-standard C): its summary, and the details it opens. */
-const foldRow = (page: Page, label: string) => page.locator('details.creation-fold', { has: page.locator('.creation-fold__label', { hasText: label }) });
 
 async function openPack(page: Page, extra = '') {
   await page.goto(`/layout.html?as=player${extra}`);
@@ -163,14 +162,14 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await larger(page);
       await openPack(page);
-      await page.getByRole('button', { name: /Quilted coat/ }).click();
+      await page.getByRole('button', { name: /^Quilted coat/ }).click();
     },
   },
   {
     name: 'pack',
     open: async (page) => {
       await openPack(page);
-      // The Party stash is its own screen (K11, pk-4), opened from its row under the coin line: its things under
+      // The Party stash is its own screen (K11, pk-4), opened from its tile on the Pack (LR-6): its things under
       // "Loose", with no other groups (N18).
       await page.getByRole('button', { name: /^Party stash/ }).click();
       await expect(page.getByRole('heading', { name: 'Loose' })).toBeVisible();
@@ -180,14 +179,15 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The Tiny things section (SC-5-2): folded as it starts, after Carried and before Other; a fold row with its summary
-    // (plan m5b-players-screens-standard C), saying they don't count where true (pl-1).
+    // The Tiny things section (SC-5-2): folded as it starts, after Carried and before Other; its fold head with the
+    // summary under it (LR-6, 85-A1; was a fold row), saying they don't count where true (pl-1).
     name: 'pack-tiny',
     open: async (page) => {
       await openPack(page, '&tiny=1');
-      await expect(foldRow(page, 'Tiny things').locator('.creation-fold__note').first()).toHaveText(/^3 items: /);
-      await expect(foldRow(page, 'Tiny things').locator('.creation-fold__detail')).toHaveText("They don't count");
-      await expect(foldRow(page, 'Tiny things')).not.toHaveAttribute('open', '');
+      const tiny = page.getByRole('region', { name: 'Tiny things' });
+      await expect(tiny.locator('.pack-box__summary')).toHaveText(/^3 items: /);
+      await expect(tiny.locator('.pack-box__meta')).toHaveText("They don't count");
+      await expect(tiny.getByRole('button', { name: 'Tiny things' })).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByRole('button', { name: /^Eel hooks/ })).toHaveCount(0);
     },
   },
@@ -196,7 +196,7 @@ const SCENES: Scene[] = [
     name: 'pack-tiny-open',
     open: async (page) => {
       await openPack(page, '&tiny=1');
-      await foldRow(page, 'Tiny things').locator('summary').click();
+      await page.getByRole('region', { name: 'Tiny things' }).getByRole('button', { name: 'Tiny things' }).click();
       await expect(page.getByRole('button', { name: /^Lucky pebble from the drowned causeway/ })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Fishbone needle/ })).toBeVisible();
     },
@@ -205,7 +205,7 @@ const SCENES: Scene[] = [
     name: 'pack-item',
     open: async (page) => {
       await openPack(page);
-      await page.getByRole('button', { name: /Quilted coat/ }).click();
+      await page.getByRole('button', { name: /^Quilted coat/ }).click();
       await expect(page.getByRole('group', { name: 'Item actions' })).toBeVisible();
     },
   },
@@ -2016,9 +2016,9 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
     // The load is in the right column, past the items' list (no tab column takes room any more, mpd-1, #1168: the
     // columns are 2 to 3 of the whole width, so the right one starts short of half).
     const summary = (await page.locator('.player__aside .pack__summary').boundingBox())!;
-    const coat = (await page.getByRole('button', { name: /Quilted coat/ }).boundingBox())!;
+    const coat = (await page.getByRole('button', { name: /^Quilted coat/ }).boundingBox())!;
     expect(summary.x).toBeGreaterThan(coat.x + coat.width);
-    await page.getByRole('button', { name: /Quilted coat/ }).click();
+    await page.getByRole('button', { name: /^Quilted coat/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Quilted coat' });
     await expect(dialog).toHaveClass(/dialog--sheet/);
     const card = (await dialog.boundingBox())!;
