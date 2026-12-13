@@ -253,6 +253,23 @@ describe("the players' Scene on the party's page (P1)", () => {
     expect(right.getByRole('heading', { name: 'Group 2: this place' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Where you are' })).toBeNull();
   });
+
+  // Purpose (delta review of PR 1056, nit a; one accent a screen): with a card for each of two groups, only the first
+  // card's Move on is the accent; the second card's is plain.
+  it('makes only the first group’s Move on the accent', async () => {
+    const t = await table();
+    world.signInAs(t.gm);
+    const moss = world.addCharacter(t.campaign, 'Moss', { ownerId: t.sam });
+    world.signInAs(t.sam);
+    const split = await runCommand(createAppRegistry(), world.db, t.users.sam, chooseGroup, { character: { id: moss, campaignId: t.campaign, ownerUserId: t.sam }, group: null });
+    expect(split.ok).toBe(true);
+    open(t, 'sam');
+    const first = within(await screen.findByRole('region', { name: 'Group 1: where you are' })).getByRole('button', { name: 'Move on' });
+    const second = within(screen.getByRole('region', { name: 'Group 2: where you are' })).getByRole('button', { name: 'Move on' });
+    expect(first.className).toContain('button-primary');
+    expect(second.className).not.toContain('button-primary');
+    expect(second.className).toContain('button-secondary');
+  });
 });
 
 describe("the marching order as a player sees it, split (P8; page 18, PL6; ap-10)", () => {
