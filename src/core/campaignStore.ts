@@ -164,10 +164,11 @@ export class CampaignStore {
     return read;
   }
 
-  /** Whether the screen shows the device copy, not yet replaced by an answer (dc-1). */
+  /** Whether the screen shows the device copy, not yet replaced by an answer (dc-1); `copyShown`: it, with no tap made. */
   showsCopy(screen: string): boolean {
     return this.slices.get(screen)?.fromCopy ?? false;
   }
+  copyShown = (screen: string): unknown => (this.showsCopy(screen) ? this.slices.get(screen)?.state.value : undefined);
 
   /** Whether the screen's read has been out for a second while it shows its last content (pst-3). */
   catchingUp(screen: string): boolean {
