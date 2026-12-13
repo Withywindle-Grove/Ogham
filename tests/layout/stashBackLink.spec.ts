@@ -7,6 +7,7 @@
 // The pictures it saves (deviceScaleFactor 2) are the as-built pictures beside 77-F1 in the pull request.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -23,7 +24,7 @@ const NAMES = [
 async function openStash(page: Page, query: string, words: string) {
   await page.goto(`/layout.html?as=player&stash=1${query}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Pack' }).click();
+  await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: words })).toBeAttached();
   await page.getByRole('button', { name: /^Party stash/ }).click();
   await expect(page.getByRole('heading', { name: 'Loose' })).toBeVisible();

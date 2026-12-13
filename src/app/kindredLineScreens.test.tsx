@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -88,7 +89,7 @@ async function openRules(fold: RegExp) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(await screen.findByRole('button', { name: 'Rules' }));
+  await openTab(user, 'Rules');
   const rules = within(await screen.findByRole('region', { name: 'Rules for this campaign' }));
   const button = await rules.findByRole('button', { name: fold });
   if (button.getAttribute('aria-expanded') === 'false') await user.click(button);
@@ -188,7 +189,7 @@ describe('a setting’s chapters: the same line (ka-6)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Rules' }));
+    await openTab(user, 'Rules');
     const setting = within(await screen.findByRole('region', { name: 'Fen Rules' }));
     await user.click(setting.getByRole('button', { name: /^Kindreds, / }));
     expect(linesOf(setting.getByRole('group', { name: 'Open lineages' }))).toEqual(['Also gives Fenfolk: Bog sight and Reed step.']);

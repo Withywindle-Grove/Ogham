@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
-import { delayed, nav, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
+import { delayed, goTo, menu, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
 
 export { envFromStatus };
@@ -245,10 +245,10 @@ async function drive({ devices, quiet }, home, world) {
       openAt[id] = Date.now();
       await page.getByRole('button', { name: CAMPAIGN }).first().click();
       if (screen === 'players-scene' || screen === 'pack-tab') {
-        await nav(page, 'Scene').waitFor({ timeout: 30_000 });
+        await menu(page).waitFor({ timeout: 30_000 });
         await quiet('the Player tab opening', id);
         openAt[id] = Date.now();
-        await nav(page, screen === 'pack-tab' ? 'Pack' : 'Scene').click();
+        await goTo(page, screen === 'pack-tab' ? 'Pack' : 'Scene');
       }
     }),
   );

@@ -2,7 +2,8 @@
 // layout spec finds a screen by its class, its test id or the words on it; when a diff takes one away, the specs that
 // name it fail in CI, and a cloud builder runs only the specs it picked. This lists them so they run here first.
 //
-// Usage: npm run layout:affected [-- <base>]   (base: default the merge base with origin/main)
+// Usage: npm run layout:affected [-- <base>]   (base: default the merge base with the remote branch HEAD was cut
+// from, else origin/main: scripts/diff-base.mjs, menu put-away retro, change 9)
 // It reads the diff of src/ from the base to the working tree, takes the classes, test ids and quoted words on its
 // removed lines, keeps those no file under src/ still holds, and prints each tests/layout spec, and each speed script
 // (scripts/perf-run.mjs, scripts/bench*.mjs), that names one: "<file>  <name>, <name>". Run those specs in Chromium
@@ -13,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { diffBase } from './diff-base.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 function git(args, cwd) {
@@ -119,7 +121,9 @@ function layoutSpecs(cwd) {
 
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
-  const base = argv[0] ?? git(['merge-base', 'HEAD', 'origin/main'], cwd).trim();
+  const from = argv[0] ?? diffBase({ cwd });
+  const base = argv[0] ?? git(['merge-base', 'HEAD', from], cwd).trim();
+  log(`layout:affected: compared with ${from}${argv[0] ? '' : ` (where HEAD left it, ${base.slice(0, 8)})`}`);
   const diff = git(['diff', '--unified=0', base, '--', 'src/'], cwd);
   const tokens = tokensFromDiff(diff);
   const stillHeld = (name) => {

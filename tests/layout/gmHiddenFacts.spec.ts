@@ -168,7 +168,6 @@ const screens: Screen[] = [
 
 /** The layout page at the screen, with the hidden part kept (the GM's read lays it over) or never kept. */
 async function openScreen(page: Page, screen: Screen, unread: boolean) {
-  await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`${screen.url}${unread ? '&unread=1' : ''}`);
   if (!screen.home) await campaignRow(page).click();
   await screen.open?.(page);

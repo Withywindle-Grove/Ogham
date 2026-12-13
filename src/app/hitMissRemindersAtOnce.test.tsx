@@ -20,6 +20,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { NOT_SAVED_WORDS } from './tapShown.tsx';
@@ -133,7 +134,7 @@ async function openScene(gm: string): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(within(await screen.findByRole('navigation', { name: 'Campaign sections' })).getByRole('button', { name: 'Scene' }));
+  await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1.');

@@ -14,7 +14,7 @@
 //   6. A find undone: the item leaves the lists (the seen stamp still moves, so the pack is sent whole again).
 //   7. The Pack tab, open on a player's device while the GM sends a find: the found row shows, and the tab's rules
 //      hold the item, with no pack sent whole.
-import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
@@ -23,6 +23,7 @@ import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { loadCampaignRules } from '../modules/library/campaignPacks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { memoryPackStore } from '../testing/memoryPackStore.ts';
+import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { CampaignLog, useLogVersion } from './campaignLog.tsx';
 import { checkCampaignSetting, forgetCampaignSetting, loadCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
@@ -244,7 +245,8 @@ describe('ST2: the Pack tab (purpose 7)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Pack\b/ }));
+    // The Menu bar's drawer on a tablet since the menu put-away (#1168); the tab row on a phone.
+    await openTab(user, /^Pack\b/);
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     expect(await itemNames()).not.toContain('Moon opal');
     await storeSettled();
