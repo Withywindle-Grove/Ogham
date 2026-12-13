@@ -184,9 +184,9 @@ export const NO_KNOWLEDGE_WORDS = 'Nothing shared with you here yet. The GM shar
 
 /**
  * Knowledge (p4s-2; under the place's name since sf-10; "What everyone knows" until sl-11): `open` is the button's tap,
- * always there. Nothing shared opens the sheet with one line (81-6 A); one section opens its words at once; several
- * open their list in the standard sheet (81-6 B), a row each (the open book, its heading, "Shared, turn N."), as the
- * Rules list does, each row opening that section's words over it. The sheet's title is the place, "Knowledge" over it.
+ * always there. Nothing shared opens the standard pop-up with one line, body text (81-6 A); one section opens its
+ * words at once; several open their list in the Wide pop-up (81-6 B), a row each (the open book, its heading, "Shared,
+ * turn N."), as the Rules list does, each row opening that section's words over it. The sheet's title is the place, "Knowledge" over it.
  */
 function usePlayersKnowledge({ knowledge, turns, over }: { knowledge: readonly SharedKnowledge[]; turns: TurnClock | null; over: string }): { open: () => void; sheets: ReactNode } {
   const [list, setList] = useState(false);
@@ -194,14 +194,10 @@ function usePlayersKnowledge({ knowledge, turns, over }: { knowledge: readonly S
   const open = () => (knowledge.length === 1 ? setSection(knowledge[0]!) : setList(true));
   const sheets = (
     <>
-      {list && knowledge.length === 0 && (
-        // Nothing shared (81-6 A): the standard pop-up, its one line body text in ink (delta review of PR 1056, finding 1).
-        <Dialog label={over || 'Knowledge'} over={over ? 'Knowledge' : undefined} onClose={() => setList(false)}>
-          <p>{NO_KNOWLEDGE_WORDS}</p>
-        </Dialog>
-      )}
-      {list && knowledge.length > 0 && (
-        <Dialog wide label={over || 'Knowledge'} over={over ? 'Knowledge' : undefined} onClose={() => setList(false)}>
+      {list && (
+        // Nothing shared (81-6 A) is the standard pop-up, its one line body text in ink; a list (81-6 B) the Wide one.
+        <Dialog wide={knowledge.length > 0} label={over || 'Knowledge'} over={over ? 'Knowledge' : undefined} onClose={() => setList(false)}>
+          {knowledge.length === 0 && <p>{NO_KNOWLEDGE_WORDS}</p>}
           <div className="players-area__rows">
             {knowledge.map((shared) => {
               const line = sharedLine(shared.sharedClock, turns);
