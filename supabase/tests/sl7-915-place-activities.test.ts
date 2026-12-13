@@ -236,8 +236,10 @@ describe("a shown place's own activities, as the database sends them (sl-8, sb-2
       for (const key of Object.keys(entry)) expect(['id', 'name', 'group', 'text', 'source', 'chance'], key).toContain(key);
     const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: campaignId }));
     const everything = JSON.stringify([await card(world.playerA), scene]);
-    for (const never of ['wenna-reedwife', 'eel-spear', 'smokehouse-cellar', 'alder-chips', '[[', 'gmNote', 'Gnawed through', 'gmSecret', 'hides the ledger'])
+    for (const never of ['wenna-reedwife', 'eel-spear', 'smokehouse-cellar', 'alder-chips', 'gmNote', 'Gnawed through', 'gmSecret', 'hides the ledger'])
       expect(everything, never).not.toContain(never);
+    // A mark's opening brackets are looked for in the activities' own words, not in the JSON of the rows around them.
+    expect(JSON.stringify(sent), '[[').not.toContain('[[');
   });
 
   // Purpose: a pack taken off the campaign sends no activities to any player. Last, as it detaches the pack.
