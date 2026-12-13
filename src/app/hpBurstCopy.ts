@@ -17,13 +17,20 @@ interface CopyBurst {
   onCopy?: boolean;
   sent?: Promise<boolean>;
   start: number;
+  startBonus: number;
+  fromBonus: number;
+  unread: boolean;
   timer: ReturnType<typeof setTimeout>;
   toastId?: number;
 }
 
-/** Whether a burst begun on the copy must go back: a fresh figure came before its send and is not where it started. */
-export function changedSince(burst: CopyBurst | null, fresh: number | null): burst is CopyBurst {
-  return burst !== null && burst.onCopy === true && burst.sent === undefined && fresh !== burst.start;
+/**
+ * Whether a burst begun on the copy must go back: a fresh figure came before its send and is not where it started, or
+ * the burst took bonus hit points and the fresh bonus is not where it started (its send writes what is left: pp-32).
+ */
+export function changedSince(burst: CopyBurst | null, fresh: number | null, freshBonus: number): burst is CopyBurst {
+  if (burst === null || burst.onCopy !== true || burst.sent !== undefined) return false;
+  return fresh !== burst.start || (burst.fromBonus > 0 && !burst.unread && freshBonus !== burst.startBonus);
 }
 
 /** A tap's toast in its place, or a fresh one (ToastHost's swap). */

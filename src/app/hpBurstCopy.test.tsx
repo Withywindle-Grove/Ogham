@@ -36,7 +36,19 @@ afterEach(() => {
 });
 
 const player: CurrentUser = { id: 'sam', roles: { reed: 'player' } };
-const wren = (hpCurrent: number): HpCharacter => ({ id: 'wren', campaignId: 'reed', ownerType: 'user', ownerUserId: 'sam', approval: 'approved', archived: false, name: 'Wren', hpCurrent, hpMax: 12 });
+const bonusOf = (n: number) => ({ bonus_hp: n, bonus_hp_source: { name: 'Lantern blessing' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
+const wren = (hpCurrent: number, bonus?: number): HpCharacter => ({
+  id: 'wren',
+  campaignId: 'reed',
+  ownerType: 'user',
+  ownerUserId: 'sam',
+  approval: 'approved',
+  archived: false,
+  name: 'Wren',
+  hpCurrent,
+  hpMax: 12,
+  ...(bonus === undefined ? {} : { bonusHp: bonusOf(bonus) }),
+});
 
 /** A database stand-in that records each call and answers none (a send would show here). */
 function recordingDb() {
@@ -45,10 +57,10 @@ function recordingDb() {
   return { db, calls };
 }
 
-function box(db: Db, hp: number) {
+function box(db: Db, hp: number, bonus?: number) {
   return (
     <ToastHost>
-      <HpInPlace db={db} user={player} character={wren(hp)} downAt={null} />
+      <HpInPlace db={db} user={player} character={wren(hp, bonus)} downAt={null} />
     </ToastHost>
   );
 }
@@ -80,6 +92,21 @@ describe('a burst begun on the device copy', () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
+  it('goes back unsent when it took bonus hit points and the refresh moved the bonus, though the figure did not', async () => {
+    // Purpose: second review of 12 Dec, finding 1: the burst's send writes the bonus left, so a bonus the GM changed
+    // since the copy (3 on the copy, 1 now) must not be overwritten by the copy's 3 less one.
+    vi.useFakeTimers();
+    const { db, calls } = recordingDb();
+    const view = render(box(db, 11, 3));
+    act(() => screen.getByRole('button', { name: /^Take 1 damage/ }).click());
+    expect(screen.getByRole('button', { name: /^Hit points 11 of 12, and 2 bonus/ })).toBeTruthy();
+    view.rerender(box(db, 11, 1));
+    expect(screen.getByText(STALE_WORDS)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Hit points 11 of 12, and 1 bonus/ })).toBeTruthy();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+    expect(calls).toEqual([]);
+  });
+
   it('leaves a burst begun on fresh hit points to the queue, as before', async () => {
     vi.useFakeTimers();
     onCopy.now = false;
@@ -90,6 +117,35 @@ describe('a burst begun on the device copy', () => {
     expect(screen.queryByText(STALE_WORDS)).toBeNull();
     await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
     expect(calls.length).toBeGreaterThan(0);
+  });
+});
+
+/** A database stand-in whose every request waits, then answers with the stale refusal (GR409) once `refuse` is called. */
+function refusingDb() {
+  let refuse: () => void = () => undefined;
+  const answered = new Promise<void>((resolve) => (refuse = resolve));
+  const answer = { data: null, error: { code: 'GR409', message: 'changed since', details: '', hint: '' } };
+  const chain: unknown = new Proxy(() => undefined, {
+    get: (_t, name) => (name === 'then' ? (done: (v: unknown) => unknown) => answered.then(() => done(answer)) : () => chain),
+    apply: () => chain,
+  });
+  return { db: chain as Db, refuse: () => refuse() };
+}
+
+describe('the figure after a burst goes back', () => {
+  it('shows the figure read while the burst was out, not where the burst started', async () => {
+    // Purpose: second review of 12 Dec, finding 2: a burst sent while the copy showed, refused as changed since, shows
+    // the GM's 7 that came while it was out, not the copy's 11 (a next tap would start from the wrong figure).
+    vi.useFakeTimers();
+    const { db, refuse } = refusingDb();
+    const view = render(box(db, 11));
+    act(() => screen.getByRole('button', { name: /^Take 1 damage/ }).click());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2500)));
+    view.rerender(box(db, 7));
+    expect(screen.getByRole('button', { name: /^Hit points 10 of/ })).toBeTruthy();
+    refuse();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(100)));
+    expect(screen.getByRole('button', { name: /^Hit points 7 of/ })).toBeTruthy();
   });
 });
 

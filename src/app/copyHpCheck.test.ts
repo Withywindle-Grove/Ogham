@@ -65,6 +65,21 @@ describe('a spend made on the device copy (relative: it takes coins from what th
   });
 });
 
+describe('rows of a list, matched by id', () => {
+  const rows = (...ids: string[]) => ({ lines: ids.map((id) => ({ id, count: 1 })) });
+  const countTap = (id: string) => [{ screen: 'list', apply: (value: unknown) => ({ lines: (value as ReturnType<typeof rows>).lines.map((l) => (l.id === id ? { ...l, count: 0 } : l)) }) }];
+
+  it('sends a tap on one row when only another row was added since the copy', () => {
+    // Purpose: second review of 12 Dec, nit a: a new row elsewhere is not a change to the tapped row.
+    expect(movedUnder(countTap('reeds'), new Map([['list', rows('reeds')]]), new Map([['list', rows('rope', 'reeds')]]))).toBe(false);
+  });
+
+  it('sends back a tap on a row taken away since the copy', () => {
+    // Purpose: the row the tap changes is gone: that is a change to it.
+    expect(movedUnder(countTap('reeds'), new Map([['list', rows('reeds', 'rope')]]), new Map([['list', rows('rope')]]))).toBe(true);
+  });
+});
+
 describe('a use marked on the device copy (no Undo shown at once)', () => {
   const use = tap('character.useAbility', { characterId: 'wren', ability: 'Lantern call', spent: 2 });
 

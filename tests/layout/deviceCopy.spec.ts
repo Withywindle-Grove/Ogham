@@ -112,6 +112,8 @@ for (const size of SIZES) {
         await expect(page.getByText('Opening…')).toHaveCount(0);
         // The picture first, inside the second before the pill, as page 80's A3a draws it (review of 12 Dec, finding 4).
         if (tablet) await page.screenshot({ path: `test-results/layout-screens/80-A3a-hidden-since-copy-tablet-${scheme}.png` });
+        // No pill yet just after the shot, so none in it (second review of 12 Dec, nit c).
+        if (tablet) expect(await page.getByRole('button', { name: 'Catching up…' }).count()).toBe(0);
         if (tablet) await checked(page, `80-A3a-hidden-since-copy-tablet-checked-${scheme}`);
         await readsAnswer(page);
         await expect(chalk).toHaveCount(0);

@@ -101,6 +101,7 @@ export function HpInPlace({
     if (!result.ok) {
       shownRef.current = before;
       setHpShown(before);
+      setWentBack((n) => n + 1);
       // Ruling 1's sentences, once the answer is in (P7b ⚑ 4): the pop-up still waits for it.
       setError(wentBackWords(result));
       return false;
@@ -122,6 +123,7 @@ export function HpInPlace({
   const burstRef = useRef<Burst | null>(null);
   // Writes on their way (fix-hp-remount-race): while one is, the figure shown is newer than the character passed in.
   const outRef = useRef(0);
+  const [wentBack, setWentBack] = useState(0); // A write went back: the figure read while it was out shows (⚑ 1 of #886).
   function sending<T>(work: Promise<T>): Promise<T> {
     outRef.current += 1;
     return work.finally(() => {
@@ -133,9 +135,7 @@ export function HpInPlace({
     setBonusShown(next);
   };
   /** Puts the band back where a burst found it; a burst that took nothing from it (its end unread) leaves it be. */
-  const restoreBonus = (burst: Pick<Burst, 'startBonus' | 'unread'>) => {
-    if (!burst.unread) showBonus(burst.startBonus);
-  };
+  const restoreBonus = (burst: Pick<Burst, 'startBonus' | 'unread'>) => void (burst.unread || showBonus(burst.startBonus));
 
   /**
    * Sends a burst's total: one setHp from where it started to where it is now, with the bonus left when its taps took
@@ -178,6 +178,7 @@ export function HpInPlace({
         shownRef.current = pending.start;
         setHpShown(pending.start);
         restoreBonus(pending);
+        setWentBack((n) => n + 1);
       }
       return sent;
     });
@@ -306,7 +307,7 @@ export function HpInPlace({
   // The bonus held is read again with it (a grant taken, a rest, an Undo), on the same terms.
   const takeGiven = useEffectEvent((next: number | null, nextBonus: number) => {
     // A burst begun on the device copy whose figure moved since goes back unsent (⚑ 1 of #886): the fresh one shows.
-    if (changedSince(burstRef.current, next)) burstRef.current = dropBurst(burstRef.current, swap, STALE_WORDS);
+    if (changedSince(burstRef.current, next, nextBonus)) burstRef.current = dropBurst(burstRef.current, swap, STALE_WORDS);
     if (burstRef.current || outRef.current > 0) return;
     if (bonusRef.current !== nextBonus) showBonus(nextBonus);
     if (shownRef.current === next) return;
@@ -314,11 +315,10 @@ export function HpInPlace({
     setHpShown(next);
   });
 
-  // Leaving the screen mid-burst still sends it. The effects come after every handler that changes the burst's refs
-  // (the React compiler's rule: no change to a value after an effect reads it).
+  // Leaving mid-burst still sends it. Effects come after every handler that changes the burst's refs (React compiler).
   const flushOnLeave = useEffectEvent(() => void flush());
   useEffect(() => () => flushOnLeave(), []);
-  useEffect(() => takeGiven(given, heldAmount), [given, heldAmount, character]);
+  useEffect(() => takeGiven(given, heldAmount), [given, heldAmount, character, wentBack]);
 
   return (
     <>

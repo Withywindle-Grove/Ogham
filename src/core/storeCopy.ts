@@ -186,7 +186,8 @@ export function freshBeforeTap(store: CampaignStore, screens: string[], signal: 
  * it changed"; review of 12 Dec, findings 2 and 3). The places the tap's own change sets, made over the copy (`copy`:
  * each slice's copy at the tap, with no tap made), and the places that moved between that copy and the fresh answer,
  * share one: one is the other or holds it. No Undo is needed, and a relative tap (a spend) goes back only when what it
- * changes moved. A list whose length changed counts as moved as a whole. A change that fails counts as unchanged.
+ * changes moved. Rows of a list are matched by their `id`; another list whose length changed counts as moved as a
+ * whole. A change that fails counts as unchanged.
  */
 export function movedUnder(changes: readonly { screen: string; apply: (value: unknown) => unknown }[], copy: ReadonlyMap<string, unknown>, fresh: ReadonlyMap<string, unknown>): boolean {
   try {
@@ -205,11 +206,16 @@ export function movedUnder(changes: readonly { screen: string; apply: (value: un
 const holds = (outer: readonly unknown[], inner: readonly unknown[]) => outer.length <= inner.length && outer.every((key, i) => Object.is(key, inner[i]));
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !(v instanceof Map) && !(v instanceof Set);
 
-/** The places (key paths) where `a` and `b` differ: into Maps, plain objects and lists of the same length. */
+/** Whether every row of a list has a string `id` (a list of rows, matched by it: review of 12 Dec, nit a). */
+const byId = (list: unknown[]): list is { id: string }[] => list.length > 0 && list.every((row) => isRecord(row) && typeof row.id === 'string');
+
+/** The places (key paths) where `a` and `b` differ: into Maps, plain objects, lists of rows by id, and lists of the same length. */
 function placesMoved(a: unknown, b: unknown, at: readonly unknown[] = [], out: unknown[][] = []): unknown[][] {
   if (sameValue(a, b)) return out;
   if (a instanceof Map && b instanceof Map) {
     for (const key of new Set([...a.keys(), ...b.keys()])) placesMoved(a.get(key), b.get(key), [...at, key], out);
+  } else if (Array.isArray(a) && Array.isArray(b) && byId(a) && byId(b)) {
+    placesMoved(new Map(a.map((row) => [row.id, row])), new Map(b.map((row) => [row.id, row])), at, out);
   } else if (isRecord(a) && isRecord(b) && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === (b as unknown as unknown[]).length)) {
     for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) placesMoved(a[key], b[key], [...at, key], out);
   } else out.push([...at]);
