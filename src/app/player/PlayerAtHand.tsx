@@ -6,6 +6,7 @@ import type { WeaponBreakdown, WeaponLine, WeaponRolls } from '../CarrierItems.t
 import { LightInAtHand, litLineOf, type CharacterLightView } from '../LightSection.tsx';
 import { PackScreen, type StoredPack } from '../PackScreen.tsx';
 import { LightSpellSheet, PinnedSpells, pinnedSpellsOf, type PinnedSpellsInput } from './PinnedSpells.tsx';
+import { PinnedTurn, pinnedTurningOf } from './PinnedTurn.tsx';
 
 /**
  * The Player screen's At hand and its light (dec-13 C1 split it out, be-3; C9 placed the light, ps-9; lt-4, page 35):
@@ -14,7 +15,7 @@ import { LightSpellSheet, PinnedSpells, pinnedSpellsOf, type PinnedSpellsInput }
  * out, in the one place (frame P1: weapon, then At hand's bow, lantern, wand). The light's own item row is then left
  * out, so it shows once; the light's name opens its item's sheet. A light that couldn't be loaded says so, with Try
  * again, in the same place (⚑ 6, B; page 37, 37C). The pinned spells' blocks come first inside At hand (Player sitting
- * piece 2; frame M4g, pg28-2). A light a cast lit (MG6; 68-F1) opens its spell's entry from its name instead.
+ * piece 2; frame M4g, pg28-2), then a pinned Turn the undead (RC-9; 84-I1). A light a cast lit (MG6; 68-F1) opens its spell's entry from its name instead.
  */
 export function PlayerAtHand({
   db,
@@ -57,6 +58,7 @@ export function PlayerAtHand({
 }) {
   const block = litLineOf(light);
   const spellBlocks = spells ? pinnedSpellsOf(spells) : [];
+  const turning = spells ? pinnedTurningOf(spells) : null;
   const [spellOpen, setSpellOpen] = useState<string | null>(null);
   const lit = light.light && light.light !== 'error' ? light.light : null;
   const openSpell = spells && lit?.spellId ? () => setSpellOpen(lit.spellId ?? null) : null;
@@ -76,7 +78,14 @@ export function PlayerAtHand({
         weaponBreakdown={weaponBreakdown}
         weaponRolls={weaponRolls}
         extra={extra}
-        first={spells && spellBlocks.length > 0 ? <PinnedSpells db={db} user={user} {...spells} blocks={spellBlocks} /> : null}
+        first={
+          spells && (spellBlocks.length > 0 || turning) ? (
+            <>
+              {spellBlocks.length > 0 && <PinnedSpells db={db} user={user} {...spells} blocks={spellBlocks} />}
+              {turning && <PinnedTurn db={db} user={user} input={spells} turning={turning} />}
+            </>
+          ) : null
+        }
         onRead={onRead}
         apart={apart}
         {...(stored !== undefined ? { stored } : {})}

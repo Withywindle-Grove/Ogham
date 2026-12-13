@@ -3,14 +3,18 @@
 // grid (`TileGrid`, la-5), each value in the heading type at 24 px (the grid's Magic variant, `.magic-bento`), then
 // Magic rules and Spell lists as one button group across the column (la-4). A tile that opens a rule carries a chevron
 // and the whole tile is the tap (mt-14). No "x of y" (mt-15): the embers say it. The data is `magicTabView`'s (RC-1);
-// the words are here. Turn the undead is RC-9's (#987): its tile goes after Running now, before the button group.
+// the words are here. Turn the undead (RC-9 #987; 84-B1) goes after Running now, before the button group: its value
+// the Hit Dice reached by a roll, its targets line, and Turn; the rest of the tile opens the turning rules.
 import type { ReactNode } from 'react';
 import type { MagicTabTile } from '../modules/characters/magicTabView.ts';
+import type { Turning } from '../modules/characters/turning.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Embers, type EmberKind } from '../ui/Embers.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { StackedButton } from '../ui/parts.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
+import { TurnTargets } from './turnUndead.tsx';
+import { reachWords } from './turnWords.ts';
 
 /** Next rest's line for the kind of recovery (07 `spellcasting.recover`), with no time: the pack gives none. */
 export const RECOVER_WORDS = {
@@ -67,6 +71,8 @@ export function MagicTiles({
   onCasting,
   onRules,
   onLists,
+  onTurn = null,
+  onTurnRules = null,
 }: {
   /** The view model's tiles (`magicTabView`), in page 84's order. */
   tiles: readonly MagicTabTile<unknown>[];
@@ -85,6 +91,10 @@ export function MagicTiles({
   onCasting: (() => void) | null;
   onRules: () => void;
   onLists: () => void;
+  /** Turn on the Turn the undead tile (RC-9): rolls, toasts, spends a use. Null: no Turn button (nobody may turn here). */
+  onTurn?: ((turning: Turning) => void) | null;
+  /** The Turn the undead tile's tap: Magic rules at its turning section. Null: no magic rules to open (no chevron). */
+  onTurnRules?: (() => void) | null;
 }) {
   const memory = tiles.find((t) => t.kind === 'inMemory');
   // "In memory today" is as tall as its levels (84-B1's fix): two rows of the grid from three levels.
@@ -150,6 +160,39 @@ export function MagicTiles({
             ) : (
               <Tile key="running" cols={2} label="Running now" figure={running ? running.name : 'Nothing running'} {...(running ? { line: running.left } : {})} />
             );
+          case 'turnUndead': {
+            // 84-B1: across the bento, the tap to the turning rules at the left, Turn at the right (two buttons side by
+            // side, never one inside the other).
+            const turning = tile.turning as Turning;
+            const face = (
+              <>
+                <span className="magic-tile__head">
+                  <span className="tile__label">Turn the undead</span>
+                  {onTurnRules && <Icon name="chevron" size={20} />}
+                </span>
+                <span className="tile__figure">{reachWords(turning)}</span>
+                <span className="tile__line">
+                  <TurnTargets turning={turning} />
+                </span>
+              </>
+            );
+            return (
+              <Tile key="turn" flush cols={4} phone="full" className="magic-tile magic-turn">
+                {onTurnRules ? (
+                  <button type="button" className="magic-tile__tap magic-turn__tap" aria-haspopup="dialog" onClick={onTurnRules}>
+                    {face}
+                  </button>
+                ) : (
+                  <span className="magic-turn__face">{face}</span>
+                )}
+                {onTurn && (
+                  <span className="magic-turn__action">
+                    <StackedButton beside icon="sun" label="Turn" onClick={() => onTurn(turning)} />
+                  </span>
+                )}
+              </Tile>
+            );
+          }
           default:
             return null;
         }

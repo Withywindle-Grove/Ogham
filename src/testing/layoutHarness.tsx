@@ -626,6 +626,23 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         id: 'light-wren-tab', actor_id: wren, campaign_id: campaign, line_id: null, type_id: 'fen-glow', name: 'Glimmer', lit_at: now, burn_seconds: 1800, full_seconds: 3600, warn_seconds: 600,
         left_seconds: null, consumed: false, fuel_item: null, keep_lit: false, out_at: null, spell_id: 'glimmer', before_cast: null, version: 1,
       });
+      // Turn the undead (loop 9a, RC-9 #987; 84-B1, 84-I1), with &turning=1 too: the warden sends back the restless from
+      // level 1, by a table of the warden's level and the restless's Hit Dice (a d20 roll, an automatic result at 1 HD),
+      // two uses a day; the chapter has a turning section; the ability is pinned At hand after Glimmer. With
+      // &turning=long, the ability's name is 70 letters. Invented words.
+      const turningFlag = new URLSearchParams(window.location.search).get('turning');
+      if (turningFlag === '1' || turningFlag === 'long') {
+        const name = turningFlag === 'long' ? 'Send back the restless dead of the drowned abbey with lantern and bell' : 'Send back the restless';
+        const warden2 = warden as unknown as { abilities?: Record<string, unknown>[] };
+        warden2.abilities = [...(warden2.abilities ?? []), { name, note: 'Hold up the lantern and roll; your GM says what turns.', fromLevel: 1, uses: { count: 2, per: 'day' }, turningTableId: 'fen-sending', turning: { outcomes: ['sent back', 'unmade'] } }];
+        world.tables.library_entries.push({
+          id: 'entry-fen-sending', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-sending', name: 'Sending back the restless',
+          data: { id: 'fen-sending', name: 'Sending back the restless', gmOnly: false, kind: 'matrix', description: 'Roll d20 and reach the number for the restless one’s Hit Dice.', columns: ['1 HD', '2 HD', '3 HD', '4 HD', '5 HD'], rows: [{ level: '1-2', results: ['7', '10', '13', '16', '—'] }, { level: '3+', results: ['S', '5', '9', '13', '—'] }] },
+        });
+        const magic = (world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as { magic: { text: { blocks: Record<string, unknown>[] } } }).magic.text.blocks;
+        magic.push({ h: 'Turning the restless' }, { p: 'A warden holds up the lantern and rolls; the GM says which of the restless turn back.' });
+        row.pins = [...(row.pins as { kind: string; key: string }[]), { kind: 'trait', key: name }];
+      }
       if (magicTabFlag === '999') {
         for (const [id, name] of [['moss-mote', 'Moss mote'], ['eel-ward', 'Eel ward'], ['fog-bell', 'Fog bell']] as const) spell(id, name, { range: '10 ft', duration: 'instant' });
         const extra = ['frog-song', 'heron-hush', 'damp-wick', 'reed-whisper', 'moss-mote', 'eel-ward', 'fog-bell'];
