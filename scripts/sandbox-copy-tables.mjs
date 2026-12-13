@@ -34,6 +34,7 @@ export const COPY_TABLES = [
   'character_rests',
   'character_statuses',
   'status_secrets',
+  'status_hidden_parts',
   'carrier_loads',
   'party_group_members',
   'purses',

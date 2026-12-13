@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { readEntries, readEntry, rowsOf, withHiddenParts } from './entryRead.ts';
+import { readableRow, readEntries, readEntry, rowsOf, withHiddenParts } from './entryRead.ts';
 
 /** A GM's pack in a campaign with one player: a class whose `secret` is the GM's, and an option with no hidden part. */
 function table(extraClasses = 0) {
@@ -29,27 +29,50 @@ function table(extraClasses = 0) {
 }
 
 describe('the shared read of library entries', () => {
-  // Purpose: the GM reads an entry with its hidden part laid over; a player reads the same entry without it.
+  // Purpose: the GM who asks for the hidden part reads an entry with it laid over; a player who asks reads the same entry without it.
   it('lays the hidden part over for the GM, never for a player', async () => {
     const t = table();
     t.world.signInAs(t.gm);
-    const gm = await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden' });
+    const gm = await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden', hidden: true });
     expect(gm.kind === 'found' && gm.row.data.secret).toBe('Wardens answer to the bog lurker.');
     t.world.signInAs(t.player);
-    const player = await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden' });
+    const player = await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden', hidden: true });
     expect(player.kind).toBe('found');
     expect(player.kind === 'found' && 'secret' in player.row.data).toBe(false);
     expect(player.kind === 'found' && player.row.data.hitDie).toBe('d6');
+  });
+
+  // Purpose (retro of setting in play, 1a; #965): a read that does not ask for the hidden part gives the GM the readable
+  // part only, and never asks the database for the hidden parts.
+  it('gives the GM the readable part only unless asked', async () => {
+    const t = table();
+    t.world.signInAs(t.gm);
+    // A failing hidden-part table would fail a read that asked it: one that does not ask never touches it.
+    t.world.failTable('library_entry_secrets', 'Failed to fetch');
+    const one = await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden' });
+    expect(one.kind === 'found' && one.row.data).toEqual({ id: 'lantern-warden', name: 'Lantern Warden', hitDie: 'd6', gmOnly: ['secret'] });
+    const some = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], fields: ['secret', 'hitDie'] }));
+    expect(some?.map((row) => row.data)).toEqual([{ hitDie: 'd6' }, { hitDie: 'd4' }]);
+  });
+
+  // Purpose: a whole row turned into its readable part loses the fields its gmOnly list names, as a place is made from it.
+  it('turns a whole row into its readable part', async () => {
+    const t = table();
+    t.world.signInAs(t.gm);
+    const whole = await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden', hidden: true });
+    expect(whole.kind).toBe('found');
+    if (whole.kind !== 'found') return;
+    expect(readableRow(whole.row)).toEqual({ ...whole.row, data: { id: 'lantern-warden', name: 'Lantern Warden', hitDie: 'd6' } });
   });
 
   // Purpose: a read of a few keys gets the hidden part of those keys too (for the GM), and nothing else of the data.
   it('lays the hidden part over a read of a few keys', async () => {
     const t = table();
     t.world.signInAs(t.gm);
-    const read = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], fields: ['secret'], removed: false }));
+    const read = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], fields: ['secret'], removed: false, hidden: true }));
     expect(read?.map((row) => row.data)).toEqual([{ secret: 'Wardens answer to the bog lurker.' }]);
     t.world.signInAs(t.player);
-    const players = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], fields: ['secret'], removed: false }));
+    const players = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], fields: ['secret'], removed: false, hidden: true }));
     expect(players?.map((row) => row.data)).toEqual([{}]);
   });
 
@@ -57,7 +80,7 @@ describe('the shared read of library entries', () => {
   it('lays the hidden parts over a long read', async () => {
     const t = table(150);
     t.world.signInAs(t.gm);
-    const rows = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], order: 'id' }));
+    const rows = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], order: 'id', hidden: true }));
     expect(rows).toHaveLength(152);
     expect(rows?.find((row) => row.packEntryId === 'fen-99')?.data.secret).toBe('Walker 99 knows the way.');
     expect(rows?.find((row) => row.packEntryId === 'old-warden')?.data.secret).toBeUndefined();
@@ -84,8 +107,8 @@ describe('the shared read of library entries', () => {
     const t = table();
     t.world.signInAs(t.gm);
     t.world.failTable('library_entry_secrets', 'Failed to fetch');
-    expect(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'] })).toEqual({ kind: 'couldNotRead', message: 'Failed to fetch' });
-    expect(await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden' })).toEqual({ kind: 'couldNotRead', message: 'Failed to fetch' });
+    expect(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], hidden: true })).toEqual({ kind: 'couldNotRead', message: 'Failed to fetch' });
+    expect(await readEntry(t.db, { packId: 'pack-fen', kind: 'class', entryId: 'lantern-warden', hidden: true })).toEqual({ kind: 'couldNotRead', message: 'Failed to fetch' });
     expect(await withHiddenParts(t.db, [{ id: 'entry-lantern-warden', packId: 'pack-fen', data: {} }])).toBeNull();
   });
 
@@ -94,7 +117,7 @@ describe('the shared read of library entries', () => {
   it('reads a long read again by row id and loses no row', async () => {
     const t = table(1100);
     t.world.signInAs(t.gm);
-    const rows = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'] }));
+    const rows = rowsOf(await readEntries(t.db, { packIds: ['pack-fen'], kinds: ['class'], hidden: true }));
     expect(rows).toHaveLength(1102);
     expect(new Set(rows?.map((row) => row.id)).size).toBe(1102);
     expect(rows?.find((row) => row.packEntryId === 'fen-1050')?.data.secret).toBe('Walker 1050 knows the way.');

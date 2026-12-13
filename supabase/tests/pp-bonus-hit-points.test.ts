@@ -21,6 +21,8 @@ import { answerRest, restArg } from '../../src/modules/expedition/restFlow.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
+/** A pack holding the rest condition (one the campaign's setting rules don't hold goes on by name alone, with no condition id). */
+let packId = '';
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
 const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
@@ -69,9 +71,12 @@ const undo = (person: Person, campaignId: string, eventId: string) => as(person,
 
 beforeAll(async () => {
   world = await buildWorld();
+  packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Fen afflictions' }).select('id').single()).id as string;
+  must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'condition', pack_entry_id: 'weary', name: 'Weary', data: { id: 'weary', name: 'Weary', stacks: true } }).select('id'));
 }, 300_000);
 
 afterAll(async () => {
+  if (packId) await world.admin.from('packs').delete().eq('id', packId);
   await tearDownWorld(world);
 }, 60_000);
 
@@ -165,6 +170,7 @@ describe('character.setHp with the bonus left (seam 1, the split’s one write)'
 describe('a rest ends until-rest bonus hit points (seam 1)', () => {
   async function freshTable() {
     const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Sedge Ferry Road', created_by: world.gm.id }).select().single());
+    must(await world.admin.from('campaign_packs').insert({ campaign_id: campaign.id, pack_id: packId, option_choices: {}, priority: 1 }).select());
     must(
       await world.admin
         .from('members')

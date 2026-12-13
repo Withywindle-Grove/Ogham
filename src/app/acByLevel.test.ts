@@ -4,14 +4,10 @@
 // replaces it. Read through the figures the sheet, the Player tab and creation share (fromSetting.ts). Every name and
 // number is invented (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterAcBonuses, characterClassAc, characterFigures, creationAcLines, creationAcParts, withCreationAc } from './fromSetting.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { CLASS_AC_USED, type WornGear } from '../modules/characters/play.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
-
-const resolved = (kind: string, data: Record<string, unknown>): ResolvedEntry =>
-  ({ kind, packEntryId: String(data.id), name: String(data.name ?? data.id), data, packId: 'pack-fen' }) as unknown as ResolvedEntry;
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 
 // An invented setting: unarmoured AC 10, a shield worth +1, a kindred whose stone skin always adds 1, and a class whose
 // armour class rises with its level (11 from level 1, 12 from 3, 13 from 5; the level 4 row gives none).
@@ -30,7 +26,7 @@ const lanternWarden = (extra: Record<string, unknown> = {}, ac: (n: number) => u
   ...extra,
 });
 const settingOf = (klass: Record<string, unknown>, attack: Record<string, unknown> = { unarmouredAC: 10, style: 'ascending' }) =>
-  ({ packs: [], ruleGroups: [], rulesSets: [rules(attack)], all: [resolved('race', stoneKin), resolved('class', klass)] }) as unknown as CampaignSetting;
+  settingOfEntries([entryOf('rulesSet', rules(attack)), entryOf('race', stoneKin), entryOf('class', klass)]);
 const acField: FieldDefinition = { id: 'field-ac', campaignId: 'c', key: 'ac', label: 'AC', type: 'number', choices: [], group: 'Combat', order: 0, showOnCard: false, hidden: false, fill: 'ac', required: false, from: null };
 const warden = (level: number) => ({ level, fields: {}, creation: { scores: {} }, classRef: 'lantern-warden', raceRef: 'stone-kin' });
 const shield: WornGear = { name: 'Reed shield', slot: 'shield', armour: {} };

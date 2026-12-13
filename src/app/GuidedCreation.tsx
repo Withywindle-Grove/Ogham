@@ -409,7 +409,11 @@ export function GuidedCreation({
   // A class the method being played hides (fxb-1, fxb-2) is not offered at all, but for the one this draft holds (fxb-4).
   const hiddenHere = (c: ResolvedEntry) => methodHides(c, method) && c.packEntryId !== klass?.packEntryId;
   // Nor is it an Open classes chip on the Kindred step (FX7 b).
-  const classOffered = (packEntryId: string) => !everyClass.some((c) => c.packEntryId === packEntryId) || classes.some((c) => c.packEntryId === packEntryId && !hiddenHere(c));
+  // A kindred may name the class by an old id (arch2-7; KG-8).
+  const classOffered = (classId: string) => {
+    const named = entryByRef(everyClass, 'class', classId);
+    return !named || classes.some((c) => c.packEntryId === named.packEntryId && !hiddenHere(c));
+  };
   // The scores after the kindred's changes, as the class plays the kindred (a kindred-class replaces them, cs-4).
   const afterRace = withRace(rolled, raceAsPlayed(race, klass), limits);
   const scoresWith = (c: ResolvedEntry) => withRace(rolled, raceAsPlayed(race, c), limits);
@@ -698,7 +702,7 @@ export function GuidedCreation({
       });
     };
     const openEntry = races.find((r) => r.packEntryId === opened) ?? null;
-    const chipEntry = chipClass ? (everyClass.find((c) => c.packEntryId === chipClass) ?? null) : null;
+    const chipEntry = entryByRef(everyClass, 'class', chipClass) ?? null;
     const panel = chipEntry ? (
       // A class from Open classes (ct-2), to read: picked on the next step.
       <EntryPanel
