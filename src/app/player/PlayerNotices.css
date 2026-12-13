@@ -187,3 +187,9 @@
   padding-block-start: var(--space-3);
   border-block-start: var(--line-hair) solid var(--rule);
 }
+
+/* Back or Next alone (the first or the last notice) stands at the foot's right, as every lone foot button does (ft-1);
+   the group's own rule for one button keeps it at the row's start (la-4: a group is two or more). */
+.notices__foot > .button-group:has(> :only-child) {
+  justify-content: flex-end;
+}
