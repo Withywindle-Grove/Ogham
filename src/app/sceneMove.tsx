@@ -42,6 +42,11 @@ export interface MoveRequest {
    * #1055; 81-4 T). Null or absent: the move puts no check.
    */
   then?: string | null;
+  /**
+   * The caller's ask the GM moves by (sl-1, SC1; #911): sent as `place.moveOn`'s `ask`, so that ask is answered Yes in
+   * the move's own request and every other waiting ask No. Absent: a move of the GM's own.
+   */
+  ask?: string | null;
 }
 
 /**

@@ -129,6 +129,7 @@ export function PlayersMoveOn({
   caller,
   viewing = false,
   lineAbove = false,
+  accent = true,
 }: {
   db: Db;
   user: CurrentUser;
@@ -142,6 +143,11 @@ export function PlayersMoveOn({
   viewing?: boolean;
   /** The screen's Error line shows over the Scene: the failed read's row is left out (P8 #731 ⚑2). */
   lineAbove?: boolean;
+  /**
+   * The screen's one accent: false while something else holds it (a prompt in the slot) and on a split player's
+   * second card, where Move on is plain (review of PR 1056, finding 2).
+   */
+  accent?: boolean;
 }) {
   const show = useToast();
   const [open, setOpen] = useState(false);
@@ -182,7 +188,7 @@ export function PlayersMoveOn({
   const failed = read.failed && !lineAbove;
   return (
     <>
-      <button type="button" className="button-primary players-move-on" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className={`${accent ? 'button-primary' : 'button-secondary'} players-move-on`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <StepIcon name="travel" size={20} />
         Move on
       </button>

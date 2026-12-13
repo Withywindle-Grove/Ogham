@@ -138,10 +138,12 @@
   white-space: nowrap;
 }
 
-/* On a phone Move on takes the whole width on its own line under the name (SC2; 81-P1 head). */
+/* On a phone Move on takes the whole width on its own line under the name, while the rule's icon and the picture keep
+   their place beside the name (SC2; 81-P1 head; review of PR 1056, finding 5): the tools hand their buttons to the
+   head's own row, where Move on alone wraps. */
 @media (max-width: 599px) {
   .players-place__tools:has(> .players-move-on) {
-    flex: 1 0 100%;
+    display: contents;
   }
 
   .players-place__tools > .players-move-on {

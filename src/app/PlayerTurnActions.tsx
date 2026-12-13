@@ -228,7 +228,7 @@ export function PlayerTurnActions({
   party: readonly TurnCharacter[];
   /** The setting's common player actions, in the pack's order (readPlayerActions). */
   setting: readonly PlayerAction[];
-  /** The place's own activities, then its Area's (none until the scene loop's reader is on this branch). */
+  /** The place's own activities, then its Area's (#915: the players' card read, `ownActivitiesOf` in PartyGroups). */
   placeActivities: readonly PlayerAction[];
   /** The mode's count as the time strip writes it ("turn 14"). */
   step: string | null;

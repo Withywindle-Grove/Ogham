@@ -116,6 +116,11 @@ export interface PlayersSceneFactsView {
   claim: (on: boolean) => void;
   /** Rest (sl-2; 81-1 R): due for the player's group; otherwise the tile is as la-7 draws it. */
   restDue?: boolean;
+  /**
+   * A prompt in the slot over the page holds the screen's accent (a rest called, a request): the players' Move on goes
+   * plain (one accent a screen; review of PR 1056, finding 2).
+   */
+  slotAccent?: boolean;
 }
 
 /** "Turn 14" from the mode's count ("turn 14"); the mode's name where it has none. */
