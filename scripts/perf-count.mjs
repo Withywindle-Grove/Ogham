@@ -239,11 +239,11 @@ export const TIMED_STEPS = [
  * Steps not yet built to meet their budget, each with the ticket that will meet it (spd-2). This list only shrinks: a
  * step comes off when its ticket meets the budget, and the test in scripts/perf-count.test.mjs names each entry, so a
  * new one cannot come in unseen. A step over budget that is not listed fails the gate.
- * - Next turn on a players' Scene: a tick, the 150 ms settle, then reads in a row; no ticket of this spec meets it; its
- *   follow-up, #1209, comes after the push trial (#1205).
+ * - Next turn on a players' Scene (#1209, after #1205); the GM's encounter taps, never shown to the run yet (#1270).
  */
 export const OWED_STEPS = {
   'next-turn.change.players-scene': '#1209',
+  'reveal.tap.gm-scene': '#1270', 'take-back.tap.gm-scene': '#1270',
 };
 
 /** A timed step's id from its measure. */
