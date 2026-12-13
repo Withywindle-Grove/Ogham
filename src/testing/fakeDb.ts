@@ -3295,15 +3295,9 @@ export function createFakeDb(): FakeWorld {
       // rest) naming an id no condition has or claims goes on by its name, with no condition id; one some condition
       // claims that still finds no one entry is refused (driver's rule, 12 Dec 2026).
       const packsIn = new Set(tables.campaign_packs.filter((cp) => cp.campaign_id === args.campaign).map((cp) => cp.pack_id));
-      // `replaces` read from the whole entry, each old id trimmed, as private.replaces_of (…_kpg_old_id_whole_entry.sql,
-      // …_kpg_rest_claim_whole_entry.sql).
+      // `replaces` read from the whole entry, each old id trimmed, as private.replaces_of (`replacesOf`).
       const claimants = (id: string) =>
-        tables.library_entries.filter((e) => {
-          const hidden = (tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row;
-          const was = { ...((e.data ?? {}) as Row), ...hidden }.replaces;
-          const old = Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map((r) => r.trim()) : [];
-          return packsIn.has(e.pack_id) && e.kind === 'condition' && (e.pack_entry_id === id || old.includes(id));
-        });
+        tables.library_entries.filter((e) => packsIn.has(e.pack_id) && e.kind === 'condition' && (e.pack_entry_id === id || replacesOf(tables, e).includes(id)));
       const finds = (id: string) => {
         const all = claimants(id);
         if (all.some((e) => e.pack_entry_id === id)) return true;
@@ -6332,6 +6326,31 @@ export function createFakeDb(): FakeWorld {
 let createdOrder = 0;
 
 /** A rules set's sections players never read (07 GM-only sections; G-45 gmReference): private.overrides_for_players. */
+/**
+ * The blanks the database trims an old id and a patch's own ids of (private.replaces_of, private.patch_ids since
+ * …_kpg_old_id_blanks.sql): every one JavaScript's .trim() takes, as code points. `fakeDb.blanks.test.ts` checks the list
+ * against .trim() and against the migration.
+ */
+export const SQL_BLANKS = [0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff];
+const BLANK_SET = new Set(SQL_BLANKS.map((c) => String.fromCodePoint(c)));
+
+/** Trims the blanks the database trims (SQL_BLANKS), from both ends. */
+export function trimBlanks(text: string): string {
+  const chars = [...text];
+  let start = 0;
+  let end = chars.length;
+  while (start < end && BLANK_SET.has(chars[start]!)) start++;
+  while (end > start && BLANK_SET.has(chars[end - 1]!)) end--;
+  return chars.slice(start, end).join('');
+}
+
+/** An entry's old ids, like private.replaces_of: its whole data's `replaces` (hidden part laid over), strings only, trimmed, blanks dropped. */
+function replacesOf(tables: FakeWorld['tables'], entry: Row): string[] {
+  const hidden = (tables.library_entry_secrets.find((s) => s.id === entry.id)?.data ?? {}) as Row;
+  const was = { ...((entry.data ?? {}) as Row), ...hidden }.replaces;
+  return Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map(trimBlanks).filter((r) => r !== '') : [];
+}
+
 const RULES_SET_SECRET_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmReference'];
 
 /**
@@ -6393,11 +6412,10 @@ function patchTargetsIn(tables: FakeWorld['tables'], packId: unknown, counts: (c
   // Like private.patch_hides_target_field (…_kpg_old_id_whole_entry.sql): an id reaches the entry that has it, and
   // every entry whose `replaces` lists it, unless that entry's own pack still holds an entry of the kind with the id
   // (tested pack by pack, never over every pack alongside; two claimants are both reached). `replaces` is read from the
-  // whole entry (its hidden part too), each old id trimmed, as private.replaces_of.
+  // whole entry (its hidden part too), each old id trimmed, as private.replaces_of (`replacesOf`).
   const reaches = (e: Row, kind: string, ids: string[]) => {
     if (ids.length === 0 || ids.includes(String(e.pack_entry_id))) return true;
-    const was = { ...((e.data ?? {}) as Row), ...hiddenOf(e) }.replaces;
-    const old = Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map((r) => r.trim()) : [];
+    const old = replacesOf(tables, e);
     return ids.some((id) => old.includes(id) && !tables.library_entries.some((o) => o.pack_id === e.pack_id && o.kind === kind && o.pack_entry_id === id && o.removed !== true));
   };
   return {

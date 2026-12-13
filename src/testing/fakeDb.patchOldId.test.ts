@@ -92,6 +92,21 @@ describe('a patch by a secret condition’s old id, in the stand-in', () => {
     expect(await patchesRead(sam, 'pack-chills')).not.toContain('"reed-ghost"');
   });
 
+  // Purpose (local review 4 of PR 1062, Important 1; the database's case set): an old id padded with a tab or a no-break
+  // space is the same old id, so a patch naming it is the GM's.
+  it('a patch by an old id the secret condition lists with a tab or a no-break space round it is the GM’s', async () => {
+    const { world, wharf, sam, attach, patchesRead } = table();
+    const nbsp = String.fromCodePoint(0xa0);
+    secretCondition(world, 'pack-chills', 'tide-mist', ['\tsea-mist\t']);
+    secretCondition(world, 'pack-chills', 'salt-haunt', [`${nbsp}salt-ghost${nbsp}`]);
+    patch(world, 'pack-chills', 'sea-mark', ['sea-mist']);
+    patch(world, 'pack-chills', 'salt-mark', ['salt-ghost']);
+    attach(wharf, 'pack-chills');
+    const read = await patchesRead(sam, 'pack-chills');
+    expect(read).not.toContain('sea-mark');
+    expect(read).not.toContain('salt-mark');
+  });
+
   // Purpose: an entry holding the id exactly but marked removed doesn't clear the claim, so a patch naming that id still
   // reaches the secret condition whose `replaces` lists it.
   it('a removed condition holding the old id leaves the patch the GM’s', async () => {
