@@ -212,8 +212,30 @@ describe('the places an added thing can go', () => {
   it('reads a full backpack by weight, and leaves out a waiting container', () => {
     const anvil = line('Anvil', { weightCoin: 400, containerLineId: backpack.id });
     const waiting = line('Reed basket', { approval: 'pending', details: { container: { capacityCoin: 50 } } });
-    const { places } = addPlaces({ category: 'gear', slot: '' }, [backpack, anvil, waiting], 'coin');
+    const { places } = addPlaces({ category: 'gear', slot: '', weightCoin: 10 }, [backpack, anvil, waiting], 'coin');
     expect(places.filter((p) => p.kind === 'container').map((p) => [p.line?.name, p.full])).toEqual([['Backpack', true]]);
+  });
+
+  // Purpose (F1, review of PR 1053): Add item and Move to read a container through one reader (`cannotTake`), so what
+  // is being added counts: 4 arrows fit a quiver holding 20 of 24, 5 do not; a 30-coin thing does not fit 20 coins of
+  // room, a 20-coin one does.
+  it('counts what is being added, by count and by weight, as Move to does', () => {
+    const arrows = line('Reed arrows', { category: 'ammunition', qty: 20, containerLineId: quiver.id });
+    const quiverFull = (qty: number) => addPlaces({ category: 'ammunition', slot: '', qty }, [quiver, arrows], 'coin').places.find((p) => p.line === quiver)?.full;
+    expect(quiverFull(4)).toBe(false);
+    expect(quiverFull(5)).toBe(true);
+    const kettle = line('Copper kettle', { weightCoin: 380, containerLineId: backpack.id });
+    const packFull = (weightCoin: number) => addPlaces({ category: 'gear', slot: '', weightCoin }, [backpack, kettle], 'coin').places.find((p) => p.line === backpack)?.full;
+    expect(packFull(20)).toBe(false);
+    expect(packFull(30)).toBe(true);
+  });
+
+  // Purpose (F1): `holds` is read as Move to reads it: an empty list, or one of blanks, limits nothing.
+  it('reads holds as Move to does', () => {
+    const tin = line('Tin box', { details: { container: { capacityCoin: 50, holds: [] } } });
+    const blanks = line('Reed box', { details: { container: { capacityCoin: 50, holds: [' '] } } });
+    const { places } = addPlaces({ category: 'gear', slot: '' }, [tin, blanks], 'coin');
+    expect(places.filter((p) => p.kind === 'container').map((p) => p.line?.name)).toEqual(['Tin box', 'Reed box']);
   });
 
   // Purpose: for the Party stash (no character) there is no At hand and no Worn: Carried loose and the containers.

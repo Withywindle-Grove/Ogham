@@ -15,6 +15,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mayUndo } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -209,6 +210,31 @@ describe('Add item (85-C1)', () => {
     expect(sheet().getByRole('button', { name: 'At hand ▾' })).toBeTruthy();
     await user.click(sheet().getByRole('button', { name: 'Add 1 Beam lantern' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Beam lantern')).toMatchObject({ pinned: true, container_line_id: null, equipped: false }));
+  });
+
+  // Purpose (review finding 2 of PR 1053): At hand is one request, the add and the pin in one write. A stack of the same
+  // thing carried loose is left as it was (never pinned by it), the log holds no pin of its own to undo apart, and the
+  // two doors agree: like any new line, neither the toast nor the log's line offers an Undo that would leave a pin.
+  it('adds At hand in one request, as its own pinned line, leaving a loose stack of the same thing as it was', async () => {
+    packsWorld();
+    line('Reed arrows', { library_entry_id: 'entry-reed-arrows', source_pack_id: 'pack-fen', source_entry_id: 'reed-arrows', category: 'ammunition', stack: 20, qty: 5 });
+    const user = await openAdd();
+    await user.click(sheet().getByRole('button', { name: 'Choose Reed arrows' }));
+    await user.click(sheet().getByRole('button', { name: 'Carried loose ▾' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Where it goes' })).getByRole('button', { name: 'At hand' }));
+    await user.click(sheet().getByRole('button', { name: /^Add \d+ Reed arrows$/ }));
+    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.name === 'Reed arrows')).toHaveLength(2));
+    const [old, made] = world.tables.inventory_lines.filter((l) => l.name === 'Reed arrows');
+    expect(old).toMatchObject({ id: 'line-reed-arrows', qty: 5, pinned: false });
+    expect(made).toMatchObject({ pinned: true, container_line_id: null, equipped: false });
+    expect(world.tables.events.filter((e) => e.type === 'inventory.pin')).toEqual([]);
+    const adds = world.tables.events.filter((e) => e.type === 'inventory.add');
+    expect(adds.map((e) => e.target_id)).toEqual([made!.id]);
+    expect(new Set(world.tables.events.filter((e) => e.request_id === adds[0]!.request_id).map((e) => e.type))).toEqual(new Set(['inventory.add']));
+    // The log's door: its rule offers no Undo on a line the add made. The toast's door: none either.
+    expect(mayUndo('inventory.add', adds.map((e) => ({ before: e.before, after: e.after, targetId: String(e.target_id) })))).toBe(false);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('says what to do when Add is tapped with nothing chosen', async () => {

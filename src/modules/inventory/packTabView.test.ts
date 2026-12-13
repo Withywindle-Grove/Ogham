@@ -123,7 +123,7 @@ describe('the Pack tab view model: the groups', () => {
   it('gives a container with nothing in it its box, with its room', () => {
     const sack = line('Sack', { weightCoin: 1, details: { container: { capacityCoin: 200 } } });
     const box = packTabView(input([sack])).groups.find((g) => g.kind === 'box');
-    expect(box?.kind === 'box' && { rows: box.rows.length, room: box.room, count: box.fold.count }).toEqual({ rows: 0, room: { left: 200, of: 200 }, count: 0 });
+    expect(box?.kind === 'box' && { rows: box.rows.length, room: box.room, count: box.fold.count }).toEqual({ rows: 0, room: { held: 0, of: 200 }, count: 0 });
   });
 
   it('leaves a pinned thing with no action in its own group, and a thing waiting for the GM out of every group', () => {
@@ -137,7 +137,7 @@ describe('the Pack tab view model: the groups', () => {
   it('gives a box its room, its whole weight and its fold summary in the order it shows', () => {
     const p = fenPack();
     const backpack = packTabView(input(all(p))).groups.find((g) => g.kind === 'box');
-    expect(backpack?.kind === 'box' && backpack.room).toEqual({ left: 400 - 15 - 25 - 1, of: 400 });
+    expect(backpack?.kind === 'box' && backpack.room).toEqual({ held: 15 + 25 + 1, of: 400 });
     // Backpack 20 + rations 15 + rope 25 + pouch 1 + chalk 1 + rushlights 4 (twine is weightless).
     expect(backpack?.kind === 'box' && backpack.weight).toBe(66);
     expect(backpack?.kind === 'box' && { count: backpack.fold.count, first: backpack.fold.first.map((l) => l.name) }).toEqual({ count: 2, first: ['Coil of rope', 'Dry rations'] });

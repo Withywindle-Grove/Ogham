@@ -185,6 +185,19 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
     expect(await screen.findByRole('dialog', { name: /Sack/ })).toBeTruthy();
   });
 
+  // Purpose (review finding 8 of PR 1053): an over-full box says what it holds, uncut, as its sheet does ("Holds 450 of
+  // 400"), and its bar takes the over look.
+  it('an over-full box reads what it holds, uncut, with the over look', async () => {
+    fenWorld([
+      { name: 'Sack', weight: 1, extra: { item_data: { container: { capacityCoin: 400 } } } },
+      { name: 'Anvil stone', weight: 450, extra: { container_line_id: idOf('Sack') } },
+    ]);
+    await openPack();
+    const box = screen.getByRole('region', { name: 'Sack' });
+    expect(within(box).getByText(/^Holds 450 of 400$/)).toBeTruthy();
+    expect(box.querySelector('.load-bar--over')).not.toBeNull();
+  });
+
   it('every row has a pin star; a tap pins at once with an Undo toast, and Undo unpins', async () => {
     fenWorld(loose);
     const user = await openPack();
@@ -194,6 +207,10 @@ describe('the Pack tab (LR-6, 85-A1)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Copper kettle')!.pinned).toBe(true));
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Copper kettle')!.pinned).toBe(false));
+    // The toast's Undo is the log's (cs-40): it reverts the pin's own event, never a second pin run the other way.
+    const pins = world.tables.events.filter((e) => e.type === 'inventory.pin');
+    expect(pins).toHaveLength(1);
+    expect(world.tables.events.some((e) => e.reverts_event_id === pins[0]!.id)).toBe(true);
   });
 
   it('the tiles: Load and movement, Heaviest opening its sheet, Party stash; no Made by you while nothing waits', async () => {

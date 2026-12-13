@@ -14,7 +14,7 @@ import { baseArmourChoices } from '../modules/characters/play.ts';
 import { addItemRows, addItemTypes, addPlaces, packChoices, type AddPlace } from '../modules/inventory/addItemTable.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
 import type { CastingStop } from '../modules/inventory/equipWarnings.ts';
-import { addItem, equipItem, pinItem, type InventoryLine, type ItemCopy, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import { addItem, equipItem, type InventoryLine, type ItemCopy, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { shownName } from '../modules/inventory/packView.ts';
 import { findHomebrewItem, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -29,7 +29,7 @@ import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { forSale } from './AddItem.tsx';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
+import { checkEquip, EquipWarningCard, type EquipCheck, type EquipLine } from './EquipWarning.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { PLACE_ICON, placeKey, placeName, PlacesSheet, placeWords } from './AddItemPlaces.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
@@ -107,7 +107,9 @@ export function PackAddItem({
   // Where it goes (B5): the first place LR-2's reader chooses, until the person picks another that the thing can take.
   const thing = chosen ? copyOf(chosen.entry) : null;
   const slot = chosen && typeof chosen.entry.data.slot === 'string' ? chosen.entry.data.slot : '';
-  const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot }, lines, mode, { character: carrier.actorId !== null });
+  // What is being added counts against a container's room (F1): the count chosen and the thing's own weight.
+  const adding = thing && chosen ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, slots: thing.slots, stack: thing.stack, details: thing.details } : {};
+  const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot, ...adding }, lines, mode, { character: carrier.actorId !== null });
   const place = places.find((p) => placeKey(p) === chosenPlace) ?? first;
   const bases = chosen ? baseArmourChoices(chosen.entry.data.armour) : null;
   const itemName = (ref: string) => entryByRef(setting.items, 'item', ref)?.name ?? ref;
@@ -137,7 +139,7 @@ export function PackAddItem({
     if (place.full) return blocked.explain(`${placeName(place, carrier)} is full`, 'Choose another place for it.');
     if (place.kind === 'worn' && carrier.actorId) {
       setBusy(true);
-      const going = { id: 'new', name: item.name, details: chosen?.entry.data ?? {}, sourceEntryId: chosen?.entry.packEntryId ?? null, equipped: true } as unknown as InventoryLine;
+      const going: EquipLine = { id: 'new', name: item.name, category: item.category, details: chosen?.entry.data ?? {}, sourceEntryId: chosen?.entry.packEntryId ?? null, baseArmourId: null, equipped: true };
       const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, going, lines);
       setBusy(false);
       if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, item, place });
@@ -178,6 +180,8 @@ export function PackAddItem({
       note: gm ? note : '',
       containerLineId: to.containerLineId,
       equipped: to.equipped,
+      // At hand is carried loose and pinned (pt-21): the pin is part of the add, so one Undo is all it needs.
+      pinned: to.pinned,
       // The setting rules hide this kind of item's charges: its total will be the GM's.
       chargesHidden: setting.charges.hidden && chargesOf({ category: item.category, details: chosen?.entry.data ?? {} }, setting.charges) !== null,
       baseArmourId: bases ? baseArmour : null,
@@ -185,11 +189,6 @@ export function PackAddItem({
     if (!added.ok) {
       setBusy(false);
       return setProblem(added.message);
-    }
-    // At hand is carried loose and pinned (pt-21): the pin goes on the line the add made or joined.
-    if (to.pinned && added.value.approval === 'approved' && !added.value.pinned) {
-      const pinned = await runCommand(registry, db, user, pinItem, { line: { id: added.value.id, carrier }, pinned: true });
-      if (!pinned.ok) setProblem(pinned.message);
     }
     setBusy(false);
     const line = { id: added.value.id, carrier };

@@ -16,7 +16,7 @@ import { allowedParts } from './campaignAllowed.ts';
 import { rulesSetsLowestFirst } from './categoryWord.ts';
 import { byItemCategory, itemCategoriesOf } from './gmReference.ts';
 import { hiddenFields, itemFields, ownFigures, ownPowers, qualitiesOf } from './itemFields.ts';
-import type { PackEntry, PackKind } from './packFile.ts';
+import { panelOpenToPlayers, type PackEntry, type PackKind } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import { readRuleText, type RuleText } from './ruleText.ts';
 import { isGearRule } from './rulesFor.ts';
@@ -114,7 +114,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     if (used.has(panel.key) || !partOpen(words(panel.data.part))) return;
     used.add(panel.key);
     const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source) ?? []);
-    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), gmOnly: panel.data.gmOnly === true, entries: list });
+    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), gmOnly: !panelOpenToPlayers(panel.data), entries: list });
   };
 
   // The chapter tree's order first: a chosen chapter or part brings its panels, and its optional rules' notes.
@@ -159,7 +159,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     panelEntries(panel).forEach((e, i) => {
       const heading = words(e.heading);
       const said = chosen(e, heading) ? entryOf(`${panel.key}:${i}`, null, e.text, e.source) : null;
-      if (said && heading) sections.push({ key: said.key, title: heading, gmOnly: panel.data.gmOnly === true, entries: [said] });
+      if (said && heading) sections.push({ key: said.key, title: heading, gmOnly: !panelOpenToPlayers(panel.data), entries: [said] });
     });
   }
   return sections;

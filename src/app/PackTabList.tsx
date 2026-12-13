@@ -26,8 +26,8 @@ export function foldLine(fold: FoldSummary): string {
   return `${itemCount(fold.count)}: ${names.join(', ')}${fold.count > fold.first.length ? '…' : ''}`;
 }
 
-/** The load's unit after a figure ("Holds 63 of 400"): the mode's own figure, no word. */
-const holds = (left: number, of: number) => `Holds ${num(of - left)} of ${num(of)}`;
+/** The load's unit after a figure ("Holds 63 of 400"): the mode's own figure, no word; over its most, uncut. */
+const holds = (held: number, of: number) => `Holds ${num(held)} of ${num(of)}`;
 
 export function PackTabList({
   view,
@@ -272,8 +272,8 @@ function ContainerBox({ group, rows, sheet, note, onOpen }: { group: Extract<Pac
         )}
         {room && (
           <span className="pack-box__room">
-            <span className="auth__meta">{holds(room.left, room.of)}</span>
-            <FillBar value={room.of - room.left} of={room.of} />
+            <span className="auth__meta">{holds(room.held, room.of)}</span>
+            <FillBar value={room.held} of={room.of} />
           </span>
         )}
         <OpenSheet name={name} onOpen={onOpen} />
