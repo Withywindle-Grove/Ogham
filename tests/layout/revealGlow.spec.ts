@@ -2,7 +2,8 @@
 // has a hit not yet shown, and `window.__revealArrives()` is the GM's "Show players" while the player's Scene is open.
 // What it checks, in plain words:
 //   * the card lands with the Selected fill and the Selected-edge ring at its first frame (0 ms), its words readable;
-//   * by 500 ms the glow is over and the card is its own look again (the 450 ms fade, once);
+//   * by 500 ms the glow is over and the card is its own look again (the 450 ms fade, once): the fade's own timing ends
+//     by 500 ms, and once it has run the card is its own look (timed by the animation, not the wall clock);
 //   * with reduced motion there is no fade: the fill and ring hold at 500 ms, and are gone after 1 s;
 //   * a card there when the Scene opened (?revealed=1) never glows;
 //   * at 1180, 1024 and 375 px, light and dark: nothing overflows, no text under 14 px, every tap 44 px.
@@ -10,11 +11,13 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openScene(page: Page, flag: 'arrive' | '1') {
   await page.goto(`/layout.html?as=player&placePage=spots&session=running&revealed=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Scene' }).click();
+  // A tablet and a PC reach the Scene through the Menu bar's drawer, a phone through its tab bar (#1168).
+  await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
 }
 
@@ -55,6 +58,17 @@ const holdAtStart = (page: Page) =>
 
 const releaseHold = (page: Page) => card(page).evaluate((el) => el.getAnimations().forEach((a) => a.play()));
 
+/**
+ * When the glow ends, in ms from its first frame, as the browser times it (the fade's own clock, not the test's: a
+ * slow CI browser can take longer than 500 ms of wall clock to step 450 ms of animation).
+ */
+const glowEnds = (page: Page) =>
+  card(page).evaluate((el) => Math.max(...el.getAnimations().map((a) => Number(a.effect?.getComputedTiming().endTime ?? Infinity))));
+
+/** Waits, within the test's time, until the glow has run to its end (a glow that never ends fails here). */
+const glowFinished = (page: Page) =>
+  card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined));
+
 const HEIGHT = { 1180: 820, 1024: 1366, 375: 812 } as const;
 
 for (const width of [1180, 1024, 375] as const) {
@@ -78,8 +92,9 @@ for (const width of [1180, 1024, 375] as const) {
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         await page.screenshot({ path: `test-results/layout-screens/reveal-glow-${width}-${scheme}-0ms.png` });
         expect(await layoutProblems(page)).toEqual([]);
+        expect(await glowEnds(page)).toBeLessThanOrEqual(500);
         await releaseHold(page);
-        await page.waitForTimeout(500);
+        await glowFinished(page);
         const after = await lookOf(page);
         expect(after.running).toBe(0);
         expect(after.background).not.toBe(after.selected);
