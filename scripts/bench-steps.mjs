@@ -1,7 +1,10 @@
 // The Pack bench's steps in the browser (ticket #321; docs/testing.md, The Pack bench): import a pack file or a bundle
 // through the app's own Rules library, as a GM does, then open each named screen and save a picture of it. Used by
 // `npm run bench:run` against the app on the TEST project, and by tests/layout/bench.spec.ts against the layout page.
-// Every step finds things by the words a person sees, so a reworded button fails here as it would for a person.
+// Every step finds things by the words a person sees, so a reworded button fails here as it would for a person. A GM's
+// section opens through openTab, the same steps the layout tests take (#1244).
+
+import { openTab } from '../tests/layout/playerTabs.ts';
 
 /**
  * The screens the bench knows how to open, in the order it opens them. `preview`, `library` and `browse` come from
@@ -127,16 +130,6 @@ async function openCampaign(page, ctx) {
   await page.getByRole('navigation', { name: 'Campaign sections' }).or(page.locator('.top-row--menu-bar')).first().waitFor();
 }
 
-// The GM's section: the tab bar on a phone; on a tablet and a PC the Menu bar's ≡, then the drawer's Sections row (#1169).
-async function openSection(page, name) {
-  const nav = page.getByRole('navigation', { name: 'Campaign sections' });
-  if (await nav.isVisible()) return nav.getByRole('button', { name }).click();
-  await page.locator('.top-row--menu-bar').getByRole('button', { name: 'Menu' }).click();
-  const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
-  await drawer.getByRole('button', { name }).first().click();
-  await drawer.waitFor({ state: 'hidden' });
-}
-
 const OPEN = {
   async campaign(page, ctx) {
     await openCampaign(page, ctx);
@@ -144,12 +137,12 @@ const OPEN = {
   },
   async rules(page, ctx) {
     await openCampaign(page, ctx);
-    await openSection(page, 'Rules');
+    await openTab(page, 'Rules');
     await shoot(page, ctx, 'rules');
   },
   async players(page, ctx) {
     await openCampaign(page, ctx);
-    await openSection(page, /^Players/);
+    await openTab(page, 'Players');
     await shoot(page, ctx, 'players');
   },
 };
