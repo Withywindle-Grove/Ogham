@@ -121,7 +121,7 @@ async function raiseLoadThenSendHeld(): Promise<void> {
 }
 
 describe('a forget after the store’s answer is drawn (purposes 1 and 2)', () => {
-  it.fails('the Pack tab’s load line shows the rules as they are after the held check forgets them', async () => {
+  it('the Pack tab’s load line shows the rules as they are after the held check forgets them', async () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -134,7 +134,7 @@ describe('a forget after the store’s answer is drawn (purposes 1 and 2)', () =
 });
 
 describe('a find undone reaches a player’s device (purpose 3)', () => {
-  it.fails('through the campaign’s log: the kept rules are forgotten and the next read no longer holds the item', async () => {
+  it('through the campaign’s log: the kept rules are forgotten and the next read no longer holds the item', async () => {
     const sent = await send(['entry-opal']);
     expect(await itemNames()).toContain('Moon opal');
     const { result } = renderHook(() => useLogVersion(), {
@@ -168,7 +168,7 @@ describe('the stamps check on a player’s device (purposes 4 and 5)', () => {
       ),
     });
 
-  it.fails('a find of two items, its lines one command’s, sends one stamps read', async () => {
+  it('a find of two items, its lines one command’s, sends one stamps read', async () => {
     await itemNames();
     const { result } = watch();
     const version = result.current;
@@ -180,7 +180,7 @@ describe('the stamps check on a player’s device (purposes 4 and 5)', () => {
     expect(await itemNames()).toEqual(expect.arrayContaining(['Moon opal', 'Reed pipe']));
   });
 
-  it.fails('a moved line that made nothing known, while the kept rules are still being read, keeps that read', async () => {
+  it('a moved line that made nothing known, while the kept rules are still being read, keeps that read', async () => {
     const { result } = watch();
     const version = result.current;
     forgetCampaignSetting(campaign);

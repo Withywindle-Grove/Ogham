@@ -255,15 +255,16 @@ const shownWords = (m) => `${m.device} (${m.screen}): ${m.words ?? m.step}, ${KI
 /**
  * The speed budgets' gate (spd-2): what fails, one line each. `shown` is the run's measures, each { step, words, kind,
  * screen, device, ms, untimed? } (ms null: not shown before the run's limit). A measure over its kind's budget, or not
- * shown, fails unless its step is owed or the run could not time it (`untimed`: reported, so the mark gets fixed). An
- * owed step that names no timed step fails too, so the list cannot keep a stale name.
+ * shown, fails unless owed; so does a timed tap or change the run could not time (`untimed`; PR 1208's review, finding
+ * 4), but not an open whose mark showed early (the run's limit). An owed step naming no timed step fails too.
  */
 export function timeGate(shown, owed = OWED_STEPS, budgets = BUDGET_MS, steps = TIMED_STEPS) {
   const fails = [];
   for (const m of shown ?? []) {
     const budget = budgets[m.kind];
-    const over = m.ms === null || m.ms > budget;
-    if (over && !m.untimed && !owed[stepId(m)]) fails.push(`${shownWords(m)}, budget ${budget} ms`);
+    if (owed[stepId(m)]) continue;
+    if (m.untimed && m.kind !== 'reopen' && steps.includes(stepId(m))) fails.push(`${shownWords(m)}: not timed, and the run is meant to time it (fix the run’s mark, or list it as owed)`);
+    else if (!m.untimed && (m.ms === null || m.ms > budget)) fails.push(`${shownWords(m)}, budget ${budget} ms`);
   }
   for (const id of Object.keys(owed)) if (!steps.includes(id)) fails.push(`owed step ${id} is not a timed step: take it off the owed list`);
   return fails;

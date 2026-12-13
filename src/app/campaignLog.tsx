@@ -54,7 +54,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       const stopLog = watchLog(db, campaignId, (event) => {
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
-        else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId).then((forgot) => forgot && bump());
+        else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
         // A change to the setting rules still reloads: the kept copy was forgotten only now.
         if (!rules && isOwnRequest(event?.requestId)) return;

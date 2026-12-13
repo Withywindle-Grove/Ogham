@@ -487,7 +487,7 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
   // Purpose (PR 1208 review, finding 4): a step the run is meant to time but did not (ST4's encounter card never
   // opened, say) fails the gate where times are gated, unless it is owed; a step the run does not name as timed, an
   // owed one, or a run whose times are not gated passes.
-  it.fails('fails a timed step the run did not time, unless it is owed', () => {
+  it('fails a timed step the run did not time, unless it is owed', () => {
     const notTimed = (step, kind, screen) => ({ step, words: step, kind, device: 'gm', screen, ms: null, untimed: true });
     const counts = result({ turn: 2, move: 2 });
     expect(allFails({ ...counts, shown: [notTimed('reveal', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual(['gm (gm-scene): reveal, the tap, not shown: not timed, and the run is meant to time it (fix the run’s mark, or list it as owed)']);
