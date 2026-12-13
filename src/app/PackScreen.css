@@ -1456,3 +1456,9 @@
 .pack__make {
   margin-inline-start: auto;
 }
+
+/* Equipment rules and Equipment lists (85-A1, 85-P1; LR-9): one button group across the tiles' column. */
+.pack-tiles__gear {
+  grid-column: 1 / -1;
+  align-self: center;
+}

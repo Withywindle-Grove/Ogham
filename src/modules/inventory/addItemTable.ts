@@ -66,7 +66,7 @@ function packRank(packs: readonly AddItemPack[]): Map<string, number> {
 }
 
 /** How many of this item the character's approved lines hold, matched by the library entry or by any id it went by. */
-function countOf(entry: ResolvedEntry, lines: readonly InventoryLine[]): number {
+export function countOf(entry: ResolvedEntry, lines: readonly InventoryLine[]): number {
   const ids = idsOfEntry(entry);
   return lines
     .filter((l) => l.approval === 'approved')
