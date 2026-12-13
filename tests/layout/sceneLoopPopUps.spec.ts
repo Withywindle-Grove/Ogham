@@ -109,6 +109,24 @@ for (const width of [375, 1180] as const) {
       await expect(known.getByText(/Nothing shared/)).not.toHaveClass(/auth__meta/);
     });
 
+    // Purpose (covering review of PR 1056, finding 1): as drawn in 81-6 A, the pop-up ends at its one line, body size in
+    // the ink of its title, with no empty list under it.
+    test('81-6 A: nothing shared ends at its line, body size in ink', async ({ page }) => {
+      await playersScene(page, '&caller=1');
+      await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
+      const known = page.getByRole('dialog', { name: /Knowledge/ });
+      const line = known.getByText(/Nothing shared/);
+      await expect(line).toBeVisible();
+      await expect(known.locator('.players-area__rows')).toHaveCount(0);
+      const drawn = await line.evaluate((el) => {
+        const title = el.closest('[role="dialog"]')!.querySelector('h1, h2, h3');
+        const style = getComputedStyle(el);
+        return { size: parseFloat(style.fontSize), ink: style.color === getComputedStyle(title ?? el).color };
+      });
+      expect(drawn.size).toBeGreaterThanOrEqual(16);
+      expect(drawn.ink).toBe(true);
+    });
+
     // Purpose (81-6 B; sl-11): with two sections shared, Knowledge lists them.
     test('81-6 B: Knowledge with two sections shared', async ({ page }) => {
       await playersScene(page, '&caller=1&shared=2');
