@@ -286,8 +286,8 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'reed');
-    await user.click(screen.getByRole('button', { name: /^Reed wand/ }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Reed wand' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Reed wand' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.name === 'Reed wand')).toHaveLength(1));
     expect(world.tables.events.filter((e) => e.type === 'inventory.add').map((e) => e.actor_user_id)).toEqual([gm]);
     await screen.findByRole('button', { name: /^Reed wand/ });

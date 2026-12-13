@@ -928,7 +928,8 @@ export function BookTable({
         <thead>
           <tr>
             {head.map((cell, m) => (
-              <th key={cell} scope="col" className={cellClass(m)}>
+              // Keyed by place: a head may be empty, and two may be (Add item's last two columns, 85-C1).
+              <th key={m} scope="col" className={cellClass(m)}>
                 {cell}
               </th>
             ))}

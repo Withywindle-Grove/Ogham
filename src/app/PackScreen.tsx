@@ -28,8 +28,8 @@ import {
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
-import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isContainer, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
-import { AddItem } from './AddItem.tsx';
+import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
+import { PackAddItem } from './PackAddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -306,7 +306,13 @@ function PackTab({
   // A thing's sheet opened from its container's sheet (LR-7b, #1263; 85-B2): the container's sheet stays under it, and
   // closing the thing's comes back to it. Holds only while `open` is that thing, so any other change of `open` ends it.
   const [openFrom, setOpenFrom] = useTabState<{ container: string; thing: string } | null>(null);
+  // Add item's sheet (85-C1), and whether it opened on the built one-off from Make an item… (85-A1).
   const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
+  const [making, setMaking] = useTabState(false);
+  const openAdding = (carrier: NamedCarrier, make = false) => {
+    setMaking(make);
+    setAdding(carrier);
+  };
   // The column head chosen (F-021, B3): kept on this device, one choice for every character's pack.
   const [sort, setSort] = usePackSort();
   // How each folding group was left on this device (undefined until toggled here); until then they start as N19
@@ -599,12 +605,6 @@ function PackTab({
 
   /** Back to the top of the Pack: after an action on an item, or adding one (ruled 2026-10-24). */
   const toTop = () => window.scrollTo?.({ top: 0 });
-  // Add item takes the screen (not beside the pack): it opens at its top, with "‹ Pack" and its search in view,
-  // wherever the Pack was scrolled to (M4b re-test, 2026-10-26).
-  const takesScreen = adding !== null && !side;
-  useEffect(() => {
-    if (takesScreen) window.scrollTo?.({ top: 0 });
-  }, [takesScreen]);
 
   async function run<T>(write: () => Promise<{ ok: true; value: T } | { ok: false; message: string; reason?: string }>, close = false) {
     setBusy(true);
@@ -773,16 +773,17 @@ function PackTab({
     );
   }
   const addItem = adding && (
-      <AddItem
+      // A sheet over the tab (85-C1, 85-P2): the tab stays under it.
+      <PackAddItem
         db={db}
         user={user}
         campaign={campaign}
         carrier={adding}
         setting={loaded.setting}
         mode={mode}
-        containers={linesOf(adding).filter(isContainer)}
         lines={linesOf(adding)}
-        onBack={() => setAdding(null)}
+        making={making}
+        onClose={() => setAdding(null)}
         onAdded={async (bought, added, made) => {
           forgetCampaignSetting(campaign.id);
           const fresh = await load();
@@ -833,7 +834,6 @@ function PackTab({
         }}
       />
   );
-  if (addItem && !side) return addItem;
 
   const others = (from: NamedCarrier) => carriers.filter((c) => c !== from);
   const categoryName = (id: string) => loaded.setting.itemCategories.get(id)?.name ?? (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
@@ -1197,8 +1197,8 @@ function PackTab({
           )}
           coin={coinRow}
           onTake={(line, qty) => void take(line, qty)}
-          onPutIn={() => setAdding(stash)}
-          side={addItem ? null : side}
+          onPutIn={() => openAdding(stash)}
+          side={side}
           version={logVersion + stashVersion}
           stored={storedTab?.stash}
           onChanged={() => {
@@ -1206,7 +1206,7 @@ function PackTab({
             onChanged?.();
           }}
         />
-        {addItem && side && createPortal(<PackDress>{addItem}</PackDress>, side)}
+        {addItem}
       </SheetScope.Provider>
     );
   }
@@ -1359,11 +1359,11 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (plan C): the count, then Add item, the screen's one accent button. */}
-      <PackFoot count={carriedCount} onAdd={mayChangeCarrier(user, main) ? () => setAdding(main) : null} />
+      {/* The foot (85-A1): the count, Make an item… (the built one-off until loop 10b), then Add item, the accent. */}
+      <PackFoot count={carriedCount} onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
-      {addItem && side && createPortal(<PackDress>{addItem}</PackDress>, side)}
-      {!addItem && side && createPortal(<PackDress>{summary}</PackDress>, side)}
+      {addItem}
+      {side && createPortal(<PackDress>{summary}</PackDress>, side)}
       {askCharges && (
         <ChargesDialog
           line={askCharges}

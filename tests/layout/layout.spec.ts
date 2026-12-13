@@ -215,9 +215,8 @@ const SCENES: Scene[] = [
       await openPack(page);
       await page.getByRole('button', { name: 'Add item' }).click();
       await page.getByLabel('Search items').fill('eel');
-      await page.getByRole('button', { name: /Eel trap/ }).click();
-      await page.getByRole('button', { name: 'Bought' }).click();
-      await expect(page.getByRole('button', { name: 'Add to Wren of the Lantern Wardens’ pack' })).toBeVisible();
+      await page.getByRole('button', { name: 'Choose Eel trap' }).click();
+      await expect(page.getByRole('button', { name: 'Add 1 Eel trap' })).toBeVisible();
     },
   },
   {
@@ -1620,17 +1619,14 @@ for (const size of SIZES) {
       });
     }
 
-    test(`Add item opens ${wide ? 'beside the pack, in the right-hand column' : 'over the whole screen'}`, async ({ page }) => {
+    // Add item is a sheet over the tab (85-C1, 85-P2; LR-8): the pack stays under it, inside the screen.
+    test('Add item opens as a sheet over the pack', async ({ page }) => {
       await openPack(page);
       await page.getByRole('button', { name: 'Add item' }).click();
-      const adding = await page.getByRole('region', { name: 'Add an item' }).boundingBox();
-      if (wide) {
-        const pack = await page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' }).boundingBox();
-        expect(adding && pack).toBeTruthy();
-        expect(pack!.x + pack!.width).toBeLessThanOrEqual(adding!.x);
-      } else {
-        await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toHaveCount(0);
-      }
+      const adding = (await page.getByRole('dialog', { name: 'Add item' }).boundingBox())!;
+      await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toHaveCount(1);
+      expect(adding.x).toBeGreaterThanOrEqual(0);
+      expect(adding.x + adding.width).toBeLessThanOrEqual(size.width);
     });
     for (const scheme of size.width < 600 ? (['light', 'dark'] as const) : []) {
       test(`the bottom tabs are solid, not see-through (${scheme})`, async ({ page }) => {

@@ -5261,15 +5261,12 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: /^Old plate/ }));
     expect(await screen.findByText("Bog mage can't use Old plate.")).toBeTruthy();
 
-    // Add item opens at its top on a phone, wherever the Pack was scrolled (M4b re-test, 2026-10-26).
-    const scrolled = vi.fn();
-    window.scrollTo = scrolled as unknown as typeof window.scrollTo;
+    // Add item is a sheet over the tab (85-C1); armour starts on Worn (B5).
     await user.click(screen.getByRole('button', { name: 'Add item' }));
-    expect(scrolled).toHaveBeenCalledWith({ top: 0 });
     await user.type(await screen.findByLabelText('Search items'), 'plate');
-    await user.click(screen.getByRole('button', { name: /^Plate/ }));
-    await user.click(screen.getByRole('radio', { name: /^Worn/ }));
-    await user.click(screen.getByRole('button', { name: 'Add and wear it' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Plate' }));
+    expect(screen.getByRole('button', { name: 'Worn ▾' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add 1 Plate' }));
     const popup = await screen.findByRole('dialog', { name: "Bog mage can't use Plate" });
     await user.click(within(popup).getByRole('button', { name: 'OK' }));
     expect(world.tables.inventory_lines.map((l) => l.name)).toEqual(['Old plate']);
@@ -5308,7 +5305,9 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /Can't kindle/ })).toBeNull());
   });
 
-  it('Add item straight into the hand: a two-handed weapon with a shield held offers to stow the shield', async () => {
+  // The places an added thing can go (spec pack-tab-lists-and-rules, The readers): At hand, Carried loose, Worn only for
+  // a worn slot, the containers; a weapon goes into the hand from its sheet once added, not from Add item.
+  it('Add item offers a weapon At hand and Carried loose, not In hand', async () => {
     const { wren, line } = warningWorld();
     line(wren, 'Reed shield', { equipped: true, item_data: { slot: 'shield' } });
     world.tables.library_entries.push({ id: 'entry-greatsword', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'greatsword', name: 'Greatsword', data: { id: 'greatsword', name: 'Greatsword', category: 'weapon', slot: 'hand', hands: 2, forSale: true } });
@@ -5316,18 +5315,14 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'greatsword');
-    await user.click(screen.getByRole('button', { name: /^Greatsword/ }));
-    await user.click(screen.getByRole('radio', { name: /^In hand/ }));
-    await user.click(screen.getByRole('button', { name: 'Add and hold it' }));
-    const popup = await screen.findByRole('dialog', { name: 'Put on Greatsword?' });
-    expect(popup.textContent).toContain('Greatsword needs both hands.');
-    await user.click(within(popup).getByRole('button', { name: 'Stow the Reed shield' }));
-    await waitFor(() =>
-      expect(world.tables.inventory_lines.map((l) => [l.name, l.equipped])).toEqual([
-        ['Reed shield', false],
-        ['Greatsword', true],
-      ]),
-    );
+    await user.click(screen.getByRole('button', { name: 'Choose Greatsword' }));
+    await user.click(screen.getByRole('button', { name: 'Carried loose ▾' }));
+    const places = within(await screen.findByRole('dialog', { name: 'Where it goes' }));
+    expect(places.getAllByRole('button', { pressed: false }).concat(places.getAllByRole('button', { pressed: true })).map((b) => b.textContent).sort()).toEqual(['At hand', 'Carried loose']);
+    await user.click(places.getByRole('button', { name: 'At hand' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Greatsword' }));
+    // At hand is carried loose and pinned (pt-21).
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Greatsword')).toMatchObject({ equipped: false, pinned: true, container_line_id: null }));
   });
 
   it('a two-handed weapon with a shield offers to stow the shield; "Keep things as they are" changes nothing', async () => {
@@ -5363,15 +5358,18 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'glimmer');
-    await user.click(screen.getByRole('button', { name: /^Glimmer mail/ }));
+    await user.click(screen.getByRole('button', { name: 'Choose Glimmer mail' }));
     const bases = within(screen.getByRole('radiogroup', { name: 'Base armour' }));
     expect(bases.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Reed coat', 'Bark vest']);
     await user.click(bases.getByRole('radio', { name: 'Bark vest' }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    // Armour starts on Worn (B5); Carried loose is chosen from the foot's place button.
+    await user.click(screen.getByRole('button', { name: 'Worn ▾' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Where it goes' })).getByRole('button', { name: 'Carried loose' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Glimmer mail' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Glimmer mail')?.base_armour_id).toBe('bark-vest'));
   });
 
-  it('adds an item from the setting rules: search, how it was got, where it goes; the load and the log follow', async () => {
+  it('adds an item from the setting rules: search, choose, add, found and never paid; the load and the log follow', async () => {
     packWorld('coin');
     const user = openApp();
     await openPack(user);
@@ -5381,18 +5379,18 @@ describe('the Pack tab (M4 step 4)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'rope');
-    await user.click(screen.getByRole('button', { name: /Coil of rope/ }));
-    await user.click(screen.getByRole('button', { name: 'Bought' }));
-    expect((screen.getByLabelText('Cost') as HTMLInputElement).value).toBe('1 gp');
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Coil of rope' }));
+    // No paying here (pt-21): no Bought, no cost box.
+    expect(screen.queryByRole('button', { name: 'Bought' })).toBeNull();
+    expect(screen.queryByLabelText('Cost')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add 1 Coil of rope' }));
 
-    // Back on the Pack, the toast says the cost is not spent yet (K7, PK10b); the old purse note is gone.
-    expect(await screen.findByText('Wren added Coil of rope. Its cost, 1 gp, is not spent yet.')).toBeTruthy();
-    expect(screen.queryByText(/purses arrive later/)).toBeNull();
+    // Back on the Pack, the toast says what was added, with no cost.
+    expect(await screen.findByText('Wren added Coil of rope.')).toBeTruthy();
     const carried = within(await screen.findByRole('region', { name: 'Carried loose' }));
     expect(carried.getByRole('button', { name: /Coil of rope.*50 coins/ })).toBeTruthy();
     expect(screen.getByText(/^50 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
-    expect(world.tables.inventory_lines).toMatchObject([{ name: 'Coil of rope', weight_coin: 50, how_got: 'bought', cost: '1 gp', library_entry_id: 'entry-rope', source_entry_id: 'rope' }]);
+    expect(world.tables.inventory_lines).toMatchObject([{ name: 'Coil of rope', weight_coin: 50, how_got: 'found', cost: '', library_entry_id: 'entry-rope', source_entry_id: 'rope' }]);
     expect(world.tables.events.filter((e) => e.type === 'inventory.add')).toHaveLength(1);
   });
 
@@ -5403,8 +5401,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'anvil');
-    await user.click(screen.getByRole('button', { name: /Small anvil/ }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Small anvil' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Small anvil' }));
     const banner = await screen.findByText('Wren is now Loaded');
     expect(banner.className).toBe('pack__banner pack__banner--warn');
     expect(screen.getByRole('button', { name: /^Load and movement: Loaded,/ })).toBeTruthy();
@@ -6151,13 +6149,12 @@ describe('the Pack tab (M4 step 4)', () => {
     const { gm } = packWorld('coin');
     const user = openApp();
     await openPack(user);
-    await user.click(screen.getByRole('button', { name: 'Add item' }));
-    await user.click(await screen.findByRole('button', { name: 'Not listed? Make a one-off item (the GM approves it)' }));
-    await user.type(screen.getByLabelText('Name'), 'Mossy idol');
+    // The foot's Make an item… opens the built one-off (85-A1, LR-8): it never pays.
+    await user.click(screen.getByRole('button', { name: 'Make an item…' }));
+    await user.type(await screen.findByLabelText('Name'), 'Mossy idol');
     await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
-    await user.click(screen.getByRole('button', { name: 'No cost' }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
-    await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'pending' }]));
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'pending', how_got: 'found', cost: '' }]));
     // It isn't in the pack and counts for nothing until approved; the player is told, and sees it waiting.
     expect(await screen.findByText('Sent to the GM for approval.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Carried loose' })).toBeNull();
@@ -6215,17 +6212,18 @@ describe('the Pack tab (M4 step 4)', () => {
     Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!.settings as object, { oneOffApproval: false });
     const user = openApp();
     await openPack(user);
+    // Add item's "Not here? Make an item…" opens the same one-off, the search's words as its name (85-C1, LR-8).
     await user.click(screen.getByRole('button', { name: 'Add item' }));
-    await user.click(await screen.findByRole('button', { name: 'Not listed? Make a one-off item (the GM approves it)' }));
-    await user.type(screen.getByLabelText('Name'), 'Mossy idol');
+    await user.type(await screen.findByLabelText('Search items'), 'Mossy idol');
+    await user.click(screen.getByRole('button', { name: 'Not here? Make an item…' }));
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Mossy idol');
     await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
-    await user.click(screen.getByRole('button', { name: 'No cost' }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'approved' }]));
     expect(await screen.findByText(/^15 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
   });
 
-  it('players see only items for sale, grouped by category; the GM sees everything and gives, with a note', async () => {
+  it('players see only items for sale; a bundle adds its units, found; the GM sees everything and gives, with a note', async () => {
     const { gm } = packWorld('coin');
     world.tables.library_entries.push(
       { id: 'entry-glow-wand', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'glow-wand', name: 'Glow wand', data: { id: 'glow-wand', name: 'Glow wand', category: 'magic-wand' } },
@@ -6234,16 +6232,13 @@ describe('the Pack tab (M4 step 4)', () => {
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: 'Add item' }));
-    // Collapsed by category; the magic wand isn't for sale.
-    expect(await screen.findByRole('button', { name: /Gear.*3/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Glow wand/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Coil of rope/ })).toBeNull();
+    // The magic wand isn't for sale, so a player's table leaves it out.
+    expect(await screen.findByRole('button', { name: 'Choose Coil of rope' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Choose Glow wand' })).toBeNull();
     await user.type(screen.getByLabelText('Search items'), 'torch');
-    await user.click(screen.getByRole('button', { name: /^Reed torches \(6\)/ }));
-    expect(screen.getByText(/6 × Reed torch each/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Found' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
-    await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Reed torch', qty: 6, per_units: 6, how_got: 'bought' }]));
+    await user.click(screen.getByRole('button', { name: 'Choose Reed torches (6)' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }));
+    await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Reed torch', qty: 6, per_units: 6, how_got: 'found', cost: '' }]));
 
     cleanup();
     world.signInAs(gm);
@@ -6253,9 +6248,9 @@ describe('the Pack tab (M4 step 4)', () => {
     await gmUser.click(await screen.findByRole('button', { name: "Open Wren’s pack" }));
     await gmUser.click(await screen.findByRole('button', { name: 'Add item' }));
     await gmUser.type(screen.getByLabelText('Search items'), 'glow');
-    await gmUser.click(screen.getByRole('button', { name: /^Glow wand/ }));
+    await gmUser.click(screen.getByRole('button', { name: 'Choose Glow wand' }));
     await gmUser.type(screen.getByLabelText('Note (optional)'), 'From the drowned shrine');
-    await gmUser.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await gmUser.click(screen.getByRole('button', { name: 'Add 1 Glow wand' }));
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Glow wand')).toMatchObject({ how_got: 'given', notes: 'From the drowned shrine' }));
   });
 
@@ -6335,8 +6330,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
     await user.click(await screen.findByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'reed');
-    await user.click(screen.getByRole('button', { name: /Reed wand/ }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Reed wand' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Reed wand' }));
     const prompt = within(await screen.findByRole('dialog', { name: 'Charges of Reed wand' }));
     await user.type(prompt.getByLabelText('Charges (2d10): enter the roll'), '9');
     await user.click(prompt.getByRole('button', { name: 'Save' }));
@@ -6414,8 +6409,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'anvil');
-    await user.click(screen.getByRole('button', { name: /Small anvil/ }));
-    await user.click(screen.getByRole('button', { name: 'Add to Wren’s pack' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Small anvil' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 Small anvil' }));
     expect(await screen.findByText('Wren is now Loaded')).toBeTruthy();
     expect(world.tables.carrier_loads).toEqual([]);
     expect(world.tables.events.filter((e) => e.type === 'load.tier')).toEqual([]);
