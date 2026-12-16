@@ -111,7 +111,7 @@ describe('statuses on characters', () => {
     expect(document.activeElement).not.toBe(within(add).getByRole('searchbox'));
     await user.type(within(add).getByRole('searchbox'), 'Muddy boots');
     expect(within(add).getByText('No status called “Muddy boots”. Make it a custom status below.')).toBeTruthy();
-    await user.click(within(add).getByRole('button', { name: /Custom status…/ }));
+    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
     expect((within(add).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Muddy boots');
     await user.type(within(add).getByRole('textbox', { name: 'What it does' }), 'Squelches with every step.');
     await user.click(within(add).getByRole('button', { name: 'Stacks' }));
@@ -144,7 +144,7 @@ describe('statuses on characters', () => {
     const card = await screen.findByRole('dialog', { name: 'Wren' });
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
-    await user.click(within(add).getByRole('button', { name: /Custom status…/ }));
+    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
     await user.click(within(add).getByRole('button', { name: 'Add to Wren' }));
     expect(within(add).getByRole('alert').textContent).toBe('Give the status a name.');
     await user.type(within(add).getByRole('textbox', { name: 'Name' }), 'weary');
@@ -286,9 +286,9 @@ describe('statuses on characters', () => {
     let card = await screen.findByRole('dialog', { name: 'Wren' });
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
-    await user.click(within(add).getByRole('button', { name: /Custom status…/ }));
+    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
     await user.type(within(add).getByRole('textbox', { name: 'Name' }), 'Fen-sight');
-    await user.click(within(add).getByRole('button', { name: 'Other…' }));
+    await user.click(within(add).getByRole('button', { name: 'Other' }));
     await user.click(within(within(add).getByRole('group', { name: 'Timer' })).getByRole('button', { name: 'Turns' }));
     await user.type(within(add).getByRole('textbox', { name: 'How many turns' }), '3');
     await user.click(within(add).getByRole('switch', { name: /Hide time left/ }));

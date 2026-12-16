@@ -21,7 +21,7 @@
 //   * the page and the pop-ups it opens are drawn in the book's faces, and the faces' scope is not creation's (it changes
 //     no part's behaviour);
 //   * waiting proposals: one names who and where with the way and "An obstacle."; several are numbered under "N ways
-//     proposed"; one "Answer…" button.
+//     proposed"; one "Answer" button.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useContext, useState } from 'react';
@@ -767,15 +767,15 @@ describe('the book’s faces (po-3)', () => {
 });
 
 describe('proposals that wait (page 12)', () => {
-  it('one names who and where, the way, and An obstacle; several are numbered; one Answer… button', async () => {
+  it('one names who and where, the way, and An obstacle; several are numbered; one Answer button', async () => {
     const user = userEvent.setup();
     const answer = vi.fn();
     const { rerender } = render(<ProposalsWaiting accent proposals={[{ id: 'a', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={answer} />);
     expect(screen.getByRole('heading', { name: 'Wren proposes: to the sea cave' })).toBeTruthy();
     expect(screen.getByText('An obstacle.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Answer…' }));
+    await user.click(screen.getByRole('button', { name: 'Answer' }));
     expect(answer).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Answer…' }).className).toContain('button-primary');
+    expect(screen.getByRole('button', { name: 'Answer' }).className).toContain('button-primary');
     rerender(
       <ProposalsWaiting
         proposals={[
@@ -788,8 +788,8 @@ describe('proposals that wait (page 12)', () => {
     );
     expect(screen.getByRole('heading', { name: '3 ways proposed' })).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getAllByRole('button', { name: 'Answer…' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Answer…' }).className).toContain('button-secondary');
+    expect(screen.getAllByRole('button', { name: 'Answer' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Answer' }).className).toContain('button-secondary');
   });
 
   it('none waiting: nothing at all', () => {

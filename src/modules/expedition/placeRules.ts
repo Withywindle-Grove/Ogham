@@ -453,7 +453,12 @@ const gmOnlyRule = (user: CurrentUser, target: { campaignId: string }) => isGm(u
 export async function loadRuleSwitches(db: Db, campaignId: string): Promise<RuleSwitch[] | null> {
   const { data, error } = await db.from('place_rule_switches').select('pack_id, entry_id, rule_id, which, value').eq('campaign_id', campaignId).eq('undone', false).order('updated_at', { ascending: false }).order('id');
   if (error) return null;
-  return (data ?? []).map((r) => ({ packId: String(r.pack_id), entryId: String(r.entry_id), ruleId: String(r.rule_id), which: r.which === 'inForce' ? 'inForce' : 'eye', value: r.value === true }));
+  return (data ?? []).map((r) => toRuleSwitch(r as Record<string, unknown>));
+}
+
+/** A switch's row (pack_id, entry_id, rule_id, which, value) as the screen holds it. Pure. */
+export function toRuleSwitch(r: Record<string, unknown>): RuleSwitch {
+  return { packId: String(r.pack_id), entryId: String(r.entry_id), ruleId: String(r.rule_id), which: r.which === 'inForce' ? 'inForce' : 'eye', value: r.value === true };
 }
 
 /**

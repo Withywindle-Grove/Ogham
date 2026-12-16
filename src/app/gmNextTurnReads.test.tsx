@@ -6,6 +6,9 @@
 // requests from the GM's device for one Next turn, against 78 before). Purpose, in plain words:
 //   1. After the GM's Next turn, each read of the GM's Scene runs once.
 //   2. After the Undo of that Next turn (shown at once too, review of PR 1206, finding 2), each read runs once.
+// Since ST3c (#1203) the Scene's own reads listed here all come from the GM's Scene's one read (scene_for_gm): none of
+// the tables is read on its own. gmSceneReads.test.tsx counts that one read, with the tick's line as the real database
+// sends it (here the tick channel's line carries no tick, so the slice reads on it as well).
 // The stand-in database's live lines carry no row and reach every channel; the real database's carry the line (its
 // request id says it is this device's own) and reach only the tables a channel watches. The test gives the GM's
 // channels what the real database would, so the count is the app's own (docs/health/fakedb-drift.md). Invented
@@ -92,8 +95,9 @@ function countReads() {
   return (name: string) => names.filter((n) => n === name).length;
 }
 
-// Reads of the Scene's own effects, each sent once per reload of the Scene (SceneTime.tsx).
-const SCENE_READS = ['reminders', 'character_lights', 'character_rests', 'camps', 'travel_groups', 'check_reveals'];
+// Reads the Scene's own effects sent once per reload of the Scene (SceneTime.tsx), before the GM's Scene's one read. The
+// reveals left for it in ST3b (#1202), these in ST3c (#1203): none is sent on its own now.
+const SCENE_READS = ['reminders', 'character_lights', 'character_rests', 'camps', 'travel_groups'];
 
 /** The GM's Scene open on an expedition, its first reads done, with its channels as the real database's. */
 async function gmScene() {
@@ -130,7 +134,7 @@ describe("the GM's Scene reads once per command of its own (#1194)", () => {
     await settle();
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
     expect(reads('rpc:advance_clock')).toBe(1);
-    for (const table of SCENE_READS) expect({ table, reads: reads(`from:${table}`) }).toEqual({ table, reads: 1 });
+    for (const table of SCENE_READS) expect({ table, reads: reads(`from:${table}`) }).toEqual({ table, reads: 0 });
   });
 
   // Purpose 2.
@@ -143,10 +147,10 @@ describe("the GM's Scene reads once per command of its own (#1194)", () => {
     await user.click(within((await screen.findByText(/turn 2/, { selector: '.toast *' })).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
     await settle();
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
-    // The Undo reads the travel groups itself, before it is sent (`dayStartsAfter`): one read more there.
+    // The Undo reads the travel groups itself, before it is sent (`dayStartsAfter`): a command's own read.
     for (const table of SCENE_READS) {
       const own = table === 'travel_groups' ? 1 : 0;
-      expect({ table, reads: reads(`from:${table}`) }).toEqual({ table, reads: 1 + own });
+      expect({ table, reads: reads(`from:${table}`) }).toEqual({ table, reads: own });
     }
   });
 });

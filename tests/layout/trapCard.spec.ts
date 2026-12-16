@@ -11,7 +11,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -48,7 +48,7 @@ for (const size of SIZES) {
         await expect(card.getByRole('button', { name: 'Not sprung' })).toBeVisible();
         await expect(card.locator('.button-primary')).toHaveCount(0);
         await expect(card.getByRole('button', { name: 'The pit’s words ›' })).toHaveAttribute('aria-expanded', 'false');
-        for (const b of await card.getByRole('button').all()) expect((await box(b)).height).toBeGreaterThanOrEqual(44);
+        for (const b of await allOf(card.getByRole('button'), { atLeast: 1 })) expect((await box(b)).height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/82-8-trap-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -77,7 +77,7 @@ for (const size of SIZES) {
         await expect(card.locator('.roll-row')).toHaveText('Springs on 1–6 on d20');
         await expect(card.getByText(/Orrin Fenwatcher-Hollowmere and Ysolde Marrowgate \(front\)/)).toBeVisible();
         const edge = await box(card);
-        for (const part of await card.locator('p, button, h2').all()) {
+        for (const part of await allOf(card.locator('p, button, h2'), { atLeast: 1 })) {
           const b = await box(part);
           expect(b.x + b.width).toBeLessThanOrEqual(edge.x + edge.width + 1);
         }

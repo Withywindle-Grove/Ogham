@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-// The GM's Scene reads each status table once per reload (keep pack gaps; the request count gate of
-// scripts/perf-count.mjs, MEASURED_PER_TAP: gm-scene 79 on Next turn, 78 on a move). The Scene draws two status books,
-// the time strip's and the marching order's, which reload together; the strip's table pins (a database function) leave
-// between their reads, and the connection never joins a read to one sent before a database function (readFetch.ts),
-// so each status read went twice, and KG-5's new read of the truths (status_hidden_parts) pushed the GM over the gate.
+// The GM's Scene reads the statuses' truths once per reload (keep pack gaps; the request count gate of
+// scripts/perf-count.mjs, MEASURED_PER_TAP: gm-scene 47 on Next turn, 44 on a move since the speed loop). The Scene
+// draws two status books, the time strip's and the marching order's, which reload together; the strip's table pins (a
+// database function) leave between their reads, and the connection never joins a read to one sent before a database
+// function (readFetch.ts), so each status read went twice, and KG-5's new read of the truths (status_hidden_parts) pushed the GM over the gate.
 // Purpose, in plain words:
-//   1. After the GM's Next turn, the statuses, their secret timers and their truths are each one request per reload,
-//      shared by both status books, not one per book.
+//   1. After the GM's Next turn, the statuses' truths are one request per reload, shared by both status books, not one
+//      per book; the statuses and their secret timers come in the GM's Scene's slice (speed loop, ST3c #1203), so
+//      neither book reads their tables at all.
 //   2. A read asked in the same moment as an equal one takes its answer; one asked a moment later reads afresh, and
 //      another key or another connection reads on its own.
+//   3. The GM's marching order, drawing its status book from his Scene's slice, asks for no read of the slice of its
+//      own after his move: his Scene reads it after any command of this device.
 // Invented names only.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -114,9 +117,9 @@ function countRequests() {
   return requests;
 }
 
-describe("the GM's Scene reads each status table once per reload", () => {
+describe("the GM's Scene reads the statuses' truths once per reload, and the statuses from his Scene's slice", () => {
   // Purpose 1.
-  it('sends one request per status table for each reload after Next turn, shared by the strip and the marching order', async () => {
+  it('after Next turn, sends one request for the truths per reload, shared by the strip and the marching order, and none for the statuses or timers', async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -138,9 +141,52 @@ describe("the GM's Scene reads each status table once per reload", () => {
     await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
     await settle();
     await settle();
-    // The stand-in reloads the Scene twice for a Next turn; each reload reads each table once, for both status books.
-    // Before the fix: 4 each (two per reload, one per book).
-    expect(Object.fromEntries(STATUS_TABLES.map((t) => [t, requests.get(t) ?? 0]))).toEqual({ character_statuses: 2, status_secrets: 2, status_hidden_parts: 2 });
+    // The stand-in reloads the Scene twice for a Next turn; each reload reads the truths once, for both status books.
+    // Before the fix: 4 each (two per reload, one per book). The statuses and secret timers come in the GM's Scene's
+    // slice (ST3c), and both books draw from it: no read of their own.
+    expect(Object.fromEntries(STATUS_TABLES.map((t) => [t, requests.get(t) ?? 0]))).toEqual({ character_statuses: 0, status_secrets: 0, status_hidden_parts: 2 });
+  });
+});
+
+describe("the GM's marching order leaves the slice's read to his Scene", () => {
+  // Purpose 3.
+  it("after the GM moves a marcher, the order asks for no read of his Scene's slice of its own", async () => {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const jo = world.addPerson('jo@lantern.example', 'Jo');
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    const ash = world.addCharacter(campaign, 'Ash', { ownerId: jo });
+    world.addMember(campaign, sam, 'player', wren);
+    world.addMember(campaign, jo, 'player', ash);
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Scene');
+    await screen.findByRole('heading', { name: 'No session yet' });
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
+    await settle();
+    await settle();
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    const own = () => (new Error().stack ?? '').includes('fakeDb.ts');
+    const sent: string[] = [];
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      if (!own()) sent.push(name);
+      return rpc(name, args);
+    }) as never);
+    const slider = screen.getAllByRole('slider', { name: /^Move (Wren|Ash)$/ }).at(-1)!;
+    slider.focus();
+    await user.keyboard('{ArrowUp}');
+    expect(await screen.findByText(/^Moved (Wren|Ash) to the front$/)).toBeTruthy();
+    await settle();
+    await settle();
+    // Two, as before the order drew from the slice: the Scene's read after a command of this device (onOwnWrite), and
+    // the tick's, since this stand-in's live line carries no tick (gmSceneReads.test.tsx gives it as the database
+    // does, and there the tick's read is not sent). The order's own retry made it three.
+    expect(sent.filter((n) => n === 'scene_for_gm').length).toBe(2);
   });
 });
 

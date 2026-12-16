@@ -18,6 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { chainDepth } from './perf-count.mjs';
+import { openTab } from '../tests/layout/playerTabs.ts';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
 
 const args = process.argv.slice(2);
@@ -42,13 +43,8 @@ const project = checkPerfProject(env);
 const out = resolve(value('--out', `test-results/perf-feel/${new Date().toISOString().replace(/[:.]/g, '-')}`));
 mkdirSync(out, { recursive: true });
 
-/** The ≡ that opens the drawer; on a tablet the tabs are the drawer's Sections rows (mpd-1, mpd-2; #1167). */
+/** The Menu bar's ≡: there once the campaign's screen is drawn (#1167); `openTab` opens the drawer from it. */
 const menu = (page) => page.getByRole('button', { name: 'Menu' }).first();
-/** Opens the drawer and taps the Sections row whose words start with name (a row may add what waits, "Pack, 2 new"). */
-const goTo = async (page, name) => {
-  await menu(page).click();
-  await page.getByRole('region', { name: 'Sections' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
-};
 
 /** An invented setting pack: the committed invented fixture, plus generated items (hard rule 2: no game content). */
 function inventedPack() {
@@ -153,7 +149,7 @@ try {
       // 3-6. The Pack player's tabs: Pack, Scene, Player, Pack again (second visit).
       const tab = async (name, tabName, shown) => {
         const at = mark(name);
-        await goTo(packer, tabName);
+        await openTab(packer, tabName);
         const ms = await timeShown(shown, packer, at);
         await quiet(name, 'pack-1');
         stepOf(records, name, 'pack-1', at, ms, Date.now());
@@ -172,7 +168,7 @@ try {
       const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
       if ((await unpicked.count()) > 0) {
         await unpicked.click();
-        await gm.getByRole('button', { name: /^Other…/ }).click();
+        await gm.getByRole('button', { name: /^Other: / }).click();
         await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
         await gm.getByRole('button', { name: 'Set place' }).click();
       }
@@ -196,10 +192,10 @@ try {
       for (const [id, ms] of turnShown) stepOf(records, '7 Next turn (GM taps; others follow)', id, turnAt, ms, turnEnd);
 
       // 8. The Pack player gives an item (a tap shown at once, pa-4): shown = the line gone from the list.
-      await goTo(packer, 'Pack');
+      await openTab(packer, 'Pack');
       await quiet('back to Pack', 'pack-1');
       await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-      await packer.getByRole('button', { name: 'Give to…' }).click();
+      await packer.getByRole('button', { name: 'Give to', exact: true }).click();
       const dialog = packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` });
       const target = dialog.getByRole('button', { name: /^Give to / }).first();
       await target.waitFor();

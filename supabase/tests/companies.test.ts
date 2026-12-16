@@ -58,11 +58,11 @@ describe('making and naming companies', () => {
     expect(await as(world.gm, renameCompany, { campaignId: world.campaignId, companyId: id, name: 'The Reed Guild' })).toMatchObject({ ok: true });
     expect(await as(world.gm, renameCompany, { campaignId: world.campaignId, companyId: id, name: '  ' })).toMatchObject({
       ok: false,
-      message: 'Give the company a name.',
+      message: 'Give the party a name.',
     });
     expect(await as(world.gm, createCompany, { campaignId: world.campaignId, name: '' })).toMatchObject({
       ok: false,
-      message: 'Give the company a name.',
+      message: 'Give the party a name.',
     });
     expect(must(await world.admin.from('companies').select('name').eq('id', id).single()).name).toBe('The Reed Guild');
   });
@@ -140,7 +140,7 @@ describe('deleting companies', () => {
 
     expect(await as(world.gm, deleteCompany, { campaignId: world.campaignId, companyId: id })).toMatchObject({
       ok: false,
-      message: 'Move its characters out of this company first.',
+      message: 'Move its characters out of this party first.',
     });
     const direct = await world.gm.db.from('companies').delete().eq('id', id).select();
     expect(direct.data ?? []).toEqual([]);

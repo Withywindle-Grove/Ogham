@@ -142,7 +142,7 @@ export function GmBuyCard({ request, who, trade, onAnswer }: { request: Request;
         )}
       </p>
       <div className="request__stocked">
-        <StackedButton icon="two-coins" label="Price…" aria-haspopup="dialog" onClick={() => setPricing('price')} />
+        <StackedButton icon="two-coins" label="Price" aria-haspopup="dialog" onClick={() => setPricing('price')} />
         <span className="request__stocked-label" aria-hidden="true">
           Stocked?
         </span>

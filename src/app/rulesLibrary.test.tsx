@@ -137,7 +137,7 @@ describe('the Rules library by kind', () => {
     const user = await openLibrary();
     await user.click(await screen.findByRole('button', { name: 'More for Fen Rules' }));
     expect(screen.queryByRole('button', { name: /^Edit pack/ })).toBeNull();
-    const del = screen.getByRole('button', { name: /^Delete from your library…/ });
+    const del = screen.getByRole('button', { name: /^Delete from your library/ });
     expect(del.textContent).toContain('Fenmoor uses it');
     await user.click(del);
     const confirm = within(await screen.findByRole('group', { name: 'Delete Fen Rules' }));
@@ -182,7 +182,7 @@ describe('the Rules library by kind', () => {
     await openLibrary();
     expect(await screen.findByText('Nothing in your library yet.')).toBeTruthy();
     expect(screen.getByLabelText('Import a file')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Convert a book with an AI…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Convert a book with an AI' })).toBeTruthy();
   });
 
   it('one pack (one kind): no chips and no find field', async () => {
