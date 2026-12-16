@@ -15,6 +15,7 @@
 //      Notices opens Players and no pop-up shows (the automatic review of PR 1262).
 //   9. When only the requests read fails, the one-off waiting in the inventory still counts: "Notices, 1 waiting", as on
 //      main (delta review 3 of PR 1262, nit 1).
+//  10. With only a caller's ask waiting, Notices opens Scene, where Waiting for you answers it (sc-1).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -170,9 +171,10 @@ describe("the GM's Menu bar", () => {
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });
 
-  // Purpose (covering review of PR 1056's merge of main, Important 1): a caller's ask waiting on the GM is something
-  // waiting, so Notices never says "Nothing waits for you." while one does; it opens Players instead.
-  it('10. with only a caller’s ask waiting, Notices does not say nothing waits', async () => {
+  // Purpose (sitting C of the scene loop, sc-1): a caller's ask waiting on the GM is something waiting, and only Scene's
+  // Waiting for you answers it, so with only an ask waiting Notices opens Scene, from any section, and never says
+  // "Nothing waits for you.".
+  it('10. with only a caller’s ask waiting, Notices opens Scene', async () => {
     const { campaign, sam } = table({ pending: false });
     const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
     world.tables.requests.push({
@@ -182,9 +184,13 @@ describe("the GM's Menu bar", () => {
     } as never);
     const user = await openCampaign();
     await playersRead(user);
+    await openTab(user, /^Players/);
+    await screen.findByRole('heading', { name: 'Players and characters' });
     await user.click(screen.getByRole('button', { name: /^Notices/ }));
-    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull());
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
+    const sections = await openSections(user);
+    expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('9. when only the requests read fails, the waiting one-off still counts on Notices', async () => {
