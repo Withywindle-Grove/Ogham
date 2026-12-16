@@ -3,7 +3,7 @@
 // long names and 999; `gm` the GM's Knowledge with its eyes). What it checks, in plain words:
 //   * the two cards stand in the page's columns (one column on a phone, the Location first), the Area's rows each a
 //     44 px target; nothing scrolls sideways and axe finds no serious problem, in light and dark;
-//   * Knowledge and Area Rules under the place's name (sf-10, sb4-5, sl-10, sl-11; page 44, PS1, PS3 A; page 81): one
+//   * Knowledge and Area Rules under the place's words (sf-10, sb4-5, sl-10, sl-11, sc-2; page 44, PS1, PS3 A; page 81): one
 //     button group (la-4, #897 part B), side by side at one width or, where they don't fit, the group's list; each word
 //     on one line, a 44 px target; Knowledge with nothing shared too; on the players' Scene too, at 375 px;
 //   * a known Location opens its shown pieces in the standard sheet, Area Rules its list, Knowledge its list;
@@ -19,8 +19,8 @@ import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 /**
- * The pair under the place's name (sf-10): its buttons' words in order; each a 44 px target with its word on one line
- * inside it; all on one line under the name and above the card's words; the row's box.
+ * The pair under the place's words (sf-10; sc-2, 81-1 and 81-P1): its buttons' words in order; each a 44 px target with its
+ * word on one line inside it; the card's words under the name, and the row under them; the row's box.
  */
 async function expectPair(location: Locator, words: string[]) {
   const pair = location.locator('.players-place__pair');
@@ -48,8 +48,8 @@ async function expectPair(location: Locator, words: string[]) {
     }
   }
   const [row, name, text] = await Promise.all([pair.boundingBox(), location.locator('.players-place__name').boundingBox(), location.locator('.players-place__pieces').boundingBox()]);
-  expect(row!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);
-  expect(text!.y).toBeGreaterThanOrEqual(row!.y + row!.height - 1);
+  expect(text!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);
+  expect(row!.y).toBeGreaterThanOrEqual(text!.y + text!.height - 1);
   return { row: row!, buttons };
 }
 
@@ -85,7 +85,7 @@ for (const size of [
           // One column on a phone, the Location first; two side by side on a tablet.
           if (size.name === 'phone') expect(right!.y).toBeGreaterThan(left!.y);
           else expect(right!.x).toBeGreaterThan(left!.x);
-          // sf-10: the pair under the place's name, no longer in the Area's card; Knowledge stands with nothing shared
+          // sf-10, sc-2: the pair under the place's words, not in the Area's card; Knowledge stands with nothing shared
           // too (sl-11: the bare card), beside Area Rules (sl-10).
           await expect(area.getByRole('button', { name: /Knowledge|Rules/ })).toHaveCount(0);
           await expectPair(location, ['Knowledge', 'Area Rules']);
@@ -155,7 +155,8 @@ for (const size of [
           await expect(location.getByRole('navigation', { name: 'Where this is' })).toContainText('The Drowned Harbour');
           const picture = location.getByRole('button', { name: 'Open the picture of 1. The jetty' });
           await expect(picture.locator('img')).toBeVisible();
-          // sf-10 (PS1, PS3 A; sl-10, sl-11): Knowledge and Area Rules side by side under the name, each word on one line.
+          // sf-10 (PS1, PS3 A; sl-10, sl-11, sc-2): Knowledge and Area Rules side by side under the place's words, each
+          // word on one line.
           await expectPair(location, ['Knowledge', 'Area Rules']);
           await page.screenshot({ path: `test-results/layout-screens/players-place-card-page-${ways}-${size.width}-${scheme}.png`, fullPage: true });
           const moveOn = location.getByRole('button', { name: 'Move on' });

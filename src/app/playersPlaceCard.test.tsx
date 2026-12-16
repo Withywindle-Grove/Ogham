@@ -138,15 +138,17 @@ function location(props: Partial<Parameters<typeof PlayersLocationCard>[0]> = {}
 /** The pair's buttons, by their words, in the order they stand. */
 const pairWords = () => [...document.querySelectorAll('.players-place__pair button')].map((b) => b.textContent);
 
-describe('Knowledge and Area Rules under the place\'s name (sf-10, sb4-5, sl-10, sl-11; page 44, PS1, PS3 A; page 81, 81-1, 81-6)', () => {
-  // Purpose: with something shared and a rule, the two stand side by side under the place's name, before its words.
-  it('stands under the name with both, Knowledge first', () => {
+describe('Knowledge and Area Rules under the place\'s words (sf-10, sb4-5, sl-10, sl-11, sc-2; page 44, PS1, PS3 A; page 81, 81-1, 81-6)', () => {
+  // Purpose (sc-2; 81-1, 81-P1): with something shared and a rule, the two stand side by side after the place's name
+  // and its words.
+  it('stands under the place’s words with both, Knowledge first', () => {
     location();
     expect(pairWords()).toEqual(['Knowledge', 'Area Rules']);
     const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
     const pair = cardEl.querySelector('.players-place__pair')!;
-    expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(pair.compareDocumentPosition(cardEl.querySelector('.players-place__pieces')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const pieces = cardEl.querySelector('.players-place__pieces')!;
+    expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pieces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pieces.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // Purpose (sl-11): Knowledge always stands, shared or not; Area Rules only with a rule here, Knowledge then alone in

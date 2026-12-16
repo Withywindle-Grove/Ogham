@@ -134,8 +134,9 @@ export function PlayersLocationCard({
           </div>
         </div>
         {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}
-        <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
+        {/* The place's words, then Knowledge and Area Rules under them (sc-2; 81-1, 81-P1). */}
         <ShownPiecesText pieces={pieces} />
+        <PlayersPair here={card.here.name} over={card.area ?? null} knowledge={knowledge} rules={rules} turns={turns} />
         {children}
       </section>
     </PlayersTile>
@@ -143,7 +144,7 @@ export function PlayersLocationCard({
 }
 
 /**
- * Knowledge and Area Rules under the place's name (sf-10; page 44, PS1 and PS3 A, approved 2026-11-26; both
+ * Knowledge and Area Rules under the place's words (sf-10; sc-2, 81-1; page 44, PS1 and PS3 A, approved 2026-11-26; both
  * standing, one button group, la-4, page 79, 79-4 G2: the icon beside the word, a list where the two don't fit): two
  * stacked buttons side by side in two halves of the row, the longer word taking its own width where a half is too
  * narrow for it (PS3's fix). Knowledge always stands (sl-11); Area Rules only with a rule here, Knowledge alone then
