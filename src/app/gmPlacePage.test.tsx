@@ -39,6 +39,7 @@ import { ProposalsWaiting } from '../ui/MoveOnParts.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { byKey, checkLineWords, GmPlacePage, numberedName } from './GmPlacePage.tsx';
+import type { PlaceTiles } from './gmPlaceTiles.ts';
 import { WaitingForYou, WaitingPanel } from './WaitingForYou.tsx';
 import { accentOwner, SceneWaitingProvider, useStripPaused, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 
@@ -154,7 +155,7 @@ function PausedStrip() {
   return null;
 }
 
-function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; waiting?: number; paused?: boolean } = {}) {
+function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; waiting?: number; paused?: boolean; tiles?: PlaceTiles } = {}) {
   const onChanged = vi.fn();
   const view = render(
     <ToastHost>
@@ -172,6 +173,7 @@ function page(trip: string, row: GroupPlace | null, opts: { phone?: boolean; wai
           checks={[SETTING_CHECK]}
           recent={[]}
           phone={opts.phone}
+          tiles={opts.tiles}
           marching={<section aria-label="Marching order">Marching order</section>}
           onChanged={onChanged}
         />
@@ -534,7 +536,9 @@ describe('the GM’s place page', () => {
     expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-secondary');
   });
 
-  it('on a phone: Move on in its own bar, the spots before Checks here, no empty Waiting for you', async () => {
+  // Purpose (79-10 P-place; LA7, #903): on a phone Checks here stands in its tile under the book's words, before the
+  // Locations, as on a wider screen; Move on keeps its bar; an empty Waiting for you stays out.
+  it('on a phone: Move on in its own bar, Checks here before the spots, no empty Waiting for you', async () => {
     const { trip, row } = await at('harbour');
     const { container } = page(trip, row, { phone: true });
     await screen.findByRole('region', { name: 'Locations' });
@@ -542,7 +546,7 @@ describe('the GM’s place page', () => {
     expect(bar && within(bar as HTMLElement).getByRole('button', { name: 'Move on' })).toBeTruthy();
     const card = screen.getByRole('region', { name: 'Where the party is' });
     const order = [...card.querySelectorAll('h3')].map((h) => h.textContent);
-    expect(order.indexOf('Locations')).toBeLessThan(order.indexOf('Checks here'));
+    expect(order.indexOf('Checks here')).toBeLessThan(order.indexOf('Locations'));
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
   });
 
@@ -733,6 +737,47 @@ describe('Waiting for you, left out while empty', () => {
   });
 });
 
+describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
+  const TILES: PlaceTiles = { turn: { modeName: 'Delving', step: 'turn 14' }, party: { here: 4, hurt: [{ name: 'Pell', hp: 3, max: 9 }] } };
+
+  // Purpose: the card reads in 79-9 B's order: the name, the book's words across, Checks here beside the turn,
+  // Knowledge and Rules as one group, then the foot.
+  it('the card’s tiles in 79-9 B’s order, the turn reading the mode’s name over its count', async () => {
+    const { trip, row } = await at('jetty');
+    page(trip, row, { tiles: TILES });
+    const card = await screen.findByRole('region', { name: 'Where the party is' });
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
+    const turn = card.querySelector('.place-page__turn-tile') as HTMLElement;
+    expect(within(turn).getByText('Delving')).toBeTruthy();
+    expect(within(turn).getByText('Turn 14')).toBeTruthy();
+    const parts = [...card.querySelectorAll('.place-page__name, .place-page__checks-tile, .place-page__turn-tile, .button-group, .place-page__foot')].map((n) => n.className.split(' ').find((c) => c.startsWith('place-page__') || c === 'button-group'));
+    expect(parts).toEqual(['place-page__name', 'place-page__checks-tile', 'place-page__turn-tile', 'button-group', 'place-page__foot']);
+    expect(within(card.querySelector('.button-group') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Knowledge', 'Rules']);
+  });
+
+  // Purpose: Waiting for you and the party tile stand side by side in the right column: how many are here, who is hurt.
+  it('Waiting for you beside the party: “4 here” and “Pell at 3 of 9 HP”', async () => {
+    const { trip, row } = await at('jetty');
+    page(trip, row, { tiles: TILES });
+    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
+    const grid = waiting.closest('.place-page__side-tiles') as HTMLElement;
+    expect(grid.closest('.place-page__side')).toBeTruthy();
+    const party = grid.querySelector('.place-page__party-tile') as HTMLElement;
+    expect(party.textContent).toBe('Party4 herePell at 3 of 9 HP');
+  });
+
+  // Purpose: nobody hurt leaves the party tile's line out; no count (a day, a town) leaves the turn tile out, and Checks
+  // here goes across with no empty space where the turn would be.
+  it('nobody hurt: no line; no count: no turn tile, Checks here across', async () => {
+    const { trip, row } = await at('jetty');
+    const { container } = page(trip, row, { tiles: { turn: null, party: { here: 2, hurt: [] } } });
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
+    expect(container.querySelector('.place-page__party-tile')?.textContent).toBe('Party2 here');
+    expect(container.querySelector('.place-page__turn-tile')).toBeNull();
+    expect(container.querySelector('.place-page__checks-tile')?.className).toContain('tile--cols-4');
+  });
+});
+
 describe('die glyphs (ds-3, mc-39b)', () => {
   it('the own check’s line and each table’s die carry the die glyph', async () => {
     const { trip, row } = await at('jetty');
@@ -837,12 +882,13 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     expect(card).toBeTruthy();
     expect(within(card).getByText('harbour-chart.png')).toBeTruthy();
     expect(within(card).getByRole('button', { name: '+ Map' })).toBeTruthy();
-    // Under the head (where "Players see" stood before B3), before Knowledge and Rules (frame 2c).
-    const order = [...card.querySelectorAll('.place-page__title-row, .map-wanted, .place-page__pair')].map((n) => n.className.split(' ')[0]);
-    expect(order).toEqual(['place-page__title-row', 'map-wanted', 'place-page__pair']);
+    // Under the head (where "Players see" stood before B3), before Knowledge and Rules (frame 2c), now one button group (la-4).
+    const order = [...card.querySelectorAll('.place-page__title-row, .map-wanted, .button-group')].map((n) => n.className.split(' ')[0]);
+    expect(order).toEqual(['place-page__title-row', 'map-wanted', 'button-group']);
   });
 
-  it('at a spot, the place’s map stands in the right column under Waiting for you, with the zoom and the eye, no locate', async () => {
+  // Purpose (S13; 79-9 B, la-8): at a spot the map is the right column's first, big tile, above Waiting for you.
+  it('at a spot, the place’s map stands first in the right column, above Waiting for you, with the zoom and the eye, no locate', async () => {
     mapEntry();
     const { trip, row } = await at('jetty');
     await added(row);
@@ -851,7 +897,8 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     const side = card.closest('.place-page__side') as HTMLElement;
     expect(side).toBeTruthy();
     const parts = [...side.children].map((n) => n.getAttribute('aria-label') ?? n.querySelector('[aria-label]')?.getAttribute('aria-label'));
-    expect(parts.indexOf('Waiting for you')).toBeLessThan(parts.indexOf('The map'));
+    expect(parts.indexOf('The map')).toBe(0);
+    expect(parts.indexOf('The map')).toBeLessThan(parts.indexOf('Waiting for you'));
     expect(parts.indexOf('The map')).toBeLessThan(parts.indexOf('Marching order'));
     await pictureCame(card);
     expect(within(card).getByRole('button', { name: 'Zoom in' })).toBeTruthy();

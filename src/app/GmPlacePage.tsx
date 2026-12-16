@@ -93,7 +93,9 @@ import { checkTileWords, meetWords, readAloudOf } from '../modules/expedition/du
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import { TileGrid } from '../ui/TileGrid.tsx';
+import { Tile, TileGrid } from '../ui/TileGrid.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { hereWords, hurtWords, turnFigure, type PlaceTiles } from './gmPlaceTiles.ts';
 import { EncounterCheckTile, ReadAloudTile } from './DungeonPlaceParts.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
@@ -168,6 +170,8 @@ export interface GmPlacePageProps {
   town?: ReactNode;
   /** In a dungeon mode (DT6; 82-1): the turn's tiles' reads; null elsewhere. */
   dungeon?: DungeonTurnParts | null;
+  /** Outside a dungeon (LA7, #903; 79-9 B): what the turn tile and the party tile read, from the Scene around it. */
+  tiles?: PlaceTiles | null;
   onChanged: () => void;
 }
 
@@ -234,7 +238,7 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 /** The other pieces' own words, which the description marks. */
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, tiles = null, onChanged }: GmPlacePageProps) {
   const show = useToast();
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
@@ -723,8 +727,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // In a dungeon Start encounter joins Knowledge and Rules as the third of one group (82-1), not a row of its own.
   const meetInGroup = inDungeon && !reading && !editing && !adding && meeting.button;
-  const book = (reading || place?.pack) && (
-    <div className={`place-page__pair${meetInGroup ? ' place-page__pair--three' : ''}`}>
+  // Elsewhere Knowledge and Rules are one group (la-4; 79-9 B), Start encounter on its own row under it (fx3-4).
+  const bookButtons = (
+    <>
       <button
         type="button"
         className="button-secondary"
@@ -738,9 +743,18 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         {/* In a dungeon the frame's name (82-1; sitting C of PR 973, 12 Dec); elsewhere the built one. */}
         {inDungeon ? AREA_RULES : 'Rules'}
       </button>
-      {meetInGroup}
-    </div>
+    </>
   );
+  const book =
+    (reading || place?.pack) &&
+    (inDungeon ? (
+      <div className={`place-page__pair${meetInGroup ? ' place-page__pair--three' : ''}`}>
+        {bookButtons}
+        {meetInGroup}
+      </div>
+    ) : (
+      <ButtonGroup>{bookButtons}</ButtonGroup>
+    ));
 
   // The count and Hide all at the foot, beside "+ Piece" (p2p-10; LA1). hx-2: Hide all only while something is shown
   // (a piece or the picture).
@@ -780,8 +794,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       )}
       {/* The foot: "+ Piece" and "+ Picture" at the left (the form in their place while open), the count and Hide all
           at the right; the form takes the whole line, so they stay in view under it. */}
-      {/* Start encounter on a full row of its own above the foot, in the shape of Knowledge and Rules (fx3-4; 77-A1). */}
-      {meeting.button && !editing && !adding && !inDungeon && <div className="place-page__meet">{meeting.button}</div>}
       <div className="place-page__foot">
         {editing ? (
           <AddPiece
@@ -950,6 +962,43 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </TileGrid>
   );
 
+  // Outside a dungeon (LA7, #903; ruling la-8; frames 79-9 B, 79-10 C and 79-10 P-place, approved 2026-12-09): the card
+  // in tiles. "From the book, for the GM" across; Checks here (its switch) beside the turn (the mode's name and its
+  // count), each across where the other is missing, and each across on a phone (the check's built line and its pack
+  // sentence break inside words at half of 375 px); Knowledge and Rules as one group, Start encounter on its own row
+  // (fx3-4); the pieces as before. The right column (in one column, after the card): the map, then Waiting for you
+  // beside the party (how many of this group are here, who is hurt). The turn and the party come from the Scene's reads
+  // (`tiles`); reading ahead, the turn stays out (it is the party's). A dungeon keeps 82-1's own tiles (DT6).
+  const tiled = !inDungeon;
+  const meetRow = tiled && meeting.button && !editing && !adding && <div className="place-page__meet">{meeting.button}</div>;
+  const bookTile = tiled && bookFold && (
+    <TileGrid>
+      <Tile cols={4} phone="full" flush className="place-page__book-tile">
+        <BookTextFold key={chainKey} fold={bookFold} />
+      </Tile>
+    </TileGrid>
+  );
+  const placeTurn = tiled && !reading ? (tiles?.turn ?? null) : null;
+  const bothTiles = !!checksPart && placeTurn !== null;
+  const checkTurnTiles = tiled && (checksPart || placeTurn) && (
+    <TileGrid className="place-page__check-turn">
+      {checksPart && (
+        <Tile look="outlined" cols={bothTiles ? 2 : 4} phone="full" className="place-page__checks-tile">
+          {checksPart}
+        </Tile>
+      )}
+      {placeTurn && <Tile cols={bothTiles ? 2 : 4} phone="full" label={placeTurn.modeName} figure={turnFigure(placeTurn.step)} className="place-page__turn-tile" />}
+    </TileGrid>
+  );
+  const partyTile = tiles?.party ?? null;
+  const hurt = partyTile ? hurtWords(partyTile) : null;
+  const sideTiles = tiled && (
+    <TileGrid className="place-page__side-tiles">
+      <div className="place-page__waiting-cell">{waiting}</div>
+      {partyTile && <Tile cols={2} label="Party" figure={hereWords(partyTile)} line={hurt ?? undefined} className="place-page__party-tile" />}
+    </TileGrid>
+  );
+
   // The card in LA1's order: the trail and the head, the book's text for the GM (until B17), the map at a place that
   // holds Locations, Knowledge and Rules, then (one column) the map and the Locations, Checks here, the pieces, Notes.
   // Reading ahead (LA3): the line first, then the read place's own card; the map stays the party's, in the right
@@ -959,18 +1008,20 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {aheadLine}
       {head}
       {turnTiles}
-      {!inDungeon && bookFold && <BookTextFold key={chainKey} fold={bookFold} />}
+      {bookTile}
+      {checkTurnTiles}
       {mapInCard && !reading && mapPart}
       {book}
+      {meetRow}
       {hiddenHere}
       {readAloudTile}
       {inDungeon && bookFold && <BookTextFold key={chainKey} fold={bookFold} />}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} at={callsAt} onBlocked={reading ? notHere : undefined} />}
       {overviewPart}
       {inTown && town}
-      {single && mapPart}
+      {single && inDungeon && mapPart}
       {single && !reading && spotsCard}
-      {checksPart}
+      {inDungeon && checksPart}
       {reading ? aheadPart : piecesPart}
       {reading
         ? aheadNow?.page && <NotesFold key={aheadKey} page place={aheadNow.page.place} source={cardSource} onSave={notHere} onEditBlocked={notHere} />
@@ -984,8 +1035,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <div className={`place-page${single ? '' : ' place-page--two'}${phone ? ' place-page--phone' : ''}`}>
         {single ? (
           <>
-            {playerActions || waiting}
+            {inDungeon && (playerActions || waiting)}
             {card}
+            {tiled && mapPart}
+            {sideTiles}
             {tablesCard}
             {marching}
           </>
@@ -993,10 +1046,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           <>
             {card}
             <div className="place-page__side">
-              {/* In a dungeon the map first, then Player Actions beside Waiting for you (82-1). */}
-              {!inDungeon && waiting}
+              {/* The map first; then Player Actions beside Waiting for you in a dungeon (82-1), else Waiting for you beside the party (79-9 B). */}
               {(!mapInCard || reading) && mapPart}
               {playerActions}
+              {sideTiles}
               {spotsCard}
               {tablesCard}
               {marching}
