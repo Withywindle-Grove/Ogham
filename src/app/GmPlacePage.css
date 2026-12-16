@@ -240,7 +240,7 @@
   gap: var(--space-2);
 }
 
-/* The map's button on a phone (S13, frames 4a and 4b): the card's width, under Knowledge and Rules. */
+/* The map's button on a phone (S13, frames 4a and 4b): the card's width (outside a dungeon, after the card; 79-10 P-place). */
 .place-map__open {
   width: 100%;
 }
@@ -617,17 +617,41 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
 }
 
 /* The page in tiles outside a dungeon (LA7, #903; la-8; 79-9 B, 79-10 C, 79-10 P-place).
-   "From the book, for the GM" across: the fold keeps its own row and padding, without the rules it draws on a card. */
+   "From the book, for the GM" across: the fold keeps its own row, without the rules it draws on a card; its heading is
+   the tile's small muted label and its first line the book's words (79-9 B). */
 .place-page__book-tile > .book-text {
   margin: 0;
   border-block: none;
   padding-inline: var(--space-3);
 }
 
-/* Checks here in its outlined tile (it holds the switch): the check's own card loses its box inside the tile. */
+.place-page__book-tile .book-text__heading {
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: normal;
+}
+
+.place-page__book-tile .book-text__first {
+  color: var(--ink);
+  font-size: var(--text-16);
+}
+
+/* Checks here in its tile: the check's own card loses its box inside the tile. */
 .place-page__checks-tile .place-page__check {
   padding: 0;
   border: none;
+}
+
+/* The turn's count at 24 px (79-9 B draws "Turn 14" so), not the tile's 30 px figure. */
+.place-page__turn-tile .tile__figure {
+  font-size: var(--text-24);
+}
+
+/* Knowledge and Rules, then Start encounter 8 px under them (79-9 B). */
+.place-page__book-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 /* The party's count in bold at body size (79-9 B draws "4 here" so), not the tile's large figure. */
@@ -638,28 +662,22 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   line-height: var(--line-body);
 }
 
-/* Waiting for you and the party (79-9 B). While something waits, Waiting for you takes the column's whole width: its
-   built cards (an encounter waiting, a player's ask) need it. "Nothing waits." stands beside the party, two of the four
-   columns (one of the phone's two). An empty one a phone leaves out (T8a) takes no room. Whenever Waiting for you is not
-   beside it, the party goes across: no empty half. */
+/* Waiting for you across while something waits (its built cards need the column); beside the party, two of the four
+   columns (one of the phone's two), while nothing waits (`--beside`, set from what waits in GmPlacePage.tsx). */
 .place-page__side-tiles > .place-page__waiting-cell {
   grid-column: 1 / -1;
 }
 
-.place-page__side-tiles > .place-page__waiting-cell:has(> .waiting-card:not([hidden]) > .waiting-card__none) {
+.place-page__side-tiles--beside > .place-page__waiting-cell {
   grid-column: span 2;
 }
 
 @media (max-width: 599px) {
-  .place-page__side-tiles > .place-page__waiting-cell:has(> .waiting-card:not([hidden]) > .waiting-card__none) {
+  .place-page__side-tiles--beside > .place-page__waiting-cell {
     grid-column: auto;
   }
 }
 
-.place-page__side-tiles > .place-page__waiting-cell:has(> .waiting-card[hidden]) {
+.place-page__side-tiles > .place-page__waiting-cell--hidden {
   display: none;
-}
-
-.place-page__side-tiles > .place-page__waiting-cell:not(:has(> .waiting-card:not([hidden]) > .waiting-card__none)) + .tile {
-  grid-column: 1 / -1;
 }

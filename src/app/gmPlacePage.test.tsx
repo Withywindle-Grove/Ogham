@@ -776,6 +776,80 @@ describe('the page in tiles outside a dungeon (LA7, #903; 79-9 B)', () => {
     expect(container.querySelector('.place-page__turn-tile')).toBeNull();
     expect(container.querySelector('.place-page__checks-tile')?.className).toContain('tile--cols-4');
   });
+
+  // Purpose (review of #1280, Important 3; LA4): Checks here is outlined only while it holds the place's switch; with the
+  // setting's lines alone (a place typed by hand) it is a static tile, tinted with no edge. Both stand in one grid with
+  // the turn (Important 7: one grid, 12 px apart).
+  it('Checks here with the switch: outlined, in the card’s one grid with the turn', async () => {
+    const { trip, row } = await at('jetty');
+    const { container } = page(trip, row, { tiles: TILES });
+    await screen.findByRole('switch', { name: 'Encounter check: on every move, 1 in 6.' });
+    const outlined = container.querySelector('.place-page__checks-tile') as HTMLElement;
+    expect(outlined.className).toContain('tile--outlined');
+    expect(outlined.parentElement).toBe(container.querySelector('.place-page__turn-tile')?.parentElement);
+    expect(outlined.parentElement?.className).toContain('place-page__card-tiles');
+  });
+
+  // Purpose (review of #1280, Important 3): a place typed by hand has only the setting's lines, no switch, so its Checks
+  // here tile is static.
+  it('Checks here with the setting’s lines alone: static, no edge', async () => {
+    const { trip, row } = await at('typed');
+    const { container } = page(trip, row, { tiles: TILES });
+    await waitFor(() => expect(container.querySelector('.place-page__checks-tile .place-page__check-line')).toBeTruthy());
+    expect(screen.queryByRole('switch', { name: /Encounter check/ })).toBeNull();
+    expect(container.querySelector('.place-page__checks-tile')?.className).not.toContain('tile--outlined');
+  });
+
+  // Purpose (review of #1280, nit 1): where Waiting for you stands comes from what waits, not from the panel's drawing:
+  // beside the party while nothing waits, across with the party across under it while something waits.
+  it('Waiting for you beside the party while nothing waits, across while something waits', async () => {
+    const { trip, row } = await at('jetty');
+    const first = page(trip, row, { tiles: TILES });
+    await screen.findByText('Nothing waits.');
+    const quiet = first.container.querySelector('.place-page__side-tiles') as HTMLElement;
+    expect(quiet.className).toContain('place-page__side-tiles--beside');
+    expect(quiet.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-2');
+    cleanup();
+    const second = page(trip, row, { tiles: TILES, waiting: 1 });
+    await screen.findByRole('region', { name: 'Encounter waiting: Bog lurker' });
+    const busy = second.container.querySelector('.place-page__side-tiles') as HTMLElement;
+    expect(busy.className).not.toContain('place-page__side-tiles--beside');
+    expect(busy.querySelector('.place-page__party-tile')?.className).toContain('tile--cols-4');
+  });
+
+  // Purpose (review of #1280, Important 1): in the day view's one column on a wider screen Waiting for you stays first,
+  // before the card, as before LA7; the party tile follows the card, across.
+  it('in one column (the day view): Waiting for you first, the party after the card', async () => {
+    const { trip, row } = await at('jetty');
+    const { container } = render(
+      <ToastHost>
+        <SceneWaitingProvider>
+          <GmPlacePage
+            db={world.db}
+            user={gm()}
+            campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }}
+            expeditionId={trip}
+            group={1}
+            groupLabel={null}
+            row={row}
+            checks={[SETTING_CHECK]}
+            recent={[]}
+            oneColumn
+            tiles={TILES}
+            onChanged={vi.fn()}
+          />
+        </SceneWaitingProvider>
+      </ToastHost>,
+    );
+    const waiting = await screen.findByRole('region', { name: 'Waiting for you' });
+    const pageNode = container.querySelector('.place-page') as HTMLElement;
+    const card = screen.getByRole('region', { name: 'Where the party is' });
+    expect(pageNode.firstElementChild).toBe(waiting);
+    const party = container.querySelector('.place-page__party-tile') as HTMLElement;
+    expect(card.compareDocumentPosition(party) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(party.className).toContain('tile--cols-4');
+    expect(container.querySelector('.place-page__waiting-cell')).toBeNull();
+  });
 });
 
 describe('die glyphs (ds-3, mc-39b)', () => {

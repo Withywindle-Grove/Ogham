@@ -2737,6 +2737,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
+  // &hurt=none (LA-T8 #903; review of #1280, Important 6): Wren at her most hit points, so nobody in the party is hurt
+  // and the GM's party tile has no line.
+  if (new URLSearchParams(window.location.search).get('hurt') === 'none') {
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 14 });
+  }
   // &split=1 (P8; page 18, PL6): Ash goes off to a group of their own, so Sam's Wren is in the party's group alone and
   // the player's order reads "Your group. Ash is elsewhere."
   if (new URLSearchParams(window.location.search).get('split') === '1') {

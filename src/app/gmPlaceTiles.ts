@@ -7,8 +7,8 @@
 export interface PlaceTiles {
   /** The turn tile: the mode's name and its count ("turn 14"); null where the mode counts none (a day, a town). */
   turn: { modeName: string; step: string } | null;
-  /** The party tile: how many of this group are here, and who is hurt. */
-  party: PartyTile;
+  /** The party tile: how many of this group are here, and who is hurt; null for a group with no characters. */
+  party: PartyTile | null;
 }
 
 export interface PartyTile {
@@ -26,10 +26,12 @@ export interface PartyMember {
 
 /**
  * The party tile of one group: its characters in play (an archived one is not here), and those below their most hit
- * points, in the group's order. A character with no hit points kept is counted but never hurt.
+ * points, in the group's order. A character with no hit points kept is counted but never hurt. A group with no
+ * character in play has no tile (null), never "0 here".
  */
-export function partyTileOf(members: readonly PartyMember[]): PartyTile {
+export function partyTileOf(members: readonly PartyMember[]): PartyTile | null {
   const here = members.filter((m) => !m.archived);
+  if (here.length === 0) return null;
   return {
     here: here.length,
     hurt: here.flatMap((m) => (m.hpCurrent !== null && m.hpMax !== null && m.hpCurrent < m.hpMax ? [{ name: m.name, hp: m.hpCurrent, max: m.hpMax }] : [])),

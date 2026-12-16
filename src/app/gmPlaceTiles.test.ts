@@ -7,23 +7,22 @@ const member = (name: string, hpCurrent: number | null, hpMax: number | null, ar
 describe('the party tile', () => {
   // Purpose: the tile counts the group's characters in play and names each one below their most hit points, in order.
   it('counts who is here and names who is hurt, in the group’s order', () => {
-    const party = partyTileOf([member('Wenna', 9, 9), member('Pell', 3, 9), member('Orrin', 0, 999), member('Tamsin', 5, 6)]);
+    const party = partyTileOf([member('Wenna', 9, 9), member('Pell', 3, 9), member('Orrin', 0, 999), member('Tamsin', 5, 6)])!;
     expect(hereWords(party)).toBe('4 here');
     expect(hurtWords(party)).toBe('Pell at 3 of 9 HP, Orrin at 0 of 999 HP, Tamsin at 5 of 6 HP');
   });
 
   // Purpose: an archived character is not here, and a character with no hit points kept is counted but never hurt.
   it('leaves an archived character out, and never calls one with no hit points hurt', () => {
-    const party = partyTileOf([member('Wenna', 2, 9, true), member('Pell', null, 9), member('Orrin', 4, null)]);
+    const party = partyTileOf([member('Wenna', 2, 9, true), member('Pell', null, 9), member('Orrin', 4, null)])!;
     expect(hereWords(party)).toBe('2 here');
     expect(hurtWords(party)).toBeNull();
   });
 
-  // Purpose: an empty group reads "0 here" with no line.
-  it('an empty group: 0 here, no line', () => {
-    const party = partyTileOf([]);
-    expect(hereWords(party)).toBe('0 here');
-    expect(hurtWords(party)).toBeNull();
+  // Purpose (review of #1280, nit 5): a group with no characters in play has no party tile, never "Party / 0 here".
+  it('a group with no characters in play: no tile', () => {
+    expect(partyTileOf([])).toBeNull();
+    expect(partyTileOf([member('Wenna', 9, 9, true)])).toBeNull();
   });
 });
 

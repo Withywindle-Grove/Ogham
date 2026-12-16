@@ -6,8 +6,11 @@
 //      across), Knowledge and Rules as one group of equal buttons, the foot.
 //   2. The right column: the map first where there is one, then Waiting for you beside the party ("N here", who is hurt),
 //      their tops level; on a phone the same, after the card, and an empty Waiting for you leaves the party across.
-//   3. The states: no map with pieces (the pieces under the buttons), no pieces, nothing waiting, something waiting
-//      (Waiting for you across, the party under it), a split party (the party tile counts this group).
+//   3. The states: no map with pieces (the pieces under the buttons, Start encounter 8 px under them), no pieces,
+//      nothing waiting, something waiting (Waiting for you across, the party under it), nobody hurt (no line), no count
+//      (no turn tile, Checks here across), a split party (the party tile counts this group).
+//   Also 79-9 B's measures: the book's tile and the check 12 px apart in one grid, the book's small muted label, the
+//   turn's 24 px figure, Checks here outlined while it holds the switch.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 (light and dark), 1024 and 375 px.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -65,6 +68,18 @@ for (const size of SIZES) {
         const [k, r] = [await box(knowledge), await box(rules)];
         expect(Math.abs(k.width - r.width)).toBeLessThan(2);
         expect(Math.abs(k.height - r.height)).toBeLessThan(2);
+        // 79-9 B's measures (review of #1280, Important 4 and 7): the book's tile and the check in one grid, 12 px apart;
+        // the book's heading the tile's small muted label; "Turn 1" at 24 px; Checks here outlined while it holds the switch.
+        const gap = (await box(checks)).y - ((await box(book)).y + (await box(book)).height);
+        expect(Math.abs(gap - 12)).toBeLessThan(1.5);
+        const heading = await book.locator('.book-text__heading').evaluate((el) => {
+          const s = getComputedStyle(el);
+          return { size: s.fontSize, weight: s.fontWeight, colour: s.color };
+        });
+        const label = await turn.locator('.tile__label').evaluate((el) => getComputedStyle(el).color);
+        expect(heading).toEqual({ size: '14px', weight: '400', colour: label });
+        expect(await turn.locator('.tile__figure').evaluate((el) => getComputedStyle(el).fontSize)).toBe('24px');
+        await expect(checks).toHaveClass(/tile--outlined/);
         // The map first, then Waiting for you beside the party, their tops level.
         const party = page.locator('.place-page__party-tile');
         await expect(party).toContainText('Party');
@@ -115,6 +130,45 @@ for (const size of SIZES) {
         expect(party.y).toBeGreaterThan(cell.y + cell.height - 1);
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-waiting-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose 1 (79-9 B; review of #1280, Important 7 and nit 4): with someone to meet (`&ids=1`: a ferryman and bog
+      // lurkers at the jetty), Start encounter stands 8 px under Knowledge and Rules, before the pieces.
+      test('Start encounter 8 px under Knowledge and Rules', async ({ page }) => {
+        await openPage(page, '&ids=1');
+        const meet = page.locator('.place-page__meet').getByRole('button', { name: 'Start encounter' });
+        await expect(meet).toBeVisible();
+        const group = await box(page.locator('.place-page__book-actions > .button-group'));
+        expect(Math.abs((await box(meet)).y - (group.y + group.height) - 8)).toBeLessThan(1.5);
+        expect((await box(page.locator('.place-page__pieces'))).y).toBeGreaterThan((await box(meet)).y);
+        await meet.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-meet-${size.name}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose 3 (review of #1280, Important 6): nobody hurt; the party tile has its label and count, no line.
+      test('nobody hurt: the party tile with no line', async ({ page }) => {
+        await openPage(page, '&map=added&bare=1&hurt=none');
+        const party = page.locator('.place-page__party-tile');
+        await expect(party.locator('.tile__figure')).toHaveText(/\d+ here/);
+        await expect(party.locator('.tile__line')).toHaveCount(0);
+        await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-unhurt-${size.name}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose 3 (review of #1280, Important 6): a mode that counts no turns (day by day, outdoors): no turn tile, and
+      // Checks here goes across with no empty space where the turn would be.
+      test('no count: no turn tile, Checks here across', async ({ page }) => {
+        await openPage(page, '&bare=1&outdoors=1');
+        const checks = page.locator('.place-page__checks-tile');
+        await expect(checks).toBeVisible();
+        await expect(page.locator('.place-page__turn-tile')).toHaveCount(0);
+        const grid = await box(page.locator('.place-page__card-tiles'));
+        expect(Math.abs((await box(checks)).width - grid.width)).toBeLessThan(2);
+        await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-nocount-${size.name}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
       });
 
       // Purpose 3: a split party; the party tile counts this group only.

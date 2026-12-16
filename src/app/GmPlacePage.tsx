@@ -87,7 +87,7 @@ import { PlacePicker } from './PlacePicker.tsx';
 import { GmTrapCard } from './TrapCard.tsx';
 import { NoEncountersCard, PlaceRuleButtons, PlaceRulesSheet, useStandInCheck } from './PlaceRules.tsx';
 import { usePlaceActions } from './placeActions.ts';
-import { accentOwner, useHoldAccent, useStripIsPaused, useWaitingAccentItem } from './sceneWaiting.tsx';
+import { accentOwner, useHoldAccent, useStripIsPaused, useWaitingAccentItem, useWaitingState } from './sceneWaiting.tsx';
 import { WaitingForYou } from './WaitingForYou.tsx';
 import { checkTileWords, meetWords, readAloudOf } from '../modules/expedition/dungeonPage.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
@@ -505,6 +505,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // "Waiting for you" has an answer, its first then the accent (W1; S8). An open item with no answer (a player's item)
   // gives none, so Move on holds it then (the model's rule 6).
   const waitingAccent = useWaitingAccentItem();
+  // What waits, for where Waiting for you stands among the side tiles outside a dungeon (79-9 B; below).
+  const waitingState = useWaitingState();
   // While a find sheet or Edit piece is open, its own button is the accent and Move on is plain (page 44, TR1's note).
   // In town between expeditions Move on can't act: the band's Depart is the accent (piece E; TW1, ap-14's correction).
   const moveOnAccent = !between && accentOwner({ running: !paused, page: true, waiting: waitingAccent !== null && waitingAccent !== undefined }) === 'move' && !editing && !hoards.isOpen && !person.isOpen;
@@ -585,7 +587,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       onChanged={onChanged}
       // With nothing waiting it collapses to "Nothing waits." (S8; page 16 T1, T12), at a place with spots too (the
       // approval's fix 5, 2026-11-18: frame 1a's leaving it out is overtaken), and in the day view's one column; only a
-      // phone still leaves it out (T8a; #958's review).
+      // phone still leaves it out (T8a; #958's review). Outside a dungeon it stands in the side tiles (79-9 B), below.
       quiet={phone}
     />
   );
@@ -963,44 +965,61 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   );
 
   // Outside a dungeon (LA7, #903; ruling la-8; frames 79-9 B, 79-10 C and 79-10 P-place, approved 2026-12-09): the card
-  // in tiles. "From the book, for the GM" across; Checks here (its switch) beside the turn (the mode's name and its
-  // count), each across where the other is missing, and each across on a phone (the check's built line and its pack
-  // sentence break inside words at half of 375 px); Knowledge and Rules as one group, Start encounter on its own row
-  // (fx3-4); the pieces as before. The right column (in one column, after the card): the map, then Waiting for you
-  // beside the party (how many of this group are here, who is hurt). The turn and the party come from the Scene's reads
-  // (`tiles`); reading ahead, the turn stays out (it is the party's). A dungeon keeps 82-1's own tiles (DT6).
+  // in tiles. One grid, 12 px apart: "From the book, for the GM" across, then Checks here beside the turn (the mode's
+  // name and its count), each across where the other is missing, and each across on a phone (the check's built line and
+  // its pack sentence break inside words at half of 375 px). Checks here is outlined only while it holds the place's
+  // switch, else static (LA4). Then Knowledge and Rules as one group, Start encounter on its own row 8 px under it
+  // (fx3-4; 79-9 B), then the pieces as before. The right column (on a phone, after the card): the map, then Waiting for
+  // you beside the party (how many of this group are here, who is hurt). In the day view's one column Waiting for you
+  // stays first, as before. The turn and the party come from the Scene's reads (`tiles`); reading ahead, the turn stays
+  // out (it is the party's). A dungeon keeps 82-1's own tiles (DT6).
   const tiled = !inDungeon;
   const meetRow = tiled && meeting.button && !editing && !adding && <div className="place-page__meet">{meeting.button}</div>;
-  const bookTile = tiled && bookFold && (
-    <TileGrid>
-      <Tile cols={4} phone="full" flush className="place-page__book-tile">
-        <BookTextFold key={chainKey} fold={bookFold} />
-      </Tile>
-    </TileGrid>
+  const bookActions = tiled && (book || meetRow) && (
+    <div className="place-page__book-actions">
+      {book}
+      {meetRow}
+    </div>
   );
   const placeTurn = tiled && !reading ? (tiles?.turn ?? null) : null;
   const bothTiles = !!checksPart && placeTurn !== null;
-  const checkTurnTiles = tiled && (checksPart || placeTurn) && (
-    <TileGrid className="place-page__check-turn">
+  const cardTiles = tiled && (bookFold || checksPart || placeTurn) && (
+    <TileGrid className="place-page__card-tiles">
+      {bookFold && (
+        <Tile cols={4} phone="full" flush className="place-page__book-tile">
+          <BookTextFold key={chainKey} fold={bookFold} />
+        </Tile>
+      )}
       {checksPart && (
-        <Tile look="outlined" cols={bothTiles ? 2 : 4} phone="full" className="place-page__checks-tile">
+        <Tile look={standIn ? 'outlined' : 'static'} cols={bothTiles ? 2 : 4} phone="full" className="place-page__checks-tile">
           {checksPart}
         </Tile>
       )}
       {placeTurn && <Tile cols={bothTiles ? 2 : 4} phone="full" label={placeTurn.modeName} figure={turnFigure(placeTurn.step)} className="place-page__turn-tile" />}
     </TileGrid>
   );
+  // Waiting for you beside the party while nothing waits; while something waits it goes across (its built cards need
+  // the column) and the party across under it. A phone hides an empty one (T8a), and the party goes across. Read
+  // from what waits, not from the panel's drawing, so nothing jumps while its list loads (cs-6).
+  const nothingWaits = waitingState?.view.empty ?? true;
+  const waitingFirst = single && !phone;
+  // An empty one on a phone stays mounted, hidden, so it still reads the players' own asks as they come.
+  const waitingCell = !waitingFirst;
+  const waitingHidden = phone && nothingWaits;
+  const besideParty = waitingCell && nothingWaits && !phone;
   const partyTile = tiles?.party ?? null;
   const hurt = partyTile ? hurtWords(partyTile) : null;
-  const sideTiles = tiled && (
-    <TileGrid className="place-page__side-tiles">
-      <div className="place-page__waiting-cell">{waiting}</div>
-      {partyTile && <Tile cols={2} label="Party" figure={hereWords(partyTile)} line={hurt ?? undefined} className="place-page__party-tile" />}
+  const sideTiles = tiled && (waitingCell || partyTile) && (
+    <TileGrid className={`place-page__side-tiles${besideParty ? ' place-page__side-tiles--beside' : ''}`}>
+      {waitingCell && <div className={`place-page__waiting-cell${waitingHidden ? ' place-page__waiting-cell--hidden' : ''}`}>{waiting}</div>}
+      {partyTile && <Tile cols={besideParty ? 2 : 4} phone={besideParty ? 'half' : 'full'} label="Party" figure={hereWords(partyTile)} line={hurt ?? undefined} className="place-page__party-tile" />}
     </TileGrid>
   );
 
   // The card in LA1's order: the trail and the head, the book's text for the GM (until B17), the map at a place that
   // holds Locations, Knowledge and Rules, then (one column) the map and the Locations, Checks here, the pieces, Notes.
+  // Outside a dungeon the book's text and Checks here stand in the card's tiles under the head, the map after the card
+  // in one column (above).
   // Reading ahead (LA3): the line first, then the read place's own card; the map stays the party's, in the right
   // column (in one column, where it stands today), and the party's Locations stay out of the card.
   const card = (
@@ -1008,11 +1027,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {aheadLine}
       {head}
       {turnTiles}
-      {bookTile}
-      {checkTurnTiles}
+      {cardTiles}
       {mapInCard && !reading && mapPart}
-      {book}
-      {meetRow}
+      {tiled ? bookActions : book}
       {hiddenHere}
       {readAloudTile}
       {inDungeon && bookFold && <BookTextFold key={chainKey} fold={bookFold} />}
@@ -1035,7 +1052,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <div className={`place-page${single ? '' : ' place-page--two'}${phone ? ' place-page--phone' : ''}`}>
         {single ? (
           <>
-            {inDungeon && (playerActions || waiting)}
+            {(inDungeon || waitingFirst) && (playerActions || waiting)}
             {card}
             {tiled && mapPart}
             {sideTiles}
