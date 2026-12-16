@@ -26,6 +26,8 @@ import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
 import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
+import { moveOn } from '../../src/modules/expedition/placeMove.ts';
 import { showTownPiece } from '../../src/modules/expedition/townParts.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
@@ -195,5 +197,121 @@ describe("a link mark's id never reaches a player (Scene retro, finding 2b; hard
   it("sends a place's name as words, with no mark id, to either player (#1302)", async () => {
     const { leaks } = await leaksOf();
     expect(leaks.filter((path) => NAME_FIELD.test(path))).toEqual([]);
+  });
+});
+
+describe("a place's name reaches a player as words, with no mark id (#1302, part B; hard rule 5)", () => {
+  // Purpose: a place's name given for players with a link mark in it (a pack's `playerView.name`, as the jetty, the
+  // harbour, the island and the boathouse have here) reaches a player as words, with no mark id and no raw mark, in
+  // every name field this fixture fills: the place card's here, trail, Area and known rows, the shared knowledge's,
+  // the rules' and the encounter check's place, the ways on's far place and its Area, both ends of a move, the old
+  // known places read and part A's place names; and the jetty's activity reaches the card's `activities` row as words.
+  // Its own campaign, so the move here leaves the fixture above as it is.
+  it.fails("sends each place name this fixture fills as words, never a mark id (#1302, part B)", async () => {
+    const pack = readPackJson(
+      JSON.stringify({
+        format: 'tabletop-pack',
+        formatVersion: 2,
+        meta: { name: 'The Salt Marches', version: '0.1', kind: 'adventure' },
+        locations: [
+          { id: 'saltwick-island', name: 'Saltwick Island', type: 'region', playerView: { name: marked('An island'), text: 'A long grey island.' } },
+          { id: 'drowned-harbour', name: 'The Drowned Harbour', type: 'site', parentId: 'saltwick-island', playerView: { name: marked('A harbour'), text: 'A silted harbour.' } },
+          { id: 'the-boathouse', name: 'The Boathouse', type: 'area', key: '2', parentId: 'drowned-harbour', playerView: { name: marked('A boathouse'), text: 'Tarred hulls on trestles.' } },
+          {
+            id: 'the-jetty',
+            name: 'The Jetty',
+            type: 'area',
+            key: '1',
+            parentId: 'drowned-harbour',
+            playerView: { name: marked('A jetty'), text: 'Black piles and a slick deck.' },
+            gm: { sections: [{ heading: 'What everyone knows', text: 'The harbour silted in a single winter.' }] },
+            rules: [{ id: 'falling-in', name: 'Falling into the harbour', text: 'A character in the water is cold at once.' }],
+            encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
+            playerActions: [{ id: 'jetty-rope', name: marked('Haul the mooring rope'), text: 'Wet hemp.' }],
+          },
+        ],
+        routes: [{ id: 'jetty-boathouse', from: 'the-jetty', to: 'the-boathouse', type: 'path', hidden: false, oneWay: false, travel: { value: 1, unit: 'turn' } }],
+      }),
+    );
+    if (!pack.ok) throw new Error(pack.message);
+    // A campaign of its own: the GM and player A, whose character is in group 1, on an expedition.
+    const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Salt Road', created_by: world.gm.id }).select('id').single()).id as string;
+    must(
+      await world.admin
+        .from('members')
+        .insert([
+          { campaign_id: campaign, user_id: world.gm.id, base_role: 'gm' },
+          { campaign_id: campaign, user_id: world.playerA.id, base_role: 'player' },
+        ])
+        .select(),
+    );
+    must(await world.admin.from('actors').insert({ campaign_id: campaign, kind: 'pc', name: 'Tansy Reedwalker', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', status: 'active', level: 1 }).select());
+    const pack2 = await ok(as(world.gm, importPack, { pack: pack.pack }));
+    await ok(as(world.gm, attachPack, { campaignId: campaign, packId: pack2 }));
+    const trip = (await ok(as(world.gm, startExpedition, { campaignId: campaign, mode: 'dungeon' }))).id;
+    const entries = (await loadCampaignEntries(asDb(world.gm), campaign)) ?? [];
+    const entryOf = (id: string) => {
+      const found = entries.find((e) => e.kind === 'location' && e.packId === pack2 && e.packEntryId === id);
+      if (!found) throw new Error(`no ${id}`);
+      return { packId: pack2, packEntryId: id, name: found.name, data: found.data as Record<string, unknown> };
+    };
+    const showFirstPiece = async () => {
+      const row = (await loadGroupPlaces(asDb(world.gm), campaign, trip))!.get(1)!;
+      await ok(as(world.gm, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! }));
+    };
+    // The boathouse first, shown; then one move on to the jetty, shown, and its section shared.
+    await ok(as(world.gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: entryOf('the-boathouse') }));
+    await showFirstPiece();
+    const jetty = await ok(as(world.gm, placeFromPack, { campaignId: campaign, entry: entryOf('the-jetty') }));
+    const clock = must(await world.admin.from('campaign_clocks').select('id, campaign_id, seconds, version').eq('campaign_id', campaign).single());
+    await ok(
+      as(world.gm, moveOn, {
+        campaignId: campaign,
+        placeId: jetty.id,
+        turns: 1,
+        seconds: 600,
+        clock: { id: String(clock.id), campaignId: campaign, seconds: Number(clock.seconds), version: Number(clock.version) },
+        way: null,
+      }),
+    );
+    await showFirstPiece();
+    await ok(as(world.gm, setKnowledgeShare, { campaignId: campaign, group: 1, packId: pack2, entryId: 'the-jetty', sectionAt: 0, share: true }));
+
+    // What player A reads here, and what player B reads of the town above (part A's town names).
+    const read = async (person: Person, name: string, id: string) => must(await person.db.rpc(name, { campaign: id })) as Record<string, unknown>[];
+    const answers: Record<string, Record<string, unknown>[]> = {};
+    for (const name of ['scene_pieces', 'known_places_campaign', 'known_places', 'place_card_for_players', 'knowledge_for_players', 'place_rules_for_players', 'encounter_check_for_players', 'campaign_ways_on', 'party_moves']) {
+      answers[name] = await read(world.playerA, name, campaign);
+    }
+    for (const name of ['scene_town', 'scene_town_pieces']) answers[name] = await read(world.playerB, name, campaignId);
+    // Each name field, as `read.field` or `read[kind].field`: the rows that fill it must hold the label as words.
+    const fields: [string, string, string?][] = [
+      ['scene_pieces', 'place_name'],
+      ['known_places_campaign', 'place_name'],
+      ['known_places', 'place_name'],
+      ['place_card_for_players', 'name', 'here'],
+      ['place_card_for_players', 'name', 'trail'],
+      ['place_card_for_players', 'name', 'area'],
+      ['place_card_for_players', 'name', 'known'],
+      ['place_card_for_players', 'line', 'activities'],
+      ['knowledge_for_players', 'place_name'],
+      ['place_rules_for_players', 'place_name'],
+      ['encounter_check_for_players', 'place_name'],
+      ['campaign_ways_on', 'to_name'],
+      ['campaign_ways_on', 'to_area_name'],
+      ['party_moves', 'to_name'],
+      ['party_moves', 'from_name'],
+      ['scene_town', 'place_name'],
+      ['scene_town', 'name'],
+      ['scene_town_pieces', 'place_name'],
+    ];
+    const wrong: string[] = [];
+    for (const [name, field, kind] of fields) {
+      const path = kind ? `${name}[${kind}].${field}` : `${name}.${field}`;
+      const values = answers[name]!.filter((row) => !kind || row.kind === kind).map((row) => row[field]);
+      if (!values.some((value) => typeof value === 'string' && value.includes(LABEL))) wrong.push(`${path}: no label`);
+      if (values.some((value) => typeof value === 'string' && (value.includes(SECRET) || value.includes('[[')))) wrong.push(`${path}: a mark whole`);
+    }
+    expect(wrong, 'the name fields that did not reach the player as words').toEqual([]);
   });
 });
