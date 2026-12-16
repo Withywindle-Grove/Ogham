@@ -1025,9 +1025,8 @@ export function Gallery() {
 
       {/* Last, so the sections above keep their pictures (loop 9a, RC-4 #982; page 84, 84-H1): new pictures. */}
       <Section id="spell-lists" title="Spell lists: every spell on every list, as the book's tables">
-        <BookType>
-          <SpellListsSpecimens Specimen={Specimen} />
-        </BookType>
+        {/* No BookType: the Magic tab opens Spell lists outside its book type (delta review 2 of PR 1009). */}
+        <SpellListsSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
