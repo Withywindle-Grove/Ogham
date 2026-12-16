@@ -122,8 +122,21 @@ describe('the one-command push (npm run db:push:main)', () => {
     'npm run db:push:main -- 20261212100000_bog_lurker.sql',
     'npm run db:push:main -- 20261212100000_bog_lurker.sql 20261212110000_lantern_warden.sql --include-all',
     'npm.cmd run db:push:main -- supabase/migrations/20261212100000_bog_lurker.sql',
+    'npm run db:push:main -- 20261212100000_bog_lurker.sql --include-all --accept-overlap=20261212100000_bog_lurker.sql:20261212110000_lantern_warden.sql',
   ])('lets %s through in default mode after a fresh backup', (command) => {
     expect(run(command, 'default')).toBeNull();
+  });
+
+  // Purpose: an accepted overlap pair is the one other option; a malformed one, or a pair alone, is not the push alone.
+  it.each([
+    'npm run db:push:main -- 20261212100000_bog_lurker.sql --accept-overlap=anything',
+    'npm run db:push:main -- --accept-overlap=20261212100000_bog_lurker.sql:20261212110000_lantern_warden.sql',
+  ])('blocks %s in default mode', (command) => {
+    expect(run(command, 'default')).toBe(NOT_ALONE);
+  });
+  // Purpose: with an accepted pair the push stays held to manual mode.
+  it('blocks the push with an accepted pair in auto mode', () => {
+    expect(run('npm run db:push:main -- 20261212100000_bog_lurker.sql --accept-overlap=20261212100000_bog_lurker.sql:20261212110000_lantern_warden.sql', 'auto')).toBe(wrongMode('auto'));
   });
 
   // Purpose: in any other mode, or with no mode, it is blocked like the push itself.

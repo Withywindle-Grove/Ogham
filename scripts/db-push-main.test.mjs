@@ -9,6 +9,7 @@ const FRESH = ['main-20261212-1520-structure.sql', 'main-20261212-1520-data.sql'
 const OLD = ['main-20261212-1450-structure.sql', 'main-20261212-1450-data.sql'];
 const A = '20261212100000_bog_lurker.sql';
 const B = '20261212110000_lantern_warden.sql';
+const D = '20261212090000_fen_keeper.sql';
 
 const PENDING_OK = `${A}  dungeon-turn\n\nOverlap: none. No pending migration older than main's newest touches what a later migration on main touches.\n`;
 const PENDING_OVERLAP = `${A}  dungeon-turn\n\nOverlap: a pending migration older than main's newest touches what a later migration on main touches.\n`;
@@ -44,17 +45,23 @@ const go = (argv, answers, backups = FRESH) => {
 };
 
 describe('parseArgs', () => {
-  // The push names its migrations by file name or path; --include-all is the one flag.
-  it('reads migration files and --include-all', () => {
-    expect(parseArgs([`supabase/migrations/${A}`, B, '--include-all'])).toEqual({ files: [A, B], includeAll: true });
-    expect(parseArgs([A])).toEqual({ files: [A], includeAll: false });
+  // The push names its migrations by file name or path; --include-all and --accept-overlap=<file>:<later file> are its
+  // flags.
+  it('reads migration files, --include-all and the accepted overlap pairs', () => {
+    expect(parseArgs([`supabase/migrations/${A}`, B, '--include-all'])).toEqual({ files: [A, B], includeAll: true, accepted: [] });
+    expect(parseArgs([A])).toEqual({ files: [A], includeAll: false, accepted: [] });
+    expect(parseArgs([A, `--accept-overlap=${A}:${B}`])).toEqual({ files: [A], includeAll: false, accepted: [`${A}:${B}`] });
   });
 
-  // No file, a file that is no migration, or any other flag is refused before anything runs.
-  it('refuses no file, a non-migration and other flags', () => {
+  // No file, a file that is no migration, any other flag, a malformed pair, or a pair whose first file is not pushed is
+  // refused before anything runs.
+  it('refuses no file, a non-migration, other flags and stray or malformed pairs', () => {
     expect(parseArgs([]).error).toBeDefined();
     expect(parseArgs(['notes.txt']).error).toBeDefined();
     expect(parseArgs([A, '--yes']).error).toBeDefined();
+    expect(parseArgs([A, `--accept-overlap=${B}:${A}`]).error).toContain('does not apply');
+    expect(parseArgs([A, `--accept-overlap=${A}`]).error).toBeDefined();
+    expect(parseArgs([A, '--accept-overlap=*']).error).toBeDefined();
   });
 });
 
@@ -178,6 +185,59 @@ describe('run', () => {
     expect(code).toBe(0);
     expect(calls).toContain('npm run --silent db:dry-run');
     expect(out).toContain(`overlap only in files this push does not apply: ${other}`);
+  });
+
+  // Step 2: a pair that names a pushed file goes on when that exact pair is named with --accept-overlap, and the report
+  // prints it (Pack 10a's push 4, 16 Dec 2026: its pairs were expected and read, and the push could not say so).
+  it('goes on when every pair naming a pushed file is accepted, and prints the accepted pairs', () => {
+    const C = '20261212120000_reed_witch.sql';
+    const output = `${PENDING_OVERLAP}Pushing it with --include-all applies it after that later one. Read each pair before the push:\n${A}  dungeon-turn  function public.lantern_read  later on main: ${B}\n${A}  pack-tab  function public.lantern_read  later on main: ${B}\n${A}  dungeon-turn  table public.marsh_rows  later on main: ${C}\n`;
+    const { code, calls, out } = go([A, `--accept-overlap=${A}:${B}`, `--accept-overlap=${A}:${C}`], happy({ 'npm run --silent migrations:pending': { status: 0, output } }));
+    expect(code).toBe(0);
+    expect(calls).toContain('npm run --silent db:dry-run');
+    expect(out).toContain(`overlap pairs read and accepted: ${A}:${B}, ${A}:${C}.`);
+  });
+
+  // Step 2: accepting one pair does not accept another pair of the same pushed file: it still stops.
+  it('stops when a pair naming a pushed file is not among the accepted ones', () => {
+    const C = '20261212120000_reed_witch.sql';
+    const output = `${PENDING_OVERLAP}Pushing it with --include-all applies it after that later one. Read each pair before the push:\n${A}  dungeon-turn  function public.lantern_read  later on main: ${B}\n${A}  dungeon-turn  table public.marsh_rows  later on main: ${C}\n`;
+    const { code, calls, out } = go([A, `--accept-overlap=${A}:${B}`], happy({ 'npm run --silent migrations:pending': { status: 0, output } }));
+    expect(code).toBe(1);
+    expect(calls).toEqual(['npm run --silent migrations:pending']);
+    expect(out).toContain('Stopped at step 2');
+    expect(out).toContain(`Pairs not accepted: ${A}:${C}.`);
+  });
+
+  // Step 2, push 4's own shape: accepted pairs of the pushed files, a pair only in another branch's file, and a typed
+  // pair the report does not hold. It goes on, and the report names all three kinds.
+  it('goes on with accepted pairs beside another loop\'s pair, and names a typed pair it did not see', () => {
+    const C = '20261212120000_reed_witch.sql';
+    const other = '20261211060000_bog_lurker_spark.sql';
+    const output = `${PENDING_OVERLAP}Read each pair before the push:\n${A}  pack-tab  function public.lantern_read  later on main: ${B}\n${other}  make-give  function private.marsh_facts  later on main: ${C}\n`;
+    const { code, calls, out } = go([A, `--accept-overlap=${A}:${B}`, `--accept-overlap=${A}:${C}`], happy({ 'npm run --silent migrations:pending': { status: 0, output } }));
+    expect(code).toBe(0);
+    expect(calls).toContain('npm run --silent db:dry-run');
+    expect(out).toContain(`overlap pairs read and accepted: ${A}:${B}.`);
+    expect(out).toContain(`overlap only in files this push does not apply: ${other}`);
+    expect(out).toContain(`Accepted on the command but not in the report: ${A}:${C}.`);
+  });
+
+  // Step 2: a pair line the pattern cannot read stops the push, even when every pair it can read is accepted.
+  it('stops when a pair line cannot be read, though the readable pairs are accepted', () => {
+    const output = `${PENDING_OVERLAP}Read each pair before the push:\n${A}  pack-tab  function public.lantern_read  later on main: ${B}\n${A}  pack-tab  table public.marsh_rows  later on main: odd name.sql\n`;
+    const { code, calls, out } = go([A, `--accept-overlap=${A}:${B}`], happy({ 'npm run --silent migrations:pending': { status: 0, output } }));
+    expect(code).toBe(1);
+    expect(calls).toEqual(['npm run --silent migrations:pending']);
+    expect(out).toContain('Stopped at step 2');
+  });
+
+  // Step 2: two pushed files share one later file; accepting the pair of one does not accept the other's.
+  it('stops when only one of two pushed files sharing a later file is accepted', () => {
+    const output = `${PENDING_OVERLAP}Read each pair before the push:\n${A}  pack-tab  table public.marsh_rows  later on main: ${B}\n${D}  pack-tab  table public.marsh_rows  later on main: ${B}\n`;
+    const { code, out } = go([A, D, `--accept-overlap=${A}:${B}`], happy({ 'npm run --silent migrations:pending': { status: 0, output } }));
+    expect(code).toBe(1);
+    expect(out).toContain(`Pairs not accepted: ${D}:${B}.`);
   });
 
   // Step 3: the dry run must list exactly the named files: one more, one fewer, or "up to date" stops the push.
