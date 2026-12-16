@@ -8,9 +8,10 @@ import './shellMenu.css';
 
 // What every ⋯ menu ends with (2026-10-23, the single top row): inside a campaign, the campaign's own items (one ⋯
 // menu everywhere in a campaign, ruled 2026-10-28, N17); then This device; then the account items Root fills in
-// once someone is signed in (Rules library, Sign out); and at the foot, the version on this device with Check for a
-// new version (F55, au-1). Each screen's own options go above, before a divider.
-// The phone's drawer (final drafts A11, slice E) shows the same items, grouped (`ShellDrawer`, below): build once.
+// once someone is signed in (Rules library, About this app, Sign out); and at the foot, the version on this device with
+// Check for a new version (F55, au-1). Each screen's own options go above, before a divider.
+// The drawer (final drafts A11, slice E) shows the same items, grouped (`ShellDrawer`, below): build once. The Rules
+// library row is given apart (`LibraryItem`): first of the account's items in the ⋯, in Elsewhere in the drawer (F-037).
 const AccountItems = createContext<ReactNode>(null);
 /** The Rules library row, kept apart from the account's other items: the drawer shows it in Elsewhere (F-037, #1296). */
 const LibraryItem = createContext<ReactNode>(null);
