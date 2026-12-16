@@ -61,7 +61,7 @@ export function PacksSheet({
                 title={
                   <span className="packs-sheet__words">
                     <span className="packs-sheet__name">{c.name}</span>
-                    <span className="list-row__sub">{c.count === 1 ? '1 item' : `${c.count} items`}</span>
+                    <span className="packs-sheet__count">{c.count === 1 ? '1 item' : `${c.count} items`}</span>
                   </span>
                 }
                 chevron={false}

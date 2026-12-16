@@ -99,9 +99,16 @@ for (const size of SIZES) {
       expect(moveLabel[0]).toBe(moveLabel[1]);
       expect(moveLabel[2]).toBe('14px');
       const icons = await move.locator('svg').evaluateAll((ss) => ss.map((s) => Math.round(s.getBoundingClientRect().width)));
+      expect(icons.length).toBeGreaterThan(0);
       expect(icons.every((w) => w === 24)).toBe(true);
       const leaving = sheet.getByRole('group', { name: 'Out of the pack' });
       expect(await words(leaving)).toEqual(['Give to', 'Drop']);
+      // The leaving row's icons are 24 px too, and the thing's own words are in the facts line's face (85-B1's `.bline`).
+      const leavingIcons = await leaving.locator('svg').evaluateAll((ss) => ss.map((s) => Math.round(s.getBoundingClientRect().width)));
+      expect(leavingIcons).toEqual([24, 24]);
+      const desc = sheet.locator('.item-fields__desc');
+      await expect(desc).toContainText('Fifty feet of hemp rope');
+      expect(await desc.evaluate((el) => getComputedStyle(el).fontFamily)).toBe(face[1]);
       // The leaving fill is its own colour, not the plain button's (pt-39), in both modes.
       const fills = await page.evaluate(() => {
         const drop = [...document.querySelectorAll('.button-secondary--leaving')].at(-1)!;
