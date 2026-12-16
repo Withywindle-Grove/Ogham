@@ -90,8 +90,8 @@ describe('the burden tile (FX2-5)', () => {
   it('reads the same words on the Pack tab', async () => {
     const { user } = await playerTab('burdennames');
     await openTab(user, 'Pack');
-    // The Pack says the speed too, so its tile reads the level and its speed, under the same heading.
-    const tile = await screen.findByRole('button', { name: /^Encumbrance: Burdened, speed 60, 412 of 800 coins’ weight\. Open the levels$/ });
+    // The Pack's Load and movement tile (LR-6, 85-A1) reads the same level and figures; its pop-up keeps the heading.
+    const tile = await screen.findByRole('button', { name: /^Load and movement: Burdened, (.+, )?412 of 800 coins’ weight(, .+)?\. Open the levels$/ });
     await user.click(tile);
     const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
     expect(within(dialog).getByText('Level names')).toBeTruthy();

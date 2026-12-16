@@ -7,6 +7,9 @@
 //   2. Two Wields tapped quickly (the axe, then the spear, which puts the knife and the axe away): the spear's Wield is
 //      sent while the axe's tap is out, its put-away's versions taken at send time (PR #1076); it is saved, nothing is
 //      refused, and only the spear is in hand.
+//   3. Callers pass only the line and the lines they show (LR-12, #1083): the command works out what it puts away. Equip
+//      anyway (sc-3) puts the knife away in the same request, and one Undo of the log brings back what was in hand.
+// The reed spear takes two hands, so Wield puts away every other weapon in hand (fx3-11).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores } from '../../core/campaignStore.ts';
 import { createRegistry, runCommand, type CurrentUser } from '../../core/commands.ts';
@@ -14,7 +17,7 @@ import { undoChange, undoLatest } from '../../core/undo.ts';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { PlayersScene } from '../../modules/expedition/sceneForPlayers.ts';
-import { equipItem, type CarrierRef, type InventoryLine } from '../../modules/inventory/inventory.ts';
+import { equipAnyway, equipItem, type CarrierRef, type InventoryLine } from '../../modules/inventory/inventory.ts';
 import { registerStorePredictions, SCENE_SLICE } from '../storePredictions.ts';
 
 /** The Scene answer's `finds` reader: a prediction keeps it (#809). */
@@ -27,13 +30,18 @@ let wren: CarrierRef;
 let stopSlice: () => void = () => undefined;
 let unregister: () => void = () => undefined;
 const registry = createRegistry();
-for (const command of [equipItem, undoChange]) registry.register(command as never);
+for (const command of [equipItem, equipAnyway, undoChange]) registry.register(command as never);
 const db = () => world.db as Db;
 const stored = (id: string) => world.tables.inventory_lines.find((l) => l.id === id)!;
 const shownOf = (id: string) => campaignStore(db(), sam.id, campaign).snapshot<PlayersScene>(SCENE_SLICE).value?.shared?.inventory?.lines.find((l) => l.id === id);
 /** What is in hand, as stored. */
 const inHand = () => ['knife', 'axe', 'spear'].filter((id) => stored(id).equipped);
 const line = (id: string, version: number) => ({ id, carrier: wren, version });
+/** The lines as stored, in the Scene's shape: weapons, the spear two-handed. */
+const storedLines = () =>
+  world.tables.inventory_lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, category: 'weapon', details: l.item_data, equipped: l.equipped, containerLineId: null, version: l.version })) as unknown as InventoryLine[];
+/** The lines the Scene's slice shows: what a screen passes with the line. */
+const shownLines = () => campaignStore(db(), sam.id, campaign).snapshot<PlayersScene>(SCENE_SLICE).value!.shared!.inventory!.lines;
 
 beforeEach(async () => {
   world = createFakeDb();
@@ -50,12 +58,12 @@ beforeEach(async () => {
     ['axe', 'Marsh axe', false],
     ['spear', 'Reed spear', false],
   ] as const)
-    world.tables.inventory_lines.push({ id, campaign_id: campaign, actor_id: wrenId, location_id: null, name, qty: 1, approval: 'approved', container_line_id: null, item_data: {}, source_entry_id: null, version: 1, equipped });
+    world.tables.inventory_lines.push({ id, campaign_id: campaign, actor_id: wrenId, location_id: null, name, qty: 1, approval: 'approved', container_line_id: null, item_data: id === 'spear' ? { hands: 2 } : {}, source_entry_id: null, version: 1, equipped });
   world.signInAs(samId);
   unregister = registerStorePredictions();
   let tick = 0;
   const reader = async () => {
-    const lines = world.tables.inventory_lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, equipped: l.equipped, containerLineId: null, version: l.version })) as unknown as InventoryLine[];
+    const lines = storedLines();
     return { value: { shared: { inventory: { lines, stashId: null }, host: { characters: [] }, finds } } as unknown as PlayersScene, tick: (tick += 1) };
   };
   stopSlice = campaignStore(db(), samId, campaign).subscribe(SCENE_SLICE, reader, () => undefined);
@@ -70,7 +78,7 @@ afterEach(() => {
 describe('Wield at once with a put-away (#1064)', () => {
   // Purpose 1.
   it('shows the put-away at once, and both Undo doors put back what was in hand', async () => {
-    const tap = runCommand(registry, db(), sam, equipItem, { line: line('spear', 1), equipped: true, putAway: [{ id: 'knife', version: 1 }] });
+    const tap = runCommand(registry, db(), sam, equipItem, { line: line('spear', 1), equipped: true, lines: shownLines() });
     expect(shownOf('spear')).toMatchObject({ equipped: true });
     expect(shownOf('knife')).toMatchObject({ equipped: false });
     expect(await tap).toMatchObject({ ok: true });
@@ -84,7 +92,7 @@ describe('Wield at once with a put-away (#1064)', () => {
     expect(byToast).toEqual(['knife']);
     // The log's door, on the same Wield made again.
     const before = world.tables.events.length;
-    expect(await runCommand(registry, db(), sam, equipItem, { line: line('spear', stored('spear').version as number), equipped: true, putAway: [{ id: 'knife', version: stored('knife').version as number }] })).toMatchObject({ ok: true });
+    expect(await runCommand(registry, db(), sam, equipItem, { line: line('spear', stored('spear').version as number), equipped: true, lines: storedLines() })).toMatchObject({ ok: true });
     const event = world.tables.events.slice(before).find((e) => e.type === equipItem.name)!;
     expect(await runCommand(registry, db(), sam, undoChange, { campaignId: campaign, eventId: event.id as string, authorUserId: sam.id })).toMatchObject({ ok: true });
     expect(inHand()).toEqual(byToast);
@@ -92,13 +100,27 @@ describe('Wield at once with a put-away (#1064)', () => {
 
   // Purpose 2.
   it('sends a second Wield while the first waits, then saves it with nothing refused and two hands kept', async () => {
-    const axe = runCommand(registry, db(), sam, equipItem, { line: line('axe', 1), equipped: true });
+    const axe = runCommand(registry, db(), sam, equipItem, { line: line('axe', 1), equipped: true, lines: shownLines() });
     expect(shownOf('axe')).toMatchObject({ equipped: true });
-    // The spear's Wield puts the knife and the axe away, with the versions the row shows while the axe's tap is out.
-    const putAway = ['knife', 'axe'].map((id) => ({ id, version: shownOf(id)!.version }));
-    const spear = runCommand(registry, db(), sam, equipItem, { line: line('spear', shownOf('spear')!.version), equipped: true, putAway });
+    // The spear's Wield puts the knife and the axe away, from the lines the row shows while the axe's tap is out.
+    const spear = runCommand(registry, db(), sam, equipItem, { line: line('spear', shownOf('spear')!.version), equipped: true, lines: shownLines() });
+    expect(shownOf('knife')).toMatchObject({ equipped: false });
     expect(await axe).toMatchObject({ ok: true });
     expect(await spear).toMatchObject({ ok: true });
     expect(inHand()).toEqual(['spear']);
+  });
+
+  // Purpose 3.
+  it('puts away what Equip anyway works out in the same request, and one Undo brings back what was in hand', async () => {
+    const before = world.tables.events.length;
+    expect(await runCommand(registry, db(), sam, equipAnyway, { line: line('spear', 1), lines: shownLines() })).toMatchObject({ ok: true });
+    expect(inHand()).toEqual(['spear']);
+    // The spear on and the knife put away: two lines, one request.
+    const made = world.tables.events.slice(before);
+    expect(made).toHaveLength(2);
+    expect(new Set(made.map((e) => e.request_id)).size).toBe(1);
+    const event = world.tables.events.slice(before).find((e) => e.type === equipAnyway.name)!;
+    expect(await runCommand(registry, db(), sam, undoChange, { campaignId: campaign, eventId: event.id as string, authorUserId: sam.id })).toMatchObject({ ok: true });
+    expect(inHand()).toEqual(['knife']);
   });
 });

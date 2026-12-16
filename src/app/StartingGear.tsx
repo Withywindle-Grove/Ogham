@@ -926,8 +926,6 @@ export function StartingGear({
         mode={mode}
         containers={mine.filter(isContainer)}
         lines={mine}
-        onBack={() => setShopping(false)}
-        onAdded={() => undefined}
         shop={{
           // The top says the coin to spend and nothing else (cs-21, 21-F5): no load line.
           top: moneyLine,

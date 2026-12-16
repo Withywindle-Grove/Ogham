@@ -1,8 +1,10 @@
 // Two weapons in hand (fx3-11, #822; docs/05 "Weapon in hand"): Wield on a weapon keeps the weapons already in hand
 // while the hands of all of them, the new one included, are two or fewer; otherwise every other weapon in hand is put
-// away. An item's hands are its pack's `hands`, 1 when not given. Pure; the Wield passes what it puts away to
-// `inventory.equip`, which changes them in the same request, so one Undo brings back what was in hand. The item sheet's
-// Hold and the equip warning's "anyway" and "offer" follow the same rule, through this one function (sc-3).
+// away. An item's hands are its pack's `hands`, 1 when not given. The equip plan (LR-12, #1083; ap5-8) holds the rule:
+// `inventory.equip` and `inventory.equipAnyway` work it out from the line and the lines the screen shows, and it feeds
+// their write (what goes out of hand in the same request, so one Undo brings back what was in hand), the change and its
+// prediction, and the toast's words. At hand's Wield, the item sheet's Hold and the equip warning's "anyway" and "offer"
+// pass only the line and the lines (sc-3); no screen works out what is put away.
 import type { InventoryLine } from './inventory.ts';
 import { isWeapon, isWornSlot, shownName, wornText } from './packView.ts';
 
@@ -15,13 +17,28 @@ export function handsOf(line: Pick<InventoryLine, 'details'>): number {
   return typeof hands === 'number' && Number.isInteger(hands) && hands >= 1 ? hands : 1;
 }
 
+/** What putting `line` on does beside it: the lines it takes out of hand, and the toast's words (sc-4). */
+export interface EquipPlan {
+  putAway: InventoryLine[];
+  words: string;
+}
+
 /**
- * What putting `line` in hand (At hand's Wield, the item sheet's Hold) puts away: none for anything but a weapon going
- * into the hands (armour, a worn weapon, a shield or a torch put on puts nothing away), and none while the weapons in
- * hand (worn ones aside, pib-1) and `line` fit `HANDS`; else every weapon in hand but `line`.
+ * The plan of putting `line` on, beside the carrier's `lines` as the screen shows them. `first`: the ids the equip
+ * warning's offer takes off before it (they still count in the hands, as before LR-12, and are not put away again).
  */
-export function putAwayOnWield(line: InventoryLine, lines: readonly InventoryLine[]): InventoryLine[] {
-  if (!isWeapon(line) || isWornSlot(line.details.slot)) return [];
+export function equipPlan(line: InventoryLine, lines: readonly InventoryLine[], first: readonly string[] = []): EquipPlan {
+  const putAway = putAwayOnWield(line, lines).filter((l) => !first.includes(l.id));
+  return { putAway, words: inHandWords(line, putAway) };
+}
+
+/**
+ * What putting `line` in hand puts away: none for a line already in hand, none for anything but a weapon going into the
+ * hands (armour, a worn weapon, a shield or a torch put on puts nothing away), and none while the weapons in hand (worn
+ * ones aside, pib-1) and `line` fit `HANDS`; else every weapon in hand but `line`.
+ */
+function putAwayOnWield(line: InventoryLine, lines: readonly InventoryLine[]): InventoryLine[] {
+  if (line.equipped || !isWeapon(line) || isWornSlot(line.details.slot)) return [];
   const others = lines.filter((l) => l.id !== line.id && isWeapon(l) && wornText(l) === 'In hand');
   const used = others.reduce((sum, l) => sum + handsOf(l), handsOf(line));
   return used <= HANDS ? [] : others;

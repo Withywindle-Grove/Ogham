@@ -209,17 +209,17 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // Add item, one thing chosen (review of PR 713, nit 3): its labelled lines.
+    // Add item, one thing chosen (review of PR 713, nit 3; the sheet rebuilt by LR-8, 85-C1): its table and foot.
     id: 'add-item',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&coin=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
       await page.getByRole('button', { name: 'Add item' }).first().click();
-      await page.getByLabel('Search items').fill('storm');
-      await page.getByRole('button', { name: /Storm lantern/ }).click();
-      await expect(page.getByLabel('Cost')).toHaveValue('4 herons');
-      const sheet = page.getByRole('region', { name: 'Add an item' });
+      const sheet = page.getByRole('dialog', { name: 'Add item' });
+      await sheet.getByLabel('Search items').fill('storm');
+      await sheet.getByRole('button', { name: 'Choose Storm lantern' }).click();
+      await expect(sheet.getByRole('button', { name: 'Add 1 Storm lantern' })).toBeVisible();
       await settle(page, sheet);
       return sheet;
     },

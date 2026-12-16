@@ -6,13 +6,29 @@
 // is player-readable unless it carries `"gmOnly": true`. Nothing here reads that default, and the app opens no panel to
 // players yet (11 G-247), so every panel stays the GM's today.
 //
+// The gear mark (`rulesFor`, B1 of spec pack-tab-lists-and-rules): a panel or one of its entries may carry it; a value
+// the app doesn't know is a note (`panelMarkNotes`, read through src/modules/library/rulesFor.ts), here and on the
+// top-level panels (scripts/pack-additions.mjs). A part's and a group's are the pack reader's notes.
+//
 // Used by scripts/pack-format.mjs; tested in scripts/pack-reference.test.mjs with invented packs.
+import { readRulesFor } from '../src/modules/library/rulesFor.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 /** A panel entry's text: words, or the book's blocks `{ blocks: [ … ] }` (pf-18; the GM reference reads them as words). */
 export const isPanelText = (text) => isText(text) || (isObject(text) && Array.isArray(text.blocks) && text.blocks.length > 0);
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
+
+/** A panel's gear mark and its entries', where the app doesn't know the value. `where` names the panel. */
+export function panelMarkNotes(panel, where) {
+  if (!isObject(panel)) return [];
+  const own = readRulesFor(panel.rulesFor).note;
+  const entries = (Array.isArray(panel.entries) ? panel.entries : []).flatMap((entry, e) => {
+    const note = isObject(entry) ? readRulesFor(entry.rulesFor).note : null;
+    return note ? [`${where}, entry ${isText(entry.heading) ? `"${entry.heading.trim()}"` : `#${e + 1}`}: ${note}`] : [];
+  });
+  return [...(own ? [`${where}: ${own}`] : []), ...entries];
+}
 
 /** Every rules set's gmReference panels. Never throws on odd input. */
 export function gmReferenceNotes(file) {
@@ -30,6 +46,7 @@ export function gmReferenceNotes(file) {
       const name = isText(panel.title) ? `"${panel.title.trim()}"` : isText(panel.id) ? `"${panel.id.trim()}"` : `#${p + 1}`;
       if (!isText(panel.title)) notes.push(`${where}, panel ${name} has no title; it won't show.`);
       if (panel.gmOnly !== undefined && typeof panel.gmOnly !== 'boolean') notes.push(`${where}, panel ${name}: gmOnly should be true or false; it stays the GM's.`);
+      notes.push(...panelMarkNotes(panel, `${where}, panel ${name}`));
       const entries = Array.isArray(panel.entries) ? panel.entries : [];
       if (entries.length === 0) return notes.push(`${where}, panel ${name} has no entries; it won't show.`);
       entries.forEach((entry, e) => {

@@ -3,7 +3,9 @@
  * mockup december/01 frames 11, 12, 13, F1, F2, F2b, H4). Tokens only.
  */
 
-/* ---- The way button: the action word over its time (mc-36a, H4: 96 by 52, the 2 px edge, every one one size) ---- */
+/* ---- The way button: the action word over its time (mc-36a, H4: 96 by 52, the 2 px edge, every one one size) ----
+   Its fill is the button fill, Linen in light and Vellum in dark, pressed the pressed fill (la-1, la-2; #1118; page 79,
+   79-6 L2 for Linen, 79-1 D for Vellum). The two-line shape stays (#1130 leaves it to a later sitting). */
 .way-button {
   display: inline-flex;
   flex: none;
@@ -16,7 +18,7 @@
   padding: var(--space-1) var(--space-2);
   border: var(--line-selected) solid var(--ink);
   border-radius: var(--radius);
-  background: var(--sheet);
+  background: var(--button-fill);
   color: var(--ink);
   box-shadow: var(--shadow-button);
   cursor: pointer;
@@ -26,10 +28,12 @@
     transform var(--press-flash);
 }
 
+/* Pressed: the way's muted time on the pressed fill is 5.1:1 in light but about 4.3:1 in dark, for the press's moment
+   (a flag for Francis on #1118; no colour changed here). */
 .way-button:active {
   box-shadow: none;
   transform: translateY(1px);
-  background: var(--tint);
+  background: var(--button-press);
 }
 
 /* A proposal standing on it (01-07b, 01-08b): the Selected wash, its edge, and the tick before the word. */

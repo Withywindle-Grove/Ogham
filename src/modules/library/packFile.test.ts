@@ -99,17 +99,21 @@ describe('reading a pack file', () => {
     expect(read.pack.warnings).toEqual(['races: "marsh-folk": classMaxLevels is empty, so this race has no class limits; every class is offered.']);
   });
 
-  it('a table\'s "gmOnly": false is the flag that opens it to players (fs-1), not a mistaken list; any other non-list still warns', () => {
+  it('a table\'s "gmOnly": false opens it and "gmOnly": true keeps it the GM\'s (fs-1), neither a mistaken list; any other non-list still warns', () => {
+    // Purpose: "gmOnly": true on a GM reference panel or a table is the right mark (07 7c-18), so the checker stays quiet;
+    // a word that is neither true, false nor a list still warns.
     const read = readPackJson(
       pack({
         tables: [
           { id: 'first-whispers', name: 'First whispers', die: 'd4', gmOnly: false, rows: [] },
           { id: 'bog-omens', name: 'Bog omens', die: 'd6', gmOnly: true, rows: [] },
+          { id: 'reed-signs', name: 'Reed signs', die: 'd6', gmOnly: 'yes', rows: [] },
         ],
+        gmReference: [{ id: 'mire-rulings', title: 'Mire rulings', gmOnly: true, entries: [{ heading: 'Sinking', text: 'x' }] }],
       }),
     );
     if (!read.ok) throw new Error(read.message);
-    expect(read.pack.warnings).toEqual(['tables: "Bog omens" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].']);
+    expect(read.pack.warnings).toEqual(['tables: "Reed signs" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].']);
     expect(read.pack.entries.find((e: PackEntry) => e.packEntryId === 'first-whispers')?.data.gmOnly).toBe(false);
   });
 

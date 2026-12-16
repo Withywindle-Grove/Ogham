@@ -127,7 +127,7 @@ export function modeFigureParts(state: ModeState | null): ModeFigureParts | unde
 }
 
 /** A group's explanation, one tap away behind an ⓘ (ruled 2026-10-24: no explanations on screen). */
-function GroupNote({ title, note }: { title: string; note: string }) {
+export function GroupNote({ title, note }: { title: string; note: string }) {
   // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
   const [shown, setShown] = useTabState(false);
   return (
@@ -187,6 +187,10 @@ export function CarrierItems({
   tinyCategories,
   rowNote,
   rowEnd,
+  rowStart,
+  rowTag,
+  rowInside,
+  tinyRows = false,
   newLines = [],
   equip,
 }: {
@@ -209,6 +213,14 @@ export function CarrierItems({
   rowNote?: (line: InventoryLine) => string | null;
   /** What ends each row in place of its chevron (the stash's Take, K12). */
   rowEnd?: (line: InventoryLine) => ReactNode;
+  /** With `flat`: the rows are Tiny things' (the Pack tab's fold, LR-6), so they show no weight. */
+  tinyRows?: boolean;
+  /** What starts each row (the Pack tab's pin star, LR-6). */
+  rowStart?: (line: InventoryLine) => ReactNode;
+  /** A tag after each row's name (the quiver's "In use ✓", LR-6). */
+  rowTag?: (line: InventoryLine) => ReactNode;
+  /** A container's sheet: its things as the Pack tab's rows (LR-7b, #1263), given the container and what is in it. */
+  rowInside?: (container: InventoryLine, inside: InventoryLine[]) => ReactNode;
   /** At hand (M5 gate C3): a weapon's attack bonus and damage from its item data, or null; with a weapon mode's parts (ah-1). */
   weaponLine?: WeaponLine;
   /** At hand (sq-4): that figure's parts, for the breakdown a tap on the weapon's row opens. */
@@ -272,7 +284,7 @@ export function CarrierItems({
   // leaves its own group, but what's inside it still reads "In the <container>" (Design on #552).
   const shown = new Set(lines.map((l) => l.id));
   const groups = flat
-    ? [{ key: 'pins', title: '', lines }]
+    ? [{ key: tinyRows ? 'tiny' : 'pins', title: '', lines }]
     : (tinyCategories && carrier.locationId === null
         ? packGroupsWithTiny(allLines, mode, rules, tinyCategories, categoryName)
         : groupPack(allLines, mode, rules, categoryName, { stash: carrier.locationId !== null })
@@ -489,6 +501,9 @@ export function CarrierItems({
                     isNew={isNew.has(line.id)}
                     note={rowNote?.(line) ?? null}
                     end={rowEnd?.(line) ?? null}
+                    start={rowStart?.(line) ?? null}
+                    tag={rowTag?.(line) ?? null}
+                    insideRows={rowInside ? (inside) => rowInside(line, inside) : undefined}
                   />
                   );
                 })}
