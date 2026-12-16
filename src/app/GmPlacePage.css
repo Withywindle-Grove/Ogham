@@ -636,26 +636,23 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   font-size: var(--text-16);
 }
 
-/* The card's tiles (review of #1280, round 2): a static tile takes the bar track's ground, a step apart from the card's
-   sheet in light and dark (the surface is the sheet's near twin in dark); Knowledge and Rules 12 px under the tiles, as
-   79-9 B draws them, not the card's 16 px. */
-.place-page__card-tiles > .tile:not(.tile--outlined) {
+/* The card's tiles (review of #1280, round 2 and round 3): in dark a static tile takes the bar track's ground, since
+   the surface is the card's sheet's near twin there; light keeps the tile's own surface (79-9 B's tint), where the
+   book's brick labels (--book-label, cr-c2) keep their contrast. */
+:root[data-theme='dark'] .place-page__card-tiles > .tile:not(.tile--outlined) {
   background: var(--bar-track);
 }
 
-/* The book fold's labels on that ground (fix round 5 of #1280): the brick (--book-label, cr-c2) reads 4.2:1 on the
-   bar track in light, so in light the tile's labels take the Accent, the deeper brick (8.2:1); dark keeps its rose
-   brick (5.95:1, apart from the copper Accent as cef-11 wants). */
-:root[data-theme='light'] .place-page__book-tile {
-  --book-label: var(--accent);
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) .place-page__book-tile {
-    --book-label: var(--accent);
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .place-page__card-tiles > .tile:not(.tile--outlined) {
+    background: var(--bar-track);
   }
 }
 
+/* Knowledge and Rules 12 px under the tiles, as 79-9 B draws them, not the card's 16 px: the negative margin takes
+   back the card's own --space-4 gap (`.place-page__card`), so it depends on that gap. The two are not wrapped in one
+   box because the map stands between them in two columns at a place with Locations (`mapInCard`), and there this
+   rule does not apply. */
 .place-page__card-tiles + .place-page__book-actions {
   margin-block-start: calc(var(--space-3) - var(--space-4));
 }
