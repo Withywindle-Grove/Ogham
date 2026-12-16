@@ -206,7 +206,8 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await openPack(page);
       await page.getByRole('button', { name: /^Quilted coat/ }).click();
-      await expect(page.getByRole('group', { name: 'Item actions' })).toBeVisible();
+      // The coat's sheet (85-B1): it has no Item actions of its own, so the sheet itself is what is waited for.
+      await expect(page.getByRole('region', { name: 'Quilted coat' })).toBeVisible();
     },
   },
   {
@@ -1952,22 +1953,22 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1);
     });
 
-    // What sticks below the bar sits under it, never behind it (2026-10-23).
-    const barBottom = async (page: Page) => {
-      const bar = (await page.locator('.top-row').boundingBox())!;
-      return bar.y + bar.height;
-    };
     const longer = (page: Page, selector: string) =>
       page.evaluate((sel) => document.querySelector(sel)!.append(Object.assign(document.createElement('div'), { style: 'height: 2000px' })), selector);
 
-    test('Add item’s search stays just below the bar as the list scrolls', async ({ page }) => {
+    // Add item is a pop-up since 10a (85-C1): it stands over the page, so a scroll of the page behind it never moves
+    // its search. Whether the search should also stay in view while a long list scrolls inside the pop-up is a sitting C
+    // question (the old Add item page kept it under the bar).
+    test('Add item’s search stays in view in its pop-up while the page behind scrolls (85-C1)', async ({ page }) => {
       await larger(page);
       await openPack(page);
       await page.getByRole('button', { name: 'Add item' }).click();
-      await longer(page, '[aria-label="Add an item"]');
+      const dialog = page.getByRole('dialog', { name: 'Add item' });
+      await expect(dialog).toBeVisible();
+      await longer(page, 'body');
       await page.evaluate(() => window.scrollTo(0, 900));
-      const search = (await page.getByLabel('Search items').boundingBox())!;
-      expect(search.y).toBeGreaterThanOrEqual((await barBottom(page)) - 1);
+      const search = (await dialog.getByLabel('Search items').boundingBox())!;
+      expect(search.y).toBeGreaterThanOrEqual(0);
       expect(search.y + search.height).toBeLessThanOrEqual(size.height);
     });
 
