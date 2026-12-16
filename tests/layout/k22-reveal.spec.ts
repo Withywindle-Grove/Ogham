@@ -18,7 +18,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openInView(page: Page, width: number, height: number, scheme: 'light' | 'dark', extra = '') {
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
@@ -103,7 +103,7 @@ for (const size of [
         expect(toastBox.y + toastBox.height).toBeLessThanOrEqual((await popup.boundingBox())!.y + 0.5);
       } else {
         // At the screen's foot, clear of every row and of the accent (K22e, pick 10).
-        for (const row of await popup.locator('.reveal-popup__list > li').all()) expect(overlaps(toastBox, (await row.boundingBox())!)).toBe(false);
+        for (const row of await allOf(popup.locator('.reveal-popup__list > li'), { atLeast: 1 })) expect(overlaps(toastBox, (await row.boundingBox())!)).toBe(false);
         expect(overlaps(toastBox, (await popup.getByRole('button', { name: 'Tell them everything' }).boundingBox())!)).toBe(false);
       }
       await page.screenshot({ path: `test-results/layout-screens/k22-reveal-told-${size.width}-${scheme}.png`, fullPage: true });
