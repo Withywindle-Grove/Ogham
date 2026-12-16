@@ -113,7 +113,7 @@ describe("the players' weather roll (M5b)", () => {
     expect(shown.getByText('Entered by Sam')).toBeTruthy();
     expect(weatherOf()).toMatchObject([{ campaign_id: campaign, result: 'Sucking mud', tags: ['wet', 'mired'], period: 0 }]);
     // Players never get the GM's Change…, and their device never read the weather table.
-    expect(shown.queryByRole('button', { name: 'Change…' })).toBeNull();
+    expect(shown.queryByRole('button', { name: 'Change' })).toBeNull();
     expect((await world.db.from('library_entries').select('kind').eq('kind', 'table')).data).toEqual([]);
     // Undo from the toast: the record stays, marked undone, and it's due again.
     // The card's title and the toast now read the same words; the toast is the one inside .toast.

@@ -124,7 +124,7 @@ export function SetupPacksStep({
       footExtra={
         <span className="new-campaign__import">
           <label htmlFor={importId} className="button-secondary button-secondary--small new-campaign__file-button">
-            Import a file…
+            Import a file
           </label>
           <input
             id={importId}
@@ -194,7 +194,7 @@ function LeftBehind({ pack, count, onImportZip }: { pack: LibraryPack; count: nu
       </div>
       <span className="new-campaign__import">
         <label htmlFor={id} className="button-secondary button-secondary--small new-campaign__file-button">
-          Import the .zip…
+          Import the .zip
         </label>
         <input
           id={id}

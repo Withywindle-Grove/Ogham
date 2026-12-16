@@ -129,7 +129,7 @@ describe('the Scene’s recent lines read no party (P3f)', () => {
     const user = userEvent.setup();
     render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);
     await user.click(await screen.findByRole('button', { name: 'Write a note' }));
-    await user.click(await screen.findByRole('button', { name: 'About…' }));
+    await user.click(await screen.findByRole('button', { name: 'About' }));
     expect(await screen.findByRole('button', { name: 'Wren' })).toBeTruthy();
     expect(t.tables).toContain('actors');
   });

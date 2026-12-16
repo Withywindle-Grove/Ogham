@@ -16,6 +16,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadGroupPlaces, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { StepIcon } from '../ui/icons.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { namedParts, NotesFold, PlaceCard } from './PlaceCard.tsx';
 
@@ -142,6 +143,15 @@ describe('the place card as pieces (B1)', () => {
     const buttons = [...group.children];
     expect(buttons.map((b) => b.textContent)).toEqual(['Hide all', 'Change place']);
     for (const b of buttons) expect(b.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+  });
+
+  // Purpose (la-4; #1121, review of #1278): with no place yet, Set place carries the footprints, the place page's mark
+  // for Set place, not Change place's pin.
+  it('draws Set place with the footprints when there is no place yet', () => {
+    card({ ...row([]), placeId: null, place: null });
+    const set = screen.getByRole('button', { name: 'Set place' });
+    const footprints = render(<StepIcon name="travel" size={20} />).container.querySelector('svg')!;
+    expect(set.querySelector('svg')?.innerHTML).toBe(footprints.innerHTML);
   });
 
   it('shows "+ Piece" alone for a place with no pieces', () => {

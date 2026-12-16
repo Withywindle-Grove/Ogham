@@ -11,6 +11,7 @@
 //   Everything stays inside the block and the page never scrolls sideways, at 375 px (a phone) and 1024 px (a tablet).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { allOf } from './checks.ts';
 
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
@@ -29,7 +30,7 @@ const fontSize = (page: Page, selector: string) => page.locator(selector).first(
 async function staysInside(page: Page) {
   const block = page.locator('.weapon-in-hand');
   const outer = (await block.boundingBox())!;
-  for (const inner of await block.locator('button, .weapon-in-hand__roll').all()) {
+  for (const inner of await allOf(block.locator('button, .weapon-in-hand__roll'), { atLeast: 1 })) {
     const box = (await inner.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(outer.x - 0.5);
     expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
@@ -139,7 +140,7 @@ for (const size of SIZES) {
     // The tablet's width, then 600 px, the narrowest that sets the rolls beside the buttons.
     for (const width of size.width >= 600 ? [size.width, 600] : [size.width]) {
       await page.setViewportSize({ width, height: size.height });
-      for (const roll of await region.locator('.weapon-in-hand__roll').all()) {
+      for (const roll of await allOf(region.locator('.weapon-in-hand__roll'), { atLeast: 1 })) {
         const figure = (await roll.locator('.weapon-in-hand__figure').boundingBox())!;
         expect((await roll.boundingBox())!.height).toBeLessThan(figure.height * 1.5);
       }

@@ -28,6 +28,7 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ListRow, OpenCard, RowList, StackedButton } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
+import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import { namedParts, PictureFailed, PlacePicture, usePlacePicture } from './PlaceCard.tsx';
 import { PlayersTile } from './PlayersScenePage.tsx';
 import { SectionWords } from './PlaceFacts.tsx';
@@ -46,10 +47,12 @@ export const areaCardShows = (card: PlayersPlaceCard | null): boolean => !!card 
 export function ShownPiecesText({ pieces }: { pieces: readonly ShownPiece[] }) {
   const ordered = bookFormat(pieces);
   const names = ordered.filter((p) => p.kind !== 'description' && p.lead.trim()).map((p) => p.lead);
+  // ST5 (spd-4): a piece shown while the card shows arrives with the reveal glow, once (none in the GM's view).
+  const glowing = useRevealGlow(pieces.map((p) => p.id));
   return (
     <div className="players-place__pieces">
       {ordered.map((piece) => (
-        <p key={piece.id} className="players-place__piece">
+        <p key={piece.id} className={withRevealGlow('players-place__piece', glowing.has(piece.id))}>
           {piece.lead && (
             <>
               <strong>{leadWords(piece.lead)}</strong>{' '}

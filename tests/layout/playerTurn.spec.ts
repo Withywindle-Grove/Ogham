@@ -12,7 +12,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -87,7 +87,7 @@ for (const size of SIZES) {
         await page.evaluate(() => document.fonts.ready);
         await expect(sheet.getByLabel('What they do')).toBeVisible();
         const frame = await box(sheet);
-        for (const part of await sheet.locator('.button-row button, .turn-actions__row, .turn-actions__hint').all()) {
+        for (const part of await allOf(sheet.locator('.button-row button, .turn-actions__row, .turn-actions__hint'), { atLeast: 1 })) {
           const at = await box(part);
           expect(at.x + at.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
         }

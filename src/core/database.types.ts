@@ -683,14 +683,17 @@ export type Database = {
       campaign_rules_revs: {
         Row: {
           campaign_id: string
+          known_rev: number
           seen_rev: number
         }
         Insert: {
           campaign_id: string
+          known_rev?: number
           seen_rev?: number
         }
         Update: {
           campaign_id?: string
+          known_rev?: number
           seen_rev?: number
         }
         Relationships: [
@@ -2832,18 +2835,21 @@ export type Database = {
         Row: {
           campaign_id: string
           item_id: string
+          known_rev: number
           known_since: string
           revealed_facts: Json
         }
         Insert: {
           campaign_id: string
           item_id: string
+          known_rev?: number
           known_since?: string
           revealed_facts?: Json
         }
         Update: {
           campaign_id?: string
           item_id?: string
+          known_rev?: number
           known_since?: string
           revealed_facts?: Json
         }
@@ -6140,7 +6146,7 @@ export type Database = {
         }[]
       }
       campaign_rules: {
-        Args: { campaign: string; held?: Json }
+        Args: { campaign: string; held?: Json; known?: number }
         Returns: Json
       }
       campaign_ways_on:

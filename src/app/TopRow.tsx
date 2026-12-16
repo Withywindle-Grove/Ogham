@@ -10,7 +10,8 @@ import { MenuBarTitle } from './MenuBarTitle.tsx';
 import { MessagesButton, useMessaging } from './Messages.tsx';
 import { usePlayerView } from './playerView.ts';
 import { Portrait } from './Portrait.tsx';
-import { ShellDrawer, ShellMenuItems } from './shellMenu.tsx';
+import { ShellMenuItems } from './shellMenu.tsx';
+import { DrawerStart } from './DrawerStart.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
@@ -28,6 +29,8 @@ const BelowTopRow = createContext<ReactNode>(null);
 export function BelowTopRowProvider({ below, children }: { below: ReactNode; children: ReactNode }) {
   return <BelowTopRow.Provider value={below}>{children}</BelowTopRow.Provider>;
 }
+
+export { DrawerStart };
 
 /** The "Catching up…" pill's sentence, tapped (pst-6, reworded by dc-4). */
 export const CATCHING_UP_SAY = 'Showing what this device saw last time. Fresh values are on the way.';
@@ -99,6 +102,7 @@ export function TopRow({
    * The campaign store's "Catching up…" pill (pst-3, pst-12; page 71, C1, C2, P3, P3t), shown while `catchingUp` is
    * given: before the icons on a tablet, with its sentence as a pop-up under it while `open`; in the title's place on a
    * phone, where the screen puts the sentence in its page's flow (`CatchingUpSay`).
+   * The GM's top row (not `standard`, ST3a): before the icons at every width, its sentence under it but on a phone.
    */
   catchingUp?: { open: boolean; onToggle: () => void };
   /**
@@ -310,6 +314,18 @@ export function TopRow({
         </button>
       )}
       <div className="top-row__end">
+        {/* The GM's Scene's pill (ST3a, #1200; page 71, pst-3): before the icons, as the standard bar's; its sentence
+            opens under it, on a phone as the page's first line instead (pst-12, GmCampaign.tsx). */}
+        {pill && (
+          <span className="top-row__pill">
+            {pill}
+            {!phone && catchingUp.open && (
+              <span className="catching-up-say" role="status">
+                {CATCHING_UP_SAY}
+              </span>
+            )}
+          </span>
+        )}
         {actions}
         {/* ✉ Messages (M5 gate B3): the GM and players, with the unread count. */}
         <MessagesButton />
@@ -329,31 +345,6 @@ export function TopRow({
         )}
       </div>
       {below && <div className="top-row__below">{below}</div>}
-    </div>
-  );
-}
-
-/**
- * ≡ and the campaign's name, at the top left of a campaign's screen on a phone (final drafts A11, slice E): ≡ opens
- * the drawer (`ShellDrawer`); closing it brings focus back to ≡.
- */
-export function DrawerStart({ title, drawerTitle = title, onYourCampaigns, bare = false }: { title: string; drawerTitle?: string; onYourCampaigns: () => void; bare?: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="top-row__start">
-      <button type="button" className="top-row__menu" aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        <Icon name="menu" />
-      </button>
-      {/* The standard bar (A1) puts the title in its own centred column instead (`bare`). */}
-      {!bare && <span className="top-row__title">{title}</span>}
-      {open && (
-        <ShellDrawer
-          title={drawerTitle}
-          onYourCampaigns={onYourCampaigns}
-          // Focus goes back to ≡ as it closes, without scrolling: the Dialog's own rule.
-          onClose={() => setOpen(false)}
-        />
-      )}
     </div>
   );
 }

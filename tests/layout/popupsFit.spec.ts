@@ -15,7 +15,7 @@
 //      has none, so CI's WebKit run skips this one), the card and its ✕ and foot keep clear of both.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -94,7 +94,7 @@ async function expectFits(card: Locator, room: Room, foot: boolean, scrolls: boo
     await inViewAndTappable(card.getByRole('button', { name: 'Close' }).first(), room, `✕, scrolled to ${share}`);
     if (foot) {
       const buttons = card.locator('.dialog__actions').last().getByRole('button');
-      for (const b of await buttons.all()) await inViewAndTappable(b, room, `the foot's button, scrolled to ${share}`);
+      for (const b of await allOf(buttons, { atLeast: 1 })) await inViewAndTappable(b, room, `the foot's button, scrolled to ${share}`);
     }
   }
 }

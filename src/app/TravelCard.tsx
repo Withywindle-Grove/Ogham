@@ -38,7 +38,7 @@ import { ButtonRow, Chip, InfoButton, Note } from '../ui/parts.tsx';
 import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
 import { loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { Icon } from '../ui/icons.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlacePickerBody, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -362,18 +362,19 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
             onChange={(next) => void setPace(next)}
           />
           <div className="travel__actions">
-            {/* One button group (la-4; page 79, 79-4 G2; #1121): the list where four don't fit. Move… takes the pin, as
-                Change place; the others have no icon of the app's for their act yet (#1133). */}
+            {/* One button group (la-4; page 79, 79-4 G2; #1121): the list where four don't fit, one size of words. Move
+                takes the footprints, as the move-on screen's step does; the others have no icon of the app's for their
+                act yet (#1133). */}
             <ButtonGroup>
-              <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
-                <Icon name="pin" size={20} />
-                Move…
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setMoving(true)}>
+                <StepIcon name="travel" size={20} />
+                Move
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => void spendDay()}>
                 Spend the day looking
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setByHand('hand')}>
-                Set by hand…
+                Set by hand
               </button>
               {!lost && (
                 <button type="button" className="button-secondary button-secondary--small" onClick={() => void markLost()}>
@@ -423,7 +424,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
             <div className="travel__actions">
               {/* One button group (la-4; 79-4 G2; #1121). */}
               <ButtonGroup>
-                <button type="button" className="button-secondary" onClick={() => void resolve('found')}>
+                <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('found')}>
                   Found the way
                 </button>
                 <button type="button" className="button-secondary button-secondary--small" onClick={() => void resolve('still')}>

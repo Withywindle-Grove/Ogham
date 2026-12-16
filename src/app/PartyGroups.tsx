@@ -21,7 +21,7 @@ import { modeById, optionOn, readExploration } from '../modules/expedition/modes
 import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
-import { loadCampaignSetting } from './campaignSetting.ts';
+import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { PlaceLine } from './PlaceCard.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
@@ -316,6 +316,8 @@ export function PartyGroups({
   const [aside, setAside] = useState<Aside | null>(null);
   const asideRead = useRef(false);
   const storeExpedition = storeTime?.scene.expedition ?? null;
+  // A forget of the kept rules that lands after the store's answer reads them again too (review of PR 1208, finding 2).
+  const rulesEpoch = useRulesEpoch(campaign.id);
   useEffect(() => {
     if (!onStore || !storeTime || !asideRead.current) return;
     let current = true;
@@ -330,7 +332,7 @@ export function PartyGroups({
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, version, onStore, storeTime, storeExpedition]);
+  }, [db, user.id, campaign.id, version, onStore, storeTime, storeExpedition, rulesEpoch]);
   useEffect(() => {
     if (onStore && !storeTime) return;
     let current = true;

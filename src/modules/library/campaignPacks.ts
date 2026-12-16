@@ -173,13 +173,23 @@ function packsOf(data: readonly PackLinkRow[], secrets: ReadonlyMap<string, Reco
 
 /**
  * The campaign's seen stamp (`campaign_rules_revs.seen_rev`, perf fix 2b): bumped by the database when what a member
- * may read changes without any pack changing (an item revealed, a pack attached, detached, moved or its options
- * changed, an exception changed). A campaign with no row yet is at 0. Null when it couldn't be read.
+ * may read changes without any pack changing (an item no longer known, a pack attached, detached, moved or its
+ * options changed, an exception changed; an item made known moves the known-items stamp instead, ST2 #1199). A
+ * campaign with no row yet is at 0. Null when it couldn't be read.
  */
 export async function loadSeenRev(db: Db, campaignId: string): Promise<number | null> {
-  const { data, error } = await db.from('campaign_rules_revs').select('seen_rev').eq('campaign_id', campaignId).maybeSingle();
+  return (await loadRulesStamps(db, campaignId))?.seenRev ?? null;
+}
+
+/**
+ * The campaign's two stamps in one read: the seen stamp (`loadSeenRev`) and the known-items stamp
+ * (`campaign_rules_revs.known_rev`; ST2, #1199), which moves when the party first holds an item and the seen stamp no
+ * longer does. A campaign with no row yet is at 0 for both. Null when it couldn't be read.
+ */
+export async function loadRulesStamps(db: Db, campaignId: string): Promise<{ seenRev: number; knownRev: number } | null> {
+  const { data, error } = await db.from('campaign_rules_revs').select('seen_rev, known_rev').eq('campaign_id', campaignId).maybeSingle();
   if (error) return null;
-  return data?.seen_rev ?? 0;
+  return { seenRev: data?.seen_rev ?? 0, knownRev: data?.known_rev ?? 0 };
 }
 
 /** How many entries one request for the campaign's library asks for (the database sends at most 1,000). */
@@ -289,6 +299,8 @@ export interface HeldPack {
   packId: string;
   contentRev: number;
   seenRev: number;
+  /** The known-items stamp the copy was patched up to (ST2, #1199); a copy without one holds 0. */
+  knownRev?: number;
 }
 
 /** The setting rules from their one read (`campaign_rules`; SB-2, #880). */
@@ -301,6 +313,13 @@ export interface CampaignRules {
   sent: string[];
   /** The entries of the packs sent, as `loadCampaignEntries` gives them for those packs. */
   entries: CampaignEntry[];
+  /** The campaign's known-items stamp the answer was read under (ST2, #1199). */
+  knownRev: number;
+  /**
+   * From the packs not sent: the items made known since the held copies' known-items stamp, and the patches naming
+   * one, as `entries` gives entries (ST2, #1199). Each replaces the held copy's entry with the same row id.
+   */
+  known: CampaignEntry[];
   /** The calendar rows the database lets this person see, as `loadCalendarRows` gives them. */
   calendarRows: CalendarRow[];
 }
@@ -314,6 +333,9 @@ interface RulesAnswer {
   entries: LibraryRow[];
   secrets: { id: string; data: Record<string, unknown> }[];
   calendars: CalendarRow[];
+  /** ST2, #1199 (…_st2_1199_known_items_read.sql). */
+  known_rev: number;
+  known: LibraryRow[];
 }
 
 /**
@@ -334,7 +356,13 @@ export async function loadCampaignRules(
   /** The wait before another try; the tests wait no time. */
   wait: (ms: number) => Promise<void> = sleep,
 ): Promise<CampaignRules | 'unreached' | null> {
-  const args = { campaign: campaignId, held: held.map((h) => ({ pack: h.packId, content_rev: h.contentRev, seen_rev: h.seenRev })) };
+  const args = {
+    campaign: campaignId,
+    held: held.map((h) => ({ pack: h.packId, content_rev: h.contentRev, seen_rev: h.seenRev })),
+    // The held copies' known-items stamp (ST2, #1199): what was made known since is sent to patch them. With no copy
+    // held, every pack is sent whole and nothing is asked.
+    ...(held.length > 0 ? { known: Math.min(...held.map((h) => h.knownRev ?? 0)) } : {}),
+  };
   const ask = () => {
     const call = db.rpc('campaign_rules', args);
     return signal ? call.abortSignal(signal) : call;
@@ -360,6 +388,8 @@ export async function loadCampaignRules(
     seenRev: rules.seen_rev,
     sent: rules.sent,
     entries: entriesOf(withSentHiddenParts(libraryRowsOf(rules.entries), secrets)),
+    knownRev: rules.known_rev,
+    known: entriesOf(withSentHiddenParts(libraryRowsOf(rules.known), secrets)),
     calendarRows: rules.calendars,
   };
 }

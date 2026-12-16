@@ -5,7 +5,7 @@
 //   order in the other (side by side on a landscape tablet, stacked below that);
 //   the GM adds a picture to the place from the device (hidden), shows it with its own eye (ruled B), and Undo takes
 //   it off again; a player's place line shows the picture only when the scene gives them one;
-//   a Move… that sets off a check (alsoWhen) puts its Hit / Miss line on the time strip's card; its Undo takes it off.
+//   a Move that sets off a check (alsoWhen) puts its Hit / Miss line on the time strip's card; its Undo takes it off.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
@@ -72,9 +72,9 @@ async function openScene(who: string) {
 
 const toastUndo = async (text: string | RegExp) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
 
-/** Move… with a terrain, an optional route and a place name. */
+/** Move with a terrain, an optional route and a place name. */
 async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, route: RegExp | null, place: string) {
-  await user.click(await screen.findByRole('button', { name: 'Move…' }));
+  await user.click(await screen.findByRole('button', { name: 'Move' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));
   await user.click(within(dialog.getByRole('group', { name: 'Terrain' })).getByRole('button', { name: terrain }));
   if (route) await user.click(within(dialog.getByRole('group', { name: 'Route' })).getByRole('button', { name: route }));
@@ -246,7 +246,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
   });
 });
 
-describe("A Move…'s checks go on the card (build order 8)", () => {
+describe("A Move's checks go on the card (build order 8)", () => {
   // Purpose: leaving the causeway sets off the lost check (alsoWhen); its Hit / Miss line lands on the time strip's
   // card, named with why, and the move's Undo takes the line off again.
   it('puts the check a move sets off on the card as Hit / Miss, and Undo takes it off', async () => {
@@ -256,7 +256,7 @@ describe("A Move…'s checks go on the card (build order 8)", () => {
     await toastUndo(/Moved into Moss Landing/);
     expect(screen.queryByRole('button', { name: /Left the Causeway/ })).toBeNull();
 
-    // Move… starts on the route the party is on: a tap lets go of the causeway.
+    // Move starts on the route the party is on: a tap lets go of the causeway.
     await move(user, /Bog, 3/, /Causeway, 1/, 'Reed Hollow');
     const undo = await toastUndo(/On the card: Going astray/);
     const due = within(await screen.findByRole('region', { name: 'Due' }));

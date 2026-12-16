@@ -418,7 +418,11 @@ export async function loadWhoWent(db: Db, ids: readonly string[]): Promise<WentC
     .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
     .in('id', [...ids]);
   if (error) return null;
-  const rows = (data ?? []) as Record<string, unknown>[];
+  return whoWentOf(ids, (data ?? []) as Record<string, unknown>[]);
+}
+
+/** The characters who went, in the snapshot's order, from their rows (those not among them are left out). Pure. */
+export function whoWentOf(ids: readonly string[], rows: readonly Record<string, unknown>[]): WentCharacter[] {
   return ids.flatMap((id) => {
     const r = rows.find((row) => row.id === id);
     return r ? [wentCharacterOf(r)] : [];
@@ -835,7 +839,7 @@ export async function loadStartClock(db: Db, campaignId: string, units: TimeUnit
   return moved === null ? null : { clock, moved };
 }
 
-export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by… → To a time.";
+export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by → To a time.";
 
 /**
  * Start time (B13, ruled 2026-11-01): saves the first day's start time into the campaign's settings and, while the

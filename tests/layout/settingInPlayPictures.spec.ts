@@ -10,7 +10,7 @@
 //   Saves `test-results/layout-screens/setting-in-play-reference-*.png` and `setting-in-play-rules-*.png`.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openBarItem } from './playerTabs.ts';
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ });
@@ -60,7 +60,7 @@ for (const size of [
       await page.getByRole('button', { name: 'Setting rules' }).click();
       const browser = page.locator('.rules-browser');
       await expect(browser).toBeVisible();
-      for (const kind of await browser.locator('details summary').all()) await kind.click();
+      for (const kind of await allOf(browser.locator('details summary'), { atLeast: 1 })) await kind.click();
       await onlyInPlay(browser, browser.getByText('Lantern Warden').first());
       await picture(page, page.locator('.rules-screen').first(), 'rules');
     });

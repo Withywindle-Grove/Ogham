@@ -64,7 +64,7 @@ import {
   type ScenePlace,
 } from '../modules/expedition/placePlay.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { Icon } from '../ui/icons.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Chip, OpenCard, SourceLine, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -265,7 +265,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
       )}
       <div className="place-card__actions">
         {/* One button group (la-4; page 79, 79-4 G2; #1121): each with its icon beside its word, Hide all's closed eye
-            as on the place page, Set place the pin as Change place. */}
+            as on the place page; Change place the pin, Set place the footprints, as the place page's Set place. */}
         <ButtonGroup>
           {/* hx-2: offered only while something is shown (a piece or the picture). */}
           {place && (shownCount(pieces) > 0 || !!row?.picture?.shown) && (
@@ -275,7 +275,7 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
             </button>
           )}
           <button type="button" className="button-secondary" onClick={() => setMoving(true)}>
-            <Icon name="pin" size={20} />
+            {place ? <Icon name="pin" size={20} /> : <StepIcon name="travel" size={20} />}
             {place ? 'Change place' : 'Set place'}
           </button>
           {place && hasRules && (
@@ -931,7 +931,7 @@ export function PieceRow({
             A): a Treasure piece with something left to give carries Give… there instead, the Stacked button at its own
             size; with everything sent its arrow opens the find sheet, saying where the thing went. */}
         {find?.left ? (
-          <StackedButton icon="open-palm" label="Give…" className="place-page__give" aria-label={`${find.name}: give its things`} aria-haspopup="dialog" onClick={find.onOpen} />
+          <StackedButton icon="open-palm" label="Give" className="place-page__give" aria-label={`${find.name}: give its things`} aria-haspopup="dialog" onClick={find.onOpen} />
         ) : find ? (
           <button type="button" className="place-page__opens" aria-label={`${find.name}: sent. Open it`} aria-haspopup="dialog" onClick={find.onOpen}>
             <Icon name="chevron" size={20} />
@@ -1094,8 +1094,9 @@ export function AddPiece({
               Remove this piece
             </button>
           )}
-          <span className="place-page__form-end">
-            {/* Cancel and Save (or Add) are one button group (la-4; 79-4 G2; #1121); Remove this piece stands apart. */}
+          <div className="place-page__form-end">
+            {/* Cancel and Add (or Save) are one button group (la-4; 79-4 G2; #1121); Remove this piece stands apart. The
+                group keeps the foot's right, at its own width. */}
             <ButtonGroup>
               <button type="button" className="button-secondary button-secondary--small" onClick={close}>
                 <Icon name="cancel" size={20} />
@@ -1105,7 +1106,7 @@ export function AddPiece({
                 {editing ? 'Save' : 'Add'}
               </button>
             </ButtonGroup>
-          </span>
+          </div>
         </div>
       </div>
     );

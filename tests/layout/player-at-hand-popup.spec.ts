@@ -1,7 +1,7 @@
 // Rows C2 and C3 of docs/plans/test-feedback-2026-11-19.md (tfh-1 to tfh-6; page M2, frames M2l to M2o, approved
 // 2026-11-19): the Player tab's At hand pop-up and the Quiver, in a real browser, on the shared P1-like character
 // (`layout.html?as=player&p1=…`). Purposes:
-//   A weapon in hand's name opens its pop-up: the Attack view's rolls, the Pin star beside ✕, then Give to…, Put in…,
+//   A weapon in hand's name opens its pop-up: the Attack view's rolls, the Pin star beside ✕, then Give to, Put in,
 //   Hide from At hand and Drop, each row with its icon at the left and a 44 px target, 8 px apart at least; nothing in
 //   it under 14 px; nothing past the pop-up's edges, and the page never scrolls sideways.
 //   A long weapon name wraps in the pop-up's head and still leaves the star and ✕ their 44 px.
@@ -12,6 +12,7 @@
 // At 375 px (a phone) and 1024 px (a tablet).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { allOf } from './checks.ts';
 
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
@@ -33,7 +34,7 @@ async function fits(page: Page, dialog: Locator) {
   );
   expect(smallest).toBeGreaterThanOrEqual(14);
   const outer = (await dialog.boundingBox())!;
-  for (const inner of await dialog.locator('button, .list-row, .roll-row').all()) {
+  for (const inner of await allOf(dialog.locator('button, .list-row, .roll-row'), { atLeast: 1 })) {
     const box = await inner.boundingBox();
     if (!box) continue;
     expect(box.x).toBeGreaterThanOrEqual(outer.x - 0.5);
@@ -51,7 +52,7 @@ for (const size of SIZES) {
     await expect(dialog.locator('.roll-row').first()).toBeVisible();
     await expect(dialog.getByText(/\b(Slot|Hands|Value|Weight)\b/)).toHaveCount(0);
     const rows = dialog.locator('.at-hand-popup .list-row--icon');
-    await expect(rows.locator('.list-row__title')).toHaveText(['Give to…', 'Put in…', 'Hide from At hand', 'Drop']);
+    await expect(rows.locator('.list-row__title')).toHaveText(['Give to', 'Put in', 'Hide from At hand', 'Drop']);
     await expect(rows.locator('.list-row__icon svg')).toHaveCount(4);
     // The words are plain, as frame PK8 draws them, not the Reminders' bold names.
     expect(await rows.first().locator('.list-row__title').evaluate((el) => getComputedStyle(el).fontWeight)).toBe('400');
@@ -123,7 +124,7 @@ for (const size of SIZES) {
     const wand = page.getByRole('dialog', { name: 'Heron wand' });
     await expect(wand.getByText('Charges 5 left')).toBeVisible();
     await expect(wand.getByRole('button', { name: 'Unpin' })).toBeVisible();
-    await expect(wand.locator('.at-hand-popup .list-row--icon .list-row__title')).toHaveText(['Give to…', 'Drop']);
+    await expect(wand.locator('.at-hand-popup .list-row--icon .list-row__title')).toHaveText(['Give to', 'Drop']);
     await fits(page, wand);
   });
 }
