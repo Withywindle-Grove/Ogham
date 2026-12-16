@@ -11,7 +11,7 @@
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -50,7 +50,7 @@ for (const size of SIZES) {
         await expect(chance.locator('svg[data-die="8"]')).toHaveCount(1);
         await expect(door.getByRole('button', { name: 'Stays shut' })).toBeVisible();
         await expect(door.locator('.button-primary')).toHaveCount(0);
-        for (const b of await door.getByRole('button').all()) expect((await box(b)).height).toBeGreaterThanOrEqual(44);
+        for (const b of await allOf(door.getByRole('button'), { atLeast: 1 })) expect((await box(b)).height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/82-8-door-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -79,7 +79,7 @@ for (const size of SIZES) {
         await expect(door.locator('.door-pop__chance')).toHaveText('No roll');
         await expect(door.getByRole('group', { name: 'Pick the lock: who?' }).getByRole('button')).toHaveCount(6);
         const frame = await box(door);
-        for (const b of await door.getByRole('button').all()) {
+        for (const b of await allOf(door.getByRole('button'), { atLeast: 1 })) {
           const at = await box(b);
           expect(at.x + at.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
         }

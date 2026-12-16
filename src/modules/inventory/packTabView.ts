@@ -115,7 +115,9 @@ function within(container: InventoryLine, lines: readonly InventoryLine[]): Inve
 }
 
 /** A thing a container may take (`cannotTake`): a line already carried, or one about to be added (Add item, F1). */
-export type TakenThing = Pick<InventoryLine, 'id' | 'name' | 'category' | 'qty' | 'weightCoin' | 'slots' | 'stack' | 'containerLineId' | 'equipped' | 'details'>;
+/** A thing as `cannotTake` weighs it; `perUnits`, how many its weight is for (a bundle's, 07), is 1 when left out. */
+export type TakenThing = Pick<InventoryLine, 'id' | 'name' | 'category' | 'qty' | 'weightCoin' | 'slots' | 'stack' | 'containerLineId' | 'equipped' | 'details'> &
+  Partial<Pick<InventoryLine, 'perUnits'>>;
 
 /**
  * What some lines weigh together in the mode's unit, as the load counts them (`carriedLoad`), without the small-gear lump:

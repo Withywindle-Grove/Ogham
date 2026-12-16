@@ -13,7 +13,7 @@
 //     light and dark. Each test saves its picture, in a tall viewport so the band sits at the top.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 /** The visible accent buttons inside the open sheet (sa-1: one a surface you can act on). */
 const sheetAccents = (page: Page) => page.getByRole('dialog').last().locator('.button-primary:visible');
@@ -105,7 +105,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await expect(picker.getByRole('textbox', { name: 'Search places by name or map number' })).toBeVisible();
         // Other… under the Locations, for everything else (⚑ 6).
         await expect(picker.getByRole('button', { name: 'Other: a place that isn’t listed' })).toBeVisible();
-        for (const row of await picker.getByRole('button', { name: /^(The|\d)/ }).all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const row of await allOf(picker.getByRole('button', { name: /^(The|\d)/ }), { atLeast: 1 })) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/scene-sheets-depart-where-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

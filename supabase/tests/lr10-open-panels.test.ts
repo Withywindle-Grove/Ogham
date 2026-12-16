@@ -31,7 +31,10 @@ const SECRET_TOP = 'The third causeway ends in a drowned chapel';
 const LISTED = 'The ferry runs only for those who know the word';
 const LISTED_OVERRIDE = 'In the wet season the word is heron';
 const WHO = 'Written up by a friend of the table';
-const OPEN = [OPEN_GEAR, OPEN_OVERRIDE, OPEN_TOP];
+// A top-level panel whose mark is a list is open, its listed fields hidden; with a provenance the import must add
+// `provenance` to that list (delta review of PR 1053, finding 1), or the open row carries who wrote it.
+const LISTED_TOP = 'The seventh causeway is the only dry one';
+const OPEN = [OPEN_GEAR, OPEN_OVERRIDE, OPEN_TOP, LISTED_TOP];
 // A mark that is neither true nor false keeps a panel the GM's (read fail-closed).
 const ODD = 'The toll-keeper can be paid in eels';
 const ODD_TOP = 'The fourth causeway is not on any map';
@@ -83,6 +86,7 @@ const packFile = JSON.stringify({
     { id: 'fourth', title: 'The fourth causeway', gmOnly: 'yes', entries: [entry('Where', ODD_TOP)] },
     { id: 'fifth', title: 'The fifth causeway', gmOnly: 'true', provenance: WHO, entries: [entry('When', ODD_SIGNED)] },
     { id: 'sixth', title: 'The sixth causeway', gmOnly: 1, provenance: WHO, entries: [entry('When', ODD_SIGNED)] },
+    { id: 'seventh', title: 'The seventh causeway', gmOnly: ['notes'], provenance: WHO, notes: 'Only the GM reads this', entries: [entry('Which', LISTED_TOP)] },
   ],
 });
 
@@ -112,7 +116,7 @@ describe('a player of the campaign', () => {
   // rules set's gmOnly list names, nor an open panel's provenance; the secrets table gives the player nothing.
   it('reads every open panel and no GM-only one, by every way of asking', async () => {
     for (const rows of [await tableRead(world.playerA), await libraryRead(world.playerA)]) {
-      expect(rows.filter((r) => r.kind === 'gmReferencePanel').map((r) => r.pack_entry_id)).toEqual(['roads']);
+      expect(rows.filter((r) => r.kind === 'gmReferencePanel').map((r) => r.pack_entry_id).sort()).toEqual(['roads', 'seventh']);
       const fen = rows.find((r) => r.pack_entry_id === 'fen-rules');
       expect((fen?.data.gmReference as { id: string }[]).map((p) => p.id)).toEqual(['gear']);
       expect(fen?.data.byOption).toEqual({

@@ -8,6 +8,7 @@
 // The whole gallery's pictures and accessibility checks are gallery.spec.ts's.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { allOf } from './checks.ts';
 
 const specimen = (page: Page, caption: string) =>
   page.locator('#button-group .gallery__specimen').filter({ has: page.getByText(caption, { exact: true }) });
@@ -77,7 +78,7 @@ for (const size of [
 
       // Purpose: an icon stands beside its word, on the same line, never above it.
       test('the icon beside its word', async ({ page }) => {
-        for (const button of await specimen(page, 'Icons beside their words').locator('button').all()) {
+        for (const button of await allOf(specimen(page, 'Icons beside their words').locator('button'), { atLeast: 1 })) {
           const icon = (await button.locator('svg').first().boundingBox())!;
           const drawn = await button.locator('svg').first().evaluate((el) => Number(el.getAttribute('width')));
           expect(Math.abs(icon.width - drawn)).toBeLessThanOrEqual(0.5);
@@ -138,7 +139,7 @@ for (const size of [
         const caption = "Stacked buttons take the group's shape: the icon beside the word";
         const group = specimen(page, caption).locator('.button-group').first();
         const listed = await group.evaluate((el) => el.classList.contains('button-group--list'));
-        for (const button of await group.locator('button').all()) {
+        for (const button of await allOf(group.locator('button'), { atLeast: 1 })) {
           const icon = (await button.locator('svg').first().boundingBox())!;
           // The icon keeps its drawn size: a row too narrow for the icon and the words is the list, never a squeezed icon.
           const drawn = await button.locator('svg').first().evaluate((el) => Number(el.getAttribute('width')));

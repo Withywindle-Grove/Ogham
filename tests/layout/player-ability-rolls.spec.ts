@@ -13,7 +13,7 @@
 //   6. Nothing spills sideways, and the page's own layout checks find nothing.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { layoutProblems } from './checks.ts';
+import { allOf, layoutProblems } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 const SIZES = [
@@ -104,7 +104,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(abilities.getByRole('button', { name: /^Ward of light/ }).locator('.die-glyph')).toHaveCount(0);
         await figureClear(traits.getByRole('button', { name: /^Water sense/ }));
         await figureClear(traits.getByRole('button', { name: new RegExp(`^${LONG}`) }));
-        for (const row of await traits.locator('.list-row__body').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const row of await allOf(traits.locator('.list-row__body'), { atLeast: 1 })) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.locator('.sheet__layout').screenshot({ path: `test-results/layout-screens/53-1-full-sheet-${size.name}-${scheme}.png` });
         const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(spill).toBeLessThanOrEqual(0);

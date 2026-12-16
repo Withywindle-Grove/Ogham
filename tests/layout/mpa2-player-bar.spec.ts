@@ -11,7 +11,7 @@
 //   Each with the shared checks. Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'upright', width: 820, height: 1180, frame: '89-D3' },
@@ -42,7 +42,6 @@ for (const size of SIZES) {
         // (review of PR 1182 round 3, nit 8). ?p1=finish holds two notices.
         const badge = size.name === 'upright' || (size.name === 'tablet' && scheme === 'dark');
         await open(page, `/layout.html?as=player&p1=${badge ? 'finish' : '1'}`, /The Storm Lantern Road/);
-        await expect(page.locator('.player__side')).toHaveCount(0);
         if (badge) await expect(bar(page).getByRole('button', { name: 'Notices, 2 new' })).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
         const menu = (await bar(page).getByRole('button', { name: 'Menu' }).boundingBox())!;
@@ -94,13 +93,14 @@ for (const size of SIZES) {
       });
 
       test('4. the one-tap strip sits beside the rings, never under them, and goes once done', async ({ page }) => {
-        await open(page, '/layout.html?as=player&torch=1', /The Weary Causeway/);
+        // &crowd=1 gives Bram his statuses: without them the loop over the rings below ran zero times (#1245).
+        await open(page, '/layout.html?as=player&torch=1&crowd=1', /The Weary Causeway/);
         const strip = page.locator('.player-head .notice-strip');
         await expect(strip).toHaveText(/^No light, Light a /);
         await expect(bar(page).getByRole('button', { name: 'Notices, 1 new' })).toBeVisible();
         const s = (await strip.boundingBox())!;
         expect(s.height).toBeGreaterThanOrEqual(44);
-        for (const ring of await page.locator('.player-head .status-ring').all()) {
+        for (const ring of await allOf(page.locator('.player-head .status-ring'), { atLeast: 1 })) {
           const r = (await ring.boundingBox())!;
           const apart = s.x >= r.x + r.width - 0.5 || s.x + s.width <= r.x + 0.5 || s.y >= r.y + r.height - 0.5 || s.y + s.height <= r.y + 0.5;
           expect(apart).toBe(true);

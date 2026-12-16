@@ -230,6 +230,17 @@ describe('the places an added thing can go', () => {
     expect(packFull(30)).toBe(true);
   });
 
+  // Purpose (delta review of PR 1053, finding 2): a bundle's weight is for the whole bundle (07), so one bundle of 6
+  // torches that weighs 30 takes 30 coins of room, not 180: it fits 20 coins of room left plus 10, and two bundles (60)
+  // do not fit 50.
+  it('weighs a bundle as one weight for the whole bundle', () => {
+    const kettle = line('Copper kettle', { weightCoin: 350, containerLineId: backpack.id });
+    const packFull = (bundles: number) =>
+      addPlaces({ category: 'gear', slot: '', qty: bundles * 6, weightCoin: 30, perUnits: 6 }, [backpack, kettle], 'coin').places.find((p) => p.line === backpack)?.full;
+    expect(packFull(1)).toBe(false);
+    expect(packFull(2)).toBe(true);
+  });
+
   // Purpose (F1): `holds` is read as Move to reads it: an empty list, or one of blanks, limits nothing.
   it('reads holds as Move to does', () => {
     const tin = line('Tin box', { details: { container: { capacityCoin: 50, holds: [] } } });

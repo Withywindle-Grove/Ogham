@@ -1146,12 +1146,6 @@
   color: var(--accent);
 }
 
-/* The chosen head's arrow, filled (85-A1, 85-A2): ▲ A to Z, ▼ heaviest first. */
-.pack-sort__arrow {
-  font-family: var(--font-folio-body);
-  font-size: var(--text-14);
-}
-
 /* The list's faces and rules (85-A1, 85-A2; review of PR 1053, finding 4): the names in the heading face (EB Garamond
    600), the lines, stack counts and weights in the body face (Atkinson Hyperlegible), not the book's type the rest of
    the tab wears (K29); one hair rule under each group's head, no double rule above it, and none again where the rows
@@ -1170,7 +1164,7 @@
   font-weight: var(--weight-book-descriptor);
 }
 
-.pack-tab-list :is(.pack__sub, .pack__qty, .pack__weight, .pack-box__summary, .pack-box__room .auth__meta, .pack__in-use) {
+.pack-tab-list :is(.pack__sub, .pack__qty, .pack__weight, .pack-box__summary, .pack-box__room .auth__meta, .pack__group-head > .auth__meta, .pack__in-use) {
   font-family: var(--font-folio-body);
 }
 
@@ -1478,7 +1472,7 @@
   min-inline-size: var(--tap);
 }
 
-/* The foot (85-C1): the place button and "Not here? Make an item…" at the left, the accent at the right. */
+/* The foot (85-C1): the place button and "Not here? Make an item" at the left, the accent at the right. */
 .add-item__foot > .add-item__make {
   margin-inline-end: auto;
 }
@@ -1493,7 +1487,7 @@
 }
 
 /* On a phone (85-P2; review of PR 1053, finding 12): the accent reads "Add 1" (the name is still spoken), and the foot
-   is one row, the place at the left and Add 1 at the right; "Not here? Make an item…" stands on its own line above
+   is one row, the place at the left and Add 1 at the right; "Not here? Make an item" stands on its own line above
    them, at the left, as a small button (85-P2 leaves it out; kept so a phone can still make an item). */
 @media (max-width: 699px) {
   .add-item__add-name {
@@ -1547,7 +1541,7 @@
   }
 }
 
-/* The foot's Make an item… (85-A1) sits beside Add item at the right, the count at the left. */
+/* The foot's Make an item (85-A1) sits beside Add item at the right, the count at the left. */
 .pack__make {
   margin-inline-start: auto;
 }

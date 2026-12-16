@@ -10,6 +10,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { lookProblems, SUBHEADS } from './bookLookChecks.ts';
+import { allOf } from './checks.ts';
 
 const WIDTHS = [
   { name: 'phone', width: 375, height: 812 },
@@ -36,7 +37,7 @@ for (const size of WIDTHS) {
       await page.evaluate(() => document.fonts.ready);
       const faults: string[] = [];
       let measured = 0;
-      for (const section of await page.locator('.gallery__section').all()) {
+      for (const section of await allOf(page.locator('.gallery__section'), { atLeast: 1 })) {
         const id = await section.getAttribute('id');
         const found = await lookProblems(section, theme, SUBHEADS);
         measured += found.heads + found.labels + found.pairs;

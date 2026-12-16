@@ -8,7 +8,7 @@
 // test-results/layout-screens for a person to look at (not compared pixel by pixel).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
@@ -622,7 +622,7 @@ const SCENES: Scene[] = [
       // SC-g6-2 (2026-11-03): the group has no light, so each circle (S12) reads "◑ No light" (symbol and words), inside its circle.
       const tiles = page.getByRole('list', { name: 'Marching order, front to back' }).getByRole('button');
       await expect(tiles.first()).toContainText('◑ No light');
-      for (const tile of await tiles.all()) {
+      for (const tile of await allOf(tiles, { atLeast: 1 })) {
         const [box, words] = await Promise.all([tile.boundingBox(), tile.getByText('No light').boundingBox()]);
         expect(words!.x + words!.width).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
       }
@@ -2236,7 +2236,7 @@ for (const size of [
         const box = (await table.boundingBox())!;
         expect(box.width).toBeLessThanOrEqual(640);
         if (size.name === 'phone') expect(box.width).toBeGreaterThan(300);
-        for (const row of await table.getByRole('radio').all()) {
+        for (const row of await allOf(table.getByRole('radio'), { atLeast: 1 })) {
           const r = (await row.boundingBox())!;
           if (r.height > 0) expect(r.height).toBeGreaterThanOrEqual(44);
           expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -2279,7 +2279,7 @@ for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, heigh
     test.use({ viewport: { width: size.width, height: size.height } });
     test('a two-digit score never clips; the controls stay on one line; the tiles are one height', async ({ page }) => {
       await SCENES.find((s) => s.name === 'guided-creation')!.open(page, size.width >= WIDE);
-      for (const box of await page.locator('.score-tile .typed-stepper__input').all()) await box.fill('18');
+      for (const box of await allOf(page.locator('.score-tile .typed-stepper__input'), { atLeast: 1 })) await box.fill('18');
       const tiles = await page.locator('.score-tile').evaluateAll((els) =>
         els.map((tile) => {
           const input = tile.querySelector('input')!;
