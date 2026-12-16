@@ -11,7 +11,7 @@
 // Each test saves the picture Francis approves from (test-results/layout-screens/1128-…).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 async function openPlayersScene(page: Page, party = 'six') {
@@ -27,7 +27,7 @@ const card = (page: Page) => page.locator('section.marching');
 async function expectCirclesOnly(page: Page) {
   const circles = card(page).locator('.party-circle');
   expect(await circles.count()).toBeGreaterThan(0);
-  for (const circle of await circles.all()) {
+  for (const circle of await allOf(circles, { atLeast: 1 })) {
     // A circle's only text is its initials (one or two letters).
     expect((await circle.innerText()).trim()).toMatch(/^\S{1,2}$/);
     const box = (await circle.boundingBox())!;
@@ -56,7 +56,7 @@ for (const size of [
       await expect(wren.locator('.party-circle__badge')).toHaveCount(1);
       await expect(card(page).locator('.marching__direction')).toHaveText(/^Front\s*→\s*to\s*Rear$/);
       const outer = (await card(page).boundingBox())!;
-      for (const circle of await card(page).locator('.party-circle').all()) {
+      for (const circle of await allOf(card(page).locator('.party-circle'), { atLeast: 1 })) {
         const inner = (await circle.boundingBox())!;
         expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5);
         expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);

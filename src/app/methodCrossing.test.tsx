@@ -8,7 +8,7 @@
 //   - The move changes the method in the same request: one log line; no time passes for the change (the clock moves by
 //     the way's turns only); the toast says "Now exploring by Trekking."; the band reads the new method from step 1.
 //   - One Undo puts back the party, the clock and the method; the toast's Undo and the log's Undo leave the same state.
-//   - "Exploration method…" in the band's ⋯ opens the method switch; a pick acts at once, with a toast and Undo; the
+//   - "Exploration method" in the band's ⋯ opens the method switch; a pick acts at once, with a toast and Undo; the
 //     method in force again changes nothing; the pick holds over a move inside the same Area.
 //   - The log's lines: the GM's names the method; a player's says "Exploring by Trekking now." after the move.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -198,7 +198,7 @@ describe('The method at a crossing (EB7)', () => {
 describe('The method by hand (EB7)', () => {
   async function pickByHand(user: ReturnType<typeof userEvent.setup>, name: string) {
     await user.click(await screen.findByRole('button', { name: 'Time options' }));
-    await user.click(await screen.findByRole('button', { name: /^Exploration method…/ }));
+    await user.click(await screen.findByRole('button', { name: /^Exploration method/ }));
     const pop = await screen.findByRole('dialog', { name: /Exploration method$/ });
     // Over the switch, the name of the Area the party is in.
     await waitFor(() => expect(pop.textContent).toContain('The Sunken Mill'));

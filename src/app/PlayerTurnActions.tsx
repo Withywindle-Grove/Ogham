@@ -43,7 +43,7 @@ export const TURN_SHEET_WORDS = {
   pickFirst: 'Pick an action first',
   pickWhy: 'Tap one of the actions, then Ready.',
   wordsFirst: 'Say what they do first',
-  wordsWhy: 'Write a few words under Something else…, then Ready.',
+  wordsWhy: 'Write a few words under Something else, then Ready.',
   notRead: "Couldn't read this turn's choices. Check your connection and try again.",
 } as const;
 

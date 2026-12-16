@@ -17,7 +17,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, ways: '1' | 'messy' | 'areas' | null) {
   await page.goto(`/layout.html?as=player&placePage=spot&session=running&caller=1${ways ? `&ways=${ways}` : ''}`);
@@ -67,7 +67,7 @@ for (const width of [375, 834, 1180] as const) {
         await expect(wreck.getByRole('button', { name: 'Swimming, 3 turns, to 2. The wreck' })).toBeVisible();
         await expect(where.getByRole('group', { name: '4. Unexplored' }).getByText('Walking.')).toBeVisible();
         await expect(page.locator('body')).not.toContainText(/sea cave|customs shed|Somewhere else|End expedition/i);
-        for (const button of await where.locator('.way-button').all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const button of await allOf(where.locator('.way-button'), { atLeast: 1 })) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/players-move-on-sheet-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

@@ -99,7 +99,7 @@ export function GiveCharacter({
     <>
       {opened === undefined && (
         <button type="button" className="button-secondary button-secondary--small" aria-label={`Give ${character.name} to a player`} onClick={() => setOpen(true)}>
-          Give to a player…
+          Give to a player
         </button>
       )}
       {open && (

@@ -430,7 +430,7 @@ function EntryDetail({
             </button>
             {homebrewHere && editing.onDelete && (
               <button type="button" className="button-secondary button-secondary--small" onClick={() => setDeleting(true)}>
-                Delete from homebrew…
+                Delete from homebrew
               </button>
             )}
           </div>

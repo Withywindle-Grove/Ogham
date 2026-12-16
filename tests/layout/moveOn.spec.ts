@@ -86,7 +86,7 @@ for (const size of [
       test('no foot line; End expedition at a way out', async ({ page }) => {
         await page.goto('/layout.html?moveOn=way-out');
         const dialog = page.getByRole('dialog', { name: 'Move on: From the jetty, where to?' });
-        const [end, elsewhere] = await Promise.all([box(dialog.getByRole('button', { name: 'End expedition' })), box(dialog.getByRole('button', { name: 'Somewhere else…' }))]);
+        const [end, elsewhere] = await Promise.all([box(dialog.getByRole('button', { name: 'End expedition' })), box(dialog.getByRole('button', { name: 'Somewhere else' }))]);
         expect(end.y).toBeGreaterThan(elsewhere.y + elsewhere.height - 1);
         expect(end.height).toBeGreaterThanOrEqual(44);
         expect(Math.abs(end.width - elsewhere.width)).toBeLessThan(1);

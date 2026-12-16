@@ -16,7 +16,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 /**
  * The pair under the place's name (sf-10): its buttons' words in order; each a 44 px target with its word on one line
@@ -89,7 +89,7 @@ for (const size of [
           // too (sl-11: the bare card), beside Area Rules (sl-10).
           await expect(area.getByRole('button', { name: /Knowledge|Rules/ })).toHaveCount(0);
           await expectPair(location, ['Knowledge', 'Area Rules']);
-          for (const box of await Promise.all((await area.getByRole('button').all()).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
+          for (const box of await Promise.all((await allOf(area.getByRole('button'), { atLeast: 0 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
           expect(await layoutProblems(page), state).toEqual([]);
           expect(await accessibilityProblems(page), state).toEqual([]);
         }
@@ -184,12 +184,12 @@ for (const size of [
           await expect(area.getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
           const subs = area.locator('.list-row__sub');
           await expect(subs.first()).toBeVisible();
-          for (const sub of await subs.all()) {
+          for (const sub of await allOf(subs, { atLeast: 1 })) {
             const one = await sub.evaluate((el) => ({ height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) || 0, wraps: getComputedStyle(el).whiteSpace }));
             expect(one.wraps).toBe('nowrap');
             if (one.line) expect(one.height).toBeLessThanOrEqual(one.line + 1);
           }
-          for (const box of await Promise.all((await area.getByRole('button').all()).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
+          for (const box of await Promise.all((await allOf(area.getByRole('button'), { atLeast: 1 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);
           await picture.click();
@@ -237,7 +237,7 @@ for (const size of [
         await expect(area.getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
         const rows = area.getByRole('button');
         expect(await rows.count()).toBeGreaterThan(0);
-        for (const box of await Promise.all((await rows.all()).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
+        for (const box of await Promise.all((await allOf(rows, { atLeast: 1 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/players-area-row-77-B1-${size.width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

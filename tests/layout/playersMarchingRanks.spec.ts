@@ -10,7 +10,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, extra: string) {
   await page.goto(`/layout.html?as=player&placePage=spots&session=running&party=six${extra}`);
@@ -51,7 +51,7 @@ for (const size of [
           expect(boxes[i]!.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width - 0.5);
         }
         // A rank's circles stacked in order, each centred in its rank's column (#1128: the circle alone).
-        for (const rank of await ranks(page).all()) {
+        for (const rank of await allOf(ranks(page), { atLeast: 1 })) {
           const column = (await rank.boundingBox())!;
           const places = await rank.locator('.party-circle').all();
           let below = -Infinity;
@@ -67,7 +67,7 @@ for (const size of [
         const ranksBox = (await page.getByRole('list', { name: 'Marching order, front to back' }).boundingBox())!;
         expect(ranksBox.height).toBeLessThanOrEqual(size.tallest);
         const outer = (await card(page).boundingBox())!;
-        for (const part of await card(page).locator('.party-circle').all()) {
+        for (const part of await allOf(card(page).locator('.party-circle'), { atLeast: 1 })) {
           const inner = (await part.boundingBox())!;
           expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5);
           expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);

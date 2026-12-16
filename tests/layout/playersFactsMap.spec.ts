@@ -10,7 +10,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openHarbour(page: Page, map: boolean, several = false) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
@@ -88,7 +88,7 @@ for (const width of [375, 834, 1024] as const) {
         await expect(pick.getByRole('button', { name: 'Close' })).toHaveCount(1);
         expect((await pick.getByRole('button', { name: 'Back' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await pick.evaluate((el) => el.closest('.dialog__backdrop')?.classList.contains('book-faces'))).toBe(true);
-        for (const option of await pick.getByRole('button', { name: /^(Rushlights|Reed lamps)/ }).all()) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const option of await allOf(pick.getByRole('button', { name: /^(Rushlights|Reed lamps)/ }), { atLeast: 1 })) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await page.waitForTimeout(400);
         await page.screenshot({ path: `test-results/layout-screens/players-fact-light-pick-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

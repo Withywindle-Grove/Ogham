@@ -20,7 +20,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, state: 'spots' | 'spot', activities: '1' | 'long' | 'blocks' = '1', own: '' | '1' | 'long' = '1') {
   await page.goto(`/layout.html?as=player&placePage=${state}&session=running&activities=${activities}${own ? `&own=${own}` : ''}`);
@@ -55,7 +55,7 @@ for (const width of [375, 834, 1024] as const) {
         const own = tile.locator('.players-activities__button');
         await expect(own).toHaveText(['Haul up the skiff', 'Climb the end post', 'Sound the depth under the jetty with the ferryman’s weighted line']);
         await expect(tile.getByRole('button', { name: 'Search' })).toHaveCount(0);
-        for (const box of await Promise.all((await own.all()).map((b) => b.boundingBox()))) {
+        for (const box of await Promise.all((await allOf(own, { atLeast: 1 })).map((b) => b.boundingBox()))) {
           expect(box!.height).toBeGreaterThanOrEqual(44);
           expect(box!.x + box!.width).toBeLessThanOrEqual(tileBox!.x + tileBox!.width + 0.5);
         }
@@ -80,7 +80,7 @@ for (const width of [375, 834, 1024] as const) {
         await expect(doors).toHaveText([/Listen/, /Force a door/, /Listen at the iron-bound door of the Drowned Customs House/]);
         await expect(popUp.getByRole('button', { name: /Shout/ })).toHaveCount(0);
         const popBox = await popUp.boundingBox();
-        for (const box of await Promise.all((await popUp.locator('.list-row').all()).map((b) => b.boundingBox()))) {
+        for (const box of await Promise.all((await allOf(popUp.locator('.list-row'), { atLeast: 1 })).map((b) => b.boundingBox()))) {
           expect(box!.height).toBeGreaterThanOrEqual(44);
           expect(box!.x + box!.width).toBeLessThanOrEqual(popBox!.x + popBox!.width + 0.5);
         }

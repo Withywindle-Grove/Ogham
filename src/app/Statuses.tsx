@@ -1387,7 +1387,7 @@ function AddStatus({
                 +
               </span>
               <span className="add-status__words">
-                <span className="add-status__row-name">Custom status…</span>
+                <span className="add-status__row-name">Custom status</span>
                 <span className="add-status__effect">A name, what it does, how long.</span>
               </span>
               <span aria-hidden="true">›</span>

@@ -11,7 +11,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openScene(page: Page, extra: string) {
   await page.goto(`/layout.html?as=player&placePage=spots&session=running${extra}`);
@@ -38,7 +38,7 @@ for (const width of [375, 1024] as const) {
         expect(await card.locator('.marching__rank').count()).toBe(4);
         const box = (await card.boundingBox())!;
         // Circles only (#1128): the hit points are in each circle's label, so the circles alone are measured.
-        for (const part of await card.locator('.party-circle').all()) {
+        for (const part of await allOf(card.locator('.party-circle'), { atLeast: 1 })) {
           const inner = (await part.boundingBox())!;
           expect(inner.x).toBeGreaterThanOrEqual(box.x - 0.5);
           expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width + 0.5);

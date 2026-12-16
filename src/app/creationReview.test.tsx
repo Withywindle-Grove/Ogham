@@ -218,7 +218,7 @@ describe('the creation review (cr-18)', () => {
     expect(screen.queryByText(/^Step \d+ of \d+/)).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Pick Reedspeak' }).getAttribute('aria-checked')).toBe('true');
     await pick(user, 'Reedspeak');
-    await user.click(screen.getByRole('button', { name: /^Other…/ }));
+    await user.click(screen.getByRole('button', { name: /^Other/ }));
     await user.type(screen.getByLabelText('Another language'), 'Heron-call');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await next(user);

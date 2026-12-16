@@ -237,10 +237,10 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       </Specimen>
       {/* Page 12, W1 to W3 (5b): proposals that wait, one card in Waiting for you. Nothing feeds it yet (players
           can't propose until Moving on's second half), so it is shown here only. */}
-      <Specimen name="Proposals that wait (page 12, W1): one, with an obstacle; Answer… the accent">
+      <Specimen name="Proposals that wait (page 12, W1): one, with an obstacle; Answer the accent">
         <ProposalsWaiting accent proposals={[{ id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={() => undefined} />
       </Specimen>
-      <Specimen name="Proposals that wait (W1, W3): three, first in first out, a long name; Answer… plain beside another waiting card">
+      <Specimen name="Proposals that wait (W1, W3): three, first in first out, a long name; Answer plain beside another waiting card">
         <ProposalsWaiting
           proposals={[
             { id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true },
