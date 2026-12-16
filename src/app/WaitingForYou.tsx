@@ -45,6 +45,7 @@ import { Icon, StepIcon, type IconName } from '../ui/icons.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { isSetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
 import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
@@ -263,22 +264,26 @@ function PlayersWaiting({ db, user, campaign, onChanged, quiet = false }: Waitin
                 />
                 Also add to the campaign homebrew
               </label>
-              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void decide(line, carrier, true)}>
-                Approve
-              </button>
-              {editing?.id !== line.id && (
-                <button
-                  type="button"
-                  className="button-secondary button-secondary--small"
-                  aria-busy={busy}
-                  onClick={() => setEditing({ id: line.id, name: line.name, weight: line.weightCoin === null ? '' : String(line.weightCoin), slots: line.slots === null ? '' : String(line.slots) })}
-                >
-                  Edit first
+              {/* Approve, Edit first and Decline: one group, one size (la-4; page 79, 79-4 G2), the checkbox above it. */}
+              <ButtonGroup>
+                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, true)}>
+                  Approve
                 </button>
-              )}
-              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, false)}>
-                Decline
-              </button>
+                {editing?.id !== line.id && (
+                  <button
+                    type="button"
+                    className="button-secondary button-secondary--small"
+                    aria-busy={busy}
+                    onClick={() => setEditing({ id: line.id, name: line.name, weight: line.weightCoin === null ? '' : String(line.weightCoin), slots: line.slots === null ? '' : String(line.slots) })}
+                  >
+                    <Icon name="edit" size={20} />
+                    Edit first
+                  </button>
+                )}
+                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, false)}>
+                  Decline
+                </button>
+              </ButtonGroup>
             </div>
             {editing?.id === line.id && (
               <div className="pack__sheet" role="group" aria-label={`Edit ${line.name}`}>
