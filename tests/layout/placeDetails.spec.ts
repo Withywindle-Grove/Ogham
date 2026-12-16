@@ -67,7 +67,7 @@ for (const size of SIZES) {
         await expect(fold.getByText('Same stat line as the Ferryman.')).toBeVisible();
         await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
         await expect(fold.getByText(/A cog on her side/)).toHaveCount(0);
-        await expect(fold.getByText('Wants: the ferrymen gone from his bar.')).toBeVisible();
+        await expect(fold.getByText('Wants: the wreck stripped before the tide turns.')).toBeVisible();
         await expect(fold.getByRole('button', { name: /Show players|Hide from players/ })).toHaveCount(0);
         await fold.getByRole('button', { name: 'Old Harl: read it' }).scrollIntoViewIfNeeded();
         expect(await layoutProblems(page)).toEqual([]);
@@ -132,8 +132,9 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
 
       // Purpose: folded, the row reads "From the book, for the GM" over the rows' names, not the book's first line, and
-      // keeps its 44 px target; opened, the book lines no piece says ("Wants", "Fears"; #1299) and the rows stand under
-      // it, not the words the pieces say; nothing scrolls sideways and axe finds no problem.
+      // keeps its 44 px target; opened, the book lines no piece says ("Wants", "Fears"; #1299) under the first sentence
+      // of the said paragraph before them, as a sub-heading, then the rows; the words the pieces say stand nowhere else;
+      // nothing scrolls sideways and axe finds no problem.
       test('folded it names its rows; opened it holds the unsaid lines and the rows', async ({ page }) => {
         await open(page, scheme, '1');
         const row = foldRow(page);
@@ -147,9 +148,10 @@ for (const size of [
         await row.click();
         const fold = page.getByRole('region', { name: 'From the book, for the GM' });
         await expect(fold.getByRole('button', { name: 'Eel: read it' })).toBeVisible();
-        await expect(fold.getByText('Fears: the eel under the hold.')).toBeVisible();
+        await expect(fold.getByText('Fears: Old Harl at dusk.')).toBeVisible();
+        await expect(fold.getByRole('heading', { name: 'Three men sleep under the sailcloth, a boat hook beside them.' })).toBeVisible();
         await expect(fold.getByText(/A cog on her side/)).toHaveCount(0);
-        await expect(fold.getByText(/Three men sleep/)).toHaveCount(0);
+        await expect(fold.getByText(/Black water/)).toHaveCount(0);
         await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
         await expect(row).not.toContainText('Eel, Old Harl');
         // As 77-H1 draws it: the row near the top, its rows under it.

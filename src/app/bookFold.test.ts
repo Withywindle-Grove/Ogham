@@ -29,6 +29,21 @@ describe('2. a short lead-in paragraph is judged with its lead-in', () => {
     expect(blocksNoPieceSays([fears], [{ lead: 'Fears', text: 'Fire.' }])).toEqual([]);
     expect(blocksNoPieceSays([p('Old Harl, mending a net by the hull.', 'Figure')], [{ text: 'Old Harl, mending a net by the hull.' }])).toEqual([]);
   });
+
+  // Purpose: the edge: three words are judged with the lead-in ("Door: Shut, barred, rotten." stays beside a piece that
+  // ends "…shut, barred, rotten."), four words without it ("Door: Shut, barred, rotten, swollen." goes).
+  it('puts the edge between three words and four', () => {
+    const three = p('Shut, barred, rotten.', 'Door');
+    const four = p('Shut, barred, rotten, swollen.', 'Door');
+    const pieces = [{ text: 'The cellar door is shut, barred, rotten, swollen.' }];
+    expect(blocksNoPieceSays([three, four], pieces)).toEqual([three]);
+  });
+
+  // Purpose: a short lead-in paragraph whose words are a piece's whole words, with no lead-in on the piece, is said, so
+  // it never comes back a second time.
+  it("counts a short lead-in paragraph said when a piece holds its words whole", () => {
+    expect(blocksNoPieceSays([p('Cold and wet.', 'Fireplace')], [{ text: 'Cold and wet.' }])).toEqual([]);
+  });
 });
 
 describe('3. a list keeps whose lines they are', () => {
@@ -53,8 +68,8 @@ describe('3. a list keeps whose lines they are', () => {
 
 describe('4. headings and sources', () => {
   // Purpose: a heading over a sub-heading both stay over the kept block under them; a section dropped whole loses its
-  // heading and its source; a kept section keeps its source in place.
-  it('keeps every heading over a kept block and a source only after kept words', () => {
+  // heading and its source; a kept section keeps its source where the book puts it, before the next section's words.
+  it('keeps every heading over a kept block and a source in place only after kept words', () => {
     const blocks: RuleBlock[] = [
       { kind: 'h', text: 'The bar' },
       p('Said words of the bar.'),
@@ -63,12 +78,25 @@ describe('4. headings and sources', () => {
       { kind: 'h', text: 'The hold' },
       p('Unsaid words of the hold.'),
       { kind: 'source', text: 'p. 4' },
+      { kind: 'h', text: 'The mast' },
+      p('Unsaid words of the mast.'),
     ];
     expect(blocksNoPieceSays(blocks, [{ text: 'Said words of the bar.' }])).toEqual([
       { kind: 'h', text: 'Below' },
       { kind: 'h', text: 'The hold' },
       p('Unsaid words of the hold.'),
       { kind: 'source', text: 'p. 4' },
+      { kind: 'h', text: 'The mast' },
+      p('Unsaid words of the mast.'),
+    ]);
+  });
+
+  // Purpose: with no source between, a heading whose own section is all said goes; the next heading heads the kept list.
+  it('drops a heading over said words when the next heading starts, with no source between', () => {
+    const blocks: RuleBlock[] = [{ kind: 'h', text: 'The bar' }, p('Said words of the bar.'), { kind: 'h', text: 'The hold' }, { kind: 'list', items: ['Unsaid line.'] }];
+    expect(blocksNoPieceSays(blocks, [{ text: 'Said words of the bar.' }])).toEqual([
+      { kind: 'h', text: 'The hold' },
+      { kind: 'list', items: ['Unsaid line.'] },
     ]);
   });
 });

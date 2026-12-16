@@ -27,7 +27,7 @@ export interface SaidPiece {
 
 // Words as the fold compares them: spaces collapsed, case ignored.
 const sayWords = (value: string): string => value.replace(/\s+/g, ' ').trim().toLowerCase();
-const WORDISH = /[\p{L}\p{N}]/u;
+const WORDISH = /[\p{L}\p{M}\p{N}]/u;
 // A paragraph with a lead-in this short or shorter is judged with its lead-in ("Fears: Fire."), so a word or two is
 // never said by chance.
 const SHORT_WORDS = 3;
@@ -50,8 +50,9 @@ const labelOf = (words: string): string => sectionFirstLine(words.split(/(?<=[.!
  * The book's blocks that no piece on the card says (#1299, mending fx3-10's drop): a block stays when its words, spaces
  * collapsed and case ignored, stand nowhere whole in the pieces' words (each piece's "lead-in: words"). A list keeps only
  * its lines no piece says ("Wants: …", "Fears: …"); a paragraph with a lead-in is judged by its words after the lead-in,
- * or, when they are three words or fewer, with it; a table stays, as no piece holds one; a boxed aside keeps the blocks
- * inside it that stay. Sub-headings stay only over a block that stays; a source stays in place when a block since the
+ * or, when they are three words or fewer, with it (or as a piece's whole words); a table stays, as no piece holds one; a boxed aside keeps the blocks
+ * inside it that stay. Sub-headings stay only over a block that stays (a heading heads what follows it up to the next
+ * heading); a source stays in place when a block since the
  * last source stays. A said paragraph right before a list that stays gives the list a sub-heading of its first sentence,
  * so whose "Wants" they are still shows. Pure.
  */
@@ -61,10 +62,13 @@ export function blocksNoPieceSays(blocks: readonly RuleBlock[], pieces: readonly
     const w = sayWords(words);
     return w !== '' && !standsIn(said, w);
   };
+  // A piece's own words, whole: a short lead-in paragraph a piece holds without the book's lead-in is still said.
+  const whole = new Set(pieces.map((p) => sayWords(p.text)));
   const kept: RuleBlock[] = [];
   let headings: RuleBlock[] = [];
   let keptSinceSource = false;
   let saidBefore: string | null = null;
+  let afterHeading = false;
   const keep = (block: RuleBlock) => {
     kept.push(...headings, block);
     headings = [];
@@ -73,14 +77,19 @@ export function blocksNoPieceSays(blocks: readonly RuleBlock[], pieces: readonly
   for (const block of blocks) {
     const previous = saidBefore;
     saidBefore = null;
-    if (block.kind === 'h') headings.push(block);
+    const headingBefore = afterHeading;
+    afterHeading = block.kind === 'h';
+    // A heading heads what follows it up to the next heading: one after a block starts afresh; one straight after
+    // another is its sub-heading, and both wait.
+    if (block.kind === 'h') headings = headingBefore ? [...headings, block] : [block];
     else if (block.kind === 'source') {
       if (keptSinceSource) kept.push(block);
       keptSinceSource = false;
       headings = [];
     } else if (block.kind === 'p') {
       const short = block.lead !== '' && block.text.trim().split(/\s+/).length <= SHORT_WORDS;
-      if (unsaid(short ? `${block.lead}: ${block.text}` : block.text || block.lead)) keep(block);
+      const heldWhole = short && whole.has(sayWords(block.text));
+      if (!heldWhole && unsaid(short ? `${block.lead}: ${block.text}` : block.text || block.lead)) keep(block);
       else saidBefore = block.text || block.lead;
     } else if (block.kind === 'list') {
       const items = block.items.filter(unsaid);
