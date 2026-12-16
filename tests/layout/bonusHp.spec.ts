@@ -181,15 +181,17 @@ for (const size of SIZES) {
 }
 
 for (const scheme of SCHEMES) {
-  test(`66-C6: the party circles say "+4 bonus" under the small bar (phone, ${scheme})`, async ({ page }) => {
+  // Circles only since #1128 (scene loop, PR 1056): no words beside a circle, so the bonus is said in the circle's label.
+  test(`66-C6: the party circles say the bonus in their labels (phone, ${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/layout.html?as=gm&placePage=spot&session=running&party=five&bonus=1');
     await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
     const order = page.getByRole('list', { name: 'Marching order, front to back' });
     await expect(order).toBeVisible();
-    await expect(order.getByText('+4 bonus')).toBeVisible();
-    await expect(order.getByText('+999 bonus')).toBeVisible();
+    await expect(order.getByRole('button', { name: /, and 4 bonus\b/ })).toHaveCount(1);
+    await expect(order.getByRole('button', { name: /, and 999 bonus\b/ })).toHaveCount(1);
+    await expect(order.getByText(/\+\d+ bonus/)).toHaveCount(0);
     expect(await layoutProblems(page)).toEqual([]);
     expect(await accessibilityProblems(page)).toEqual([]);
     await order.screenshot({ path: `test-results/layout-screens/66-C6-circles-bonus-phone-${scheme}.png` });

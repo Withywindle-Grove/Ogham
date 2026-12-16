@@ -129,15 +129,17 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // A player's Scene with Where to?: its heading and the place's headings.
+    // A player's Scene with Move on's sheet open (SC2, #914): the page's headings and the sheet's rows.
     id: 'where-to',
     heads: 1,
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await openTab(page, 'Scene');
-      const where = page.getByRole('region', { name: 'Where to?' }).first();
-      await settle(page, where);
+      await page.getByRole('button', { name: 'Move on' }).first().click();
+      const sheet = page.getByRole('dialog').last();
+      await expect(sheet.locator('.destination-row').first()).toBeVisible();
+      await settle(page, sheet);
       return page.locator('body');
     },
   },
@@ -258,7 +260,7 @@ const SCREENS: Screen[] = [
       await open(page, '/layout.html?as=player&magic=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Magic');
-      await page.getByRole('button', { name: 'Prepare, For your next rest' }).click();
+      await page.getByRole('button', { name: /^(Memorise|Pray)$/ }).click();
       const prepare = page.getByRole('dialog', { name: 'Prepare' });
       await settle(page, prepare);
       return prepare;
