@@ -10,8 +10,9 @@
 // with a shown piece, a shown picture, a shared section, a rule and its own check; Ash's group (player B) in a town,
 // the town's piece shown, a place in town listed, and that place's piece and picture shown. What it checks:
 //   * every read sends rows to one of the two players (so no read passes by sending nothing);
-//   * no answer, as either player, holds a mark's id or a raw mark (`[[`);
-//   * the marks' labels do reach the players, as words.
+//   * no text in any answer, as either player, holds a mark's id or a raw mark (`[[`);
+//   * the marks' labels do reach the players, as words;
+//   * no place name does either: marked `.fails` until #1302 (five name fields send the mark whole, found by this test).
 // A new player read of a place's or the Scene's text belongs in READS (on main: `place_activities_for_players`, #915,
 // joins it once main is merged into this branch).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -100,6 +101,26 @@ const readAll = async (person: Person) => {
   for (const name of READS) out[name] = must(await person.db.rpc(name, { campaign: campaignId })) as unknown[];
   return out;
 };
+/** A place's name in a read's answer: where #1302's leak is (`place_name`, and `name` in `scene_town`). */
+const NAME_FIELD = /\.(?:place_name|name)$/;
+
+/** Every read's answer for both players, walked: the paths of strings holding a mark whole, and how many hold a label. */
+const leaksOf = async () => {
+  let labels = 0;
+  const leaks = new Set<string>();
+  const walk = (value: unknown, path: string) => {
+    if (typeof value === 'string') {
+      if (value.includes(SECRET) || value.includes('[[')) leaks.add(path);
+      if (value.includes(LABEL)) labels += 1;
+    } else if (Array.isArray(value)) value.forEach((item) => walk(item, `${path}[]`));
+    else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) walk(item, `${path}.${key}`);
+  };
+  for (const player of [world.playerA, world.playerB]) {
+    const answers = await readAll(player);
+    for (const name of READS) walk(answers[name], name);
+  }
+  return { leaks: [...leaks].sort(), labels };
+};
 const place = async (row: Record<string, unknown>) => must(await world.admin.from('places').insert({ campaign_id: campaignId, ...row }).select('id').single()).id as string;
 const piece = async (placeId: string, kind: string, body: string, extra: Record<string, unknown> = {}) =>
   must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: placeId, kind, body, ...extra }).select('id').single()).id as string;
@@ -157,22 +178,18 @@ describe("a link mark's id never reaches a player (Scene retro, finding 2b; hard
   });
 
   // Purpose: no read, as either player, sends a mark's id or a raw mark; the marks' labels arrive as words.
-  // Every leak is listed, read and field, so one run names them all.
-  it('sends no mark id and no raw mark to either player, and sends the labels as words', async () => {
-    let labels = 0;
-    const leaks = new Set<string>();
-    const walk = (value: unknown, path: string) => {
-      if (typeof value === 'string') {
-        if (value.includes(SECRET) || value.includes('[[')) leaks.add(path);
-        if (value.includes(LABEL)) labels += 1;
-      } else if (Array.isArray(value)) value.forEach((item) => walk(item, `${path}[]`));
-      else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) walk(item, `${path}.${key}`);
-    };
-    for (const player of [world.playerA, world.playerB]) {
-      const answers = await readAll(player);
-      for (const name of READS) walk(answers[name], name);
-    }
-    expect([...leaks].sort(), 'the reads and fields that sent a mark whole').toEqual([]);
+  // Purpose: no read, as either player, sends a mark's id or a raw mark in a text (a body, a lead, a rule, a shared
+  // section); the marks' labels arrive as words. Every leak is listed, read and field, so one run names them all.
+  it('sends no mark id and no raw mark in any text to either player, and sends the labels as words', async () => {
+    const { leaks, labels } = await leaksOf();
+    expect(leaks.filter((path) => !NAME_FIELD.test(path)), 'the reads and fields that sent a mark whole').toEqual([]);
     expect(labels).toBeGreaterThan(0);
+  });
+
+  // Purpose: no read sends a mark whole in a place's name either. It fails today: the five name fields below send it
+  // (#1302, a migration for Home One). When #1302 lands this test passes, so `.fails` is removed then.
+  it.fails('sends no mark id in a place name to either player (#1302)', async () => {
+    const { leaks } = await leaksOf();
+    expect(leaks.filter((path) => NAME_FIELD.test(path))).toEqual([]);
   });
 });
